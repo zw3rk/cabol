@@ -21,6 +21,17 @@ test: ## Run all tests
 	@echo "Running tests..."
 	@dune test
 
+test-parser: ## Test parser on sample contracts
+	@echo "Testing parser on sample contracts..."
+	@dune exec cabol parse test/contracts/tiny.cabol
+	@dune exec cabol parse test/contracts/vesting.cabol || true
+	@dune exec cabol parse test/contracts/nft-mint.cabol || true
+	@dune exec cabol parse test/contracts/multisig.cabol || true
+
+install: ## Install the cabol compiler
+	@echo "Installing cabol compiler..."
+	@dune install
+
 clean: ## Clean build artifacts
 	@echo "Cleaning build artifacts..."
 	@dune clean

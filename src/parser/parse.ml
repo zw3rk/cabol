@@ -1,0 +1,175 @@
+(** Parser interface for CABOL language 
+    
+    This module provides a clean API for parsing CABOL source files,
+    handling file I/O, lexing, parsing, and error reporting. *)
+
+open Cabol_common
+
+(** Parse result type *)
+type parse_result = 
+  | Ok of Ast.program
+  | Error of parse_error
+
+and parse_error = {
+  filename : string;
+  line : int;
+  column : int;
+  message : string;
+}
+
+(** Exception for parse errors *)
+exception ParseError of parse_error
+
+(** Convert lexer position to line/column *)
+let position_info pos =
+  let line = pos.Lexing.pos_lnum in
+  let column = pos.Lexing.pos_cnum - pos.Lexing.pos_bol in
+  (line, column)
+
+(** Create error from position and message *)
+let make_error filename pos message =
+  let (line, column) = position_info pos in
+  { filename; line; column; message }
+
+(** Parse a string containing CABOL source code *)
+let parse_string ?(filename="<string>") source =
+  let lexbuf = Lexer.from_string filename source in
+  try
+    let program = Parser.program Lexer.next_token lexbuf in
+    Ok program
+  with
+  | Lexer.LexError (msg, pos) ->
+      Error (make_error filename pos ("Lexical error: " ^ msg))
+  | Parser.Error ->
+      Error (make_error filename lexbuf.Lexing.lex_curr_p "Syntax error")
+  | Failure msg ->
+      Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
+  | e ->
+      let pos = lexbuf.Lexing.lex_curr_p in
+      Error (make_error filename pos ("Unexpected error: " ^ Printexc.to_string e))
+
+(** Parse a file containing CABOL source code *)
+let parse_file filename =
+  try
+    let channel = open_in filename in
+    let lexbuf = Lexer.from_channel filename channel in
+    let result = 
+      try
+        let program = Parser.program Lexer.next_token lexbuf in
+        Ok program
+      with
+      | Lexer.LexError (msg, pos) ->
+          Error (make_error filename pos ("Lexical error: " ^ msg))
+      | Parser.Error ->
+          Error (make_error filename lexbuf.Lexing.lex_curr_p "Syntax error")
+      | Failure msg ->
+          Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
+      | e ->
+          let pos = lexbuf.Lexing.lex_curr_p in
+          Error (make_error filename pos ("Unexpected error: " ^ Printexc.to_string e))
+    in
+    close_in channel;
+    result
+  with
+  | Sys_error msg ->
+      Error { filename; line = 0; column = 0; message = "File error: " ^ msg }
+
+(** Parse a file, raising ParseError on failure *)
+let parse_file_exn filename =
+  match parse_file filename with
+  | Ok program -> program
+  | Error err -> raise (ParseError err)
+
+(** Parse a string, raising ParseError on failure *)
+let parse_string_exn ?filename source =
+  match parse_string ?filename source with
+  | Ok program -> program
+  | Error err -> raise (ParseError err)
+
+(** Format error message for display *)
+let format_error err =
+  Printf.sprintf "%s:%d:%d: %s" 
+    err.filename err.line err.column err.message
+
+(** Print error to stderr *)
+let print_error err =
+  prerr_endline (format_error err)
+
+(** Pretty-print a program (basic version) *)
+let pp_program fmt program =
+  Format.fprintf fmt "Contract: %s@." program.Ast.identification.node.contract_id;
+  Format.fprintf fmt "Paragraphs: %d@." 
+    (List.length program.Ast.procedure.node.paragraphs)
+
+(** Get all identifiers used in a program *)
+let collect_identifiers program =
+  let open Ast in
+  let ids = ref [] in
+  
+  (* Collect from data division *)
+  let collect_from_data_entry entry =
+    match entry.node with
+    | DataDescription desc -> ids := desc.name :: !ids
+    | ConditionName cond -> ids := cond.name :: !ids
+  in
+  
+  List.iter collect_from_data_entry program.data.node.working_storage;
+  List.iter collect_from_data_entry program.data.node.datum_record;
+  List.iter collect_from_data_entry program.data.node.redeemer_record;
+  List.iter collect_from_data_entry program.data.node.script_context_record;
+  
+  (* Return unique identifiers *)
+  List.sort_uniq String.compare !ids
+
+(** Validate a parsed program (basic validation) *)
+let validate_program program =
+  let open Ast in
+  let errors = ref [] in
+  
+  (* Check that end contract name matches *)
+  if program.identification.node.contract_id <> program.end_contract_name then
+    errors := make_error 
+      program.identification.loc.filename
+      (Lexing.dummy_pos) 
+      (Printf.sprintf "Contract ID '%s' does not match END CONTRACT name '%s'"
+        program.identification.node.contract_id
+        program.end_contract_name) :: !errors;
+  
+  (* Check for at least one paragraph *)
+  if List.length program.procedure.node.paragraphs = 0 then
+    errors := make_error
+      program.procedure.loc.filename
+      (Lexing.dummy_pos)
+      "PROCEDURE DIVISION must contain at least one paragraph" :: !errors;
+  
+  match !errors with
+  | [] -> Ok program
+  | errs -> Error (List.hd errs)  (* Return first error for now *)
+
+(** Parse and validate a file *)
+let parse_and_validate_file filename =
+  match parse_file filename with
+  | Ok program -> validate_program program
+  | Error _ as err -> err
+
+(** Get contract metadata from a program *)
+type contract_metadata = {
+  name : string;
+  author : string option;
+  version : string option;
+  date : string option;
+  contract_hash : string option;
+  minting_policy : string option;
+}
+
+let get_metadata program =
+  let open Ast in
+  let id_node = program.identification.node in
+  {
+    name = id_node.contract_id;
+    author = id_node.author;
+    version = id_node.version;
+    date = id_node.date_written;
+    contract_hash = id_node.contract_hash;
+    minting_policy = id_node.minting_policy;
+  }

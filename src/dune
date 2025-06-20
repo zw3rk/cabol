@@ -1,1 +1,6 @@
 (include_subdirs no)
+
+(executable
+ (public_name cabol)
+ (name cabol)
+ (libraries cabol.parser cabol.common))

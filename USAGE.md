@@ -19,23 +19,38 @@ make fmt
 make doc
 ```
 
-## Compiler Invocation (once implemented)
+## Compiler Commands
+
+The CABOL compiler currently supports:
 
 ```bash
-# Parse a CABOL file
+# Parse and validate a CABOL file
 cabol parse <file.cabol>
+```
 
-# Compile to UPLC
+Commands in development:
+
+```bash
+# Compile to UPLC (not yet implemented)
 cabol compile <file.cabol> -o <output.uplc>
 
-# Show AST
+# Show AST (not yet implemented)
 cabol ast <file.cabol>
 
-# Show CPS-transformed AST
+# Show CPS-transformed AST (not yet implemented)
 cabol cps <file.cabol>
+```
 
-# Validate CABOL syntax
-cabol check <file.cabol>
+### Example Usage
+
+```bash
+# Parse a simple contract
+$ cabol parse test/contracts/tiny.cabol
+Successfully parsed: test/contracts/tiny.cabol
+Contract: Tiny
+
+# Test parser on all sample contracts
+$ make test-parser
 ```
 
 ## Development Commands
@@ -45,7 +60,7 @@ cabol check <file.cabol>
 make watch
 
 # Run parser tests
-make parser-test
+make test-parser
 
 # Run CPS transformation tests
 make cps-test

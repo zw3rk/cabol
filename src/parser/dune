@@ -8,7 +8,7 @@
  (name cabol_parser)
  (public_name cabol.parser)
  (libraries cabol.common)
- (modules lexer parser))
+ (modules lexer parser parse))
 
 (executable
  (name test_lexer)
@@ -19,3 +19,8 @@
  (name test_parser)
  (modules test_parser)
  (libraries cabol.parser cabol.common))
+
+(executable
+ (name test_parse)
+ (modules test_parse)
+ (libraries cabol.parser))
