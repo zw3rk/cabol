@@ -317,6 +317,10 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   (* Transform procedure division *)
   let body = transform_procedure ctx prog.procedure in
   
+  (* For now, always generate 3-parameter validators as the parser
+     doesn't distinguish between presence/absence of LINKAGE SECTION.
+     Future enhancement: modify parser to track this information. *)
+  
   (* Wrap in datum/redeemer/context extraction *)
   let wrapped_body =
     TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),

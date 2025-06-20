@@ -192,11 +192,17 @@ let generate cps_term =
 
 let generate_program cps_term =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
-  (* For CABOL validators, we need to wrap the body in a 3-parameter lambda *)
-  let validator_body = 
-    Lambda (Name ("datum", 0),
-      Lambda (Name ("redeemer", 1),
-        Lambda (Name ("scriptContext", 2),
-          generate_term Env.empty cps_term)))
+  (* Just generate the term directly - the CPS already has the right structure *)
+  { version = version; term = generate_term Env.empty cps_term }
+
+let generate_validator_program params body =
+  let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  (* Wrap body in lambdas for each parameter *)
+  let rec wrap_params params idx body_term =
+    match params with
+    | [] -> body_term
+    | p :: rest ->
+        Lambda (Name (fresh_var p, idx), wrap_params rest (idx + 1) body_term)
   in
-  { version = version; term = validator_body }
+  let validator_term = wrap_params params 0 (generate_term Env.empty body) in
+  { version = version; term = validator_term }
