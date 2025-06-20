@@ -47,7 +47,18 @@ let compile_command filename =
   match Parse.parse_file filename with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
-      let uplc_prog = Cabol_uplc.Codegen.generate_program cps_prog.body in
+      (* Strip the initial datum/redeemer/context bindings *)
+      let rec strip_initial_bindings = function
+        | Cabol_cps.Cps_ast.TLet ("datum", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetDatum, [], _), rest) ->
+            strip_initial_bindings rest
+        | Cabol_cps.Cps_ast.TLet ("redeemer", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetRedeemer, [], _), rest) ->
+            strip_initial_bindings rest
+        | Cabol_cps.Cps_ast.TLet ("scriptContext", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetScriptContext, [], _), rest) ->
+            strip_initial_bindings rest
+        | term -> term
+      in
+      let body = strip_initial_bindings cps_prog.body in
+      let uplc_prog = Cabol_uplc.Codegen.generate_program body in
       print_string (Cabol_uplc.Uplc_pp.string_of_program uplc_prog);
       exit 0
   | Error err ->

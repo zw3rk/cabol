@@ -143,9 +143,15 @@ let rec generate_term env = function
             | [a; b; c] -> Apply (Apply (Apply (Builtin builtin, a), b), c)
             | _ -> failwith "Too many arguments for primitive"
       in
-      (* Apply continuation to result *)
-      let cont_term = Env.lookup_cont k env in
-      Apply (cont_term, result)
+      (* Try to apply continuation if it exists *)
+      begin
+        try
+          let cont_term = Env.lookup_cont k env in
+          Apply (cont_term, result)
+        with Failure _ ->
+          (* If continuation not found, just return the result *)
+          result
+      end
   
   | TIf (cond, then_branch, else_branch) ->
       (* If-then-else using Force/Delay for laziness *)
@@ -186,4 +192,11 @@ let generate cps_term =
 
 let generate_program cps_term =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
-  { version = version; term = generate cps_term }
+  (* For CABOL validators, we need to wrap the body in a 3-parameter lambda *)
+  let validator_body = 
+    Lambda (Name ("datum", 0),
+      Lambda (Name ("redeemer", 1),
+        Lambda (Name ("scriptContext", 2),
+          generate_term Env.empty cps_term)))
+  in
+  { version = version; term = validator_body }
