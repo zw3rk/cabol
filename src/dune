@@ -3,4 +3,4 @@
 (executable
  (public_name cabol)
  (name cabol)
- (libraries cabol.parser cabol.common cabol.cps))
+ (libraries cabol.parser cabol.common cabol.cps cabol.uplc))

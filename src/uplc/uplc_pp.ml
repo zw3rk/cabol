@@ -1,0 +1,134 @@
+(** Pretty-printer for UPLC AST *)
+
+open Uplc_ast
+open Format
+
+(** Pretty-print a name *)
+let pp_name ppf = function
+  | DeBruijn i -> fprintf ppf "!%d" i
+  | Name (s, u) -> fprintf ppf "%s_%d" s u
+
+(** Pretty-print a builtin type *)
+let rec pp_builtin_type ppf = function
+  | TyInteger -> fprintf ppf "integer"
+  | TyByteString -> fprintf ppf "bytestring"
+  | TyString -> fprintf ppf "string"
+  | TyUnit -> fprintf ppf "unit"
+  | TyBool -> fprintf ppf "bool"
+  | TyList ty -> fprintf ppf "(list %a)" pp_builtin_type ty
+  | TyPair (ty1, ty2) -> fprintf ppf "(pair %a %a)" pp_builtin_type ty1 pp_builtin_type ty2
+  | TyData -> fprintf ppf "data"
+
+(** Pretty-print data *)
+let rec pp_data ppf = function
+  | Constr (tag, fields) ->
+      fprintf ppf "(constr %s [%a])"
+        (Z.to_string tag)
+        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_data) fields
+  | Map pairs ->
+      fprintf ppf "(map [%a])"
+        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ")
+          (fun ppf (k, v) -> fprintf ppf "(%a, %a)" pp_data k pp_data v)) pairs
+  | DataList ds ->
+      fprintf ppf "(list [%a])"
+        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_data) ds
+  | I n -> fprintf ppf "(i %s)" (Z.to_string n)
+  | B bytes -> fprintf ppf "(b #%s)" (Bytes.to_string bytes |> String.escaped)
+
+(** Pretty-print a constant *)
+let rec pp_constant ppf = function
+  | Integer n -> fprintf ppf "(con integer %s)" (Z.to_string n)
+  | ByteString bytes -> fprintf ppf "(con bytestring #%s)" (Bytes.to_string bytes |> String.escaped)
+  | String s -> fprintf ppf "(con string \"%s\")" (String.escaped s)
+  | Unit -> fprintf ppf "(con unit ())"
+  | Bool b -> fprintf ppf "(con bool %s)" (if b then "True" else "False")
+  | Data d -> fprintf ppf "(con data %a)" pp_data d
+  | List (ty, cs) ->
+      fprintf ppf "(con (list %a) [%a])"
+        pp_builtin_type ty
+        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_constant) cs
+  | Pair (ty1, ty2, c1, c2) ->
+      fprintf ppf "(con (pair %a %a) (%a, %a))"
+        pp_builtin_type ty1 pp_builtin_type ty2
+        pp_constant c1 pp_constant c2
+
+(** Pretty-print a default function *)
+let pp_default_fun ppf = function
+  | AddInteger -> fprintf ppf "addInteger"
+  | SubtractInteger -> fprintf ppf "subtractInteger"
+  | MultiplyInteger -> fprintf ppf "multiplyInteger"
+  | DivideInteger -> fprintf ppf "divideInteger"
+  | QuotientInteger -> fprintf ppf "quotientInteger"
+  | RemainderInteger -> fprintf ppf "remainderInteger"
+  | ModInteger -> fprintf ppf "modInteger"
+  | EqualsInteger -> fprintf ppf "equalsInteger"
+  | LessThanInteger -> fprintf ppf "lessThanInteger"
+  | LessThanEqualsInteger -> fprintf ppf "lessThanEqualsInteger"
+  | AppendByteString -> fprintf ppf "appendByteString"
+  | ConsByteString -> fprintf ppf "consByteString"
+  | SliceByteString -> fprintf ppf "sliceByteString"
+  | LengthOfByteString -> fprintf ppf "lengthOfByteString"
+  | IndexByteString -> fprintf ppf "indexByteString"
+  | EqualsByteString -> fprintf ppf "equalsByteString"
+  | LessThanByteString -> fprintf ppf "lessThanByteString"
+  | LessThanEqualsByteString -> fprintf ppf "lessThanEqualsByteString"
+  | Sha2_256 -> fprintf ppf "sha2_256"
+  | Sha3_256 -> fprintf ppf "sha3_256"
+  | Blake2b_256 -> fprintf ppf "blake2b_256"
+  | VerifyEd25519Signature -> fprintf ppf "verifyEd25519Signature"
+  | VerifyEcdsaSecp256k1Signature -> fprintf ppf "verifyEcdsaSecp256k1Signature"
+  | VerifySchnorrSecp256k1Signature -> fprintf ppf "verifySchnorrSecp256k1Signature"
+  | AppendString -> fprintf ppf "appendString"
+  | EqualsString -> fprintf ppf "equalsString"
+  | EncodeUtf8 -> fprintf ppf "encodeUtf8"
+  | DecodeUtf8 -> fprintf ppf "decodeUtf8"
+  | IfThenElse -> fprintf ppf "ifThenElse"
+  | ChooseUnit -> fprintf ppf "chooseUnit"
+  | Trace -> fprintf ppf "trace"
+  | FstPair -> fprintf ppf "fstPair"
+  | SndPair -> fprintf ppf "sndPair"
+  | ChooseList -> fprintf ppf "chooseList"
+  | MkCons -> fprintf ppf "mkCons"
+  | HeadList -> fprintf ppf "headList"
+  | TailList -> fprintf ppf "tailList"
+  | NullList -> fprintf ppf "nullList"
+  | ChooseData -> fprintf ppf "chooseData"
+  | ConstrData -> fprintf ppf "constrData"
+  | MapData -> fprintf ppf "mapData"
+  | ListData -> fprintf ppf "listData"
+  | IData -> fprintf ppf "iData"
+  | BData -> fprintf ppf "bData"
+  | UnConstrData -> fprintf ppf "unConstrData"
+  | UnMapData -> fprintf ppf "unMapData"
+  | UnListData -> fprintf ppf "unListData"
+  | UnIData -> fprintf ppf "unIData"
+  | UnBData -> fprintf ppf "unBData"
+  | EqualsData -> fprintf ppf "equalsData"
+  | SerialiseData -> fprintf ppf "serialiseData"
+  | MkPairData -> fprintf ppf "mkPairData"
+  | MkNilData -> fprintf ppf "mkNilData"
+  | MkNilPairData -> fprintf ppf "mkNilPairData"
+
+(** Pretty-print a term with proper parentheses *)
+let rec pp_term ppf = function
+  | Var name -> pp_name ppf name
+  | Delay t -> fprintf ppf "(delay %a)" pp_term t
+  | Lambda (name, body) -> fprintf ppf "(lam %a %a)" pp_name name pp_term body
+  | Apply (f, x) -> fprintf ppf "[%a %a]" pp_term f pp_term x
+  | Constant c -> pp_constant ppf c
+  | Force t -> fprintf ppf "(force %a)" pp_term t
+  | Error -> fprintf ppf "(error)"
+  | Builtin b -> fprintf ppf "(builtin %a)" pp_default_fun b
+
+(** Pretty-print a program *)
+let pp_program ppf prog =
+  let (major, minor, patch) = prog.version in
+  fprintf ppf "(program %d.%d.%d %a)" major minor patch pp_term prog.term
+
+(** Convert term to string *)
+let string_of_term t =
+  asprintf "%a" pp_term t
+
+(** Convert program to string *)
+let string_of_program p =
+  asprintf "%a" pp_program p

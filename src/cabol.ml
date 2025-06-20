@@ -7,7 +7,7 @@ Commands:\n\
   parse    Parse and validate a CABOL source file\n\
   ast      Parse and display the AST\n\
   cps      Transform to CPS and display\n\
-  compile  Compile to UPLC (not implemented yet)\n"
+  compile  Compile to UPLC\n"
 
 let parse_command filename =
   match Parse.parse_and_validate_file filename with
@@ -25,11 +25,8 @@ let parse_command filename =
 let ast_command filename =
   match Parse.parse_file filename with
   | Ok program ->
-      Printf.printf "AST for: %s\n\n" filename;
-      (* For now, just print basic structure *)
-      Printf.printf "Contract ID: %s\n" program.identification.node.contract_id;
-      Printf.printf "Divisions: IDENTIFICATION, ENVIRONMENT, DATA, PROCEDURE\n";
-      Printf.printf "Paragraphs: %d\n" (List.length program.procedure.node.paragraphs);
+      print_string (Cabol_common.Ast_pp.show_contract program);
+      print_newline ();
       exit 0
   | Error err ->
       Parse.print_error err;
@@ -46,9 +43,16 @@ let cps_command filename =
       Parse.print_error err;
       exit 1
 
-let compile_command _filename =
-  Printf.eprintf "Compile command not implemented yet\n";
-  exit 1
+let compile_command filename =
+  match Parse.parse_file filename with
+  | Ok program ->
+      let cps_prog = Cabol_cps.Transform.transform_program program in
+      let uplc_prog = Cabol_uplc.Codegen.generate_program cps_prog.body in
+      print_string (Cabol_uplc.Uplc_pp.string_of_program uplc_prog);
+      exit 0
+  | Error err ->
+      Parse.print_error err;
+      exit 1
 
 let main () =
   if Array.length Sys.argv < 3 then begin

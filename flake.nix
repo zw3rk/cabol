@@ -30,6 +30,9 @@
             ocamlPackages.ppx_sexp_conv
             ocamlPackages.sexplib
             
+            # OCaml libraries for UPLC
+            ocamlPackages.zarith
+            
             # Build tools
             gnumake
             
