@@ -1,0 +1,233 @@
+(** Abstract Syntax Tree for CABOL language 
+    
+    This module defines the AST types for the CABOL compiler.
+    It follows the structure defined in the formal grammar specification. *)
+
+(** {1 Location Information} *)
+
+(** Source location information for error reporting *)
+type loc = {
+  filename : string;
+  line_start : int;
+  line_end : int;
+  col_start : int;
+  col_end : int;
+}
+
+(** Create a dummy location for testing *)
+val dummy_loc : loc
+
+(** Merge two locations to create a spanning location *)
+val merge_loc : loc -> loc -> loc
+
+(** Node with location information *)
+type 'a node = {
+  node : 'a;
+  loc : loc;
+}
+
+(** {1 Basic Types} *)
+
+type identifier = string
+type literal = string
+type integer = int
+type picture_string = string
+
+(** Level numbers for data items *)
+type level_number = 
+  | Level77
+  | Level01
+  | Level05
+  | Level10
+  | Level15
+
+(** Data usage types *)
+type usage = 
+  | Display
+  | Computational5
+  | Comp5
+
+(** {1 Expressions and Conditions} *)
+
+(** Arithmetic operators *)
+type arithmetic_op = 
+  | Add
+  | Subtract
+  | Multiply
+  | Divide
+
+(** Comparison operators *)
+type comparison_op =
+  | Equal
+  | NotEqual
+  | LessThan
+  | NotLessThan
+  | GreaterThan
+  | NotGreaterThan
+
+(** Arithmetic expressions *)
+type arithmetic_expr =
+  | AEOperand of operand
+  | AEBinary of arithmetic_expr node * arithmetic_op * arithmetic_expr node
+
+and operand =
+  | OpIdentifier of identifier
+  | OpLiteral of literal
+  | OpInteger of integer
+
+(** Conditions for IF and PERFORM statements *)
+type condition =
+  | CondCompare of arithmetic_expr node * comparison_op * arithmetic_expr node
+  | CondIdentifier of identifier * identifier  (* identifier condition-name *)
+  | CondContains of identifier * identifier
+
+(** Value or condition for EVALUATE statements *)
+type value_or_condition =
+  | ValueCond of operand
+  | Condition of condition node
+
+(** {1 Data Descriptions} *)
+
+(** Data description entry *)
+type data_description = {
+  level : level_number;
+  name : identifier;
+  picture : picture_string option;
+  usage : usage option;
+  occurs : (integer * identifier option) option;  (* times, indexed by *)
+  value : operand option;
+}
+
+(** Condition name entry (88 level) *)
+type condition_name = {
+  name : identifier;
+  value : literal;
+}
+
+(** Data entry can be regular or condition name *)
+type data_entry =
+  | DataDescription of data_description
+  | ConditionName of condition_name
+
+(** {1 Statements} *)
+
+(** Statement types *)
+type statement =
+  | IfStmt of {
+      condition : condition node;
+      then_stmts : statement node list;
+      else_stmts : statement node list option;
+    }
+  | EvaluateStmt of {
+      expr : identifier;
+      when_clauses : (value_or_condition node * statement node list) list;
+      when_other : statement node list option;
+    }
+  | PerformStmt of {
+      varying : identifier;
+      from : operand node;
+      by : operand node;
+      until : condition node;
+      body : statement node list;
+    }
+  | MoveStmt of operand node * identifier
+  | AddStmt of operand node * identifier
+  | SubtractStmt of operand node * identifier
+  | ComputeStmt of identifier * arithmetic_expr node
+  | InspectStmt of {
+      target : identifier;
+      tallying : identifier;
+      for_what : inspect_for;
+    }
+  | ValidateStmt of validate_type
+  | AssertStmt of assert_type
+  | RejectStmt of literal option
+
+and inspect_for =
+  | InspectIdentifier of identifier
+  | InspectAnyAsset of identifier
+
+and validate_type =
+  | ValidateSignature of identifier
+  | ValidateTimeAfter of identifier
+  | ValidateTimeBefore of identifier
+
+and assert_type =
+  | AssertOutputHasValue of integer * identifier
+  | AssertOutputHasDatum of integer * identifier
+  | AssertOutputMatches of integer * identifier
+  | AssertMintedValue of identifier
+
+(** Sentence is a list of statements terminated by period *)
+type sentence = statement node list
+
+(** Paragraph in PROCEDURE DIVISION *)
+type paragraph = {
+  name : identifier;
+  sentences : sentence list;
+}
+
+(** {1 Environment Configuration} *)
+
+(** Select statements for reference scripts and UTXOs *)
+type select_stmt =
+  | SelectScript of identifier * literal  (* name, script-hash *)
+  | SelectUtxo of identifier * literal    (* name, utxo-reference *)
+
+(** {1 Program Divisions} *)
+
+(** IDENTIFICATION DIVISION *)
+type identification_division = {
+  contract_id : identifier;
+  author : identifier option;
+  version : literal option;
+  date_written : literal option;
+  contract_hash : literal option;
+  minting_policy : literal option;
+}
+
+(** ENVIRONMENT DIVISION *)
+type environment_division = {
+  decimal_point_is_comma : bool;
+  reference_scripts : select_stmt list;
+  reference_inputs : select_stmt list;
+}
+
+(** DATA DIVISION *)
+type data_division = {
+  working_storage : data_entry node list;
+  datum_record : data_entry node list;
+  redeemer_record : data_entry node list;
+  script_context_record : data_entry node list;
+}
+
+(** PROCEDURE DIVISION *)
+type procedure_division = {
+  paragraphs : paragraph node list;
+}
+
+(** {1 Complete Program} *)
+
+(** Complete CABOL program *)
+type program = {
+  identification : identification_division node;
+  environment : environment_division node;
+  data : data_division node;
+  procedure : procedure_division node;
+  end_contract_name : identifier;
+}
+
+(** {1 Helper Functions} *)
+
+(** Create a node with location information *)
+val make_node : 'a -> loc -> 'a node
+
+(** Get location from a node *)
+val get_loc : 'a node -> loc
+
+(** {1 Pretty-printing Helpers} *)
+
+val string_of_level : level_number -> string
+val string_of_usage : usage -> string
+val string_of_arithmetic_op : arithmetic_op -> string
+val string_of_comparison_op : comparison_op -> string

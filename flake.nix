@@ -2,7 +2,7 @@
   description = "CABOL - Cardano Business Oriented Language Compiler";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-24.11";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.05";
     flake-parts.url = "github:hercules-ci/flake-parts";
     gtd.url = "github:zw3rk/gtd";
     gtd.inputs.nixpkgs.follows = "nixpkgs";

@@ -1,0 +1,246 @@
+(** Abstract Syntax Tree for CABOL language *)
+
+(** Source location information for error reporting *)
+type loc = {
+  filename : string;
+  line_start : int;
+  line_end : int;
+  col_start : int;
+  col_end : int;
+}
+
+(** Create a dummy location for testing *)
+let dummy_loc = {
+  filename = "";
+  line_start = 0;
+  line_end = 0;
+  col_start = 0;
+  col_end = 0;
+}
+
+(** Merge two locations *)
+let merge_loc loc1 loc2 = {
+  filename = loc1.filename;
+  line_start = min loc1.line_start loc2.line_start;
+  line_end = max loc1.line_end loc2.line_end;
+  col_start = min loc1.col_start loc2.col_start;
+  col_end = max loc1.col_end loc2.col_end;
+}
+
+(** Node with location information *)
+type 'a node = {
+  node : 'a;
+  loc : loc;
+}
+
+(** Identifiers and literals *)
+type identifier = string
+type literal = string
+type integer = int
+
+(** Picture string for data type definitions *)
+type picture_string = string
+
+(** Level numbers for data items *)
+type level_number = 
+  | Level77
+  | Level01
+  | Level05
+  | Level10
+  | Level15
+
+(** Data usage types *)
+type usage = 
+  | Display
+  | Computational5
+  | Comp5
+
+(** Arithmetic operators *)
+type arithmetic_op = 
+  | Add
+  | Subtract
+  | Multiply
+  | Divide
+
+(** Comparison operators *)
+type comparison_op =
+  | Equal
+  | NotEqual
+  | LessThan
+  | NotLessThan
+  | GreaterThan
+  | NotGreaterThan
+
+(** Arithmetic expressions *)
+type arithmetic_expr =
+  | AEOperand of operand
+  | AEBinary of arithmetic_expr node * arithmetic_op * arithmetic_expr node
+
+and operand =
+  | OpIdentifier of identifier
+  | OpLiteral of literal
+  | OpInteger of integer
+
+(** Conditions *)
+type condition =
+  | CondCompare of arithmetic_expr node * comparison_op * arithmetic_expr node
+  | CondIdentifier of identifier * identifier  (* identifier condition-name *)
+  | CondContains of identifier * identifier
+
+(** Value or condition for EVALUATE statements *)
+type value_or_condition =
+  | ValueCond of operand
+  | Condition of condition node
+
+(** Data description entry *)
+type data_description = {
+  level : level_number;
+  name : identifier;
+  picture : picture_string option;
+  usage : usage option;
+  occurs : (integer * identifier option) option;  (* times, indexed by *)
+  value : operand option;
+}
+
+(** Condition name entry (88 level) *)
+type condition_name = {
+  name : identifier;
+  value : literal;
+}
+
+(** Data entry can be regular or condition name *)
+type data_entry =
+  | DataDescription of data_description
+  | ConditionName of condition_name
+
+(** Statements *)
+type statement =
+  | IfStmt of {
+      condition : condition node;
+      then_stmts : statement node list;
+      else_stmts : statement node list option;
+    }
+  | EvaluateStmt of {
+      expr : identifier;
+      when_clauses : (value_or_condition node * statement node list) list;
+      when_other : statement node list option;
+    }
+  | PerformStmt of {
+      varying : identifier;
+      from : operand node;
+      by : operand node;
+      until : condition node;
+      body : statement node list;
+    }
+  | MoveStmt of operand node * identifier
+  | AddStmt of operand node * identifier
+  | SubtractStmt of operand node * identifier
+  | ComputeStmt of identifier * arithmetic_expr node
+  | InspectStmt of {
+      target : identifier;
+      tallying : identifier;
+      for_what : inspect_for;
+    }
+  | ValidateStmt of validate_type
+  | AssertStmt of assert_type
+  | RejectStmt of literal option
+
+and inspect_for =
+  | InspectIdentifier of identifier
+  | InspectAnyAsset of identifier
+
+and validate_type =
+  | ValidateSignature of identifier
+  | ValidateTimeAfter of identifier
+  | ValidateTimeBefore of identifier
+
+and assert_type =
+  | AssertOutputHasValue of integer * identifier
+  | AssertOutputHasDatum of integer * identifier
+  | AssertOutputMatches of integer * identifier
+  | AssertMintedValue of identifier
+
+(** Sentence is a list of statements terminated by period *)
+type sentence = statement node list
+
+(** Paragraph *)
+type paragraph = {
+  name : identifier;
+  sentences : sentence list;
+}
+
+(** Select statements for reference scripts and UTXOs *)
+type select_stmt =
+  | SelectScript of identifier * literal  (* name, script-hash *)
+  | SelectUtxo of identifier * literal    (* name, utxo-reference *)
+
+(** IDENTIFICATION DIVISION *)
+type identification_division = {
+  contract_id : identifier;
+  author : identifier option;
+  version : literal option;
+  date_written : literal option;
+  contract_hash : literal option;
+  minting_policy : literal option;
+}
+
+(** ENVIRONMENT DIVISION *)
+type environment_division = {
+  decimal_point_is_comma : bool;
+  reference_scripts : select_stmt list;
+  reference_inputs : select_stmt list;
+}
+
+(** DATA DIVISION *)
+type data_division = {
+  working_storage : data_entry node list;
+  datum_record : data_entry node list;
+  redeemer_record : data_entry node list;
+  script_context_record : data_entry node list;
+}
+
+(** PROCEDURE DIVISION *)
+type procedure_division = {
+  paragraphs : paragraph node list;
+}
+
+(** Complete CABOL program *)
+type program = {
+  identification : identification_division node;
+  environment : environment_division node;
+  data : data_division node;
+  procedure : procedure_division node;
+  end_contract_name : identifier;
+}
+
+(** Helper functions for AST construction *)
+let make_node node loc = { node; loc }
+
+let get_loc n = n.loc
+
+(** Pretty-printing helpers - useful for debugging *)
+let string_of_level = function
+  | Level77 -> "77"
+  | Level01 -> "01"
+  | Level05 -> "05"
+  | Level10 -> "10"
+  | Level15 -> "15"
+
+let string_of_usage = function
+  | Display -> "DISPLAY"
+  | Computational5 -> "COMPUTATIONAL-5"
+  | Comp5 -> "COMP-5"
+
+let string_of_arithmetic_op = function
+  | Add -> "+"
+  | Subtract -> "-"
+  | Multiply -> "*"
+  | Divide -> "/"
+
+let string_of_comparison_op = function
+  | Equal -> "="
+  | NotEqual -> "NOT ="
+  | LessThan -> "<"
+  | NotLessThan -> "NOT <"
+  | GreaterThan -> ">"
+  | NotGreaterThan -> "NOT >"
