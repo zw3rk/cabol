@@ -1,0 +1,12 @@
+(ocamllex lexer)
+
+(library
+ (name cabol_parser)
+ (public_name cabol.parser)
+ (libraries cabol.common)
+ (modules lexer))
+
+(executable
+ (name test_lexer)
+ (modules test_lexer)
+ (libraries cabol.parser))
