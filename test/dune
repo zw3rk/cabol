@@ -1,0 +1,9 @@
+(executable
+ (public_name test_lexer)
+ (name test_lexer)
+ (libraries cabol_parser))
+
+(executable
+ (public_name test_parser_detailed)
+ (name test_parser_detailed)
+ (libraries cabol_parser))

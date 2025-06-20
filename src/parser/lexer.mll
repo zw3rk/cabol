@@ -53,13 +53,19 @@ rule token = parse
   | newline       { update_loc lexbuf; token lexbuf }
   | "*"           { comment lexbuf }
   
-  (* Level numbers *)
-  | "77"          { LEVEL77 }
-  | "01"          { LEVEL01 }
-  | "05"          { LEVEL05 }
-  | "10"          { LEVEL10 }
-  | "15"          { LEVEL15 }
-  | "88"          { LEVEL88 }
+  (* Level numbers - only at start of line, allowing for COBOL indentation *)
+  | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL77 else INTEGER_LITERAL 77 }
+  | "01"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL01 else INTEGER_LITERAL 1 }
+  | "05"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL05 else INTEGER_LITERAL 5 }
+  | "10"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL10 else INTEGER_LITERAL 10 }
+  | "15"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL15 else INTEGER_LITERAL 15 }
+  | "88"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL88 else INTEGER_LITERAL 88 }
   
   (* Operators and delimiters *)
   | '.'           { DOT }
@@ -174,6 +180,9 @@ rule token = parse
       | "CONTRACT" -> CONTRACT
       | "NOT" -> NOT
       | "CONTAINS" -> CONTAINS
+      | "EQUAL" -> EQUAL
+      | "LESS" -> LESS_THAN
+      | "GREATER" -> GREATER_THAN
       
       (* If not a keyword, it's an identifier *)
       | _ -> IDENTIFIER id

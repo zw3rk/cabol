@@ -171,34 +171,58 @@ working_storage_section:
 
 linkage_section:
   | LINKAGE SECTION DOT
-    datum = datum_record
-    redeemer = redeemer_record
-    context = script_context_record
-    { (datum, redeemer, context) }
+    records = list(record_01)
+    { 
+      (* Take first three records as datum, redeemer, context *)
+      let datum = match List.nth_opt records 0 with Some r -> r | None -> [] in
+      let redeemer = match List.nth_opt records 1 with Some r -> r | None -> [] in
+      let context = match List.nth_opt records 2 with Some r -> r | None -> [] in
+      (datum, redeemer, context)
+    }
 
-datum_record:
-  | LEVEL01 DATUM_RECORD DOT
-    entries = list(data_entry)
+record_01:
+  | LEVEL01 record_name DOT
+    entries = list(data_entry_non_01)
     { entries }
-  | LEVEL01 IDENTIFIER DOT
-    entries = list(data_entry)
-    { entries }
+  | n = INTEGER_LITERAL record_name DOT
+    entries = list(data_entry_non_01)
+    { if n = 1 then entries else failwith "Expected 01 level" }
 
-redeemer_record:
-  | LEVEL01 REDEEMER_RECORD DOT
-    entries = list(data_entry)
-    { entries }
-  | LEVEL01 IDENTIFIER DOT
-    entries = list(data_entry)
-    { entries }
+record_name:
+  | DATUM_RECORD { "DATUM_RECORD" }
+  | REDEEMER_RECORD { "REDEEMER_RECORD" }
+  | SCRIPT_CONTEXT_RECORD { "SCRIPT_CONTEXT_RECORD" }
+  | id = IDENTIFIER { id }
 
-script_context_record:
-  | LEVEL01 SCRIPT_CONTEXT_RECORD DOT
-    entries = list(data_entry)
-    { entries }
-  | LEVEL01 IDENTIFIER DOT
-    entries = list(data_entry)
-    { entries }
+(* Data entries that are not 01 level *)
+data_entry_non_01:
+  | desc = data_description_entry_non_01 { desc }
+  | cond = condition_name_entry { cond }
+
+data_description_entry_non_01:
+  | level = level_number_non_01
+    name = IDENTIFIER
+    pic = option(pic_clause)
+    usage = option(usage_clause)
+    occurs = option(occurs_clause)
+    value = option(value_clause)
+    DOT
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value })
+              $startpos $endpos }
+
+level_number_non_01:
+  | LEVEL77 { Level77 }
+  | LEVEL05 { Level05 }  
+  | LEVEL10 { Level10 }
+  | LEVEL15 { Level15 }
+  | n = INTEGER_LITERAL { 
+      match n with
+      | 77 -> Level77
+      | 5 -> Level05
+      | 10 -> Level10
+      | 15 -> Level15
+      | _ -> failwith (Printf.sprintf "Invalid non-01 level number: %d" n)
+    }
 
 data_entry:
   | desc = data_description_entry { desc }
@@ -225,6 +249,15 @@ level_number:
   | LEVEL05 { Level05 }
   | LEVEL10 { Level10 }
   | LEVEL15 { Level15 }
+  | n = INTEGER_LITERAL { 
+      match n with
+      | 77 -> Level77
+      | 1 -> Level01
+      | 5 -> Level05
+      | 10 -> Level10
+      | 15 -> Level15
+      | _ -> failwith (Printf.sprintf "Invalid level number: %d" n)
+    }
 
 pic_clause:
   | PICTURE pic = picture_string { pic }
@@ -439,5 +472,8 @@ operand:
   | id = IDENTIFIER { OpIdentifier id }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
+  | ZERO { OpInteger 0 }
+  | ZEROS { OpInteger 0 }
+  | ZEROES { OpInteger 0 }
 
 %%
