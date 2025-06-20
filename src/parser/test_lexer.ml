@@ -7,7 +7,7 @@ let test_lexer filename =
   
   let rec loop () =
     match Lexer.next_token lexbuf with
-    | Lexer.EOF -> 
+    | Parser.EOF -> 
         Printf.printf "EOF\n";
         close_in channel
     | token ->

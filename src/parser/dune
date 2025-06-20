@@ -1,12 +1,21 @@
 (ocamllex lexer)
 
+(menhir
+ (modules parser)
+ (flags --explain))
+
 (library
  (name cabol_parser)
  (public_name cabol.parser)
  (libraries cabol.common)
- (modules lexer))
+ (modules lexer parser))
 
 (executable
  (name test_lexer)
  (modules test_lexer)
  (libraries cabol.parser))
+
+(executable
+ (name test_parser)
+ (modules test_parser)
+ (libraries cabol.parser cabol.common))
