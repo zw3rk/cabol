@@ -1,0 +1,33 @@
+# OCaml build artifacts
+_build/
+*.cmi
+*.cmo
+*.cmx
+*.cma
+*.cmxa
+*.cmxs
+*.a
+*.o
+*.annot
+*.cmt
+*.cmti
+
+# Dune build artifacts
+.merlin
+.merlin-conf
+dune-project
+
+# Editor files
+*.swp
+*~
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+
+# Direnv
+.direnv/
+
+# Task management
+.gtd/
