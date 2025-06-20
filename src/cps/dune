@@ -1,0 +1,10 @@
+(library
+ (name cabol_cps)
+ (public_name cabol.cps)
+ (libraries cabol.common)
+ (modules cps_ast cps_pp transform))
+
+(executable
+ (name test_cps)
+ (modules test_cps)
+ (libraries cabol.parser cabol.cps))

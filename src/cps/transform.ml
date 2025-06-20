@@ -1,0 +1,332 @@
+(** CPS transformation for CABOL AST
+    
+    This module transforms the direct-style CABOL AST into continuation-passing style,
+    making all control flow explicit for compilation to UPLC. *)
+
+open Cabol_common.Ast
+open Cps_ast
+
+(** Transformation context *)
+type context = {
+  (* Variable mappings *)
+  vars : (identifier * var) list;
+  (* Current continuation *)
+  cont : cont option;
+  (* Data record field mappings *)
+  datum_fields : (identifier * string) list;
+  redeemer_fields : (identifier * string) list;
+  context_fields : (identifier * string) list;
+}
+
+let empty_context = {
+  vars = [];
+  cont = None;
+  datum_fields = [];
+  redeemer_fields = [];
+  context_fields = [];
+}
+
+(** Look up a variable in context *)
+let lookup_var ctx id =
+  try List.assoc id ctx.vars
+  with Not_found -> id  (* Use original name if not mapped *)
+
+(** Add variable binding to context *)
+let _bind_var ctx id var =
+  { ctx with vars = (id, var) :: ctx.vars }
+
+(** Transform operand to CPS term *)
+let transform_operand ctx = function
+  | OpIdentifier id -> mk_var (lookup_var ctx id)
+  | OpLiteral s -> mk_value (VString s)
+  | OpInteger n -> mk_value (VInt n)
+
+(** Transform arithmetic operator *)
+let transform_arith_op = function
+  | Add -> PAdd
+  | Subtract -> PSub
+  | Multiply -> PMul
+  | Divide -> PDiv
+
+(** Transform comparison operator *)
+let transform_comp_op = function
+  | Equal -> PEq
+  | NotEqual -> PNeq
+  | LessThan -> PLt
+  | NotLessThan -> PGte  (* not less than = greater or equal *)
+  | GreaterThan -> PGt
+  | NotGreaterThan -> PLte  (* not greater than = less or equal *)
+
+(** Transform arithmetic expression *)
+let rec transform_arith_expr ctx expr =
+  match expr.node with
+  | AEOperand op -> transform_operand ctx op
+  | AEBinary (left, op, right) ->
+      let k = fresh_cont "arith" in
+      let x = fresh_var "x" in
+      let y = fresh_var "y" in
+      TLetCont (k, [fresh_var "result"],
+        TVar (fresh_var "result"),
+        TLet (x, transform_arith_expr ctx left,
+          TLet (y, transform_arith_expr ctx right,
+            TPrimApp (transform_arith_op op, [TVar x; TVar y], k))))
+
+(** Transform condition *)
+let transform_condition ctx cond =
+  match cond.node with
+  | CondCompare (left, op, right) ->
+      let x = fresh_var "x" in
+      let y = fresh_var "y" in
+      TLet (x, transform_arith_expr ctx left,
+        TLet (y, transform_arith_expr ctx right,
+          TApp (mk_value (VBuiltin "eq"), [
+            TPrimApp (transform_comp_op op, [TVar x; TVar y], fresh_cont "cmp");
+            mk_value (VBool true)
+          ])))
+  | CondIdentifier (id1, id2) ->
+      (* Check if id1 has condition-name id2 *)
+      TApp (mk_value (VBuiltin "hasCondition"), [
+        mk_var (lookup_var ctx id1);
+        mk_value (VString id2)
+      ])
+  | CondContains (list_id, item_id) ->
+      (* Check if list contains item *)
+      let k = fresh_cont "contains" in
+      TPrimApp (PListContains, [
+        mk_var (lookup_var ctx list_id);
+        mk_var (lookup_var ctx item_id)
+      ], k)
+
+(** Transform statement *)
+let rec transform_stmt ctx stmt =
+  match stmt.node with
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      let test = transform_condition ctx condition in
+      let then_branch = transform_stmts ctx then_stmts in
+      let else_branch = match else_stmts with
+        | Some stmts -> transform_stmts ctx stmts
+        | None -> mk_value VUnit
+      in
+      TIf (test, then_branch, else_branch)
+      
+  | MoveStmt (src, dest) ->
+      let src_term = transform_operand ctx src.node in
+      let dest_var = lookup_var ctx dest in
+      TLet (dest_var, src_term, mk_value VUnit)
+      
+  | AddStmt (src, dest) ->
+      let k = fresh_cont "add" in
+      let dest_var = lookup_var ctx dest in
+      TPrimApp (PAdd, [
+        mk_var dest_var;
+        transform_operand ctx src.node
+      ], k)
+      
+  | SubtractStmt (src, dest) ->
+      let k = fresh_cont "sub" in
+      let dest_var = lookup_var ctx dest in
+      TPrimApp (PSub, [
+        mk_var dest_var;
+        transform_operand ctx src.node
+      ], k)
+      
+  | ComputeStmt (dest, expr) ->
+      let dest_var = lookup_var ctx dest in
+      TLet (dest_var, transform_arith_expr ctx expr, mk_value VUnit)
+      
+  | ValidateStmt vtype ->
+      transform_validate ctx vtype
+      
+  | AssertStmt atype ->
+      transform_assert ctx atype
+      
+  | RejectStmt reason ->
+      let msg = match reason with
+        | Some r -> r
+        | None -> "Transaction rejected"
+      in
+      TError msg
+      
+  | EvaluateStmt { expr; when_clauses; when_other } ->
+      transform_evaluate ctx expr when_clauses when_other
+      
+  | PerformStmt { varying; from; by; until; body } ->
+      transform_perform ctx varying from by until body
+      
+  | InspectStmt { target; tallying; for_what } ->
+      transform_inspect ctx target tallying for_what
+
+(** Transform multiple statements *)
+and transform_stmts ctx stmts =
+  match stmts with
+  | [] -> mk_value VUnit
+  | [stmt] -> transform_stmt ctx stmt
+  | stmt :: rest ->
+      let first = transform_stmt ctx stmt in
+      let rest_term = transform_stmts ctx rest in
+      (* Sequential composition *)
+      match first with
+      | TLet (x, e1, _) -> TLet (x, e1, rest_term)
+      | TError _ -> first  (* Error short-circuits *)
+      | _ -> TLet (fresh_var "ignore", first, rest_term)
+
+(** Transform VALIDATE statement *)
+and transform_validate ctx = function
+  | ValidateSignature id ->
+      let k = fresh_cont "validate_sig" in
+      TPrimApp (PValidateSignature, [mk_var (lookup_var ctx id)], k)
+  | ValidateTimeAfter id ->
+      let k = fresh_cont "validate_time" in
+      TPrimApp (PValidateTimeAfter, [mk_var (lookup_var ctx id)], k)
+  | ValidateTimeBefore id ->
+      let k = fresh_cont "validate_time" in
+      TPrimApp (PValidateTimeBefore, [mk_var (lookup_var ctx id)], k)
+
+(** Transform ASSERT statement *)
+and transform_assert ctx = function
+  | AssertOutputHasValue (n, id) ->
+      let k = fresh_cont "assert" in
+      TPrimApp (PAssertOutputHasValue, [
+        mk_value (VInt n);
+        mk_var (lookup_var ctx id)
+      ], k)
+  | AssertOutputHasDatum (n, id) ->
+      let k = fresh_cont "assert" in
+      TPrimApp (PAssertOutputHasDatum, [
+        mk_value (VInt n);
+        mk_var (lookup_var ctx id)
+      ], k)
+  | AssertOutputMatches (n, id) ->
+      let k = fresh_cont "assert" in
+      TPrimApp (PAssertOutputMatches, [
+        mk_value (VInt n);
+        mk_var (lookup_var ctx id)
+      ], k)
+  | AssertMintedValue id ->
+      let k = fresh_cont "assert" in
+      TPrimApp (PAssertMintedValue, [mk_var (lookup_var ctx id)], k)
+
+(** Transform EVALUATE statement *)
+and transform_evaluate ctx expr when_clauses when_other =
+  let expr_var = lookup_var ctx expr in
+  let cases = List.map (fun (value_or_cond, stmts) ->
+    match value_or_cond.node with
+    | ValueCond op ->
+        let pattern = match op with
+          | OpIdentifier id -> PVar (fresh_var id)
+          | OpLiteral s -> PValue (VString s)
+          | OpInteger n -> PValue (VInt n)
+        in
+        (pattern, transform_stmts ctx stmts)
+    | Condition cond ->
+        (* For conditions, we need to transform differently *)
+        (PWildcard, TIf (transform_condition ctx cond,
+                        transform_stmts ctx stmts,
+                        mk_value VUnit))
+  ) when_clauses in
+  let default = Option.map (transform_stmts ctx) when_other in
+  TCase (TVar expr_var, cases, default)
+
+(** Transform PERFORM statement (loop) *)
+and transform_perform ctx varying from by until body =
+  (* Transform to recursive function *)
+  let loop_var = fresh_var "loop" in
+  let counter_var = lookup_var ctx varying in
+  let from_term = transform_operand ctx from.node in
+  let by_term = transform_operand ctx by.node in
+  let until_cond = transform_condition ctx until in
+  let body_term = transform_stmts ctx body in
+  
+  (* Create recursive loop *)
+  TLet (loop_var,
+    TApp (mk_value (VBuiltin "fix"), [
+      TApp (mk_value (VBuiltin "lambda"), [
+        mk_var "self";
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var counter_var;
+          TIf (until_cond,
+            mk_value VUnit,
+            TLet (fresh_var "body_result", body_term,
+              TLet (counter_var,
+                TPrimApp (PAdd, [mk_var counter_var; by_term], fresh_cont "inc"),
+                TApp (mk_var "self", [mk_var counter_var]))))
+        ])
+      ])
+    ]),
+    TApp (mk_var loop_var, [from_term]))
+
+(** Transform INSPECT statement *)
+and transform_inspect ctx target tallying for_what =
+  let target_var = lookup_var ctx target in
+  let _tally_var = lookup_var ctx tallying in
+  match for_what with
+  | InspectIdentifier id ->
+      (* Count occurrences of id in target *)
+      let k = fresh_cont "inspect" in
+      TPrimApp (PListLength, [
+        TApp (mk_value (VBuiltin "filter"), [
+          TApp (mk_value (VBuiltin "eq"), [mk_var (lookup_var ctx id)]);
+          mk_var target_var
+        ])
+      ], k)
+  | InspectAnyAsset id ->
+      (* Count any assets of policy id *)
+      let k = fresh_cont "inspect" in
+      TPrimApp (PListLength, [
+        TApp (mk_value (VBuiltin "filterAssets"), [
+          mk_var (lookup_var ctx id);
+          mk_var target_var
+        ])
+      ], k)
+
+(** Transform data division to context *)
+let transform_data_division data_div =
+  let process_entries entries prefix =
+    List.fold_left (fun acc entry ->
+      match entry.node with
+      | DataDescription desc ->
+          (desc.name, prefix ^ "_" ^ desc.name) :: acc
+      | ConditionName _ -> acc  (* Skip condition names for now *)
+    ) [] entries
+  in
+  {
+    empty_context with
+    datum_fields = process_entries data_div.node.datum_record "datum";
+    redeemer_fields = process_entries data_div.node.redeemer_record "redeemer";
+    context_fields = process_entries data_div.node.script_context_record "ctx";
+  }
+
+(** Transform procedure division *)
+let transform_procedure ctx proc_div =
+  let paragraphs = proc_div.node.paragraphs in
+  (* For now, just transform all paragraphs sequentially *)
+  let all_stmts = List.concat_map (fun para ->
+    List.concat para.node.sentences
+  ) paragraphs in
+  transform_stmts ctx all_stmts
+
+(** Main transformation function *)
+let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
+  (* Reset fresh name generation *)
+  reset_fresh_vars ();
+  reset_fresh_conts ();
+  
+  (* Build initial context from data division *)
+  let ctx = transform_data_division prog.data in
+  
+  (* Transform procedure division *)
+  let body = transform_procedure ctx prog.procedure in
+  
+  (* Wrap in datum/redeemer/context extraction *)
+  let wrapped_body =
+    TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),
+      TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
+        TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
+          body)))
+  in
+  
+  {
+    name = prog.identification.node.contract_id;
+    params = ["datum"; "redeemer"; "scriptContext"];
+    body = wrapped_body;
+  }
