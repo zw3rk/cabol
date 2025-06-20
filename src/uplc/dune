@@ -3,3 +3,13 @@
  (public_name cabol.uplc)
  (libraries zarith cabol.cps)
  (modules uplc_ast uplc_pp codegen))
+
+(executable
+ (name test_uplc)
+ (modules test_uplc)
+ (libraries cabol.uplc zarith))
+
+(executable
+ (name example_validator)
+ (modules example_validator)
+ (libraries cabol.uplc zarith))
