@@ -1,0 +1,144 @@
+# Extended CABOL Syntax Implementation Summary
+
+## Overview
+
+This document summarizes the extended CABOL syntax features that have been implemented to support Cardano smart contract development while maintaining COBOL idioms.
+
+## Implemented Features
+
+### 1. Multi-Dimensional Arrays
+- **Syntax**: `ARRAY(idx1, idx2, ...)`
+- **Example**: `MOVE MY-MATRIX(2, 3) TO COUNTER`
+- **Status**: Parser implemented, code generation needs work for proper list indexing
+
+### 2. Qualified Field References
+- **Syntax**: `FIELD OF RECORD` or `FIELD IN RECORD`
+- **Example**: `MOVE BENEFICIARY OF DATUM-RECORD TO POLICY-ID`
+- **Status**: Parser implemented, CPS transformation working
+
+### 3. Additional Level Numbers
+- **Added**: Level 20 and 25 for finer-grained data structuring
+- **Example**: 
+  ```cobol
+  01 MY-RECORD.
+      05 FIELD-1 PIC 9(10).
+      20 SUB-FIELD PIC X(20).
+      25 DETAIL PIC 9(5).
+  ```
+- **Status**: Fully implemented
+
+### 4. USAGE BINARY
+- **Purpose**: Support for ByteString data type
+- **Example**: `01 HASH-VALUE PIC X(32) USAGE BINARY`
+- **Status**: Parser implemented, type tracking in progress
+
+### 5. Intrinsic Functions
+- **Syntax**: `FUNCTION name(args)`
+- **Supported Functions**:
+  - `SHA2-256`, `SHA3-256`, `BLAKE2B-256`
+  - `VERIFY-ED25519`
+  - `APPEND-BYTESTRING`, `SLICE-BYTESTRING`
+  - `LENGTH-BYTESTRING`, `EQ-BYTESTRING`, `LT-BYTESTRING`
+- **Example**: `IF FUNCTION SHA2-256(MY-BYTES) = EXPECTED-HASH`
+- **Status**: CPS transformation implemented, mapped to UPLC builtins
+
+### 6. Extended Boolean Operations
+- **Added**: `AND`, `OR`, `NOT`, `TRUE`, `FALSE`
+- **Example**: `IF COUNTER > 0 AND NOT ERROR-FLAG`
+- **Status**: Fully implemented with short-circuit evaluation
+
+### 7. IN Operator
+- **Syntax**: `item IN array`
+- **Example**: `IF TOKEN-ID IN ALLOWED-TOKENS`
+- **Status**: Parser implemented, transforms to list contains operation
+
+### 8. EVALUATE TRUE
+- **Purpose**: Conditional cascades
+- **Example**:
+  ```cobol
+  EVALUATE TRUE
+      WHEN COUNTER = 0 MOVE 10 TO RESULT
+      WHEN COUNTER < 5 MOVE 20 TO RESULT
+      WHEN OTHER MOVE 99 TO RESULT
+  END-EVALUATE
+  ```
+- **Status**: Implemented, transforms to if-then-else chains
+
+### 9. TRANSACTION SECTION
+- **Purpose**: Access transaction data directly
+- **Example**:
+  ```cobol
+  TRANSACTION SECTION.
+      01 TX-FEE PIC 9(10).
+      01 TX-INPUTS OCCURS 10 TIMES.
+  ```
+- **Status**: Parser implemented, fields accessible through scriptContext
+
+## Partially Implemented Features
+
+### 1. Array Indexing
+- Current limitation: Only simple array access works
+- Multi-dimensional arrays parse but need proper code generation
+- List indexing requires implementing tail/head operations
+
+### 2. WHEN OTHER
+- Parsing issues remain with WHEN OTHER in EVALUATE statements
+- Works in EVALUATE TRUE but not regular EVALUATE
+
+### 3. Pattern Matching
+- EVALUATE on variables generates TCase in CPS
+- UPLC codegen for TCase not yet implemented
+
+### 4. Field Offset Mapping
+- Record field access works but uses placeholder indices
+- Need proper field offset calculation
+
+## Usage Examples
+
+### Example 1: Time Validation with TRANSACTION SECTION
+```cobol
+TRANSACTION SECTION.
+    01 TX-VALID-RANGE.
+        05 LOWER-BOUND PIC 9(10).
+        05 UPPER-BOUND PIC 9(10).
+
+PROCEDURE DIVISION.
+    IF LOWER-BOUND > DEADLINE
+        REJECT TRANSACTION BECAUSE "Too late"
+    END-IF.
+```
+
+### Example 2: Cryptographic Operations
+```cobol
+01 TOKEN-ID PIC X(32) USAGE BINARY.
+01 EXPECTED-HASH PIC X(32) USAGE BINARY.
+
+IF FUNCTION SHA2-256(TOKEN-ID) = EXPECTED-HASH
+    VALIDATE SIGNATURE OF MINTER
+END-IF.
+```
+
+### Example 3: EVALUATE TRUE for Complex Logic
+```cobol
+EVALUATE TRUE
+    WHEN IS-MINTING AND AMOUNT > 0
+        PERFORM MINT-VALIDATION
+    WHEN IS-BURNING AND AMOUNT < 0
+        PERFORM BURN-VALIDATION
+    WHEN OTHER
+        REJECT TRANSACTION BECAUSE "Invalid operation"
+END-EVALUATE.
+```
+
+## Future Work
+
+1. Complete pattern matching implementation in UPLC codegen
+2. Implement proper list indexing with recursive tail operations
+3. Add field offset tracking for accurate record access
+4. Fix WHEN OTHER parsing in regular EVALUATE
+5. Implement INSPECT statement variants
+6. Add more intrinsic functions as needed
+
+## Conclusion
+
+The extended CABOL syntax successfully brings COBOL idioms to Cardano smart contract development. While some features need refinement, the core functionality enables writing readable, maintainable smart contracts in a familiar business-oriented style.
