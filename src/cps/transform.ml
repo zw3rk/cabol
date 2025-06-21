@@ -366,35 +366,64 @@ and transform_validate ctx = function
       let k = fresh_cont "validate_sig" in
       TPrimApp (PValidateSignature, [transform_identifier ctx id], k)
   | ValidateTimeAfter id ->
-      (* Time validation: check if tx starts after given timestamp
-         For now, we simplify this by assuming scriptContext has a field
-         that can be compared directly. In reality, we'd need to extract
-         the valid range from the script context Data structure.
+      (* Time validation: check if tx valid range starts after given timestamp *)
+      let deadline_timestamp = transform_identifier ctx id in
+      
+      (* Access the script context parameter *)
+      let context_param = Option.value ctx.context_param_name ~default:"scriptContext" in
+      
+      (* In Plutus Data encoding, ScriptContext is typically:
+         Constr 0 [txInfo, purpose]
+         where txInfo contains the valid range
+         
+         For simplicity, we'll assume the CABOL program defines the structure
+         in LINKAGE SECTION with the fields we need to access.
       *)
-      let timestamp = transform_identifier ctx id in
-      (* For MVP, we'll just check that the timestamp is positive
-         as a placeholder for proper time validation *)
-      let zero = mk_value (VInt 0) in
+      
+      (* Check if we have direct access to range fields *)
+      let range_start_term = 
+        (* Look for RANGE-START or SCR-RANGE-START in context fields *)
+        if List.exists (fun (name, _) -> name = "RANGE-START") ctx.context_fields then
+          TSelect (mk_var context_param, "RANGE-START")
+        else if List.exists (fun (name, _) -> name = "SCR-RANGE-START") ctx.context_fields then
+          TSelect (mk_var context_param, "SCR-RANGE-START")
+        else
+          (* Default to RANGE-START *)
+          TSelect (mk_var context_param, "RANGE-START")
+      in
+      
+      (* Compare: range_start > deadline *)
       let k = fresh_cont "validate_time" in
       let cond_var = fresh_var "time_valid" in
       TLet (cond_var,
-        TPrimApp (PLt, [zero; timestamp], k),
+        TPrimApp (PLt, [deadline_timestamp; range_start_term], k),
         TIf (TVar cond_var,
           mk_value VUnit,  (* Success - continue *)
           TError "Transaction not valid yet"))
       
   | ValidateTimeBefore id ->
-      (* Time validation: check if tx ends before given timestamp  
-         For now, we simplify this check as well.
-      *)
-      let timestamp = transform_identifier ctx id in
-      (* For MVP, we'll check that timestamp is less than a large value
-         as a placeholder for proper time validation *)
-      let max_time = mk_value (VInt 9999999999) in
+      (* Time validation: check if tx valid range ends before given timestamp *)
+      let expiry_timestamp = transform_identifier ctx id in
+      
+      (* Access the script context parameter *)
+      let context_param = Option.value ctx.context_param_name ~default:"scriptContext" in
+      
+      (* Look for range end field *)
+      let range_end_term = 
+        if List.exists (fun (name, _) -> name = "RANGE-END") ctx.context_fields then
+          TSelect (mk_var context_param, "RANGE-END")
+        else if List.exists (fun (name, _) -> name = "SCR-RANGE-END") ctx.context_fields then
+          TSelect (mk_var context_param, "SCR-RANGE-END")
+        else
+          (* Default to RANGE-END *)
+          TSelect (mk_var context_param, "RANGE-END")
+      in
+      
+      (* Compare: range_end < expiry *)
       let k = fresh_cont "validate_time" in
       let cond_var = fresh_var "time_valid" in
       TLet (cond_var,
-        TPrimApp (PLt, [timestamp; max_time], k),
+        TPrimApp (PLt, [range_end_term; expiry_timestamp], k),
         TIf (TVar cond_var,
           mk_value VUnit,  (* Success - continue *)
           TError "Transaction expired"))
