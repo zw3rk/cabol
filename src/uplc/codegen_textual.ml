@@ -139,6 +139,7 @@ let convert_primop = function
   | PEqualsByteString -> EqualsByteString
   | PLessThanByteString -> LessThanByteString
   | PError -> failwith "PError is handled specially"
+  | PTrace -> Trace
 
 (** Generate UPLC term from CPS value *)
 let generate_value _env = function

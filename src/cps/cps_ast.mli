@@ -60,6 +60,8 @@ type primop =
   | PLessThanByteString
   (* Error *)
   | PError
+  (* Debug/Trace *)
+  | PTrace
 
 (** CPS terms - all control flow is explicit *)
 type term =

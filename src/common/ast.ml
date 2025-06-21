@@ -163,6 +163,7 @@ type statement =
   | RejectStmt of literal option
   | GobackStmt of operand option  (* GOBACK RETURNING value *)
   | AcceptStmt                     (* ACCEPT TRANSACTION *)
+  | DisplayStmt of operand         (* DISPLAY for debugging *)
 
 and inspect_for =
   | InspectIdentifier of identifier

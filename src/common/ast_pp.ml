@@ -190,6 +190,8 @@ let rec show_statement = function
   
   | AcceptStmt ->
       "ACCEPT TRANSACTION"
+  | DisplayStmt op ->
+      Printf.sprintf "DISPLAY %s" (show_operand op)
 
 (** Show data description *)
 let show_data_description dd =

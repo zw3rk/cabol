@@ -1,0 +1,51 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. VestingWithDebug.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VESTING-DATA.
+   05 BENEFICIARY PIC X(56).
+   05 UNLOCK-TIME PIC S9(18).
+   
+01 WITHDRAWAL.
+   05 WITHDRAW-AMOUNT PIC 9(18).
+   
+01 CONTEXT.
+   05 TX-TIME PIC S9(18).
+   05 SIGNER PIC X(56).
+
+PROCEDURE DIVISION.
+MAIN.
+    * Debug: Display the unlock time
+    DISPLAY "Unlock time:".
+    DISPLAY UNLOCK-TIME.
+    
+    * Debug: Display current transaction time
+    DISPLAY "Transaction time:".
+    DISPLAY TX-TIME.
+    
+    * Check if vesting period has passed
+    IF TX-TIME < UNLOCK-TIME
+        DISPLAY "Transaction too early"
+        REJECT TRANSACTION BECAUSE "Vesting period not complete"
+    END-IF.
+    
+    * Debug: Display who's trying to withdraw
+    DISPLAY "Withdrawal requested by:".
+    DISPLAY SIGNER.
+    DISPLAY "Expected beneficiary:".
+    DISPLAY BENEFICIARY.
+    
+    * Check if correct beneficiary
+    IF SIGNER IS NOT EQUAL TO BENEFICIARY
+        DISPLAY "Wrong beneficiary"
+        REJECT TRANSACTION BECAUSE "Not authorized"
+    END-IF.
+    
+    * All checks passed
+    DISPLAY "All checks passed - approving withdrawal".
+    ACCEPT.
+    
+END CONTRACT VestingWithDebug.

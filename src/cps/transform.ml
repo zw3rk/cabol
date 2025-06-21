@@ -354,6 +354,15 @@ let rec transform_stmt ctx stmt =
   | AcceptStmt ->
       (* ACCEPT TRANSACTION - returns unit and halts *)
       THalt (mk_value VUnit)
+      
+  | DisplayStmt op ->
+      (* DISPLAY for debugging - use trace and continue *)
+      let value = transform_operand ctx op in
+      let k = fresh_cont "display" in
+      let result = fresh_var "trace_result" in
+      TLetCont (k, [result],
+        mk_value VUnit,  (* Continue with unit after trace *)
+        TPrimApp (PTrace, [value], k))
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =

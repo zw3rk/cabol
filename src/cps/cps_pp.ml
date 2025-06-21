@@ -51,6 +51,7 @@ let pp_primop fmt = function
   | PEqualsByteString -> fprintf fmt "equalsByteString"
   | PLessThanByteString -> fprintf fmt "lessThanByteString"
   | PError -> fprintf fmt "error"
+  | PTrace -> fprintf fmt "trace"
 
 (** Print a pattern *)
 let rec pp_pattern fmt = function

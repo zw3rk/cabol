@@ -357,6 +357,7 @@ statement:
   | s = reject_statement { s }
   | s = goback_statement { s }
   | s = accept_statement { s }
+  | s = display_statement { s }
 
 if_statement:
   | IF cond = condition
@@ -479,6 +480,10 @@ accept_statement:
     { mk_node AcceptStmt $startpos $endpos }
   | ACCEPT
     { mk_node AcceptStmt $startpos $endpos }
+
+display_statement:
+  | DISPLAY value = operand
+    { mk_node (DisplayStmt value) $startpos $endpos }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }
