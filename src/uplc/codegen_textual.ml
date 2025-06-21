@@ -100,8 +100,27 @@ let generate_value _env = function
       Constant Unit
   
   | VBuiltin name ->
-      (* Map builtin names to UPLC builtins *)
-      failwith (Printf.sprintf "Builtin %s not yet mapped" name)
+      (* Map builtin names to UPLC builtins or implementations *)
+      match name with
+      | "fix" ->
+          (* Y combinator: λf.(λx.f (x x)) (λx.f (x x)) *)
+          (* In practice, we use a simpler version with delay/force for call-by-value *)
+          let f = "f" in
+          let x = "x" in
+          Lambda (Name (f, 0),
+            Apply (
+              Lambda (Name (x, 0), 
+                Apply (Var (Name (f, 0)), 
+                       Delay (Apply (Var (Name (x, 0)), Var (Name (x, 0)))))),
+              Lambda (Name (x, 0),
+                Apply (Var (Name (f, 0)),
+                       Delay (Apply (Var (Name (x, 0)), Var (Name (x, 0))))))))
+      | "lambda" ->
+          (* Identity function that just returns its argument *)
+          (* This is used as a marker in the CPS, we handle it specially *)
+          Lambda (Name ("x", 0), Var (Name ("x", 0)))
+      | _ ->
+          failwith (Printf.sprintf "Builtin %s not yet mapped" name)
 
 (** Generate UPLC term from CPS term *)
 let rec generate_term env = function
@@ -139,10 +158,17 @@ let rec generate_term env = function
       generate_term env' body
   
   | TApp (f, args) ->
-      (* Function application *)
-      let f_term = generate_term env f in
-      let args_terms = List.map (generate_term env) args in
-      List.fold_left (fun acc arg -> Apply (acc, arg)) f_term args_terms
+      (* Special case for builtin lambda application *)
+      begin match f, args with
+      | TValue (VBuiltin "lambda"), [TVar param; body] ->
+          (* Transform (builtin:lambda param body) into Lambda *)
+          Lambda (Name (param, 0), generate_term (Env.bind_var param env) body)
+      | _ ->
+          (* Normal function application *)
+          let f_term = generate_term env f in
+          let args_terms = List.map (generate_term env) args in
+          List.fold_left (fun acc arg -> Apply (acc, arg)) f_term args_terms
+      end
   
   | TContApp (k, args) ->
       (* Continuation application *)

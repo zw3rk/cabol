@@ -144,17 +144,15 @@ let rec transform_stmt ctx stmt =
       
   | AddStmt (src, dest) ->
       let k = fresh_cont "add" in
-      let dest_var = lookup_var ctx dest in
       TPrimApp (PAdd, [
-        mk_var dest_var;
+        transform_identifier ctx dest;
         transform_operand ctx src.node
       ], k)
       
   | SubtractStmt (src, dest) ->
       let k = fresh_cont "sub" in
-      let dest_var = lookup_var ctx dest in
       TPrimApp (PSub, [
-        mk_var dest_var;
+        transform_identifier ctx dest;
         transform_operand ctx src.node
       ], k)
       
