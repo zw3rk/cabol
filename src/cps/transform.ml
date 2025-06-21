@@ -327,14 +327,14 @@ let rec transform_stmt ctx stmt =
       transform_inspect ctx target tallying for_what
       
   | GobackStmt ret ->
-      (* For now, just return the value or unit *)
+      (* GOBACK RETURNING value - this should halt execution with the return value *)
       (match ret with
-       | None -> mk_value VUnit
-       | Some op -> transform_operand ctx op)
+       | None -> THalt (mk_value VUnit)
+       | Some op -> THalt (transform_operand ctx op))
       
   | AcceptStmt ->
-      (* Accept transaction - for now just return unit *)
-      mk_value VUnit
+      (* ACCEPT TRANSACTION - returns unit and halts *)
+      THalt (mk_value VUnit)
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =
@@ -597,20 +597,58 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     TLet (var_name, init_val, acc_body)
   ) body ws_vars in
   
-  (* For now, always generate 3-parameter validators as the parser
-     doesn't distinguish between presence/absence of LINKAGE SECTION.
-     Future enhancement: modify parser to track this information. *)
+  (* Extract parameter names from LINKAGE SECTION top-level items *)
+  let extract_linkage_params data_div =
+    let extract_top_level entries =
+      List.filter_map (fun entry ->
+        match entry.node with
+        | DataDescription desc when desc.level = Level01 ->
+            Some desc.name
+        | _ -> None
+      ) entries
+    in
+    (* Combine all top-level LINKAGE SECTION items *)
+    extract_top_level data_div.node.datum_record @
+    extract_top_level data_div.node.redeemer_record @
+    extract_top_level data_div.node.script_context_record
+  in
   
-  (* Wrap in datum/redeemer/context extraction *)
-  let wrapped_body =
-    TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),
-      TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
-        TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
-          body_with_ws)))
+  let param_names = extract_linkage_params prog.data in
+  
+  (* Generate parameter extraction based on what's in LINKAGE SECTION *)
+  let wrapped_body = 
+    if param_names = [] then
+      (* No LINKAGE SECTION - just the body *)
+      body_with_ws
+    else
+      (* Standard Plutus validator pattern *)
+      match param_names with
+      | ["DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD"] ->
+          (* Standard 3-parameter validator *)
+          TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),
+            TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
+              TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
+                body_with_ws)))
+      | ["REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD"] ->
+          (* Minting policy - 2 parameters *)
+          TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
+            TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
+              body_with_ws))
+      | _ ->
+          (* Custom parameters - just use their names as-is *)
+          body_with_ws
+  in
+  
+  (* Map LINKAGE SECTION names to parameter names *)
+  let map_param_name = function
+    | "DATUM-RECORD" -> "datum"
+    | "REDEEMER-RECORD" -> "redeemer" 
+    | "SCRIPT-CONTEXT-RECORD" -> "scriptContext"
+    | name -> String.lowercase_ascii name
   in
   
   {
     name = prog.identification.node.contract_id;
-    params = ["datum"; "redeemer"; "scriptContext"];
+    params = if param_names = [] then [] else List.map map_param_name param_names;
     body = wrapped_body;
   }

@@ -432,10 +432,12 @@ let generate_program_with_field_info field_info cps_term =
 
 let generate_validator_program params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  (* Ensure we have at least one parameter for a valid validator *)
+  let validator_params = if params = [] then ["_"] else params in
   (* Build initial environment with parameter bindings *)
   let init_env = 
     List.fold_left (fun env p -> Env.bind_var p env) 
-      Env.empty (List.rev params)
+      Env.empty (List.rev validator_params)
   in
   (* Generate the body with proper environment *)
   let body_term = generate_term init_env body in
@@ -446,16 +448,18 @@ let generate_validator_program params body =
     | p :: rest ->
         Lambda (Name (sanitize_name p, 0), wrap_params rest body_term)
   in
-  let validator_term = wrap_params params body_term in
+  let validator_term = wrap_params validator_params body_term in
   { version = version; term = validator_term }
 
 let generate_validator_program_with_field_info field_info params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  (* Ensure we have at least one parameter for a valid validator *)
+  let validator_params = if params = [] then ["_"] else params in
   (* Build initial environment with parameter bindings and field info *)
   let init_env = 
     let env = Env.with_field_info field_info Env.empty in
     List.fold_left (fun env p -> Env.bind_var p env) 
-      env (List.rev params)
+      env (List.rev validator_params)
   in
   (* Generate the body with proper environment *)
   let body_term = generate_term init_env body in
@@ -466,5 +470,5 @@ let generate_validator_program_with_field_info field_info params body =
     | p :: rest ->
         Lambda (Name (sanitize_name p, 0), wrap_params rest body_term)
   in
-  let validator_term = wrap_params params body_term in
+  let validator_term = wrap_params validator_params body_term in
   { version = version; term = validator_term }

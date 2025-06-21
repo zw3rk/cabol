@@ -346,6 +346,8 @@ let generate_program_with_field_info field_info cps_term =
 
 let generate_validator_program params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  (* Ensure we have at least one parameter for a valid validator *)
+  let validator_params = if params = [] then ["_"] else params in
   (* Build initial environment with parameter bindings *)
   (* Parameters are bound in reverse order for De Bruijn indices *)
   let init_env = 
@@ -356,7 +358,7 @@ let generate_validator_program params body =
           let env' = Env.bind_var p env in
           bind_params env' rest (idx + 1)
     in
-    bind_params Env.empty (List.rev params) 0
+    bind_params Env.empty (List.rev validator_params) 0
   in
   (* Generate the body with proper environment *)
   let body_term = generate_term init_env body in
@@ -367,11 +369,13 @@ let generate_validator_program params body =
     | p :: rest ->
         Lambda (Name (fresh_var p, 0), wrap_params rest body_term)
   in
-  let validator_term = wrap_params params body_term in
+  let validator_term = wrap_params validator_params body_term in
   { version = version; term = validator_term }
 
 let generate_validator_program_with_field_info field_info params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  (* Ensure we have at least one parameter for a valid validator *)
+  let validator_params = if params = [] then ["_"] else params in
   (* Build initial environment with parameter bindings and field info *)
   let init_env = 
     let rec bind_params env params idx =
@@ -382,7 +386,7 @@ let generate_validator_program_with_field_info field_info params body =
           bind_params env' rest (idx + 1)
     in
     let env = Env.with_field_info field_info Env.empty in
-    bind_params env (List.rev params) 0
+    bind_params env (List.rev validator_params) 0
   in
   (* Generate the body with proper environment *)
   let body_term = generate_term init_env body in
@@ -393,5 +397,5 @@ let generate_validator_program_with_field_info field_info params body =
     | p :: rest ->
         Lambda (Name (fresh_var p, 0), wrap_params rest body_term)
   in
-  let validator_term = wrap_params params body_term in
+  let validator_term = wrap_params validator_params body_term in
   { version = version; term = validator_term }
