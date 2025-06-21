@@ -61,6 +61,9 @@ let compile_command filename =
         datum_fields = field_info.datum_fields;
         redeemer_fields = field_info.redeemer_fields;
         context_fields = field_info.context_fields;
+        datum_param_name = field_info.datum_param_name;
+        redeemer_param_name = field_info.redeemer_param_name;
+        context_param_name = field_info.context_param_name;
       } in
       
       (* Use the CPS program's parameters to generate the validator with field info *)

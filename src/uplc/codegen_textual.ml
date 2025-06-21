@@ -25,20 +25,36 @@ module FieldInfo = struct
     datum_fields: (string * int) list;
     redeemer_fields: (string * int) list;
     context_fields: (string * int) list;
+    (* Store the actual parameter names from LINKAGE SECTION *)
+    datum_param_name: string option;
+    redeemer_param_name: string option;
+    context_param_name: string option;
   }
   
   let empty = {
     datum_fields = [];
     redeemer_fields = [];
     context_fields = [];
+    datum_param_name = None;
+    redeemer_param_name = None;
+    context_param_name = None;
   }
   
   let lookup_field_position field_name record_name field_info =
-    match record_name with
-    | "datum" -> List.assoc_opt field_name field_info.datum_fields
-    | "redeemer" -> List.assoc_opt field_name field_info.redeemer_fields
-    | "scriptContext" -> List.assoc_opt field_name field_info.context_fields
-    | _ -> None
+    (* Check using actual parameter names if available *)
+    if (field_info.datum_param_name = Some record_name) then
+      List.assoc_opt field_name field_info.datum_fields
+    else if (field_info.redeemer_param_name = Some record_name) then
+      List.assoc_opt field_name field_info.redeemer_fields
+    else if (field_info.context_param_name = Some record_name) then
+      List.assoc_opt field_name field_info.context_fields
+    else
+      (* Fallback to hardcoded names for compatibility *)
+      match record_name with
+      | "datum" -> List.assoc_opt field_name field_info.datum_fields
+      | "redeemer" -> List.assoc_opt field_name field_info.redeemer_fields
+      | "scriptContext" -> List.assoc_opt field_name field_info.context_fields
+      | _ -> None
 end
 
 (** Environment for tracking variable bindings during code generation *)
@@ -279,8 +295,11 @@ let rec generate_term env = function
           (match FieldInfo.lookup_field_position field rname env.field_info with
            | Some position ->
                (* Generate field access using position *)
-               (* For Plutus Data structures, we need to destructure *)
-               if rname = "datum" || rname = "redeemer" || rname = "scriptContext" then
+               (* For Plutus Data structures (all LINKAGE SECTION params), we need to destructure *)
+               (* Check if this is one of the linkage parameters *)
+               if (env.field_info.datum_param_name = Some rname) ||
+                  (env.field_info.redeemer_param_name = Some rname) ||
+                  (env.field_info.context_param_name = Some rname) then
                  (* Assume these are Data values encoded as lists *)
                  (* Apply tailList position times, then headList *)
                  let rec apply_tail_n n term =

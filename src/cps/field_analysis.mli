@@ -5,6 +5,10 @@ type field_info = {
   datum_fields: (string * int) list;
   redeemer_fields: (string * int) list;
   context_fields: (string * int) list;
+  (* Store the actual parameter names from LINKAGE SECTION *)
+  datum_param_name: string option;
+  redeemer_param_name: string option;
+  context_param_name: string option;
 }
 
 (** Empty field information *)
