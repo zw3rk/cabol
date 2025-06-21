@@ -1,0 +1,49 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SimpleMultisig.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SIGNERS.
+   05 SIGNER-1 PIC X(56).
+   05 SIGNER-2 PIC X(56).
+   05 SIGNER-3 PIC X(56).
+   
+01 ACTION.
+   05 FILLER PIC X(1).
+   
+01 CONTEXT.
+   05 TX-SIGNER-1 PIC X(56).
+   05 TX-SIGNER-2 PIC X(56).
+   05 TX-SIGNER-3 PIC X(56).
+
+PROCEDURE DIVISION.
+MAIN.
+    * Count signatures by checking each signer explicitly
+    * This is a workaround until CONTAINS is implemented
+    
+    * Check if at least 2 of the 3 signers have signed
+    * We check all combinations
+    
+    IF SIGNER-1 = TX-SIGNER-1 OR SIGNER-1 = TX-SIGNER-2 OR SIGNER-1 = TX-SIGNER-3
+        IF SIGNER-2 = TX-SIGNER-1 OR SIGNER-2 = TX-SIGNER-2 OR SIGNER-2 = TX-SIGNER-3
+            * At least 2 signers present
+            ACCEPT
+        END-IF
+        IF SIGNER-3 = TX-SIGNER-1 OR SIGNER-3 = TX-SIGNER-2 OR SIGNER-3 = TX-SIGNER-3
+            * At least 2 signers present
+            ACCEPT
+        END-IF
+    END-IF.
+    
+    IF SIGNER-2 = TX-SIGNER-1 OR SIGNER-2 = TX-SIGNER-2 OR SIGNER-2 = TX-SIGNER-3
+        IF SIGNER-3 = TX-SIGNER-1 OR SIGNER-3 = TX-SIGNER-2 OR SIGNER-3 = TX-SIGNER-3
+            * At least 2 signers present
+            ACCEPT
+        END-IF
+    END-IF.
+    
+    REJECT TRANSACTION BECAUSE "Need at least 2 signatures".
+    
+END CONTRACT SimpleMultisig.
