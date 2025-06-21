@@ -179,38 +179,12 @@ linkage_section:
   | LINKAGE SECTION DOT
     records = list(linkage_record)
     { 
-      (* Separate records by their type based on name *)
-      let datum_records = ref [] in
-      let redeemer_records = ref [] in
-      let context_records = ref [] in
-      
-      (* Helper function to check if a string contains a substring (case-insensitive) *)
-      let contains_substring s sub =
-        let s_upper = String.uppercase_ascii s in
-        let sub_upper = String.uppercase_ascii sub in
-        let rec check_at pos =
-          if pos + String.length sub_upper > String.length s_upper then
-            false
-          else if String.sub s_upper pos (String.length sub_upper) = sub_upper then
-            true
-          else
-            check_at (pos + 1)
-        in
-        check_at 0
-      in
-      
-      List.iter (fun (name, entries) ->
-        (* Check if name contains DATUM, REDEEMER, or CONTEXT/SCRIPT-CONTEXT *)
-        if contains_substring name "DATUM" then
-          datum_records := entries
-        else if contains_substring name "REDEEMER" then
-          redeemer_records := entries
-        else if contains_substring name "CONTEXT" || 
-                String.uppercase_ascii name = "SCRIPT-CONTEXT-RECORD" then
-          context_records := entries
-      ) records;
-      
-      (!datum_records, !redeemer_records, !context_records)
+      (* Use positional mapping: 1st record = datum, 2nd = redeemer, 3rd = context *)
+      match records with
+      | [] -> ([], [], [])
+      | [(_, entries1)] -> (entries1, [], [])
+      | [(_, entries1); (_, entries2)] -> (entries1, entries2, [])
+      | (_, entries1) :: (_, entries2) :: (_, entries3) :: _ -> (entries1, entries2, entries3)
     }
 
 transaction_section:
