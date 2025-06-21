@@ -117,10 +117,30 @@ let mk_error msg = TError msg
 (** Generate fresh variable names *)
 let fresh_var_counter = ref 0
 
-let fresh_var prefix =
-  let n = !fresh_var_counter in
-  incr fresh_var_counter;
-  Printf.sprintf "%s_%d" prefix n
+(** Common variable name sequence *)
+let var_names = [|"x"; "y"; "z"; "a"; "b"; "c"; "d"; "e"; "f"; "g"; "h"; "i"; "j"; "k"; "m"; "n"; "p"; "q"; "r"; "s"; "t"; "u"; "v"; "w"|]
+
+let fresh_var hint =
+  (* Special cases that should keep their names *)
+  match hint with
+  | "datum" | "redeemer" | "scriptContext" -> hint
+  | _ ->
+      let n = !fresh_var_counter in
+      incr fresh_var_counter;
+      let num_vars = Array.length var_names in
+      let base_idx = n mod num_vars in
+      let cycle = n / num_vars in
+      let base_name = 
+        (* If hint is already a single letter, try to use it *)
+        if String.length hint = 1 && hint.[0] >= 'a' && hint.[0] <= 'z' then
+          hint
+        else
+          var_names.(base_idx)
+      in
+      if cycle = 0 then
+        base_name
+      else
+        Printf.sprintf "%s_%d" base_name cycle
 
 let reset_fresh_vars () =
   fresh_var_counter := 0
@@ -128,10 +148,13 @@ let reset_fresh_vars () =
 (** Generate fresh continuation names *)
 let fresh_cont_counter = ref 0
 
-let fresh_cont prefix =
+let fresh_cont hint =
   let n = !fresh_cont_counter in
   incr fresh_cont_counter;
-  Printf.sprintf "%s_%d" prefix n
+  if n = 0 then
+    "k" ^ hint  (* First continuation: karith, kcmp, etc. *)
+  else
+    Printf.sprintf "k%s_%d" hint n
 
 let reset_fresh_conts () =
   fresh_cont_counter := 0
