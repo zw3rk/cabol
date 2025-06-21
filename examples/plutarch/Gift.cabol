@@ -1,0 +1,37 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTARCH-GIFT.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Plutarch gift validator
+      * NFT owner can gift assets to beneficiary
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Beneficiary (as ByteString)
+       01 GIFT-DATUM.
+          05 BENEFICIARY      PIC X(56).
+      *
+      * REDEEMER: Not used (ByteString)
+       01 GIFT-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-GIFT.
+      *
+      * Check beneficiary is signatory
+           IF NOT BENEFICIARY IN SIGNATORIES
+              REJECT TRANSACTION BECAUSE "not-beneficiary"
+           END-IF.
+      *
+       END CONTRACT PLUTARCH-GIFT.

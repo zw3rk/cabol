@@ -1,0 +1,83 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTS-ORACLE.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of plu-ts oracle
+      * Provides data feed on-chain
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Oracle state
+       01 ORACLE-DATUM.
+          05 ORACLE-NFT       PIC X(64).
+          05 CURRENT-VALUE    PIC S9(18) COMP-5.
+          05 LAST-UPDATE      PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Oracle actions
+       01 ORACLE-REDEEMER.
+          05 ACTION           PIC X(10).
+             88 UPDATE        VALUE "UPDATE".
+             88 READ          VALUE "READ".
+          05 NEW-VALUE        PIC S9(18) COMP-5.
+          05 NEW-TIMESTAMP    PIC S9(18) COMP-5.
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 INPUTS OCCURS 10.
+                15 INPUT-ASSETS OCCURS 5.
+                   20 ASSET-ID PIC X(64).
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-HAS-NFT       PIC X VALUE 'N'.
+             88 HAS-NFT       VALUE 'Y'.
+          05 WS-IDX           PIC 9(2).
+          05 WS-IDX2          PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-ORACLE.
+      *
+           EVALUATE TRUE
+              WHEN UPDATE
+                 PERFORM VALIDATE-UPDATE
+                 
+              WHEN READ
+      *          Anyone can read
+                 CONTINUE
+                 
+              WHEN OTHER
+                 REJECT TRANSACTION BECAUSE "Invalid action"
+           END-EVALUATE.
+      *
+       VALIDATE-UPDATE.
+      * Check oracle NFT in input
+           MOVE 'N' TO WS-HAS-NFT.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 10 OR HAS-NFT
+              PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                      UNTIL WS-IDX2 > 5
+                 IF ASSET-ID(WS-IDX, WS-IDX2) = ORACLE-NFT
+                    MOVE 'Y' TO WS-HAS-NFT
+                 END-IF
+              END-PERFORM
+           END-PERFORM.
+      *
+           IF NOT HAS-NFT
+              REJECT TRANSACTION BECAUSE "Oracle NFT missing"
+           END-IF.
+      *
+      * Validate timestamp
+           IF NEW-TIMESTAMP <= LAST-UPDATE
+              REJECT TRANSACTION BECAUSE "Invalid timestamp"
+           END-IF.
+      *
+      * Note: Would verify output datum in real implementation
+      *
+       END CONTRACT PLUTS-ORACLE.

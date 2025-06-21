@@ -1,0 +1,72 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AUCTION.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of English auction
+      * Highest bidder wins after deadline
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Auction state
+       01 AUCTION-DATUM.
+          05 SELLER           PIC X(56).
+          05 DEADLINE         PIC S9(18) COMP-5.
+          05 MIN-BID          PIC S9(18) COMP-5.
+          05 HIGH-BIDDER      PIC X(56).
+          05 HIGH-BID         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Auction actions
+       01 AUCTION-REDEEMER.
+          05 ACTION           PIC X(10).
+             88 BID-ACTION    VALUE "BID".
+             88 CLOSE-ACTION  VALUE "CLOSE".
+          05 BID-AMOUNT       PIC S9(18) COMP-5.
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+             10 VALID-RANGE.
+                15 LOWER-BOUND PIC S9(18) COMP-5.
+                15 UPPER-BOUND PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-AUCTION.
+      *
+           EVALUATE TRUE
+              WHEN BID-ACTION
+                 PERFORM VALIDATE-BID
+                 
+              WHEN CLOSE-ACTION
+                 PERFORM VALIDATE-CLOSE
+                 
+              WHEN OTHER
+                 REJECT TRANSACTION BECAUSE "Invalid auction action"
+           END-EVALUATE.
+      *
+       VALIDATE-BID.
+      * Check bid is higher than current
+           IF BID-AMOUNT <= HIGH-BID
+              REJECT TRANSACTION BECAUSE "Bid too low"
+           END-IF.
+      *
+      * Check deadline not passed
+           VALIDATE TIME-RANGE IS BEFORE DEADLINE.
+      *
+      * Note: In real implementation, would verify output datum
+      * updates HIGH-BIDDER and HIGH-BID correctly
+      *
+       VALIDATE-CLOSE.
+      * Check deadline has passed
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+      * Check seller has signed
+           VALIDATE SIGNATURE OF SELLER.
+      *
+       END CONTRACT AUCTION.

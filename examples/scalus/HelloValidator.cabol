@@ -1,0 +1,40 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HELLO-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Scalus HelloValidator
+      * Checks message and signature
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Owner public key hash
+       01 HELLO-DATUM.
+          05 OWNER-PKH        PIC X(56).
+      *
+      * REDEEMER: Message to validate
+       01 HELLO-REDEEMER.
+          05 MESSAGE          PIC X(20).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-HELLO.
+      *
+      * Check message is correct
+           IF MESSAGE NOT = "Hello, Cardano!"
+              REJECT TRANSACTION BECAUSE "Wrong message"
+           END-IF.
+      *
+      * Check owner signature
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+       END CONTRACT HELLO-VALIDATOR.

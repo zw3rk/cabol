@@ -1,0 +1,55 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOKEN-MINTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of token minting/burning policy
+      * Controls creation and destruction of custom tokens
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Not used for minting policies
+       01 MINTING-DATUM.
+          05 FILLER           PIC X(1).
+      *
+      * REDEEMER: Minting action
+       01 MINT-REDEEMER.
+          05 ACTION           PIC X(10).
+             88 MINT-TOKENS   VALUE "MINT".
+             88 BURN-TOKENS   VALUE "BURN".
+          05 OWNER-PKH        PIC X(56).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 MINT-AMOUNT   PIC S9(18) COMP-5.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MINTING.
+      *
+      * Check owner has signed
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+      * Validate based on action
+           EVALUATE TRUE
+              WHEN MINT-TOKENS
+                 IF MINT-AMOUNT <= 0
+                    REJECT TRANSACTION BECAUSE "Must mint positive amount"
+                 END-IF
+                 
+              WHEN BURN-TOKENS
+                 IF MINT-AMOUNT >= 0
+                    REJECT TRANSACTION BECAUSE "Must burn negative amount"
+                 END-IF
+                 
+              WHEN OTHER
+                 REJECT TRANSACTION BECAUSE "Invalid minting action"
+           END-EVALUATE.
+      *
+       END CONTRACT TOKEN-MINTING.

@@ -1,0 +1,67 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ORACLE.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Oracle contract
+      * Provides off-chain data on-chain for other contracts
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Oracle data
+       01 ORACLE-DATUM.
+          05 ORACLE-VALUE     PIC S9(18) COMP-5.
+          05 LAST-UPDATED     PIC S9(18) COMP-5.
+          05 ORACLE-OWNER     PIC X(56).
+      *
+      * REDEEMER: Oracle actions
+       01 ORACLE-REDEEMER.
+          05 ACTION           PIC X(10).
+             88 UPDATE-VALUE  VALUE "UPDATE".
+             88 USE-VALUE     VALUE "USE".
+          05 NEW-VALUE        PIC S9(18) COMP-5.
+          05 NEW-TIMESTAMP    PIC S9(18) COMP-5.
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+             10 CURRENT-TIME  PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-ORACLE.
+      *
+           EVALUATE TRUE
+              WHEN UPDATE-VALUE
+                 PERFORM VALIDATE-UPDATE
+                 
+              WHEN USE-VALUE
+                 PERFORM VALIDATE-USE
+                 
+              WHEN OTHER
+                 REJECT TRANSACTION BECAUSE "Invalid oracle action"
+           END-EVALUATE.
+      *
+       VALIDATE-UPDATE.
+      * Only oracle owner can update
+           VALIDATE SIGNATURE OF ORACLE-OWNER.
+      *
+      * New timestamp must be after last update
+           IF NEW-TIMESTAMP <= LAST-UPDATED
+              REJECT TRANSACTION BECAUSE "Invalid update time"
+           END-IF.
+      *
+      * Note: In real implementation, would verify output datum
+      * contains NEW-VALUE and NEW-TIMESTAMP
+      *
+       VALIDATE-USE.
+      * When using oracle value, ensure it's not removed
+      * In real implementation, would check continuing output
+      * maintains the same oracle datum
+      *
+       END CONTRACT ORACLE.

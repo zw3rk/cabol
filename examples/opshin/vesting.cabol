@@ -1,0 +1,67 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. OPSHIN-VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of OpShin vesting
+      * Time-locked vesting with fee payment
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Vesting parameters with fee
+       01 VESTING-DATUM.
+          05 BENEFICIARY      PIC X(56).
+          05 DEADLINE         PIC S9(18) COMP-5.
+          05 FEE-ADDRESS      PIC X(100).
+          05 FEE-AMOUNT       PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Not used
+       01 VESTING-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+             10 VALID-RANGE.
+                15 LOWER-BOUND PIC S9(18) COMP-5.
+             10 OUTPUTS OCCURS 10.
+                15 OUTPUT-ADDRESS PIC X(100).
+                15 OUTPUT-VALUE   PIC S9(18) COMP-5.
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-FEE-PAID      PIC X VALUE 'N'.
+             88 FEE-PAID      VALUE 'Y'.
+          05 WS-IDX           PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary signed
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Check deadline passed
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+      * Check fee is paid
+           MOVE 'N' TO WS-FEE-PAID.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 10 OR FEE-PAID
+              IF OUTPUT-ADDRESS(WS-IDX) = FEE-ADDRESS
+                 AND OUTPUT-VALUE(WS-IDX) >= FEE-AMOUNT
+                 MOVE 'Y' TO WS-FEE-PAID
+              END-IF
+           END-PERFORM.
+      *
+           IF NOT FEE-PAID
+              REJECT TRANSACTION BECAUSE "Fee not paid"
+           END-IF.
+      *
+       END CONTRACT OPSHIN-VESTING.

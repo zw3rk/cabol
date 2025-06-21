@@ -1,0 +1,43 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTS-VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of plu-ts vesting
+      * Time-locked funds
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Vesting parameters
+       01 VESTING-DATUM.
+          05 BENEFICIARY      PIC X(56).
+          05 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Unit (not used)
+       01 VESTING-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+             10 INTERVAL.
+                15 FROM-BOUND PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary signed
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Check deadline reached
+           IF FROM-BOUND < DEADLINE
+              REJECT TRANSACTION BECAUSE "Deadline not reached"
+           END-IF.
+      *
+       END CONTRACT PLUTS-VESTING.

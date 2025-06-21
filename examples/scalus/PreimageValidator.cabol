@@ -1,0 +1,53 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PREIMAGE-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Scalus PreimageValidator
+      * Validates hash preimage and signature
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Expected hash value
+       01 PREIMAGE-DATUM.
+          05 EXPECTED-HASH    PIC X(64).
+      *
+      * REDEEMER: Preimage to validate
+       01 PREIMAGE-REDEEMER.
+          05 PREIMAGE         PIC X(32).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-VALIDATION.
+          05 WS-COMPUTED-HASH PIC X(64).
+          05 WS-SIG-COUNT     PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-PREIMAGE.
+      *
+      * In real implementation would compute SHA256(PREIMAGE)
+      * and compare with EXPECTED-HASH
+      *
+      * For now, simple length check as placeholder
+           IF PREIMAGE = SPACES
+              REJECT TRANSACTION BECAUSE "Empty preimage"
+           END-IF.
+      *
+      * Count signatures (require exactly one)
+           INSPECT SCRIPT-CONTEXT 
+              TALLYING WS-SIG-COUNT FOR ALL SIGNATORY.
+      *
+           IF WS-SIG-COUNT NOT = 1
+              REJECT TRANSACTION BECAUSE "Requires exactly one signature"
+           END-IF.
+      *
+       END CONTRACT PREIMAGE-VALIDATOR.

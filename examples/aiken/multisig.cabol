@@ -1,0 +1,61 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AIKEN-MULTISIG.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Aiken multisig wallet
+      * Requires threshold number of signatures
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Multisig configuration
+       01 MULTISIG-DATUM.
+          05 SIGNATORIES OCCURS 5.
+             10 SIGNATORY     PIC X(56).
+          05 THRESHOLD        PIC 9(2).
+      *
+      * REDEEMER: Not used
+       01 MULTISIG-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-SIGNATORIES OCCURS 10.
+             10 TX-SIGNATORY  PIC X(56).
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-PRESENT       PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2).
+          05 WS-IDX2          PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MULTISIG.
+      *
+      * Count signatures present
+           MOVE 0 TO WS-PRESENT.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 5
+              PERFORM CHECK-IF-SIGNED
+           END-PERFORM.
+      *
+      * Verify threshold met
+           IF WS-PRESENT < THRESHOLD
+              REJECT TRANSACTION BECAUSE "Insufficient signatures"
+           END-IF.
+      *
+       CHECK-IF-SIGNED.
+           PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                   UNTIL WS-IDX2 > 10
+              IF SIGNATORY(WS-IDX) = TX-SIGNATORY(WS-IDX2)
+                 ADD 1 TO WS-PRESENT
+                 EXIT PERFORM
+              END-IF
+           END-PERFORM.
+      *
+       END CONTRACT AIKEN-MULTISIG.

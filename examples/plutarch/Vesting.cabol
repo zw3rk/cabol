@@ -1,0 +1,46 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTARCH-VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Plutarch vesting
+      * Efficient time-locked vesting
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Vesting data record
+       01 VESTING-DATUM.
+          05 BENEFICIARY      PIC X(56).
+          05 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Unit
+       01 VESTING-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+             10 VALID-RANGE.
+                15 LOWER-BOUND.
+                   20 LB-TIME PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary signed
+           IF NOT BENEFICIARY IN SIGNATORIES
+              REJECT TRANSACTION BECAUSE "vesting conditions not met"
+           END-IF.
+      *
+      * Check deadline reached
+           IF LB-TIME < DEADLINE
+              REJECT TRANSACTION BECAUSE "vesting conditions not met"
+           END-IF.
+      *
+       END CONTRACT PLUTARCH-VESTING.

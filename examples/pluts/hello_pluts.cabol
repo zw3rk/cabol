@@ -1,0 +1,41 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HELLO-PLUTS.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of plu-ts hello validator
+      * Requires polite message and owner signature
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Not used (owner passed as parameter)
+       01 HELLO-DATUM.
+          05 FILLER           PIC X(1).
+      *
+      * REDEEMER: Message and owner
+       01 HELLO-REDEEMER.
+          05 OWNER            PIC X(56).
+          05 MESSAGE          PIC X(20).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-HELLO.
+      *
+      * Check polite message
+           IF MESSAGE NOT = "Hello plu-ts"
+              REJECT TRANSACTION BECAUSE "Not being polite"
+           END-IF.
+      *
+      * Check owner signed
+           VALIDATE SIGNATURE OF OWNER.
+      *
+       END CONTRACT HELLO-PLUTS.

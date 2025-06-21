@@ -1,0 +1,56 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SCALUS-TOKEN-MINTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Scalus TokenMinting
+      * Minting and burning policy
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Not used for minting
+       01 MINTING-DATUM.
+          05 FILLER           PIC X(1).
+      *
+      * REDEEMER: Minting action
+       01 MINT-REDEEMER.
+          05 ACTION           PIC X(10).
+             88 MINT          VALUE "MINT".
+             88 BURN          VALUE "BURN".
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 MINT-AMOUNT   PIC S9(18) COMP-5.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-CONSTANTS.
+          05 AUTHORIZED-MINTER PIC X(56) VALUE "DEADBEEF".
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MINTING.
+      *
+           EVALUATE TRUE
+              WHEN MINT
+                 IF MINT-AMOUNT <= 0
+                    REJECT TRANSACTION BECAUSE "Must mint positive amount"
+                 END-IF
+                 VALIDATE SIGNATURE OF AUTHORIZED-MINTER
+                 
+              WHEN BURN
+                 IF MINT-AMOUNT >= 0
+                    REJECT TRANSACTION BECAUSE "Must burn negative amount"
+                 END-IF
+      *          Anyone can burn their tokens
+                 
+              WHEN OTHER
+                 REJECT TRANSACTION BECAUSE "Invalid action"
+           END-EVALUATE.
+      *
+       END CONTRACT SCALUS-TOKEN-MINTING.

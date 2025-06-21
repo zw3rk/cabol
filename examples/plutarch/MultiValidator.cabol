@@ -1,0 +1,65 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MULTI-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Plutarch multi-validator
+      * Combines spending and minting endpoints
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Generic data
+       01 MULTI-DATUM.
+          05 FILLER           PIC X(1).
+      *
+      * REDEEMER: Multi-purpose redeemer
+       01 MULTI-REDEEMER.
+          05 ACTION           PIC X(10).
+             88 SPEND-ACTION  VALUE "SPEND".
+             88 MINT-ACTION   VALUE "MINT".
+          05 MINT-AMOUNT      PIC S9(18) COMP-5.
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 PURPOSE          PIC X(10).
+             88 SPENDING      VALUE "SPEND".
+             88 MINTING       VALUE "MINT".
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MULTI.
+      *
+           EVALUATE TRUE
+              WHEN SPEND-ACTION
+                 PERFORM VALIDATE-SPEND
+                 
+              WHEN MINT-ACTION
+                 PERFORM VALIDATE-MINT
+                 
+              WHEN OTHER
+                 REJECT TRANSACTION BECAUSE "Invalid action"
+           END-EVALUATE.
+      *
+       VALIDATE-SPEND.
+      * Must be spending purpose
+           IF NOT SPENDING
+              REJECT TRANSACTION BECAUSE "wrong purpose for spend"
+           END-IF.
+      *
+      * Additional spending validation would go here
+      *
+       VALIDATE-MINT.
+      * Must be minting purpose
+           IF NOT MINTING
+              REJECT TRANSACTION BECAUSE "wrong purpose for mint"
+           END-IF.
+      *
+      * Check positive mint
+           IF MINT-AMOUNT <= 0
+              REJECT TRANSACTION BECAUSE "negative mint"
+           END-IF.
+      *
+       END CONTRACT MULTI-VALIDATOR.

@@ -1,0 +1,35 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. GIFT.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of OpShin gift validator
+      * Simple gift that can be claimed by beneficiary
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Gift beneficiary
+       01 GIFT-DATUM.
+          05 BENEFICIARY      PIC X(56).
+      *
+      * REDEEMER: Not used (None in Python)
+       01 GIFT-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-GIFT.
+      *
+      * Beneficiary must sign the transaction
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+       END CONTRACT GIFT.

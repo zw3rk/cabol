@@ -1,0 +1,64 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. OPSHIN-MULTISIG.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of OpShin multisig
+      * Requires threshold signatures
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Multisig configuration
+       01 MULTISIG-DATUM.
+          05 SIGNATORIES OCCURS 7.
+             10 SIGNATORY     PIC X(56).
+          05 THRESHOLD        PIC 9(2).
+      *
+      * REDEEMER: Not used
+       01 MULTISIG-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 TX-SIGNATORIES OCCURS 10.
+                15 TX-SIGNATORY PIC X(56).
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-VALID-SIGS    PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2).
+          05 WS-IDX2          PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MULTISIG.
+      *
+      * Count valid signatures
+           MOVE 0 TO WS-VALID-SIGS.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 7
+              IF SIGNATORY(WS-IDX) NOT = SPACES
+                 PERFORM CHECK-SIGNATURE
+              END-IF
+           END-PERFORM.
+      *
+      * Check threshold met
+           IF WS-VALID-SIGS < THRESHOLD
+              REJECT TRANSACTION BECAUSE "Need more signatures"
+           END-IF.
+      *
+       CHECK-SIGNATURE.
+           PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                   UNTIL WS-IDX2 > 10
+              IF SIGNATORY(WS-IDX) = TX-SIGNATORY(WS-IDX2)
+                 ADD 1 TO WS-VALID-SIGS
+                 EXIT PERFORM
+              END-IF
+           END-PERFORM.
+      *
+       END CONTRACT OPSHIN-MULTISIG.

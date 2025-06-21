@@ -1,0 +1,51 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. STAKE-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Plutarch stake validator
+      * Using "withdraw zero" pattern
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Generic data
+       01 STAKE-DATUM.
+          05 FILLER           PIC X(1).
+      *
+      * REDEEMER: Generic data
+       01 STAKE-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 INPUTS OCCURS 10.
+                15 INPUT-REF  PIC X(70).
+          05 PURPOSE          PIC X(10).
+             88 REWARDING     VALUE "REWARD".
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-INPUT-COUNT   PIC 9(2) VALUE 0.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-STAKE.
+      *
+      * Must be rewarding purpose
+           IF NOT REWARDING
+              REJECT TRANSACTION BECAUSE "invalid stake validation"
+           END-IF.
+      *
+      * Count inputs (must have at least one)
+           INSPECT SCRIPT-CONTEXT 
+              TALLYING WS-INPUT-COUNT FOR ALL INPUT-REF.
+      *
+           IF WS-INPUT-COUNT = 0
+              REJECT TRANSACTION BECAUSE "invalid stake validation"
+           END-IF.
+      *
+       END CONTRACT STAKE-VALIDATOR.

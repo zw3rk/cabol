@@ -1,0 +1,40 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HELLO-WORLD.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Aiken hello_world
+      * Basic validator requiring message and signature
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Owner information
+       01 HELLO-DATUM.
+          05 OWNER            PIC X(56).
+      *
+      * REDEEMER: Message to validate
+       01 HELLO-REDEEMER.
+          05 MESSAGE          PIC X(20).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-HELLO.
+      *
+      * Check message is "Hello, World!"
+           IF MESSAGE NOT = "Hello, World!"
+              REJECT TRANSACTION BECAUSE "Wrong message"
+           END-IF.
+      *
+      * Check owner has signed
+           VALIDATE SIGNATURE OF OWNER.
+      *
+       END CONTRACT HELLO-WORLD.

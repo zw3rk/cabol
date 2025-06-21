@@ -1,0 +1,60 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MULTISIG.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of multi-signature escrow
+      * Requires M of N signatures to release funds
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Multi-sig configuration
+       01 MULTISIG-DATUM.
+          05 SIGNATORIES OCCURS 3.
+             10 SIGNATORY-PKH PIC X(56).
+          05 REQUIRED-SIGS    PIC 9(2) VALUE 2.
+      *
+      * REDEEMER: Not used
+       01 MULTISIG-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-SIGNATORIES OCCURS 10.
+             10 TX-SIGNATORY  PIC X(56).
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-SIG-COUNT     PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2).
+          05 WS-IDX2          PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MULTISIG.
+      *
+      * Count valid signatures
+           MOVE 0 TO WS-SIG-COUNT.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1 
+                   UNTIL WS-IDX > 3
+              PERFORM CHECK-SIGNATURE
+           END-PERFORM.
+      *
+      * Verify threshold is met
+           IF WS-SIG-COUNT < REQUIRED-SIGS
+              REJECT TRANSACTION BECAUSE "Insufficient signatures"
+           END-IF.
+      *
+       CHECK-SIGNATURE.
+           PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                   UNTIL WS-IDX2 > 10
+              IF SIGNATORY-PKH(WS-IDX) = TX-SIGNATORY(WS-IDX2)
+                 ADD 1 TO WS-SIG-COUNT
+              END-IF
+           END-PERFORM.
+      *
+       END CONTRACT MULTISIG.

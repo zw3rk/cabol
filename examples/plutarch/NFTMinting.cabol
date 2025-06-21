@@ -1,0 +1,73 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTARCH-NFT-MINTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Plutarch NFT minting
+      * Using UTXO uniqueness
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Not used
+       01 MINTING-DATUM.
+          05 FILLER           PIC X(1).
+      *
+      * REDEEMER: UTXO reference
+       01 MINT-REDEEMER.
+          05 UTXO-REF         PIC X(70).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 INPUTS OCCURS 10.
+                15 OUT-REF    PIC X(70).
+             10 MINT-MAP.
+                15 POLICY-ID  PIC X(56).
+                15 TOKENS OCCURS 5.
+                   20 TOKEN-NAME PIC X(32).
+                   20 AMOUNT  PIC S9(18) COMP-5.
+          05 PURPOSE.
+             10 MINTING-POLICY PIC X(56).
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-UTXO-SPENT    PIC X VALUE 'N'.
+             88 UTXO-SPENT    VALUE 'Y'.
+          05 WS-TOTAL-MINTED  PIC S9(18) COMP-5 VALUE 0.
+          05 WS-IDX           PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-NFT-MINT.
+      *
+      * Check UTXO is being spent
+           MOVE 'N' TO WS-UTXO-SPENT.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 10 OR UTXO-SPENT
+              IF OUT-REF(WS-IDX) = UTXO-REF
+                 MOVE 'Y' TO WS-UTXO-SPENT
+              END-IF
+           END-PERFORM.
+      *
+           IF NOT UTXO-SPENT
+              REJECT TRANSACTION BECAUSE "invalid NFT mint"
+           END-IF.
+      *
+      * Calculate total minted
+           MOVE 0 TO WS-TOTAL-MINTED.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 5
+              ADD AMOUNT(WS-IDX) TO WS-TOTAL-MINTED
+           END-PERFORM.
+      *
+      * Must mint exactly one
+           IF WS-TOTAL-MINTED NOT = 1
+              REJECT TRANSACTION BECAUSE "invalid NFT mint"
+           END-IF.
+      *
+       END CONTRACT PLUTARCH-NFT-MINTING.

@@ -1,0 +1,70 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HTLC-CONTRACT.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Hashed Timelock Contract
+      * For atomic swaps between parties
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: HTLC parameters
+       01 HTLC-DATUM.
+          05 SELLER           PIC X(56).
+          05 BUYER            PIC X(56).
+          05 HASHLOCK         PIC X(64).
+          05 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Claim or refund
+       01 HTLC-REDEEMER.
+          05 ACTION           PIC X(10).
+             88 CLAIM         VALUE "CLAIM".
+             88 REFUND        VALUE "REFUND".
+          05 PREIMAGE         PIC X(32).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10.
+                15 SIGNATORY  PIC X(56).
+             10 VALID-RANGE.
+                15 LOWER-BOUND PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-HTLC.
+      *
+           EVALUATE TRUE
+              WHEN CLAIM
+                 PERFORM VALIDATE-CLAIM
+                 
+              WHEN REFUND
+                 PERFORM VALIDATE-REFUND
+                 
+              WHEN OTHER
+                 REJECT TRANSACTION BECAUSE "Invalid HTLC action"
+           END-EVALUATE.
+      *
+       VALIDATE-CLAIM.
+      * In real implementation would verify SHA256(PREIMAGE) = HASHLOCK
+      * For now, check preimage is not empty
+           IF PREIMAGE = SPACES
+              REJECT TRANSACTION BECAUSE "Invalid preimage"
+           END-IF.
+      *
+      * Buyer must sign
+           VALIDATE SIGNATURE OF BUYER.
+      *
+       VALIDATE-REFUND.
+      * Check deadline passed
+           IF LOWER-BOUND < DEADLINE
+              REJECT TRANSACTION BECAUSE "Deadline not reached"
+           END-IF.
+      *
+      * Seller must sign
+           VALIDATE SIGNATURE OF SELLER.
+      *
+       END CONTRACT HTLC-CONTRACT.

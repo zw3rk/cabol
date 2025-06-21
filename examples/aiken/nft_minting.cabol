@@ -1,0 +1,61 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. NFT-MINTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+      *
+      * CABOL implementation of Aiken NFT minting
+      * Creates unique NFTs by consuming specific UTxO
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Not used for minting policy
+       01 MINTING-DATUM.
+          05 FILLER           PIC X(1).
+      *
+      * REDEEMER: UTxO reference for uniqueness
+       01 MINT-REDEEMER.
+          05 UTXO-TX-HASH     PIC X(64).
+          05 UTXO-INDEX       PIC 9(5).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 INPUTS OCCURS 10.
+                15 INPUT-TX-HASH PIC X(64).
+                15 INPUT-INDEX   PIC 9(5).
+             10 MINT-AMOUNT   PIC S9(18) COMP-5.
+      *
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-UTXO-FOUND    PIC X VALUE 'N'.
+             88 UTXO-FOUND    VALUE 'Y'.
+          05 WS-IDX           PIC 9(2).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-NFT-MINT.
+      *
+      * Check exactly one token is minted
+           IF MINT-AMOUNT NOT = 1
+              REJECT TRANSACTION BECAUSE "Must mint exactly one NFT"
+           END-IF.
+      *
+      * Check specified UTXO is being spent
+           MOVE 'N' TO WS-UTXO-FOUND.
+           
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 10 OR UTXO-FOUND
+              IF INPUT-TX-HASH(WS-IDX) = UTXO-TX-HASH
+                 AND INPUT-INDEX(WS-IDX) = UTXO-INDEX
+                 MOVE 'Y' TO WS-UTXO-FOUND
+              END-IF
+           END-PERFORM.
+      *
+           IF NOT UTXO-FOUND
+              REJECT TRANSACTION BECAUSE "Required UTXO not spent"
+           END-IF.
+      *
+       END CONTRACT NFT-MINTING.
