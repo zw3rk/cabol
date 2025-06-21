@@ -21,24 +21,20 @@ make doc
 
 ## Compiler Commands
 
-The CABOL compiler currently supports:
+The CABOL compiler supports the following commands:
 
 ```bash
 # Parse and validate a CABOL file
 cabol parse <file.cabol>
-```
 
-Commands in development:
-
-```bash
-# Compile to UPLC (not yet implemented)
-cabol compile <file.cabol> -o <output.uplc>
-
-# Show AST (not yet implemented)
+# Display the AST (Abstract Syntax Tree)
 cabol ast <file.cabol>
 
-# Show CPS-transformed AST (not yet implemented)
+# Display the CPS (Continuation-Passing Style) transformation
 cabol cps <file.cabol>
+
+# Compile to UPLC (Untyped Plutus Core)
+cabol compile <file.cabol>
 ```
 
 ### Example Usage
@@ -49,8 +45,18 @@ $ cabol parse test/contracts/tiny.cabol
 Successfully parsed: test/contracts/tiny.cabol
 Contract: Tiny
 
-# Test parser on all sample contracts
-$ make test-parser
+# Compile a contract to UPLC
+$ cabol compile test/contracts/simple.cabol
+(program 1.0.0 (lam datum_5_0 (lam redeemer_4_0 (lam scriptContext_3_0 ...))))
+
+# View CPS transformation
+$ cabol cps test/contracts/minimal.cabol
+CPS Contract: MinimalReject
+Parameters: datum, redeemer, scriptContext
+Body:
+let datum =
+getDatum() -> datum_2 in
+...
 ```
 
 ## Development Commands
@@ -59,15 +65,28 @@ $ make test-parser
 # Watch mode (auto-rebuild)
 make watch
 
-# Run parser tests
-make test-parser
+# Test compilation of all sample contracts
+make test-contracts
 
-# Run CPS transformation tests
-make cps-test
+# Run unit tests only
+make test-unit
 
-# Run UPLC generation tests
-make uplc-test
+# Run integration tests only
+make test-integration
 ```
+
+## Current Limitations
+
+1. **Array Access**: The parser doesn't support array element access syntax like `FIELD(INDEX)`
+2. **Time Validation**: Time-based validation primitives (`VALIDATE TIME-RANGE IS AFTER/BEFORE`) are not yet implemented in UPLC codegen
+3. **Complex Primitives**: Some blockchain-specific operations (output assertions, minting checks) need UPLC implementation
+
+## Working Contracts
+
+The following sample contracts compile successfully:
+- `minimal.cabol` - Always rejects transactions
+- `simple.cabol` - Validates that amount is not greater than 1000
+- `tiny.cabol` - Always accepts transactions
 
 ## Task Management
 
