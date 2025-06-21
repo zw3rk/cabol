@@ -14,12 +14,15 @@ let show_level_number = function
   | Level05 -> "05"
   | Level10 -> "10"
   | Level15 -> "15"
+  | Level20 -> "20"
+  | Level25 -> "25"
 
 (** Show usage type *)
 let show_usage = function
   | Display -> "DISPLAY"
   | Computational5 -> "COMPUTATIONAL-5"
   | Comp5 -> "COMP-5"
+  | Binary -> "BINARY"
 
 (** Show arithmetic operator *)
 let show_arithmetic_op = function

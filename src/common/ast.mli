@@ -40,12 +40,15 @@ type level_number =
   | Level05
   | Level10
   | Level15
+  | Level20
+  | Level25
 
 (** Data usage types *)
 type usage = 
   | Display
   | Computational5
   | Comp5
+  | Binary
 
 (** {1 Expressions and Conditions} *)
 
@@ -201,6 +204,7 @@ type data_division = {
   datum_record : data_entry node list;
   redeemer_record : data_entry node list;
   script_context_record : data_entry node list;
+  transaction_section : data_entry node list;
 }
 
 (** PROCEDURE DIVISION *)

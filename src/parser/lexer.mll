@@ -64,6 +64,10 @@ rule token = parse
                     then LEVEL10 else INTEGER_LITERAL 10 }
   | "15"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
                     then LEVEL15 else INTEGER_LITERAL 15 }
+  | "20"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL20 else INTEGER_LITERAL 20 }
+  | "25"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
+                    then LEVEL25 else INTEGER_LITERAL 25 }
   | "88"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
                     then LEVEL88 else INTEGER_LITERAL 88 }
   
@@ -78,6 +82,7 @@ rule token = parse
   | '>'           { GREATER_THAN }
   | '('           { LPAREN }
   | ')'           { RPAREN }
+  | ','           { COMMA_DELIM }
   
   (* String literals *)
   | '"'           { reset_string_buffer(); string_double lexbuf }
@@ -129,6 +134,7 @@ rule token = parse
       | "DISPLAY" -> DISPLAY
       | "COMPUTATIONAL-5" -> COMPUTATIONAL_5
       | "COMP-5" -> COMP_5
+      | "BINARY" -> BINARY
       | "OCCURS" -> OCCURS
       | "TIMES" -> TIMES
       | "INDEXED" -> INDEXED
@@ -184,6 +190,12 @@ rule token = parse
       | "LESS" -> LESS
       | "GREATER" -> GREATER
       | "THAN" -> THAN
+      | "IN" -> IN
+      | "AND" -> AND
+      | "OR" -> OR
+      | "TRUE" -> TRUE
+      | "FUNCTION" -> FUNCTION
+      | "ALL" -> ALL
       
       (* If not a keyword, it's an identifier *)
       | _ -> IDENTIFIER id

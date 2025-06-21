@@ -24,13 +24,13 @@ let opt_value = function
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE
 %token DATA WORKING_STORAGE LINKAGE DATUM_RECORD REDEEMER_RECORD SCRIPT_CONTEXT_RECORD
-%token PICTURE PIC USAGE DISPLAY COMPUTATIONAL_5 COMP_5 OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES
+%token PICTURE PIC USAGE DISPLAY COMPUTATIONAL_5 COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
-%token REJECT TRANSACTION BECAUSE END CONTRACT NOT CONTAINS
-%token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS GREATER THAN LPAREN RPAREN
-%token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL88
+%token REJECT TRANSACTION BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
+%token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
+%token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
 %token <string> STRING_LITERAL
 %token <int> INTEGER_LITERAL
@@ -38,9 +38,13 @@ let opt_value = function
 %token EOF
 
 /* Operator precedence and associativity */
+%left OR
+%left AND
+%nonassoc IN
+%nonassoc EQUAL LESS_THAN GREATER_THAN
 %left PLUS MINUS
 %left MULTIPLY DIVIDE
-%nonassoc EQUAL LESS_THAN GREATER_THAN
+%nonassoc NOT
 
 /* Start symbol */
 %start <Cabol_common.Ast.program> program
@@ -156,13 +160,15 @@ data_division:
   | DATA DIVISION DOT
     ws = option(working_storage_section)
     link = option(linkage_section)
+    trans = option(transaction_section)
     { let (datum, redeemer, context) = match link with
         | Some (d, r, c) -> (d, r, c)
         | None -> ([], [], []) in
       mk_node { working_storage = opt_value ws;
                 datum_record = datum;
                 redeemer_record = redeemer;
-                script_context_record = context } $startpos $endpos }
+                script_context_record = context;
+                transaction_section = opt_value trans } $startpos $endpos }
 
 working_storage_section:
   | WORKING_STORAGE SECTION DOT
@@ -179,6 +185,11 @@ linkage_section:
       let context = match List.nth_opt records 2 with Some r -> r | None -> [] in
       (datum, redeemer, context)
     }
+
+transaction_section:
+  | TRANSACTION SECTION DOT
+    entries = list(data_entry)
+    { entries }
 
 record_01:
   | LEVEL01 record_name DOT
@@ -215,12 +226,16 @@ level_number_non_01:
   | LEVEL05 { Level05 }  
   | LEVEL10 { Level10 }
   | LEVEL15 { Level15 }
+  | LEVEL20 { Level20 }
+  | LEVEL25 { Level25 }
   | n = INTEGER_LITERAL { 
       match n with
       | 77 -> Level77
       | 5 -> Level05
       | 10 -> Level10
       | 15 -> Level15
+      | 20 -> Level20
+      | 25 -> Level25
       | _ -> failwith (Printf.sprintf "Invalid non-01 level number: %d" n)
     }
 
@@ -249,6 +264,8 @@ level_number:
   | LEVEL05 { Level05 }
   | LEVEL10 { Level10 }
   | LEVEL15 { Level15 }
+  | LEVEL20 { Level20 }
+  | LEVEL25 { Level25 }
   | n = INTEGER_LITERAL { 
       match n with
       | 77 -> Level77
@@ -256,6 +273,8 @@ level_number:
       | 5 -> Level05
       | 10 -> Level10
       | 15 -> Level15
+      | 20 -> Level20
+      | 25 -> Level25
       | _ -> failwith (Printf.sprintf "Invalid level number: %d" n)
     }
 
@@ -282,6 +301,8 @@ usage_clause:
 usage_type:
   | DISPLAY { Display }
   | COMPUTATIONAL_5 { Computational5 }
+  | COMP_5 { Computational5 }
+  | BINARY { Binary }
   | COMP_5 { Comp5 }
 
 occurs_clause:
