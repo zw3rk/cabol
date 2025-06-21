@@ -36,6 +36,27 @@ test-contracts: ## Test compilation of all sample contracts
 		dune exec cabol -- compile "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
 	done
 
+test-parser: ## Test parser with sample CABOL files
+	@echo "Testing parser..."
+	@for f in test/contracts/*.cabol; do \
+		echo "Parsing $$f..."; \
+		dune exec cabol -- parse "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
+	done
+
+test-cps: ## Test CPS transformation
+	@echo "Testing CPS transformation..."
+	@for f in test/contracts/*.cabol; do \
+		echo "CPS transform $$f..."; \
+		dune exec cabol -- cps "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
+	done
+
+test-ast: ## Test AST generation
+	@echo "Testing AST generation..."
+	@for f in test/contracts/*.cabol; do \
+		echo "AST for $$f..."; \
+		dune exec cabol -- ast "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
+	done
+
 install: ## Install the cabol compiler
 	@echo "Installing cabol compiler..."
 	@dune install
@@ -65,25 +86,11 @@ watch: ## Watch files and rebuild on changes
 	@echo "Watching for changes..."
 	@dune build --watch
 
-install: build ## Install the CABOL compiler
-	@echo "Installing CABOL compiler..."
-	@dune install
-
 # Development targets
 dev: ## Start development mode with auto-rebuild
 	@make watch
 
-parser-test: ## Test parser with sample CABOL files
-	@echo "Testing parser..."
-	@find test/contracts -name "*.cabol" -exec echo "Parsing {}" \; -exec dune exec cabol -- parse {} \; 2>/dev/null || echo "Parser not yet implemented"
-
-cps-test: ## Test CPS transformation
-	@echo "Testing CPS transformation..."
-	@dune exec cabol -- cps-test 2>/dev/null || echo "CPS transformer not yet implemented"
-
-uplc-test: ## Test UPLC code generation
-	@echo "Testing UPLC generation..."
-	@dune exec cabol -- uplc-test 2>/dev/null || echo "UPLC compiler not yet implemented"
+# Removed old test targets - see test-parser, test-cps, test-uplc below
 
 # Task management
 tasks: ## Show current tasks using GTD
