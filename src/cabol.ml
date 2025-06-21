@@ -49,6 +49,10 @@ let compile_command filename =
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
       let optimized_prog = Cabol_cps.Optimize.optimize_program cps_prog in
+      
+      (* Analyze field usage and collect field information *)
+      let field_info = Cabol_cps.Field_analysis.analyze_program program optimized_prog in
+      
       (* Check if the body uses field access *)
       let rec uses_field_access = function
         | Cabol_cps.Cps_ast.TSelect _ -> true
@@ -77,8 +81,19 @@ let compile_command filename =
           in
           strip_initial_bindings optimized_prog.body
       in
-      (* Use the CPS program's parameters to generate the validator *)
-      let uplc_prog = Cabol_uplc.Codegen_textual.generate_validator_program optimized_prog.params body in
+      
+      (* Convert field info to the format expected by codegen *)
+      let codegen_field_info = Cabol_uplc.Codegen_textual.FieldInfo.{
+        datum_fields = field_info.datum_fields;
+        redeemer_fields = field_info.redeemer_fields;
+        context_fields = field_info.context_fields;
+      } in
+      
+      (* Use the CPS program's parameters to generate the validator with field info *)
+      let uplc_prog = 
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
+          codegen_field_info optimized_prog.params body 
+      in
       print_string (Cabol_uplc.Uplc_pp.string_of_program uplc_prog);
       exit 0
   | Error err ->

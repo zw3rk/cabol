@@ -12,10 +12,10 @@ type context = {
   vars : (identifier * var) list;
   (* Current continuation *)
   cont : cont option;
-  (* Data record field mappings *)
-  datum_fields : (identifier * string) list;
-  redeemer_fields : (identifier * string) list;
-  context_fields : (identifier * string) list;
+  (* Data record field mappings with positions *)
+  datum_fields : (identifier * int) list;  (* field name -> position *)
+  redeemer_fields : (identifier * int) list;
+  context_fields : (identifier * int) list;
 }
 
 let empty_context = {
@@ -510,16 +510,22 @@ and transform_inspect ctx target tallying for_what =
 
 (** Transform data division to context and initialization *)
 let transform_data_division data_div =
-  let process_entries entries _prefix =
-    List.fold_left (fun acc entry ->
-      match entry.node with
-      | DataDescription desc ->
-          (* Map field name to itself for field access *)
-          (desc.name, desc.name) :: acc
-      | ConditionName _ -> acc  (* Skip condition names for now *)
-    ) [] entries
+  let process_entries_with_positions entries =
+    let rec assign_positions pos entries =
+      match entries with
+      | [] -> []
+      | entry :: rest ->
+          match entry.node with
+          | DataDescription desc ->
+              (* Map field name to its position *)
+              (desc.name, pos) :: assign_positions (pos + 1) rest
+          | ConditionName _ -> 
+              (* Skip condition names - they don't take up a position *)
+              assign_positions pos rest
+    in
+    assign_positions 0 entries
   in
-  let tx_fields = process_entries data_div.node.transaction_section "tx" in
+  let tx_fields = process_entries_with_positions data_div.node.transaction_section in
   
   (* Process working storage entries to get variable names and initial values *)
   let ws_vars = List.fold_left (fun acc entry ->
@@ -547,10 +553,10 @@ let transform_data_division data_div =
   
   let ctx = {
     empty_context with
-    datum_fields = process_entries data_div.node.datum_record "datum";
-    redeemer_fields = process_entries data_div.node.redeemer_record "redeemer";
+    datum_fields = process_entries_with_positions data_div.node.datum_record;
+    redeemer_fields = process_entries_with_positions data_div.node.redeemer_record;
     (* Merge script context and transaction fields *)
-    context_fields = process_entries data_div.node.script_context_record "ctx" @ tx_fields;
+    context_fields = process_entries_with_positions data_div.node.script_context_record @ tx_fields;
   } in
   
   (ctx, ws_vars)

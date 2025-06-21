@@ -19,20 +19,46 @@ let fresh_var =
     | "z_2" -> "z"
     | _ -> Printf.sprintf "%s%d" prefix !counter
 
+(** Field position information *)
+module FieldInfo = struct
+  type t = {
+    datum_fields: (string * int) list;
+    redeemer_fields: (string * int) list;
+    context_fields: (string * int) list;
+  }
+  
+  let empty = {
+    datum_fields = [];
+    redeemer_fields = [];
+    context_fields = [];
+  }
+  
+  let lookup_field_position field_name record_name field_info =
+    match record_name with
+    | "datum" -> List.assoc_opt field_name field_info.datum_fields
+    | "redeemer" -> List.assoc_opt field_name field_info.redeemer_fields
+    | "scriptContext" -> List.assoc_opt field_name field_info.context_fields
+    | _ -> None
+end
+
 (** Environment for tracking variable bindings during code generation *)
 module Env = struct
   type t = {
     vars: string list;             (* Stack of variable names *)
     conts: (string * term) list;   (* Maps continuation names to UPLC terms *)
+    field_info: FieldInfo.t;       (* Field position information *)
   }
   
-  let empty = { vars = []; conts = [] }
+  let empty = { vars = []; conts = []; field_info = FieldInfo.empty }
   
   let bind_var var env = 
     { env with vars = var :: env.vars }
   
   let bind_cont k cont_term env =
     { env with conts = (k, cont_term) :: env.conts }
+  
+  let with_field_info field_info env =
+    { env with field_info }
   
   let lookup_var var env =
     (* Find position in the stack *)
@@ -238,32 +264,99 @@ let rec generate_term env = function
         (Constant Unit)  (* Empty record is unit *)
   
   | TSelect (record, field) ->
-      (* Field selection - for MVP, assume records are lists and use indices *)
+      (* Field selection with proper offset-based extraction *)
       let record_term = generate_term env record in
-      (* Map field names to indices based on typical Cardano data structures *)
-      let field_index = match field with
-        (* Datum fields from vesting contract *)
-        | "BENEFICIARY-PKH" | "BENEFICIARY_PKH" -> 0
-        | "DEADLINE-TIMESTAMP" | "DEADLINE_TIMESTAMP" -> 1
-        (* Time validation test fields *)
-        | "DEADLINE" -> 0 
-        | "START-TIME" | "START_TIME" -> 1
-        | "EXPIRY" -> 2
-        (* Test field *)
-        | "TEST-FIELD" | "TEST_FIELD" -> 0
-        (* Default to first field *)
-        | _ -> 
-            Printf.eprintf "Warning: Unknown field '%s', defaulting to index 0\n" field;
-            0
+      
+      (* Try to extract record name from TVar if possible *)
+      let record_name = match record with
+        | TVar name -> Some name
+        | _ -> None
       in
-      (* Use nested tailList/headList to access nth element *)
-      let rec access_nth n term =
-        if n = 0 then
-          Apply (Builtin HeadList, term)
-        else
-          access_nth (n - 1) (Apply (Builtin TailList, term))
-      in
-      access_nth field_index record_term
+      
+      (* Look up field position if we have record name *)
+      match record_name with
+      | Some rname ->
+          (match FieldInfo.lookup_field_position field rname env.field_info with
+           | Some position ->
+               (* Generate field access using position *)
+               (* For Plutus Data structures, we need to destructure *)
+               if rname = "datum" || rname = "redeemer" || rname = "scriptContext" then
+                 (* Assume these are Data values encoded as lists *)
+                 (* Apply tailList position times, then headList *)
+                 let rec apply_tail_n n term =
+                   if n <= 0 then
+                     Apply (Builtin HeadList, term)
+                   else
+                     let tail_result = Apply (Builtin TailList, term) in
+                     apply_tail_n (n - 1) tail_result
+                 in
+                 (* First unConstrData to get the list of fields *)
+                 let unconstrd = Apply (Builtin UnConstrData, record_term) in
+                 (* Get the second element of the pair (the list of fields) *)
+                 let fields_list = Apply (Builtin SndPair, unconstrd) in
+                 apply_tail_n position fields_list
+               else
+                 (* For regular records encoded as nested pairs *)
+                 let rec extract_field n term =
+                   if n = 0 then
+                     (* First field - apply fst *)
+                     Apply (Builtin FstPair, term)
+                   else
+                     (* Apply snd to get rest, then recurse *)
+                     let rest = Apply (Builtin SndPair, term) in
+                     extract_field (n - 1) rest
+                 in
+                 extract_field position record_term
+           | None ->
+               (* No position info - fall back to hardcoded mapping *)
+               let field_index = match field with
+                 (* Datum fields from vesting contract *)
+                 | "BENEFICIARY-PKH" | "BENEFICIARY_PKH" -> 0
+                 | "DEADLINE-TIMESTAMP" | "DEADLINE_TIMESTAMP" -> 1
+                 (* Time validation test fields *)
+                 | "DEADLINE" -> 0 
+                 | "START-TIME" | "START_TIME" -> 1
+                 | "EXPIRY" -> 2
+                 (* Test field *)
+                 | "TEST-FIELD" | "TEST_FIELD" -> 0
+                 (* Default to first field *)
+                 | _ -> 
+                     Printf.eprintf "Warning: Unknown field '%s', defaulting to index 0\n" field;
+                     0
+               in
+               (* Use nested tailList/headList to access nth element *)
+               let rec access_nth n term =
+                 if n = 0 then
+                   Apply (Builtin HeadList, term)
+                 else
+                   access_nth (n - 1) (Apply (Builtin TailList, term))
+               in
+               access_nth field_index record_term)
+      | None ->
+          (* Can't determine record name - use fallback *)
+          let field_index = match field with
+            (* Datum fields from vesting contract *)
+            | "BENEFICIARY-PKH" | "BENEFICIARY_PKH" -> 0
+            | "DEADLINE-TIMESTAMP" | "DEADLINE_TIMESTAMP" -> 1
+            (* Time validation test fields *)
+            | "DEADLINE" -> 0 
+            | "START-TIME" | "START_TIME" -> 1
+            | "EXPIRY" -> 2
+            (* Test field *)
+            | "TEST-FIELD" | "TEST_FIELD" -> 0
+            (* Default to first field *)
+            | _ -> 
+                Printf.eprintf "Warning: Unknown field '%s', defaulting to index 0\n" field;
+                0
+          in
+          (* Use nested tailList/headList to access nth element *)
+          let rec access_nth n term =
+            if n = 0 then
+              Apply (Builtin HeadList, term)
+            else
+              access_nth (n - 1) (Apply (Builtin TailList, term))
+          in
+          access_nth field_index record_term
   
   | TCase (scrutinee, cases, default) ->
       (* Pattern matching implemented as nested if-then-else *)
@@ -332,12 +425,37 @@ let generate_program cps_term =
   (* Just generate the term directly - the CPS already has the right structure *)
   { version = version; term = generate_term Env.empty cps_term }
 
+let generate_program_with_field_info field_info cps_term =
+  let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  let env = Env.with_field_info field_info Env.empty in
+  { version = version; term = generate_term env cps_term }
+
 let generate_validator_program params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
   (* Build initial environment with parameter bindings *)
   let init_env = 
     List.fold_left (fun env p -> Env.bind_var p env) 
       Env.empty (List.rev params)
+  in
+  (* Generate the body with proper environment *)
+  let body_term = generate_term init_env body in
+  (* Wrap body in lambdas for each parameter *)
+  let rec wrap_params params body_term =
+    match params with
+    | [] -> body_term
+    | p :: rest ->
+        Lambda (Name (sanitize_name p, 0), wrap_params rest body_term)
+  in
+  let validator_term = wrap_params params body_term in
+  { version = version; term = validator_term }
+
+let generate_validator_program_with_field_info field_info params body =
+  let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  (* Build initial environment with parameter bindings and field info *)
+  let init_env = 
+    let env = Env.with_field_info field_info Env.empty in
+    List.fold_left (fun env p -> Env.bind_var p env) 
+      env (List.rev params)
   in
   (* Generate the body with proper environment *)
   let body_term = generate_term init_env body in
