@@ -1,17 +1,26 @@
 IDENTIFICATION DIVISION.
 CONTRACT-ID. ArithmeticTest.
 
+ENVIRONMENT DIVISION.
+
 DATA DIVISION.
-WORKING-STORAGE SECTION.
-    01 x PIC 9 VALUE 5.
-    01 y PIC 9 VALUE 3.
-    01 result PIC 9.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 x PIC 9(10).
+   05 y PIC 9(10).
+   05 result PIC 9(10).
+01 REDEEMER-RECORD.
+   05 FILLER PIC X(1).
+01 SCRIPT-CONTEXT-RECORD.
+   05 FILLER PIC X(1).
 
 PROCEDURE DIVISION.
 MAIN.
     COMPUTE result = x + y.
     IF result > 7
-        REJECT WITH MESSAGE "Sum is too large"
+        REJECT TRANSACTION BECAUSE "Sum is too large"
     ELSE
-        REJECT WITH MESSAGE "Sum is acceptable"
+        REJECT TRANSACTION BECAUSE "Sum is acceptable"
     END-IF.
+    
+END CONTRACT ArithmeticTest.

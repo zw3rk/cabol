@@ -73,8 +73,9 @@ let rec transform_arith_expr ctx expr =
       let k = fresh_cont "arith" in
       let x = fresh_var "x" in
       let y = fresh_var "y" in
-      TLetCont (k, [fresh_var "result"],
-        TVar (fresh_var "result"),
+      let result_var = fresh_var "result" in
+      TLetCont (k, [result_var],
+        TVar result_var,
         TLet (x, transform_arith_expr ctx left,
           TLet (y, transform_arith_expr ctx right,
             TPrimApp (transform_arith_op op, [TVar x; TVar y], k))))

@@ -1,0 +1,22 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ArithmeticCheck.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 X PIC 9(10).
+   05 Y PIC 9(10).
+   05 Z PIC 9(10).
+
+PROCEDURE DIVISION.
+MAIN.
+    * Check if X + Y equals Z
+    IF X + Y = Z
+        MOVE 1 TO X
+    ELSE
+        REJECT TRANSACTION BECAUSE "Arithmetic check failed"
+    END-IF.
+    
+END CONTRACT ArithmeticCheck.
