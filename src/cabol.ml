@@ -36,7 +36,8 @@ let cps_command filename =
   match Parse.parse_file filename with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
-      Cabol_cps.Cps_pp.pp_program Format.std_formatter cps_prog;
+      let optimized_prog = Cabol_cps.Optimize.optimize_program cps_prog in
+      Cabol_cps.Cps_pp.pp_program Format.std_formatter optimized_prog;
       Format.pp_print_newline Format.std_formatter ();
       exit 0
   | Error err ->
@@ -47,6 +48,7 @@ let compile_command filename =
   match Parse.parse_file filename with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
+      let optimized_prog = Cabol_cps.Optimize.optimize_program cps_prog in
       (* Check if the body uses field access *)
       let rec uses_field_access = function
         | Cabol_cps.Cps_ast.TSelect _ -> true
@@ -59,9 +61,9 @@ let compile_command filename =
       in
       (* Only strip bindings if no field access is used *)
       let body = 
-        if uses_field_access cps_prog.body then
+        if uses_field_access optimized_prog.body then
           (* Keep the bindings, but we need to handle them properly in codegen *)
-          cps_prog.body
+          optimized_prog.body
         else
           (* Strip the initial datum/redeemer/context bindings *)
           let rec strip_initial_bindings = function
@@ -73,10 +75,10 @@ let compile_command filename =
                 strip_initial_bindings rest
             | term -> term
           in
-          strip_initial_bindings cps_prog.body
+          strip_initial_bindings optimized_prog.body
       in
       (* Use the CPS program's parameters to generate the validator *)
-      let uplc_prog = Cabol_uplc.Codegen_textual.generate_validator_program cps_prog.params body in
+      let uplc_prog = Cabol_uplc.Codegen_textual.generate_validator_program optimized_prog.params body in
       print_string (Cabol_uplc.Uplc_pp.string_of_program uplc_prog);
       exit 0
   | Error err ->
