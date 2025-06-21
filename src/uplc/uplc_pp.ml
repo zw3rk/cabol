@@ -7,8 +7,15 @@ open Format
 let pp_name ppf = function
   | DeBruijn i -> fprintf ppf "!%d" i
   | Name (s, _u) -> 
-      (* For textual UPLC, just use the name without unique suffix *)
-      fprintf ppf "%s" s
+      (* For textual UPLC, clean up common variable names *)
+      let clean_name = 
+        (* Remove _N suffix for common internal variables *)
+        match String.split_on_char '_' s with
+        | [base; _] when List.mem base ["x"; "y"; "z"; "i"; "j"; "k"; "result"; "temp"; "acc"] -> 
+            base
+        | _ -> s
+      in
+      fprintf ppf "%s" clean_name
 
 (** Pretty-print a builtin type *)
 let rec pp_builtin_type ppf = function
