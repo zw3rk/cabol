@@ -85,9 +85,9 @@ let convert_primop = function
   | PGetRedeemer -> HeadList (* Simplified *)
   | PGetScriptContext -> HeadList (* Simplified *)
   | PGetSignatories -> HeadList (* Simplified *)
-  | PListContains -> failwith "List contains requires iteration"
-  | PListLength -> LengthOfByteString (* Treating as byte string for now *)
-  | PListNth -> failwith "List indexing requires custom implementation"
+  | PListContains -> failwith "PListContains handled specially in generate_term"
+  | PListLength -> failwith "PListLength handled specially in generate_term"
+  | PListNth -> failwith "PListNth handled specially in generate_term"
   | PHeadList -> HeadList
   | PTailList -> TailList
   | PSha256 -> Sha2_256
@@ -163,6 +163,21 @@ let rec generate_term env = function
       let result =
         match op with
         | PError -> Error
+        | PListContains -> (
+            (* Special handling for list contains *)
+            match List.map (generate_term env) args with
+            | [ elem; list ] -> List_helpers.generate_list_contains elem list
+            | _ -> failwith "PListContains expects exactly 2 arguments")
+        | PListNth -> (
+            (* Special handling for list nth *)
+            match List.map (generate_term env) args with
+            | [ index; list ] -> List_helpers.generate_list_nth index list
+            | _ -> failwith "PListNth expects exactly 2 arguments")
+        | PListLength -> (
+            (* Special handling for list length *)
+            match List.map (generate_term env) args with
+            | [ list ] -> List_helpers.generate_list_length list
+            | _ -> failwith "PListLength expects exactly 1 argument")
         | _ -> (
             let builtin = convert_primop op in
             let args_terms = List.map (generate_term env) args in
