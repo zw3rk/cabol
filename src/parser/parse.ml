@@ -87,13 +87,24 @@ let parse_string_exn ?filename source =
   | Error err -> raise (ParseError err)
 
 (** Format error message for display *)
-let format_error err =
-  Printf.sprintf "%s:%d:%d: %s" 
-    err.filename err.line err.column err.message
+let format_error (err : parse_error) : string =
+  let error_info = Error_report.{
+    filename = err.filename;
+    line = err.line;
+    column = err.column;
+    message = err.message;
+  } in
+  Error_report.format_error_with_context error_info
 
 (** Print error to stderr *)
-let print_error err =
-  prerr_endline (format_error err)
+let print_error (err : parse_error) : unit =
+  let error_info = Error_report.{
+    filename = err.filename;
+    line = err.line;
+    column = err.column;
+    message = err.message;
+  } in
+  Error_report.print_error_enhanced error_info
 
 (** Pretty-print a program (basic version) *)
 let pp_program fmt program =
