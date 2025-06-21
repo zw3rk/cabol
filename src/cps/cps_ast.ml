@@ -118,12 +118,24 @@ let mk_error msg = TError msg
 let fresh_var_counter = ref 0
 
 (** Common variable name sequence *)
-let var_names = [|"x"; "y"; "z"; "a"; "b"; "c"; "d"; "e"; "f"; "g"; "h"; "i"; "j"; "k"; "m"; "n"; "p"; "q"; "r"; "s"; "t"; "u"; "v"; "w"|]
+let var_names = [|"x"; "y"; "z"; "a"; "b"; "c"; "d"; "e"; "f"; "g"; "h"; "m"; "n"; "p"; "q"; "r"; "s"; "t"; "u"; "v"; "w"|]
+
+(** Loop variable names *)
+let loop_var_names = [|"i"; "j"; "k"|]
+let loop_counter = ref 0
 
 let fresh_var hint =
   (* Special cases that should keep their names *)
   match hint with
   | "datum" | "redeemer" | "scriptContext" -> hint
+  | "loop" ->
+      (* Special handling for loop variables *)
+      let n = !loop_counter in
+      incr loop_counter;
+      if n < Array.length loop_var_names then
+        loop_var_names.(n)
+      else
+        Printf.sprintf "loop_%d" (n - Array.length loop_var_names)
   | _ ->
       let n = !fresh_var_counter in
       incr fresh_var_counter;
@@ -143,7 +155,8 @@ let fresh_var hint =
         Printf.sprintf "%s_%d" base_name cycle
 
 let reset_fresh_vars () =
-  fresh_var_counter := 0
+  fresh_var_counter := 0;
+  loop_counter := 0
 
 (** Generate fresh continuation names *)
 let fresh_cont_counter = ref 0
