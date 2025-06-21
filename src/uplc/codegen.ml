@@ -233,8 +233,11 @@ let rec generate_term env = function
           (match FieldInfo.lookup_field_position field rname env.field_info with
            | Some position ->
                (* Generate field access using position *)
-               (* For Plutus Data structures, we need to destructure *)
-               if rname = "datum" || rname = "redeemer" || rname = "scriptContext" then
+               (* For Plutus Data structures (all LINKAGE SECTION params), we need to destructure *)
+               (* Check if this is one of the linkage parameters by checking field info *)
+               if List.mem_assoc field env.field_info.datum_fields ||
+                  List.mem_assoc field env.field_info.redeemer_fields ||
+                  List.mem_assoc field env.field_info.context_fields then
                  (* Assume these are Data values encoded as lists *)
                  (* Apply tailList position times, then headList *)
                  let rec apply_tail_n n term =

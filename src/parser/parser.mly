@@ -161,14 +161,15 @@ data_division:
     ws = option(working_storage_section)
     link = option(linkage_section)
     trans = option(transaction_section)
-    { let (datum, redeemer, context) = match link with
-        | Some (d, r, c) -> (d, r, c)
-        | None -> ([], [], []) in
+    { let ((datum, redeemer, context), names) = match link with
+        | Some ((d, r, c), n) -> ((d, r, c), n)
+        | None -> (([], [], []), []) in
       mk_node { working_storage = opt_value ws;
                 datum_record = datum;
                 redeemer_record = redeemer;
                 script_context_record = context;
-                transaction_section = opt_value trans } $startpos $endpos }
+                transaction_section = opt_value trans;
+                linkage_record_names = names } $startpos $endpos }
 
 working_storage_section:
   | WORKING_STORAGE SECTION DOT
@@ -179,12 +180,16 @@ linkage_section:
   | LINKAGE SECTION DOT
     records = list(linkage_record)
     { 
+      (* Extract record names *)
+      let names = List.map fst records in
       (* Use positional mapping: 1st record = datum, 2nd = redeemer, 3rd = context *)
-      match records with
+      let entries = match records with
       | [] -> ([], [], [])
       | [(_, entries1)] -> (entries1, [], [])
       | [(_, entries1); (_, entries2)] -> (entries1, entries2, [])
       | (_, entries1) :: (_, entries2) :: (_, entries3) :: _ -> (entries1, entries2, entries3)
+      in
+      (entries, names)
     }
 
 transaction_section:

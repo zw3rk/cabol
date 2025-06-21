@@ -16,6 +16,10 @@ type context = {
   datum_fields : (identifier * int) list;  (* field name -> position *)
   redeemer_fields : (identifier * int) list;
   context_fields : (identifier * int) list;
+  (* Actual parameter names from LINKAGE SECTION *)
+  datum_param_name : string option;
+  redeemer_param_name : string option;
+  context_param_name : string option;
 }
 
 let empty_context = {
@@ -24,6 +28,9 @@ let empty_context = {
   datum_fields = [];
   redeemer_fields = [];
   context_fields = [];
+  datum_param_name = None;
+  redeemer_param_name = None;
+  context_param_name = None;
 }
 
 (** Look up a variable in context *)
@@ -36,15 +43,18 @@ let transform_identifier ctx id =
   (* Check if this is a field access *)
   try 
     let _ = List.assoc id ctx.datum_fields in
-    TSelect (mk_var "datum", id)
+    let param_name = Option.value ctx.datum_param_name ~default:"datum" in
+    TSelect (mk_var param_name, id)
   with Not_found ->
     try
       let _ = List.assoc id ctx.redeemer_fields in
-      TSelect (mk_var "redeemer", id)
+      let param_name = Option.value ctx.redeemer_param_name ~default:"redeemer" in
+      TSelect (mk_var param_name, id)
     with Not_found ->
       try
         let _ = List.assoc id ctx.context_fields in
-        TSelect (mk_var "scriptContext", id)
+        let param_name = Option.value ctx.context_param_name ~default:"scriptContext" in
+        TSelect (mk_var param_name, id)
       with Not_found ->
         mk_var (lookup_var ctx id)
 
@@ -567,6 +577,16 @@ let transform_data_division data_div =
     redeemer_fields = process_entries_with_positions data_div.node.redeemer_record;
     (* Merge script context and transaction fields *)
     context_fields = process_entries_with_positions data_div.node.script_context_record @ tx_fields;
+    (* Set parameter names based on linkage record names *)
+    datum_param_name = (match data_div.node.linkage_record_names with
+                       | name :: _ -> Some name
+                       | [] -> None);
+    redeemer_param_name = (match data_div.node.linkage_record_names with
+                          | _ :: name :: _ -> Some name
+                          | _ -> None);
+    context_param_name = (match data_div.node.linkage_record_names with
+                         | _ :: _ :: name :: _ -> Some name
+                         | _ -> None);
   } in
   
   (ctx, ws_vars)
@@ -597,56 +617,31 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     TLet (var_name, init_val, acc_body)
   ) body ws_vars in
   
-  (* Determine parameters based on which LINKAGE SECTION subsections have entries *)
+  (* Use the actual LINKAGE SECTION record names *)
   let determine_linkage_params data_div =
-    let has_entries entries = 
-      (* Check if there are any entries at all - having Level05 entries implies a record exists *)
-      List.length entries > 0
-    in
-    (* Check which sections have data *)
-    let has_datum = has_entries data_div.node.datum_record in
-    let has_redeemer = has_entries data_div.node.redeemer_record in
-    let has_context = has_entries data_div.node.script_context_record in
+    (* Get the names stored by the parser *)
+    let names = data_div.node.linkage_record_names in
     
-    (* Build parameter list based on what's defined *)
-    match (has_datum, has_redeemer, has_context) with
-    | (true, true, true) -> ["datum"; "redeemer"; "scriptContext"]
-    | (false, true, true) -> ["redeemer"; "scriptContext"]
-    | (true, false, true) -> ["datum"; "scriptContext"]
-    | (true, true, false) -> ["datum"; "redeemer"]
-    | (true, false, false) -> ["datum"]
-    | (false, true, false) -> ["redeemer"]
-    | (false, false, true) -> ["scriptContext"]
-    | (false, false, false) -> []
+    (* Filter out names for sections that don't have entries *)
+    let has_entries entries = List.length entries > 0 in
+    
+    match names with
+    | [] -> []
+    | [name1] -> 
+        if has_entries data_div.node.datum_record then [name1] else []
+    | [name1; name2] ->
+        let params = if has_entries data_div.node.datum_record then [name1] else [] in
+        if has_entries data_div.node.redeemer_record then params @ [name2] else params
+    | name1 :: name2 :: name3 :: _ ->
+        let params = if has_entries data_div.node.datum_record then [name1] else [] in
+        let params = if has_entries data_div.node.redeemer_record then params @ [name2] else params in
+        if has_entries data_div.node.script_context_record then params @ [name3] else params
   in
   
   let param_names = determine_linkage_params prog.data in
   
-  (* Generate parameter extraction based on what's in LINKAGE SECTION *)
-  let wrapped_body = 
-    if param_names = [] then
-      (* No LINKAGE SECTION - just the body *)
-      body_with_ws
-    else
-      (* Generate parameter extraction bindings *)
-      let rec generate_param_bindings params body =
-        match params with
-        | [] -> body
-        | "datum" :: rest ->
-            TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),
-              generate_param_bindings rest body)
-        | "redeemer" :: rest ->
-            TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
-              generate_param_bindings rest body)
-        | "scriptContext" :: rest ->
-            TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
-              generate_param_bindings rest body)
-        | _ :: rest ->
-            (* Unknown parameter - skip *)
-            generate_param_bindings rest body
-      in
-      generate_param_bindings param_names body_with_ws
-  in
+  (* Parameters are passed directly as lambda arguments - no extraction needed *)
+  let wrapped_body = body_with_ws in
   
   {
     name = prog.identification.node.contract_id;

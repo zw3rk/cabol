@@ -218,6 +218,8 @@ type data_division = {
   redeemer_record : data_entry node list;
   script_context_record : data_entry node list;
   transaction_section : data_entry node list;
+  (* Store the original LINKAGE SECTION record names in order *)
+  linkage_record_names : string list;
 }
 
 (** PROCEDURE DIVISION *)
