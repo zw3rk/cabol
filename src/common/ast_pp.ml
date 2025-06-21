@@ -271,6 +271,13 @@ let show_data_division dd =
   let sections = match dd.script_context_record with
   | [] -> sections
   | entries -> (show_storage_section "SCRIPT-CONTEXT-RECORD" (List.map (fun e -> e.node) entries)) :: sections in
+  (* Add LINKAGE SECTION if there are any linkage record names *)
+  let sections = match dd.linkage_record_names with
+  | [] -> sections
+  | names -> 
+      let linkage_info = Printf.sprintf "    LINKAGE SECTION.\n        * Records: %s" 
+        (String.concat ", " names) in
+      linkage_info :: sections in
   match sections with
   | [] -> ""
   | _ -> Printf.sprintf "DATA DIVISION.\n%s\n" (String.concat "\n" (List.rev sections))
