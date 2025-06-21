@@ -4,8 +4,8 @@ open Ast
 
 (** Helper to show location *)
 let _show_loc loc =
-  Printf.sprintf "%s:%d:%d-%d:%d" 
-    loc.filename loc.line_start loc.col_start loc.line_end loc.col_end
+  Printf.sprintf "%s:%d:%d-%d:%d" loc.filename loc.line_start loc.col_start
+    loc.line_end loc.col_end
 
 (** Show level number *)
 let show_level_number = function
@@ -44,22 +44,25 @@ let show_comparison_op = function
 let rec show_operand = function
   | OpIdentifier id -> id
   | OpQualified (field, record) -> Printf.sprintf "%s OF %s" field record
-  | OpQualifiedMulti (field, records) -> 
+  | OpQualifiedMulti (field, records) ->
       Printf.sprintf "%s OF %s" field (String.concat " OF " records)
   | OpLiteral lit -> Printf.sprintf "\"%s\"" lit
   | OpInteger n -> string_of_int n
-  | OpArrayAccess (arr, indices) -> 
-      Printf.sprintf "%s(%s)" arr (String.concat ", " (List.map show_operand indices))
+  | OpArrayAccess (arr, indices) ->
+      Printf.sprintf "%s(%s)" arr
+        (String.concat ", " (List.map show_operand indices))
   | OpQualifiedArray (field, record, indices) ->
-      Printf.sprintf "%s OF %s(%s)" field record (String.concat ", " (List.map show_operand indices))
+      Printf.sprintf "%s OF %s(%s)" field record
+        (String.concat ", " (List.map show_operand indices))
   | OpFunctionCall (fname, args) ->
-      Printf.sprintf "FUNCTION %s(%s)" fname (String.concat ", " (List.map show_operand args))
+      Printf.sprintf "FUNCTION %s(%s)" fname
+        (String.concat ", " (List.map show_operand args))
 
 (** Show arithmetic expression *)
 let rec show_arithmetic_expr = function
   | AEOperand op -> show_operand op
   | AEBinary (left, op, right) ->
-      Printf.sprintf "(%s %s %s)" 
+      Printf.sprintf "(%s %s %s)"
         (show_arithmetic_expr left.node)
         (show_arithmetic_op op)
         (show_arithmetic_expr right.node)
@@ -71,26 +74,25 @@ let rec show_condition = function
         (show_arithmetic_expr left.node)
         (show_comparison_op op)
         (show_arithmetic_expr right.node)
-  | CondIdentifier (id, cond_name) -> 
-      Printf.sprintf "%s (%s)" id cond_name
+  | CondIdentifier (id, cond_name) -> Printf.sprintf "%s (%s)" id cond_name
   | CondQualified (cond_name, field, record) ->
       Printf.sprintf "%s OF %s OF %s" cond_name field record
-  | CondContains (field, value) ->
-      Printf.sprintf "%s CONTAINS %s" field value
+  | CondContains (field, value) -> Printf.sprintf "%s CONTAINS %s" field value
   | CondContainsOp (field, op) ->
       Printf.sprintf "%s CONTAINS %s" field (show_operand op)
-  | CondIn (op, arr) ->
-      Printf.sprintf "%s IN %s" (show_operand op) arr
-  | CondNot c ->
-      Printf.sprintf "NOT %s" (show_condition c.node)
+  | CondIn (op, arr) -> Printf.sprintf "%s IN %s" (show_operand op) arr
+  | CondNot c -> Printf.sprintf "NOT %s" (show_condition c.node)
   | CondAnd (c1, c2) ->
-      Printf.sprintf "(%s AND %s)" (show_condition c1.node) (show_condition c2.node)
+      Printf.sprintf "(%s AND %s)" (show_condition c1.node)
+        (show_condition c2.node)
   | CondOr (c1, c2) ->
-      Printf.sprintf "(%s OR %s)" (show_condition c1.node) (show_condition c2.node)
+      Printf.sprintf "(%s OR %s)" (show_condition c1.node)
+        (show_condition c2.node)
   | CondTrue -> "TRUE"
   | CondFalse -> "FALSE"
   | CondFunction (fname, args) ->
-      Printf.sprintf "FUNCTION %s(%s)" fname (String.concat ", " (List.map show_operand args))
+      Printf.sprintf "FUNCTION %s(%s)" fname
+        (String.concat ", " (List.map show_operand args))
 
 (** Show value or condition *)
 let show_value_or_condition = function
@@ -110,114 +112,115 @@ let show_validate_type = function
 
 (** Show assert type *)
 let show_assert_type = function
-  | AssertOutputHasValue (n, id) -> 
-      Printf.sprintf "OUTPUT %d HAS VALUE %s" n id
-  | AssertOutputHasDatum (n, id) -> 
-      Printf.sprintf "OUTPUT %d HAS DATUM %s" n id
-  | AssertOutputMatches (n, id) -> 
-      Printf.sprintf "OUTPUT %d MATCHES %s" n id
-  | AssertMintedValue id -> 
-      Printf.sprintf "MINTED VALUE %s" id
+  | AssertOutputHasValue (n, id) -> Printf.sprintf "OUTPUT %d HAS VALUE %s" n id
+  | AssertOutputHasDatum (n, id) -> Printf.sprintf "OUTPUT %d HAS DATUM %s" n id
+  | AssertOutputMatches (n, id) -> Printf.sprintf "OUTPUT %d MATCHES %s" n id
+  | AssertMintedValue id -> Printf.sprintf "MINTED VALUE %s" id
 
 (** Show statement *)
 let rec show_statement = function
   | IfStmt { condition; then_stmts; else_stmts } ->
-      let else_part = match else_stmts with
-      | None -> ""
-      | Some stmts -> Printf.sprintf "\n    ELSE\n        %s" 
-          (String.concat "\n        " (List.map (fun s -> show_statement s.node) stmts)) in
+      let else_part =
+        match else_stmts with
+        | None -> ""
+        | Some stmts ->
+            Printf.sprintf "\n    ELSE\n        %s"
+              (String.concat "\n        "
+                 (List.map (fun s -> show_statement s.node) stmts))
+      in
       Printf.sprintf "IF %s\n        %s%s\n    END-IF"
         (show_condition condition.node)
-        (String.concat "\n        " (List.map (fun s -> show_statement s.node) then_stmts))
+        (String.concat "\n        "
+           (List.map (fun s -> show_statement s.node) then_stmts))
         else_part
-  
   | EvaluateStmt { expr; when_clauses; when_other } ->
-      let when_strs = List.map (fun (cond, stmts) ->
-        Printf.sprintf "    WHEN %s\n        %s"
-          (show_value_or_condition cond.node)
-          (String.concat "\n        " (List.map (fun s -> show_statement s.node) stmts)))
-        when_clauses in
-      let other_str = match when_other with
-      | None -> ""
-      | Some stmts -> Printf.sprintf "\n    WHEN OTHER\n        %s"
-          (String.concat "\n        " (List.map (fun s -> show_statement s.node) stmts)) in
-      Printf.sprintf "EVALUATE %s\n%s%s\nEND-EVALUATE"
-        expr
+      let when_strs =
+        List.map
+          (fun (cond, stmts) ->
+            Printf.sprintf "    WHEN %s\n        %s"
+              (show_value_or_condition cond.node)
+              (String.concat "\n        "
+                 (List.map (fun s -> show_statement s.node) stmts)))
+          when_clauses
+      in
+      let other_str =
+        match when_other with
+        | None -> ""
+        | Some stmts ->
+            Printf.sprintf "\n    WHEN OTHER\n        %s"
+              (String.concat "\n        "
+                 (List.map (fun s -> show_statement s.node) stmts))
+      in
+      Printf.sprintf "EVALUATE %s\n%s%s\nEND-EVALUATE" expr
         (String.concat "\n" when_strs)
         other_str
-  
   | PerformStmt { varying; from; by; until; body } ->
-      Printf.sprintf "PERFORM VARYING %s FROM %s BY %s UNTIL %s\n        %s\n    END-PERFORM"
-        varying
-        (show_operand from.node)
-        (show_operand by.node)
+      Printf.sprintf
+        "PERFORM VARYING %s FROM %s BY %s UNTIL %s\n        %s\n    END-PERFORM"
+        varying (show_operand from.node) (show_operand by.node)
         (show_condition until.node)
-        (String.concat "\n        " (List.map (fun s -> show_statement s.node) body))
-  
+        (String.concat "\n        "
+           (List.map (fun s -> show_statement s.node) body))
   | MoveStmt (from, to_var) ->
       Printf.sprintf "MOVE %s TO %s" (show_operand from.node) to_var
-  
   | AddStmt (value, to_var) ->
       Printf.sprintf "ADD %s TO %s" (show_operand value.node) to_var
-  
   | SubtractStmt (value, from_var) ->
       Printf.sprintf "SUBTRACT %s FROM %s" (show_operand value.node) from_var
-  
   | ComputeStmt (var, expr) ->
       Printf.sprintf "COMPUTE %s = %s" var (show_arithmetic_expr expr.node)
-  
   | InspectStmt { target; tallying; for_what } ->
-      Printf.sprintf "INSPECT %s TALLYING %s FOR %s" 
-        target tallying (show_inspect_for for_what)
-  
+      Printf.sprintf "INSPECT %s TALLYING %s FOR %s" target tallying
+        (show_inspect_for for_what)
   | ValidateStmt vtype ->
       Printf.sprintf "VALIDATE %s" (show_validate_type vtype)
-  
-  | AssertStmt atype ->
-      Printf.sprintf "ASSERT %s" (show_assert_type atype)
-  
+  | AssertStmt atype -> Printf.sprintf "ASSERT %s" (show_assert_type atype)
   | RejectStmt msg ->
-      let msg_part = match msg with
-      | None -> ""
-      | Some m -> Printf.sprintf " WITH MESSAGE \"%s\"" m in
+      let msg_part =
+        match msg with
+        | None -> ""
+        | Some m -> Printf.sprintf " WITH MESSAGE \"%s\"" m
+      in
       Printf.sprintf "REJECT%s" msg_part
-  
   | GobackStmt ret ->
-      let ret_part = match ret with
-      | None -> ""
-      | Some op -> Printf.sprintf " RETURNING %s" (show_operand op) in
+      let ret_part =
+        match ret with
+        | None -> ""
+        | Some op -> Printf.sprintf " RETURNING %s" (show_operand op)
+      in
       Printf.sprintf "GOBACK%s" ret_part
-  
-  | AcceptStmt ->
-      "ACCEPT TRANSACTION"
-  | DisplayStmt op ->
-      Printf.sprintf "DISPLAY %s" (show_operand op)
+  | AcceptStmt -> "ACCEPT TRANSACTION"
+  | DisplayStmt op -> Printf.sprintf "DISPLAY %s" (show_operand op)
 
 (** Show data description *)
 let show_data_description dd =
-  let pic_part = match dd.picture with
-  | None -> ""
-  | Some p -> Printf.sprintf " PIC %s" p in
-  let usage_part = match dd.usage with
-  | None -> ""
-  | Some u -> Printf.sprintf " USAGE %s" (show_usage u) in
-  let occurs_part = match dd.occurs with
-  | None -> ""
-  | Some (n, dep) -> 
-      let dep_part = match dep with
-      | None -> ""
-      | Some d -> Printf.sprintf " DEPENDING ON %s" d in
-      Printf.sprintf " OCCURS %d TIMES%s" n dep_part in
-  let value_part = match dd.value with
-  | None -> ""
-  | Some v -> Printf.sprintf " VALUE %s" (show_operand v) in
+  let pic_part =
+    match dd.picture with None -> "" | Some p -> Printf.sprintf " PIC %s" p
+  in
+  let usage_part =
+    match dd.usage with
+    | None -> ""
+    | Some u -> Printf.sprintf " USAGE %s" (show_usage u)
+  in
+  let occurs_part =
+    match dd.occurs with
+    | None -> ""
+    | Some (n, dep) ->
+        let dep_part =
+          match dep with
+          | None -> ""
+          | Some d -> Printf.sprintf " DEPENDING ON %s" d
+        in
+        Printf.sprintf " OCCURS %d TIMES%s" n dep_part
+  in
+  let value_part =
+    match dd.value with
+    | None -> ""
+    | Some v -> Printf.sprintf " VALUE %s" (show_operand v)
+  in
   Printf.sprintf "%s %s%s%s%s%s."
     (show_level_number dd.level)
-    dd.name
-    pic_part
-    usage_part
-    occurs_part
-    value_part
+    dd.name pic_part usage_part occurs_part value_part
 
 (** Show condition name *)
 let show_condition_name (cn : condition_name) =
@@ -230,86 +233,125 @@ let show_data_entry = function
 
 (** Show sentence *)
 let show_sentence stmts =
-  String.concat ".\n        " (List.map (fun s -> show_statement s.node) stmts) ^ "."
+  String.concat ".\n        " (List.map (fun s -> show_statement s.node) stmts)
+  ^ "."
 
 (** Show paragraph *)
 let show_paragraph para =
-  Printf.sprintf "    %s.\n        %s"
-    para.name
+  Printf.sprintf "    %s.\n        %s" para.name
     (String.concat "\n        " (List.map show_sentence para.sentences))
 
 (** Show storage section *)
 let show_storage_section name entries =
-  Printf.sprintf "    %s SECTION.\n        %s"
-    name
+  Printf.sprintf "    %s SECTION.\n        %s" name
     (String.concat "\n        " (List.map show_data_entry entries))
 
 (** Show select statement *)
 let show_select_stmt = function
   | SelectScript (name, hash) ->
-      Printf.sprintf "    SELECT %s ASSIGN TO REFERENCE-SCRIPT \"%s\"." name hash
+      Printf.sprintf "    SELECT %s ASSIGN TO REFERENCE-SCRIPT \"%s\"." name
+        hash
   | SelectUtxo (name, ref) ->
       Printf.sprintf "    SELECT %s ASSIGN TO UTXO \"%s\"." name ref
 
 (** Show environment division *)
 let show_environment_division ed =
-  match ed.reference_scripts, ed.reference_inputs with
+  match (ed.reference_scripts, ed.reference_inputs) with
   | [], [] -> ""
   | scripts, utxos ->
-      let stmts = List.map show_select_stmt scripts @ List.map show_select_stmt utxos in
-      Printf.sprintf "ENVIRONMENT DIVISION.\nINPUT-OUTPUT SECTION.\nFILE-CONTROL.\n%s\n"
+      let stmts =
+        List.map show_select_stmt scripts @ List.map show_select_stmt utxos
+      in
+      Printf.sprintf
+        "ENVIRONMENT DIVISION.\nINPUT-OUTPUT SECTION.\nFILE-CONTROL.\n%s\n"
         (String.concat "\n" stmts)
 
 (** Show data division *)
 let show_data_division dd =
   let sections = [] in
-  let sections = match dd.working_storage with
-  | [] -> sections
-  | entries -> (show_storage_section "WORKING-STORAGE" (List.map (fun e -> e.node) entries)) :: sections in
-  let sections = match dd.datum_record with
-  | [] -> sections
-  | entries -> (show_storage_section "DATUM-RECORD" (List.map (fun e -> e.node) entries)) :: sections in
-  let sections = match dd.redeemer_record with
-  | [] -> sections
-  | entries -> (show_storage_section "REDEEMER-RECORD" (List.map (fun e -> e.node) entries)) :: sections in
-  let sections = match dd.script_context_record with
-  | [] -> sections
-  | entries -> (show_storage_section "SCRIPT-CONTEXT-RECORD" (List.map (fun e -> e.node) entries)) :: sections in
+  let sections =
+    match dd.working_storage with
+    | [] -> sections
+    | entries ->
+        show_storage_section "WORKING-STORAGE"
+          (List.map (fun e -> e.node) entries)
+        :: sections
+  in
+  let sections =
+    match dd.datum_record with
+    | [] -> sections
+    | entries ->
+        show_storage_section "DATUM-RECORD" (List.map (fun e -> e.node) entries)
+        :: sections
+  in
+  let sections =
+    match dd.redeemer_record with
+    | [] -> sections
+    | entries ->
+        show_storage_section "REDEEMER-RECORD"
+          (List.map (fun e -> e.node) entries)
+        :: sections
+  in
+  let sections =
+    match dd.script_context_record with
+    | [] -> sections
+    | entries ->
+        show_storage_section "SCRIPT-CONTEXT-RECORD"
+          (List.map (fun e -> e.node) entries)
+        :: sections
+  in
   (* Add LINKAGE SECTION if there are any linkage record names *)
-  let sections = match dd.linkage_record_names with
-  | [] -> sections
-  | names -> 
-      let linkage_info = Printf.sprintf "    LINKAGE SECTION.\n        * Records: %s" 
-        (String.concat ", " names) in
-      linkage_info :: sections in
+  let sections =
+    match dd.linkage_record_names with
+    | [] -> sections
+    | names ->
+        let linkage_info =
+          Printf.sprintf "    LINKAGE SECTION.\n        * Records: %s"
+            (String.concat ", " names)
+        in
+        linkage_info :: sections
+  in
   match sections with
   | [] -> ""
-  | _ -> Printf.sprintf "DATA DIVISION.\n%s\n" (String.concat "\n" (List.rev sections))
+  | _ ->
+      Printf.sprintf "DATA DIVISION.\n%s\n"
+        (String.concat "\n" (List.rev sections))
 
 (** Show procedure division *)
 let show_procedure_division pd =
   Printf.sprintf "PROCEDURE DIVISION.\n%s"
-    (String.concat "\n\n" (List.map (fun p -> show_paragraph p.node) pd.paragraphs))
+    (String.concat "\n\n"
+       (List.map (fun p -> show_paragraph p.node) pd.paragraphs))
 
 (** Show identification division *)
 let show_identification_division id =
-  let sections = [Printf.sprintf "CONTRACT-ID. %s." id.contract_id] in
-  let sections = match id.author with
-  | None -> sections
-  | Some a -> (Printf.sprintf "AUTHOR. %s." a) :: sections in
-  let sections = match id.date_written with
-  | None -> sections
-  | Some d -> (Printf.sprintf "DATE-WRITTEN. %s." d) :: sections in
-  let sections = match id.contract_hash with
-  | None -> sections
-  | Some h -> (Printf.sprintf "CONTRACT-HASH. %s." h) :: sections in
-  let sections = match id.version with
-  | None -> sections
-  | Some v -> (Printf.sprintf "VERSION. %s." v) :: sections in
-  let sections = match id.minting_policy with
-  | None -> sections
-  | Some p -> (Printf.sprintf "MINTING-POLICY. %s." p) :: sections in
-  Printf.sprintf "IDENTIFICATION DIVISION.\n%s" 
+  let sections = [ Printf.sprintf "CONTRACT-ID. %s." id.contract_id ] in
+  let sections =
+    match id.author with
+    | None -> sections
+    | Some a -> Printf.sprintf "AUTHOR. %s." a :: sections
+  in
+  let sections =
+    match id.date_written with
+    | None -> sections
+    | Some d -> Printf.sprintf "DATE-WRITTEN. %s." d :: sections
+  in
+  let sections =
+    match id.contract_hash with
+    | None -> sections
+    | Some h -> Printf.sprintf "CONTRACT-HASH. %s." h :: sections
+  in
+  let sections =
+    match id.version with
+    | None -> sections
+    | Some v -> Printf.sprintf "VERSION. %s." v :: sections
+  in
+  let sections =
+    match id.minting_policy with
+    | None -> sections
+    | Some p -> Printf.sprintf "MINTING-POLICY. %s." p :: sections
+  in
+  Printf.sprintf "IDENTIFICATION DIVISION.\n%s"
     (String.concat "\n" (List.rev sections))
 
 (** Show program *)

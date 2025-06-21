@@ -1,0 +1,1 @@
+(** Test compilation simple interface *)

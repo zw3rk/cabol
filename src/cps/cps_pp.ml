@@ -59,7 +59,8 @@ let rec pp_pattern fmt = function
   | PValue v -> pp_value fmt v
   | PRecord fields ->
       fprintf fmt "{@[<hv>";
-      pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ",@ ")
+      pp_print_list
+        ~pp_sep:(fun fmt () -> fprintf fmt ",@ ")
         (fun fmt (l, p) -> fprintf fmt "%s:@ %a" l pp_pattern p)
         fmt fields;
       fprintf fmt "@]}"
@@ -70,48 +71,43 @@ let rec pp_term fmt = function
   | TValue v -> pp_value fmt v
   | TVar x -> fprintf fmt "%s" x
   | TLet (x, e1, e2) ->
-      fprintf fmt "@[<v>let %s =@ %a in@ %a@]" 
-        x pp_term e1 pp_term e2
+      fprintf fmt "@[<v>let %s =@ %a in@ %a@]" x pp_term e1 pp_term e2
   | TLetCont (k, params, e1, e2) ->
-      fprintf fmt "@[<v>letcont %s(%a) =@ %a in@ %a@]"
-        k (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ", ") pp_print_string) params
-        pp_term e1 pp_term e2
+      fprintf fmt "@[<v>letcont %s(%a) =@ %a in@ %a@]" k
+        (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ", ") pp_print_string)
+        params pp_term e1 pp_term e2
   | TApp (f, args) ->
-      fprintf fmt "@[<hv>(%a@ %a)@]"
-        pp_term f
-        (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt "@ ") pp_term) args
+      fprintf fmt "@[<hv>(%a@ %a)@]" pp_term f
+        (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt "@ ") pp_term)
+        args
   | TContApp (k, args) ->
-      fprintf fmt "@[<hv>jump %s(%a)@]"
-        k (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ",@ ") pp_term) args
+      fprintf fmt "@[<hv>jump %s(%a)@]" k
+        (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ",@ ") pp_term)
+        args
   | TPrimApp (op, args, k) ->
-      fprintf fmt "@[<hv>%a(%a) -> %s@]"
-        pp_primop op
-        (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ",@ ") pp_term) args
-        k
+      fprintf fmt "@[<hv>%a(%a) -> %s@]" pp_primop op
+        (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ",@ ") pp_term)
+        args k
   | TIf (test, t, f) ->
-      fprintf fmt "@[<v>if %a then@ %a@ else@ %a@]"
-        pp_term test pp_term t pp_term f
+      fprintf fmt "@[<v>if %a then@ %a@ else@ %a@]" pp_term test pp_term t
+        pp_term f
   | TRecord fields ->
       fprintf fmt "{@[<hv>";
-      pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt ",@ ")
+      pp_print_list
+        ~pp_sep:(fun fmt () -> fprintf fmt ",@ ")
         (fun fmt (l, t) -> fprintf fmt "%s =@ %a" l pp_term t)
         fmt fields;
       fprintf fmt "@]}"
-  | TSelect (e, l) ->
-      fprintf fmt "%a.%s" pp_term e l
+  | TSelect (e, l) -> fprintf fmt "%a.%s" pp_term e l
   | TCase (e, cases, default) ->
       fprintf fmt "@[<v>case %a of" pp_term e;
-      List.iter (fun (p, t) ->
-        fprintf fmt "@ | %a ->@ %a" pp_pattern p pp_term t
-      ) cases;
-      Option.iter (fun t ->
-        fprintf fmt "@ | _ ->@ %a" pp_term t
-      ) default;
+      List.iter
+        (fun (p, t) -> fprintf fmt "@ | %a ->@ %a" pp_pattern p pp_term t)
+        cases;
+      Option.iter (fun t -> fprintf fmt "@ | _ ->@ %a" pp_term t) default;
       fprintf fmt "@]"
-  | THalt e ->
-      fprintf fmt "halt(%a)" pp_term e
-  | TError msg ->
-      fprintf fmt "error(%S)" msg
+  | THalt e -> fprintf fmt "halt(%a)" pp_term e
+  | TError msg -> fprintf fmt "error(%S)" msg
 
 (** Print a program *)
 let pp_program fmt prog =
@@ -122,8 +118,6 @@ let pp_program fmt prog =
   fprintf fmt "Body:@,%a@]" pp_term prog.body
 
 (** Convert to string *)
-let term_to_string t =
-  asprintf "%a" pp_term t
+let term_to_string t = asprintf "%a" pp_term t
 
-let program_to_string p =
-  asprintf "%a" pp_program p
+let program_to_string p = asprintf "%a" pp_program p

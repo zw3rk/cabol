@@ -1,11 +1,10 @@
-(** Abstract Syntax Tree for CABOL language 
-    
-    This module defines the AST types for the CABOL compiler.
-    It follows the structure defined in the formal grammar specification. *)
+(** Abstract Syntax Tree for CABOL language
+
+    This module defines the AST types for the CABOL compiler. It follows the
+    structure defined in the formal grammar specification. *)
 
 (** {1 Location Information} *)
 
-(** Source location information for error reporting *)
 type loc = {
   filename : string;
   line_start : int;
@@ -13,18 +12,16 @@ type loc = {
   col_start : int;
   col_end : int;
 }
+(** Source location information for error reporting *)
 
-(** Create a dummy location for testing *)
 val dummy_loc : loc
+(** Create a dummy location for testing *)
 
-(** Merge two locations to create a spanning location *)
 val merge_loc : loc -> loc -> loc
+(** Merge two locations to create a spanning location *)
 
+type 'a node = { node : 'a; loc : loc }
 (** Node with location information *)
-type 'a node = {
-  node : 'a;
-  loc : loc;
-}
 
 (** {1 Basic Types} *)
 
@@ -34,7 +31,7 @@ type integer = int
 type picture_string = string
 
 (** Level numbers for data items *)
-type level_number = 
+type level_number =
   | Level77
   | Level01
   | Level05
@@ -44,20 +41,12 @@ type level_number =
   | Level25
 
 (** Data usage types *)
-type usage = 
-  | Display
-  | Computational5
-  | Comp5
-  | Binary
+type usage = Display | Computational5 | Comp5 | Binary
 
 (** {1 Expressions and Conditions} *)
 
 (** Arithmetic operators *)
-type arithmetic_op = 
-  | Add
-  | Subtract
-  | Multiply
-  | Divide
+type arithmetic_op = Add | Subtract | Multiply | Divide
 
 (** Comparison operators *)
 type comparison_op =
@@ -75,51 +64,53 @@ type arithmetic_expr =
 
 and operand =
   | OpIdentifier of identifier
-  | OpQualified of identifier * identifier  (* field OF record *)
-  | OpQualifiedMulti of identifier * identifier list  (* field OF group OF record *)
+  | OpQualified of identifier * identifier (* field OF record *)
+  | OpQualifiedMulti of
+      identifier * identifier list (* field OF group OF record *)
   | OpLiteral of literal
   | OpInteger of integer
-  | OpArrayAccess of identifier * operand list  (* Array(idx1, idx2, ...) *)
-  | OpQualifiedArray of identifier * identifier * operand list  (* field OF record(idx1, idx2) *)
-  | OpFunctionCall of identifier * operand list  (* FUNCTION name(args) *)
+  | OpArrayAccess of identifier * operand list (* Array(idx1, idx2, ...) *)
+  | OpQualifiedArray of
+      identifier * identifier * operand list (* field OF record(idx1, idx2) *)
+  | OpFunctionCall of identifier * operand list (* FUNCTION name(args) *)
 
 (** Conditions for IF and PERFORM statements *)
 type condition =
   | CondCompare of arithmetic_expr node * comparison_op * arithmetic_expr node
-  | CondIdentifier of identifier * identifier  (* identifier condition-name *)
-  | CondQualified of identifier * identifier * identifier  (* condition-name OF field OF record *)
+  | CondIdentifier of identifier * identifier (* identifier condition-name *)
+  | CondQualified of
+      identifier
+      * identifier
+      * identifier (* condition-name OF field OF record *)
   | CondContains of identifier * identifier
-  | CondContainsOp of identifier * operand  (* list CONTAINS item (with array access) *)
-  | CondIn of operand * identifier  (* item IN array *)
-  | CondNot of condition node  (* NOT condition *)
-  | CondAnd of condition node * condition node  (* condition AND condition *)
-  | CondOr of condition node * condition node  (* condition OR condition *)
-  | CondTrue  (* TRUE literal *)
-  | CondFalse  (* FALSE literal *)
-  | CondFunction of identifier * operand list  (* FUNCTION call returning boolean *)
+  | CondContainsOp of
+      identifier * operand (* list CONTAINS item (with array access) *)
+  | CondIn of operand * identifier (* item IN array *)
+  | CondNot of condition node (* NOT condition *)
+  | CondAnd of condition node * condition node (* condition AND condition *)
+  | CondOr of condition node * condition node (* condition OR condition *)
+  | CondTrue (* TRUE literal *)
+  | CondFalse (* FALSE literal *)
+  | CondFunction of
+      identifier * operand list (* FUNCTION call returning boolean *)
 
 (** Value or condition for EVALUATE statements *)
-type value_or_condition =
-  | ValueCond of operand
-  | Condition of condition node
+type value_or_condition = ValueCond of operand | Condition of condition node
 
 (** {1 Data Descriptions} *)
 
-(** Data description entry *)
 type data_description = {
   level : level_number;
   name : identifier;
   picture : picture_string option;
   usage : usage option;
-  occurs : (integer * identifier option) option;  (* times, indexed by *)
+  occurs : (integer * identifier option) option; (* times, indexed by *)
   value : operand option;
 }
+(** Data description entry *)
 
+type condition_name = { name : identifier; value : literal }
 (** Condition name entry (88 level) *)
-type condition_name = {
-  name : identifier;
-  value : literal;
-}
 
 (** Data entry can be regular or condition name *)
 type data_entry =
@@ -159,9 +150,9 @@ type statement =
   | ValidateStmt of validate_type
   | AssertStmt of assert_type
   | RejectStmt of literal option
-  | GobackStmt of operand option  (* GOBACK RETURNING value *)
-  | AcceptStmt                     (* ACCEPT TRANSACTION *)
-  | DisplayStmt of operand         (* DISPLAY for debugging *)
+  | GobackStmt of operand option (* GOBACK RETURNING value *)
+  | AcceptStmt (* ACCEPT TRANSACTION *)
+  | DisplayStmt of operand (* DISPLAY for debugging *)
 
 and inspect_for =
   | InspectIdentifier of identifier
@@ -178,25 +169,21 @@ and assert_type =
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier
 
-(** Sentence is a list of statements terminated by period *)
 type sentence = statement node list
+(** Sentence is a list of statements terminated by period *)
 
+type paragraph = { name : identifier; sentences : sentence list }
 (** Paragraph in PROCEDURE DIVISION *)
-type paragraph = {
-  name : identifier;
-  sentences : sentence list;
-}
 
 (** {1 Environment Configuration} *)
 
 (** Select statements for reference scripts and UTXOs *)
 type select_stmt =
-  | SelectScript of identifier * literal  (* name, script-hash *)
-  | SelectUtxo of identifier * literal    (* name, utxo-reference *)
+  | SelectScript of identifier * literal (* name, script-hash *)
+  | SelectUtxo of identifier * literal (* name, utxo-reference *)
 
 (** {1 Program Divisions} *)
 
-(** IDENTIFICATION DIVISION *)
 type identification_division = {
   contract_id : identifier;
   author : identifier option;
@@ -205,15 +192,15 @@ type identification_division = {
   contract_hash : literal option;
   minting_policy : literal option;
 }
+(** IDENTIFICATION DIVISION *)
 
-(** ENVIRONMENT DIVISION *)
 type environment_division = {
   decimal_point_is_comma : bool;
   reference_scripts : select_stmt list;
   reference_inputs : select_stmt list;
 }
+(** ENVIRONMENT DIVISION *)
 
-(** DATA DIVISION *)
 type data_division = {
   working_storage : data_entry node list;
   datum_record : data_entry node list;
@@ -223,15 +210,13 @@ type data_division = {
   (* Store the original LINKAGE SECTION record names in order *)
   linkage_record_names : string list;
 }
+(** DATA DIVISION *)
 
+type procedure_division = { paragraphs : paragraph node list }
 (** PROCEDURE DIVISION *)
-type procedure_division = {
-  paragraphs : paragraph node list;
-}
 
 (** {1 Complete Program} *)
 
-(** Complete CABOL program *)
 type program = {
   identification : identification_division node;
   environment : environment_division node;
@@ -239,14 +224,15 @@ type program = {
   procedure : procedure_division node;
   end_contract_name : identifier;
 }
+(** Complete CABOL program *)
 
 (** {1 Helper Functions} *)
 
-(** Create a node with location information *)
 val make_node : 'a -> loc -> 'a node
+(** Create a node with location information *)
 
-(** Get location from a node *)
 val get_loc : 'a node -> loc
+(** Get location from a node *)
 
 (** {1 Pretty-printing Helpers} *)
 
