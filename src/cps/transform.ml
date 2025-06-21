@@ -31,33 +31,30 @@ let lookup_var ctx id =
   try List.assoc id ctx.vars
   with Not_found -> id  (* Use original name if not mapped *)
 
+(** Transform an identifier that might be a field access *)
+let transform_identifier ctx id =
+  (* Check if this is a field access *)
+  try 
+    let _ = List.assoc id ctx.datum_fields in
+    TSelect (mk_var "datum", id)
+  with Not_found ->
+    try
+      let _ = List.assoc id ctx.redeemer_fields in
+      TSelect (mk_var "redeemer", id)
+    with Not_found ->
+      try
+        let _ = List.assoc id ctx.context_fields in
+        TSelect (mk_var "scriptContext", id)
+      with Not_found ->
+        mk_var (lookup_var ctx id)
+
 (** Add variable binding to context *)
 let _bind_var ctx id var =
   { ctx with vars = (id, var) :: ctx.vars }
 
 (** Transform operand to CPS term *)
 let transform_operand ctx = function
-  | OpIdentifier id -> 
-      (* Check if this is a field access *)
-      begin
-        try 
-          let _ = List.assoc id ctx.datum_fields in
-          (* Access field from datum *)
-          TSelect (mk_var "datum", id)
-        with Not_found ->
-          try
-            let _ = List.assoc id ctx.redeemer_fields in
-            (* Access field from redeemer *)
-            TSelect (mk_var "redeemer", id)
-          with Not_found ->
-            try
-              let _ = List.assoc id ctx.context_fields in
-              (* Access field from scriptContext *)
-              TSelect (mk_var "scriptContext", id)
-            with Not_found ->
-              (* Regular variable *)
-              mk_var (lookup_var ctx id)
-      end
+  | OpIdentifier id -> transform_identifier ctx id
   | OpLiteral s -> mk_value (VString s)
   | OpInteger n -> mk_value (VInt n)
 
@@ -204,13 +201,13 @@ and transform_stmts ctx stmts =
 and transform_validate ctx = function
   | ValidateSignature id ->
       let k = fresh_cont "validate_sig" in
-      TPrimApp (PValidateSignature, [mk_var (lookup_var ctx id)], k)
+      TPrimApp (PValidateSignature, [transform_identifier ctx id], k)
   | ValidateTimeAfter id ->
       let k = fresh_cont "validate_time" in
-      TPrimApp (PValidateTimeAfter, [mk_var (lookup_var ctx id)], k)
+      TPrimApp (PValidateTimeAfter, [transform_identifier ctx id], k)
   | ValidateTimeBefore id ->
       let k = fresh_cont "validate_time" in
-      TPrimApp (PValidateTimeBefore, [mk_var (lookup_var ctx id)], k)
+      TPrimApp (PValidateTimeBefore, [transform_identifier ctx id], k)
 
 (** Transform ASSERT statement *)
 and transform_assert ctx = function
@@ -311,11 +308,12 @@ and transform_inspect ctx target tallying for_what =
 
 (** Transform data division to context *)
 let transform_data_division data_div =
-  let process_entries entries prefix =
+  let process_entries entries _prefix =
     List.fold_left (fun acc entry ->
       match entry.node with
       | DataDescription desc ->
-          (desc.name, prefix ^ "_" ^ desc.name) :: acc
+          (* Map field name to itself for field access *)
+          (desc.name, desc.name) :: acc
       | ConditionName _ -> acc  (* Skip condition names for now *)
     ) [] entries
   in
