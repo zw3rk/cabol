@@ -277,26 +277,32 @@ let rec transform_stmt ctx stmt =
       
   | MoveStmt (src, dest) ->
       let src_term = transform_operand ctx src.node in
-      let dest_var = lookup_var ctx dest in
-      TLet (dest_var, src_term, mk_value VUnit)
+      (* MOVE statement creates a new binding that shadows the old one *)
+      TLet (dest, src_term, mk_value VUnit)
       
   | AddStmt (src, dest) ->
       let k = fresh_cont "add" in
-      TPrimApp (PAdd, [
-        transform_identifier ctx dest;
-        transform_operand ctx src.node
-      ], k)
+      let result = fresh_var "add_result" in
+      TLetCont (k, [result],
+        TLet (dest, TVar result, mk_value VUnit),
+        TPrimApp (PAdd, [
+          transform_identifier ctx dest;
+          transform_operand ctx src.node
+        ], k))
       
   | SubtractStmt (src, dest) ->
       let k = fresh_cont "sub" in
-      TPrimApp (PSub, [
-        transform_identifier ctx dest;
-        transform_operand ctx src.node
-      ], k)
+      let result = fresh_var "sub_result" in
+      TLetCont (k, [result],
+        TLet (dest, TVar result, mk_value VUnit),
+        TPrimApp (PSub, [
+          transform_identifier ctx dest;
+          transform_operand ctx src.node
+        ], k))
       
   | ComputeStmt (dest, expr) ->
-      let dest_var = lookup_var ctx dest in
-      TLet (dest_var, transform_arith_expr ctx expr, mk_value VUnit)
+      (* COMPUTE statement creates a new binding *)
+      TLet (dest, transform_arith_expr ctx expr, mk_value VUnit)
       
   | ValidateStmt vtype ->
       transform_validate ctx vtype
@@ -502,7 +508,7 @@ and transform_inspect ctx target tallying for_what =
         ])
       ], k)
 
-(** Transform data division to context *)
+(** Transform data division to context and initialization *)
 let transform_data_division data_div =
   let process_entries entries _prefix =
     List.fold_left (fun acc entry ->
@@ -514,13 +520,40 @@ let transform_data_division data_div =
     ) [] entries
   in
   let tx_fields = process_entries data_div.node.transaction_section "tx" in
-  {
+  
+  (* Process working storage entries to get variable names and initial values *)
+  let ws_vars = List.fold_left (fun acc entry ->
+    match entry.node with
+    | DataDescription desc ->
+        let initial_value = match desc.usage with
+          | Some Binary -> mk_value (VString "")  (* Empty bytestring *)
+          | _ ->
+              (* Check for VALUE clause *)
+              match desc.value with
+              | Some (OpInteger n) -> mk_value (VInt n)
+              | Some (OpLiteral s) -> mk_value (VString s)
+              | Some _ -> mk_value (VInt 0)  (* Other operand types default to 0 *)
+              | None -> 
+                  (* Default based on picture *)
+                  match desc.picture with
+                  | Some pic when String.contains pic '9' ->
+                      mk_value (VInt 0)  (* Numeric *)
+                  | _ ->
+                      mk_value (VString "")  (* Alphanumeric *)
+        in
+        (desc.name, initial_value) :: acc
+    | ConditionName _ -> acc
+  ) [] data_div.node.working_storage in
+  
+  let ctx = {
     empty_context with
     datum_fields = process_entries data_div.node.datum_record "datum";
     redeemer_fields = process_entries data_div.node.redeemer_record "redeemer";
     (* Merge script context and transaction fields *)
     context_fields = process_entries data_div.node.script_context_record "ctx" @ tx_fields;
-  }
+  } in
+  
+  (ctx, ws_vars)
 
 (** Transform procedure division *)
 let transform_procedure ctx proc_div =
@@ -537,11 +570,16 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   reset_fresh_vars ();
   reset_fresh_conts ();
   
-  (* Build initial context from data division *)
-  let ctx = transform_data_division prog.data in
+  (* Build initial context from data division and get working storage vars *)
+  let (ctx, ws_vars) = transform_data_division prog.data in
   
   (* Transform procedure division *)
   let body = transform_procedure ctx prog.procedure in
+  
+  (* Wrap body with working storage variable initialization *)
+  let body_with_ws = List.fold_left (fun acc_body (var_name, init_val) ->
+    TLet (var_name, init_val, acc_body)
+  ) body ws_vars in
   
   (* For now, always generate 3-parameter validators as the parser
      doesn't distinguish between presence/absence of LINKAGE SECTION.
@@ -552,7 +590,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),
       TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
         TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
-          body)))
+          body_with_ws)))
   in
   
   {

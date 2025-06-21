@@ -3,3 +3,7 @@
  (libraries ounit2 cabol_parser cabol_common cabol_cps cabol_uplc)
  (deps
   (glob_files ../contracts/*.cabol)))
+
+(executable
+ (name test_compilation_simple)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc))
