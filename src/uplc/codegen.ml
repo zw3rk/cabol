@@ -10,6 +10,7 @@ let fresh_var =
     incr counter;
     Printf.sprintf "%s_%d" prefix !counter
 
+
 (** Environment for tracking variable bindings during code generation *)
 module Env = struct
   type t = {

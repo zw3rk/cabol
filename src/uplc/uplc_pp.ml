@@ -6,7 +6,9 @@ open Format
 (** Pretty-print a name *)
 let pp_name ppf = function
   | DeBruijn i -> fprintf ppf "!%d" i
-  | Name (s, u) -> fprintf ppf "%s_%d" s u
+  | Name (s, _u) -> 
+      (* For textual UPLC, just use the name without unique suffix *)
+      fprintf ppf "%s" s
 
 (** Pretty-print a builtin type *)
 let rec pp_builtin_type ppf = function

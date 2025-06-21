@@ -76,7 +76,7 @@ let compile_command filename =
           strip_initial_bindings cps_prog.body
       in
       (* Use the CPS program's parameters to generate the validator *)
-      let uplc_prog = Cabol_uplc.Codegen.generate_validator_program cps_prog.params body in
+      let uplc_prog = Cabol_uplc.Codegen_textual.generate_validator_program cps_prog.params body in
       print_string (Cabol_uplc.Uplc_pp.string_of_program uplc_prog);
       exit 0
   | Error err ->
