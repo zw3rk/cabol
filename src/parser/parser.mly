@@ -28,7 +28,7 @@ let opt_value = function
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
-%token REJECT TRANSACTION BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
+%token REJECT GOBACK ACCEPT RETURNING TRANSACTION BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
@@ -349,6 +349,8 @@ statement:
   | s = validate_statement { s }
   | s = assert_statement { s }
   | s = reject_statement { s }
+  | s = goback_statement { s }
+  | s = accept_statement { s }
 
 if_statement:
   | IF cond = condition
@@ -461,6 +463,18 @@ assert_statement:
 reject_statement:
   | REJECT TRANSACTION reason = option(because_clause)
     { mk_node (RejectStmt reason) $startpos $endpos }
+
+goback_statement:
+  | GOBACK RETURNING value = operand
+    { mk_node (GobackStmt (Some value)) $startpos $endpos }
+  | GOBACK
+    { mk_node (GobackStmt None) $startpos $endpos }
+
+accept_statement:
+  | ACCEPT TRANSACTION
+    { mk_node AcceptStmt $startpos $endpos }
+  | ACCEPT
+    { mk_node AcceptStmt $startpos $endpos }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }

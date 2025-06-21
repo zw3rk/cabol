@@ -180,6 +180,9 @@ rule token = parse
       | "MATCHES" -> MATCHES
       | "MINTED-VALUE" -> MINTED_VALUE
       | "REJECT" -> REJECT
+      | "GOBACK" -> GOBACK
+      | "ACCEPT" -> ACCEPT
+      | "RETURNING" -> RETURNING
       | "TRANSACTION" -> TRANSACTION
       | "BECAUSE" -> BECAUSE
       | "END" -> END
@@ -347,6 +350,9 @@ let string_of_token = function
   | Parser.MATCHES -> "MATCHES"
   | Parser.MINTED_VALUE -> "MINTED-VALUE"
   | Parser.REJECT -> "REJECT"
+  | Parser.GOBACK -> "GOBACK"
+  | Parser.ACCEPT -> "ACCEPT"
+  | Parser.RETURNING -> "RETURNING"
   | Parser.TRANSACTION -> "TRANSACTION"
   | Parser.BECAUSE -> "BECAUSE"
   | Parser.END -> "END"

@@ -325,6 +325,16 @@ let rec transform_stmt ctx stmt =
       
   | InspectStmt { target; tallying; for_what } ->
       transform_inspect ctx target tallying for_what
+      
+  | GobackStmt ret ->
+      (* For now, just return the value or unit *)
+      (match ret with
+       | None -> mk_value VUnit
+       | Some op -> transform_operand ctx op)
+      
+  | AcceptStmt ->
+      (* Accept transaction - for now just return unit *)
+      mk_value VUnit
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =

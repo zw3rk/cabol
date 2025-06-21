@@ -179,6 +179,15 @@ let rec show_statement = function
       | None -> ""
       | Some m -> Printf.sprintf " WITH MESSAGE \"%s\"" m in
       Printf.sprintf "REJECT%s" msg_part
+  
+  | GobackStmt ret ->
+      let ret_part = match ret with
+      | None -> ""
+      | Some op -> Printf.sprintf " RETURNING %s" (show_operand op) in
+      Printf.sprintf "GOBACK%s" ret_part
+  
+  | AcceptStmt ->
+      "ACCEPT TRANSACTION"
 
 (** Show data description *)
 let show_data_description dd =

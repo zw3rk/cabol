@@ -160,6 +160,8 @@ type statement =
   | ValidateStmt of validate_type
   | AssertStmt of assert_type
   | RejectStmt of literal option
+  | GobackStmt of operand option  (* GOBACK RETURNING value *)
+  | AcceptStmt                     (* ACCEPT TRANSACTION *)
 
 and inspect_for =
   | InspectIdentifier of identifier
