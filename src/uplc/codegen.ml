@@ -64,7 +64,7 @@ let convert_primop = function
   | PGetSignatories -> HeadList  (* Simplified *)
   | PListContains -> failwith "List contains requires iteration"
   | PListLength -> LengthOfByteString  (* Treating as byte string for now *)
-  | PListNth -> IndexByteString  (* Treating as byte string for now *)
+  | PListNth -> failwith "List indexing requires custom implementation"
   | PSha256 -> Sha2_256
   | PSha3_256 -> Sha3_256
   | PBlake2b_256 -> Blake2b_256

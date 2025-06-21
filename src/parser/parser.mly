@@ -364,13 +364,18 @@ else_clause:
     { stmts }
 
 evaluate_statement:
-  | EVALUATE expr = IDENTIFIER
+  | EVALUATE expr = evaluate_expr
     when_clauses = nonempty_list(when_clause)
     when_other = option(when_other_clause)
     END_EVALUATE
     { mk_node (EvaluateStmt { expr;
                               when_clauses;
                               when_other }) $startpos $endpos }
+
+evaluate_expr:
+  | id = IDENTIFIER { id }
+  | TRUE { "TRUE" }
+  | FALSE { "FALSE" }
 
 when_clause:
   | WHEN v = value_or_condition stmts = nonempty_list(statement)
