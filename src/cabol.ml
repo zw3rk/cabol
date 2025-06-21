@@ -47,17 +47,34 @@ let compile_command filename =
   match Parse.parse_file filename with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
-      (* Strip the initial datum/redeemer/context bindings *)
-      let rec strip_initial_bindings = function
-        | Cabol_cps.Cps_ast.TLet ("datum", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetDatum, [], _), rest) ->
-            strip_initial_bindings rest
-        | Cabol_cps.Cps_ast.TLet ("redeemer", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetRedeemer, [], _), rest) ->
-            strip_initial_bindings rest
-        | Cabol_cps.Cps_ast.TLet ("scriptContext", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetScriptContext, [], _), rest) ->
-            strip_initial_bindings rest
-        | term -> term
+      (* Check if the body uses field access *)
+      let rec uses_field_access = function
+        | Cabol_cps.Cps_ast.TSelect _ -> true
+        | Cabol_cps.Cps_ast.TLet (_, _, body) -> uses_field_access body
+        | Cabol_cps.Cps_ast.TIf (_, t, e) -> uses_field_access t || uses_field_access e
+        | Cabol_cps.Cps_ast.TCase (_, cases, def) ->
+            List.exists (fun (_, t) -> uses_field_access t) cases ||
+            (match def with None -> false | Some t -> uses_field_access t)
+        | _ -> false
       in
-      let body = strip_initial_bindings cps_prog.body in
+      (* Only strip bindings if no field access is used *)
+      let body = 
+        if uses_field_access cps_prog.body then
+          (* Keep the bindings, but we need to handle them properly in codegen *)
+          cps_prog.body
+        else
+          (* Strip the initial datum/redeemer/context bindings *)
+          let rec strip_initial_bindings = function
+            | Cabol_cps.Cps_ast.TLet ("datum", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetDatum, [], _), rest) ->
+                strip_initial_bindings rest
+            | Cabol_cps.Cps_ast.TLet ("redeemer", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetRedeemer, [], _), rest) ->
+                strip_initial_bindings rest
+            | Cabol_cps.Cps_ast.TLet ("scriptContext", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetScriptContext, [], _), rest) ->
+                strip_initial_bindings rest
+            | term -> term
+          in
+          strip_initial_bindings cps_prog.body
+      in
       (* Use the CPS program's parameters to generate the validator *)
       let uplc_prog = Cabol_uplc.Codegen.generate_validator_program cps_prog.params body in
       print_string (Cabol_uplc.Uplc_pp.string_of_program uplc_prog);

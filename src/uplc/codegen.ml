@@ -100,10 +100,19 @@ let rec generate_term env = function
       Var (DeBruijn idx)
   
   | TLet (x, t1, t2) ->
-      (* Let binding becomes lambda application *)
-      let t1_term = generate_term env t1 in
-      let t2_term = generate_term (Env.bind_var x env) t2 in
-      Apply (Lambda (Name (fresh_var x, 0), t2_term), t1_term)
+      (* Special handling for datum/redeemer/scriptContext bindings *)
+      begin match x, t1 with
+      | "datum", TPrimApp (PGetDatum, [], _)
+      | "redeemer", TPrimApp (PGetRedeemer, [], _)
+      | "scriptContext", TPrimApp (PGetScriptContext, [], _) ->
+          (* These are already bound as parameters, just continue *)
+          generate_term env t2
+      | _ ->
+          (* Normal let binding becomes lambda application *)
+          let t1_term = generate_term env t1 in
+          let t2_term = generate_term (Env.bind_var x env) t2 in
+          Apply (Lambda (Name (fresh_var x, 0), t2_term), t1_term)
+      end
   
   | TLetCont (k, params, cont_body, body) ->
       (* Continuation binding - create a lambda for the continuation *)
@@ -171,9 +180,14 @@ let rec generate_term env = function
         field_terms
         (Constant Unit)  (* Empty record is unit *)
   
-  | TSelect (_record, _field) ->
-      (* Field selection requires pattern matching - simplified for now *)
-      failwith "Record selection not yet implemented"
+  | TSelect (record, _field) ->
+      (* Field selection - simplified implementation *)
+      (* For now, we assume datum/redeemer/context are the actual values *)
+      (* In a real implementation, we'd need to destructure the record *)
+      let record_term = generate_term env record in
+      (* For the MVP, just return the record itself *)
+      (* TODO: Implement proper record field extraction *)
+      record_term
   
   | TCase (_scrutinee, _cases, _default) ->
       (* Pattern matching - simplified for now *)
@@ -197,12 +211,26 @@ let generate_program cps_term =
 
 let generate_validator_program params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
+  (* Build initial environment with parameter bindings *)
+  (* Parameters are bound in reverse order for De Bruijn indices *)
+  let init_env = 
+    let rec bind_params env params idx =
+      match params with
+      | [] -> env
+      | p :: rest -> 
+          let env' = Env.bind_var p env in
+          bind_params env' rest (idx + 1)
+    in
+    bind_params Env.empty (List.rev params) 0
+  in
+  (* Generate the body with proper environment *)
+  let body_term = generate_term init_env body in
   (* Wrap body in lambdas for each parameter *)
-  let rec wrap_params params idx body_term =
+  let rec wrap_params params body_term =
     match params with
     | [] -> body_term
     | p :: rest ->
-        Lambda (Name (fresh_var p, idx), wrap_params rest (idx + 1) body_term)
+        Lambda (Name (fresh_var p, 0), wrap_params rest body_term)
   in
-  let validator_term = wrap_params params 0 (generate_term Env.empty body) in
+  let validator_term = wrap_params params body_term in
   { version = version; term = validator_term }

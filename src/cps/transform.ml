@@ -37,7 +37,27 @@ let _bind_var ctx id var =
 
 (** Transform operand to CPS term *)
 let transform_operand ctx = function
-  | OpIdentifier id -> mk_var (lookup_var ctx id)
+  | OpIdentifier id -> 
+      (* Check if this is a field access *)
+      begin
+        try 
+          let _ = List.assoc id ctx.datum_fields in
+          (* Access field from datum *)
+          TSelect (mk_var "datum", id)
+        with Not_found ->
+          try
+            let _ = List.assoc id ctx.redeemer_fields in
+            (* Access field from redeemer *)
+            TSelect (mk_var "redeemer", id)
+          with Not_found ->
+            try
+              let _ = List.assoc id ctx.context_fields in
+              (* Access field from scriptContext *)
+              TSelect (mk_var "scriptContext", id)
+            with Not_found ->
+              (* Regular variable *)
+              mk_var (lookup_var ctx id)
+      end
   | OpLiteral s -> mk_value (VString s)
   | OpInteger n -> mk_value (VInt n)
 
@@ -47,15 +67,6 @@ let transform_arith_op = function
   | Subtract -> PSub
   | Multiply -> PMul
   | Divide -> PDiv
-
-(** Transform comparison operator *)
-let transform_comp_op = function
-  | Equal -> PEq
-  | NotEqual -> PNeq
-  | LessThan -> PLt
-  | NotLessThan -> PGte  (* not less than = greater or equal *)
-  | GreaterThan -> PGt
-  | NotGreaterThan -> PLte  (* not greater than = less or equal *)
 
 (** Transform arithmetic expression *)
 let rec transform_arith_expr ctx expr =
@@ -77,12 +88,31 @@ let transform_condition ctx cond =
   | CondCompare (left, op, right) ->
       let x = fresh_var "x" in
       let y = fresh_var "y" in
+      let k = fresh_cont "cmp" in
       TLet (x, transform_arith_expr ctx left,
         TLet (y, transform_arith_expr ctx right,
-          TApp (mk_value (VBuiltin "eq"), [
-            TPrimApp (transform_comp_op op, [TVar x; TVar y], fresh_cont "cmp");
-            mk_value (VBool true)
-          ])))
+          match op with
+          | Equal -> TPrimApp (PEq, [TVar x; TVar y], k)
+          | NotEqual -> 
+              (* not equal = not (equal) *)
+              let eq_result = fresh_var "eq_result" in
+              TLet (eq_result, TPrimApp (PEq, [TVar x; TVar y], k),
+                TIf (TVar eq_result, mk_value (VBool false), mk_value (VBool true)))
+          | LessThan -> TPrimApp (PLt, [TVar x; TVar y], k)
+          | NotLessThan -> 
+              (* not less than = greater or equal = not (less than) *)
+              let lt_result = fresh_var "lt_result" in
+              TLet (lt_result, TPrimApp (PLt, [TVar x; TVar y], k),
+                TIf (TVar lt_result, mk_value (VBool false), mk_value (VBool true)))
+          | GreaterThan -> 
+              (* greater than = less than with swapped operands *)
+              TPrimApp (PLt, [TVar y; TVar x], k)
+          | NotGreaterThan -> 
+              (* not greater than = less or equal = not (greater than) *)
+              let gt_result = fresh_var "gt_result" in
+              TLet (gt_result, TPrimApp (PLt, [TVar y; TVar x], k),
+                TIf (TVar gt_result, mk_value (VBool false), mk_value (VBool true)))
+          ))
   | CondIdentifier (id1, id2) ->
       (* Check if id1 has condition-name id2 *)
       TApp (mk_value (VBuiltin "hasCondition"), [
