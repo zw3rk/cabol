@@ -365,12 +365,12 @@ else_clause:
 
 evaluate_statement:
   | EVALUATE expr = evaluate_expr
-    when_clauses = nonempty_list(when_clause)
-    when_other = option(when_other_clause)
+    when_clauses = when_clause_list
     END_EVALUATE
-    { mk_node (EvaluateStmt { expr;
-                              when_clauses;
-                              when_other }) $startpos $endpos }
+    { let (clauses, other) = when_clauses in
+      mk_node (EvaluateStmt { expr;
+                              when_clauses = clauses;
+                              when_other = other }) $startpos $endpos }
 
 evaluate_expr:
   | id = IDENTIFIER { id }
@@ -384,6 +384,14 @@ when_clause:
 when_other_clause:
   | WHEN OTHER stmts = nonempty_list(statement)
     { stmts }
+
+when_clause_list:
+  | wc = when_clause rest = when_clause_list
+    { let (clauses, other) = rest in (wc :: clauses, other) }
+  | wo = when_other_clause
+    { ([], Some wo) }
+  | wc = when_clause
+    { ([wc], None) }
 
 value_or_condition:
   | op = operand { mk_node (ValueCond op) $startpos $endpos }
