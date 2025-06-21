@@ -17,26 +17,33 @@ let empty_field_info = {
 }
 
 (** Collect field declarations from DATA sections *)
-let collect_field_info (program: contract) : field_info =
-  let process_data_section acc section =
-    match section.node with
-    | DataSection (name, items) ->
-        let fields = List.filter_map (fun item ->
-          match item.node with
-          | DataItem (field_name, _typ, _occurs) -> Some field_name
-          | DataGroup _ -> None  (* Skip groups for now *)
-        ) items in
-        let indexed_fields = List.mapi (fun i field -> (field, i)) fields in
-        begin match name with
-        | "datum" -> { acc with datum_fields = indexed_fields }
-        | "redeemer" -> { acc with redeemer_fields = indexed_fields }
-        | "scriptContext" | "script-context" -> 
-            { acc with context_fields = indexed_fields }
-        | _ -> acc  (* Ignore other data sections *)
-        end
-    | _ -> acc
+let collect_field_info (program: Cabol_common.Ast.program) : field_info =
+  let process_data_entries entries =
+    let rec collect_fields acc entries =
+      match entries with
+      | [] -> List.rev acc
+      | entry :: rest ->
+          match entry.node with
+          | DataDescription desc when desc.level <> Level01 ->
+              (* Only collect fields (not level 01 group headers) *)
+              collect_fields (desc.name :: acc) rest
+          | DataDescription _ ->
+              (* Skip level 01 group headers *)
+              collect_fields acc rest
+          | ConditionName _ ->
+              (* Skip condition names (88 level) *)
+              collect_fields acc rest
+    in
+    let fields = collect_fields [] entries in
+    List.mapi (fun i field -> (field, i)) fields
   in
-  List.fold_left process_data_section empty_field_info program.data_sections
+  
+  let data_div = program.data.node in
+  {
+    datum_fields = process_data_entries data_div.datum_record;
+    redeemer_fields = process_data_entries data_div.redeemer_record;
+    context_fields = process_data_entries data_div.script_context_record;
+  }
 
 (** Analyze a CPS program to determine which fields are accessed *)
 let rec analyze_field_access (term: term) : (string * string) list =
@@ -73,7 +80,7 @@ let rec analyze_field_access (term: term) : (string * string) list =
       []
 
 (** Check if a field is actually used in the program *)
-let is_field_used field_info accesses record_name field_name =
+let is_field_used _field_info accesses record_name field_name =
   List.exists (fun (r, f) -> r = record_name && f = field_name) accesses
 
 (** Filter field info to only include fields actually accessed *)
@@ -90,7 +97,7 @@ let filter_used_fields field_info accesses =
   }
 
 (** Analyze a CABOL program and CPS term to get field information *)
-let analyze_program (ast_program: contract) (cps_program: program) : field_info =
+let analyze_program (ast_program: Cabol_common.Ast.program) (cps_program: Cps_ast.program) : field_info =
   (* Collect all field declarations *)
   let all_fields = collect_field_info ast_program in
   (* Find which fields are actually accessed *)

@@ -274,7 +274,7 @@ let rec generate_term env = function
       in
       
       (* Look up field position if we have record name *)
-      match record_name with
+      (match record_name with
       | Some rname ->
           (match FieldInfo.lookup_field_position field rname env.field_info with
            | Some position ->
@@ -356,8 +356,8 @@ let rec generate_term env = function
             else
               access_nth (n - 1) (Apply (Builtin TailList, term))
           in
-          access_nth field_index record_term
-  
+          access_nth field_index record_term)
+
   | TCase (scrutinee, cases, default) ->
       (* Pattern matching implemented as nested if-then-else *)
       let scrutinee_term = generate_term env scrutinee in
