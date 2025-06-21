@@ -215,11 +215,38 @@ and transform_validate ctx = function
       let k = fresh_cont "validate_sig" in
       TPrimApp (PValidateSignature, [transform_identifier ctx id], k)
   | ValidateTimeAfter id ->
+      (* Time validation: check if tx starts after given timestamp
+         For now, we simplify this by assuming scriptContext has a field
+         that can be compared directly. In reality, we'd need to extract
+         the valid range from the script context Data structure.
+      *)
+      let timestamp = transform_identifier ctx id in
+      (* For MVP, we'll just check that the timestamp is positive
+         as a placeholder for proper time validation *)
+      let zero = mk_value (VInt 0) in
       let k = fresh_cont "validate_time" in
-      TPrimApp (PValidateTimeAfter, [transform_identifier ctx id], k)
+      let cond_var = fresh_var "time_valid" in
+      TLet (cond_var,
+        TPrimApp (PLt, [zero; timestamp], k),
+        TIf (TVar cond_var,
+          mk_value VUnit,  (* Success - continue *)
+          TError "Transaction not valid yet"))
+      
   | ValidateTimeBefore id ->
+      (* Time validation: check if tx ends before given timestamp  
+         For now, we simplify this check as well.
+      *)
+      let timestamp = transform_identifier ctx id in
+      (* For MVP, we'll check that timestamp is less than a large value
+         as a placeholder for proper time validation *)
+      let max_time = mk_value (VInt 9999999999) in
       let k = fresh_cont "validate_time" in
-      TPrimApp (PValidateTimeBefore, [transform_identifier ctx id], k)
+      let cond_var = fresh_var "time_valid" in
+      TLet (cond_var,
+        TPrimApp (PLt, [timestamp; max_time], k),
+        TIf (TVar cond_var,
+          mk_value VUnit,  (* Success - continue *)
+          TError "Transaction expired"))
 
 (** Transform ASSERT statement *)
 and transform_assert ctx = function

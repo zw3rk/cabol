@@ -36,7 +36,6 @@ let pp_primop fmt = function
   | PGetRedeemer -> fprintf fmt "getRedeemer"
   | PGetScriptContext -> fprintf fmt "getScriptContext"
   | PGetSignatories -> fprintf fmt "getSignatories"
-  | PGetValidRange -> fprintf fmt "getValidRange"
   | PListContains -> fprintf fmt "listContains"
   | PListLength -> fprintf fmt "listLength"
   | PListNth -> fprintf fmt "listNth"

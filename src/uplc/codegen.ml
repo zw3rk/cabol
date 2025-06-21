@@ -62,7 +62,6 @@ let convert_primop = function
   | PGetRedeemer -> HeadList  (* Simplified *)
   | PGetScriptContext -> HeadList  (* Simplified *)
   | PGetSignatories -> HeadList  (* Simplified *)
-  | PGetValidRange -> HeadList  (* Simplified *)
   | PListContains -> failwith "List contains requires iteration"
   | PListLength -> LengthOfByteString  (* Treating as byte string for now *)
   | PListNth -> IndexByteString  (* Treating as byte string for now *)

@@ -1,0 +1,21 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TimeValidationTest.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 DEADLINE PIC S9(18).
+   05 START-TIME PIC S9(18).
+
+PROCEDURE DIVISION.
+MAIN.
+    * Check that transaction is after deadline
+    VALIDATE TIME-RANGE IS AFTER DEADLINE.
+    
+    * Check that transaction is before start time + 1 year
+    COMPUTE EXPIRY = START-TIME + 31536000.
+    VALIDATE TIME-RANGE IS BEFORE EXPIRY.
+    
+END CONTRACT TimeValidationTest.

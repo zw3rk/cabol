@@ -39,7 +39,6 @@ type primop =
   | PGetRedeemer
   | PGetScriptContext
   | PGetSignatories
-  | PGetValidRange
   (* List operations *)
   | PListContains
   | PListLength
