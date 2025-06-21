@@ -80,12 +80,14 @@ and operand =
   | OpIdentifier of identifier
   | OpLiteral of literal
   | OpInteger of integer
+  | OpArrayAccess of identifier * operand  (* Array(Index) *)
 
 (** Conditions *)
 type condition =
   | CondCompare of arithmetic_expr node * comparison_op * arithmetic_expr node
   | CondIdentifier of identifier * identifier  (* identifier condition-name *)
   | CondContains of identifier * identifier
+  | CondContainsOp of identifier * operand  (* list CONTAINS item (with array access) *)
 
 (** Value or condition for EVALUATE statements *)
 type value_or_condition =

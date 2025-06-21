@@ -181,8 +181,9 @@ rule token = parse
       | "NOT" -> NOT
       | "CONTAINS" -> CONTAINS
       | "EQUAL" -> EQUAL
-      | "LESS" -> LESS_THAN
-      | "GREATER" -> GREATER_THAN
+      | "LESS" -> LESS
+      | "GREATER" -> GREATER
+      | "THAN" -> THAN
       
       (* If not a keyword, it's an identifier *)
       | _ -> IDENTIFIER id
@@ -347,6 +348,9 @@ let string_of_token = function
   | Parser.EQUAL -> "="
   | Parser.LESS_THAN -> "<"
   | Parser.GREATER_THAN -> ">"
+  | Parser.LESS -> "LESS"
+  | Parser.GREATER -> "GREATER"
+  | Parser.THAN -> "THAN"
   | Parser.NOT -> "NOT"
   | Parser.LPAREN -> "("
   | Parser.RPAREN -> ")"

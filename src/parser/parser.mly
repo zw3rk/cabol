@@ -29,7 +29,7 @@ let opt_value = function
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT TRANSACTION BECAUSE END CONTRACT NOT CONTAINS
-%token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LPAREN RPAREN
+%token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS GREATER THAN LPAREN RPAREN
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL88
 %token <string> IDENTIFIER
 %token <string> STRING_LITERAL
@@ -438,18 +438,22 @@ condition:
     { mk_node (CondCompare (left, op, right)) $startpos $endpos }
   | id1 = IDENTIFIER id2 = IDENTIFIER
     { mk_node (CondIdentifier (id1, id2)) $startpos $endpos }
-  | id1 = IDENTIFIER CONTAINS id2 = IDENTIFIER
-    { mk_node (CondContains (id1, id2)) $startpos $endpos }
+  | id1 = IDENTIFIER CONTAINS op = operand
+    { mk_node (CondContainsOp (id1, op)) $startpos $endpos }
 
 comparison_op:
   | IS EQUAL TO { Equal }
   | IS NOT EQUAL TO { NotEqual }
   | EQUAL { Equal }
   | IS LESS_THAN { LessThan }
+  | IS LESS THAN { LessThan }
   | IS NOT LESS_THAN { NotLessThan }
+  | IS NOT LESS THAN { NotLessThan }
   | LESS_THAN { LessThan }
   | IS GREATER_THAN { GreaterThan }
+  | IS GREATER THAN { GreaterThan }
   | IS NOT GREATER_THAN { NotGreaterThan }
+  | IS NOT GREATER THAN { NotGreaterThan }
   | GREATER_THAN { GreaterThan }
 
 /* Arithmetic expressions */
@@ -470,6 +474,7 @@ arithmetic_expression:
 /* Operands */
 operand:
   | id = IDENTIFIER { OpIdentifier id }
+  | arr = IDENTIFIER LPAREN idx = operand RPAREN { OpArrayAccess (arr, idx) }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
   | ZERO { OpInteger 0 }

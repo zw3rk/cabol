@@ -53,10 +53,16 @@ let _bind_var ctx id var =
   { ctx with vars = (id, var) :: ctx.vars }
 
 (** Transform operand to CPS term *)
-let transform_operand ctx = function
+let rec transform_operand ctx = function
   | OpIdentifier id -> transform_identifier ctx id
   | OpLiteral s -> mk_value (VString s)
   | OpInteger n -> mk_value (VInt n)
+  | OpArrayAccess (arr, idx) ->
+      (* Transform array access to list indexing *)
+      let k = fresh_cont "array" in
+      let arr_term = transform_identifier ctx arr in
+      let idx_term = transform_operand ctx idx in
+      TPrimApp (PListNth, [arr_term; idx_term], k)
 
 (** Transform arithmetic operator *)
 let transform_arith_op = function
@@ -123,6 +129,13 @@ let transform_condition ctx cond =
       TPrimApp (PListContains, [
         mk_var (lookup_var ctx list_id);
         mk_var (lookup_var ctx item_id)
+      ], k)
+  | CondContainsOp (list_id, item_op) ->
+      (* Check if list contains item (with possible array access) *)
+      let k = fresh_cont "contains" in
+      TPrimApp (PListContains, [
+        transform_identifier ctx list_id;
+        transform_operand ctx item_op
       ], k)
 
 (** Transform statement *)
@@ -242,6 +255,8 @@ and transform_evaluate ctx expr when_clauses when_other =
           | OpIdentifier id -> PVar (fresh_var id)
           | OpLiteral s -> PValue (VString s)
           | OpInteger n -> PValue (VInt n)
+          | OpArrayAccess _ -> 
+              failwith "Array access not supported in EVALUATE patterns"
         in
         (pattern, transform_stmts ctx stmts)
     | Condition cond ->

@@ -38,10 +38,11 @@ let show_comparison_op = function
   | NotGreaterThan -> "NOT >"
 
 (** Show operand *)
-let show_operand = function
+let rec show_operand = function
   | OpIdentifier id -> id
   | OpLiteral lit -> Printf.sprintf "\"%s\"" lit
   | OpInteger n -> string_of_int n
+  | OpArrayAccess (arr, idx) -> Printf.sprintf "%s(%s)" arr (show_operand idx)
 
 (** Show arithmetic expression *)
 let rec show_arithmetic_expr = function
@@ -63,6 +64,8 @@ let show_condition = function
       Printf.sprintf "%s (%s)" id cond_name
   | CondContains (field, value) ->
       Printf.sprintf "%s CONTAINS %s" field value
+  | CondContainsOp (field, op) ->
+      Printf.sprintf "%s CONTAINS %s" field (show_operand op)
 
 (** Show value or condition *)
 let show_value_or_condition = function
