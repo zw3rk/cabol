@@ -75,16 +75,27 @@ type arithmetic_expr =
 
 and operand =
   | OpIdentifier of identifier
+  | OpQualified of identifier * identifier  (* field OF record *)
   | OpLiteral of literal
   | OpInteger of integer
-  | OpArrayAccess of identifier * operand  (* Array(Index) *)
+  | OpArrayAccess of identifier * operand list  (* Array(idx1, idx2, ...) *)
+  | OpQualifiedArray of identifier * identifier * operand list  (* field OF record(idx1, idx2) *)
+  | OpFunctionCall of identifier * operand list  (* FUNCTION name(args) *)
 
 (** Conditions for IF and PERFORM statements *)
 type condition =
   | CondCompare of arithmetic_expr node * comparison_op * arithmetic_expr node
   | CondIdentifier of identifier * identifier  (* identifier condition-name *)
+  | CondQualified of identifier * identifier * identifier  (* condition-name OF field OF record *)
   | CondContains of identifier * identifier
   | CondContainsOp of identifier * operand  (* list CONTAINS item (with array access) *)
+  | CondIn of operand * identifier  (* item IN array *)
+  | CondNot of condition node  (* NOT condition *)
+  | CondAnd of condition node * condition node  (* condition AND condition *)
+  | CondOr of condition node * condition node  (* condition OR condition *)
+  | CondTrue  (* TRUE literal *)
+  | CondFalse  (* FALSE literal *)
+  | CondFunction of identifier * operand list  (* FUNCTION call returning boolean *)
 
 (** Value or condition for EVALUATE statements *)
 type value_or_condition =

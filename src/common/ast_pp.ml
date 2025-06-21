@@ -43,9 +43,15 @@ let show_comparison_op = function
 (** Show operand *)
 let rec show_operand = function
   | OpIdentifier id -> id
+  | OpQualified (field, record) -> Printf.sprintf "%s OF %s" field record
   | OpLiteral lit -> Printf.sprintf "\"%s\"" lit
   | OpInteger n -> string_of_int n
-  | OpArrayAccess (arr, idx) -> Printf.sprintf "%s(%s)" arr (show_operand idx)
+  | OpArrayAccess (arr, indices) -> 
+      Printf.sprintf "%s(%s)" arr (String.concat ", " (List.map show_operand indices))
+  | OpQualifiedArray (field, record, indices) ->
+      Printf.sprintf "%s OF %s(%s)" field record (String.concat ", " (List.map show_operand indices))
+  | OpFunctionCall (fname, args) ->
+      Printf.sprintf "FUNCTION %s(%s)" fname (String.concat ", " (List.map show_operand args))
 
 (** Show arithmetic expression *)
 let rec show_arithmetic_expr = function
@@ -57,7 +63,7 @@ let rec show_arithmetic_expr = function
         (show_arithmetic_expr right.node)
 
 (** Show condition *)
-let show_condition = function
+let rec show_condition = function
   | CondCompare (left, op, right) ->
       Printf.sprintf "%s %s %s"
         (show_arithmetic_expr left.node)
@@ -65,10 +71,24 @@ let show_condition = function
         (show_arithmetic_expr right.node)
   | CondIdentifier (id, cond_name) -> 
       Printf.sprintf "%s (%s)" id cond_name
+  | CondQualified (cond_name, field, record) ->
+      Printf.sprintf "%s OF %s OF %s" cond_name field record
   | CondContains (field, value) ->
       Printf.sprintf "%s CONTAINS %s" field value
   | CondContainsOp (field, op) ->
       Printf.sprintf "%s CONTAINS %s" field (show_operand op)
+  | CondIn (op, arr) ->
+      Printf.sprintf "%s IN %s" (show_operand op) arr
+  | CondNot c ->
+      Printf.sprintf "NOT %s" (show_condition c.node)
+  | CondAnd (c1, c2) ->
+      Printf.sprintf "(%s AND %s)" (show_condition c1.node) (show_condition c2.node)
+  | CondOr (c1, c2) ->
+      Printf.sprintf "(%s OR %s)" (show_condition c1.node) (show_condition c2.node)
+  | CondTrue -> "TRUE"
+  | CondFalse -> "FALSE"
+  | CondFunction (fname, args) ->
+      Printf.sprintf "FUNCTION %s(%s)" fname (String.concat ", " (List.map show_operand args))
 
 (** Show value or condition *)
 let show_value_or_condition = function

@@ -57,12 +57,67 @@ let rec transform_operand ctx = function
   | OpIdentifier id -> transform_identifier ctx id
   | OpLiteral s -> mk_value (VString s)
   | OpInteger n -> mk_value (VInt n)
-  | OpArrayAccess (arr, idx) ->
+  | OpArrayAccess (arr, indices) ->
       (* Transform array access to list indexing *)
-      let k = fresh_cont "array" in
+      (* For multi-dimensional arrays, we need to handle nested access *)
       let arr_term = transform_identifier ctx arr in
-      let idx_term = transform_operand ctx idx in
-      TPrimApp (PListNth, [arr_term; idx_term], k)
+      (match indices with
+      | [idx] ->
+          (* Single dimension *)
+          let k = fresh_cont "array" in
+          let idx_term = transform_operand ctx idx in
+          TPrimApp (PListNth, [arr_term; idx_term], k)
+      | _ ->
+          (* Multi-dimensional - transform recursively *)
+          List.fold_left (fun acc_term idx ->
+            let k = fresh_cont "array" in
+            let idx_term = transform_operand ctx idx in
+            TPrimApp (PListNth, [acc_term; idx_term], k)
+          ) arr_term indices)
+  | OpQualified (field, record) ->
+      (* Transform qualified field access: field OF record *)
+      TSelect (transform_identifier ctx record, field)
+  | OpQualifiedArray (field, record, indices) ->
+      (* Transform qualified array access: field OF record(idx1, idx2) *)
+      let field_term = TSelect (transform_identifier ctx record, field) in
+      (* Now apply array indexing *)
+      (match indices with
+      | [idx] ->
+          let k = fresh_cont "array" in
+          let idx_term = transform_operand ctx idx in
+          TPrimApp (PListNth, [field_term; idx_term], k)
+      | _ ->
+          List.fold_left (fun acc_term idx ->
+            let k = fresh_cont "array" in
+            let idx_term = transform_operand ctx idx in
+            TPrimApp (PListNth, [acc_term; idx_term], k)
+          ) field_term indices)
+  | OpFunctionCall (fname, args) ->
+      (* Transform function calls - map to UPLC builtins *)
+      let arg_terms = List.map (transform_operand ctx) args in
+      let k = fresh_cont fname in
+      (match fname with
+      | "SHA2-256" | "SHA2_256" ->
+          TPrimApp (PSha256, arg_terms, k)
+      | "SHA3-256" | "SHA3_256" ->
+          TPrimApp (PSha3_256, arg_terms, k)
+      | "BLAKE2B-256" | "BLAKE2B_256" ->
+          TPrimApp (PBlake2b_256, arg_terms, k)
+      | "VERIFY-ED25519" | "VERIFY_ED25519" ->
+          TPrimApp (PVerifyEd25519Signature, arg_terms, k)
+      | "APPEND-BYTESTRING" | "APPEND_BYTESTRING" ->
+          TPrimApp (PAppendByteString, arg_terms, k)
+      | "SLICE-BYTESTRING" | "SLICE_BYTESTRING" ->
+          TPrimApp (PSliceByteString, arg_terms, k)
+      | "LENGTH-BYTESTRING" | "LENGTH_BYTESTRING" ->
+          TPrimApp (PLengthOfByteString, arg_terms, k)
+      | "EQ-BYTESTRING" | "EQ_BYTESTRING" ->
+          TPrimApp (PEqualsByteString, arg_terms, k)
+      | "LT-BYTESTRING" | "LT_BYTESTRING" ->
+          TPrimApp (PLessThanByteString, arg_terms, k)
+      | _ -> 
+          (* Unknown function - treat as application *)
+          TApp (mk_value (VBuiltin fname), arg_terms))
 
 (** Transform arithmetic operator *)
 let transform_arith_op = function
@@ -87,7 +142,7 @@ let rec transform_arith_expr ctx expr =
             TPrimApp (transform_arith_op op, [TVar x; TVar y], k))))
 
 (** Transform condition *)
-let transform_condition ctx cond =
+let rec transform_condition ctx cond =
   match cond.node with
   | CondCompare (left, op, right) ->
       let x = fresh_var "x" in
@@ -137,6 +192,49 @@ let transform_condition ctx cond =
         transform_identifier ctx list_id;
         transform_operand ctx item_op
       ], k)
+  | CondIn (item_op, arr_id) ->
+      (* Check if item is in array *)
+      let k = fresh_cont "in" in
+      TPrimApp (PListContains, [
+        transform_identifier ctx arr_id;
+        transform_operand ctx item_op
+      ], k)
+  | CondNot cond ->
+      (* NOT condition *)
+      let inner = transform_condition ctx cond in
+      let result = fresh_var "not_result" in
+      TLet (result, inner,
+        TIf (TVar result, mk_value (VBool false), mk_value (VBool true)))
+  | CondAnd (c1, c2) ->
+      (* AND condition - short-circuit evaluation *)
+      let left = transform_condition ctx c1 in
+      let right = transform_condition ctx c2 in
+      let left_result = fresh_var "and_left" in
+      TLet (left_result, left,
+        TIf (TVar left_result, right, mk_value (VBool false)))
+  | CondOr (c1, c2) ->
+      (* OR condition - short-circuit evaluation *)
+      let left = transform_condition ctx c1 in
+      let right = transform_condition ctx c2 in
+      let left_result = fresh_var "or_left" in
+      TLet (left_result, left,
+        TIf (TVar left_result, mk_value (VBool true), right))
+  | CondTrue ->
+      (* TRUE literal *)
+      mk_value (VBool true)
+  | CondFalse ->
+      (* FALSE literal *)
+      mk_value (VBool false)
+  | CondFunction (fname, args) ->
+      (* Function call returning boolean *)
+      transform_operand ctx (OpFunctionCall (fname, args))
+  | CondQualified (cond_name, field, record) ->
+      (* Check qualified condition: cond-name OF field OF record *)
+      let field_term = TSelect (transform_identifier ctx record, field) in
+      TApp (mk_value (VBuiltin "hasCondition"), [
+        field_term;
+        mk_value (VString cond_name)
+      ])
 
 (** Transform statement *)
 let rec transform_stmt ctx stmt =
@@ -284,6 +382,12 @@ and transform_evaluate ctx expr when_clauses when_other =
           | OpInteger n -> PValue (VInt n)
           | OpArrayAccess _ -> 
               failwith "Array access not supported in EVALUATE patterns"
+          | OpQualified _ ->
+              failwith "Qualified references not supported in EVALUATE patterns"
+          | OpQualifiedArray _ ->
+              failwith "Qualified array access not supported in EVALUATE patterns"
+          | OpFunctionCall _ ->
+              failwith "Function calls not supported in EVALUATE patterns"
         in
         (pattern, transform_stmts ctx stmts)
     | Condition cond ->

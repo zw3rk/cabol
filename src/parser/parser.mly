@@ -301,9 +301,8 @@ usage_clause:
 usage_type:
   | DISPLAY { Display }
   | COMPUTATIONAL_5 { Computational5 }
-  | COMP_5 { Computational5 }
-  | BINARY { Binary }
   | COMP_5 { Comp5 }
+  | BINARY { Binary }
 
 occurs_clause:
   | OCCURS n = INTEGER_LITERAL TIMES idx = option(indexed_clause)
@@ -455,12 +454,33 @@ because_clause:
 
 /* Conditions */
 condition:
+  | c = condition_term { c }
+  | c1 = condition AND c2 = condition
+    { mk_node (CondAnd (c1, c2)) $startpos $endpos }
+  | c1 = condition OR c2 = condition
+    { mk_node (CondOr (c1, c2)) $startpos $endpos }
+
+condition_term:
   | left = arithmetic_expression op = comparison_op right = arithmetic_expression
     { mk_node (CondCompare (left, op, right)) $startpos $endpos }
   | id1 = IDENTIFIER id2 = IDENTIFIER
     { mk_node (CondIdentifier (id1, id2)) $startpos $endpos }
+  | cond_name = IDENTIFIER OF field = IDENTIFIER OF record = IDENTIFIER
+    { mk_node (CondQualified (cond_name, field, record)) $startpos $endpos }
   | id1 = IDENTIFIER CONTAINS op = operand
     { mk_node (CondContainsOp (id1, op)) $startpos $endpos }
+  | op = operand IN arr = IDENTIFIER
+    { mk_node (CondIn (op, arr)) $startpos $endpos }
+  | NOT c = condition_term
+    { mk_node (CondNot c) $startpos $endpos }
+  | TRUE
+    { mk_node CondTrue $startpos $endpos }
+  | FALSE
+    { mk_node CondFalse $startpos $endpos }
+  | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
+    { mk_node (CondFunction (fname, args)) $startpos $endpos }
+  | LPAREN c = condition RPAREN
+    { c }
 
 comparison_op:
   | IS EQUAL TO { Equal }
@@ -495,7 +515,16 @@ arithmetic_expression:
 /* Operands */
 operand:
   | id = IDENTIFIER { OpIdentifier id }
-  | arr = IDENTIFIER LPAREN idx = operand RPAREN { OpArrayAccess (arr, idx) }
+  | field = IDENTIFIER OF record = IDENTIFIER { OpQualified (field, record) }
+  | field = IDENTIFIER IN record = IDENTIFIER { OpQualified (field, record) }
+  | arr = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN 
+    { OpArrayAccess (arr, indices) }
+  | field = IDENTIFIER OF record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
+    { OpQualifiedArray (field, record, indices) }
+  | field = IDENTIFIER IN record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
+    { OpQualifiedArray (field, record, indices) }
+  | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
+    { OpFunctionCall (fname, args) }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
   | ZERO { OpInteger 0 }

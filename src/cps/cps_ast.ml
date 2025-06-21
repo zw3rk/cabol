@@ -43,6 +43,17 @@ type primop =
   | PListContains
   | PListLength
   | PListNth
+  (* Cryptographic operations *)
+  | PSha256
+  | PSha3_256
+  | PBlake2b_256
+  | PVerifyEd25519Signature
+  (* ByteString operations *)
+  | PAppendByteString
+  | PSliceByteString
+  | PLengthOfByteString
+  | PEqualsByteString
+  | PLessThanByteString
   (* Error *)
   | PError
 

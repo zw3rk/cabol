@@ -372,6 +372,17 @@ let string_of_token = function
   | Parser.LEVEL10 -> "10"
   | Parser.LEVEL15 -> "15"
   | Parser.LEVEL88 -> "88"
+  | Parser.LEVEL20 -> "20"
+  | Parser.LEVEL25 -> "25"
+  | Parser.BINARY -> "BINARY"
+  | Parser.IN -> "IN"
+  | Parser.AND -> "AND"
+  | Parser.OR -> "OR"
+  | Parser.TRUE -> "TRUE"
+  | Parser.FALSE -> "FALSE"
+  | Parser.FUNCTION -> "FUNCTION"
+  | Parser.ALL -> "ALL"
+  | Parser.COMMA_DELIM -> ","
   | Parser.IDENTIFIER s -> Printf.sprintf "IDENTIFIER(%s)" s
   | Parser.STRING_LITERAL s -> Printf.sprintf "STRING(%S)" s
   | Parser.INTEGER_LITERAL i -> Printf.sprintf "INTEGER(%d)" i

@@ -39,6 +39,15 @@ let pp_primop fmt = function
   | PListContains -> fprintf fmt "listContains"
   | PListLength -> fprintf fmt "listLength"
   | PListNth -> fprintf fmt "listNth"
+  | PSha256 -> fprintf fmt "sha2_256"
+  | PSha3_256 -> fprintf fmt "sha3_256"
+  | PBlake2b_256 -> fprintf fmt "blake2b_256"
+  | PVerifyEd25519Signature -> fprintf fmt "verifyEd25519Signature"
+  | PAppendByteString -> fprintf fmt "appendByteString"
+  | PSliceByteString -> fprintf fmt "sliceByteString"
+  | PLengthOfByteString -> fprintf fmt "lengthOfByteString"
+  | PEqualsByteString -> fprintf fmt "equalsByteString"
+  | PLessThanByteString -> fprintf fmt "lessThanByteString"
   | PError -> fprintf fmt "error"
 
 (** Print a pattern *)

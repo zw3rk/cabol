@@ -85,6 +85,15 @@ let convert_primop = function
       (* List indexing - for now using HeadList/TailList combination *)
       (* In real implementation, would need proper list traversal *)
       HeadList  (* Simplified - just get first element *)
+  | PSha256 -> Sha2_256
+  | PSha3_256 -> Sha3_256
+  | PBlake2b_256 -> Blake2b_256
+  | PVerifyEd25519Signature -> VerifyEd25519Signature
+  | PAppendByteString -> AppendByteString
+  | PSliceByteString -> SliceByteString
+  | PLengthOfByteString -> LengthOfByteString
+  | PEqualsByteString -> EqualsByteString
+  | PLessThanByteString -> LessThanByteString
   | PError -> failwith "PError is handled specially"
 
 (** Generate UPLC term from CPS value *)
