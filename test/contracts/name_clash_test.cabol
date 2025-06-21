@@ -1,0 +1,25 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NameClashTest.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 X PIC 9(10).
+   05 Y PIC 9(10).
+
+PROCEDURE DIVISION.
+MAIN.
+    * This should create multiple variables named 'x'
+    COMPUTE X = X + 1.
+    
+    IF X > 10
+        COMPUTE X = X + Y
+        IF X > 20
+            COMPUTE X = X * 2
+            REJECT TRANSACTION
+        END-IF
+    END-IF.
+    
+END CONTRACT NameClashTest.
