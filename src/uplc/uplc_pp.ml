@@ -111,12 +111,28 @@ let pp_default_fun ppf = function
   | MkNilData -> fprintf ppf "mkNilData"
   | MkNilPairData -> fprintf ppf "mkNilPairData"
 
+(** Collect arguments from nested applications *)
+let rec collect_args acc = function
+  | Apply (f, x) -> collect_args (x :: acc) f
+  | term -> (term, acc)
+
 (** Pretty-print a term with proper parentheses *)
 let rec pp_term ppf = function
   | Var name -> pp_name ppf name
   | Delay t -> fprintf ppf "(delay %a)" pp_term t
   | Lambda (name, body) -> fprintf ppf "(lam %a %a)" pp_name name pp_term body
-  | Apply (f, x) -> fprintf ppf "[%a %a]" pp_term f pp_term x
+  | Apply _ as app ->
+      (* Collect all arguments for iterated application *)
+      let (f, args) = collect_args [] app in
+      begin match args with
+      | [] -> pp_term ppf f  (* Should not happen *)
+      | [arg] -> fprintf ppf "[%a %a]" pp_term f pp_term arg
+      | _ -> 
+          (* Multiple arguments: use compact notation *)
+          fprintf ppf "[%a" pp_term f;
+          List.iter (fprintf ppf " %a" pp_term) args;
+          fprintf ppf "]"
+      end
   | Constant c -> pp_constant ppf c
   | Force t -> fprintf ppf "(force %a)" pp_term t
   | Error -> fprintf ppf "(error)"
