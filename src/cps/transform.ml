@@ -597,23 +597,33 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     TLet (var_name, init_val, acc_body)
   ) body ws_vars in
   
-  (* Extract parameter names from LINKAGE SECTION top-level items *)
-  let extract_linkage_params data_div =
-    let extract_top_level entries =
-      List.filter_map (fun entry ->
+  (* Determine parameters based on which LINKAGE SECTION subsections have entries *)
+  let determine_linkage_params data_div =
+    let has_entries entries = 
+      List.exists (fun entry ->
         match entry.node with
-        | DataDescription desc when desc.level = Level01 ->
-            Some desc.name
-        | _ -> None
+        | DataDescription desc when desc.level = Level01 -> true
+        | _ -> false
       ) entries
     in
-    (* Combine all top-level LINKAGE SECTION items *)
-    extract_top_level data_div.node.datum_record @
-    extract_top_level data_div.node.redeemer_record @
-    extract_top_level data_div.node.script_context_record
+    (* Check which sections have data *)
+    let has_datum = has_entries data_div.node.datum_record in
+    let has_redeemer = has_entries data_div.node.redeemer_record in
+    let has_context = has_entries data_div.node.script_context_record in
+    
+    (* Build parameter list based on what's defined *)
+    match (has_datum, has_redeemer, has_context) with
+    | (true, true, true) -> ["datum"; "redeemer"; "scriptContext"]
+    | (false, true, true) -> ["redeemer"; "scriptContext"]
+    | (true, false, true) -> ["datum"; "scriptContext"]
+    | (true, true, false) -> ["datum"; "redeemer"]
+    | (true, false, false) -> ["datum"]
+    | (false, true, false) -> ["redeemer"]
+    | (false, false, true) -> ["scriptContext"]
+    | (false, false, false) -> []
   in
   
-  let param_names = extract_linkage_params prog.data in
+  let param_names = determine_linkage_params prog.data in
   
   (* Generate parameter extraction based on what's in LINKAGE SECTION *)
   let wrapped_body = 
@@ -621,34 +631,28 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       (* No LINKAGE SECTION - just the body *)
       body_with_ws
     else
-      (* Standard Plutus validator pattern *)
-      match param_names with
-      | ["DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD"] ->
-          (* Standard 3-parameter validator *)
-          TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),
+      (* Generate parameter extraction bindings *)
+      let rec generate_param_bindings params body =
+        match params with
+        | [] -> body
+        | "datum" :: rest ->
+            TLet ("datum", TPrimApp (PGetDatum, [], fresh_cont "datum"),
+              generate_param_bindings rest body)
+        | "redeemer" :: rest ->
             TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
-              TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
-                body_with_ws)))
-      | ["REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD"] ->
-          (* Minting policy - 2 parameters *)
-          TLet ("redeemer", TPrimApp (PGetRedeemer, [], fresh_cont "redeemer"),
+              generate_param_bindings rest body)
+        | "scriptContext" :: rest ->
             TLet ("scriptContext", TPrimApp (PGetScriptContext, [], fresh_cont "ctx"),
-              body_with_ws))
-      | _ ->
-          (* Custom parameters - just use their names as-is *)
-          body_with_ws
-  in
-  
-  (* Map LINKAGE SECTION names to parameter names *)
-  let map_param_name = function
-    | "DATUM-RECORD" -> "datum"
-    | "REDEEMER-RECORD" -> "redeemer" 
-    | "SCRIPT-CONTEXT-RECORD" -> "scriptContext"
-    | name -> String.lowercase_ascii name
+              generate_param_bindings rest body)
+        | _ :: rest ->
+            (* Unknown parameter - skip *)
+            generate_param_bindings rest body
+      in
+      generate_param_bindings param_names body_with_ws
   in
   
   {
     name = prog.identification.node.contract_id;
-    params = if param_names = [] then [] else List.map map_param_name param_names;
+    params = param_names;
     body = wrapped_body;
   }
