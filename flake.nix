@@ -33,6 +33,9 @@
             # OCaml libraries for UPLC
             ocamlPackages.zarith
             
+            # Testing libraries
+            ocamlPackages.ounit2
+            
             # Build tools
             gnumake
             
