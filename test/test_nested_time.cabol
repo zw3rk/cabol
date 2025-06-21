@@ -1,0 +1,36 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TestNestedTime.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-PARAMS.
+   05 BENEFICIARY PIC X(56).
+   05 UNLOCK-TIME PIC S9(18).
+
+01 UNLOCK-ACTION.
+   05 ACTION-TYPE PIC X(10).
+
+01 TX-CONTEXT.
+   05 TX-INFO.
+      10 SIGNATORIES OCCURS 3 TIMES.
+         15 SIGNER-PKH PIC X(56).
+      10 VALID-RANGE.
+         15 RANGE-START PIC S9(18).
+         15 RANGE-END PIC S9(18).
+
+PROCEDURE DIVISION.
+MAIN.
+    * In COBOL, you can reference nested fields directly by their elementary name
+    * if the name is unique, or use qualification with OF
+    
+    * Check that transaction starts after unlock time
+    * For now, we'll use the simpler syntax
+    IF RANGE-START OF TX-CONTEXT IS LESS THAN UNLOCK-TIME
+        REJECT TRANSACTION BECAUSE "Too early to unlock"
+    END-IF.
+    
+    ACCEPT.
+    
+END CONTRACT TestNestedTime.
