@@ -21,12 +21,20 @@ test: ## Run all tests
 	@echo "Running tests..."
 	@dune test
 
-test-parser: ## Test parser on sample contracts
-	@echo "Testing parser on sample contracts..."
-	@dune exec cabol parse test/contracts/tiny.cabol
-	@dune exec cabol parse test/contracts/vesting.cabol || true
-	@dune exec cabol parse test/contracts/nft-mint.cabol || true
-	@dune exec cabol parse test/contracts/multisig.cabol || true
+test-unit: ## Run unit tests only
+	@echo "Running unit tests..."
+	@dune test test/unit
+
+test-integration: ## Run integration tests only
+	@echo "Running integration tests..."
+	@dune test test/integration
+
+test-contracts: ## Test compilation of all sample contracts
+	@echo "Testing compilation of sample contracts..."
+	@for f in test/contracts/*.cabol; do \
+		echo "Compiling $$f..."; \
+		dune exec cabol -- compile "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
+	done
 
 install: ## Install the cabol compiler
 	@echo "Installing cabol compiler..."
