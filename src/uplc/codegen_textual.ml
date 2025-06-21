@@ -432,8 +432,8 @@ let generate_program_with_field_info field_info cps_term =
 
 let generate_validator_program params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
-  (* Ensure we have at least one parameter for a valid validator *)
-  let validator_params = if params = [] then ["_"] else params in
+  (* Use the actual parameters as provided *)
+  let validator_params = params in
   (* Build initial environment with parameter bindings *)
   let init_env = 
     List.fold_left (fun env p -> Env.bind_var p env) 
@@ -453,8 +453,8 @@ let generate_validator_program params body =
 
 let generate_validator_program_with_field_info field_info params body =
   let version = (1, 0, 0) in  (* UPLC version 1.0.0 *)
-  (* Ensure we have at least one parameter for a valid validator *)
-  let validator_params = if params = [] then ["_"] else params in
+  (* Use the actual parameters as provided *)
+  let validator_params = params in
   (* Build initial environment with parameter bindings and field info *)
   let init_env = 
     let env = Env.with_field_info field_info Env.empty in

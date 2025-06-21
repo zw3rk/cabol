@@ -53,34 +53,8 @@ let compile_command filename =
       (* Analyze field usage and collect field information *)
       let field_info = Cabol_cps.Field_analysis.analyze_program program optimized_prog in
       
-      (* Check if the body uses field access *)
-      let rec uses_field_access = function
-        | Cabol_cps.Cps_ast.TSelect _ -> true
-        | Cabol_cps.Cps_ast.TLet (_, _, body) -> uses_field_access body
-        | Cabol_cps.Cps_ast.TIf (_, t, e) -> uses_field_access t || uses_field_access e
-        | Cabol_cps.Cps_ast.TCase (_, cases, def) ->
-            List.exists (fun (_, t) -> uses_field_access t) cases ||
-            (match def with None -> false | Some t -> uses_field_access t)
-        | _ -> false
-      in
-      (* Only strip bindings if no field access is used *)
-      let body = 
-        if uses_field_access optimized_prog.body then
-          (* Keep the bindings, but we need to handle them properly in codegen *)
-          optimized_prog.body
-        else
-          (* Strip the initial datum/redeemer/context bindings *)
-          let rec strip_initial_bindings = function
-            | Cabol_cps.Cps_ast.TLet ("datum", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetDatum, [], _), rest) ->
-                strip_initial_bindings rest
-            | Cabol_cps.Cps_ast.TLet ("redeemer", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetRedeemer, [], _), rest) ->
-                strip_initial_bindings rest
-            | Cabol_cps.Cps_ast.TLet ("scriptContext", Cabol_cps.Cps_ast.TPrimApp (Cabol_cps.Cps_ast.PGetScriptContext, [], _), rest) ->
-                strip_initial_bindings rest
-            | term -> term
-          in
-          strip_initial_bindings optimized_prog.body
-      in
+      (* Use the CPS program body as-is - the transformer already set up the proper structure *)
+      let body = optimized_prog.body in
       
       (* Convert field info to the format expected by codegen *)
       let codegen_field_info = Cabol_uplc.Codegen_textual.FieldInfo.{

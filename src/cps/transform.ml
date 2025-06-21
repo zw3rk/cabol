@@ -329,8 +329,8 @@ let rec transform_stmt ctx stmt =
   | GobackStmt ret ->
       (* GOBACK RETURNING value - this should halt execution with the return value *)
       (match ret with
-       | None -> THalt (mk_value VUnit)
-       | Some op -> THalt (transform_operand ctx op))
+       | Some op -> THalt (transform_operand ctx op)
+       | None -> failwith "GOBACK must have RETURNING clause")
       
   | AcceptStmt ->
       (* ACCEPT TRANSACTION - returns unit and halts *)
@@ -600,11 +600,8 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   (* Determine parameters based on which LINKAGE SECTION subsections have entries *)
   let determine_linkage_params data_div =
     let has_entries entries = 
-      List.exists (fun entry ->
-        match entry.node with
-        | DataDescription desc when desc.level = Level01 -> true
-        | _ -> false
-      ) entries
+      (* Check if there are any entries at all - having Level05 entries implies a record exists *)
+      List.length entries > 0
     in
     (* Check which sections have data *)
     let has_datum = has_entries data_div.node.datum_record in

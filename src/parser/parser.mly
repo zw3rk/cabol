@@ -177,13 +177,40 @@ working_storage_section:
 
 linkage_section:
   | LINKAGE SECTION DOT
-    records = list(record_01)
+    records = list(linkage_record)
     { 
-      (* Take first three records as datum, redeemer, context *)
-      let datum = match List.nth_opt records 0 with Some r -> r | None -> [] in
-      let redeemer = match List.nth_opt records 1 with Some r -> r | None -> [] in
-      let context = match List.nth_opt records 2 with Some r -> r | None -> [] in
-      (datum, redeemer, context)
+      (* Separate records by their type based on name *)
+      let datum_records = ref [] in
+      let redeemer_records = ref [] in
+      let context_records = ref [] in
+      
+      (* Helper function to check if a string contains a substring (case-insensitive) *)
+      let contains_substring s sub =
+        let s_upper = String.uppercase_ascii s in
+        let sub_upper = String.uppercase_ascii sub in
+        let rec check_at pos =
+          if pos + String.length sub_upper > String.length s_upper then
+            false
+          else if String.sub s_upper pos (String.length sub_upper) = sub_upper then
+            true
+          else
+            check_at (pos + 1)
+        in
+        check_at 0
+      in
+      
+      List.iter (fun (name, entries) ->
+        (* Check if name contains DATUM, REDEEMER, or CONTEXT/SCRIPT-CONTEXT *)
+        if contains_substring name "DATUM" then
+          datum_records := entries
+        else if contains_substring name "REDEEMER" then
+          redeemer_records := entries
+        else if contains_substring name "CONTEXT" || 
+                String.uppercase_ascii name = "SCRIPT-CONTEXT-RECORD" then
+          context_records := entries
+      ) records;
+      
+      (!datum_records, !redeemer_records, !context_records)
     }
 
 transaction_section:
@@ -191,13 +218,13 @@ transaction_section:
     entries = list(data_entry)
     { entries }
 
-record_01:
-  | LEVEL01 record_name DOT
+linkage_record:
+  | LEVEL01 name = record_name DOT
     entries = list(data_entry_non_01)
-    { entries }
-  | n = INTEGER_LITERAL record_name DOT
+    { (name, entries) }
+  | n = INTEGER_LITERAL name = record_name DOT
     entries = list(data_entry_non_01)
-    { if n = 1 then entries else failwith "Expected 01 level" }
+    { if n = 1 then (name, entries) else failwith "Expected 01 level" }
 
 record_name:
   | DATUM_RECORD { "DATUM_RECORD" }
@@ -467,8 +494,6 @@ reject_statement:
 goback_statement:
   | GOBACK RETURNING value = operand
     { mk_node (GobackStmt (Some value)) $startpos $endpos }
-  | GOBACK
-    { mk_node (GobackStmt None) $startpos $endpos }
 
 accept_statement:
   | ACCEPT TRANSACTION
