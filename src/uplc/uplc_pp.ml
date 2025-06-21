@@ -116,32 +116,34 @@ let rec collect_args acc = function
   | Apply (f, x) -> collect_args (x :: acc) f
   | term -> (term, acc)
 
-(** Pretty-print a term with proper parentheses *)
+(** Pretty-print a term with proper parentheses and indentation *)
 let rec pp_term ppf = function
   | Var name -> pp_name ppf name
-  | Delay t -> fprintf ppf "(delay %a)" pp_term t
-  | Lambda (name, body) -> fprintf ppf "(lam %a %a)" pp_name name pp_term body
+  | Delay t -> 
+      fprintf ppf "@[<hv 2>(delay@ %a)@]" pp_term t
+  | Lambda (name, body) -> 
+      fprintf ppf "@[<hv 2>(lam %a@ %a)@]" pp_name name pp_term body
   | Apply _ as app ->
       (* Collect all arguments for iterated application *)
       let (f, args) = collect_args [] app in
       begin match args with
       | [] -> pp_term ppf f  (* Should not happen *)
-      | [arg] -> fprintf ppf "[%a %a]" pp_term f pp_term arg
       | _ -> 
-          (* Multiple arguments: use compact notation *)
-          fprintf ppf "[%a" pp_term f;
-          List.iter (fprintf ppf " %a" pp_term) args;
-          fprintf ppf "]"
+          (* Use formatting box for proper indentation *)
+          fprintf ppf "@[<hv 2>[%a" pp_term f;
+          List.iter (fprintf ppf "@ %a" pp_term) args;
+          fprintf ppf "]@]"
       end
   | Constant c -> pp_constant ppf c
-  | Force t -> fprintf ppf "(force %a)" pp_term t
+  | Force t -> 
+      fprintf ppf "@[<hv 2>(force@ %a)@]" pp_term t
   | Error -> fprintf ppf "(error)"
   | Builtin b -> fprintf ppf "(builtin %a)" pp_default_fun b
 
 (** Pretty-print a program *)
 let pp_program ppf prog =
   let (major, minor, patch) = prog.version in
-  fprintf ppf "(program %d.%d.%d %a)" major minor patch pp_term prog.term
+  fprintf ppf "@[<v 0>(program %d.%d.%d@ %a)@]" major minor patch pp_term prog.term
 
 (** Convert term to string *)
 let string_of_term t =
@@ -149,4 +151,9 @@ let string_of_term t =
 
 (** Convert program to string *)
 let string_of_program p =
-  asprintf "%a" pp_program p
+  let buf = Buffer.create 256 in
+  let ppf = Format.formatter_of_buffer buf in
+  Format.pp_set_margin ppf 80;
+  pp_program ppf p;
+  Format.pp_print_flush ppf ();
+  Buffer.contents buf
