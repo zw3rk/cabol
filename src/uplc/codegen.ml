@@ -65,6 +65,8 @@ let convert_primop = function
   | PListContains -> failwith "List contains requires iteration"
   | PListLength -> LengthOfByteString  (* Treating as byte string for now *)
   | PListNth -> failwith "List indexing requires custom implementation"
+  | PHeadList -> HeadList
+  | PTailList -> TailList
   | PSha256 -> Sha2_256
   | PSha3_256 -> Sha3_256
   | PBlake2b_256 -> Blake2b_256
@@ -198,9 +200,56 @@ let rec generate_term env = function
       (* TODO: Implement proper record field extraction *)
       record_term
   
-  | TCase (_scrutinee, _cases, _default) ->
-      (* Pattern matching - simplified for now *)
-      failwith "Pattern matching not yet implemented"
+  | TCase (scrutinee, cases, default) ->
+      (* Pattern matching implemented as nested if-then-else *)
+      let scrutinee_term = generate_term env scrutinee in
+      
+      (* Helper to generate pattern matching for a single case *)
+      let generate_case_match pattern scrutinee_var body_env =
+        match pattern with
+        | PVar x ->
+            (* Variable pattern always matches, binds the value *)
+            let new_env = Env.bind_var x body_env in
+            (Constant (Bool true), new_env)
+        | PValue v ->
+            (* Value pattern - check equality *)
+            let value_term = generate_value env v in
+            let eq_check = match v with
+              | VInt _ -> Apply (Apply (Builtin EqualsInteger, scrutinee_var), value_term)
+              | VString _ -> Apply (Apply (Builtin EqualsString, scrutinee_var), value_term)
+              | VBool _ -> Apply (Apply (Builtin EqualsByteString, scrutinee_var), value_term)
+              | _ -> Apply (Apply (Builtin EqualsData, scrutinee_var), value_term)
+            in
+            (eq_check, body_env)
+        | PWildcard ->
+            (* Wildcard always matches *)
+            (Constant (Bool true), body_env)
+        | PRecord _ ->
+            (* Record patterns not yet supported *)
+            failwith "Record patterns not yet implemented"
+      in
+      
+      (* Build nested if-then-else chain for cases *)
+      let rec build_cases scrutinee_var = function
+        | [] ->
+            (* No more cases - use default or error *)
+            (match default with
+             | Some def -> generate_term env def
+             | None -> Error)
+        | (pattern, body) :: rest ->
+            let (match_test, body_env) = generate_case_match pattern scrutinee_var env in
+            let body_term = generate_term body_env body in
+            let rest_term = build_cases scrutinee_var rest in
+            Force (Apply (Apply (Apply (Builtin IfThenElse, match_test),
+                               Delay body_term),
+                               Delay rest_term))
+      in
+      
+      (* Bind scrutinee to a variable to avoid re-evaluation *)
+      let scrutinee_var = Var (Name (fresh_var "case_scrut", 0)) in
+      Apply (Lambda (Name (fresh_var "case_scrut", 0), 
+                     build_cases scrutinee_var cases),
+             scrutinee_term)
   
   | THalt t ->
       (* Halt just returns the value *)

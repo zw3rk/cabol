@@ -45,6 +45,8 @@ type primop =
   | PListContains
   | PListLength
   | PListNth
+  | PHeadList
+  | PTailList
   (* Cryptographic operations *)
   | PSha256
   | PSha3_256

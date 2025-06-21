@@ -39,6 +39,8 @@ let pp_primop fmt = function
   | PListContains -> fprintf fmt "listContains"
   | PListLength -> fprintf fmt "listLength"
   | PListNth -> fprintf fmt "listNth"
+  | PHeadList -> fprintf fmt "headList"
+  | PTailList -> fprintf fmt "tailList"
   | PSha256 -> fprintf fmt "sha2_256"
   | PSha3_256 -> fprintf fmt "sha3_256"
   | PBlake2b_256 -> fprintf fmt "blake2b_256"

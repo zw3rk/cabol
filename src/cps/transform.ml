@@ -61,23 +61,45 @@ let rec transform_operand ctx = function
       (* Transform array access to list indexing *)
       (* For UPLC, we need to implement indexing as repeated tail operations *)
       let arr_term = transform_identifier ctx arr in
+      
+      (* Helper to generate list access for a single index *)
+      let generate_list_access list_term idx =
+        match idx with
+        | OpInteger n ->
+            (* For constant indices, we can generate the exact number of tails *)
+            let rec apply_tails n term =
+              if n <= 0 then
+                (* Get the head of the list *)
+                let k = fresh_cont "head" in
+                let result = fresh_var "elem" in
+                TLetCont (k, [result], TVar result,
+                  TPrimApp (PHeadList, [term], k))
+              else
+                (* Apply tail and recurse *)
+                let k = fresh_cont "tail" in
+                let tail_result = fresh_var "tail" in
+                TLetCont (k, [tail_result],
+                  apply_tails (n - 1) (TVar tail_result),
+                  TPrimApp (PTailList, [term], k))
+            in
+            apply_tails n list_term
+        | _ ->
+            (* For dynamic indices, we need a loop *)
+            (* For now, just get the first element *)
+            let k = fresh_cont "head" in
+            let result = fresh_var "elem" in
+            TLetCont (k, [result], TVar result,
+              TPrimApp (PHeadList, [list_term], k))
+      in
+      
+      (* Apply indexing for each dimension *)
       (match indices with
-      | [OpInteger n] when n = 0 ->
-          (* Special case: index 0 is just head of list *)
-          let k = fresh_cont "head" in
-          let result = fresh_var "elem" in
-          TLetCont (k, [result], TVar result,
-            TPrimApp (PGetDatum, [arr_term], k))  (* Using PGetDatum as placeholder for HeadList *)
-      | [_idx] ->
-          (* For other indices, we need a loop that calls tail n times then head *)
-          (* For MVP, we'll just return the array itself *)
-          arr_term
+      | [idx] ->
+          generate_list_access arr_term idx
       | _ ->
-          (* Multi-dimensional arrays - treat as nested lists *)
-          List.fold_left (fun acc_term _idx ->
-            (* For each dimension, we'd need to access the sub-list *)
-            (* For MVP, just return the accumulator *)
-            acc_term
+          (* Multi-dimensional arrays - apply indexing recursively *)
+          List.fold_left (fun acc_term idx ->
+            generate_list_access acc_term idx
           ) arr_term indices)
   | OpQualified (field, record) ->
       (* Transform qualified field access: field OF record *)
