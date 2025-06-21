@@ -3,6 +3,10 @@
 open Cabol_cps.Cps_ast
 open Uplc_ast
 
+(** Sanitize variable names for UPLC *)
+let sanitize_name name =
+  String.map (function '-' -> '_' | c -> c) name
+
 (** Generate fresh variable names for UPLC *)
 let fresh_var =
   let counter = ref 0 in
@@ -105,8 +109,8 @@ let rec generate_term env = function
       generate_value env v
   
   | TVar x ->
-      (* Use the variable name directly for textual output *)
-      Var (Name (x, 0))
+      (* Use the variable name directly for textual output, sanitized *)
+      Var (Name (sanitize_name x, 0))
   
   | TLet (x, t1, t2) ->
       (* Special handling for datum/redeemer/scriptContext bindings *)
@@ -120,14 +124,14 @@ let rec generate_term env = function
           (* Normal let binding becomes lambda application *)
           let t1_term = generate_term env t1 in
           let t2_term = generate_term (Env.bind_var x env) t2 in
-          Apply (Lambda (Name (x, 0), t2_term), t1_term)
+          Apply (Lambda (Name (sanitize_name x, 0), t2_term), t1_term)
       end
   
   | TLetCont (k, params, cont_body, body) ->
       (* Continuation binding - create a lambda for the continuation *)
       let cont_lambda = 
         List.fold_right (fun param acc ->
-          Lambda (Name (param, 0), acc))
+          Lambda (Name (sanitize_name param, 0), acc))
           params
           (generate_term (List.fold_left (fun e p -> Env.bind_var p e) env params) cont_body)
       in
@@ -232,7 +236,7 @@ let generate_validator_program params body =
     match params with
     | [] -> body_term
     | p :: rest ->
-        Lambda (Name (p, 0), wrap_params rest body_term)
+        Lambda (Name (sanitize_name p, 0), wrap_params rest body_term)
   in
   let validator_term = wrap_params params body_term in
   { version = version; term = validator_term }
