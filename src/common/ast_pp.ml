@@ -44,6 +44,8 @@ let show_comparison_op = function
 let rec show_operand = function
   | OpIdentifier id -> id
   | OpQualified (field, record) -> Printf.sprintf "%s OF %s" field record
+  | OpQualifiedMulti (field, records) -> 
+      Printf.sprintf "%s OF %s" field (String.concat " OF " records)
   | OpLiteral lit -> Printf.sprintf "\"%s\"" lit
   | OpInteger n -> string_of_int n
   | OpArrayAccess (arr, indices) -> 

@@ -1,0 +1,63 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TestComparisonOperators.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNTER PIC 9(10) VALUE 5.
+01 LIMIT PIC 9(10) VALUE 10.
+01 MIN-VALUE PIC 9(10) VALUE 0.
+
+LINKAGE SECTION.
+01 REQUEST.
+   05 AMOUNT PIC 9(10).
+01 DUMMY.
+   05 FILLER PIC X(1).
+01 CONTEXT.
+   05 TIMESTAMP PIC S9(18).
+
+PROCEDURE DIVISION.
+MAIN.
+    * Test all comparison operators
+    
+    * Original syntax still works
+    IF AMOUNT IS LESS THAN MIN-VALUE
+        REJECT TRANSACTION BECAUSE "Amount too small"
+    END-IF.
+    
+    * New syntactic sugar: <
+    IF AMOUNT < MIN-VALUE
+        REJECT TRANSACTION BECAUSE "Amount too small"
+    END-IF.
+    
+    * New syntactic sugar: >
+    IF AMOUNT > LIMIT
+        REJECT TRANSACTION BECAUSE "Amount too large"
+    END-IF.
+    
+    * New syntactic sugar: <=
+    IF COUNTER <= LIMIT
+        * This is fine
+        IF AMOUNT <= LIMIT
+            * Amount is within limit
+            ACCEPT
+        END-IF
+    END-IF.
+    
+    * New syntactic sugar: >=
+    IF AMOUNT >= MIN-VALUE
+        * Amount is at least minimum
+        IF COUNTER >= 0
+            ACCEPT
+        END-IF
+    END-IF.
+    
+    * Mix of old and new syntax
+    IF AMOUNT >= MIN-VALUE AND AMOUNT IS NOT GREATER THAN LIMIT
+        ACCEPT
+    END-IF.
+    
+    REJECT TRANSACTION.
+    
+END CONTRACT TestComparisonOperators.

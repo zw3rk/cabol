@@ -82,6 +82,7 @@ type arithmetic_expr =
 and operand =
   | OpIdentifier of identifier
   | OpQualified of identifier * identifier  (* field OF record *)
+  | OpQualifiedMulti of identifier * identifier list  (* field OF group OF record *)
   | OpLiteral of literal
   | OpInteger of integer
   | OpArrayAccess of identifier * operand list  (* Array(idx1, idx2, ...) *)

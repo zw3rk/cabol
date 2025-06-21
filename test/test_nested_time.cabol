@@ -26,9 +26,14 @@ MAIN.
     * if the name is unique, or use qualification with OF
     
     * Check that transaction starts after unlock time
-    * For now, we'll use the simpler syntax
-    IF RANGE-START OF TX-CONTEXT IS LESS THAN UNLOCK-TIME
+    * Test three-level nested OF
+    IF RANGE-START OF VALID-RANGE OF TX-INFO OF TX-CONTEXT < UNLOCK-TIME
         REJECT TRANSACTION BECAUSE "Too early to unlock"
+    END-IF.
+    
+    * Also test direct access to a unique field name
+    IF RANGE-START < UNLOCK-TIME
+        REJECT TRANSACTION BECAUSE "Still locked" 
     END-IF.
     
     ACCEPT.

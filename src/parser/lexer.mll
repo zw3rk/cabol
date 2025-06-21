@@ -78,6 +78,8 @@ rule token = parse
   | '*'           { MULTIPLY }
   | '/'           { DIVIDE }
   | '='           { EQUAL }
+  | "<="          { LESS_EQUAL }
+  | ">="          { GREATER_EQUAL }
   | '<'           { LESS_THAN }
   | '>'           { GREATER_THAN }
   | '('           { LPAREN }
@@ -366,6 +368,8 @@ let string_of_token = function
   | Parser.EQUAL -> "="
   | Parser.LESS_THAN -> "<"
   | Parser.GREATER_THAN -> ">"
+  | Parser.LESS_EQUAL -> "<="
+  | Parser.GREATER_EQUAL -> ">="
   | Parser.LESS -> "LESS"
   | Parser.GREATER -> "GREATER"
   | Parser.THAN -> "THAN"

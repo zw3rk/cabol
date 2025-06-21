@@ -54,7 +54,7 @@ MAIN.
     OR BENEFICIARY = SIGNER-2
     OR BENEFICIARY = SIGNER-3
         * Beneficiary has signed, check time
-        IF TX-VALID-FROM IS NOT LESS THAN LOCK-START
+        IF TX-VALID-FROM >= LOCK-START
             ACCEPT
         ELSE
             REJECT TRANSACTION BECAUSE "Too early"

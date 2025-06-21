@@ -114,6 +114,15 @@ let rec transform_operand ctx = function
   | OpQualified (field, record) ->
       (* Transform qualified field access: field OF record *)
       TSelect (transform_identifier ctx record, field)
+  | OpQualifiedMulti (field, records) ->
+      (* Transform nested qualified field access: field OF group OF record *)
+      (* Build nested TSelect from right to left *)
+      let rec build_nested_select = function
+        | [] -> failwith "Empty qualifier list"
+        | [record] -> transform_identifier ctx record
+        | record :: rest -> TSelect (build_nested_select rest, record)
+      in
+      TSelect (build_nested_select (List.rev records), field)
   | OpQualifiedArray (field, record, indices) ->
       (* Transform qualified array access: field OF record(idx1, idx2) *)
       let field_term = TSelect (transform_identifier ctx record, field) in
@@ -490,6 +499,8 @@ and transform_evaluate ctx expr when_clauses when_other =
                 failwith "Array access not supported in EVALUATE patterns"
             | OpQualified _ ->
                 failwith "Qualified references not supported in EVALUATE patterns"
+            | OpQualifiedMulti _ ->
+                failwith "Multi-level qualified references not supported in EVALUATE patterns"
             | OpQualifiedArray _ ->
                 failwith "Qualified array access not supported in EVALUATE patterns"
             | OpFunctionCall _ ->

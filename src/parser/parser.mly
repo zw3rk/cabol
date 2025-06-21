@@ -29,7 +29,7 @@ let opt_value = function
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT RETURNING TRANSACTION BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
-%token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
+%token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
 %token <string> STRING_LITERAL
@@ -522,11 +522,13 @@ comparison_op:
   | IS NOT LESS_THAN { NotLessThan }
   | IS NOT LESS THAN { NotLessThan }
   | LESS_THAN { LessThan }
+  | LESS_EQUAL { NotGreaterThan }  /* <= is equivalent to NOT GREATER THAN */
   | IS GREATER_THAN { GreaterThan }
   | IS GREATER THAN { GreaterThan }
   | IS NOT GREATER_THAN { NotGreaterThan }
   | IS NOT GREATER THAN { NotGreaterThan }
   | GREATER_THAN { GreaterThan }
+  | GREATER_EQUAL { NotLessThan }  /* >= is equivalent to NOT LESS THAN */
 
 /* Arithmetic expressions */
 arithmetic_expression:
@@ -546,7 +548,11 @@ arithmetic_expression:
 /* Operands */
 operand:
   | id = IDENTIFIER { OpIdentifier id }
-  | field = IDENTIFIER OF record = IDENTIFIER { OpQualified (field, record) }
+  | field = IDENTIFIER OF rest = qualified_chain { 
+      match rest with
+      | [record] -> OpQualified (field, record)
+      | _ -> OpQualifiedMulti (field, rest)
+    }
   | field = IDENTIFIER IN record = IDENTIFIER { OpQualified (field, record) }
   | arr = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN 
     { OpArrayAccess (arr, indices) }
@@ -561,5 +567,10 @@ operand:
   | ZERO { OpInteger 0 }
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }
+
+/* Helper for nested OF chains */
+qualified_chain:
+  | id = IDENTIFIER { [id] }
+  | id = IDENTIFIER OF rest = qualified_chain { id :: rest }
 
 %%
