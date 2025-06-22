@@ -5,35 +5,87 @@ open Ast
 
 type loc_map = (string * loc) list
 
+(** Collect locations from arithmetic expressions *)
+let rec collect_arith_locs acc expr =
+  match expr.node with
+  | AEOperand _op -> acc
+  | AEBinary (left, _, right) ->
+      let acc' = collect_arith_locs acc left in
+      collect_arith_locs acc' right
+
 (** Collect locations from statements *)
 let rec collect_stmt_locs acc stmt =
   match stmt.node with
-  | ComputeStmt (id, _) -> (id, stmt.loc) :: acc
-  | MoveStmt (_, dst) -> (dst, stmt.loc) :: acc  
-  | IfStmt { then_stmts; else_stmts; _ } ->
-      let acc' = List.fold_left collect_stmt_locs acc then_stmts in
-      Option.fold ~none:acc' ~some:(List.fold_left collect_stmt_locs acc') else_stmts
+  | ComputeStmt (id, expr) -> 
+      let acc' = (id, stmt.loc) :: acc in
+      collect_arith_locs acc' expr
+  | MoveStmt (_src, dst) -> 
+      (dst, stmt.loc) :: acc
+  | IfStmt { condition; then_stmts; else_stmts; _ } ->
+      let acc' = collect_condition_locs acc condition in
+      let acc'' = List.fold_left collect_stmt_locs acc' then_stmts in
+      Option.fold ~none:acc'' ~some:(List.fold_left collect_stmt_locs acc'') else_stmts
   | EvaluateStmt { when_clauses; when_other; _ } ->
       let acc' = List.fold_left (fun acc (_, stmts) ->
         List.fold_left collect_stmt_locs acc stmts) acc when_clauses in
       Option.fold ~none:acc' ~some:(List.fold_left collect_stmt_locs acc') when_other
-  | PerformStmt { body; _ } ->
-      List.fold_left collect_stmt_locs acc body
+  | PerformStmt { varying; until; body; _ } ->
+      let acc' = (varying, stmt.loc) :: acc in
+      let acc'' = collect_condition_locs acc' until in
+      List.fold_left collect_stmt_locs acc'' body
+  | DisplayStmt _op -> acc
   | _ -> acc
+
+and collect_condition_locs acc cond =
+  match cond.node with
+  | CondCompare (left, _, right) ->
+      let acc' = collect_arith_locs acc left in
+      collect_arith_locs acc' right
+  | CondIdentifier (id, cond_name) ->
+      (id, cond.loc) :: (cond_name, cond.loc) :: acc
+  | CondQualified (cond_name, field, record) ->
+      (cond_name, cond.loc) :: (field, cond.loc) :: (record, cond.loc) :: acc
+  | CondContains (list, item) ->
+      (list, cond.loc) :: (item, cond.loc) :: acc
+  | CondContainsOp (list, _item) ->
+      (list, cond.loc) :: acc
+  | CondIn (_item, array) ->
+      (array, cond.loc) :: acc
+  | CondAnd (left, right) | CondOr (left, right) ->
+      let acc' = collect_condition_locs acc left in
+      collect_condition_locs acc' right
+  | CondNot c -> collect_condition_locs acc c
+  | CondFunction (fname, _args) ->
+      (fname, cond.loc) :: acc
+  | _ -> acc
+
+(** Collect locations from data entries *)
+let collect_data_entry_locs acc entry =
+  match entry.node with
+  | DataDescription { name; _ } -> (name, entry.loc) :: acc
+  | ConditionName { name; _ } -> (name, entry.loc) :: acc
 
 (** Build location map from program *)
 let build_loc_map program =
+  (* Collect from data division *)
+  let data_locs = 
+    let dd = program.data.node in
+    let ws_locs = List.fold_left collect_data_entry_locs [] dd.working_storage in
+    let datum_locs = List.fold_left collect_data_entry_locs [] dd.datum_record in
+    let redeemer_locs = List.fold_left collect_data_entry_locs [] dd.redeemer_record in
+    let ctx_locs = List.fold_left collect_data_entry_locs [] dd.script_context_record in
+    ws_locs @ datum_locs @ redeemer_locs @ ctx_locs
+  in
+  
+  (* Collect from procedure division *)
   let proc = program.procedure.node in
-  let result = List.fold_left (fun acc para ->
+  let proc_locs = List.fold_left (fun acc para ->
     List.fold_left (fun acc' stmts ->
       List.fold_left collect_stmt_locs acc' stmts
     ) acc para.node.sentences
   ) [] proc.paragraphs in
-  Printf.eprintf "Location map has %d entries\n" (List.length result);
-  List.iter (fun (name, loc) ->
-    Printf.eprintf "  %s -> %s:%d:%d\n" name loc.filename loc.line_start loc.col_start
-  ) result;
-  result
+  
+  data_locs @ proc_locs
 
 (** Find location for an identifier *)
 let find_loc loc_map id =

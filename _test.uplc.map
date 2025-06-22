@@ -4,5 +4,7 @@
   "sourceRoot": "",
   "sources": ["_test.cabol"],
   "names": [],
-  "mappings": []
+  "mappings": [
+
+  ]
 }
