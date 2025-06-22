@@ -123,7 +123,8 @@ let rec generate_term env = function
   | TValue v -> generate_value env v
   | TVar x ->
       let idx = Env.lookup_var x env in
-      Var (DeBruijn idx)
+      (* Use Name with the De Bruijn index to preserve the original name *)
+      Var (Name (x, idx))
   | TLet (x, t1, t2) -> (
       (* Special handling for datum/redeemer/scriptContext bindings *)
       match (x, t1) with

@@ -8,7 +8,7 @@ type loc_map = (string * loc) list
 (** Collect locations from arithmetic expressions *)
 let rec collect_arith_locs acc expr =
   match expr.node with
-  | AEOperand _op -> acc
+  | AEOperand _op -> acc  (* Operands in arithmetic expressions don't have locations *)
   | AEBinary (left, _, right) ->
       let acc' = collect_arith_locs acc left in
       collect_arith_locs acc' right
@@ -20,7 +20,9 @@ let rec collect_stmt_locs acc stmt =
       let acc' = (id, stmt.loc) :: acc in
       collect_arith_locs acc' expr
   | MoveStmt (_src, dst) -> 
-      (dst, stmt.loc) :: acc
+      let acc' = (dst, stmt.loc) :: acc in
+      (* Also track source operand locations *)
+      acc'  (* Source operands don't have location info *)
   | IfStmt { condition; then_stmts; else_stmts; _ } ->
       let acc' = collect_condition_locs acc condition in
       let acc'' = List.fold_left collect_stmt_locs acc' then_stmts in
@@ -33,7 +35,8 @@ let rec collect_stmt_locs acc stmt =
       let acc' = (varying, stmt.loc) :: acc in
       let acc'' = collect_condition_locs acc' until in
       List.fold_left collect_stmt_locs acc'' body
-  | DisplayStmt _op -> acc
+  | DisplayStmt _op -> 
+      acc  (* Display operands don't have location info *)
   | _ -> acc
 
 and collect_condition_locs acc cond =
