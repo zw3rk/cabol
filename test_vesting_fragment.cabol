@@ -1,3 +1,0 @@
-      * THE ACTION IS IMPLICIT: WITHDRAW.
-       01 VESTING-REDEEMER.
-          05 FILLER               PIC X(1).
