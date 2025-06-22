@@ -1,121 +1,116 @@
 # CABOL Compiler Usage
 
-## Build Commands
+## Basic Commands
 
+### Compile to file (default)
 ```bash
-# Build the compiler
-make build
-
-# Run tests
-make test
-
-# Start REPL
-make repl
-
-# Format code
-make fmt
-
-# Generate documentation
-make doc
+cabol compile contract.cabol
+# Creates: contract.uplc
 ```
 
-## Compiler Commands
-
-The CABOL compiler supports the following commands:
-
+### Compile with custom output name
 ```bash
-# Parse and validate a CABOL file
-cabol parse <file.cabol>
-
-# Display the AST (Abstract Syntax Tree)
-cabol ast <file.cabol>
-
-# Display the CPS (Continuation-Passing Style) transformation
-cabol cps <file.cabol>
-
-# Compile to UPLC (Untyped Plutus Core)
-cabol compile <file.cabol>
+cabol compile -o myvalidator.uplc contract.cabol
+# Creates: myvalidator.uplc
 ```
 
-### Example Usage
-
+### Compile to stdout (old behavior)
 ```bash
-# Parse a simple contract
-$ cabol parse test/contracts/tiny.cabol
-Successfully parsed: test/contracts/tiny.cabol
-Contract: Tiny
-
-# Compile a contract to UPLC
-$ cabol compile test/contracts/simple.cabol
-(program 1.0.0 (lam datum_5_0 (lam redeemer_4_0 (lam scriptContext_3_0 ...))))
-
-# View CPS transformation
-$ cabol cps test/contracts/minimal.cabol
-CPS Contract: MinimalReject
-Parameters: datum, redeemer, scriptContext
-Body:
-let datum =
-getDatum() -> datum_2 in
-...
+cabol compile --stdout contract.cabol
+# or
+cabol compile -o - contract.cabol
 ```
 
-## Development Commands
-
+### Generate source maps
 ```bash
-# Watch mode (auto-rebuild)
-make watch
-
-# Test compilation of all sample contracts
-make test-contracts
-
-# Run unit tests only
-make test-unit
-
-# Run integration tests only
-make test-integration
+cabol compile --source-map contract.cabol
+# Creates: contract.uplc and contract.uplc.map
 ```
 
-## Current Limitations
-
-1. **Array Access**: The parser doesn't support array element access syntax like `FIELD(INDEX)`
-2. **Time Validation**: Time-based validation primitives (`VALIDATE TIME-RANGE IS AFTER/BEFORE`) are not yet implemented in UPLC codegen
-3. **Complex Primitives**: Some blockchain-specific operations (output assertions, minting checks) need UPLC implementation
-
-## Working Contracts
-
-The following sample contracts compile successfully:
-- `minimal.cabol` - Always rejects transactions
-- `simple.cabol` - Validates that amount is not greater than 1000
-- `tiny.cabol` - Always accepts transactions
-
-## Task Management
-
+### Disable optimizations
 ```bash
-# List all tasks
-make tasks
-gtd list
-
-# Add a new task
-make task-add TASK="Implement lexer module"
-gtd add "Implement lexer module"
-
-# Mark task as done
-make task-done ID=1
-gtd done 1
-
-# Show task details
-gtd show 1
+cabol compile --no-optimize contract.cabol
 ```
 
-## Environment Management
+## Other Commands
 
+### Parse and validate
 ```bash
-# Allow direnv (after flake.nix changes)
-direnv allow
-
-# Reload environment
-direnv reload
-
-# Enter Nix shell manually
-nix develop
+cabol parse contract.cabol
 ```
+
+### Show AST
+```bash
+cabol ast contract.cabol
+```
+
+### Show CPS transformation
+```bash
+cabol cps contract.cabol
+```
+
+## Full Command Line Options
+
+```
+Usage: cabol <command> [options] <file>
+Commands:
+  parse    Parse and validate a CABOL source file
+  ast      Parse and display the AST
+  cps      Transform to CPS and display
+  compile  Compile to UPLC
+
+Options:
+  -o FILE                  Output to FILE (use '-' for stdout)
+  --output FILE            Output to FILE (use '-' for stdout)
+  --stdout                 Output to stdout
+  --source-map             Generate source map file
+  --source-map-file FILE   Write source map to FILE
+  --no-optimize            Disable optimizations
+  -help                    Display this list of options
+  --help                   Display this list of options
+```
+
+## Examples
+
+### Typical validator compilation
+```bash
+# Compile time-lock.cabol to time-lock.uplc
+cabol compile time-lock.cabol
+
+# Deploy the validator
+cardano-cli transaction build-script \
+  --script-file time-lock.uplc \
+  --out-file time-lock.script
+```
+
+### Development workflow
+```bash
+# Compile with source maps for debugging
+cabol compile --source-map --no-optimize mycontract.cabol
+
+# Test the output
+cabol parse mycontract.cabol  # Validate syntax
+cabol cps mycontract.cabol     # Check CPS transformation
+```
+
+### Integration with other tools
+```bash
+# Pipe to UPLC simulator
+cabol compile --stdout contract.cabol | uplc-sim
+
+# Generate and analyze
+cabol compile contract.cabol
+uplc-size contract.uplc
+```
+
+## Output Files
+
+- `*.uplc` - The compiled UPLC code
+- `*.uplc.map` - Source map for debugging (when --source-map is used)
+
+## Notes
+
+- The compiler now writes to files by default (like gcc, rustc, etc.)
+- Use `--stdout` or `-o -` for the old behavior of outputting to stdout
+- Parent directories are created automatically if needed
+- Source maps are a work in progress and currently contain minimal information

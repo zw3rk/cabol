@@ -1,14 +1,7 @@
 (** Main entry point for the CABOL compiler *)
 
 open Cabol_parser
-
-let usage =
-  "Usage: cabol <command> [options] <file>\n\
-   Commands:\n\
-   parse    Parse and validate a CABOL source file\n\
-   ast      Parse and display the AST\n\
-   cps      Transform to CPS and display\n\
-   compile  Compile to UPLC\n"
+open Cli_args
 
 let parse_command filename =
   match Parse.parse_and_validate_file filename with
@@ -45,59 +38,105 @@ let cps_command filename =
       Parse.print_error err;
       exit 1
 
-let compile_command filename =
-  match Parse.parse_file filename with
+let write_output output_dest content =
+  match output_dest with
+  | Stdout -> 
+      print_string content
+  | File filename ->
+      (* Create parent directory if needed *)
+      let dir = Filename.dirname filename in
+      if not (Sys.file_exists dir) then
+        Sys.mkdir dir 0o755;
+      
+      (* Write file *)
+      let oc = open_out filename in
+      output_string oc content;
+      close_out oc;
+      Printf.eprintf "Wrote %s\n" filename
+
+let compile_command opts =
+  match Parse.parse_file opts.input_file with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
-      let optimized_prog = Cabol_cps.Optimize.optimize_program cps_prog in
-
-      (* Analyze field usage and collect field information *)
-      let field_info =
-        Cabol_cps.Field_analysis.analyze_program program optimized_prog
+      
+      (* Apply optimizations if enabled *)
+      let final_prog = 
+        if opts.optimize then
+          Cabol_cps.Optimize.optimize_program cps_prog
+        else
+          cps_prog
       in
-
-      (* Use the CPS program body as-is - the transformer already set up the proper structure *)
-      let body = optimized_prog.body in
-
-      (* Convert field info to the format expected by codegen *)
-      let codegen_field_info =
-        Cabol_uplc.Codegen_textual.FieldInfo.
-          {
-            datum_fields = field_info.datum_fields;
-            redeemer_fields = field_info.redeemer_fields;
-            context_fields = field_info.context_fields;
-            datum_param_name = field_info.datum_param_name;
-            redeemer_param_name = field_info.redeemer_param_name;
-            context_param_name = field_info.context_param_name;
-          }
+      
+      (* Analyze field usage *)
+      let field_info = 
+        Cabol_cps.Field_analysis.analyze_program program final_prog 
       in
-
-      (* Use the CPS program's parameters to generate the validator with field info *)
-      let uplc_prog =
-        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
-          codegen_field_info optimized_prog.params body
+      
+      (* Convert field info to codegen format *)
+      let codegen_field_info = Cabol_uplc.Codegen_textual.FieldInfo.{
+        datum_fields = field_info.datum_fields;
+        redeemer_fields = field_info.redeemer_fields;
+        context_fields = field_info.context_fields;
+        datum_param_name = field_info.datum_param_name;
+        redeemer_param_name = field_info.redeemer_param_name;
+        context_param_name = field_info.context_param_name;
+      } in
+      
+      (* Generate UPLC *)
+      let uplc_prog = 
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
+          codegen_field_info final_prog.params final_prog.body 
       in
-      print_string (Cabol_uplc.Uplc_pp.string_of_program uplc_prog);
+      
+      let uplc_content = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
+      
+      (* Write main output *)
+      write_output opts.output uplc_content;
+      
+      (* Generate source map if requested *)
+      if opts.source_map then begin
+        let map_filename = match opts.source_map_file with
+          | Some f -> f
+          | None -> 
+              match opts.output with
+              | File f -> f ^ ".map"
+              | Stdout -> 
+                  let base = Filename.chop_extension opts.input_file in
+                  base ^ ".uplc.map"
+        in
+        
+        (* TODO: Implement actual source map generation *)
+        let source_map_content = 
+          Printf.sprintf 
+            "{\n  \"version\": 1,\n  \"file\": \"%s\",\n  \"sources\": [\"%s\"],\n  \"mappings\": []\n}\n"
+            (match opts.output with File f -> f | Stdout -> "stdout")
+            opts.input_file
+        in
+        
+        write_output (File map_filename) source_map_content
+      end;
+      
       exit 0
   | Error err ->
       Parse.print_error err;
       exit 1
 
 let main () =
-  if Array.length Sys.argv < 3 then (
-    Printf.printf "%s" usage;
-    exit 1);
-
-  let command = Sys.argv.(1) in
-  let filename = Sys.argv.(Array.length Sys.argv - 1) in
-
-  match command with
-  | "parse" -> parse_command filename
-  | "ast" -> ast_command filename
-  | "cps" -> cps_command filename
-  | "compile" -> compile_command filename
-  | _ ->
-      Printf.eprintf "Unknown command: %s\n%s" command usage;
+  try
+    match Cli_args.parse_args () with
+    | Parse filename -> parse_command filename
+    | Ast filename -> ast_command filename
+    | Cps filename -> cps_command filename
+    | Compile opts -> compile_command opts
+  with
+  | Failure msg ->
+      Printf.eprintf "Error: %s\n" msg;
       exit 1
+  | Arg.Bad msg ->
+      Printf.eprintf "%s" msg;
+      exit 1
+  | Arg.Help msg ->
+      Printf.printf "%s" msg;
+      exit 0
 
 let () = main ()

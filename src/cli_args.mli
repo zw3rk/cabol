@@ -1,0 +1,21 @@
+(** Command-line argument parsing for CABOL compiler *)
+
+type output_dest =
+  | File of string
+  | Stdout
+
+type compile_options = {
+  input_file : string;
+  output : output_dest;
+  source_map : bool;
+  source_map_file : string option;
+  optimize : bool;
+}
+
+type command =
+  | Parse of string
+  | Ast of string
+  | Cps of string
+  | Compile of compile_options
+
+val parse_args : unit -> command

@@ -33,7 +33,7 @@ test-contracts: ## Test compilation of all sample contracts
 	@echo "Testing compilation of sample contracts..."
 	@for f in test/contracts/*.cabol; do \
 		echo "Compiling $$f..."; \
-		dune exec cabol -- compile "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
+		dune exec cabol -- compile --stdout "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
 	done
 
 test-parser: ## Test parser with sample CABOL files

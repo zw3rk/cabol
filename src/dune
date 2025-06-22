@@ -3,4 +3,5 @@
 (executable
  (public_name cabol)
  (name cabol)
+ (modules cabol cli_args)
  (libraries cabol.parser cabol.common cabol.cps cabol.uplc))
