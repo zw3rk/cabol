@@ -32,9 +32,7 @@ let convert_value = function
 (** Generate UPLC term from CPS term with locations *)
 let rec generate_term env term =
   let loc = Loc_wrapper.loc_of term in
-  (match loc with
-   | Some l -> Printf.eprintf "Generating term with location: line %d-%d\n" l.Cabol_common.Ast.line_start l.Cabol_common.Ast.line_end
-   | None -> ());
+  (* loc contains source location if available *)
   let desc = match Loc_wrapper.value_of term with
     | Cps_loc_ast.TVar v ->
         let idx = Env.lookup_var v env in

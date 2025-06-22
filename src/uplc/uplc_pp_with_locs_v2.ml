@@ -19,10 +19,7 @@ let pp_uplc_with_locs term_with_locs =
     (* Add mapping if location is available *)
     (match Loc_wrapper.loc_of term with
      | Some loc -> 
-         (* Debug: print location info *)
-         Printf.eprintf "Found location: line %d-%d, col %d-%d\n" 
-            loc.Cabol_common.Ast.line_start loc.Cabol_common.Ast.line_end
-            loc.Cabol_common.Ast.col_start loc.Cabol_common.Ast.col_end;
+         (* Found a location - add mapping *)
          Position_tracker.add_mapping tracker loc
      | None -> ());
     

@@ -93,12 +93,7 @@ let compile_command opts =
       if opts.source_map then begin
         (* Build location map from AST *)
         let loc_map = Cabol_cps.Add_locations.build_loc_map program in
-        Printf.eprintf "Location map has %d entries\n" (List.length loc_map);
-        List.iter (fun (name, loc) ->
-          Printf.eprintf "  %s -> line %d-%d, col %d-%d\n" name 
-            loc.Cabol_common.Ast.line_start loc.Cabol_common.Ast.line_end
-            loc.Cabol_common.Ast.col_start loc.Cabol_common.Ast.col_end
-        ) loc_map;
+        (* Build location map has entries for identifiers *)
         
         (* Add locations to CPS program *)
         let cps_with_locs = Cabol_cps.Add_locations.add_locations loc_map final_prog in
