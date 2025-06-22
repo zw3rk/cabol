@@ -2,7 +2,7 @@
   "version": 1,
   "file": "_test.uplc",
   "sourceRoot": "",
-  "sources": ["test/contracts/simple.cabol"],
+  "sources": ["_test.cabol"],
   "names": [],
   "mappings": [
 

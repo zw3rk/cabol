@@ -93,17 +93,11 @@ let compile_command opts =
       if opts.source_map then begin
         (* Build location map from AST *)
         let loc_map = Cabol_cps.Add_locations.build_loc_map program in
-        (* Build location map has entries for identifiers *)
         
-        (* Add locations to CPS program *)
-        let cps_with_locs = Cabol_cps.Add_locations.add_locations loc_map final_prog in
-        
-        (* Generate UPLC with location tracking *)
-        let uplc_with_locs = Cabol_uplc.Codegen_with_loc.generate cps_with_locs in
-        
-        (* Pretty print UPLC with location tracking *)
+        (* Pretty print UPLC with location tracking using regular UPLC *)
         let uplc_text, mappings = 
-          Cabol_uplc.Uplc_pp_with_locs_v2.pp_uplc_with_locs uplc_with_locs
+          Cabol_uplc.Uplc_pp_with_locs.pp_term_with_locs ~loc_map
+            uplc_prog.Cabol_uplc.Uplc_ast.term
         in
         
         (* Write UPLC output *)
