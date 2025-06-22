@@ -2,7 +2,7 @@
  (name cabol_uplc)
  (public_name cabol.uplc)
  (libraries zarith cabol.cps cabol.common)
- (modules uplc_ast uplc_ast_loc uplc_pp codegen codegen_loc codegen_textual name_utils list_helpers))
+ (modules uplc_ast uplc_pp codegen codegen_textual name_utils list_helpers))
 
 (executable
  (name test_uplc)
