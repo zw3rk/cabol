@@ -1,4 +1,4 @@
 (library
  (name cabol_common)
  (public_name cabol.common)
- (modules ast ast_pp))
+ (modules ast ast_pp source_map))

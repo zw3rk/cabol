@@ -57,44 +57,21 @@ let write_output output_dest content =
 let compile_command opts =
   match Parse.parse_file opts.input_file with
   | Ok program ->
-      let cps_prog = Cabol_cps.Transform.transform_program program in
-      
-      (* Apply optimizations if enabled *)
-      let final_prog = 
-        if opts.optimize then
-          Cabol_cps.Optimize.optimize_program cps_prog
-        else
-          cps_prog
-      in
-      
-      (* Analyze field usage *)
-      let field_info = 
-        Cabol_cps.Field_analysis.analyze_program program final_prog 
-      in
-      
-      (* Convert field info to codegen format *)
-      let codegen_field_info = Cabol_uplc.Codegen_textual.FieldInfo.{
-        datum_fields = field_info.datum_fields;
-        redeemer_fields = field_info.redeemer_fields;
-        context_fields = field_info.context_fields;
-        datum_param_name = field_info.datum_param_name;
-        redeemer_param_name = field_info.redeemer_param_name;
-        context_param_name = field_info.context_param_name;
-      } in
-      
-      (* Generate UPLC *)
-      let uplc_prog = 
-        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
-          codegen_field_info final_prog.params final_prog.body 
-      in
-      
-      let uplc_content = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
-      
-      (* Write main output *)
-      write_output opts.output uplc_content;
-      
-      (* Generate source map if requested *)
-      if opts.source_map then begin
+      if opts.source_map then
+        (* Use location-aware pipeline for source map generation *)
+        let cps_prog_loc = Cabol_cps.Transform_loc.transform_program program in
+        
+        (* Generate UPLC with source locations *)
+        let uplc_loc_term, source_map = Cabol_uplc.Codegen_loc.generate cps_prog_loc in
+        
+        (* Convert to textual UPLC *)
+        let uplc_prog = Cabol_uplc.Uplc_ast_loc.strip_locs uplc_loc_term in
+        let uplc_content = Cabol_uplc.Uplc_pp.string_of_term uplc_prog in
+        
+        (* Write main output *)
+        write_output opts.output uplc_content;
+        
+        (* Write source map *)
         let map_filename = match opts.source_map_file with
           | Some f -> f
           | None -> 
@@ -105,17 +82,46 @@ let compile_command opts =
                   base ^ ".uplc.map"
         in
         
-        (* TODO: Implement actual source map generation *)
-        let source_map_content = 
-          Printf.sprintf 
-            "{\n  \"version\": 1,\n  \"file\": \"%s\",\n  \"sources\": [\"%s\"],\n  \"mappings\": []\n}\n"
-            (match opts.output with File f -> f | Stdout -> "stdout")
-            opts.input_file
+        Cabol_common.Source_map.write_to_file source_map map_filename;
+        Printf.eprintf "Wrote source map %s\n" map_filename
+      else
+        (* Use regular pipeline without source maps *)
+        let cps_prog = Cabol_cps.Transform.transform_program program in
+        
+        (* Apply optimizations if enabled *)
+        let final_prog = 
+          if opts.optimize then
+            Cabol_cps.Optimize.optimize_program cps_prog
+          else
+            cps_prog
         in
         
-        write_output (File map_filename) source_map_content
-      end;
-      
+        (* Analyze field usage *)
+        let field_info = 
+          Cabol_cps.Field_analysis.analyze_program program final_prog 
+        in
+        
+        (* Convert field info to codegen format *)
+        let codegen_field_info = Cabol_uplc.Codegen_textual.FieldInfo.{
+          datum_fields = field_info.datum_fields;
+          redeemer_fields = field_info.redeemer_fields;
+          context_fields = field_info.context_fields;
+          datum_param_name = field_info.datum_param_name;
+          redeemer_param_name = field_info.redeemer_param_name;
+          context_param_name = field_info.context_param_name;
+        } in
+        
+        (* Generate UPLC *)
+        let uplc_prog = 
+          Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
+            codegen_field_info final_prog.params final_prog.body 
+        in
+        
+        let uplc_content = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
+        
+        (* Write main output *)
+        write_output opts.output uplc_content;
+        
       exit 0
   | Error err ->
       Parse.print_error err;

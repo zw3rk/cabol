@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "file": "_test.uplc",
+  "sources": ["_test.cabol"],
+  "mappings": []
+}
