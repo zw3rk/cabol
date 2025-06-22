@@ -2,6 +2,7 @@
 
 open Cabol_cps.Cps_ast
 open Uplc_ast
+module Error = Codegen_error
 
 (** Generate fresh variable names for UPLC *)
 let fresh_var =
@@ -52,12 +53,12 @@ module Env = struct
   let lookup_var var env =
     match List.assoc_opt var env.vars with
     | Some idx -> idx
-    | None -> failwith (Printf.sprintf "Unbound variable: %s" var)
+    | None -> Error.raise (UnboundVariable var)
 
   let lookup_cont k env =
     match List.assoc_opt k env.conts with
     | Some term -> term
-    | None -> failwith (Printf.sprintf "Unbound continuation: %s" k)
+    | None -> Error.raise (UnboundContinuation k)
 end
 
 (** Convert primitive operations to UPLC built-in functions *)
@@ -67,27 +68,27 @@ let convert_primop = function
   | PMul -> MultiplyInteger
   | PDiv -> DivideInteger
   | PEq -> EqualsInteger
-  | PNeq -> failwith "PNeq should be desugared using PEq"
+  | PNeq -> Error.raise (UnsupportedPrimitive "PNeq should be desugared using PEq")
   | PLt -> LessThanInteger
   | PLte -> LessThanEqualsInteger
-  | PGt -> failwith "PGt should be desugared using PLt"
-  | PGte -> failwith "PGte should be desugared using PLte"
+  | PGt -> Error.raise (UnsupportedPrimitive "PGt should be desugared using PLt")
+  | PGte -> Error.raise (UnsupportedPrimitive "PGte should be desugared using PLte")
   | PConcat -> AppendByteString
   | PLength -> LengthOfByteString
   | PValidateSignature -> VerifyEd25519Signature
-  | PValidateTimeAfter -> failwith "Time validation requires context access"
-  | PValidateTimeBefore -> failwith "Time validation requires context access"
-  | PAssertOutputHasValue -> failwith "Assertions require context access"
-  | PAssertOutputHasDatum -> failwith "Assertions require context access"
-  | PAssertOutputMatches -> failwith "Assertions require context access"
-  | PAssertMintedValue -> failwith "Assertions require context access"
+  | PValidateTimeAfter -> Error.raise (UnsupportedPrimitive "PValidateTimeAfter requires context access")
+  | PValidateTimeBefore -> Error.raise (UnsupportedPrimitive "PValidateTimeBefore requires context access")
+  | PAssertOutputHasValue -> Error.raise (UnsupportedPrimitive "PAssertOutputHasValue requires context access")
+  | PAssertOutputHasDatum -> Error.raise (UnsupportedPrimitive "PAssertOutputHasDatum requires context access")
+  | PAssertOutputMatches -> Error.raise (UnsupportedPrimitive "PAssertOutputMatches requires context access")
+  | PAssertMintedValue -> Error.raise (UnsupportedPrimitive "PAssertMintedValue requires context access")
   | PGetDatum -> HeadList (* Simplified *)
   | PGetRedeemer -> HeadList (* Simplified *)
   | PGetScriptContext -> HeadList (* Simplified *)
   | PGetSignatories -> HeadList (* Simplified *)
-  | PListContains -> failwith "PListContains handled specially in generate_term"
-  | PListLength -> failwith "PListLength handled specially in generate_term"
-  | PListNth -> failwith "PListNth handled specially in generate_term"
+  | PListContains -> Error.raise (UnsupportedPrimitive "PListContains handled specially in generate_term")
+  | PListLength -> Error.raise (UnsupportedPrimitive "PListLength handled specially in generate_term")
+  | PListNth -> Error.raise (UnsupportedPrimitive "PListNth handled specially in generate_term")
   | PHeadList -> HeadList
   | PTailList -> TailList
   | PSha256 -> Sha2_256
@@ -99,7 +100,7 @@ let convert_primop = function
   | PLengthOfByteString -> LengthOfByteString
   | PEqualsByteString -> EqualsByteString
   | PLessThanByteString -> LessThanByteString
-  | PError -> failwith "PError is handled specially"
+  | PError -> Error.raise (UnsupportedPrimitive "PError is handled specially")
   | PTrace -> Trace
 
 (** Generate UPLC term from CPS value *)
@@ -115,7 +116,7 @@ let generate_value _env = function
   | VUnit -> Constant Unit
   | VBuiltin name ->
       (* Map builtin names to UPLC builtins *)
-      failwith (Printf.sprintf "Builtin %s not yet mapped" name)
+      Error.raise (UnknownBuiltin name)
 
 (** Generate UPLC term from CPS term *)
 let rec generate_term env = function
@@ -167,17 +168,17 @@ let rec generate_term env = function
             (* Special handling for list contains *)
             match List.map (generate_term env) args with
             | [ elem; list ] -> List_helpers.generate_list_contains elem list
-            | _ -> failwith "PListContains expects exactly 2 arguments")
+            | _ -> Error.raise (InvalidPrimitiveArgs { op = "PListContains"; expected = 2; got = List.length args }))
         | PListNth -> (
             (* Special handling for list nth *)
             match List.map (generate_term env) args with
             | [ index; list ] -> List_helpers.generate_list_nth index list
-            | _ -> failwith "PListNth expects exactly 2 arguments")
+            | _ -> Error.raise (InvalidPrimitiveArgs { op = "PListNth"; expected = 2; got = List.length args }))
         | PListLength -> (
             (* Special handling for list length *)
             match List.map (generate_term env) args with
             | [ list ] -> List_helpers.generate_list_length list
-            | _ -> failwith "PListLength expects exactly 1 argument")
+            | _ -> Error.raise (InvalidPrimitiveArgs { op = "PListLength"; expected = 1; got = List.length args }))
         | _ -> (
             let builtin = convert_primop op in
             let args_terms = List.map (generate_term env) args in
@@ -186,7 +187,7 @@ let rec generate_term env = function
             | [ a ] -> Apply (Builtin builtin, a)
             | [ a; b ] -> Apply (Apply (Builtin builtin, a), b)
             | [ a; b; c ] -> Apply (Apply (Apply (Builtin builtin, a), b), c)
-            | _ -> failwith "Too many arguments for primitive")
+            | _ -> Error.raise (InvalidPrimitiveArgs { op = "builtin"; expected = 3; got = List.length args_terms }))
       in
       (* Try to apply continuation if it exists *)
       try
@@ -309,7 +310,7 @@ let rec generate_term env = function
             (Constant (Bool true), body_env)
         | PRecord _ ->
             (* Record patterns not yet supported *)
-            failwith "Record patterns not yet implemented"
+            Error.raise (UnimplementedFeature "Record patterns")
       in
 
       (* Build nested if-then-else chain for cases *)

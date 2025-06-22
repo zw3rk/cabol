@@ -5,6 +5,7 @@
 
 open Cabol_common.Ast
 open Cps_ast
+module Error = Transform_error
 
 type context = {
   (* Variable mappings *)
@@ -125,7 +126,7 @@ let rec transform_operand ctx = function
       (* Transform nested qualified field access: field OF group OF record *)
       (* Build nested TSelect from right to left *)
       let rec build_nested_select = function
-        | [] -> failwith "Empty qualifier list"
+        | [] -> Error.raise EmptyQualifierList
         | [ record ] -> transform_identifier ctx record
         | record :: rest -> TSelect (build_nested_select rest, record)
       in
@@ -506,7 +507,7 @@ let rec transform_stmt ctx stmt =
       (* GOBACK RETURNING value - this should halt execution with the return value *)
       match ret with
       | Some op -> THalt (transform_operand ctx op)
-      | None -> failwith "GOBACK must have RETURNING clause")
+      | None -> Error.raise (InvalidGobackStatement "GOBACK must have RETURNING clause"))
   | AcceptStmt ->
       (* ACCEPT TRANSACTION - returns unit and halts *)
       THalt (mk_value VUnit)
@@ -666,7 +667,7 @@ and transform_evaluate ctx expr when_clauses when_other =
                   build_if_chain rest )
           | ValueCond _ ->
               (* Value in EVALUATE TRUE doesn't make sense *)
-              failwith "Cannot use literal values with EVALUATE TRUE")
+              Error.raise InvalidEvaluateTrueValue)
     in
     build_if_chain when_clauses
   else
@@ -683,20 +684,15 @@ and transform_evaluate ctx expr when_clauses when_other =
                 | OpLiteral s -> PValue (VString s)
                 | OpInteger n -> PValue (VInt n)
                 | OpArrayAccess _ ->
-                    failwith "Array access not supported in EVALUATE patterns"
+                    Error.raise (UnsupportedPattern "Array access")
                 | OpQualified _ ->
-                    failwith
-                      "Qualified references not supported in EVALUATE patterns"
+                    Error.raise (UnsupportedPattern "Qualified references")
                 | OpQualifiedMulti _ ->
-                    failwith
-                      "Multi-level qualified references not supported in \
-                       EVALUATE patterns"
+                    Error.raise (UnsupportedPattern "Multi-level qualified references")
                 | OpQualifiedArray _ ->
-                    failwith
-                      "Qualified array access not supported in EVALUATE \
-                       patterns"
+                    Error.raise (UnsupportedPattern "Qualified array access")
                 | OpFunctionCall _ ->
-                    failwith "Function calls not supported in EVALUATE patterns"
+                    Error.raise (UnsupportedPattern "Function calls")
               in
               (pattern, transform_stmts ctx stmts)
           | Condition cond ->
