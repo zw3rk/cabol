@@ -1,6 +1,8 @@
 {
   "version": 1,
   "file": "_test.uplc",
+  "sourceRoot": "",
   "sources": ["_test.cabol"],
+  "names": [],
   "mappings": []
 }

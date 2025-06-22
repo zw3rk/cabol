@@ -2,7 +2,7 @@
  (name cabol_cps)
  (public_name cabol.cps)
  (libraries cabol.common)
- (modules cps_ast cps_pp transform optimize field_analysis))
+ (modules cps_ast cps_pp transform optimize field_analysis loc_wrapper cps_loc_ast add_locations))
 
 (executable
  (name test_cps)
