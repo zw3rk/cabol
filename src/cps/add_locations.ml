@@ -24,11 +24,16 @@ let rec collect_stmt_locs acc stmt =
 (** Build location map from program *)
 let build_loc_map program =
   let proc = program.procedure.node in
-  List.fold_left (fun acc para ->
+  let result = List.fold_left (fun acc para ->
     List.fold_left (fun acc' stmts ->
       List.fold_left collect_stmt_locs acc' stmts
     ) acc para.node.sentences
-  ) [] proc.paragraphs
+  ) [] proc.paragraphs in
+  Printf.eprintf "Location map has %d entries\n" (List.length result);
+  List.iter (fun (name, loc) ->
+    Printf.eprintf "  %s -> %s:%d:%d\n" name loc.filename loc.line_start loc.col_start
+  ) result;
+  result
 
 (** Find location for an identifier *)
 let find_loc loc_map id =

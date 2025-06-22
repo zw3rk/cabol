@@ -56,9 +56,10 @@ let rec generate_term env term =
         Apply (with_loc ?loc (Lambda (Name (x, 0), e2_term)), e1_term)
     | Cps_loc_ast.TApp (f, args) ->
         let f_term = generate_term env f in
-        List.fold_left (fun acc arg ->
-          with_loc ?loc (Apply (acc, generate_term env arg))
-        ) f_term args
+        let result = List.fold_left (fun acc arg ->
+          Apply (acc, generate_term env arg)
+        ) (Loc_wrapper.value_of f_term) args in
+        result
     | Cps_loc_ast.TIf (cond, then_t, else_t) ->
         let cond_term = generate_term env cond in
         let then_term = generate_term env then_t in

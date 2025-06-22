@@ -89,13 +89,22 @@ let compile_command opts =
           codegen_field_info final_prog.params final_prog.body 
       in
       
-      let uplc_content = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
-      
-      (* Write main output *)
-      write_output opts.output uplc_content;
-      
       (* Generate source map if requested *)
       if opts.source_map then begin
+        (* Build location map from AST *)
+        let loc_map = Cabol_cps.Add_locations.build_loc_map program in
+        
+        (* Generate UPLC with location tracking *)
+        let uplc_text, mappings = 
+          Cabol_uplc.Uplc_pp_with_locs.pp_term_with_locs 
+            ~loc_map
+            uplc_prog.Cabol_uplc.Uplc_ast.term
+        in
+        
+        (* Write UPLC output *)
+        write_output opts.output uplc_text;
+        
+        (* Generate and write source map *)
         let map_filename = match opts.source_map_file with
           | Some f -> f
           | None -> 
@@ -112,13 +121,18 @@ let compile_command opts =
         in
         
         let source_map_content = 
-          Cabol_common.Simple_source_map.generate_simple 
+          Cabol_uplc.Source_map_gen.generate 
             ~input_file:opts.input_file 
             ~output_file 
+            ~mappings
         in
         
         write_output (File map_filename) source_map_content;
         Printf.eprintf "Wrote source map %s\n" map_filename
+      end else begin
+        (* Write normal output without source maps *)
+        let uplc_content = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
+        write_output opts.output uplc_content
       end;
       
       exit 0
