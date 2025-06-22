@@ -51,7 +51,6 @@ let pic_char = ['S' '9' 'V' 'X' 'A' 'U']
 rule token = parse
   | whitespace    { token lexbuf }
   | newline       { update_loc lexbuf; token lexbuf }
-  | "*"           { comment lexbuf }
   
   (* Level numbers - only at start of line, allowing for COBOL indentation *)
   | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 

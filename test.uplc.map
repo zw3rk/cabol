@@ -1,8 +1,0 @@
-{
-  "version": 1,
-  "file": "test.uplc",
-  "sourceRoot": "",
-  "sources": ["test/contracts/simple.cabol"],
-  "names": [],
-  "mappings": []
-}
