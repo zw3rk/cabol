@@ -2,7 +2,7 @@
  (name cabol_uplc)
  (public_name cabol.uplc)
  (libraries zarith cabol.cps cabol.common)
- (modules uplc_ast uplc_pp codegen codegen_error codegen_textual name_utils list_helpers position_tracker source_map_gen uplc_pp_with_locs))
+ (modules uplc_ast uplc_pp codegen codegen_error codegen_textual name_utils list_helpers position_tracker source_map_gen uplc_pp_with_locs uplc_loc_ast codegen_with_loc uplc_pp_with_locs_v2 named_debruijn))
 
 (executable
  (name test_uplc)

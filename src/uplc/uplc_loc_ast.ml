@@ -15,28 +15,13 @@ and term_desc =
 
 let with_loc ?loc desc = Loc_wrapper.with_loc ?loc desc
 
-let rec from_uplc (term : Uplc_ast.term) : term =
-  let open Uplc_ast in
-  let desc = match term with
-    | Var n -> Var n
-    | Lambda (n, t) -> Lambda (n, from_uplc t)
-    | Apply (f, a) -> Apply (from_uplc f, from_uplc a)
-    | Constant c -> Constant c
-    | Builtin b -> Builtin b
-    | Error -> Error
-    | Force t -> Force (from_uplc t)
-    | Delay t -> Delay (from_uplc t)
-  in
-  with_loc desc
-
-let rec to_uplc term =
-  let open Uplc_ast in
+let rec to_uplc (term : term) : Uplc_ast.term =
   match Loc_wrapper.value_of term with
-  | Var n -> Var n
-  | Lambda (n, t) -> Lambda (n, to_uplc t)
-  | Apply (f, a) -> Apply (to_uplc f, to_uplc a)
-  | Constant c -> Constant c
-  | Builtin b -> Builtin b
-  | Error -> Error
-  | Force t -> Force (to_uplc t)
-  | Delay t -> Delay (to_uplc t)
+  | Var n -> Uplc_ast.Var n
+  | Lambda (n, t) -> Uplc_ast.Lambda (n, to_uplc t)
+  | Apply (f, a) -> Uplc_ast.Apply (to_uplc f, to_uplc a)
+  | Constant c -> Uplc_ast.Constant c
+  | Builtin b -> Uplc_ast.Builtin b
+  | Error -> Uplc_ast.Error
+  | Force t -> Uplc_ast.Force (to_uplc t)
+  | Delay t -> Uplc_ast.Delay (to_uplc t)

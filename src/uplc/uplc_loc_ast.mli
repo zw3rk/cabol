@@ -14,9 +14,6 @@ and term_desc =
   | Force of term
   | Delay of term
 
-(** Convert from regular UPLC AST *)
-val from_uplc : Uplc_ast.term -> term
-
 (** Convert to regular UPLC AST *)
 val to_uplc : term -> Uplc_ast.term
 

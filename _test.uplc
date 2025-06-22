@@ -1,2 +1,2 @@
 (program 1.0.0
-(force [[[(builtin ifThenElse) [[(builtin lessThanInteger) (con integer 3)] (con integer 5)]] (delay (con unit ()))] (delay (con unit ()))]))
+(lam SCRIPT_CONTEXT_RECORD (lam REDEEMER_RECORD (lam DATUM_RECORD [[[(builtin ifThenElse) [[(builtin lessThanInteger) (con integer 1000)] AMOUNT]] (delay (error))] (delay (con unit ()))]))))
