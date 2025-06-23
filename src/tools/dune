@@ -19,3 +19,9 @@
  (name sourcemap_viz_enhanced)
  (libraries str vlq_decoder)
  (modules sourcemap_viz_enhanced))
+
+(executable
+ (public_name cabol-sourcemap-viz-complete)
+ (name sourcemap_viz_complete)
+ (libraries str vlq_decoder)
+ (modules sourcemap_viz_complete))

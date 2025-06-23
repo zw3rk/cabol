@@ -3,6 +3,6 @@
   "file": "_test.uplc",
   "sourceRoot": "",
   "sources": ["_test.cabol"],
-  "names": ["RESULT", "_compute_expr_RESULT", "addInteger"],
-  "mappings": "qBASAA,OAOIA,mBADAC,EAAmBC,qBAFnB,iBACA"
+  "names": ["RESULT", "[RESET: no-loc expression]", "_compute_expr_RESULT", "addInteger", "[RESET: COMPUTE expression]", "[RESET: Program]"],
+  "mappings": "qBASAA,MAVAC,CAiBID,MAjBJC,CAAAA,QAAAA,EAAAA,CAAAA,CAgBIC,EAAmBC,oBAhBvBF,CAcI,eAdJA,CAgBAG,CADI,eACJA,CAhBAH,CAAAA,CAAAI,CAAAA"
 }

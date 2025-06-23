@@ -299,12 +299,25 @@ let generate_complete ~loc_map term =
   
   (code, final_mappings)
 
-(** Convert to source map format *)
+(** Convert to source map format with reset encoding *)
 let enhanced_to_source_map mappings =
-  (* For now, only include source mappings in the source map *)
-  (* Reset mappings are for visualization/debugging *)
-  List.filter_map (function
+  (* Convert all mappings, including resets *)
+  List.map (function
     | SourceMapping { pos; loc; name; _ } ->
-        Some { Position_tracker.generated_pos = pos; source_loc = loc; name }
-    | ResetMapping _ -> None
+        { Position_tracker.generated_pos = pos; source_loc = loc; name }
+    | ResetMapping { pos; reset_to; parent_loc } ->
+        (* Encode reset as a mapping to a special location *)
+        let reset_loc = match parent_loc with
+          | Some loc -> 
+              (* Use the parent location with column 0 to indicate reset *)
+              { loc with col_start = 0; col_end = 0 }
+          | None ->
+              (* Reset to program level - use line 0 *)
+              { Ast.filename = "_test.cabol"; 
+                line_start = 0; line_end = 0;
+                col_start = 0; col_end = 0 }
+        in
+        { Position_tracker.generated_pos = pos;
+          source_loc = reset_loc;
+          name = Some (Printf.sprintf "[RESET: %s]" reset_to) }
   ) mappings
