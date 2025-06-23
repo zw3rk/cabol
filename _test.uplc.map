@@ -1,27 +1,8 @@
 {
-  "version": 1,
+  "version": 3,
   "file": "_test.uplc",
   "sourceRoot": "",
   "sources": ["_test.cabol"],
-  "names": ["RESULT", "addInteger"],
-  "mappings": [
-    {
-      "generated": { "line": 2, "column": 14 },
-      "source": {
-        "file": 0,
-        "line": 10, 
-        "column": 0
-      },
-      "name": 0
-    },
-    {
-      "generated": { "line": 2, "column": 44 },
-      "source": {
-        "file": 0,
-        "line": 16, 
-        "column": 4
-      },
-      "name": 1
-    }
-  ]
+  "names": [],
+  "mappings": "OASA,OAAA,8BAMI"
 }
