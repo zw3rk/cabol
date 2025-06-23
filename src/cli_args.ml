@@ -10,6 +10,7 @@ type compile_options = {
   source_map : bool;
   source_map_file : string option;
   optimize : bool;
+  compact : bool;
 }
 
 type command =
@@ -26,6 +27,7 @@ let parse_args () =
   let source_map = ref false in
   let source_map_file = ref None in
   let no_optimize = ref false in
+  let compact = ref false in
   
   let set_command cmd =
     match !command with
@@ -46,6 +48,8 @@ let parse_args () =
      "FILE Write source map to FILE");
     ("--no-optimize", Arg.Set no_optimize,
      " Disable optimizations");
+    ("--compact", Arg.Set compact,
+     " Use compact output format (no indentation)");
   ] in
   
   let usage_msg = 
@@ -104,6 +108,7 @@ let parse_args () =
         source_map = !source_map;
         source_map_file = !source_map_file;
         optimize = not !no_optimize;
+        compact = !compact || !source_map;  (* Compact is implied by source maps *)
       } in
       Compile opts
   | _ -> failwith ("Unknown command: " ^ cmd)

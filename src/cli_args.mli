@@ -10,6 +10,7 @@ type compile_options = {
   source_map : bool;
   source_map_file : string option;
   optimize : bool;
+  compact : bool;
 }
 
 type command =

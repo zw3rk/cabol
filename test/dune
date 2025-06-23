@@ -7,3 +7,8 @@
  (public_name test_parser_detailed)
  (name test_parser_detailed)
  (libraries cabol_parser))
+
+(executable
+ (public_name test_source_map_lines)
+ (name test_source_map_lines)
+ (libraries cabol_common cabol_uplc))

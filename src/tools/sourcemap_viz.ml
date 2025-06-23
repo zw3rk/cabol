@@ -146,10 +146,34 @@ let wrap_text text width =
   in
   wrap_lines text []
 
+(* Build mapping from source lines to colors *)
+let build_source_color_map decoded_mappings =
+  let color_map = Hashtbl.create 100 in
+  let color_idx = ref 0 in
+  
+  (* Assign colors based on source positions *)
+  List.iter (fun (_line_idx, segments) ->
+    List.iter (fun (_vlq, values, _decoded) ->
+      match values with
+      | _ :: _ :: source_line_delta :: _ :: _ ->
+          let key = source_line_delta in
+          if not (Hashtbl.mem color_map key) then begin
+            Hashtbl.add color_map key (Colors.get_color !color_idx);
+            incr color_idx
+          end
+      | _ -> ()
+    ) segments
+  ) decoded_mappings;
+  
+  color_map
+
 (* Print side-by-side view *)
-let print_side_by_side cabol_lines uplc_lines _mappings =
+let print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str =
   let separator = " | " in
   let col_width = 80 in
+  
+  (* Build color map from decoded mappings *)
+  let source_color_map = build_source_color_map decoded_mappings in
   
   (* Header *)
   printf "%s%s%s\n" 
@@ -164,6 +188,15 @@ let print_side_by_side cabol_lines uplc_lines _mappings =
     (String.make col_width '-')
     separator
     (String.make col_width '-');
+  
+  (* Note about formatting mismatch if needed *)
+  if mappings_str <> "" && List.length decoded_mappings = 1 then begin
+    printf "Note: Source map was generated for compact output (all on one line)\n";
+    printf "%s%s%s\n" 
+      (String.make col_width '-')
+      separator
+      (String.make col_width '-')
+  end;
   
   (* Process and print lines with wrapping *)
   let cabol_idx = ref 0 in
@@ -181,7 +214,11 @@ let print_side_by_side cabol_lines uplc_lines _mappings =
         if !cabol_idx < List.length cabol_lines then begin
           let num, text = List.nth cabol_lines !cabol_idx in
           incr cabol_idx;
-          let color = Colors.get_color (num - 1) in
+          (* Use color from source map if available *)
+          let color = 
+            try Hashtbl.find source_color_map (num - 10)  (* Rough mapping *)
+            with Not_found -> Colors.get_color (num - 1)
+          in
           (* Wrap the line first, then color each segment *)
           let segments = wrap_text text (col_width - 7) in
           let colored_segments = 
@@ -214,6 +251,7 @@ let print_side_by_side cabol_lines uplc_lines _mappings =
         if !uplc_idx < List.length uplc_lines then begin
           let num, text = List.nth uplc_lines !uplc_idx in
           incr uplc_idx;
+          (* For UPLC, we can't use source map colors directly due to formatting mismatch *)
           let color = Colors.get_color (num - 1) in
           (* Wrap the line first, then color each segment *)
           let segments = wrap_text text (col_width - 7) in
@@ -278,7 +316,7 @@ let visualize_source_map cabol_file uplc_file map_file =
     (* Parse content *)
     let cabol_lines = lines_with_numbers cabol_content in
     let uplc_lines = lines_with_numbers uplc_content in
-    let mappings, names, mappings_str = parse_source_map map_content in
+    let _mappings, names, mappings_str = parse_source_map map_content in
     
     (* Display legend *)
     printf "\nSource Map Visualization\n";
@@ -289,8 +327,11 @@ let visualize_source_map cabol_file uplc_file map_file =
     printf "  Map:   %s\n" map_file;
     printf "\nColor coding: Each color represents corresponding code sections\n\n";
     
+    (* Decode mappings first for use in visualization *)
+    let decoded_mappings = Vlq_decoder.decode_mappings mappings_str in
+    
     (* Print side-by-side view *)
-    print_side_by_side cabol_lines uplc_lines mappings;
+    print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str;
     
     (* Print names if any *)
     if names <> [] then begin
@@ -307,7 +348,6 @@ let visualize_source_map cabol_file uplc_file map_file =
     
     printf "Raw mappings string: %s\n\n" mappings_str;
     
-    let decoded_mappings = Vlq_decoder.decode_mappings mappings_str in
     printf "Decoded %d lines\n\n" (List.length decoded_mappings);
     
     List.iter (fun (line_idx, segments) ->

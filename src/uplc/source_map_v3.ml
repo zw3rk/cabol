@@ -45,7 +45,16 @@ let mappings_to_segments_with_names mappings name_index =
           group_by_line rest current_line acc_lines (m :: acc_line)
         else if m.generated_pos.line > current_line then
           (* Fill empty lines with empty arrays *)
-          let empty_lines = List.init (m.generated_pos.line - current_line - 1) (fun _ -> []) in
+          (* Need to account for the current line if it's empty *)
+          let gap = m.generated_pos.line - current_line in
+          let empty_lines = 
+            if acc_line = [] then
+              (* Current line is empty, need gap empty lines *)
+              List.init gap (fun _ -> [])
+            else
+              (* Current line has content, need gap-1 empty lines *)
+              List.init (gap - 1) (fun _ -> [])
+          in
           let new_acc_lines = 
             if acc_line = [] then 
               List.rev_append empty_lines acc_lines
@@ -132,7 +141,16 @@ let mappings_to_segments mappings =
           group_by_line rest current_line acc_lines (m :: acc_line)
         else if m.generated_pos.line > current_line then
           (* Fill empty lines with empty arrays *)
-          let empty_lines = List.init (m.generated_pos.line - current_line - 1) (fun _ -> []) in
+          (* Need to account for the current line if it's empty *)
+          let gap = m.generated_pos.line - current_line in
+          let empty_lines = 
+            if acc_line = [] then
+              (* Current line is empty, need gap empty lines *)
+              List.init gap (fun _ -> [])
+            else
+              (* Current line has content, need gap-1 empty lines *)
+              List.init (gap - 1) (fun _ -> [])
+          in
           let new_acc_lines = 
             if acc_line = [] then 
               List.rev_append empty_lines acc_lines

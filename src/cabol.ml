@@ -130,7 +130,12 @@ let compile_command opts =
         Printf.eprintf "Wrote source map %s\n" map_filename
       end else begin
         (* Write normal output without source maps *)
-        let uplc_content = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
+        let uplc_content = 
+          if opts.compact then
+            Cabol_uplc.Uplc_pp_compact.string_of_program uplc_prog
+          else
+            Cabol_uplc.Uplc_pp.string_of_program uplc_prog
+        in
         write_output opts.output uplc_content
       end;
       
