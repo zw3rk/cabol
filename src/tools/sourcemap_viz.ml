@@ -112,6 +112,40 @@ let colorize_segment line start_col end_col color =
     in
     prefix ^ color ^ segment ^ Colors.reset ^ suffix
 
+(* Calculate visible length of a string (excluding ANSI codes) *)
+let visible_length s =
+  let ansi_re = Str.regexp "\027\\[[0-9;]*m" in
+  let cleaned = Str.global_replace ansi_re "" s in
+  String.length cleaned
+
+(* Wrap text to fit within width, returns list of line segments *)
+let wrap_text text width =
+  let rec wrap_lines text acc =
+    if String.length text <= width then
+      List.rev (text :: acc)
+    else
+      (* Find a good break point *)
+      let break_at = 
+        let last_break = ref width in
+        try
+          (* Try to break at space, bracket, or parenthesis *)
+          for i = width downto width / 2 do
+            match text.[i] with
+            | ' ' | '[' | ']' | '(' | ')' | ',' ->
+                last_break := i + 1;  (* Break after the character *)
+                raise Exit
+            | _ -> ()
+          done;
+          !last_break
+        with Exit -> !last_break | Invalid_argument _ -> width
+      in
+      let line = String.sub text 0 break_at in
+      let rest = String.sub text break_at (String.length text - break_at) in
+      let rest = String.trim rest in  (* Remove leading whitespace from wrapped line *)
+      wrap_lines rest (line :: acc)
+  in
+  wrap_lines text []
+
 (* Print side-by-side view *)
 let print_side_by_side cabol_lines uplc_lines _mappings =
   let separator = " | " in
@@ -131,62 +165,100 @@ let print_side_by_side cabol_lines uplc_lines _mappings =
     separator
     (String.make col_width '-');
   
-  (* Content *)
-  let max_lines = max (List.length cabol_lines) (List.length uplc_lines) in
+  (* Process and print lines with wrapping *)
+  let cabol_idx = ref 0 in
+  let uplc_idx = ref 0 in
+  let cabol_wrapped = ref [] in
+  let uplc_wrapped = ref [] in
   
-  for i = 0 to max_lines - 1 do
-    (* Get CABOL line *)
-    let cabol_num, cabol_text = 
-      if i < List.length cabol_lines then
-        List.nth cabol_lines i
-      else
-        (0, "")
-    in
+  (* Helper to get next line from wrapped buffer or source *)
+  let get_next_cabol () =
+    match !cabol_wrapped with
+    | h :: t -> 
+        cabol_wrapped := t;
+        h
+    | [] ->
+        if !cabol_idx < List.length cabol_lines then begin
+          let num, text = List.nth cabol_lines !cabol_idx in
+          incr cabol_idx;
+          let color = Colors.get_color (num - 1) in
+          (* Wrap the line first, then color each segment *)
+          let segments = wrap_text text (col_width - 7) in
+          let colored_segments = 
+            List.mapi (fun i seg ->
+              let colored_seg = 
+                if seg <> "" then
+                  colorize_segment seg 0 (String.length seg) color
+                else seg
+              in
+              if i = 0 then
+                sprintf "%4d: %s" num colored_seg
+              else
+                sprintf "      %s" colored_seg
+            ) segments
+          in
+          match colored_segments with
+          | [] -> ""
+          | h :: t ->
+              cabol_wrapped := t;
+              h
+        end else ""
+  in
+  
+  let get_next_uplc () =
+    match !uplc_wrapped with
+    | h :: t ->
+        uplc_wrapped := t;
+        h
+    | [] ->
+        if !uplc_idx < List.length uplc_lines then begin
+          let num, text = List.nth uplc_lines !uplc_idx in
+          incr uplc_idx;
+          let color = Colors.get_color (num - 1) in
+          (* Wrap the line first, then color each segment *)
+          let segments = wrap_text text (col_width - 7) in
+          let colored_segments =
+            List.mapi (fun i seg ->
+              let colored_seg =
+                if seg <> "" then
+                  colorize_segment seg 0 (String.length seg) color
+                else seg
+              in
+              if i = 0 then
+                sprintf "%4d: %s" num colored_seg
+              else
+                sprintf "      %s" colored_seg
+            ) segments
+          in
+          match colored_segments with
+          | [] -> ""
+          | h :: t ->
+              uplc_wrapped := t;
+              h
+        end else ""
+  in
+  
+  (* Print lines *)
+  let continue = ref true in
+  while !continue do
+    let cabol_line = get_next_cabol () in
+    let uplc_line = get_next_uplc () in
     
-    (* Get UPLC line *)
-    let uplc_num, uplc_text =
-      if i < List.length uplc_lines then
-        List.nth uplc_lines i
-      else
-        (0, "")
-    in
-    
-    (* Apply coloring based on mappings *)
-    let color = Colors.get_color i in
-    let colored_cabol = 
-      if cabol_text <> "" then
-        colorize_segment cabol_text 0 (String.length cabol_text) color
-      else cabol_text
-    in
-    let colored_uplc =
-      if uplc_text <> "" then
-        colorize_segment uplc_text 0 (String.length uplc_text) color
-      else uplc_text
-    in
-    
-    (* Format lines *)
-    let cabol_display = 
-      if cabol_num > 0 then
-        sprintf "%4d: %s" cabol_num colored_cabol
-      else ""
-    in
-    let uplc_display =
-      if uplc_num > 0 then
-        sprintf "%4d: %s" uplc_num colored_uplc
-      else ""
-    in
-    
-    (* Truncate if too long *)
-    let truncate s max_len =
-      if String.length s > max_len then
-        String.sub s 0 (max_len - 3) ^ "..."
-      else s
-    in
-    
-    printf "%-*s%s%-*s\n"
-      col_width (truncate cabol_display (col_width - 1))
-      separator
-      col_width (truncate uplc_display (col_width - 1))
+    if cabol_line = "" && uplc_line = "" then
+      continue := false
+    else begin
+      (* Pad using visible length *)
+      let pad_to_width s width =
+        let vis_len = visible_length s in
+        let padding = max 0 (width - vis_len) in
+        s ^ String.make padding ' '
+      in
+      
+      printf "%s%s%s\n"
+        (pad_to_width cabol_line col_width)
+        separator
+        (pad_to_width uplc_line col_width)
+    end
   done;
   
   (* Footer *)
