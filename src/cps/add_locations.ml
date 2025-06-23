@@ -17,12 +17,16 @@ let rec collect_arith_locs acc expr =
 let rec collect_stmt_locs acc stmt =
   match stmt.node with
   | ComputeStmt (id, expr) -> 
+      (* Track both the destination and the statement itself *)
       let acc' = (id, stmt.loc) :: acc in
-      collect_arith_locs acc' expr
+      (* Also add a marker for the compute statement *)
+      let acc'' = (Printf.sprintf "_compute_%s" id, stmt.loc) :: acc' in
+      collect_arith_locs acc'' expr
   | MoveStmt (_src, dst) -> 
+      (* Track both the destination and the statement itself *)
       let acc' = (dst, stmt.loc) :: acc in
-      (* Also track source operand locations *)
-      acc'  (* Source operands don't have location info *)
+      (* Add a marker for the move statement *)
+      (Printf.sprintf "_move_%s" dst, stmt.loc) :: acc'
   | IfStmt { condition; then_stmts; else_stmts; _ } ->
       let acc' = collect_condition_locs acc condition in
       let acc'' = List.fold_left collect_stmt_locs acc' then_stmts in

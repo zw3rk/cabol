@@ -3,8 +3,16 @@
   "file": "_test.uplc",
   "sourceRoot": "",
   "sources": ["_test.cabol"],
-  "names": [],
+  "names": ["RESULT"],
   "mappings": [
-
+    {
+      "generated": { "line": 2, "column": 14 },
+      "source": {
+        "file": 0,
+        "line": 10, 
+        "column": 0
+      },
+      "name": 0
+    }
   ]
 }
