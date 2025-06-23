@@ -94,9 +94,9 @@ let compile_command opts =
         (* Build location map from AST *)
         let loc_map = Cabol_cps.Add_locations.build_loc_map program in
         
-        (* Pretty print UPLC with span-based location tracking *)
+        (* Pretty print UPLC with enhanced span-based location tracking *)
         let uplc_text, mappings = 
-          Cabol_uplc.Uplc_pp_span_based.pp_term_span_based ~loc_map
+          Cabol_uplc.Uplc_pp_enhanced.pp_term_enhanced ~loc_map
             uplc_prog.Cabol_uplc.Uplc_ast.term
         in
         

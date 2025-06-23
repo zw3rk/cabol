@@ -65,6 +65,11 @@ let rec collect_stmt_locs acc stmt =
       List.fold_left collect_stmt_locs acc'' body
   | DisplayStmt _op -> 
       acc  (* Display operands don't have location info *)
+  | GobackStmt (Some return_val) ->
+      (* Track the return value location for GOBACK RETURNING *)
+      (match return_val with
+       | OpIdentifier id -> (id, stmt.loc) :: acc
+       | _ -> acc)
   | _ -> acc
 
 and collect_condition_locs acc cond =
