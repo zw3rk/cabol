@@ -1,0 +1,14 @@
+* This is a test comment
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-contract.
+* Another comment here
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 my-var PIC 9(5).
+* Comment in procedure
+PROCEDURE DIVISION.
+    MOVE 123 TO my-var.
+    * Inline comment test
+    COMPUTE my-var = 1 + (2 * 3).
+    ACCEPT TRANSACTION.
+END CONTRACT.

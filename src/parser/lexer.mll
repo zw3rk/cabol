@@ -52,6 +52,14 @@ rule token = parse
   | whitespace    { token lexbuf }
   | newline       { update_loc lexbuf; token lexbuf }
   
+  (* COBOL-style comment lines - asterisk at beginning of line *)
+  | '*' { 
+      (* Check if this * is in the comment area (allowing indentation) *)
+      let col = lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol in
+      (* In CABOL, we're more lenient - any * within first 20 columns is a comment *)
+      if col < 20 then comment lexbuf else MULTIPLY 
+    }
+  
   (* Level numbers - only at start of line, allowing for COBOL indentation *)
   | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 10 
                     then LEVEL77 else INTEGER_LITERAL 77 }
