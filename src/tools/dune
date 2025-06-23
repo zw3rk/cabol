@@ -1,0 +1,4 @@
+(executable
+ (public_name cabol-sourcemap-viz)
+ (name sourcemap_viz)
+ (libraries str))
