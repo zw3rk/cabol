@@ -3,6 +3,6 @@
   "file": "_test.uplc",
   "sourceRoot": "",
   "sources": ["_test.cabol"],
-  "names": ["RESULT", "addInteger"],
-  "mappings": "qBASAA,OAOIA,qBADmBC,qBAFnB,iBACA"
+  "names": ["RESULT", "_compute_expr_RESULT", "addInteger"],
+  "mappings": "qBASAA,OAOIA,mBADAC,EAAmBC,qBAFnB,iBACA"
 }
