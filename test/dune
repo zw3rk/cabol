@@ -12,3 +12,8 @@
  (public_name test_source_map_lines)
  (name test_source_map_lines)
  (libraries cabol_common cabol_uplc))
+
+(executable
+ (public_name test_span_source_maps)
+ (name test_span_source_maps)
+ (libraries cabol_common cabol_uplc zarith))

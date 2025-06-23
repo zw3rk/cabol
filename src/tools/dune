@@ -7,3 +7,9 @@
  (name sourcemap_viz)
  (libraries str vlq_decoder)
  (modules sourcemap_viz))
+
+(executable
+ (public_name cabol-sourcemap-viz-spans)
+ (name sourcemap_viz_spans)
+ (libraries str vlq_decoder)
+ (modules sourcemap_viz_spans))

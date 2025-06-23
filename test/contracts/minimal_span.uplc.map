@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/contracts/minimal_span.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/minimal.cabol"],
+  "names": [],
+  "mappings": ""
+}
