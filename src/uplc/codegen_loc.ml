@@ -202,7 +202,7 @@ let rec generate_term env (term : Cps_ast_loc.term) : term =
             let arg_terms = List.map (generate_term env) args in
             List.fold_left
               (fun acc arg -> mk_loc ?source (Apply (strip_locs acc, strip_locs arg)))
-              (mk_loc (Builtin builtin_fn)) arg_terms
+              (mk_loc ?source (Builtin builtin_fn)) arg_terms
       in
       mk_loc ?source (Apply (strip_locs cont_term, strip_locs result))
   

@@ -88,34 +88,42 @@ let mappings_to_segments_with_names mappings name_index =
     List.map (fun m ->
       let gen_col_delta = m.generated_pos.column - state.prev_gen_col in
       
-      (* For now, always use source index 0 (single source file) *)
-      let source_idx = 0 in
-      let source_idx_delta = source_idx - state.prev_source_idx in
-      
-      (* Source position - convert to 0-based *)
-      let source_line = m.source_loc.Cabol_common.Ast.line_start - 1 in
-      let source_col = m.source_loc.Cabol_common.Ast.col_start in
-      let source_line_delta = source_line - state.prev_source_line in
-      let source_col_delta = source_col - state.prev_source_col in
-      
-      (* Check if we have a name *)
-      let segment = match m.name with
-        | Some n when List.mem_assoc n name_index ->
-            let name_idx = List.assoc n name_index in
-            let name_idx_delta = name_idx - state.prev_name_idx in
-            state.prev_name_idx <- name_idx;
-            [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta; name_idx_delta]
-        | _ ->
-            [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta]
-      in
-      
-      (* Update state *)
-      state.prev_gen_col <- m.generated_pos.column;
-      state.prev_source_idx <- source_idx;
-      state.prev_source_line <- source_line;
-      state.prev_source_col <- source_col;
-      
-      segment
+      (* Check if this is a termination mapping (dummy location) *)
+      if m.source_loc = Cabol_common.Ast.dummy_loc then begin
+        (* Termination mapping - only emit column delta *)
+        state.prev_gen_col <- m.generated_pos.column;
+        [gen_col_delta]
+      end else begin
+        (* Regular mapping *)
+        (* For now, always use source index 0 (single source file) *)
+        let source_idx = 0 in
+        let source_idx_delta = source_idx - state.prev_source_idx in
+        
+        (* Source position - convert to 0-based *)
+        let source_line = m.source_loc.Cabol_common.Ast.line_start - 1 in
+        let source_col = m.source_loc.Cabol_common.Ast.col_start in
+        let source_line_delta = source_line - state.prev_source_line in
+        let source_col_delta = source_col - state.prev_source_col in
+        
+        (* Check if we have a name *)
+        let segment = match m.name with
+          | Some n when List.mem_assoc n name_index ->
+              let name_idx = List.assoc n name_index in
+              let name_idx_delta = name_idx - state.prev_name_idx in
+              state.prev_name_idx <- name_idx;
+              [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta; name_idx_delta]
+          | _ ->
+              [gen_col_delta; source_idx_delta; source_line_delta; source_col_delta]
+        in
+        
+        (* Update state *)
+        state.prev_gen_col <- m.generated_pos.column;
+        state.prev_source_idx <- source_idx;
+        state.prev_source_line <- source_line;
+        state.prev_source_col <- source_col;
+        
+        segment
+      end
     ) (List.rev line_mappings)  (* Reverse to get original order *)
   ) line_groups
 
@@ -210,10 +218,7 @@ let generate ~input_file ~output_file ~mappings =
   let names = 
     List.fold_left (fun acc m ->
       match m.Position_tracker.name with
-      | Some n when not (List.mem n acc) && 
-                    not (List.mem n ["addInteger"; "subtractInteger"; 
-                                     "multiplyInteger"; "divideInteger";
-                                     "lessThanInteger"; "equalsInteger"]) -> 
+      | Some n when not (List.mem n acc) -> 
           n :: acc
       | _ -> acc
     ) [] mappings |> List.rev

@@ -33,5 +33,8 @@ val add_mapping : t -> ?name:string -> Ast.loc -> unit
 (** Add a mapping at specific position *)
 val add_mapping_at : t -> position -> ?name:string -> Ast.loc -> unit
 
+(** Add a termination mapping at current position *)
+val add_termination_mapping : t -> unit
+
 (** Get all mappings *)
 val get_mappings : t -> mapping list

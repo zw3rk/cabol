@@ -42,6 +42,11 @@ let source_info_of_node_opt name context node =
   let loc = node.loc in
   Some (source_info_of_loc ~name ~context loc)
 
+(** Create source info from AST node with context *)
+let source_info_of_node ~context node =
+  let loc = node.loc in
+  Some (source_info_of_loc ~context:(Some context) loc)
+
 (** Transform an identifier with location tracking *)
 let transform_identifier ctx id_node =
   let id = id_node.node in
@@ -184,6 +189,17 @@ and transform_arith_expr ctx expr =
       let x = fresh_var "x" in
       let y = fresh_var "y" in
       let result_var = fresh_var "result" in
+      (* Create source info specifically for the operator *)
+      let op_name = match op with
+        | Add -> "addInteger"
+        | Subtract -> "subtractInteger"
+        | Multiply -> "multiplyInteger"
+        | Divide -> "divideInteger"
+      in
+      let op_source = match source with
+        | Some src -> Some { src with original_name = Some op_name }
+        | None -> None
+      in
       mk_loc ?source (TLetCont
         ( k,
           [ result_var ],
@@ -194,7 +210,7 @@ and transform_arith_expr ctx expr =
               mk_loc (TLet
                 ( y,
                   transform_arith_expr ctx right,
-                  mk_loc (TPrimApp (transform_arith_op op, [ mk_loc (TVar x); mk_loc (TVar y) ], k)) )) )) ))
+                  mk_loc ?op_source (TPrimApp (transform_arith_op op, [ mk_loc (TVar x); mk_loc (TVar y) ], k)) )) )) ))
 
 (** Transform comparison operator *)
 let transform_comp_op = function

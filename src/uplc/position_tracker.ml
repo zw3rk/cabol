@@ -21,7 +21,7 @@ type t = {
 
 let create () = {
   line = 1;
-  column = 1;
+  column = 0;  (* Start at 0 for 0-based columns *)
   mappings = [];
 }
 
@@ -34,7 +34,7 @@ let advance t str =
   String.iter (function
     | '\n' -> 
         t.line <- t.line + 1;
-        t.column <- 1
+        t.column <- 0  (* Reset to 0 for 0-based columns *)
     | _ -> 
         t.column <- t.column + 1
   ) str
@@ -86,6 +86,15 @@ let add_mapping_at t pos ?name loc =
     generated_pos = pos;
     source_loc = loc;
     name;
+  } in
+  t.mappings <- mapping :: t.mappings
+
+let add_termination_mapping t =
+  (* Add a column-only mapping to terminate the previous segment *)
+  let mapping = {
+    generated_pos = current_position t;
+    source_loc = Ast.dummy_loc;  (* No source location for termination *)
+    name = None;
   } in
   t.mappings <- mapping :: t.mappings
 
