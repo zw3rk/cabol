@@ -322,11 +322,8 @@ let rec generate_term env (term : Cps_ast_loc.term) : term =
   | TError msg -> mk_loc ?source Error
 
 (** Generate UPLC code from CPS program with source map *)
-let generate prog =
-  (* Create field info from transform module if available *)
-  let field_info = FieldInfo.empty in (* TODO: Get from transform *)
-  
-  (* Initialize environment *)
+let generate field_info prog =
+  (* Initialize environment with provided field info *)
   let env = Env.with_field_info field_info Env.empty in
   
   (* Create parameter bindings *)

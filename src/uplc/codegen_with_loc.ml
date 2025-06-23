@@ -3,16 +3,64 @@
 open Cabol_cps
 open Uplc_loc_ast
 
+(** Exception for field extraction errors *)
+exception FieldNotFound of string
+
+(** Field position information *)
+module FieldInfo = struct
+  type t = {
+    datum_fields : (string * int) list;
+    redeemer_fields : (string * int) list;
+    context_fields : (string * int) list;
+    datum_param_name : string option;
+    redeemer_param_name : string option;
+    context_param_name : string option;
+  }
+
+  let empty = { 
+    datum_fields = []; 
+    redeemer_fields = []; 
+    context_fields = [];
+    datum_param_name = None;
+    redeemer_param_name = None;
+    context_param_name = None;
+  }
+
+  let lookup_field_position field_name record_name field_info =
+    (* Check if record_name matches one of the parameter names *)
+    let check_param_name param_name fields =
+      match param_name with
+      | Some name when name = record_name -> List.assoc_opt field_name fields
+      | _ -> None
+    in
+    (* First try exact match with "datum", "redeemer", "scriptContext" *)
+    match record_name with
+    | "datum" -> List.assoc_opt field_name field_info.datum_fields
+    | "redeemer" -> List.assoc_opt field_name field_info.redeemer_fields
+    | "scriptContext" -> List.assoc_opt field_name field_info.context_fields
+    | _ ->
+        (* Then try matching against actual parameter names *)
+        match check_param_name field_info.datum_param_name field_info.datum_fields with
+        | Some pos -> Some pos
+        | None ->
+            match check_param_name field_info.redeemer_param_name field_info.redeemer_fields with
+            | Some pos -> Some pos
+            | None -> check_param_name field_info.context_param_name field_info.context_fields
+end
+
 (** Environment for code generation *)
 module Env = struct
   type t = {
     vars : (string * int) list; (* Maps CPS variables to DeBruijn indices *)
+    field_info : FieldInfo.t; (* Field position information *)
   }
 
-  let empty = { vars = [] }
+  let empty = { vars = []; field_info = FieldInfo.empty }
+  
+  let with_field_info field_info env = { env with field_info }
 
   let bind_var var env =
-    { vars = (var, 0) :: List.map (fun (v, idx) -> (v, idx + 1)) env.vars }
+    { env with vars = (var, 0) :: List.map (fun (v, idx) -> (v, idx + 1)) env.vars }
 
   let lookup_var var env =
     match List.assoc_opt var env.vars with
@@ -96,11 +144,61 @@ let rec generate_term env term =
         in
         result
     | Cps_loc_ast.TSelect (record, field) ->
-        (* Generate field access from record *)
-        let _record_term = generate_term env record in
-        (* For now, just return the field name as a variable *)
-        (* TODO: Implement proper field extraction *)
-        Var (Name (field, 0))
+        (* Field selection with proper offset-based extraction *)
+        let record_term = generate_term env record in
+        
+        (* Try to extract record name from TVar if possible *)
+        let record_name = match record.value with 
+          | Cps_loc_ast.TVar name -> Some name 
+          | _ -> None 
+        in
+        
+        (* Look up field position if we have record name *)
+        begin match record_name with
+        | Some rname -> (
+            match FieldInfo.lookup_field_position field rname env.field_info with
+            | Some position ->
+                (* Generate field access using position *)
+                (* For Plutus Data structures (all LINKAGE SECTION params), we need to destructure *)
+                (* Check if this is one of the linkage parameters by checking field info *)
+                if List.mem_assoc field env.field_info.datum_fields
+                   || List.mem_assoc field env.field_info.redeemer_fields
+                   || List.mem_assoc field env.field_info.context_fields
+                then
+                  (* Assume these are Data values encoded as lists *)
+                  (* Apply tailList position times, then headList *)
+                  let rec apply_tail_n n term =
+                    if n <= 0 then 
+                      Apply (with_loc ?loc (Builtin HeadList), term)
+                    else
+                      let tail_result = Apply (with_loc ?loc (Builtin TailList), term) in
+                      apply_tail_n (n - 1) (with_loc ?loc tail_result)
+                  in
+                  (* First unConstrData to get the list of fields *)
+                  let unconstrd = Apply (with_loc ?loc (Builtin UnConstrData), record_term) in
+                  (* Get the second element of the pair (the list of fields) *)
+                  let fields_list = Apply (with_loc ?loc (Builtin SndPair), with_loc ?loc unconstrd) in
+                  apply_tail_n position (with_loc ?loc fields_list)
+                else
+                  (* For regular records encoded as nested pairs *)
+                  let rec extract_field n term =
+                    if n = 0 then
+                      (* First field - apply fst *)
+                      Apply (with_loc ?loc (Builtin FstPair), term)
+                    else
+                      (* Get rest of pairs with snd, then recurse *)
+                      let rest = Apply (with_loc ?loc (Builtin SndPair), term) in
+                      extract_field (n - 1) (with_loc ?loc rest)
+                  in
+                  extract_field position record_term
+            | None ->
+                (* No field position found - generate error *)
+                raise (FieldNotFound (Printf.sprintf "Field '%s' not found in record '%s'" field rname))
+        )
+        | None ->
+            (* Can't determine record name - generate error *)
+            raise (FieldNotFound (Printf.sprintf "Cannot determine record for field '%s'" field))
+        end
     | Cps_loc_ast.TLetCont (k, params, body, rest) ->
         (* letcont k(params) = body in rest *)
         (* becomes: let k = λparams. body in rest *)
