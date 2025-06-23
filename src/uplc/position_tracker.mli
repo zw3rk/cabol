@@ -27,8 +27,11 @@ val current_position : t -> position
 (** Advance position by string *)
 val advance : t -> string -> unit
 
-(** Add a mapping *)
+(** Add a mapping at current position *)
 val add_mapping : t -> ?name:string -> Ast.loc -> unit
+
+(** Add a mapping at specific position *)
+val add_mapping_at : t -> position -> ?name:string -> Ast.loc -> unit
 
 (** Get all mappings *)
 val get_mappings : t -> mapping list

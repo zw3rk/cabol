@@ -17,17 +17,17 @@ let fresh_stmt_id kind =
   stmt_marker kind !counter
 
 (** Collect statement locations from AST *)
-let rec collect_stmt_locs acc stmt =
+let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.Ast.node) =
   let loc = stmt.loc in
   match stmt.node with
   | ComputeStmt (id, _expr) ->
       let marker = fresh_stmt_id "compute" in
-      let desc = Printf.sprintf "COMPUTE %s" id in
+      let _desc = Printf.sprintf "COMPUTE %s" id in
       (marker, loc) :: acc
       
   | MoveStmt (_src, dst) ->
       let marker = fresh_stmt_id "move" in  
-      let desc = Printf.sprintf "MOVE to %s" dst in
+      let _desc = Printf.sprintf "MOVE to %s" dst in
       (marker, loc) :: acc
       
   | IfStmt { condition = _; then_stmts; else_stmts; _ } ->
@@ -38,7 +38,7 @@ let rec collect_stmt_locs acc stmt =
       
   | PerformStmt { varying; body; _ } ->
       let marker = fresh_stmt_id "perform" in
-      let desc = Printf.sprintf "PERFORM VARYING %s" varying in
+      let _desc = Printf.sprintf "PERFORM VARYING %s" varying in
       let acc' = (marker, loc) :: acc in
       List.fold_left collect_stmt_locs acc' body
       
@@ -106,7 +106,7 @@ let collect_statement_locations program =
 
 let collect_all_locations program =
   (* First get identifier locations using existing function *)
-  let id_locs = Cabol_cps.Add_locations.build_loc_map program in
+  let id_locs = Add_locations.build_loc_map program in
   
   (* Then get statement locations *)
   let stmt_locs = collect_statement_locations program in

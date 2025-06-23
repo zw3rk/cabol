@@ -47,4 +47,12 @@ let add_mapping t ?name loc =
   } in
   t.mappings <- mapping :: t.mappings
 
+let add_mapping_at t pos ?name loc =
+  let mapping = {
+    generated_pos = pos;
+    source_loc = loc;
+    name;
+  } in
+  t.mappings <- mapping :: t.mappings
+
 let get_mappings t = List.rev t.mappings

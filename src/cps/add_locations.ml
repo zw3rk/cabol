@@ -17,10 +17,20 @@ let rec collect_arith_locs acc expr =
 let rec collect_stmt_locs acc stmt =
   match stmt.node with
   | ComputeStmt (id, expr) -> 
-      (* Track both the destination and the statement itself *)
+      (* Track the destination variable and the compute operation *)
       let acc' = (id, stmt.loc) :: acc in
-      (* Also add a marker for the compute statement *)
-      let acc'' = (Printf.sprintf "_compute_%s" id, stmt.loc) :: acc' in
+      (* Track the arithmetic operation location - using builtin names *)
+      let acc'' = match expr.node with
+        | AEBinary (_, op, _) ->
+            let builtin_name = match op with
+              | Add -> "addInteger"
+              | Subtract -> "subtractInteger"
+              | Multiply -> "multiplyInteger"
+              | Divide -> "divideInteger"
+            in
+            (builtin_name, stmt.loc) :: acc'
+        | _ -> acc'
+      in
       collect_arith_locs acc'' expr
   | MoveStmt (_src, dst) -> 
       (* Track both the destination and the statement itself *)

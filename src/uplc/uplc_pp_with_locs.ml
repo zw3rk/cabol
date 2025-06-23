@@ -18,6 +18,23 @@ let pp_term_with_locs ~loc_map term =
     with Not_found -> None
   in
   
+  (* Track locations for special markers *)
+  let track_special_markers s =
+    (* Check if this is a statement marker *)
+    if String.length s > 7 && String.sub s 0 7 = "_stmt_" then
+      match find_loc s with
+      | Some loc -> Position_tracker.add_mapping tracker ~name:s loc
+      | None -> ()
+    else if String.length s > 9 && String.sub s 0 9 = "_compute_" then
+      match find_loc s with
+      | Some loc -> Position_tracker.add_mapping tracker ~name:s loc  
+      | None -> ()
+    else if String.length s > 6 && String.sub s 0 6 = "_move_" then
+      match find_loc s with
+      | Some loc -> Position_tracker.add_mapping tracker ~name:s loc
+      | None -> ()
+  in
+  
   (* Pretty print with tracking *)
   let rec pp_term = function
     | Var (Name (s, _)) ->
@@ -25,6 +42,7 @@ let pp_term_with_locs ~loc_map term =
         (match find_loc s with
          | Some loc -> Position_tracker.add_mapping tracker ~name:s loc
          | None -> ());
+        track_special_markers s;
         add_string s
     | Var (DeBruijn i) ->
         add_string (Printf.sprintf "_%d" i)
@@ -54,8 +72,15 @@ let pp_term_with_locs ~loc_map term =
           | Unit -> "(con unit ())"
           | _ -> "(con ?)")
     | Builtin b ->
+        (* Track builtin operations *)
         add_string "(builtin ";
-        add_string (Uplc_ast.string_of_builtin b);
+        let builtin_name = Uplc_ast.string_of_builtin b in
+        (* Check if we have a location for this builtin *)
+        (match find_loc builtin_name with
+         | Some loc -> 
+             Position_tracker.add_mapping tracker ~name:builtin_name loc
+         | None -> ());
+        add_string builtin_name;
         add_string ")"
     | Error ->
         add_string "(error)"
