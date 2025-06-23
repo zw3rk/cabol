@@ -58,13 +58,28 @@ let pp_term_comprehensive ~loc_map term =
         (match find_loc name with
          | Some loc -> add_with_loc name loc
          | None -> add_string name)
+    | TokInteger n -> 
+        (* Check if this constant has a source location *)
+        let const_key = Printf.sprintf "const_%s" (Z.to_string n) in
+        (match find_loc const_key with
+         | Some loc -> 
+             (* This constant came from a MOVE statement *)
+             Position_tracker.add_mapping tracker loc;
+             add_string (Z.to_string n)
+         | None -> add_string (Z.to_string n))
+    | TokString s -> 
+        (* Check if this string constant has a source location *)
+        let const_key = Printf.sprintf "const_str_%s" s in
+        (match find_loc const_key with
+         | Some loc -> 
+             Position_tracker.add_mapping tracker loc;
+             add_string (Printf.sprintf "\"%s\"" (String.escaped s))
+         | None -> add_string (Printf.sprintf "\"%s\"" (String.escaped s)))
     | TokKeyword s -> add_string s
     | TokOpenParen -> add_string "("
     | TokCloseParen -> add_string ")"
     | TokOpenBracket -> add_string "["
     | TokCloseBracket -> add_string "]"
-    | TokInteger n -> add_string (Z.to_string n)
-    | TokString s -> add_string (Printf.sprintf "\"%s\"" (String.escaped s))
   in
   
   (* Pretty print with comprehensive tracking *)

@@ -28,15 +28,29 @@ let rec collect_stmt_locs acc stmt =
               | Multiply -> "multiplyInteger"
               | Divide -> "divideInteger"
             in
-            (builtin_name, stmt.loc) :: acc'
+            (* Also track the continuation that will be generated *)
+            let cont_markers = [
+              (builtin_name, stmt.loc);
+              ("_compute_cont", stmt.loc);  (* Mark where continuations come from *)
+            ] in
+            cont_markers @ acc'
         | _ -> acc'
       in
       collect_arith_locs acc'' expr
-  | MoveStmt (_src, dst) -> 
-      (* Track both the destination and the statement itself *)
+  | MoveStmt (src, dst) -> 
+      (* Track the destination *)
       let acc' = (dst, stmt.loc) :: acc in
-      (* Add a marker for the move statement *)
-      (Printf.sprintf "_move_%s" dst, stmt.loc) :: acc'
+      (* Track constants from MOVE statements *)
+      let acc'' = match src.node with
+        | OpInteger n -> 
+            (* Map the integer constant to this MOVE statement *)
+            (Printf.sprintf "const_%d" n, stmt.loc) :: acc'
+        | OpLiteral s ->
+            (* Map string constants *)
+            (Printf.sprintf "const_str_%s" s, stmt.loc) :: acc'
+        | _ -> acc'
+      in
+      acc''
   | IfStmt { condition; then_stmts; else_stmts; _ } ->
       let acc' = collect_condition_locs acc condition in
       let acc'' = List.fold_left collect_stmt_locs acc' then_stmts in
