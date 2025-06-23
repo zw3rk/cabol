@@ -94,9 +94,9 @@ let compile_command opts =
         (* Build location map from AST *)
         let loc_map = Cabol_cps.Add_locations.build_loc_map program in
         
-        (* Pretty print UPLC with location tracking using regular UPLC *)
+        (* Pretty print UPLC with comprehensive location tracking *)
         let uplc_text, mappings = 
-          Cabol_uplc.Uplc_pp_with_locs.pp_term_with_locs ~loc_map
+          Cabol_uplc.Uplc_pp_comprehensive.pp_term_comprehensive ~loc_map
             uplc_prog.Cabol_uplc.Uplc_ast.term
         in
         
@@ -120,7 +120,7 @@ let compile_command opts =
         in
         
         let source_map_content = 
-          Cabol_uplc.Source_map_gen.generate 
+          Cabol_uplc.Source_map_v3.generate 
             ~input_file:opts.input_file 
             ~output_file 
             ~mappings
