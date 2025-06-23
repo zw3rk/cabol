@@ -167,7 +167,7 @@ let build_source_color_map decoded_mappings =
   
   color_map
 
-(* Print side-by-side view *)
+(* Print side-by-side view with source map data *)
 let print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str =
   let separator = " | " in
   let col_width = 80 in
@@ -190,8 +190,20 @@ let print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str =
     (String.make col_width '-');
   
   (* Note about formatting mismatch if needed *)
-  if mappings_str <> "" && List.length decoded_mappings = 1 then begin
-    printf "Note: Source map was generated for compact output (all on one line)\n";
+  let has_formatting_mismatch = 
+    mappings_str <> "" && 
+    List.length uplc_lines > 2 && 
+    List.for_all (fun (_, segs) -> 
+      List.for_all (fun (_, vals, _) -> 
+        match vals with
+        | gen_col :: _ -> gen_col > 0  (* All mappings after first line *)
+        | _ -> false
+      ) segs
+    ) decoded_mappings
+  in
+  
+  if has_formatting_mismatch then begin
+    printf "Note: Source map was generated for compact output\n";
     printf "%s%s%s\n" 
       (String.make col_width '-')
       separator
@@ -376,13 +388,110 @@ let visualize_source_map cabol_file uplc_file map_file =
           | Some _ ->
               printf "  Column %d: Maps to %s line %d, column %d\n"
                 state.Vlq_decoder.generated_col
-                (if state.Vlq_decoder.source_file_idx = 0 then "_test.cabol" else "unknown")
+                (if state.Vlq_decoder.source_file_idx = 0 then cabol_file else "unknown")
                 (state.Vlq_decoder.source_line + 1)  (* Convert to 1-based *)
                 state.Vlq_decoder.source_col
           | None -> ()
         ) segments
       end
-    ) decoded_mappings
+    ) decoded_mappings;
+    
+    (* Show compact UPLC with highlighting if there's a mismatch *)
+    (* Check if all non-empty mappings are on a single line *)
+    let non_empty_lines = List.filter (fun (_, segs) -> segs <> []) decoded_mappings in
+    let has_formatting_mismatch = 
+      mappings_str <> "" && 
+      List.length uplc_lines >= 2 &&  (* Changed from > 2 *)
+      List.length non_empty_lines <= 1  (* All mappings on one line or less *)
+    in
+    
+    if has_formatting_mismatch && mappings_str <> "" then begin
+      printf "\n\nCompact UPLC with Source Map Highlighting\n";
+      printf "=========================================\n";
+      printf "This shows how the source map actually maps to the compact output:\n\n";
+      
+      (* Reconstruct compact UPLC by joining all lines except the first *)
+      let compact_uplc = 
+        match uplc_lines with
+        | [] -> ""
+        | [(_, first)] -> first
+        | (_, first) :: rest ->
+            first ^ "\n" ^ String.concat "" (List.map snd rest)
+      in
+      
+      (* Build position to color map *)
+      let color_map = Hashtbl.create 100 in
+      let color_idx = ref 0 in
+      let state = Vlq_decoder.create_decode_state () in
+      
+      List.iter (fun (line_idx, segments) ->
+        state.Vlq_decoder.generated_col <- 0;
+        List.iter (fun (_vlq, values, _decoded) ->
+          match Vlq_decoder.decode_mapping_segment state values with
+          | Some _ ->
+              let color = Colors.get_color !color_idx in
+              Hashtbl.add color_map 
+                (line_idx, state.Vlq_decoder.generated_col) 
+                (color, state.Vlq_decoder.source_line + 1);
+              incr color_idx
+          | None -> ()
+        ) segments
+      ) decoded_mappings;
+      
+      (* Print compact UPLC with colors *)
+      let lines = String.split_on_char '\n' compact_uplc in
+      List.iteri (fun line_idx line ->
+        printf "%d: " (line_idx + 1);
+        
+        (* Find all mappings for this line *)
+        let mappings_for_line = 
+          Hashtbl.fold (fun (l, c) (color, src_line) acc ->
+            if l = line_idx then (c, color, src_line) :: acc else acc
+          ) color_map []
+          |> List.sort (fun (c1, _, _) (c2, _, _) -> compare c1 c2)
+        in
+        
+        (* Apply colors to the line *)
+        let rec print_colored_line pos mappings line_str =
+          match mappings with
+          | [] -> 
+              (* Print rest of line *)
+              if pos < String.length line_str then
+                printf "%s" (String.sub line_str pos (String.length line_str - pos))
+          | (col, color, _src_line) :: rest ->
+              (* Print uncolored part *)
+              if pos < col && col <= String.length line_str then begin
+                printf "%s" (String.sub line_str pos (col - pos));
+                (* Print colored part until next mapping or reasonable length *)
+                let next_col = match rest with
+                  | (nc, _, _) :: _ -> min nc (String.length line_str)
+                  | [] -> min (col + 20) (String.length line_str)
+                in
+                if col < next_col then begin
+                  printf "%s%s%s" 
+                    color 
+                    (String.sub line_str col (next_col - col))
+                    Colors.reset
+                end;
+                print_colored_line next_col rest line_str
+              end else
+                print_colored_line pos rest line_str
+        in
+        
+        print_colored_line 0 mappings_for_line line;
+        printf "\n"
+      ) lines;
+      
+      (* Print legend *)
+      printf "\nColor mapping legend:\n";
+      let printed_colors = Hashtbl.create 10 in
+      Hashtbl.iter (fun (_line, _col) (color, src_line) ->
+        if not (Hashtbl.mem printed_colors src_line) then begin
+          Hashtbl.add printed_colors src_line ();
+          printf "  %s█████%s → Line %d in %s\n" color Colors.reset src_line cabol_file
+        end
+      ) color_map
+    end
     
   with
   | Sys_error msg ->
