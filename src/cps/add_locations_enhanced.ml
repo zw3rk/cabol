@@ -1,0 +1,157 @@
+(** Enhanced location tracking for accurate source mapping *)
+
+open Cabol_common
+open Ast
+
+type loc_map = (string * loc) list
+
+(** Markers for special contexts *)
+let compute_expr_marker id = Printf.sprintf "_compute_expr_%s" id
+let goback_return_marker id = Printf.sprintf "_goback_return_%s" id
+
+(** Extract operator location from binary expression *)
+let get_operator_loc expr _op =
+  (* The operator is between the operands, so we estimate its position *)
+  match expr.node with
+  | AEBinary (left, _, right) ->
+      (* Create a location for the operator between left and right *)
+      { filename = expr.loc.filename;
+        line_start = expr.loc.line_start;
+        line_end = expr.loc.line_end;
+        col_start = left.loc.col_end + 1;  (* After left operand *)
+        col_end = right.loc.col_start - 1;  (* Before right operand *)
+      }
+  | _ -> expr.loc
+
+(** Collect locations from arithmetic expressions *)
+let rec collect_arith_locs acc expr =
+  match expr.node with
+  | AEOperand op -> 
+      (* Track operand identifiers *)
+      (match op with
+       | OpIdentifier id -> (id, expr.loc) :: acc
+       | _ -> acc)
+  | AEBinary (left, op, right) ->
+      let builtin_name = match op with
+        | Add -> "addInteger"
+        | Subtract -> "subtractInteger"
+        | Multiply -> "multiplyInteger"
+        | Divide -> "divideInteger"
+      in
+      (* Add operator location *)
+      let op_loc = get_operator_loc expr op in
+      let acc' = (builtin_name, op_loc) :: acc in
+      (* Process operands *)
+      let acc'' = collect_arith_locs acc' left in
+      collect_arith_locs acc'' right
+
+(** Collect locations from statements *)
+let rec collect_stmt_locs acc stmt =
+  match stmt.node with
+  | ComputeStmt (id, expr) -> 
+      (* Track the destination variable *)
+      let acc' = (id, stmt.loc) :: acc in
+      (* Track the entire COMPUTE expression *)
+      let acc'' = (compute_expr_marker id, stmt.loc) :: acc' in
+      (* Track arithmetic operations within *)
+      collect_arith_locs acc'' expr
+      
+  | MoveStmt (src, dst) -> 
+      (* Track the destination *)
+      let acc' = (dst, stmt.loc) :: acc in
+      (* Track constants from MOVE statements *)
+      let acc'' = match src.node with
+        | OpInteger n -> 
+            (Printf.sprintf "const_%d" n, stmt.loc) :: acc'
+        | OpLiteral s ->
+            (Printf.sprintf "const_str_%s" s, stmt.loc) :: acc'
+        | OpIdentifier id ->
+            (* Track source identifier *)
+            (id, stmt.loc) :: acc'
+        | _ -> acc'
+      in
+      acc''
+      
+  | GobackStmt (Some return_val) ->
+      (* Track the return value with special marker for GOBACK context *)
+      (match return_val with
+       | OpIdentifier id -> 
+           (* Regular tracking for declaration context *)
+           (id, stmt.loc) :: 
+           (* Special marker for GOBACK RETURNING context *)
+           (goback_return_marker id, stmt.loc) :: acc
+       | _ -> acc)
+       
+  | IfStmt { condition; then_stmts; else_stmts; _ } ->
+      let acc' = collect_condition_locs acc condition in
+      let acc'' = List.fold_left collect_stmt_locs acc' then_stmts in
+      Option.fold ~none:acc'' ~some:(List.fold_left collect_stmt_locs acc'') else_stmts
+      
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      let acc' = List.fold_left (fun acc (_, stmts) ->
+        List.fold_left collect_stmt_locs acc stmts) acc when_clauses in
+      Option.fold ~none:acc' ~some:(List.fold_left collect_stmt_locs acc') when_other
+      
+  | PerformStmt { varying; until; body; _ } ->
+      let acc' = (varying, stmt.loc) :: acc in
+      let acc'' = collect_condition_locs acc' until in
+      List.fold_left collect_stmt_locs acc'' body
+      
+  | DisplayStmt op -> 
+      (* Track display operands *)
+      (match op with
+       | OpIdentifier id -> (id, stmt.loc) :: acc
+       | _ -> acc)
+       
+  | _ -> acc
+
+and collect_condition_locs acc cond =
+  match cond.node with
+  | CondCompare (left, _, right) ->
+      let acc' = collect_arith_locs acc left in
+      collect_arith_locs acc' right
+  | CondIdentifier (id, cond_name) ->
+      (id, cond.loc) :: (cond_name, cond.loc) :: acc
+  | CondQualified (cond_name, field, record) ->
+      (cond_name, cond.loc) :: (field, cond.loc) :: (record, cond.loc) :: acc
+  | CondContains (list, item) ->
+      (list, cond.loc) :: (item, cond.loc) :: acc
+  | CondContainsOp (list, _item) ->
+      (list, cond.loc) :: acc
+  | CondIn (_item, array) ->
+      (array, cond.loc) :: acc
+  | CondAnd (left, right) | CondOr (left, right) ->
+      let acc' = collect_condition_locs acc left in
+      collect_condition_locs acc' right
+  | CondNot c -> collect_condition_locs acc c
+  | CondFunction (fname, _args) ->
+      (fname, cond.loc) :: acc
+  | _ -> acc
+
+(** Collect locations from data entries *)
+let collect_data_entry_locs acc entry =
+  match entry.node with
+  | DataDescription { name; _ } -> (name, entry.loc) :: acc
+  | ConditionName { name; _ } -> (name, entry.loc) :: acc
+
+(** Build enhanced location map from program *)
+let build_enhanced_loc_map program =
+  (* Collect from data division *)
+  let data_locs = 
+    let dd = program.data.node in
+    let ws_locs = List.fold_left collect_data_entry_locs [] dd.working_storage in
+    let datum_locs = List.fold_left collect_data_entry_locs [] dd.datum_record in
+    let redeemer_locs = List.fold_left collect_data_entry_locs [] dd.redeemer_record in
+    let ctx_locs = List.fold_left collect_data_entry_locs [] dd.script_context_record in
+    ws_locs @ datum_locs @ redeemer_locs @ ctx_locs
+  in
+  
+  (* Collect from procedure division *)
+  let proc = program.procedure.node in
+  let proc_locs = List.fold_left (fun acc para ->
+    List.fold_left (fun acc' stmts ->
+      List.fold_left collect_stmt_locs acc' stmts
+    ) acc para.node.sentences
+  ) [] proc.paragraphs in
+  
+  data_locs @ proc_locs

@@ -91,12 +91,12 @@ let compile_command opts =
       
       (* Generate source map if requested *)
       if opts.source_map then begin
-        (* Build location map from AST *)
-        let loc_map = Cabol_cps.Add_locations.build_loc_map program in
+        (* Build enhanced location map from AST *)
+        let loc_map = Cabol_cps.Add_locations_enhanced.build_enhanced_loc_map program in
         
-        (* Pretty print UPLC with enhanced span-based location tracking *)
+        (* Pretty print UPLC with final span-based location tracking *)
         let uplc_text, mappings = 
-          Cabol_uplc.Uplc_pp_enhanced.pp_term_enhanced ~loc_map
+          Cabol_uplc.Uplc_pp_final.pp_term_final ~loc_map
             uplc_prog.Cabol_uplc.Uplc_ast.term
         in
         

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "_test_final.uplc",
+  "sourceRoot": "",
+  "sources": ["_test.cabol"],
+  "names": ["RESULT", "addInteger"],
+  "mappings": "qBASAA,OAOIA,qBADmBC,qBAFnB,iBACA"
+}
