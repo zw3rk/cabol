@@ -120,31 +120,25 @@ let visible_length s =
 
 (* Wrap text to fit within width, returns list of line segments *)
 let wrap_text text width =
-  let rec wrap_lines text acc =
-    if String.length text <= width then
-      List.rev (text :: acc)
-    else
-      (* Find a good break point *)
-      let break_at = 
-        let last_break = ref width in
-        try
-          (* Try to break at space, bracket, or parenthesis *)
-          for i = width downto width / 2 do
-            match text.[i] with
-            | ' ' | '[' | ']' | '(' | ')' | ',' ->
-                last_break := i + 1;  (* Break after the character *)
-                raise Exit
-            | _ -> ()
-          done;
-          !last_break
-        with Exit -> !last_break | Invalid_argument _ -> width
-      in
-      let line = String.sub text 0 break_at in
-      let rest = String.sub text break_at (String.length text - break_at) in
-      let rest = String.trim rest in  (* Remove leading whitespace from wrapped line *)
-      wrap_lines rest (line :: acc)
-  in
-  wrap_lines text []
+  (* For single-line UPLC with colors, we need special handling *)
+  let ansi_re = Str.regexp "\027\\[[0-9;]*m" in
+  let visible_text = Str.global_replace ansi_re "" text in
+  
+  if String.length visible_text <= width then
+    [text]
+  else
+    (* Simple wrapping that preserves overall structure *)
+    (* Just break at reasonable points without trying to preserve colors *)
+    let rec wrap pos acc =
+      if pos >= String.length text then
+        List.rev acc
+      else
+        let remaining = String.length text - pos in
+        let chunk_size = min width remaining in
+        let chunk = String.sub text pos chunk_size in
+        wrap (pos + chunk_size) (chunk :: acc)
+    in
+    wrap 0 []
 
 (* Build mapping from source lines to colors *)
 let build_source_color_map decoded_mappings =
@@ -173,7 +167,7 @@ let print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str =
   let col_width = 80 in
   
   (* Build color map from decoded mappings *)
-  let source_color_map = build_source_color_map decoded_mappings in
+  let _source_color_map = build_source_color_map decoded_mappings in
   
   (* Header *)
   printf "%s%s%s\n" 
@@ -226,11 +220,8 @@ let print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str =
         if !cabol_idx < List.length cabol_lines then begin
           let num, text = List.nth cabol_lines !cabol_idx in
           incr cabol_idx;
-          (* Use color from source map if available *)
-          let color = 
-            try Hashtbl.find source_color_map (num - 10)  (* Rough mapping *)
-            with Not_found -> Colors.get_color (num - 1)
-          in
+          (* Use consistent color based on line number *)
+          let color = Colors.get_color (num - 1) in
           (* Wrap the line first, then color each segment *)
           let segments = wrap_text text (col_width - 7) in
           let colored_segments = 
@@ -263,24 +254,186 @@ let print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str =
         if !uplc_idx < List.length uplc_lines then begin
           let num, text = List.nth uplc_lines !uplc_idx in
           incr uplc_idx;
-          (* For UPLC, we can't use source map colors directly due to formatting mismatch *)
-          let color = Colors.get_color (num - 1) in
-          (* Wrap the line first, then color each segment *)
-          let segments = wrap_text text (col_width - 7) in
-          let colored_segments =
-            List.mapi (fun i seg ->
-              let colored_seg =
-                if seg <> "" then
-                  colorize_segment seg 0 (String.length seg) color
-                else seg
-              in
-              if i = 0 then
-                sprintf "%4d: %s" num colored_seg
-              else
-                sprintf "      %s" colored_seg
-            ) segments
+          
+          (* For single-line UPLC, build color map from source map data *)
+          let color_mappings = 
+            if List.length uplc_lines = 1 && decoded_mappings <> [] then begin
+              (* Build color map from decoded mappings *)
+              let mappings = ref [] in
+              let source_line_colors = Hashtbl.create 20 in
+              let state = Vlq_decoder.create_decode_state () in
+              
+              List.iter (fun (_line_idx, segments) ->
+                state.Vlq_decoder.generated_col <- 0;
+                List.iter (fun (_vlq, values, _decoded) ->
+                  match Vlq_decoder.decode_mapping_segment state values with
+                  | Some _ ->
+                      (* Get color based on source line *)
+                      let source_line = state.Vlq_decoder.source_line in
+                      let color = 
+                        try
+                          Hashtbl.find source_line_colors source_line
+                        with Not_found ->
+                          let c = Colors.get_color source_line in
+                          Hashtbl.add source_line_colors source_line c;
+                          c
+                      in
+                      mappings := (state.Vlq_decoder.generated_col, color) :: !mappings;
+                      ()
+                  | None -> ()
+                ) segments
+              ) decoded_mappings;
+              
+              let sorted = List.sort (fun (c1, _) (c2, _) -> compare c1 c2) !mappings in
+              (* Debug: print mappings *)
+              if false then begin
+                Printf.eprintf "Color mappings:\n";
+                List.iter (fun (col, _color) ->
+                  let char_at = if col < String.length text then String.sub text col 1 else "EOF" in
+                  Printf.eprintf "  Column %d: '%s'\n" col char_at
+                ) sorted;
+                Printf.eprintf "Text length: %d\n" (String.length text)
+              end;
+              sorted
+            end else
+              []
           in
-          match colored_segments with
+          
+          (* First wrap the plain text *)
+          let wrap_with_positions text width =
+            let rec wrap pos acc =
+              if pos >= String.length text then
+                List.rev acc
+              else
+                let chunk_end = min (pos + width) (String.length text) in
+                
+                (* Try to find a better break point *)
+                let break_pos = 
+                  if chunk_end >= String.length text then
+                    chunk_end
+                  else
+                    (* First, try to find a good syntactic break point *)
+                    let rec find_break p =
+                      if p <= pos + width / 2 then chunk_end
+                      else match text.[p] with
+                        | ' ' -> p  (* Break before space, not after *)
+                        | '[' | '(' -> p  (* Break before opening brackets *)
+                        | ']' | ')' -> p + 1  (* Break after closing brackets *)
+                        | _ -> find_break (p - 1)
+                    in
+                    find_break (chunk_end - 1)
+                in
+                
+                let chunk = String.sub text pos (break_pos - pos) in
+                let segment_info = (chunk, pos, break_pos) in
+                wrap break_pos (segment_info :: acc)
+            in
+            wrap 0 []
+          in
+          
+          let wrapped_segments = wrap_with_positions text (col_width - 7) in
+          
+          (* Colorize all segments with proper continuity across wraps *)
+          let colorize_all_segments segments mappings =
+            (* Create an array to store color at each position *)
+            let color_array = Array.make (String.length text) None in
+            
+            (* Fill the array based on mappings *)
+            let rec fill_colors = function
+              | [] -> ()
+              | [(col, color)] ->
+                  (* Last mapping colors to the end *)
+                  for i = col to String.length text - 1 do
+                    color_array.(i) <- Some color
+                  done
+              | (col, color) :: ((next_col, _) :: _ as rest) ->
+                  (* Color from this position to the next *)
+                  for i = col to min (next_col - 1) (String.length text - 1) do
+                    color_array.(i) <- Some color
+                  done;
+                  fill_colors rest
+            in
+            fill_colors mappings;
+            
+            (* Function to find active color at a position *)
+            let find_color_at pos =
+              if pos >= 0 && pos < Array.length color_array then
+                color_array.(pos)
+              else
+                None
+            in
+            
+            (* Colorize each segment, tracking color continuation *)
+            let rec colorize_segments segs carry_color acc =
+              match segs with
+              | [] -> List.rev acc
+              | (segment, start_pos, end_pos) :: rest ->
+                  let colored_text = Buffer.create (String.length segment * 2) in
+                  
+                  (* We'll track if we need to start with a color *)
+                  let initial_color = if carry_color <> None then carry_color else None in
+                  
+                  let rec process_segment pos current_color need_color =
+                    if pos >= String.length segment then ()
+                    else
+                      let abs_pos = start_pos + pos in
+                      let color_here = find_color_at abs_pos in
+                      
+                      (* Find how far this color extends *)
+                      let rec find_color_end p =
+                        if p >= String.length segment then p
+                        else if find_color_at (start_pos + p) <> color_here then p
+                        else find_color_end (p + 1)
+                      in
+                      let region_end = find_color_end pos in
+                      
+                      match color_here with
+                      | Some c when need_color || (current_color <> Some c) ->
+                          (* Need to apply color *)
+                          if current_color <> None && current_color <> Some c then
+                            Buffer.add_string colored_text Colors.reset;
+                          Buffer.add_string colored_text c;
+                          Buffer.add_substring colored_text segment pos (region_end - pos);
+                          process_segment region_end (Some c) false
+                      | None when current_color <> None ->
+                          (* Need to reset color *)
+                          Buffer.add_string colored_text Colors.reset;
+                          Buffer.add_substring colored_text segment pos (region_end - pos);
+                          process_segment region_end None false
+                      | _ ->
+                          (* No color change needed *)
+                          Buffer.add_substring colored_text segment pos (region_end - pos);
+                          process_segment region_end current_color false
+                  in
+                  
+                  process_segment 0 initial_color (carry_color <> None);
+                  
+                  (* Determine color to carry to next segment *)
+                  let next_carry = find_color_at (end_pos - 1) in
+                  
+                  (* Add reset at end of line if there's an active color *)
+                  let final_text = 
+                    match next_carry with
+                    | Some _ -> Buffer.contents colored_text ^ Colors.reset
+                    | None -> Buffer.contents colored_text
+                  in
+                  
+                  colorize_segments rest next_carry (final_text :: acc)
+            in
+            
+            colorize_segments segments None []
+          in
+          
+          let colored_segments = colorize_all_segments wrapped_segments color_mappings in
+          let formatted_segments =
+            List.mapi (fun i seg ->
+              if i = 0 then
+                sprintf "%4d: %s" num seg
+              else
+                sprintf "      %s" seg
+            ) colored_segments
+          in
+          match formatted_segments with
           | [] -> ""
           | h :: t ->
               uplc_wrapped := t;
@@ -401,7 +554,7 @@ let visualize_source_map cabol_file uplc_file map_file =
     let non_empty_lines = List.filter (fun (_, segs) -> segs <> []) decoded_mappings in
     let has_formatting_mismatch = 
       mappings_str <> "" && 
-      List.length uplc_lines >= 2 &&  (* Changed from > 2 *)
+      List.length uplc_lines >= 1 &&  (* Single line or more *)
       List.length non_empty_lines <= 1  (* All mappings on one line or less *)
     in
     
