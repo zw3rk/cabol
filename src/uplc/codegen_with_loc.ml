@@ -56,8 +56,6 @@ module Env = struct
   }
 
   let empty = { vars = []; field_info = FieldInfo.empty }
-  
-  let with_field_info field_info env = { env with field_info }
 
   let bind_var var env =
     { env with vars = (var, 0) :: List.map (fun (v, idx) -> (v, idx + 1)) env.vars }
