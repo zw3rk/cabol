@@ -43,7 +43,7 @@ let lines_with_numbers text =
 module SimpleJson = struct
   (* Extract a field value from JSON-like string *)
   let extract_field json field =
-    let pattern = Printf.sprintf "\"%s\":\\s*\"([^\"]+)\"" field in
+    let pattern = Printf.sprintf "\"%s\"[ \t\n\r]*:[ \t\n\r]*\"\\([^\"]+\\)\"" field in
     try
       let re = Str.regexp pattern in
       let _ = Str.search_forward re json 0 in
@@ -91,7 +91,7 @@ let parse_source_map map_content =
     |> List.flatten
   in
   
-  (decode_mappings mappings_str, names)
+  (decode_mappings mappings_str, names, mappings_str)
 
 
 (* Apply color to a line segment *)
@@ -278,7 +278,7 @@ let visualize_source_map cabol_file uplc_file map_file =
     (* Parse content *)
     let cabol_lines = lines_with_numbers cabol_content in
     let uplc_lines = lines_with_numbers uplc_content in
-    let mappings, names = parse_source_map map_content in
+    let mappings, names, mappings_str = parse_source_map map_content in
     
     (* Display legend *)
     printf "\nSource Map Visualization\n";
@@ -298,7 +298,51 @@ let visualize_source_map cabol_file uplc_file map_file =
       List.iteri (fun i name ->
         printf "  [%d] %s\n" i name
       ) names
-    end
+    end;
+    
+    (* Decode and display VLQ mappings *)
+    printf "\n\nSource Map Mappings\n";
+    printf "===================\n";
+    printf "Format: VLQ_SEGMENT: generated:col -> source:line:col [name]\n\n";
+    
+    printf "Raw mappings string: %s\n\n" mappings_str;
+    
+    let decoded_mappings = Vlq_decoder.decode_mappings mappings_str in
+    printf "Decoded %d lines\n\n" (List.length decoded_mappings);
+    
+    List.iter (fun (line_idx, segments) ->
+      if segments <> [] then begin
+        printf "Generated line %d:\n" line_idx;
+        List.iter (fun (vlq, values, decoded) ->
+          printf "  %s: [%s] %s\n" 
+            vlq 
+            (String.concat ", " (List.map string_of_int values))
+            decoded
+        ) segments;
+        printf "\n"
+      end
+    ) decoded_mappings;
+    
+    (* Human-readable interpretation *)
+    printf "\nHuman-readable interpretation:\n";
+    printf "==============================\n";
+    let state = Vlq_decoder.create_decode_state () in
+    List.iter (fun (line_idx, segments) ->
+      state.Vlq_decoder.generated_col <- 0;  (* Reset at each line *)
+      if segments <> [] then begin
+        printf "\nGenerated line %d:\n" line_idx;
+        List.iter (fun (_vlq, values, _decoded) ->
+          match Vlq_decoder.decode_mapping_segment state values with
+          | Some _ ->
+              printf "  Column %d: Maps to %s line %d, column %d\n"
+                state.Vlq_decoder.generated_col
+                (if state.Vlq_decoder.source_file_idx = 0 then "_test.cabol" else "unknown")
+                (state.Vlq_decoder.source_line + 1)  (* Convert to 1-based *)
+                state.Vlq_decoder.source_col
+          | None -> ()
+        ) segments
+      end
+    ) decoded_mappings
     
   with
   | Sys_error msg ->
