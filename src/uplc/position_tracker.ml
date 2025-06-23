@@ -45,6 +45,40 @@ let add_mapping t ?name loc =
     source_loc = loc;
     name;
   } in
+  (* Debug output *)
+  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
+    (* Try to read source line for context *)
+    let source_context = 
+      try
+        let ic = open_in loc.filename in
+        let rec skip_lines n =
+          if n <= 1 then ()
+          else (ignore (input_line ic); skip_lines (n-1))
+        in
+        skip_lines loc.line_start;
+        let line = input_line ic in
+        close_in ic;
+        let start = max 0 (loc.col_start - 1) in
+        let len = min 30 (String.length line - start) in
+        let excerpt = 
+          if start < String.length line then
+            String.sub line start len
+          else ""
+        in
+        Printf.sprintf " \"%s%s\"" 
+          (String.trim excerpt)
+          (if len >= 30 then "..." else "")
+      with _ -> ""
+    in
+    Printf.eprintf "SOURCE MAP: %s:%d:%d%s → generated:%d:%d%s\n"
+      loc.filename
+      loc.line_start
+      loc.col_start
+      source_context
+      t.line
+      t.column
+      (match name with Some n -> Printf.sprintf " (name: %s)" n | None -> "")
+  end;
   t.mappings <- mapping :: t.mappings
 
 let add_mapping_at t pos ?name loc =

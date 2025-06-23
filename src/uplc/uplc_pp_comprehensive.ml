@@ -35,6 +35,9 @@ let pp_term_comprehensive ~loc_map term =
   (* Add string with location tracking *)
   let add_with_loc s loc =
     Position_tracker.add_mapping tracker loc;
+    (* Debug output *)
+    if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
+      Printf.eprintf "  → generating text: \"%s\"\n" s;
     add_string s
   in
   
@@ -65,8 +68,13 @@ let pp_term_comprehensive ~loc_map term =
          | Some loc -> 
              (* This constant came from a MOVE statement *)
              Position_tracker.add_mapping tracker loc;
+             if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
+               Printf.eprintf "  → generating integer: \"%s\" (key: %s)\n" (Z.to_string n) const_key;
              add_string (Z.to_string n)
-         | None -> add_string (Z.to_string n))
+         | None -> 
+             if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
+               Printf.eprintf "  → generating integer: \"%s\" (no location for key: %s)\n" (Z.to_string n) const_key;
+             add_string (Z.to_string n))
     | TokString s -> 
         (* Check if this string constant has a source location *)
         let const_key = Printf.sprintf "const_str_%s" s in
