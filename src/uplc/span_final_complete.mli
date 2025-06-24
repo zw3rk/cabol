@@ -9,18 +9,7 @@
 open Uplc_ast
 
 (** Enhanced mapping with context information *)
-type enhanced_mapping = 
-  | SourceMapping of {
-      pos: Position_tracker.position;
-      loc: Cabol_common.Ast.loc;
-      name: string option;
-      context: string option;  (* Parent context for debugging *)
-    }
-  | ResetMapping of {
-      pos: Position_tracker.position;
-      reset_to: string;  (* What we're resetting to *)
-      parent_loc: Cabol_common.Ast.loc option;
-    }
+type enhanced_mapping = Span_flatten_stack.mapping_entry
 
 (** Generate UPLC with complete mappings *)
 val generate_complete : 

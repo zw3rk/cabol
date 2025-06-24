@@ -17,3 +17,8 @@
  (public_name test_span_source_maps)
  (name test_span_source_maps)
  (libraries cabol_common cabol_uplc zarith))
+
+(executable
+ (public_name test_enhanced_sourcemap)
+ (name test_enhanced_sourcemap)
+ (libraries cabol_common cabol_uplc zarith unix))

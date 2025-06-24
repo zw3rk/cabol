@@ -2,7 +2,7 @@
  (name cabol_uplc)
  (public_name cabol.uplc)
  (libraries zarith cabol.cps cabol.common)
- (modules uplc_ast uplc_pp uplc_pp_compact codegen codegen_error codegen_textual name_utils list_helpers position_tracker source_map_gen uplc_pp_with_locs uplc_loc_ast codegen_with_loc uplc_pp_with_locs_v2 named_debruijn vlq_encoder source_map_v3 uplc_pp_comprehensive span_tree span_codegen span_to_sourcemap span_position_tracker uplc_pp_span_based span_codegen_enhanced span_viz_enhanced uplc_pp_enhanced span_codegen_final span_flatten_with_resets uplc_pp_final span_final_complete uplc_pp_complete))
+ (modules uplc_ast uplc_pp uplc_pp_compact codegen codegen_error codegen_textual name_utils list_helpers position_tracker source_map_gen uplc_pp_with_locs uplc_loc_ast codegen_with_loc uplc_pp_with_locs_v2 named_debruijn vlq_encoder source_map_v3 uplc_pp_comprehensive span_tree span_codegen span_to_sourcemap span_position_tracker uplc_pp_span_based span_codegen_enhanced span_viz_enhanced uplc_pp_enhanced span_codegen_final span_flatten_with_resets uplc_pp_final span_final_complete uplc_pp_complete span_tree_enhanced span_flatten_stack))
 
 (executable
  (name test_uplc)

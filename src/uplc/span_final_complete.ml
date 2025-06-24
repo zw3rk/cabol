@@ -1,61 +1,29 @@
-(** Complete span-based source mapping with all features *)
+(** Complete span-based source mapping with proper token tracking *)
 
 open Uplc_ast
 open Cabol_common
-open Span_tree
+open Span_tree_enhanced
+open Span_flatten_stack
 open Cabol_cps.Add_locations_enhanced
 
-type enhanced_mapping = 
-  | SourceMapping of {
-      pos: Position_tracker.position;
-      loc: Ast.loc;
-      name: string option;
-      context: string option;
-    }
-  | ResetMapping of {
-      pos: Position_tracker.position;
-      reset_to: string;
-      parent_loc: Ast.loc option;
-    }
+(* Re-export types from Span_flatten_stack *)
+type enhanced_mapping = mapping_entry
 
 type context = {
   buffer: Buffer.t;
   mutable position: position;
-  mutable current_span: span option;
-  mutable span_stack: (span * string) list;  (* Stack of spans with descriptions *)
+  mutable span_stack: span list;
   loc_map: (string * Ast.loc) list;
+  mutable root_span: span option;
 }
-
-(** Get description for a span *)
-let get_span_description span _loc_map =
-  match span.source_loc with
-  | Some loc ->
-      (* Try to get a meaningful description from the location *)
-      (match span.name with
-       | Some n when String.starts_with ~prefix:"_compute_expr_" n ->
-           "COMPUTE expression"
-       | Some n when String.starts_with ~prefix:"_goback_return_" n ->
-           "GOBACK RETURNING"
-       | Some n -> n
-       | None -> 
-           (* Try to infer from source location *)
-           if loc.line_start = 16 && String.contains loc.filename 't' then
-             "COMPUTE RESULT = X + Y"
-           else
-             Printf.sprintf "%s:%d:%d" 
-               loc.filename loc.line_start loc.col_start)
-  | None ->
-      (match span.parent with
-       | None -> "Program"
-       | Some _ -> "no-loc expression")
 
 (** Create a new context *)
 let create_context loc_map = {
   buffer = Buffer.create 1024;
   position = { line = 1; column = 0 };
-  current_span = None;
   span_stack = [];
   loc_map;
+  root_span = None;
 }
 
 (** Advance position *)
@@ -72,73 +40,35 @@ let emit ctx str =
   Buffer.add_string ctx.buffer str;
   advance_position ctx str
 
-(** Convert span position to tracker position *)
-let span_pos_to_tracker_pos sp =
-  { Position_tracker.line = sp.line; column = sp.column }
-
-(** Collected mappings *)
-let mappings = ref []
-
-(** Add a mapping *)
-let add_mapping m =
-  mappings := m :: !mappings
+(** Get current span from stack *)
+let current_span ctx =
+  match ctx.span_stack with
+  | [] -> None
+  | span :: _ -> Some span
 
 (** Start a new span *)
-let start_span ctx ?source_loc ?name () =
-  let span = create_span ?source_loc ?name ctx.position ctx.position in
+let start_span ctx ?source_loc span_type =
+  let span = create_span ?source_loc span_type ctx.position in
   
   (* Add to parent if exists *)
-  (match ctx.current_span with
+  (match current_span ctx with
    | Some parent -> add_child ~parent ~child:span
    | None -> ());
   
   (* Push to stack *)
-  let desc = get_span_description span ctx.loc_map in
-  ctx.span_stack <- (span, desc) :: ctx.span_stack;
-  ctx.current_span <- Some span;
-  
-  (* Add source mapping if location exists *)
-  (match source_loc with
-   | Some loc ->
-       add_mapping (SourceMapping {
-         pos = span_pos_to_tracker_pos ctx.position;
-         loc;
-         name;
-         context = (match ctx.span_stack with
-                   | [] -> None
-                   | (_, parent_desc) :: _ -> Some parent_desc);
-       })
-   | None -> ());
-  
+  ctx.span_stack <- span :: ctx.span_stack;
   span
 
 (** End current span *)
 let end_span ctx span =
   span.end_pos <- ctx.position;
   
-  (* Pop from stack and add reset if needed *)
-  (match ctx.span_stack with
-   | [] -> ()
-   | (s, _) :: rest when s == span ->
-       ctx.span_stack <- rest;
-       (* Add reset mapping to parent context *)
-       (match rest with
-        | [] -> 
-            (* Back to program level *)
-            add_mapping (ResetMapping {
-              pos = span_pos_to_tracker_pos ctx.position;
-              reset_to = "Program";
-              parent_loc = None;
-            })
-        | (parent_span, parent_desc) :: _ ->
-            add_mapping (ResetMapping {
-              pos = span_pos_to_tracker_pos ctx.position;
-              reset_to = parent_desc;
-              parent_loc = parent_span.source_loc;
-            }))
-   | _ -> ());
-  
-  ctx.current_span <- span.parent
+  (* Pop from stack *)
+  match ctx.span_stack with
+  | [] -> debug_print "Warning: end_span called with empty stack"
+  | s :: rest when s.id = span.id ->
+      ctx.span_stack <- rest
+  | _ -> debug_print (Printf.sprintf "Warning: span mismatch (expected #%d)" span.id)
 
 (* Removed - was unused *)
 
@@ -147,18 +77,18 @@ let rec pp_term ctx term =
   match term with
   | Var (Name (s, _)) ->
       let loc = find_loc ctx s in
-      let span = start_span ctx ?source_loc:loc ~name:s () in
+      let span = start_span ctx ~source_loc:loc (Variable s) in
       emit ctx s;
       end_span ctx span;
       span
       
   | Lambda (Name (s, _), body) ->
-      let span = start_span ctx () in
+      let span = start_span ctx (Expression "lambda") in
       emit ctx "(lam ";
       
       (* Parameter *)
       let param_loc = find_loc ctx s in
-      let param_span = start_span ctx ?source_loc:param_loc ~name:s () in
+      let param_span = start_span ctx ~source_loc:param_loc (Variable s) in
       emit ctx s;
       end_span ctx param_span;
       
@@ -169,7 +99,7 @@ let rec pp_term ctx term =
        | Var (Name (s2, _)) when s = s2 ->
            if is_goback_return ctx s2 then
              let goback_loc = find_loc ctx (goback_return_marker s2) in
-             let goback_span = start_span ctx ?source_loc:goback_loc ~name:s2 () in
+             let goback_span = start_span ctx ~source_loc:goback_loc (Variable s2) in
              emit ctx s2;
              end_span ctx goback_span
            else
@@ -194,29 +124,45 @@ let rec pp_term ctx term =
       in
       
       let span = match compute_info with
-        | Some (compute_key, compute_loc) ->
-            start_span ctx ~source_loc:compute_loc ~name:compute_key ()
+        | Some (_compute_key, compute_loc) ->
+            start_span ctx ~source_loc:(Some compute_loc) (Expression "COMPUTE")
         | None ->
-            start_span ctx ()
+            start_span ctx (Expression "application")
       in
       
+      (* Opening bracket *)
+      let open_bracket_span = start_span ctx (Bracket "[") in
       emit ctx "[";
+      end_span ctx open_bracket_span;
+      
+      (* Function *)
       let _ = pp_term ctx f in
       emit ctx " ";
+      
+      (* Argument *)
       let _ = pp_term ctx arg in
+      
+      (* Closing bracket *)
+      let close_bracket_span = start_span ctx (Bracket "]") in
       emit ctx "]";
+      end_span ctx close_bracket_span;
       
       end_span ctx span;
       span
       
   | Constant c ->
-      let loc = match c with
-        | Integer n -> find_loc ctx (Printf.sprintf "const_%s" (Z.to_string n))
-        | String s -> find_loc ctx (Printf.sprintf "const_str_%s" s)
-        | _ -> None
+      let loc, const_val = match c with
+        | Integer n -> 
+            let key = Printf.sprintf "const_%s" (Z.to_string n) in
+            (* Debug constant lookup *)
+            if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
+              Printf.eprintf "Looking for constant key: %s\n" key;
+            find_loc ctx key, Z.to_string n
+        | String s -> find_loc ctx (Printf.sprintf "const_str_%s" s), s
+        | _ -> None, "?"
       in
       
-      let span = start_span ctx ?source_loc:loc () in
+      let span = start_span ctx ~source_loc:loc (Constant const_val) in
       (match c with
        | Integer n -> 
            emit ctx "(con integer ";
@@ -234,7 +180,7 @@ let rec pp_term ctx term =
   | Builtin b ->
       let builtin_name = Uplc_ast.string_of_builtin b in
       let loc = find_loc ctx builtin_name in
-      let span = start_span ctx ?source_loc:loc ~name:builtin_name () in
+      let span = start_span ctx ~source_loc:loc (Operator builtin_name) in
       emit ctx "(builtin ";
       emit ctx builtin_name;
       emit ctx ")";
@@ -242,7 +188,7 @@ let rec pp_term ctx term =
       span
       
   | _ ->
-      let span = start_span ctx () in
+      let span = start_span ctx (Expression "other") in
       (match term with
        | Error -> emit ctx "(error)"
        | Force t ->
@@ -259,8 +205,7 @@ let rec pp_term ctx term =
 
 (** Find location helper *)
 and find_loc ctx name =
-  try Some (List.assoc name ctx.loc_map)
-  with Not_found -> None
+  List.assoc_opt name ctx.loc_map
 
 (** Check if GOBACK return *)
 and is_goback_return ctx name =
@@ -268,46 +213,53 @@ and is_goback_return ctx name =
 
 (** Generate UPLC with complete mappings *)
 let generate_complete ~loc_map term =
-  mappings := [];  (* Reset mappings *)
+  (* Debug: Print location map *)
+  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
+    Printf.eprintf "\n=== Location Map ===\n";
+    List.iter (fun (k, v) ->
+      Printf.eprintf "  %s -> %s:%d:%d\n" k v.Ast.filename v.Ast.line_start v.Ast.col_start
+    ) loc_map;
+    Printf.eprintf "\n";
+  end;
+  
   let ctx = create_context loc_map in
   
   (* Root span *)
-  let root_span = start_span ctx () in
+  let root_span = start_span ctx Program in
+  ctx.root_span <- Some root_span;
   emit ctx "(program 1.0.0 ";
   let _ = pp_term ctx term in
   emit ctx ")";
   end_span ctx root_span;
   
   let code = Buffer.contents ctx.buffer in
-  let final_mappings = List.rev !mappings in
   
-  (* Debug output *)
-  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
-    Printf.eprintf "\n=== Complete Mappings ===\n";
-    List.iter (function
-      | SourceMapping { pos; loc; name; context } ->
-          Printf.eprintf "  %d:%d -> %s:%d:%d%s%s\n"
-            pos.line pos.column
-            loc.filename loc.line_start loc.col_start
-            (match name with Some n -> Printf.sprintf " [%s]" n | None -> "")
-            (match context with Some c -> Printf.sprintf " (in %s)" c | None -> "")
-      | ResetMapping { pos; reset_to; _ } ->
-          Printf.eprintf "  %d:%d -> [RESET to %s]\n"
-            pos.line pos.column reset_to
-    ) final_mappings
-  end;
+  (* Debug print the span tree *)
+  debug_span_tree root_span;
   
-  (code, final_mappings)
+  (* Flatten the span tree using stack-based algorithm *)
+  let mapping_entries = flatten_with_stack root_span in
+  
+  (* Debug print mappings *)
+  debug_print_mappings mapping_entries;
+  
+  (code, mapping_entries)
 
 (** Convert to source map format with reset encoding *)
 let enhanced_to_source_map mappings =
   (* Convert all mappings, including resets *)
   List.map (function
     | SourceMapping { pos; loc; name; _ } ->
-        { Position_tracker.generated_pos = pos; source_loc = loc; name }
-    | ResetMapping { pos; reset_to; parent_loc } ->
+        { Position_tracker.generated_pos = {
+            Position_tracker.line = pos.line;
+            column = pos.column;
+          };
+          source_loc = loc;
+          name 
+        }
+    | ResetMapping { pos; parent_span } ->
         (* Encode reset as a mapping to a special location *)
-        let reset_loc = match parent_loc with
+        let reset_loc = match parent_span.source_loc with
           | Some loc -> 
               (* Use the parent location with column 0 to indicate reset *)
               { loc with col_start = 0; col_end = 0 }
@@ -317,7 +269,11 @@ let enhanced_to_source_map mappings =
                 line_start = 0; line_end = 0;
                 col_start = 0; col_end = 0 }
         in
-        { Position_tracker.generated_pos = pos;
+        { Position_tracker.generated_pos = {
+            Position_tracker.line = pos.line;
+            column = pos.column;
+          };
           source_loc = reset_loc;
-          name = Some (Printf.sprintf "[RESET: %s]" reset_to) }
+          name = Some (Printf.sprintf "[RESET: %s]" (span_type_to_string parent_span.span_type))
+        }
   ) mappings

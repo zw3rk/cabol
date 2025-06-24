@@ -270,15 +270,18 @@ let print_side_by_side cabol_lines uplc_lines decoded_mappings mappings_str =
                   | Some _ ->
                       (* Get color based on source line *)
                       let source_line = state.Vlq_decoder.source_line in
-                      let color = 
-                        try
-                          Hashtbl.find source_line_colors source_line
-                        with Not_found ->
-                          let c = Colors.get_color source_line in
-                          Hashtbl.add source_line_colors source_line c;
-                          c
-                      in
-                      mappings := (state.Vlq_decoder.generated_col, color) :: !mappings;
+                      (* Skip reset mappings (source_line = -1) *)
+                      if source_line >= 0 then begin
+                        let color = 
+                          try
+                            Hashtbl.find source_line_colors source_line
+                          with Not_found ->
+                            let c = Colors.get_color source_line in
+                            Hashtbl.add source_line_colors source_line c;
+                            c
+                        in
+                        mappings := (state.Vlq_decoder.generated_col, color) :: !mappings
+                      end;
                       ()
                   | None -> ()
                 ) segments
@@ -539,11 +542,16 @@ let visualize_source_map cabol_file uplc_file map_file =
         List.iter (fun (_vlq, values, _decoded) ->
           match Vlq_decoder.decode_mapping_segment state values with
           | Some _ ->
-              printf "  Column %d: Maps to %s line %d, column %d\n"
-                state.Vlq_decoder.generated_col
-                (if state.Vlq_decoder.source_file_idx = 0 then cabol_file else "unknown")
-                (state.Vlq_decoder.source_line + 1)  (* Convert to 1-based *)
-                state.Vlq_decoder.source_col
+              (* Check for reset mappings (source_line = -1 means line 0 in 1-based) *)
+              if state.Vlq_decoder.source_line = -1 then
+                printf "  Column %d: RESET mapping (no source location)\n"
+                  state.Vlq_decoder.generated_col
+              else
+                printf "  Column %d: Maps to %s line %d, column %d\n"
+                  state.Vlq_decoder.generated_col
+                  (if state.Vlq_decoder.source_file_idx = 0 then cabol_file else "unknown")
+                  (state.Vlq_decoder.source_line + 1)  (* Convert to 1-based *)
+                  state.Vlq_decoder.source_col
           | None -> ()
         ) segments
       end
@@ -582,11 +590,14 @@ let visualize_source_map cabol_file uplc_file map_file =
         List.iter (fun (_vlq, values, _decoded) ->
           match Vlq_decoder.decode_mapping_segment state values with
           | Some _ ->
-              let color = Colors.get_color !color_idx in
-              Hashtbl.add color_map 
-                (line_idx, state.Vlq_decoder.generated_col) 
-                (color, state.Vlq_decoder.source_line + 1);
-              incr color_idx
+              (* Skip reset mappings (source_line = -1) *)
+              if state.Vlq_decoder.source_line >= 0 then begin
+                let color = Colors.get_color !color_idx in
+                Hashtbl.add color_map 
+                  (line_idx, state.Vlq_decoder.generated_col) 
+                  (color, state.Vlq_decoder.source_line + 1);
+                incr color_idx
+              end
           | None -> ()
         ) segments
       ) decoded_mappings;

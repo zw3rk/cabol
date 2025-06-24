@@ -25,3 +25,15 @@
  (name sourcemap_viz_complete)
  (libraries str vlq_decoder)
  (modules sourcemap_viz_complete))
+
+(executable
+ (public_name cabol-sourcemap-viz-enhanced-final)
+ (name sourcemap_viz_enhanced_final)
+ (libraries str vlq_decoder)
+ (modules sourcemap_viz_enhanced_final))
+
+(executable
+ (public_name cabol-sourcemap-viz-final)
+ (name sourcemap_viz_final)
+ (libraries str vlq_decoder)
+ (modules sourcemap_viz_final))

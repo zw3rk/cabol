@@ -42,21 +42,47 @@ module SimpleJson = struct
     with Not_found -> ""
   
   let extract_array json field =
-    let pattern = Printf.sprintf "\"%s\":\\s*\\[([^\\]]+)\\]" field in
     try
+      (* Find "field": [ *)
+      let pattern = Printf.sprintf "\"%s\"[ \\t\\n\\r]*:[ \\t\\n\\r]*\\[" field in
       let re = Str.regexp pattern in
       let _ = Str.search_forward re json 0 in
-      let content = Str.matched_group 1 json in
-      let string_re = Str.regexp "\"\\([^\"]+\\)\"" in
-      let rec extract_strings s pos acc =
-        try
-          let _ = Str.search_forward string_re s pos in
-          let str = Str.matched_group 1 s in
-          let next_pos = Str.match_end () in
-          extract_strings s next_pos (str :: acc)
-        with Not_found -> List.rev acc
+      let array_start = Str.match_end () in
+      
+      (* Find matching closing bracket, accounting for strings *)
+      let rec find_closing pos depth in_string =
+        if pos >= String.length json then raise Not_found
+        else match json.[pos] with
+        | '\"' when pos > 0 && json.[pos-1] <> '\\' ->
+            find_closing (pos + 1) depth (not in_string)
+        | '[' when not in_string -> 
+            find_closing (pos + 1) (depth + 1) in_string
+        | ']' when not in_string -> 
+            if depth = 0 then pos else find_closing (pos + 1) (depth - 1) in_string
+        | _ -> find_closing (pos + 1) depth in_string
       in
-      extract_strings content 0 []
+      let array_end = find_closing array_start 0 false in
+      let content = String.sub json array_start (array_end - array_start) in
+      
+      (* Extract all quoted strings *)
+      let rec extract_all pos acc =
+        if pos >= String.length content then List.rev acc
+        else
+          try
+            (* Find next quote *)
+            let quote_pos = String.index_from content pos '\"' in
+            (* Find closing quote *)
+            let rec find_end p =
+              if p >= String.length content then raise Not_found
+              else if content.[p] = '\"' && (p = 0 || content.[p-1] <> '\\') then p
+              else find_end (p + 1)
+            in
+            let end_pos = find_end (quote_pos + 1) in
+            let str = String.sub content (quote_pos + 1) (end_pos - quote_pos - 1) in
+            extract_all (end_pos + 1) (str :: acc)
+          with Not_found -> List.rev acc
+      in
+      extract_all 0 []
     with Not_found -> []
 end
 
@@ -113,8 +139,10 @@ let parse_mappings mappings_str names sources =
                          then List.nth sources state.Vlq_decoder.source_file_idx
                          else "unknown";
             name = name_opt;
-            is_reset;
-            reset_context;
+            is_reset = is_reset || state.Vlq_decoder.source_line = -1;
+            reset_context = if state.Vlq_decoder.source_line = -1 && not is_reset
+                           then Some "no source location"
+                           else reset_context;
           } in
           mappings := info :: !mappings
       | None -> ()
@@ -123,9 +151,8 @@ let parse_mappings mappings_str names sources =
   
   (* Debug: print names *)
   if false then begin
-    Printf.eprintf "Names array: ";
-    List.iter (fun n -> Printf.eprintf "\"%s\" " n) names;
-    Printf.eprintf "\n"
+    Printf.eprintf "Names array has %d elements:\n" (List.length names);
+    List.iteri (fun i n -> Printf.eprintf "  [%d] \"%s\"\n" i n) names;
   end;
   List.rev !mappings
 
@@ -210,7 +237,7 @@ let visualize_source_map cabol_file uplc_file map_file =
                 Colors.reset
             else if m.source_line > 0 then
               printf "%s«L%d»%s" 
-                (Colors.get_color m.source_line)
+                (Colors.get_color (m.source_line - 1))
                 m.source_line
                 Colors.reset;
             

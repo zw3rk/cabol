@@ -27,9 +27,13 @@ let get_operator_loc expr _op =
 let rec collect_arith_locs acc expr =
   match expr.node with
   | AEOperand op -> 
-      (* Track operand identifiers *)
+      (* Track operand identifiers and constants *)
       (match op with
        | OpIdentifier id -> (id, expr.loc) :: acc
+       | OpInteger n -> 
+           (Printf.sprintf "const_%d" n, expr.loc) :: acc
+       | OpLiteral s ->
+           (Printf.sprintf "const_str_%s" s, expr.loc) :: acc
        | _ -> acc)
   | AEBinary (left, op, right) ->
       let builtin_name = match op with

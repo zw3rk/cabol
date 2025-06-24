@@ -1,0 +1,114 @@
+(** Enhanced span tree with proper hierarchical tracking and debug visualization *)
+
+open Cabol_common
+
+type position = {
+  line: int;
+  column: int;
+}
+
+type span_type =
+  | Program
+  | Expression of string  (* Expression type, e.g., "COMPUTE", "application" *)
+  | Variable of string    (* Variable name *)
+  | Constant of string    (* Constant value *)
+  | Operator of string    (* Operator/builtin name *)
+  | Bracket of string     (* "[" or "]" *)
+
+type span = {
+  id: int;                           (* Unique identifier for debugging *)
+  mutable start_pos: position;
+  mutable end_pos: position;
+  source_loc: Ast.loc option;
+  span_type: span_type;
+  mutable children: span list;
+  mutable parent: span option;
+}
+
+(* Global counter for span IDs *)
+let span_counter = ref 0
+
+let create_span ?(source_loc=None) span_type start_pos =
+  incr span_counter;
+  {
+    id = !span_counter;
+    start_pos;
+    end_pos = start_pos;  (* Will be updated when span ends *)
+    source_loc;
+    span_type;
+    children = [];
+    parent = None;
+  }
+
+let add_child ~parent ~child =
+  parent.children <- parent.children @ [child];
+  child.parent <- Some parent
+
+let position_to_string pos =
+  Printf.sprintf "%d:%d" pos.line pos.column
+
+let span_type_to_string = function
+  | Program -> "Program"
+  | Expression desc -> Printf.sprintf "Expression(%s)" desc
+  | Variable name -> Printf.sprintf "Variable(%s)" name
+  | Constant value -> Printf.sprintf "Constant(%s)" value
+  | Operator name -> Printf.sprintf "Operator(%s)" name
+  | Bracket b -> Printf.sprintf "Bracket(%s)" b
+
+(* Pretty print the span tree with indentation *)
+let rec pp_span_tree ?(indent=0) span =
+  let indent_str = String.make (indent * 2) ' ' in
+  let loc_str = match span.source_loc with
+    | None -> "no-loc"
+    | Some loc -> 
+        Printf.sprintf "%s:%d:%d-%d:%d" 
+          loc.filename loc.line_start loc.col_start 
+          loc.line_end loc.col_end
+  in
+  Printf.eprintf "%sSpan #%d [%s -> %s] %s @ %s\n"
+    indent_str
+    span.id
+    (position_to_string span.start_pos)
+    (position_to_string span.end_pos)
+    (span_type_to_string span.span_type)
+    loc_str;
+  List.iter (pp_span_tree ~indent:(indent + 1)) span.children
+
+(* Find the deepest span at a given position *)
+let find_span_at_position root pos =
+  let rec find_in_span span =
+    let in_range = 
+      (pos.line > span.start_pos.line || 
+       (pos.line = span.start_pos.line && pos.column >= span.start_pos.column)) &&
+      (pos.line < span.end_pos.line || 
+       (pos.line = span.end_pos.line && pos.column <= span.end_pos.column))
+    in
+    if in_range then
+      (* Check children first for more specific match *)
+      match List.find_opt (fun child -> find_in_span child <> None) span.children with
+      | Some child -> find_in_span child
+      | None -> Some span
+    else
+      None
+  in
+  find_in_span root
+
+(* Collect all spans in depth-first order *)
+let collect_all_spans root =
+  let rec collect acc span =
+    let acc' = span :: acc in
+    List.fold_left collect acc' span.children
+  in
+  List.rev (collect [] root)
+
+(* Debug output if CABOL_DEBUG_SOURCEMAP is set *)
+let debug_print msg =
+  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
+    Printf.eprintf "[SPAN_TREE] %s\n" msg
+
+let debug_span_tree root =
+  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
+    Printf.eprintf "\n=== Span Tree Structure ===\n";
+    pp_span_tree root;
+    Printf.eprintf "===========================\n\n"
+  end
