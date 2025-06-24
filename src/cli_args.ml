@@ -9,7 +9,7 @@ type compile_options = {
   output : output_dest;
   source_map : bool;
   source_map_file : string option;
-  optimize : bool;
+  optimization_level : Cabol_common.Optimization_level.t;
   compact : bool;
 }
 
@@ -26,6 +26,7 @@ let parse_args () =
   let use_stdout = ref false in
   let source_map = ref false in
   let source_map_file = ref None in
+  let optimization_level = ref None in
   let no_optimize = ref false in
   let compact = ref false in
   
@@ -46,8 +47,10 @@ let parse_args () =
      " Generate source map file");
     ("--source-map-file", Arg.String (fun s -> source_map_file := Some s),
      "FILE Write source map to FILE");
+    ("-O", Arg.String (fun s -> optimization_level := Some (Cabol_common.Optimization_level.of_string s)),
+     "LEVEL Set optimization level (0, 1, 2)");
     ("--no-optimize", Arg.Set no_optimize,
-     " Disable optimizations");
+     " Disable optimizations (same as -O0)");
     ("--compact", Arg.Set compact,
      " Use compact output format (no indentation)");
   ] in
@@ -107,7 +110,11 @@ let parse_args () =
         output = output_dest;
         source_map = !source_map;
         source_map_file = !source_map_file;
-        optimize = not !no_optimize;
+        optimization_level = 
+          (match !optimization_level, !no_optimize with
+           | Some level, _ -> level
+           | None, true -> Cabol_common.Optimization_level.O0
+           | None, false -> Cabol_common.Optimization_level.default);
         compact = !compact || !source_map;  (* Compact is implied by source maps *)
       } in
       Compile opts

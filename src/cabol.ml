@@ -30,7 +30,8 @@ let cps_command filename =
   match Parse.parse_file filename with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
-      let optimized_prog = Cabol_cps.Optimize.optimize_program cps_prog in
+      (* CPS command always uses O1 optimization *)
+      let optimized_prog = Cabol_cps.Optimize.optimize_at_level Cabol_common.Optimization_level.O1 cps_prog in
       Cabol_cps.Cps_pp.pp_program Format.std_formatter optimized_prog;
       Format.pp_print_newline Format.std_formatter ();
       exit 0
@@ -60,12 +61,9 @@ let compile_command opts =
       (* Generate UPLC using regular pipeline *)
       let cps_prog = Cabol_cps.Transform.transform_program program in
       
-      (* Apply optimizations if enabled *)
+      (* Apply CPS optimizations based on level *)
       let final_prog = 
-        if opts.optimize then
-          Cabol_cps.Optimize.optimize_program cps_prog
-        else
-          cps_prog
+        Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
       in
       
       (* Analyze field usage *)
@@ -89,12 +87,9 @@ let compile_command opts =
           codegen_field_info final_prog.params final_prog.body 
       in
       
-      (* Apply UPLC optimizations if requested *)
+      (* Apply UPLC optimizations based on level *)
       let optimized_term = 
-        if opts.optimize then
-          Cabol_uplc.Optimize.optimize uplc_prog.Cabol_uplc.Uplc_ast.term
-        else
-          uplc_prog.Cabol_uplc.Uplc_ast.term
+        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level uplc_prog.Cabol_uplc.Uplc_ast.term
       in
       let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
       

@@ -93,3 +93,10 @@ let rec optimize_fixpoint term =
 
 let optimize_program_fixpoint prog =
   { prog with body = optimize_fixpoint prog.body }
+
+(** Apply optimizations based on level *)
+let optimize_at_level level prog =
+  match level with
+  | Cabol_common.Optimization_level.O0 -> prog  (* No CPS optimizations *)
+  | Cabol_common.Optimization_level.O1 -> optimize_program prog  (* Basic optimizations *)
+  | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* Aggressive with fixpoint *)

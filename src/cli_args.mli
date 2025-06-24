@@ -9,7 +9,7 @@ type compile_options = {
   output : output_dest;
   source_map : bool;
   source_map_file : string option;
-  optimize : bool;
+  optimization_level : Cabol_common.Optimization_level.t;
   compact : bool;
 }
 
