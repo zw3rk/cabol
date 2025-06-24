@@ -1,0 +1,98 @@
+INPUT: test_sourcemaps/multiple_values.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MultipleValues.
+ENVIRONMENT DIVISION.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BASE PIC 9(3).
+01 RATE PIC 9(3).
+01 TIME PIC 9(3).
+01 INTEREST PIC 9(3).
+01 TOTAL PIC 9(3).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE 100 TO BASE.
+    MOVE 5 TO RATE.
+    MOVE 2 TO TIME.
+    COMPUTE INTEREST = (BASE * RATE * TIME) / 100.
+    COMPUTE TOTAL = BASE + INTEREST.
+    GOBACK RETURNING TOTAL.
+END CONTRACT MultipleValues.
+
+OUTPUT: test_sourcemaps/multiple_values.uplc
+(program 1.0.0
+[(lam INTEREST
+   [(lam TOTAL TOTAL)
+     [(lam m m) [(builtin addInteger) (con integer 100) INTEREST]]])
+  [(lam x [(lam z z) [(builtin divideInteger) x (con integer 100)]])
+    [(lam x [(lam c c) [(builtin multiplyInteger) x (con integer 2)]])
+      [(lam f f) [(builtin multiplyInteger) (con integer 100) (con integer 5)]]]]]])
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[15]                                     # reset
+[16]                                     # [(lam INTEREST ... ]
+[17,1,19,5,COMPUTE]                      # COMPUTE INTEREST = ...
+[22,1,11,3,INTEREST]                     # INTEREST declaration
+[31]                                     # reset
+[35]                                     # [(lam TOTAL TOTAL) ... ]
+[36,1,21,5,GOBACK RETURNING]             # GOBACK RETURNING TOTAL.
+[41,1,12,3,TOTAL]                        # TOTAL declaration
+[47,1,21,5,GOBACK RETURNING]             # GOBACK RETURNING TOTAL.
+[48,1,21,22,TOTAL]                       # Returning TOTAL
+[53]                                     # reset
+[58]                                     # [(lam m m) ... ]
+[59]                                     # (lam m m)
+[68]                                     # [(builtin addInteger) ... ]
+[69,1,20,5,COMPUTE]                      # COMPUTE TOTAL = ...
+[70,1,20,22,+]                           # +
+[90,1,20,5,COMPUTE]                      # COMPUTE TOTAL = ...
+[91,1,20,19,BASE]                        # BASE
+[107,1,20,5,COMPUTE]                     # COMPUTE TOTAL = ...
+[108,1,20,24,INTEREST]                   # INTEREST
+[116]                                    # ]
+[117]                                    # ]
+[118]                                    # ]
+[122]                                    # [(lam x ... ]
+[123]                                    # (lam x ... )
+[128]                                    # x
+[130]                                    # [(lam z z) ... ]
+[131]                                    # (lam z z)
+[140]                                    # [(builtin divideInteger) ... ]
+[141,1,19,5,COMPUTE]                     # COMPUTE INTEREST = ...
+[142,1,19,46,/]                          # /
+[163]                                    # x
+[165,1,19,5,COMPUTE]                     # COMPUTE INTEREST = ...
+[166,1,19,48,100]                        # 100
+[182]                                    # ]
+[183]                                    # ]
+[184]                                    # ]
+[190]                                    # [(lam x ... ]
+[191]                                    # (lam x ... )
+[196]                                    # x
+[198]                                    # [(lam c c) ... ]
+[199]                                    # (lam c c)
+[208]                                    # [(builtin multiplyInteger) ... ]
+[209,1,19,5,COMPUTE]                     # COMPUTE INTEREST = ...
+[210,1,19,39,*]                          # *
+[231]                                    # x
+[233,1,19,5,COMPUTE]                     # COMPUTE INTEREST = ...
+[234,1,19,41,TIME]                       # TIME
+[249]                                    # ]
+[250]                                    # ]
+[251]                                    # ]
+[257]                                    # [(lam f f) ... ]
+[258]                                    # (lam f f)
+[267]                                    # [(builtin multiplyInteger) ... ]
+[268,1,19,5,COMPUTE]                     # COMPUTE INTEREST = ...
+[269,1,19,32,*]                          # *
+[290,1,19,5,COMPUTE]                     # COMPUTE INTEREST = ...
+[291,1,19,25,BASE]                       # BASE
+[308,1,19,5,COMPUTE]                     # COMPUTE INTEREST = ...
+[309,1,19,34,RATE]                       # RATE
+[324]                                    # ]
+[325]                                    # ]
+[326]                                    # ]
+[327]                                    # ]
+[328]                                    # ]
+[329,1,1,1,PROGRAM]                      # (program 1.0.0 ... )

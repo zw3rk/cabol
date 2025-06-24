@@ -1,0 +1,80 @@
+INPUT: test_sourcemaps/complex_expr.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ComplexExpr.
+ENVIRONMENT DIVISION.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 A PIC 9(3).
+01 B PIC 9(3).
+01 C PIC 9(3).
+01 D PIC 9(3).
+01 RESULT PIC 9(3).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE 10 TO A.
+    MOVE 5 TO B.
+    MOVE 3 TO C.
+    MOVE 2 TO D.
+    COMPUTE RESULT = (A + B) * (C - D).
+    GOBACK RETURNING RESULT.
+END CONTRACT ComplexExpr.
+
+OUTPUT: test_sourcemaps/complex_expr.uplc
+(program 1.0.0
+[(lam RESULT RESULT)
+  [(lam x
+     [(lam y [(lam z z) [(builtin multiplyInteger) x y]])
+       [(lam c c) [(builtin subtractInteger) (con integer 3) (con integer 2)]]])
+    [(lam f f) [(builtin addInteger) (con integer 10) (con integer 5)]]]])
+
+# 1-based absolute indices, will need to be converted to 0-based VLQ encoded "mappings".
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[15]                                     # reset
+[16]                                     # [(lam RESULT RESULT) ... ]
+[17,1,21,5,GOBACK RETURNING]             # GOBACK RETURNING RESULT.
+[22,1,12,3,RESULT]                       # RESULT declaration
+[28,1,21,5,GOBACK RETURNING]             # GOBACK RETURNING RESULT.
+[29,1,21,22,RESULT]                      # Returning RESULT
+[35]                                     # reset
+[36]                                     # [(lam x ... ]
+[37]                                     # (lam x ... )
+[42]                                     # x
+[48]                                     # [(lam y ... ]
+[49]                                     # (lam y ... )
+[54]                                     # y
+[56]                                     # [(lam z z) ... ]
+[57]                                     # (lam z z)
+[66]                                     # [(builtin multiplyInteger) x y]
+[67,1,20,5,COMPUTE]                      # COMPUTE RESULT = ...
+[68,1,20,29,*]                           # *
+[88,1,20,5,COMPUTE]                      # COMPUTE RESULT = ...
+[89]                                     # x
+[91,1,20,5,COMPUTE]                      # COMPUTE RESULT = ...
+[92]                                     # y
+[94]                                     # ]
+[95]                                     # ]
+[102]                                    # [(lam c c) ... ]
+[103]                                    # (lam c c)
+[112]                                    # [(builtin subtractInteger) ... ]
+[113,1,20,5,COMPUTE]                     # COMPUTE RESULT = ...
+[114,1,20,33,-]                          # -
+[135,1,20,5,COMPUTE]                     # COMPUTE RESULT = ...
+[136,1,20,31,C]                          # C
+[151,1,20,5,COMPUTE]                     # COMPUTE RESULT = ...
+[152,1,20,35,D]                          # D
+[167]                                    # ]
+[168]                                    # ]
+[169]                                    # ]
+[175]                                    # [(lam f f) ... ]
+[176]                                    # (lam f f)
+[185]                                    # [(builtin addInteger) ... ]
+[186,1,20,5,COMPUTE]                     # COMPUTE RESULT = ...
+[187,1,20,24,+]                          # +
+[206,1,20,5,COMPUTE]                     # COMPUTE RESULT = ...
+[207,1,20,22,A]                          # A
+[223,1,20,5,COMPUTE]                     # COMPUTE RESULT = ...
+[224,1,20,26,B]                          # B
+[239]                                    # ]
+[240]                                    # ]
+[241]                                    # ]
+[242,1,1,1,PROGRAM]                      # (program 1.0.0 ... )
