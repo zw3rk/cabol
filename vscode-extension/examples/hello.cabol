@@ -1,0 +1,70 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HELLO-CABOL.
+       AUTHOR. "VSCODE-EXTENSION-DEMO".
+       DATE-WRITTEN. "2025-01-24".
+      *
+      * Example CABOL contract to demonstrate VSCode extension features
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * DATUM: Contract owner
+       01 CONTRACT-DATUM.
+          05 OWNER-ADDRESS     PIC X(56).
+          05 MIN-AMOUNT        PIC 9(18).
+      *
+      * REDEEMER: Transaction action
+       01 TX-REDEEMER.
+          05 ACTION            PIC X(10).
+          05 AMOUNT            PIC 9(18).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 TX-ID          PIC X(64).
+             10 INPUTS OCCURS 10 TIMES.
+                15 INPUT-REF   PIC X(72).
+             10 OUTPUTS OCCURS 10 TIMES.
+                15 ADDRESS     PIC X(56).
+                15 VALUE       PIC 9(18).
+             10 FEE            PIC 9(18).
+             10 SIGNATORIES OCCURS 5 TIMES.
+                15 SIGNATORY   PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       MAIN-VALIDATION.
+      *
+      * Check if action is valid
+           EVALUATE ACTION
+               WHEN "WITHDRAW"
+                   PERFORM VALIDATE-WITHDRAWAL
+               WHEN "UPDATE"
+                   PERFORM VALIDATE-UPDATE
+               WHEN OTHER
+                   REJECT TRANSACTION BECAUSE "Invalid action"
+           END-EVALUATE.
+      *
+       VALIDATE-WITHDRAWAL.
+      *
+      * Owner must sign the transaction
+           VALIDATE SIGNATURE OF OWNER-ADDRESS.
+      *
+      * Amount must be at least minimum
+           IF AMOUNT < MIN-AMOUNT
+              REJECT TRANSACTION BECAUSE "Amount below minimum"
+           END-IF.
+      *
+       VALIDATE-UPDATE.
+      *
+      * Only owner can update
+           VALIDATE SIGNATURE OF OWNER-ADDRESS.
+      *
+      * New minimum must be positive
+           IF AMOUNT <= 0
+              REJECT TRANSACTION BECAUSE "New minimum must be positive"
+           END-IF.
+      *
+       END CONTRACT HELLO-CABOL.

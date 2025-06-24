@@ -33,6 +33,16 @@
             # OCaml libraries for UPLC
             ocamlPackages.zarith
             
+            # LSP and JSON-RPC libraries
+            ocamlPackages.linol
+            ocamlPackages.linol-lwt
+            ocamlPackages.jsonrpc
+            ocamlPackages.lsp
+            ocamlPackages.yojson
+            ocamlPackages.ppx_yojson_conv_lib
+            ocamlPackages.logs
+            ocamlPackages.lwt
+            
             # Testing libraries
             ocamlPackages.ounit2
             

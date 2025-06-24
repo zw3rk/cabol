@@ -17,6 +17,14 @@ build: ## Build the CABOL compiler
 	@echo "Building CABOL compiler..."
 	@dune build
 
+build-lsp: ## Build the CABOL LSP server
+	@echo "Building CABOL LSP server..."
+	@dune build src/lsp/cabol_lsp_server.exe
+
+lsp: build-lsp ## Run the CABOL LSP server
+	@echo "Starting CABOL LSP server..."
+	@dune exec cabol-lsp
+
 test: ## Run all tests
 	@echo "Running tests..."
 	@dune test

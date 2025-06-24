@@ -1,0 +1,141 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "CABOL",
+    "patterns": [
+        { "include": "#comments" },
+        { "include": "#keywords" },
+        { "include": "#strings" },
+        { "include": "#numbers" },
+        { "include": "#constants" },
+        { "include": "#types" },
+        { "include": "#operators" },
+        { "include": "#identifiers" }
+    ],
+    "repository": {
+        "comments": {
+            "patterns": [
+                {
+                    "name": "comment.line.double-dash.cabol",
+                    "match": "--.*$"
+                },
+                {
+                    "name": "comment.block.cabol",
+                    "begin": "\\{-",
+                    "end": "-\\}"
+                }
+            ]
+        },
+        "keywords": {
+            "patterns": [
+                {
+                    "name": "keyword.control.cabol",
+                    "match": "\\b(if|then|else|match|with|let|in|and|or|not)\\b"
+                },
+                {
+                    "name": "keyword.other.cabol",
+                    "match": "\\b(type|open|external|module|import|export)\\b"
+                },
+                {
+                    "name": "keyword.operator.cabol",
+                    "match": "\\b(fn|lambda)\\b"
+                }
+            ]
+        },
+        "strings": {
+            "patterns": [
+                {
+                    "name": "string.quoted.double.cabol",
+                    "begin": "\"",
+                    "end": "\"",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.cabol",
+                            "match": "\\\\."
+                        }
+                    ]
+                },
+                {
+                    "name": "string.bytestring.cabol",
+                    "match": "#[0-9a-fA-F]+"
+                }
+            ]
+        },
+        "numbers": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.integer.cabol",
+                    "match": "\\b[0-9]+\\b"
+                },
+                {
+                    "name": "constant.numeric.float.cabol",
+                    "match": "\\b[0-9]+\\.[0-9]+\\b"
+                }
+            ]
+        },
+        "constants": {
+            "patterns": [
+                {
+                    "name": "constant.language.boolean.cabol",
+                    "match": "\\b(true|false)\\b"
+                },
+                {
+                    "name": "constant.language.unit.cabol",
+                    "match": "\\(\\)"
+                }
+            ]
+        },
+        "types": {
+            "patterns": [
+                {
+                    "name": "storage.type.cabol",
+                    "match": "\\b(Int|Bool|String|ByteString|Unit|List)\\b"
+                },
+                {
+                    "name": "entity.name.type.cabol",
+                    "match": "\\b[A-Z][a-zA-Z0-9_]*\\b"
+                }
+            ]
+        },
+        "operators": {
+            "patterns": [
+                {
+                    "name": "keyword.operator.arithmetic.cabol",
+                    "match": "[+\\-*/%]"
+                },
+                {
+                    "name": "keyword.operator.comparison.cabol",
+                    "match": "(==|!=|<=|>=|<|>)"
+                },
+                {
+                    "name": "keyword.operator.logical.cabol",
+                    "match": "(&&|\\|\\||!)"
+                },
+                {
+                    "name": "keyword.operator.assignment.cabol",
+                    "match": "="
+                },
+                {
+                    "name": "keyword.operator.arrow.cabol",
+                    "match": "->"
+                },
+                {
+                    "name": "keyword.operator.cons.cabol",
+                    "match": "::"
+                },
+                {
+                    "name": "keyword.operator.type.cabol",
+                    "match": ":"
+                }
+            ]
+        },
+        "identifiers": {
+            "patterns": [
+                {
+                    "name": "variable.other.cabol",
+                    "match": "\\b[a-z_][a-zA-Z0-9_]*\\b"
+                }
+            ]
+        }
+    },
+    "scopeName": "source.cabol"
+}

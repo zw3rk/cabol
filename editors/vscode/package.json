@@ -1,0 +1,58 @@
+{
+  "name": "cabol-language-support",
+  "displayName": "CABOL Language Support",
+  "description": "Language support for CABOL (Cardano Business Oriented Language)",
+  "version": "0.1.0",
+  "publisher": "cabol-team",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": ["Programming Languages"],
+  "activationEvents": [
+    "onLanguage:cabol"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [{
+      "id": "cabol",
+      "aliases": ["CABOL", "cabol"],
+      "extensions": [".cabol", ".cbl"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "cabol",
+      "scopeName": "source.cabol",
+      "path": "./syntaxes/cabol.tmLanguage.json"
+    }],
+    "configuration": {
+      "type": "object",
+      "title": "CABOL",
+      "properties": {
+        "cabol.serverPath": {
+          "type": "string",
+          "default": "cabol-lsp",
+          "description": "Path to the CABOL language server executable"
+        },
+        "cabol.trace.server": {
+          "type": "string",
+          "enum": ["off", "messages", "verbose"],
+          "default": "off",
+          "description": "Traces the communication between VS Code and the CABOL language server"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^8.1.0"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.75.0",
+    "@types/node": "^18.x",
+    "typescript": "^5.0.0"
+  }
+}
