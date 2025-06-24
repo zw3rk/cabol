@@ -23,13 +23,19 @@ let get_operator_loc expr _op =
       }
   | _ -> expr.loc
 
-(** Collect locations from arithmetic expressions *)
-let rec collect_arith_locs acc expr =
+(** Collect locations from arithmetic expressions with value mapping *)
+let rec collect_arith_locs value_map acc expr =
   match expr.node with
   | AEOperand op -> 
       (* Track operand identifiers and constants *)
       (match op with
-       | OpIdentifier id -> (id, expr.loc) :: acc
+       | OpIdentifier id -> 
+           (* Track the identifier *)
+           let base = (id, expr.loc) :: acc in
+           (* Also track its constant value if known *)
+           (match List.assoc_opt id value_map with
+            | Some n -> (Printf.sprintf "const_%d" n, expr.loc) :: base
+            | None -> base)
        | OpInteger n -> 
            (Printf.sprintf "const_%d" n, expr.loc) :: acc
        | OpLiteral s ->
@@ -46,11 +52,11 @@ let rec collect_arith_locs acc expr =
       let op_loc = get_operator_loc expr op in
       let acc' = (builtin_name, op_loc) :: acc in
       (* Process operands *)
-      let acc'' = collect_arith_locs acc' left in
-      collect_arith_locs acc'' right
+      let acc'' = collect_arith_locs value_map acc' left in
+      collect_arith_locs value_map acc'' right
 
 (** Collect locations from statements *)
-let rec collect_stmt_locs acc stmt =
+let rec collect_stmt_locs value_map acc stmt =
   match stmt.node with
   | ComputeStmt (id, expr) -> 
       (* Track the destination variable *)
@@ -58,7 +64,7 @@ let rec collect_stmt_locs acc stmt =
       (* Track the entire COMPUTE expression *)
       let acc'' = (compute_expr_marker id, stmt.loc) :: acc' in
       (* Track arithmetic operations within *)
-      collect_arith_locs acc'' expr
+      collect_arith_locs value_map acc'' expr
       
   | MoveStmt (src, dst) -> 
       (* Track the destination *)
@@ -87,19 +93,19 @@ let rec collect_stmt_locs acc stmt =
        | _ -> acc)
        
   | IfStmt { condition; then_stmts; else_stmts; _ } ->
-      let acc' = collect_condition_locs acc condition in
-      let acc'' = List.fold_left collect_stmt_locs acc' then_stmts in
-      Option.fold ~none:acc'' ~some:(List.fold_left collect_stmt_locs acc'') else_stmts
+      let acc' = collect_condition_locs value_map acc condition in
+      let acc'' = List.fold_left (collect_stmt_locs value_map) acc' then_stmts in
+      Option.fold ~none:acc'' ~some:(List.fold_left (collect_stmt_locs value_map) acc'') else_stmts
       
   | EvaluateStmt { when_clauses; when_other; _ } ->
       let acc' = List.fold_left (fun acc (_, stmts) ->
-        List.fold_left collect_stmt_locs acc stmts) acc when_clauses in
-      Option.fold ~none:acc' ~some:(List.fold_left collect_stmt_locs acc') when_other
+        List.fold_left (collect_stmt_locs value_map) acc stmts) acc when_clauses in
+      Option.fold ~none:acc' ~some:(List.fold_left (collect_stmt_locs value_map) acc') when_other
       
   | PerformStmt { varying; until; body; _ } ->
       let acc' = (varying, stmt.loc) :: acc in
-      let acc'' = collect_condition_locs acc' until in
-      List.fold_left collect_stmt_locs acc'' body
+      let acc'' = collect_condition_locs value_map acc' until in
+      List.fold_left (collect_stmt_locs value_map) acc'' body
       
   | DisplayStmt op -> 
       (* Track display operands *)
@@ -109,11 +115,11 @@ let rec collect_stmt_locs acc stmt =
        
   | _ -> acc
 
-and collect_condition_locs acc cond =
+and collect_condition_locs value_map acc cond =
   match cond.node with
   | CondCompare (left, _, right) ->
-      let acc' = collect_arith_locs acc left in
-      collect_arith_locs acc' right
+      let acc' = collect_arith_locs value_map acc left in
+      collect_arith_locs value_map acc' right
   | CondIdentifier (id, cond_name) ->
       (id, cond.loc) :: (cond_name, cond.loc) :: acc
   | CondQualified (cond_name, field, record) ->
@@ -125,9 +131,9 @@ and collect_condition_locs acc cond =
   | CondIn (_item, array) ->
       (array, cond.loc) :: acc
   | CondAnd (left, right) | CondOr (left, right) ->
-      let acc' = collect_condition_locs acc left in
-      collect_condition_locs acc' right
-  | CondNot c -> collect_condition_locs acc c
+      let acc' = collect_condition_locs value_map acc left in
+      collect_condition_locs value_map acc' right
+  | CondNot c -> collect_condition_locs value_map acc c
   | CondFunction (fname, _args) ->
       (fname, cond.loc) :: acc
   | _ -> acc
@@ -135,7 +141,13 @@ and collect_condition_locs acc cond =
 (** Collect locations from data entries *)
 let collect_data_entry_locs acc entry =
   match entry.node with
-  | DataDescription { name; _ } -> (name, entry.loc) :: acc
+  | DataDescription { name; value; _ } -> 
+      let base = (name, entry.loc) :: acc in
+      (* Also map the initial value to support constant folding *)
+      (match value with
+       | Some (OpInteger n) -> 
+           (Printf.sprintf "const_%d" n, entry.loc) :: base
+       | _ -> base)
   | ConditionName { name; _ } -> (name, entry.loc) :: acc
 
 (** Build enhanced location map from program *)
@@ -146,9 +158,19 @@ let build_enhanced_loc_map program =
     ("_program", program.identification.loc);  (* Special marker for overall program location *)
   ] in
   
+  (* Collect from data division and build a value map *)
+  let dd = program.data.node in
+  
+  (* Build a map of variable names to their initial values *)
+  let value_map = List.fold_left (fun acc entry ->
+    match entry.node with
+    | DataDescription { name; value = Some (OpInteger n); _ } ->
+        (name, n) :: acc
+    | _ -> acc
+  ) [] dd.working_storage in
+  
   (* Collect from data division *)
   let data_locs = 
-    let dd = program.data.node in
     let ws_locs = List.fold_left collect_data_entry_locs [] dd.working_storage in
     let datum_locs = List.fold_left collect_data_entry_locs [] dd.datum_record in
     let redeemer_locs = List.fold_left collect_data_entry_locs [] dd.redeemer_record in
@@ -160,7 +182,7 @@ let build_enhanced_loc_map program =
   let proc = program.procedure.node in
   let proc_locs = List.fold_left (fun acc para ->
     List.fold_left (fun acc' stmts ->
-      List.fold_left collect_stmt_locs acc' stmts
+      List.fold_left (collect_stmt_locs value_map) acc' stmts
     ) acc para.node.sentences
   ) [] proc.paragraphs in
   

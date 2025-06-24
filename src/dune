@@ -5,3 +5,8 @@
  (name cabol)
  (modules cabol cli_args)
  (libraries cabol.parser cabol.common cabol.cps cabol.uplc))
+
+(executable
+ (name test_cps_transform)
+ (modules test_cps_transform)
+ (libraries cabol.parser cabol.common cabol.cps))

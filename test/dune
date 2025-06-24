@@ -23,12 +23,8 @@
  (name test_enhanced_sourcemap)
  (libraries cabol_common cabol_uplc zarith unix))
 
-(executable
- (public_name test_full_sourcemap)
- (name test_full_sourcemap)
- (libraries cabol_parser cabol_cps cabol_uplc cabol_common zarith unix))
 
 (executable
- (public_name test_sourcemap_simple)
- (name test_sourcemap_simple)
- (libraries cabol_common cabol_cps cabol_uplc zarith unix))
+ (public_name test_variable_mapping)
+ (name test_variable_mapping)
+ (libraries cabol_common cabol_cps cabol_uplc zarith))
