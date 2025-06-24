@@ -130,10 +130,8 @@ let rec pp_term ctx term =
             start_span ctx (Expression "application")
       in
       
-      (* Opening bracket *)
-      let open_bracket_span = start_span ctx (Bracket "[") in
+      (* Opening bracket - no separate span *)
       emit ctx "[";
-      end_span ctx open_bracket_span;
       
       (* Function *)
       let _ = pp_term ctx f in
@@ -142,10 +140,8 @@ let rec pp_term ctx term =
       (* Argument *)
       let _ = pp_term ctx arg in
       
-      (* Closing bracket *)
-      let close_bracket_span = start_span ctx (Bracket "]") in
+      (* Closing bracket - no separate span *)
       emit ctx "]";
-      end_span ctx close_bracket_span;
       
       end_span ctx span;
       span

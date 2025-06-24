@@ -88,45 +88,27 @@ let flatten_with_stack root =
   in
   
   (* Process spans in order *)
-  let rec process_spans spans current_pos =
+  let rec process_spans spans =
     match spans with
-    | [] -> current_pos
+    | [] -> ()
     | span :: rest ->
-        (* Check if we need to exit any spans before this one starts *)
-        let rec exit_expired_spans pos =
-          match !stack with
-          | [] -> ()
-          | entry :: _ when position_to_string entry.span.end_pos <= position_to_string pos 
-                         && entry.span.end_pos <> entry.span.start_pos ->
-              exit_span entry.span pos;
-              exit_expired_spans pos
-          | _ -> ()
-        in
-        
-        (* Exit spans that end before this one starts *)
-        exit_expired_spans span.start_pos;
-        
         (* Enter this span *)
         enter_span span span.start_pos;
         
         (* Process children if any *)
-        let next_pos = 
-          if span.children <> [] then
-            process_spans span.children span.start_pos
-          else
-            span.end_pos
-        in
+        if span.children <> [] then
+          process_spans span.children;
         
         (* Exit this span *)
         exit_span span span.end_pos;
         
         (* Continue with remaining spans *)
-        process_spans rest next_pos
+        process_spans rest
   in
   
   (* Start processing from root *)
   enter_span root root.start_pos;
-  let _ = process_spans root.children root.start_pos in
+  process_spans root.children;
   exit_span root root.end_pos;
   
   (* Return mappings in order *)
