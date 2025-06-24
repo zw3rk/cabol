@@ -255,14 +255,12 @@ let enhanced_to_source_map mappings =
           name 
         }
     | ResetMapping { pos; parent_span } ->
-        (* Encode reset as a mapping to a special location *)
+        (* Encode reset as a mapping to the parent location *)
         let reset_loc = match parent_span.source_loc with
-          | Some loc -> 
-              (* Use the parent location with column 0 to indicate reset *)
-              { loc with col_start = 0; col_end = 0 }
+          | Some loc -> loc
           | None ->
-              (* Reset to program level - use line 0 *)
-              { Ast.filename = "_test.cabol"; 
+              (* No-loc spans map to $cabol:0:0 *)
+              { Ast.filename = "$cabol"; 
                 line_start = 0; line_end = 0;
                 col_start = 0; col_end = 0 }
         in

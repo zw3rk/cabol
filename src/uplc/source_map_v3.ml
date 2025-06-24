@@ -24,7 +24,7 @@ let json_escape s =
   Buffer.contents buf
 
 (** Convert mappings to VLQ segments with delta encoding and names *)
-let mappings_to_segments_with_names mappings name_index =
+let mappings_to_segments_with_names mappings name_index source_index =
   (* Sort mappings by position *)
   let sorted_mappings = List.sort (fun m1 m2 ->
     let line_cmp = compare m1.generated_pos.line m2.generated_pos.line in
@@ -95,8 +95,11 @@ let mappings_to_segments_with_names mappings name_index =
         [gen_col_delta]
       end else begin
         (* Regular mapping *)
-        (* For now, always use source index 0 (single source file) *)
-        let source_idx = 0 in
+        (* Look up source file index *)
+        let source_idx = 
+          try List.assoc m.source_loc.Cabol_common.Ast.filename source_index
+          with Not_found -> 0  (* Shouldn't happen *)
+        in
         let source_idx_delta = source_idx - state.prev_source_idx in
         
         (* Source position - convert to 0-based *)
@@ -213,7 +216,16 @@ let mappings_to_segments mappings =
     ) (List.rev line_mappings)  (* Reverse to get original order *)
   ) line_groups
 
-let generate ~input_file ~output_file ~mappings =
+let generate ~input_file:_ ~output_file ~mappings =
+  (* Collect unique source files *)
+  let sources = 
+    let files = List.fold_left (fun acc m ->
+      let file = m.Position_tracker.source_loc.Cabol_common.Ast.filename in
+      if List.mem file acc then acc else file :: acc
+    ) [] mappings in
+    List.sort String.compare files
+  in
+  
   (* Collect unique source names (not UPLC builtins) *)
   let names = 
     List.fold_left (fun acc m ->
@@ -229,8 +241,13 @@ let generate ~input_file ~output_file ~mappings =
     List.mapi (fun i name -> (name, i)) names
   in
   
+  (* Build source file index *)
+  let source_index = 
+    List.mapi (fun i file -> (file, i)) sources
+  in
+  
   (* Convert mappings to VLQ segments with name indices *)
-  let segments = mappings_to_segments_with_names mappings name_index in
+  let segments = mappings_to_segments_with_names mappings name_index source_index in
   
   (* Encode to VLQ *)
   let encoded_mappings = Vlq_encoder.encode_mappings segments in
@@ -240,11 +257,11 @@ let generate ~input_file ~output_file ~mappings =
   "version": 3,
   "file": "%s",
   "sourceRoot": "",
-  "sources": ["%s"],
+  "sources": [%s],
   "names": [%s],
   "mappings": "%s"
 }|}
     (json_escape output_file)
-    (json_escape input_file)
+    (String.concat ", " (List.map (fun f -> Printf.sprintf "\"%s\"" (json_escape f)) sources))
     (String.concat ", " (List.map (fun n -> Printf.sprintf "\"%s\"" (json_escape n)) names))
     encoded_mappings

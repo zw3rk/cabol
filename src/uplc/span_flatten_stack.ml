@@ -36,25 +36,30 @@ let flatten_with_stack root =
     debug_print (Printf.sprintf "Entering span #%d at %s" 
       span.id (position_to_string pos));
     
-    (* Add source mapping if span has source location and is not a bracket *)
+    (* Add source mapping if not a bracket *)
     (match span.span_type with
      | Bracket _ -> ()  (* Don't create mappings for brackets *)
      | _ ->
-         (match span.source_loc with
-          | Some loc ->
-              let name = match span.span_type with
-                | Variable n -> Some n
-                | Constant v -> Some (Printf.sprintf "const_%s" v)
-                | Operator n -> Some n
-                | _ -> None
-              in
-              add_mapping (SourceMapping {
-                pos;
-                loc;
-                name;
-                span_type = span.span_type;
-              })
-          | None -> ()));
+         let loc = match span.source_loc with
+           | Some loc -> loc
+           | None -> 
+               (* Map no-loc spans to 0:0 *)
+               { Ast.filename = "$cabol"; 
+                 line_start = 0; line_end = 0;
+                 col_start = 0; col_end = 0 }
+         in
+         let name = match span.span_type with
+           | Variable n -> Some n
+           | Constant _ -> None  (* Don't generate const_ names *)
+           | Operator n -> Some n
+           | _ -> None
+         in
+         add_mapping (SourceMapping {
+           pos;
+           loc;
+           name;
+           span_type = span.span_type;
+         }));
     
     (* Push to stack *)
     stack := { span; entered_at = pos } :: !stack
@@ -71,17 +76,16 @@ let flatten_with_stack root =
          debug_print "Warning: exit_span called with empty stack"
      | entry :: rest when entry.span.id = span.id ->
          stack := rest;
-         (* Add reset mapping only for meaningful spans with source locations *)
+         (* Add reset mapping for meaningful spans *)
          (match span.span_type, rest with
           | Bracket _, _ -> ()  (* No reset for brackets *)
           | _, [] -> ()  (* Back to root, no reset needed *)
-          | _, parent_entry :: _ when span.source_loc <> None ->
-              (* Only add reset if this span had a source location *)
+          | _, parent_entry :: _ ->
+              (* Add reset to parent context *)
               add_mapping (ResetMapping {
                 pos;
                 parent_span = parent_entry.span;
-              })
-          | _, _ -> ())
+              }))
      | _ ->
          debug_print (Printf.sprintf "Warning: span mismatch on exit (expected #%d)" 
            span.id))
@@ -141,8 +145,13 @@ let debug_print_mappings entries =
             (span_type_to_string span_type)
             (match name with Some n -> Printf.sprintf " name=%s" n | None -> "")
       | ResetMapping { pos; parent_span } ->
-          Printf.eprintf "  %s -> [RESET to span #%d: %s]\n"
+          let parent_loc_str = match parent_span.source_loc with
+            | Some loc -> Printf.sprintf "%s:%d:%d" loc.filename loc.line_start loc.col_start
+            | None -> "$cabol:0:0"
+          in
+          Printf.eprintf "  %s -> %s [RESET to span #%d: %s]\n"
             (position_to_string pos)
+            parent_loc_str
             parent_span.id
             (span_type_to_string parent_span.span_type)
     ) entries;

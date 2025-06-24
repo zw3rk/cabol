@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "_test2.uplc",
+  "sourceRoot": "",
+  "sources": ["$cabol", "_test.cabol"],
+  "names": ["RESULT", "[RESET: Expression(lambda)]", "[RESET: Expression(application)]", "z", "addInteger", "[RESET: Expression(COMPUTE)]", "[RESET: Program]"],
+  "mappings": "ACAA,eDDA,CAAA,KCUAA,MDVAC,CCiBID,MDjBJC,CAAAC,CAAA,CAAA,KAAAC,CAAAF,CAAAE,CAAAF,CAAAC,CCgBI,CDhBJ,CCgBuBE,oBDhBvBF,CCcI,eDdJA,CCgBIG,CADA,eACAA,CDhBJH,CAAAA,CCCAI"
+}
