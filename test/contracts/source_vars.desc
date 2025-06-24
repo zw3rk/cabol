@@ -1,0 +1,87 @@
+INPUT: test/contracts/source_vars.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SourceVars.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 BENEFICIARY-PKH PIC X(56).
+   05 DEADLINE PIC 9(18).
+   05 AMOUNT PIC 9(10).
+
+PROCEDURE DIVISION.
+MAIN.
+    * These variable names should be preserved
+    MOVE AMOUNT TO MY-TEMP-VAR.
+    ADD 100 TO MY-TEMP-VAR.
+    
+    MOVE DEADLINE TO CURRENT-TIME.
+    
+    IF MY-TEMP-VAR > 1000
+        REJECT TRANSACTION BECAUSE "Amount too large"
+    END-IF.
+    
+END CONTRACT SourceVars.
+
+OUTPUT: test/contracts/source_vars.uplc
+(program 1.0.0
+(lam DATUM_RECORD
+  [(lam a
+     (force
+       [(builtin ifThenElse)
+         [(builtin lessThanInteger)
+           (con integer 1000)
+           [(builtin headList)
+             [(builtin tailList)
+               [(builtin tailList)
+                 [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]]]
+         (delay (error))
+         (delay (con unit ()))]))
+    [(lam x (con unit ()))
+      [(builtin addInteger)
+        [(builtin headList)
+          [(builtin tailList)
+            [(builtin tailList)
+              [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]]
+        (con integer 100)]]]))
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,8,1,DATUM-RECORD]                  # 01 DATUM-RECORD
+[30]                                     # [(lam a
+[31,1,19,5,MOVE]                         # MOVE DEADLINE TO CURRENT-TIME
+[36]                                     # a (CURRENT-TIME)
+[43]                                     # (force
+[49]                                     # [(builtin ifThenElse)
+[50,1,21,5,IF]                           # IF MY-TEMP-VAR > 1000
+[71]                                     # [(builtin lessThanInteger)
+[72,1,21,20,>]                           # >
+[94,1,21,22,1000]                        # 1000
+[110]                                    # [(builtin headList)
+[111,1,21,8,MY-TEMP-VAR]                 # MY-TEMP-VAR
+[129]                                    # [(builtin tailList)
+[149]                                    # [(builtin tailList)
+[169]                                    # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[213,1,8,1,DATUM-RECORD]                 # DATUM_RECORD
+[228]                                    # (delay (error))
+[235,1,22,9,REJECT]                      # REJECT TRANSACTION
+[241]                                    # (delay (con unit ()))
+[248,1,14,1,MAIN]                        # MAIN (success path)
+[259]                                    # ])
+[265]                                    # [(lam x (con unit ()))
+[266,1,17,5,ADD]                         # ADD 100 TO MY-TEMP-VAR
+[271]                                    # x (result not used)
+[297]                                    # [(builtin addInteger)
+[298,1,17,5,ADD]                         # ADD
+[319]                                    # [(builtin headList)
+[320,1,17,16,MY-TEMP-VAR]                # MY-TEMP-VAR (reading AMOUNT)
+[338]                                    # [(builtin tailList)
+[358]                                    # [(builtin tailList)
+[378]                                    # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[422,1,8,1,DATUM-RECORD]                 # DATUM_RECORD
+[436,1,17,9,100]                         # 100
+[452]                                    # ]]
+[453]                                    # ))
+[454,1,1,1,PROGRAM]                      # (program 1.0.0 ... )
