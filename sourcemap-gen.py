@@ -50,8 +50,7 @@ def parse_input_file(file_path):
     try:
         with open(file_path, 'r') as f:
             for line in f:
-                line = line.strip()
-                if not line:
+                if not line.strip():
                     continue
 
                 if line.startswith("INPUT:"):

@@ -3,6 +3,6 @@
   "file": "_test.uplc",
   "sourceRoot": "",
   "sources": ["_test.cabol"],
-  "names": ["RESULT", "[RESET: Expression(lambda)]", "[RESET: Expression(application)]", "z", "addInteger", "[RESET: Expression(COMPUTE)]", "[RESET: Program]"],
-  "mappings": "AAAA,eADA,CAAA,KAUAA,MAVAC,CAiBID,MAjBJC,CAAAC,CAAA,CAAA,KAAAC,CAAAF,CAAAE,CAAAF,CAAAC,CAgBI,CAhBJ,CAgBuBE,oBAhBvBF,CAcI,eAdJA,CAgBIG,CADA,eACAA,CAhBJH,CAAAA,CACAI"
+  "names": ["PROGRAM", "RESULT", "GOBACK RETURNING", "COMPUTE", "+", "X", "Y"],
+  "mappings": "AAAAA,e,C,KASAC,M,CAOIC,M,C,C,C,K,C,C,C,C,CADAC,CAAmBC,oB,CAAFC,e,CAAIC,e,C,C,C"
 }
