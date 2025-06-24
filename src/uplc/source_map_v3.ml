@@ -221,7 +221,7 @@ let generate ~input_file:_ ~output_file ~mappings =
   let sources = 
     let files = List.fold_left (fun acc m ->
       let file = m.Position_tracker.source_loc.Cabol_common.Ast.filename in
-      if List.mem file acc then acc else file :: acc
+      if file = "" || List.mem file acc then acc else file :: acc
     ) [] mappings in
     List.sort String.compare files
   in

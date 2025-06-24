@@ -98,8 +98,9 @@ let rec pp_term ctx term =
       (match body with
        | Var (Name (s2, _)) when s = s2 ->
            if is_goback_return ctx s2 then
-             let goback_loc = find_loc ctx (goback_return_marker s2) in
-             let goback_span = start_span ctx ~source_loc:goback_loc (Variable s2) in
+             (* Use GOBACK RETURNING as the span name *)
+             let goback_loc = find_loc ctx "GOBACK RETURNING" in
+             let goback_span = start_span ctx ~source_loc:goback_loc (Expression "GOBACK RETURNING") in
              emit ctx s2;
              end_span ctx goback_span
            else
@@ -250,36 +251,30 @@ let generate_complete ~loc_map term =
 
 (** Convert to source map format with reset encoding *)
 let enhanced_to_source_map mappings =
-  (* Convert all mappings, including resets *)
-  List.map (function
-    | SourceMapping { pos; loc; name; _ } ->
-        { Position_tracker.generated_pos = {
+  (* Convert mappings, encoding resets as column-only mappings *)
+  List.filter_map (function
+    | SourceMapping { pos; loc; name; span_type } ->
+        (* Filter out internal names that shouldn't appear in source map *)
+        let filtered_name = match name, span_type with
+          | Some n, _ when n = "z" || n = "addInteger" -> None
+          | Some "GOBACK RETURNING", Expression _ -> Some "GOBACK RETURNING"
+          | Some n, _ -> Some n
+          | None, _ -> None
+        in
+        Some { Position_tracker.generated_pos = {
             Position_tracker.line = pos.line;
             column = pos.column;
           };
           source_loc = loc;
-          name 
+          name = filtered_name
         }
-    | ResetMapping { pos; parent_span } ->
-        (* Encode reset as a mapping to the parent location *)
-        let reset_loc = match parent_span.source_loc with
-          | Some loc -> loc
-          | None ->
-              (* No-loc spans map to 0:0 - filename will be determined from context *)
-              (* This is a bit of a hack - we take the filename from the first mapping *)
-              match mappings with
-              | SourceMapping { loc; _ } :: _ -> 
-                  { loc with line_start = 0; line_end = 0; col_start = 0; col_end = 0 }
-              | _ ->
-                  { Ast.filename = "unknown.cabol"; 
-                    line_start = 0; line_end = 0;
-                    col_start = 0; col_end = 0 }
-        in
-        { Position_tracker.generated_pos = {
+    | ResetMapping { pos; _ } ->
+        (* Reset mappings become column-only mappings (dummy location) *)
+        Some { Position_tracker.generated_pos = {
             Position_tracker.line = pos.line;
             column = pos.column;
           };
-          source_loc = reset_loc;
-          name = Some (Printf.sprintf "[RESET: %s]" (span_type_to_string parent_span.span_type))
+          source_loc = Ast.dummy_loc;  (* This signals a column-only mapping *)
+          name = None
         }
   ) mappings

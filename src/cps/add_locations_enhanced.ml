@@ -83,14 +83,16 @@ let rec collect_stmt_locs value_map acc stmt =
       acc''
       
   | GobackStmt (Some return_val) ->
-      (* Track the return value with special marker for GOBACK context *)
+      (* Track GOBACK RETURNING as a composite span *)
+      let goback_returning_loc = stmt.loc in
+      let acc' = ("GOBACK RETURNING", goback_returning_loc) :: acc in
+      (* Also track the return value *)
       (match return_val with
        | OpIdentifier id -> 
-           (* Regular tracking for declaration context *)
            (id, stmt.loc) :: 
-           (* Special marker for GOBACK RETURNING context *)
-           (goback_return_marker id, stmt.loc) :: acc
-       | _ -> acc)
+           (* Keep the marker for internal use *)
+           (goback_return_marker id, stmt.loc) :: acc'
+       | _ -> acc')
        
   | IfStmt { condition; then_stmts; else_stmts; _ } ->
       let acc' = collect_condition_locs value_map acc condition in
