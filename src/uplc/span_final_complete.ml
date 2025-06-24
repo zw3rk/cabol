@@ -113,11 +113,18 @@ let rec pp_term ctx term =
       span
       
   | Apply (f, arg) ->
+      (* Collect all arguments in a multi-application *)
+      let rec collect_args acc = function
+        | Apply (f', arg') -> collect_args (arg' :: acc) f'
+        | term -> (term, acc)
+      in
+      let (head, args) = collect_args [arg] f in
+      
       (* Check if this is the outermost application of a COMPUTE expression *)
       let compute_info = 
-        match (f, arg) with
-        | (Apply (Builtin _, _), Constant _) ->
-            (* This is the outermost application: [[builtin op] const1] const2 *)
+        match (head, args) with
+        | (Builtin _, _ :: _ :: _) ->
+            (* This is a multi-arg builtin application *)
             List.find_opt (fun (k, _) -> 
               String.starts_with ~prefix:"_compute_expr_" k
             ) ctx.loc_map
@@ -134,12 +141,14 @@ let rec pp_term ctx term =
       (* Opening bracket - no separate span *)
       emit ctx "[";
       
-      (* Function *)
-      let _ = pp_term ctx f in
-      emit ctx " ";
+      (* Head function/builtin *)
+      let _ = pp_term ctx head in
       
-      (* Argument *)
-      let _ = pp_term ctx arg in
+      (* All arguments *)
+      List.iter (fun arg ->
+        emit ctx " ";
+        let _ = pp_term ctx arg in ()
+      ) args;
       
       (* Closing bracket - no separate span *)
       emit ctx "]";
@@ -148,18 +157,33 @@ let rec pp_term ctx term =
       span
       
   | Constant c ->
-      let loc, const_val = match c with
+      let loc, name = match c with
         | Integer n -> 
-            let key = Printf.sprintf "const_%s" (Z.to_string n) in
+            let n_str = Z.to_string n in
+            let key = Printf.sprintf "const_%s" n_str in
             (* Debug constant lookup *)
             if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
               Printf.eprintf "Looking for constant key: %s\n" key;
-            find_loc ctx key, Z.to_string n
-        | String s -> find_loc ctx (Printf.sprintf "const_str_%s" s), s
+            (* First try const_ key, then check if there's a variable at this location *)
+            let const_loc = find_loc ctx key in
+            (match const_loc with
+            | Some loc ->
+                (* Check if there's also a variable name at this location *)
+                let var_name = List.find_opt (fun (k, l) -> 
+                  l = loc && not (String.starts_with ~prefix:"const_" k) && 
+                  not (String.starts_with ~prefix:"_" k)
+                ) ctx.loc_map in
+                (match var_name with
+                 | Some (name, _) -> Some loc, name
+                 | None -> Some loc, n_str)
+            | None -> None, n_str)
+        | String s -> 
+            let key = Printf.sprintf "const_str_%s" s in
+            find_loc ctx key, s
         | _ -> None, "?"
       in
       
-      let span = start_span ctx ~source_loc:loc (Constant const_val) in
+      let span = start_span ctx ~source_loc:loc (Variable name) in
       (match c with
        | Integer n -> 
            emit ctx "(con integer ";
@@ -256,9 +280,12 @@ let enhanced_to_source_map mappings =
     | SourceMapping { pos; loc; name; span_type } ->
         (* Filter out internal names that shouldn't appear in source map *)
         let filtered_name = match name, span_type with
-          | Some n, _ when n = "z" || n = "addInteger" -> None
+          | Some "z", _ -> None  (* Internal lambda parameter *)
+          | Some "addInteger", _ -> Some "+"  (* Map builtin to operator symbol *)
           | Some "GOBACK RETURNING", Expression _ -> Some "GOBACK RETURNING"
           | Some n, _ -> Some n
+          | None, Expression "COMPUTE" -> Some "COMPUTE"
+          | None, Program -> Some "PROGRAM"
           | None, _ -> None
         in
         Some { Position_tracker.generated_pos = {

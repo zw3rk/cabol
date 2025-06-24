@@ -1,0 +1,132 @@
+INPUT: test_sourcemaps/perform_loop.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PerformTest.
+ENVIRONMENT DIVISION.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNTER PIC 9(3).
+01 SUM PIC 9(3).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE 0 TO SUM.
+    PERFORM VARYING COUNTER FROM 1 BY 1 UNTIL COUNTER > 5
+        COMPUTE SUM = SUM + COUNTER
+    END-PERFORM.
+    GOBACK RETURNING SUM.
+END CONTRACT PerformTest.
+
+OUTPUT: test_sourcemaps/perform_loop.uplc
+(program 1.0.0
+[(lam i (con integer 0))
+  [(lam f [(lam x [f (delay [x x])]) (lam x [f (delay [x x])])])
+    (lam self
+      [(lam x x)
+        (con integer 0)
+        (force
+          [(builtin ifThenElse)
+            [(builtin lessThanInteger) (con integer 5) (con integer 0)]
+            (delay (con unit ()))
+            (delay
+              [(lam c
+                 [(lam COUNTER [self COUNTER])
+                   [(builtin addInteger) (con integer 0) (con integer 1)]])
+                [(lam SUM (con unit ()))
+                  [(lam b b)
+                    [(builtin addInteger) (con integer 0) (con integer 0)]]]])])])]])
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[15]                                     # reset
+[16]                                     # [(lam i ... ]
+[17]                                     # (lam i (con integer 0))
+[22]                                     # i
+[24]                                     # (con integer 0)
+[40]                                     # )
+[43]                                     # [(lam f ... ])
+[44]                                     # (lam f ... )
+[49]                                     # f
+[51]                                     # [(lam x ... ])
+[52]                                     # (lam x ... )
+[57]                                     # x
+[59]                                     # [f (delay [x x])]
+[60]                                     # f
+[62]                                     # (delay [x x])
+[69]                                     # [x x]
+[70]                                     # x
+[72]                                     # x
+[73]                                     # ]
+[74]                                     # )
+[75]                                     # ]
+[77]                                     # (lam x ... )
+[82]                                     # x
+[84]                                     # [f (delay [x x])]
+[85]                                     # f
+[87]                                     # (delay [x x])
+[94]                                     # [x x]
+[95]                                     # x
+[97]                                     # x
+[98]                                     # ]
+[99]                                     # )
+[100]                                    # ]
+[101]                                    # )
+[107]                                    # (lam self ... )
+[112,1,14,5,PERFORM]                     # PERFORM VARYING ...
+[117]                                    # self
+[123]                                    # [(lam x x) ... ]
+[124]                                    # (lam x x)
+[133,1,13,5]                             # 0 from MOVE 0 TO SUM
+[149]                                    # (force ... )
+[156]                                    # [(builtin ifThenElse) ... ]
+[157,1,14,38,UNTIL]                      # UNTIL COUNTER > 5
+[158]                                    # (builtin ifThenElse)
+[178]                                    # [(builtin lessThanInteger) ... ]
+[179,1,14,51,>]                          # >
+[180]                                    # (builtin lessThanInteger)
+[203,1,14,53]                            # 5
+[219,1,14,38]                            # COUNTER initial value 0 (will be 1)
+[235]                                    # ]
+[243]                                    # (delay (con unit ()))
+[265]                                    # (delay ... )
+[272]                                    # [(lam c ... ]
+[273]                                    # (lam c ... )
+[278]                                    # c
+[281]                                    # [(lam COUNTER ... ]
+[282,1,14,17,COUNTER]                    # COUNTER
+[287,1,8,3,COUNTER]                      # COUNTER declaration
+[294]                                    # [self COUNTER]
+[295]                                    # self
+[300]                                    # COUNTER
+[307]                                    # ]
+[317]                                    # [(builtin addInteger) ... ]
+[318,1,14,31,BY]                         # BY 1
+[319]                                    # (builtin addInteger)
+[339,1,14,17]                            # COUNTER current value
+[356,1,14,34]                            # 1
+[371]                                    # ]
+[372]                                    # )
+[379]                                    # [(lam SUM ... ]
+[380,1,15,9,COMPUTE]                     # COMPUTE SUM = SUM + COUNTER
+[385,1,9,3,SUM]                          # SUM declaration
+[389]                                    # (con unit ())
+[403]                                    # )
+[413]                                    # [(lam b b) ... ]
+[414]                                    # (lam b b)
+[423]                                    # [(builtin addInteger) ... ]
+[424,1,15,9,COMPUTE]                     # COMPUTE SUM = SUM + COUNTER
+[425,1,15,23,+]                          # +
+[446,1,15,9,COMPUTE]                     # COMPUTE SUM = SUM + COUNTER
+[447,1,15,21,SUM]                        # SUM
+[464,1,15,9,COMPUTE]                     # COMPUTE SUM = SUM + COUNTER
+[465,1,15,25,COUNTER]                    # COUNTER
+[481]                                    # ]
+[482]                                    # ]
+[483]                                    # ]
+[484]                                    # ]
+[485]                                    # )
+[486]                                    # ]
+[487]                                    # )
+[488]                                    # ]
+[489]                                    # )
+[490]                                    # ]
+[491]                                    # ]
+[492,1,1,1,PROGRAM]                      # (program 1.0.0 ... )

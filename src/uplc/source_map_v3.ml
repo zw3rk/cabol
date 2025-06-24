@@ -217,11 +217,15 @@ let mappings_to_segments mappings =
   ) line_groups
 
 let generate ~input_file:_ ~output_file ~mappings =
-  (* Collect unique source files *)
+  (* Collect unique source files, excluding dummy locations *)
   let sources = 
     let files = List.fold_left (fun acc m ->
-      let file = m.Position_tracker.source_loc.Cabol_common.Ast.filename in
-      if file = "" || List.mem file acc then acc else file :: acc
+      (* Skip dummy locations (empty filename or 0:0 position) *)
+      if m.Position_tracker.source_loc = Cabol_common.Ast.dummy_loc then
+        acc
+      else
+        let file = m.Position_tracker.source_loc.Cabol_common.Ast.filename in
+        if file = "" || List.mem file acc then acc else file :: acc
     ) [] mappings in
     List.sort String.compare files
   in

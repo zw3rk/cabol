@@ -1,0 +1,155 @@
+INPUT: test_sourcemaps/evaluate_when.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EvaluateTest.
+ENVIRONMENT DIVISION.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 GRADE PIC 9(3).
+01 RESULT PIC 9(3).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE 85 TO GRADE.
+    EVALUATE TRUE
+        WHEN GRADE >= 90
+            MOVE 4 TO RESULT
+        WHEN GRADE >= 80
+            MOVE 3 TO RESULT
+        WHEN GRADE >= 70
+            MOVE 2 TO RESULT
+        WHEN OTHER
+            MOVE 1 TO RESULT
+    END-EVALUATE.
+    GOBACK RETURNING RESULT.
+END CONTRACT EvaluateTest.
+
+OUTPUT: test_sourcemaps/evaluate_when.uplc
+(program 1.0.0
+[(lam g (con integer 0))
+  (force
+    [(builtin ifThenElse)
+      [(lam f
+         (force
+           [(builtin ifThenElse)
+             f
+             (delay (lam t (lam f f)))
+             (delay (lam t (lam f t)))]))
+        [(builtin lessThanInteger) (con integer 85) (con integer 90)]]
+      (delay (con unit ()))
+      (delay
+        (force
+          [(builtin ifThenElse)
+            [(lam c
+               (force
+                 [(builtin ifThenElse)
+                   c
+                   (delay (lam t (lam f f)))
+                   (delay (lam t (lam f t)))]))
+              [(builtin lessThanInteger) (con integer 85) (con integer 80)]]
+            (delay (con unit ()))
+            (delay
+              (force
+                [(builtin ifThenElse)
+                  [(lam z
+                     (force
+                       [(builtin ifThenElse)
+                         z
+                         (delay (lam t (lam f f)))
+                         (delay (lam t (lam f t)))]))
+                    [(builtin lessThanInteger)
+                      (con integer 85)
+                      (con integer 70)]]
+                  (delay (con unit ()))
+                  (delay (con unit ()))]))]))])])
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[15]                                     # reset
+[16]                                     # [(lam g ... ]
+[17]                                     # (lam g (con integer 0))
+[22]                                     # g
+[24]                                     # (con integer 0)
+[40]                                     # )
+[45]                                     # (force ... )
+[52]                                     # [(builtin ifThenElse) ... ]
+[53,1,14,5,EVALUATE]                     # EVALUATE TRUE
+[54]                                     # (builtin ifThenElse)
+[74]                                     # [(lam f ... ]
+[75]                                     # (lam f ... )
+[80]                                     # f
+[90]                                     # (force ... )
+[97]                                     # [(builtin ifThenElse) ... ]
+[98]                                     # (builtin ifThenElse)
+[118]                                    # f
+[132]                                    # (delay (lam t (lam f f)))
+[155]                                    # (delay (lam t (lam f t)))
+[178]                                    # ]
+[179]                                    # )
+[180]                                    # )
+[187]                                    # [(builtin lessThanInteger) ... ]
+[188,1,15,14,>=]                         # WHEN GRADE >= 90
+[189]                                    # (builtin lessThanInteger)
+[212,1,13,5]                             # 85 from MOVE 85 TO GRADE
+[228,1,15,23]                            # 90
+[243]                                    # ]
+[244]                                    # ]
+[252]                                    # (delay (con unit ()))
+[274]                                    # (delay ... )
+[281]                                    # (force ... )
+[288]                                    # [(builtin ifThenElse) ... ]
+[289,1,17,9,WHEN]                        # WHEN GRADE >= 80
+[290]                                    # (builtin ifThenElse)
+[310]                                    # [(lam c ... ]
+[311]                                    # (lam c ... )
+[316]                                    # c
+[326]                                    # (force ... )
+[333]                                    # [(builtin ifThenElse) ... ]
+[334]                                    # (builtin ifThenElse)
+[354]                                    # c
+[368]                                    # (delay (lam t (lam f f)))
+[391]                                    # (delay (lam t (lam f t)))
+[414]                                    # ]
+[415]                                    # )
+[416]                                    # )
+[423]                                    # [(builtin lessThanInteger) ... ]
+[424,1,17,14,>=]                         # WHEN GRADE >= 80
+[425]                                    # (builtin lessThanInteger)
+[448,1,13,5]                             # 85 from MOVE 85 TO GRADE
+[464,1,17,23]                            # 80
+[479]                                    # ]
+[480]                                    # ]
+[488]                                    # (delay (con unit ()))
+[510]                                    # (delay ... )
+[517]                                    # (force ... )
+[524]                                    # [(builtin ifThenElse) ... ]
+[525,1,19,9,WHEN]                        # WHEN GRADE >= 70
+[526]                                    # (builtin ifThenElse)
+[546]                                    # [(lam z ... ]
+[547]                                    # (lam z ... )
+[552]                                    # z
+[562]                                    # (force ... )
+[569]                                    # [(builtin ifThenElse) ... ]
+[570]                                    # (builtin ifThenElse)
+[590]                                    # z
+[604]                                    # (delay (lam t (lam f f)))
+[627]                                    # (delay (lam t (lam f t)))
+[650]                                    # ]
+[651]                                    # )
+[652]                                    # )
+[659]                                    # [(builtin lessThanInteger) ... ]
+[660,1,19,14,>=]                         # WHEN GRADE >= 70
+[661]                                    # (builtin lessThanInteger)
+[686,1,13,5]                             # 85 from MOVE 85 TO GRADE  
+[703,1,19,23]                            # 70
+[719]                                    # ]
+[720]                                    # ]
+[728]                                    # (delay (con unit ()))
+[750]                                    # (delay (con unit ()))
+[772]                                    # ]
+[773]                                    # )
+[774]                                    # )
+[775]                                    # ]
+[776]                                    # )
+[777]                                    # ]
+[778]                                    # )
+[779]                                    # ]
+[780,1,1,1,PROGRAM]                      # (program 1.0.0 ... )
