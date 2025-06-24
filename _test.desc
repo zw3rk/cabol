@@ -1,0 +1,45 @@
+INPUT: _test.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. Example.
+ENVIRONMENT DIVISION.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 X PIC 9(3).
+01 Y PIC 9(3).
+01 RESULT PIC 9(3).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE 5 TO X.
+    MOVE 3 TO Y.
+    COMPUTE RESULT = X + Y.
+    GOBACK RETURNING RESULT.
+
+END CONTRACT Example.
+
+
+OUTPUT: _test.uplc
+(program 1.0.0 [(lam RESULT RESULT) [(lam z z) [(builtin addInteger) (con integer 5) (con integer 3)]]])
+
+# 1-based absolute indices, will need to be convereted to 0 based VLQ encoded "mappings".
+[1,1,1,1,PROGRAM]                # (program 1.0.0 ... )
+[15]                             # reset
+[16]                             # [(lam RESULT RESULT) ... ]
+[17,1,17,5,GOBACK RETURNING]     # GOBACK RETURNING RESULT.
+[22,1,16,13,RESULT]
+[28,1,17,5,GOBACK RETURNING]     # GOBACK RETURNING RESULT.
+[29,1,17,22,RESULT]              # Returning Result
+[35,1,17,5,GOBACK RETURNING]     # GOBACK RETURNING RESULT.
+[36]                             # [(lam RESULT RESULT) ... ]
+[37]                             # [(lam z z) ... ]
+[38]                             # (lam z z)
+[47]                             # [(lam z z) ... ]
+[48,1,16,5,COMPUTE]              # COMPUTE RESULT = ...
+[49,1,16,24,+]                   # +
+[69,1,16,5,COMPUTE]              # COMPUTE RESULT = ...
+[70,1,16,22,X]                   # X
+[85,1,16,5,COMPUTE]              # COMPUTE RESULT = ...
+[86,1,16,26,Y]                   # Y
+[101,1,16,5,COMPUTE]             # COMPUTE RESULT = ...
+[102]                            # [(lam z z) ... ]
+[103]                            # [(lam RESULT RESULT) ... ]
+[104,1,1,1,PROGRAM]              # (program 1.0.0 ... )
