@@ -224,8 +224,9 @@ let generate_complete ~loc_map term =
   
   let ctx = create_context loc_map in
   
-  (* Root span *)
-  let root_span = start_span ctx Program in
+  (* Root span with program location *)
+  let program_loc = find_loc ctx "_program" in
+  let root_span = start_span ctx ~source_loc:program_loc Program in
   ctx.root_span <- Some root_span;
   emit ctx "(program 1.0.0 ";
   let _ = pp_term ctx term in

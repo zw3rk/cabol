@@ -140,6 +140,12 @@ let collect_data_entry_locs acc entry =
 
 (** Build enhanced location map from program *)
 let build_enhanced_loc_map program =
+  (* Add program-level location from IDENTIFICATION DIVISION *)
+  let program_locs = [
+    (program.identification.node.contract_id, program.identification.loc);
+    ("_program", program.identification.loc);  (* Special marker for overall program location *)
+  ] in
+  
   (* Collect from data division *)
   let data_locs = 
     let dd = program.data.node in
@@ -158,4 +164,4 @@ let build_enhanced_loc_map program =
     ) acc para.node.sentences
   ) [] proc.paragraphs in
   
-  data_locs @ proc_locs
+  program_locs @ data_locs @ proc_locs
