@@ -89,6 +89,15 @@ let compile_command opts =
           codegen_field_info final_prog.params final_prog.body 
       in
       
+      (* Apply UPLC optimizations if requested *)
+      let optimized_term = 
+        if opts.optimize then
+          Cabol_uplc.Optimize.optimize uplc_prog.Cabol_uplc.Uplc_ast.term
+        else
+          uplc_prog.Cabol_uplc.Uplc_ast.term
+      in
+      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
+      
       (* Generate source map if requested *)
       if opts.source_map then begin
         (* Build enhanced location map from AST *)

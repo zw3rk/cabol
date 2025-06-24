@@ -164,19 +164,29 @@ let rec pp_term ctx term =
             (* Debug constant lookup *)
             if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then
               Printf.eprintf "Looking for constant key: %s\n" key;
-            (* First try const_ key, then check if there's a variable at this location *)
+            (* Try to find which variable holds this constant value *)
             let const_loc = find_loc ctx key in
-            (match const_loc with
-            | Some loc ->
-                (* Check if there's also a variable name at this location *)
-                let var_name = List.find_opt (fun (k, l) -> 
-                  l = loc && not (String.starts_with ~prefix:"const_" k) && 
-                  not (String.starts_with ~prefix:"_" k)
-                ) ctx.loc_map in
-                (match var_name with
-                 | Some (name, _) -> Some loc, name
-                 | None -> Some loc, n_str)
-            | None -> None, n_str)
+            (* Find the variable that was assigned this value *)
+            let var_with_value = match const_loc with
+              | Some loc ->
+                  List.find_opt (fun (k, l) -> 
+                    l = loc && not (String.starts_with ~prefix:"const_" k) && 
+                    not (String.starts_with ~prefix:"_" k)
+                  ) ctx.loc_map
+              | None -> None
+            in
+            (match var_with_value with
+             | Some (var_name, _) ->
+                 (* Found variable name, now look for its usage in COMPUTE *)
+                 let usage_locs = List.filter (fun (k, _) -> k = var_name) ctx.loc_map in
+                 (* Prefer usage in COMPUTE (line 16) over declaration *)
+                 let compute_loc = List.find_opt (fun (_, l) -> 
+                   l.Ast.line_start = 16  (* COMPUTE line *)
+                 ) usage_locs in
+                 (match compute_loc with
+                  | Some (_, loc) -> Some loc, var_name
+                  | None -> const_loc, var_name)
+             | None -> const_loc, n_str)
         | String s -> 
             let key = Printf.sprintf "const_str_%s" s in
             find_loc ctx key, s

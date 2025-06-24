@@ -22,7 +22,7 @@ type stack_entry = {
 }
 
 (* Generate mappings from a span tree using stack-based algorithm *)
-let flatten_with_stack ~source_file root =
+let flatten_with_stack ~source_file:_ root =
   let mappings = ref [] in
   let stack = ref [] in
   
@@ -43,15 +43,14 @@ let flatten_with_stack ~source_file root =
          let loc = match span.source_loc with
            | Some loc -> loc
            | None -> 
-               (* Map no-loc spans to 0:0 of the current source file *)
-               { Ast.filename = source_file;
-                 line_start = 0; line_end = 0;
-                 col_start = 0; col_end = 0 }
+               (* No-loc spans should be dummy locations for column-only mappings *)
+               Ast.dummy_loc
          in
          let name = match span.span_type with
            | Variable n -> Some n
            | Constant _ -> None  (* Don't generate const_ names *)
            | Operator n -> Some n
+           | Expression "GOBACK RETURNING" -> Some "GOBACK RETURNING"
            | _ -> None
          in
          add_mapping (SourceMapping {
