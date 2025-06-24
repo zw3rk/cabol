@@ -22,7 +22,7 @@ type stack_entry = {
 }
 
 (* Generate mappings from a span tree using stack-based algorithm *)
-let flatten_with_stack root =
+let flatten_with_stack ~source_file root =
   let mappings = ref [] in
   let stack = ref [] in
   
@@ -43,8 +43,8 @@ let flatten_with_stack root =
          let loc = match span.source_loc with
            | Some loc -> loc
            | None -> 
-               (* Map no-loc spans to 0:0 *)
-               { Ast.filename = "$cabol"; 
+               (* Map no-loc spans to 0:0 of the current source file *)
+               { Ast.filename = source_file;
                  line_start = 0; line_end = 0;
                  col_start = 0; col_end = 0 }
          in
@@ -147,7 +147,11 @@ let debug_print_mappings entries =
       | ResetMapping { pos; parent_span } ->
           let parent_loc_str = match parent_span.source_loc with
             | Some loc -> Printf.sprintf "%s:%d:%d" loc.filename loc.line_start loc.col_start
-            | None -> "$cabol:0:0"
+            | None -> 
+                (* For no-loc spans, try to infer the source file from other mappings *)
+                match List.find_opt (function SourceMapping { loc; _ } -> loc.filename <> "" | _ -> false) entries with
+                | Some (SourceMapping { loc; _ }) -> Printf.sprintf "%s:0:0" loc.filename
+                | _ -> "unknown:0:0"
           in
           Printf.eprintf "  %s -> %s [RESET to span #%d: %s]\n"
             (position_to_string pos)

@@ -235,7 +235,13 @@ let generate_complete ~loc_map term =
   debug_span_tree root_span;
   
   (* Flatten the span tree using stack-based algorithm *)
-  let mapping_entries = flatten_with_stack root_span in
+  (* Get source filename from location map or use a default *)
+  let source_file = 
+    match List.find_opt (fun (_, loc) -> loc.Ast.filename <> "") loc_map with
+    | Some (_, loc) -> loc.Ast.filename
+    | None -> "unknown.cabol"
+  in
+  let mapping_entries = flatten_with_stack ~source_file root_span in
   
   (* Debug print mappings *)
   debug_print_mappings mapping_entries;
@@ -259,10 +265,15 @@ let enhanced_to_source_map mappings =
         let reset_loc = match parent_span.source_loc with
           | Some loc -> loc
           | None ->
-              (* No-loc spans map to $cabol:0:0 *)
-              { Ast.filename = "$cabol"; 
-                line_start = 0; line_end = 0;
-                col_start = 0; col_end = 0 }
+              (* No-loc spans map to 0:0 - filename will be determined from context *)
+              (* This is a bit of a hack - we take the filename from the first mapping *)
+              match mappings with
+              | SourceMapping { loc; _ } :: _ -> 
+                  { loc with line_start = 0; line_end = 0; col_start = 0; col_end = 0 }
+              | _ ->
+                  { Ast.filename = "unknown.cabol"; 
+                    line_start = 0; line_end = 0;
+                    col_start = 0; col_end = 0 }
         in
         { Position_tracker.generated_pos = {
             Position_tracker.line = pos.line;
