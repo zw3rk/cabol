@@ -1,0 +1,127 @@
+INPUT: test/contracts/arithmetic_proper.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ArithmeticProper.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+  01 TOTAL-PRICE PIC 9(10).
+
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 PRICE PIC 9(10).
+   05 TAX-RATE PIC 9(10).
+01 REDEEMER-RECORD.
+   05 PAYMENT PIC 9(10).
+01 SCRIPT-CONTEXT-RECORD.
+   05 DUMMY PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    COMPUTE TOTAL-PRICE = PRICE + (PRICE * TAX-RATE / 100)
+    IF PAYMENT IS LESS THAN TOTAL-PRICE
+        REJECT TRANSACTION BECAUSE "Insufficient payment"
+    END-IF.
+    
+END CONTRACT ArithmeticProper.
+
+OUTPUT: test/contracts/arithmetic_proper.uplc
+(program 1.0.0
+(lam DATUM_RECORD
+  (lam REDEEMER_RECORD
+    (lam SCRIPT_CONTEXT_RECORD
+      [(lam TOTAL_PRICE
+         (force
+           [(builtin ifThenElse)
+             [(builtin lessThanInteger)
+               [(builtin headList)
+                 [(builtin sndPair) [(builtin unConstrData) REDEEMER_RECORD]]]
+               TOTAL_PRICE]
+             (delay (error))
+             (delay (con unit ()))]))
+        [(lam y
+           [(lam z z)
+             [(builtin addInteger)
+               [(builtin headList)
+                 [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]
+               y]])
+          [(lam x [(lam c c) [(builtin divideInteger) x (con integer 100)]])
+            [(lam f f)
+              [(builtin multiplyInteger)
+                [(builtin headList)
+                  [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]
+                [(builtin headList)
+                  [(builtin tailList)
+                    [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]]]]]]))))
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,11,1,DATUM-RECORD]                 # 01 DATUM-RECORD
+[30,1,14,1,REDEEMER-RECORD]              # 01 REDEEMER-RECORD
+[50,1,16,1,SCRIPT-CONTEXT-RECORD]        # 01 SCRIPT-CONTEXT-RECORD
+[68]                                     # [(lam TOTAL_PRICE
+[69,1,8,3,TOTAL-PRICE]                   # 01 TOTAL-PRICE
+[81]                                     # (force
+[87]                                     # [(builtin ifThenElse)
+[88,1,22,5,IF]                           # IF PAYMENT IS LESS THAN TOTAL-PRICE
+[109]                                    # [(builtin lessThanInteger)
+[110,1,22,20,LESS THAN]                  # IS LESS THAN
+[132]                                    # [(builtin headList)
+[133,1,22,8,PAYMENT]                     # PAYMENT
+[151]                                    # [(builtin sndPair) [(builtin unConstrData) REDEEMER_RECORD]]
+[195,1,14,1,REDEEMER-RECORD]             # REDEEMER_RECORD
+[210]                                    # TOTAL_PRICE
+[211,1,22,29,TOTAL-PRICE]                # TOTAL-PRICE
+[222]                                    # (delay (error))
+[229,1,23,9,REJECT]                      # REJECT TRANSACTION
+[235]                                    # (delay (con unit ()))
+[242,1,20,1,MAIN]                        # MAIN (success path)
+[253]                                    # ])
+[259]                                    # [(lam y
+[260,1,21,5,COMPUTE]                     # COMPUTE TOTAL-PRICE = ...
+[265]                                    # y
+[270]                                    # [(lam z z)
+[271,1,21,5,COMPUTE]                     # COMPUTE TOTAL-PRICE = ...
+[276]                                    # z
+[278]                                    # z
+[284]                                    # [(builtin addInteger)
+[285,1,21,31,+]                          # +
+[306]                                    # [(builtin headList)
+[307,1,21,24,PRICE]                      # PRICE
+[325]                                    # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[369,1,11,1,DATUM-RECORD]                # DATUM_RECORD
+[382]                                    # y
+[383]                                    # ])
+[389]                                    # [(lam x [(lam c c) [(builtin divideInteger) x (con integer 100)]])
+[390,1,21,5,COMPUTE]                     # COMPUTE TOTAL-PRICE = ...
+[395]                                    # x
+[397]                                    # [(lam c c) [(builtin divideInteger) x (con integer 100)]]
+[398,1,21,5,COMPUTE]                     # COMPUTE TOTAL-PRICE = ...
+[403]                                    # c
+[405]                                    # c
+[407]                                    # [(builtin divideInteger) x (con integer 100)]
+[408,1,21,51,/]                          # /
+[429]                                    # x
+[431,1,21,53,100]                        # 100
+[447]                                    # ]
+[453]                                    # [(lam f f)
+[454,1,21,5,COMPUTE]                     # COMPUTE TOTAL-PRICE = ...
+[459]                                    # f
+[461]                                    # f
+[467]                                    # [(builtin multiplyInteger)
+[468,1,21,42,*]                          # *
+[489]                                    # [(builtin headList)
+[490,1,21,35,PRICE]                      # PRICE
+[508]                                    # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[552,1,11,1,DATUM-RECORD]                # DATUM_RECORD
+[565]                                    # [(builtin headList)
+[566,1,21,44,TAX-RATE]                   # TAX-RATE
+[584]                                    # [(builtin tailList)
+[604]                                    # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[648,1,11,1,DATUM-RECORD]                # DATUM_RECORD
+[661]                                    # ]]]]
+[662]                                    # ]
+[663]                                    # ]]
+[664]                                    # ]))))
+[665,1,1,1,PROGRAM]                      # (program 1.0.0 ... )

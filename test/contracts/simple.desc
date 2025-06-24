@@ -1,0 +1,62 @@
+INPUT: test/contracts/simple.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SimpleTest.
+AUTHOR. "Test Author".
+VERSION. "1.0.0".
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 AMOUNT PIC 9(18).
+01 REDEEMER-RECORD.
+   05 ACTION PIC X(10).
+01 SCRIPT-CONTEXT-RECORD.
+   05 TX-INFO.
+      10 INPUTS OCCURS 10 TIMES.
+
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+    IF AMOUNT > 1000
+        REJECT TRANSACTION BECAUSE "Amount too large"
+    END-IF.
+    
+END CONTRACT SimpleTest.
+
+OUTPUT: test/contracts/simple.uplc
+(program 1.0.0
+(lam DATUM_RECORD
+  (lam REDEEMER_RECORD
+    (lam SCRIPT_CONTEXT_RECORD
+      (force
+        [(builtin ifThenElse)
+          [(builtin lessThanInteger)
+            (con integer 1000)
+            [(builtin headList)
+              [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]
+          (delay (error))
+          (delay (con unit ()))])))))
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,10,1,DATUM-RECORD]                 # 01 DATUM-RECORD
+[30,1,12,1,REDEEMER-RECORD]              # 01 REDEEMER-RECORD
+[50,1,14,1,SCRIPT-CONTEXT-RECORD]        # 01 SCRIPT-CONTEXT-RECORD
+[68]                                     # (force
+[74]                                     # [(builtin ifThenElse)
+[75,1,20,5,IF]                           # IF AMOUNT > 1000
+[96]                                     # [(builtin lessThanInteger)
+[97,1,20,15,>]                           # >
+[119,1,20,17,1000]                       # 1000
+[135]                                     # [(builtin headList)
+[136,1,20,8,AMOUNT]                      # AMOUNT
+[155]                                     # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[199,1,10,1,DATUM-RECORD]                # DATUM_RECORD
+[212]                                     # ]]
+[214]                                     # (delay (error))
+[221,1,21,9,REJECT]                      # REJECT TRANSACTION
+[227]                                     # (delay (con unit ()))
+[234,1,19,1,MAIN-LOGIC]                  # MAIN-LOGIC (success path)
+[245]                                     # ]))))
+[246,1,1,1,PROGRAM]                      # (program 1.0.0 ... )

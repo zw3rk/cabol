@@ -1,0 +1,36 @@
+INPUT: test/contracts/always_accept.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. AlwaysAccept.
+AUTHOR. "Test Suite".
+VERSION. "1.0.0".
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 FILLER PIC X(1).
+01 REDEEMER-RECORD.
+   05 FILLER PIC X(1).
+01 SCRIPT-CONTEXT-RECORD.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    * This contract always accepts - it does nothing and returns success
+    * No REJECT statement means the contract succeeds
+    
+END CONTRACT AlwaysAccept.
+
+OUTPUT: test/contracts/always_accept.uplc
+(program 1.0.0
+(lam DATUM_RECORD
+  (lam REDEEMER_RECORD (lam SCRIPT_CONTEXT_RECORD (con unit ())))))
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,10,1,DATUM-RECORD]                 # 01 DATUM-RECORD
+[30,1,12,1,REDEEMER-RECORD]              # 01 REDEEMER-RECORD
+[50,1,14,1,SCRIPT-CONTEXT-RECORD]        # 01 SCRIPT-CONTEXT-RECORD
+[68,1,18,1,MAIN]                         # MAIN
+[77,1,1,1,PROGRAM]                       # (program 1.0.0 ... )

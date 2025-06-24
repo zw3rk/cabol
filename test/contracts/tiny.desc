@@ -1,0 +1,22 @@
+INPUT: test/contracts/tiny.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. Tiny.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+MAIN.
+    REJECT TRANSACTION.
+    
+END CONTRACT Tiny.
+
+OUTPUT: test/contracts/tiny.uplc
+(program 1.0.0
+(error))
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,10,5,REJECT]                       # REJECT TRANSACTION
+[21,1,1,1,PROGRAM]                       # (program 1.0.0 ... )
