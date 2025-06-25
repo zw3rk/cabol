@@ -9,7 +9,6 @@
    cabol.uplc
    linol
    linol-lwt
-   lsp
    jsonrpc
    yojson
    lwt

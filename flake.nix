@@ -37,7 +37,7 @@
             ocamlPackages.linol
             ocamlPackages.linol-lwt
             ocamlPackages.jsonrpc
-            ocamlPackages.lsp
+            # lsp is included via linol
             ocamlPackages.yojson
             ocamlPackages.ppx_yojson_conv_lib
             ocamlPackages.logs
