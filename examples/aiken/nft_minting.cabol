@@ -45,7 +45,7 @@
       *
       * Check specified UTXO is being spent
            MOVE 'N' TO WS-UTXO-FOUND.
-           
+
            PERFORM VARYING WS-IDX FROM 1 BY 1
                    UNTIL WS-IDX > 10 OR UTXO-FOUND
               IF INPUT-TX-HASH(WS-IDX) = UTXO-TX-HASH

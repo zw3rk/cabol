@@ -3,6 +3,18 @@
 open Cabol_common.Ast
 open Lsp.Types
 
+(** Extract symbols from AST.
+    Returns a list of all symbols (variables, paragraphs, etc.) found in the program. *)
+val extract_symbols : program -> Lsp_types.symbol_info list
+
+(** Find all references to a symbol in the AST.
+    Returns a list of locations where the symbol is referenced. *)
+val find_references : program -> string -> loc list
+
+(** Find symbol definition location.
+    Returns the location where the symbol is defined, if found. *)
+val find_definition : program -> string -> loc option
+
 (** Extract text at a given range from document content *)
 val get_text_at_range : string -> Range.t -> string option
 
@@ -15,11 +27,11 @@ val find_identifier_at_pos : program -> Position.t -> (string * loc) option
 
 (** Collect all symbol definitions from AST.
     Returns a hashtable mapping symbol names to their information. *)
-val collect_symbols : program -> (string, Lsp_state.symbol_info) Hashtbl.t
+val collect_symbols : program -> (string, Lsp_types.symbol_info) Hashtbl.t
 
 (** Collect all references to symbols in the AST.
     Updates the references field in the symbol_info records. *)
-val collect_references : program -> (string, Lsp_state.symbol_info) Hashtbl.t -> unit
+val collect_references : program -> (string, Lsp_types.symbol_info) Hashtbl.t -> unit
 
 (** Build document symbols hierarchy for outline view *)
 val build_document_symbols : program -> DocumentSymbol.t list

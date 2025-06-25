@@ -3,7 +3,7 @@
   "displayName": "CABOL Language Support",
   "description": "Language support for CABOL (Cardano Business Oriented Language)",
   "version": "0.1.0",
-  "publisher": "cabol-team",
+  "publisher": "zw3rk pte ltd",
   "engines": {
     "vscode": "^1.74.0"
   },
@@ -15,9 +15,6 @@
     "cardano",
     "smart contracts",
     "blockchain"
-  ],
-  "activationEvents": [
-    "onLanguage:cabol"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -39,6 +36,12 @@
         "language": "cabol",
         "scopeName": "source.cabol",
         "path": "./syntaxes/cabol.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "cabol.showOutput",
+        "title": "CABOL: Show Language Server Output"
       }
     ],
     "configuration": {

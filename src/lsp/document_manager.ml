@@ -49,14 +49,25 @@ let apply_content_changes (content : string) (changes : TextDocumentContentChang
 let analyze_and_update_state state uri content =
   let (ast, diagnostics) = Diagnostics.analyze_document content in
   
-  (* Update AST and diagnostics *)
-  Lsp_state.update_document_ast state uri ast diagnostics;
+  (* Build document symbols *)
+  let symbols = match ast with
+    | Some ast -> Lsp_utils.build_document_symbols ast
+    | None -> []
+  in
   
-  (* Extract and update symbols if we have an AST *)
+  (* Update document with all information *)
+  let version = match Lsp_state.get_document state uri with
+    | Some doc -> doc.version + 1
+    | None -> 0
+  in
+  Lsp_state.update_document state uri ~version ~content ~ast ~diagnostics ~symbols;
+  
+  (* Update symbol table if we have an AST *)
   (match ast with
    | Some ast ->
-       let symbols = Lsp_utils.extract_symbols ast in
-       Lsp_state.update_document_symbols state uri symbols
+       let symbol_table = Lsp_utils.collect_symbols ast in
+       Lsp_utils.collect_references ast symbol_table;
+       Lsp_state.update_symbols state uri symbol_table
    | None -> ());
   
   (ast, diagnostics)
@@ -69,7 +80,7 @@ let on_document_open state params =
   let content = params.textDocument.text in
   
   (* Create document in state *)
-  let _ = Lsp_state.update_document state uri version content in
+  let _ = Lsp_state.update_document state uri ~version ~content ~ast:None ~diagnostics:[] ~symbols:[] in
   
   (* Analyze and get diagnostics *)
   let (_, diagnostics) = analyze_and_update_state state uri content in
@@ -90,7 +101,7 @@ let on_document_change state params =
       let new_content = apply_content_changes doc.content params.contentChanges in
       
       (* Update document *)
-      let _ = Lsp_state.update_document state uri version new_content in
+      (* Will be updated in analyze_and_update_state *)
       
       (* Analyze and get diagnostics *)
       let (_, diagnostics) = analyze_and_update_state state uri new_content in
@@ -114,14 +125,5 @@ let get_document_symbols state uri =
   match Lsp_state.get_document state uri with
   | None -> []
   | Some doc ->
-      (* Convert internal symbols to LSP document symbols *)
-      List.map (fun (sym : Lsp_state.symbol_info) ->
-        let range = Lsp_protocol.range_of_loc sym.loc in
-        let selection_range = range in (* Use same range for now *)
-        DocumentSymbol.create ()
-          ~name:sym.name
-          ~kind:sym.kind
-          ~range
-          ~selectionRange:selection_range
-          ~detail:sym.detail
-      ) doc.symbols
+      (* Document already has symbols as DocumentSymbol.t list *)
+      doc.symbols

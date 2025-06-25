@@ -18,7 +18,7 @@ type symbol_kind =
 type symbol_info = {
   name : string;
   kind : symbol_kind;
-  typ : typ option;
+  typ : string option; (* Type information - to be implemented *)
   definition_span : Span_final_complete.t;
   references : Span_final_complete.t list ref;
   scope : scope;

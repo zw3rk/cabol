@@ -1,112 +1,130 @@
 (* LSP Server state management *)
 
 open Lsp.Types
-
-(* Symbol information *)
-type symbol_info = {
-  name : string;
-  kind : SymbolKind.t;
-  loc : Cabol_common.Ast.loc;
-  detail : string option;
-}
-
-(* Document state *)
-type document = {
-  uri : DocumentUri.t;
-  version : int;
-  content : string;
-  lines : string array;  (* Pre-split for efficient line access *)
-  ast : Cabol_parser.Ast.program option;
-  symbols : symbol_info list;
-  diagnostics : Diagnostic.t list;
-}
+open Lsp_types
 
 (* Server state *)
 type t = {
-  documents : (DocumentUri.t, document) Hashtbl.t;
+  documents : (DocumentUri.t, document_info) Hashtbl.t;
+  symbols : (DocumentUri.t, (string, symbol_info) Hashtbl.t) Hashtbl.t;
   client_capabilities : ClientCapabilities.t option;
+  initialization_options : Yojson.Safe.t option;
 }
 
 (* Create initial state *)
 let create () = {
   documents = Hashtbl.create 10;
+  symbols = Hashtbl.create 10;
   client_capabilities = None;
+  initialization_options = None;
 }
 
 (* Update client capabilities *)
 let set_client_capabilities state caps =
   { state with client_capabilities = Some caps }
 
+(* Set initialization options *)
+let set_initialization_options state opts =
+  { state with initialization_options = Some opts }
+
 (* Get a document *)
 let get_document state uri =
   Hashtbl.find_opt state.documents uri
 
-(* Add or update a document *)
-let update_document state uri version content =
-  let lines = content |> String.split_on_char '\n' |> Array.of_list in
-  let doc = {
+(* Update document *)
+let update_document state uri ~version ~content ~ast ~diagnostics ~symbols =
+  let doc_info = {
     uri;
     version;
     content;
-    lines;
-    ast = None;
-    symbols = [];
-    diagnostics = [];
+    ast;
+    diagnostics;
+    symbols;
   } in
-  Hashtbl.replace state.documents uri doc;
-  doc
+  Hashtbl.replace state.documents uri doc_info
 
 (* Remove a document *)
 let remove_document state uri =
-  Hashtbl.remove state.documents uri
+  Hashtbl.remove state.documents uri;
+  Hashtbl.remove state.symbols uri
 
-(* Update document AST and diagnostics *)
-let update_document_ast state uri ast diagnostics =
+(* Get diagnostics *)
+let get_diagnostics state uri =
   match get_document state uri with
-  | Some doc ->
-      let updated = { doc with ast = Some ast; diagnostics } in
-      Hashtbl.replace state.documents uri updated
-  | None -> ()
+  | Some doc -> doc.diagnostics
+  | None -> []
 
-(* Update document symbols *)
-let update_document_symbols state uri symbols =
+(* Update symbol table *)
+let update_symbols state uri symbols =
+  Hashtbl.replace state.symbols uri symbols
+
+(* Find symbol at position *)
+let find_symbol_at_position state uri pos =
   match get_document state uri with
-  | Some doc ->
-      let updated = { doc with symbols } in
-      Hashtbl.replace state.documents uri updated
-  | None -> ()
-
-(* Get line at position *)
-let get_line_at_position doc (pos : Position.t) =
-  if pos.line >= 0 && pos.line < Array.length doc.lines then
-    Some doc.lines.(pos.line)
-  else
-    None
-
-(* Get word at position *)
-let get_word_at_position doc (pos : Position.t) =
-  match get_line_at_position doc pos with
   | None -> None
-  | Some line ->
-      let col = pos.character in
-      if col < 0 || col >= String.length line then None
-      else
-        (* Find word boundaries *)
-        let is_word_char c = 
-          (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || 
-          (c >= '0' && c <= '9') || c = '-' || c = '_' 
-        in
-        let start = ref col in
-        let end_ = ref col in
-        (* Find start of word *)
-        while !start > 0 && is_word_char line.[!start - 1] do
-          decr start
-        done;
-        (* Find end of word *)
-        while !end_ < String.length line && is_word_char line.[!end_] do
-          incr end_
-        done;
-        if !start < !end_ then
-          Some (String.sub line !start (!end_ - !start))
-        else
-          None
+  | Some doc ->
+      match doc.ast with
+      | None -> None
+      | Some ast ->
+          match Lsp_utils.find_identifier_at_pos ast pos with
+          | Some (name, _) -> Some name
+          | None -> None
+
+(* Get document symbols *)
+let get_document_symbols state uri =
+  match get_document state uri with
+  | Some doc -> doc.symbols
+  | None -> []
+
+(* Find definition *)
+let find_definition state uri symbol_name =
+  match Hashtbl.find_opt state.symbols uri with
+  | None -> None
+  | Some sym_table ->
+      match Hashtbl.find_opt sym_table symbol_name with
+      | Some sym -> Some sym.definition_loc
+      | None -> None
+
+(* Find references *)
+let find_references state uri symbol_name =
+  match Hashtbl.find_opt state.symbols uri with
+  | None -> []
+  | Some sym_table ->
+      match Hashtbl.find_opt sym_table symbol_name with
+      | Some sym -> sym.references
+      | None -> []
+
+(* Check client capabilities *)
+let client_supports state capability =
+  match state.client_capabilities with
+  | None -> false
+  | Some caps ->
+      match capability with
+      | `WorkspaceEdit ->
+          (match caps.workspace with
+          | None -> false
+          | Some ws ->
+              match ws.workspaceEdit with
+              | None -> false
+              | Some _ -> true)
+      | `DocumentChanges ->
+          (match caps.workspace with
+          | None -> false
+          | Some ws ->
+              match ws.workspaceEdit with
+              | None -> false
+              | Some we -> we.documentChanges = Some true)
+      | `SymbolKind kinds ->
+          (match caps.textDocument with
+          | None -> false
+          | Some td ->
+              match td.documentSymbol with
+              | None -> false
+              | Some ds ->
+                  match ds.symbolKind with
+                  | None -> false
+                  | Some sk ->
+                      match sk.valueSet with
+                      | None -> false
+                      | Some value_set ->
+                          List.for_all (fun k -> List.mem k value_set) kinds)

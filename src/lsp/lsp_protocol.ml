@@ -2,11 +2,20 @@
 
 open Lsp.Types
 
+(* CABOL-specific server capabilities *)
+type cabol_server_capabilities = {
+  standard_capabilities : ServerCapabilities.t;
+  cabol_specific : Yojson.Safe.t option;
+}
+
 (* Convert CABOL AST location to LSP range *)
 let range_of_loc (loc : Cabol_common.Ast.loc) : Range.t =
-  let start_pos = Position.create ~line:(loc.start_line - 1) ~character:(loc.start_col - 1) in
-  let end_pos = Position.create ~line:(loc.end_line - 1) ~character:(loc.end_col - 1) in
-  Range.create ~start:start_pos ~end:end_pos
+  let start_pos = Position.create ~line:(loc.line_start - 1) ~character:(loc.col_start - 1) in
+  let end_pos = Position.create ~line:(loc.line_end - 1) ~character:(loc.col_end - 1) in
+  Range.create ~start:start_pos ~end_:end_pos
+
+(* Alias for interface compatibility *)
+let ast_loc_to_range = range_of_loc
 
 (* Convert CABOL parser error to LSP diagnostic *)
 let diagnostic_of_error (error : string) (loc : Cabol_common.Ast.loc) : Diagnostic.t =
@@ -17,6 +26,16 @@ let diagnostic_of_error (error : string) (loc : Cabol_common.Ast.loc) : Diagnost
     ~severity
     ~source:"cabol"
     ~message:error
+
+(* Convert parser error to diagnostic - stub *)
+let parse_error_to_diagnostic _error =
+  (* TODO: Extract location from parse error *)
+  let dummy_loc = Cabol_common.Ast.dummy_loc in
+  diagnostic_of_error "Parse error" dummy_loc
+
+(* Convert CPS error to diagnostic - stub *)
+let cps_error_to_diagnostic ~loc _error =
+  diagnostic_of_error "CPS transformation error" loc
 
 (* Create a location from a CABOL location *)
 let location_of_loc (uri : DocumentUri.t) (loc : Cabol_common.Ast.loc) : Location.t =
@@ -37,6 +56,13 @@ let symbol_kind_of_ast_node = function
   | `Contract -> SymbolKind.Class
   | _ -> SymbolKind.Object
 
+(* Symbol kind for data entry - stub *)
+let symbol_kind_of_data_entry _entry = SymbolKind.Variable
+
+(* Predefined symbol kinds *)
+let symbol_kind_paragraph = SymbolKind.Function
+let symbol_kind_division = SymbolKind.Module
+
 (* Completion item kind for CABOL *)
 let completion_kind_of_item = function
   | `Keyword -> CompletionItemKind.Keyword
@@ -52,3 +78,60 @@ let text_edit_of_range_and_text (range : Range.t) (text : string) : TextEdit.t =
 (* Create markup content for hover *)
 let markup_content_of_string ?(kind = MarkupKind.Markdown) (content : string) : MarkupContent.t =
   MarkupContent.create ~kind ~value:content
+
+(* Create default server capabilities *)
+let make_server_capabilities () : ServerCapabilities.t =
+  let sync_options = TextDocumentSyncOptions.create ~openClose:true ~change:Full ~save:(`SaveOptions (SaveOptions.create ~includeText:false ())) () in
+  ServerCapabilities.create
+    ~textDocumentSync:(`TextDocumentSyncOptions sync_options)
+    ~hoverProvider:(`Bool true)
+    ~completionProvider:(CompletionOptions.create ~triggerCharacters:[".";"O";"o"] ())
+    ~definitionProvider:(`Bool true)
+    ~referencesProvider:(`Bool true)
+    ~documentSymbolProvider:(`Bool true)
+    ~documentFormattingProvider:(`Bool true)
+    ()
+
+(* Create document symbol *)
+let make_document_symbol ~name ~kind ~range ~selection_range ~children =
+  DocumentSymbol.create ~name ~kind ~range ~selectionRange:selection_range ~children ()
+
+(* Create hover *)
+let make_hover ~contents ~range =
+  let markup = markup_content_of_string contents in
+  Hover.create ~contents:(`MarkupContent markup) ~range ()
+
+(* Create completion item *)
+let make_completion_item ~label ~kind ~detail ~documentation =
+  CompletionItem.create
+    ~label
+    ~kind
+    ~detail
+    ~documentation:(`String documentation)
+    ()
+
+(* Create location *)
+let make_location ~uri ~range =
+  Location.create ~uri ~range
+
+(* Create text edit *)
+let make_text_edit ~range ~newText =
+  TextEdit.create ~range ~newText
+
+(* Create workspace edit *)
+let make_workspace_edit ~changes:_ =
+  (* TODO: Implement workspace edit properly *)
+  WorkspaceEdit.create ()
+
+(* Create document highlight *)
+let make_document_highlight ~range ~kind =
+  DocumentHighlight.create ~range ~kind ()
+
+(* Create error response *)
+let make_error_response ~id ~code ~message =
+  let error = Jsonrpc.Response.Error.make ~code ~message () in
+  `ResponseError error
+
+(* Create success response *)
+let make_success_response ~id ~result =
+  `Response result

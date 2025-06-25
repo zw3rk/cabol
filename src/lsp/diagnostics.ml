@@ -1,100 +1,233 @@
 (* Diagnostic creation and management *)
 
 open Lsp.Types
+open Cabol_common
 
 (* Convert parser error to diagnostics *)
-let diagnostics_from_parse_error (error_msg : string) (loc : Cabol_common.Ast.loc) : Diagnostic.t =
-  Lsp_protocol.diagnostic_of_error error_msg loc
+let diagnostics_from_parse_error (error : Cabol_parser.Parse.parse_error) : Diagnostic.t =
+  let loc = {
+    Ast.filename = error.filename;
+    line_start = error.line;
+    line_end = error.line;
+    col_start = error.column;
+    col_end = error.column + 1;  (* Assume single character for now *)
+  } in
+  let range = Lsp_protocol.ast_loc_to_range loc in
+  let severity = DiagnosticSeverity.Error in
+  Diagnostic.create ()
+    ~range
+    ~severity
+    ~source:"cabol"
+    ~message:error.message
 
 (* Create diagnostics from parsing result *)
 let create_diagnostics content =
   try
-    let lexbuf = Lexing.from_string content in
-    let _ = Cabol_parser.Parser.program Cabol_parser.Lexer.token lexbuf in
-    [] (* No errors *)
+    match Cabol_parser.Parse.parse_string content with
+    | Ok _prog -> []  (* No parse errors *)
+    | Error err -> [diagnostics_from_parse_error err]
   with
-  | Cabol_parser.Lexer.Error (msg, loc) ->
-      [diagnostics_from_parse_error msg loc]
-  | Cabol_parser.Parser.Error ->
-      let loc = Cabol_common.Ast.loc_of_lexbuf (Lexing.from_string content) in
-      [diagnostics_from_parse_error "Syntax error" loc]
-  | Failure msg ->
-      (* Try to extract location from error message if possible *)
-      let loc = Cabol_common.Ast.dummy_loc in
-      [diagnostics_from_parse_error msg loc]
+  | Cabol_parser.Parse.ParseError err ->
+      [diagnostics_from_parse_error err]
+  | e ->
+      (* Generic error *)
+      let loc = Ast.dummy_loc in
+      let range = Lsp_protocol.ast_loc_to_range loc in
+      [Diagnostic.create ()
+        ~range
+        ~severity:DiagnosticSeverity.Error
+        ~source:"cabol"
+        ~message:(Printexc.to_string e)]
 
 (* Semantic validation diagnostics *)
-let validate_semantics (ast : Cabol_parser.Ast.program) : Diagnostic.t list =
+let validate_semantics (prog : Ast.program) : Diagnostic.t list =
   let diagnostics = ref [] in
   
+  (* Helper to add a diagnostic *)
+  let add_diagnostic severity loc message =
+    let range = Lsp_protocol.ast_loc_to_range loc in
+    let diag = Diagnostic.create ()
+      ~range
+      ~severity
+      ~source:"cabol"
+      ~message
+    in
+    diagnostics := diag :: !diagnostics
+  in
+  
   (* Check for duplicate symbols *)
-  let symbols = Lsp_utils.extract_symbols ast in
+  let symbols = Lsp_utils.extract_symbols prog in
   let symbol_table = Hashtbl.create 100 in
   
-  List.iter (fun sym ->
-    match Hashtbl.find_opt symbol_table sym.Lsp_state.name with
-    | Some prev_loc ->
-        let msg = Printf.sprintf "Duplicate definition of '%s'" sym.name in
-        let diag = Lsp_protocol.diagnostic_of_error msg sym.loc in
-        let diag = Diagnostic.set_severity diag DiagnosticSeverity.Error in
-        diagnostics := diag :: !diagnostics
+  List.iter (fun (sym : Lsp_types.symbol_info) ->
+    match Hashtbl.find_opt symbol_table sym.name with
+    | Some prev_sym ->
+        (* Extract location from the new symbol *)
+        let Location.{ range; _ } = sym.definition_loc in
+        let loc = {
+          Ast.filename = "";
+          line_start = range.start.line + 1;
+          line_end = range.end_.line + 1;
+          col_start = range.start.character + 1;
+          col_end = range.end_.character + 1;
+        } in
+        add_diagnostic DiagnosticSeverity.Error loc 
+          (Printf.sprintf "Duplicate definition of '%s'" sym.name)
     | None ->
-        Hashtbl.add symbol_table sym.name sym.loc
+        Hashtbl.add symbol_table sym.name sym
   ) symbols;
   
   (* Check for undefined references *)
-  let check_undefined_ident ident =
-    let name = match ident with
-      | Cabol_parser.Ast.SimpleIdentifier (n, loc) -> Some (n, loc)
-      | Cabol_parser.Ast.QualifiedIdentifier (field, _, loc) -> Some (field, loc)
-    in
-    match name with
-    | Some (n, loc) when not (Hashtbl.mem symbol_table n) ->
-        (* Check if it's a built-in or keyword *)
-        let keywords = ["DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD"] in
-        if not (List.mem n keywords) then
-          let msg = Printf.sprintf "Undefined identifier '%s'" n in
-          let diag = Lsp_protocol.diagnostic_of_error msg loc in
-          let diag = Diagnostic.set_severity diag DiagnosticSeverity.Warning in
-          diagnostics := diag :: !diagnostics
-    | _ -> ()
+  let check_undefined_ident name loc =
+    if not (Hashtbl.mem symbol_table name) then
+      (* Check if it's a built-in or keyword *)
+      let builtins = [
+        "DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD";
+        "TRUE"; "FALSE"; "SPACES"; "ZEROS"; "ZEROES"; "LOW-VALUES"; "HIGH-VALUES"
+      ] in
+      if not (List.mem name builtins) then
+        add_diagnostic DiagnosticSeverity.Warning loc
+          (Printf.sprintf "Undefined identifier '%s'" name)
   in
   
-  (* Walk the AST looking for identifier usage *)
-  let rec check_expr expr =
-    match expr with
-    | Cabol_parser.Ast.Identifier ident -> check_undefined_ident ident
-    | Cabol_parser.Ast.BinaryOp (_, e1, e2, _) -> check_expr e1; check_expr e2
-    | Cabol_parser.Ast.UnaryOp (_, e, _) -> check_expr e
-    | Cabol_parser.Ast.FunctionCall (_, args, _) -> List.iter check_expr args
-    | _ -> ()
+  (* Check operand for undefined references *)
+  let rec check_operand loc = function
+    | Ast.OpIdentifier id -> check_undefined_ident id loc
+    | Ast.OpQualified (field, _record) -> check_undefined_ident field loc
+    | Ast.OpQualifiedMulti (field, _groups) -> check_undefined_ident field loc
+    | Ast.OpArrayAccess (arr, indices) -> 
+        check_undefined_ident arr loc;
+        List.iter (check_operand loc) indices
+    | Ast.OpQualifiedArray (field, _record, indices) ->
+        check_undefined_ident field loc;
+        List.iter (check_operand loc) indices
+    | Ast.OpFunctionCall (func, args) ->
+        check_undefined_ident func loc;
+        List.iter (check_operand loc) args
+    | Ast.OpLiteral _ | Ast.OpInteger _ -> ()
   in
   
-  let rec check_stmt stmt =
-    match stmt with
-    | Cabol_parser.Ast.Move (src, dst, _) ->
-        check_undefined_ident src; check_undefined_ident dst
-    | Cabol_parser.Ast.Compute (dst, expr, _, _) ->
-        check_undefined_ident dst; check_expr expr
-    | Cabol_parser.Ast.If (_, then_stmts, else_stmts, _) ->
-        List.iter check_stmt then_stmts;
-        List.iter check_stmt else_stmts
-    | _ -> () (* TODO: Add more statement checks *)
+  (* Check arithmetic expression - receives a node *)
+  let rec check_arith_expr_node (expr_node : Ast.arithmetic_expr Ast.node) =
+    match expr_node.Ast.node with
+    | Ast.AEOperand op -> check_operand expr_node.Ast.loc op
+    | Ast.AEBinary (left, _, right) ->
+        check_arith_expr_node left;
+        check_arith_expr_node right
   in
   
-  let check_paragraph para =
-    List.iter check_stmt para.Cabol_parser.Ast.statements
+  (* Check condition *)
+  let rec check_condition (cond : Ast.condition Ast.node) =
+    match cond.Ast.node with
+    | Ast.CondCompare (left, _, right) ->
+        check_arith_expr_node left;
+        check_arith_expr_node right
+    | Ast.CondIdentifier (id, _cond_name) ->
+        check_undefined_ident id cond.Ast.loc
+    | Ast.CondQualified (_cond_name, field, _record) ->
+        check_undefined_ident field cond.Ast.loc
+    | Ast.CondContains (list, item) ->
+        check_undefined_ident list cond.Ast.loc;
+        check_undefined_ident item cond.Ast.loc
+    | Ast.CondContainsOp (list, op) ->
+        check_undefined_ident list cond.Ast.loc;
+        check_operand cond.Ast.loc op
+    | Ast.CondIn (op, arr) ->
+        check_operand cond.Ast.loc op;
+        check_undefined_ident arr cond.Ast.loc
+    | Ast.CondNot c -> check_condition c
+    | Ast.CondAnd (c1, c2) | Ast.CondOr (c1, c2) ->
+        check_condition c1;
+        check_condition c2
+    | Ast.CondFunction (func, args) ->
+        check_undefined_ident func cond.Ast.loc;
+        List.iter (check_operand cond.loc) args
+    | Ast.CondTrue | Ast.CondFalse -> ()
   in
   
-  let check_division div =
-    match div with
-    | Cabol_parser.Ast.ProcedureDivision paras ->
-        List.iter check_paragraph paras
-    | _ -> ()
+  (* Check statement *)
+  let rec check_statement (stmt : Ast.statement Ast.node) =
+    match stmt.Ast.node with
+    | Ast.IfStmt { condition; then_stmts; else_stmts } ->
+        check_condition condition;
+        List.iter check_statement then_stmts;
+        Option.iter (List.iter check_statement) else_stmts
+    | Ast.EvaluateStmt { expr; when_clauses; when_other } ->
+        check_undefined_ident expr stmt.Ast.loc;
+        List.iter (fun (value_cond, stmts) ->
+          (match value_cond.Ast.node with
+           | Ast.ValueCond op -> check_operand value_cond.Ast.loc op
+           | Ast.Condition c -> check_condition c);
+          List.iter check_statement stmts
+        ) when_clauses;
+        Option.iter (List.iter check_statement) when_other
+    | Ast.PerformStmt { varying; from; by; until; body } ->
+        check_undefined_ident varying stmt.Ast.loc;
+        check_operand from.loc from.node;
+        check_operand by.loc by.node;
+        check_condition until;
+        List.iter check_statement body
+    (* PerformInline and PerformParagraph removed from AST *)
+    | Ast.MoveStmt (src, dst) ->
+        check_operand src.loc src.node;
+        check_undefined_ident dst stmt.Ast.loc
+    | Ast.AddStmt (op, id) ->
+        check_operand op.loc op.node;
+        check_undefined_ident id stmt.Ast.loc
+    | Ast.SubtractStmt (op, id) ->
+        check_operand op.loc op.node;
+        check_undefined_ident id stmt.Ast.loc
+    | Ast.ComputeStmt (dst, expr) ->
+        check_undefined_ident dst stmt.Ast.loc;
+        check_arith_expr_node expr
+    | Ast.DisplayStmt op ->
+        check_operand stmt.Ast.loc op
+    | Ast.AcceptStmt -> ()
+    | Ast.ValidateStmt vtype ->
+        (match vtype with
+         | Ast.ValidateSignature id | Ast.ValidateTimeAfter id | Ast.ValidateTimeBefore id -> 
+             check_undefined_ident id stmt.Ast.loc)
+    | Ast.AssertStmt atype ->
+        (match atype with
+         | Ast.AssertOutputHasValue (_, id) | Ast.AssertOutputHasDatum (_, id) 
+         | Ast.AssertOutputMatches (_, id) | Ast.AssertMintedValue id -> 
+             check_undefined_ident id stmt.Ast.loc)
+    | Ast.InspectStmt { target; tallying; for_what } ->
+        check_undefined_ident target stmt.Ast.loc;
+        check_undefined_ident tallying stmt.Ast.loc;
+        (match for_what with
+         | Ast.InspectIdentifier id | Ast.InspectAnyAsset id -> 
+             check_undefined_ident id stmt.Ast.loc)
+    | Ast.RejectStmt _ -> ()
+    | Ast.GobackStmt opt_op ->
+        Option.iter (fun op -> check_operand stmt.Ast.loc op) opt_op
   in
   
-  List.iter check_division ast.divisions;
-  !diagnostics
+  (* Check all paragraphs *)
+  List.iter (fun (para : Ast.paragraph Ast.node) ->
+    List.iter (fun sentence ->
+      List.iter check_statement sentence
+    ) para.Ast.node.sentences
+  ) prog.procedure.Ast.node.paragraphs;
+  
+  (* Add contract-specific validations *)
+  
+  (* Check that END CONTRACT name matches *)
+  if prog.end_contract_name <> prog.identification.Ast.node.contract_id then
+    add_diagnostic DiagnosticSeverity.Error Ast.dummy_loc
+      (Printf.sprintf "END CONTRACT name '%s' does not match CONTRACT-ID '%s'"
+        prog.end_contract_name prog.identification.Ast.node.contract_id);
+  
+  (* Check for required MAIN paragraph *)
+  let has_main = List.exists (fun (para : Ast.paragraph Ast.node) -> 
+    para.Ast.node.name = "MAIN"
+  ) prog.procedure.Ast.node.paragraphs in
+  
+  if not has_main then
+    add_diagnostic DiagnosticSeverity.Error prog.procedure.Ast.loc
+      "Missing required MAIN paragraph in PROCEDURE DIVISION";
+  
+  List.rev !diagnostics
 
 (* Create all diagnostics for a document *)
 let analyze_document content =
@@ -103,10 +236,11 @@ let analyze_document content =
   | [] ->
       (* No parse errors, try semantic analysis *)
       (try
-        let lexbuf = Lexing.from_string content in
-        let ast = Cabol_parser.Parser.program Cabol_parser.Lexer.token lexbuf in
-        let semantic_diagnostics = validate_semantics ast in
-        (Some ast, semantic_diagnostics)
+        match Cabol_parser.Parse.parse_string content with
+        | Ok prog ->
+            let semantic_diagnostics = validate_semantics prog in
+            (Some prog, semantic_diagnostics)
+        | Error _ -> (None, [])
       with _ -> (None, []))
   | _ ->
       (* Parse errors present, skip semantic analysis *)

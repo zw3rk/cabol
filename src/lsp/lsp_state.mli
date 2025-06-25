@@ -1,24 +1,7 @@
 (** LSP server state management *)
 
 open Lsp.Types
-
-(** Parsed document information *)
-type document_info = {
-  uri : DocumentUri.t;
-  version : int;
-  content : string;
-  ast : Cabol_common.Ast.program option;
-  diagnostics : Diagnostic.t list;
-  symbols : DocumentSymbol.t list;
-}
-
-(** Symbol information for go-to-definition and find-references *)
-type symbol_info = {
-  name : string;
-  kind : SymbolKind.t;
-  definition_loc : Location.t;
-  mutable references : Location.t list;
-}
+open Lsp_types
 
 (** Server state *)
 type t

@@ -8,13 +8,30 @@ import {
 } from 'vscode-languageclient/node';
 
 let client: LanguageClient;
+let statusBarItem: vscode.StatusBarItem;
 
 export async function activate(context: vscode.ExtensionContext) {
     const outputChannel = vscode.window.createOutputChannel('CABOL Language Server');
+    outputChannel.show(true); // Show the output channel immediately
+    outputChannel.appendLine('CABOL extension activating...');
+    
+    // Create status bar item
+    statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+    statusBarItem.text = '$(sync~spin) CABOL LSP: Starting...';
+    statusBarItem.show();
+    context.subscriptions.push(statusBarItem);
+    
+    // Register command to show output
+    context.subscriptions.push(
+        vscode.commands.registerCommand('cabol.showOutput', () => {
+            outputChannel.show(true);
+        })
+    );
     
     // Get the server path from configuration
     const config = vscode.workspace.getConfiguration('cabol');
     let serverPath = config.get<string>('server.path', 'cabol-lsp');
+    outputChannel.appendLine(`Initial server path: ${serverPath}`);
     
     // If it's a relative path, resolve it relative to the workspace
     if (!path.isAbsolute(serverPath)) {
@@ -23,6 +40,7 @@ export async function activate(context: vscode.ExtensionContext) {
         if (workspaceFolders && workspaceFolders.length > 0) {
             const workspacePath = workspaceFolders[0].uri.fsPath;
             const possiblePaths = [
+                path.join(context.extensionPath, 'cabol-lsp-wrapper.sh'),
                 path.join(workspacePath, '_build', 'default', 'src', 'lsp', 'cabol_lsp_main.exe'),
                 path.join(workspacePath, '_build', 'install', 'default', 'bin', 'cabol-lsp'),
                 serverPath // Fall back to PATH
@@ -35,8 +53,9 @@ export async function activate(context: vscode.ExtensionContext) {
                     serverPath = p;
                     outputChannel.appendLine(`Found CABOL LSP server at: ${serverPath}`);
                     break;
-                } catch {
+                } catch (e) {
                     // Path doesn't exist, try next
+                    outputChannel.appendLine(`Path not found: ${p}`);
                 }
             }
         }
@@ -60,6 +79,7 @@ export async function activate(context: vscode.ExtensionContext) {
     };
     
     // Create and start the language client
+    outputChannel.appendLine(`Starting LSP client with server: ${serverPath}`);
     client = new LanguageClient(
         'cabol-lsp',
         'CABOL Language Server',
@@ -70,10 +90,14 @@ export async function activate(context: vscode.ExtensionContext) {
     try {
         await client.start();
         outputChannel.appendLine('CABOL Language Server started successfully');
+        statusBarItem.text = '$(check) CABOL LSP: Ready';
+        statusBarItem.tooltip = `LSP running: ${serverPath}`;
     } catch (error) {
         outputChannel.appendLine(`Failed to start CABOL Language Server: ${error}`);
+        statusBarItem.text = '$(error) CABOL LSP: Failed';
+        statusBarItem.tooltip = `Failed to start: ${error}`;
         vscode.window.showErrorMessage(
-            `Failed to start CABOL Language Server. Please ensure cabol-lsp is installed and in your PATH.`
+            `Failed to start CABOL Language Server. Check the Output panel for details.`
         );
     }
 }
