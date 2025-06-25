@@ -1,0 +1,8 @@
+#!/bin/bash
+# Quick summary command for CABOL project state
+
+if [ -f "SUMMARY.md" ]; then
+    cat SUMMARY.md
+else
+    echo "SUMMARY.md not found. Run from project root."
+fi

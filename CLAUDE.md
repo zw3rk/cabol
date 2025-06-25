@@ -178,3 +178,9 @@ While optimization passes are not the initial focus, the architecture should sup
 1. Regularly create high quality commits to track our progress.
 2. Do not create unnecesssary markdown files.
 3. Ensure to use the `gtd` program exclusively for task tracking after initial project setup.
+
+## Quick Commands
+
+- `/summary` or `make summary` - Show current project state and next steps
+- `./.summary` - Quick shell command to display project summary
+- `SUMMARY.md` - Detailed project status and next actions
