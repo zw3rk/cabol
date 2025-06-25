@@ -1,25 +1,25 @@
 (library
  (name cabol_lsp)
  (public_name cabol.lsp)
- (modules analysis_engine diagnostics document_manager cabol_lsp)
- (libraries
-  cabol_parser
-  cabol_common
-  cabol_cps
-  cabol_uplc
-  linol
-  linol-lwt
-  lsp
-  jsonrpc
-  yojson
-  logs
-  lwt
-  lwt.unix)
- (preprocess
-  (pps ppx_yojson_conv_lib.metaquot)))
+ (modules lsp_protocol lsp_state lsp_utils diagnostics document_manager cabol_lsp_server)
+ (libraries 
+   cabol.parser 
+   cabol.common 
+   cabol.cps 
+   cabol.uplc
+   linol
+   linol-lwt
+   lsp
+   jsonrpc
+   yojson
+   lwt
+   lwt.unix
+   logs
+   fmt)
+ (preprocess (pps ppx_yojson_conv)))
 
 (executable
  (public_name cabol-lsp)
- (name cabol_lsp_server)
- (libraries cabol_lsp)
- (modules cabol_lsp_server))
+ (name cabol_lsp_main)
+ (modules cabol_lsp_main)
+ (libraries cabol.lsp lwt.unix))

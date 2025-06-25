@@ -1,137 +1,127 @@
-(* Document Manager for CABOL LSP Server
-   
-   This module manages the state of open documents in the LSP server.
-   It handles document synchronization, versioning, and provides access
-   to document content and metadata.
-*)
+(* Document management for LSP server *)
 
 open Lsp.Types
 
-(* Document state for a single file *)
-type document = {
-  uri : DocumentUri.t;
-  content : string;
-  version : int;
-  lines : string array;  (* Pre-split lines for efficient position lookups *)
-  parse_result : (Cabol_common.Ast.program * Diagnostic.t list) option;
-  mutable dirty : bool;  (* Indicates if re-parsing is needed *)
-}
+(* Apply text document content changes *)
+let apply_content_changes (content : string) (changes : TextDocumentContentChangeEvent.t list) : string =
+  (* For now, we only support full document updates *)
+  match changes with
+  | [] -> content
+  | change :: _ ->
+      (* Check if it's a full document update *)
+      match change.range with
+      | None -> change.text  (* Full document update *)
+      | Some range ->
+          (* Incremental update - convert to line/character positions *)
+          let lines = String.split_on_char '\n' content in
+          let lines_array = Array.of_list lines in
+          
+          (* Convert content to a mutable buffer for editing *)
+          let buffer = Buffer.create (String.length content) in
+          
+          (* Calculate absolute position from range *)
+          let start_offset = ref 0 in
+          let end_offset = ref 0 in
+          let current_offset = ref 0 in
+          
+          Array.iteri (fun line_idx line ->
+            let line_len = String.length line + 1 in (* +1 for newline *)
+            
+            if line_idx < range.start.line then
+              start_offset := !start_offset + line_len
+            else if line_idx = range.start.line then
+              start_offset := !start_offset + range.start.character;
+            
+            if line_idx < range.end_.line then
+              end_offset := !end_offset + line_len
+            else if line_idx = range.end_.line then
+              end_offset := !end_offset + range.end_.character;
+          ) lines_array;
+          
+          (* Apply the change *)
+          Buffer.add_substring buffer content 0 !start_offset;
+          Buffer.add_string buffer change.text;
+          Buffer.add_substring buffer content !end_offset (String.length content - !end_offset);
+          
+          Buffer.contents buffer
 
-(* Document manager state *)
-type t = {
-  documents : (DocumentUri.t, document) Hashtbl.t;
-}
+(* Analyze document and update state *)
+let analyze_and_update_state state uri content =
+  let (ast, diagnostics) = Diagnostics.analyze_document content in
+  
+  (* Update AST and diagnostics *)
+  Lsp_state.update_document_ast state uri ast diagnostics;
+  
+  (* Extract and update symbols if we have an AST *)
+  (match ast with
+   | Some ast ->
+       let symbols = Lsp_utils.extract_symbols ast in
+       Lsp_state.update_document_symbols state uri symbols
+   | None -> ());
+  
+  (ast, diagnostics)
 
-(* Create a new document manager *)
-let create () = {
-  documents = Hashtbl.create 16;
-}
+(* Handle document open *)
+let on_document_open state params =
+  let open DidOpenTextDocumentParams in
+  let uri = params.textDocument.uri in
+  let version = params.textDocument.version in
+  let content = params.textDocument.text in
+  
+  (* Create document in state *)
+  let _ = Lsp_state.update_document state uri version content in
+  
+  (* Analyze and get diagnostics *)
+  let (_, diagnostics) = analyze_and_update_state state uri content in
+  
+  (* Return diagnostics to publish *)
+  Some (uri, diagnostics)
 
-(* Split content into lines for efficient position calculations *)
-let split_lines content =
-  String.split_on_char '\n' content |> Array.of_list
-
-(* Open a new document *)
-let open_document t uri version content =
-  let doc = {
-    uri;
-    content;
-    version;
-    lines = split_lines content;
-    parse_result = None;
-    dirty = true;
-  } in
-  Hashtbl.replace t.documents uri doc;
-  doc
-
-(* Update document content *)
-let update_document t uri version content =
-  match Hashtbl.find_opt t.documents uri with
+(* Handle document change *)
+let on_document_change state params =
+  let open DidChangeTextDocumentParams in
+  let uri = params.textDocument.uri in
+  let version = params.textDocument.version in
+  
+  match Lsp_state.get_document state uri with
+  | None -> None  (* Document not tracked *)
   | Some doc ->
-      let updated_doc = {
-        doc with
-        content;
-        version;
-        lines = split_lines content;
-        dirty = true;
-      } in
-      Hashtbl.replace t.documents uri updated_doc;
-      Some updated_doc
-  | None ->
-      None
+      (* Apply content changes *)
+      let new_content = apply_content_changes doc.content params.contentChanges in
+      
+      (* Update document *)
+      let _ = Lsp_state.update_document state uri version new_content in
+      
+      (* Analyze and get diagnostics *)
+      let (_, diagnostics) = analyze_and_update_state state uri new_content in
+      
+      (* Return diagnostics to publish *)
+      Some (uri, diagnostics)
 
-(* Close a document *)
-let close_document t uri =
-  Hashtbl.remove t.documents uri
+(* Handle document close *)
+let on_document_close state params =
+  let open DidCloseTextDocumentParams in
+  let uri = params.textDocument.uri in
+  
+  (* Remove document from state *)
+  Lsp_state.remove_document state uri;
+  
+  (* Clear diagnostics for this document *)
+  Some (uri, [])
 
-(* Get a document by URI *)
-let get_document t uri =
-  Hashtbl.find_opt t.documents uri
-
-(* Get all open documents *)
-let get_all_documents t =
-  Hashtbl.fold (fun _ doc acc -> doc :: acc) t.documents []
-
-(* Convert LSP position to byte offset in document *)
-let position_to_offset doc (pos : Position.t) =
-  let line = pos.line in
-  let character = pos.character in
-  if line < 0 || line >= Array.length doc.lines then
-    None
-  else
-    let offset = ref 0 in
-    for i = 0 to line - 1 do
-      offset := !offset + String.length doc.lines.(i) + 1  (* +1 for newline *)
-    done;
-    let line_str = doc.lines.(line) in
-    if character <= String.length line_str then
-      Some (!offset + character)
-    else
-      None
-
-(* Convert byte offset to LSP position *)
-let offset_to_position doc offset =
-  let rec find_line current_offset line_num =
-    if line_num >= Array.length doc.lines then
-      None
-    else
-      let line_len = String.length doc.lines.(line_num) + 1 in
-      if current_offset + line_len > offset then
-        let character = offset - current_offset in
-        Some Position.{ line = line_num; character }
-      else
-        find_line (current_offset + line_len) (line_num + 1)
-  in
-  find_line 0 0
-
-(* Convert internal span to LSP range *)
-let span_to_range doc span =
-  match span with
-  | Cabol_uplc.Span_final_complete.Span { start_offset; end_offset; _ } ->
-      (match offset_to_position doc start_offset,
-             offset_to_position doc end_offset with
-      | Some start_pos, Some end_pos ->
-          Some { Range.start = start_pos; end_ = end_pos }
-      | _ -> None)
-  | Cabol_uplc.Span_final_complete.Unknown -> None
-
-(* Update parse result for a document *)
-let update_parse_result t uri parse_result =
-  match Hashtbl.find_opt t.documents uri with
+(* Get document symbols *)
+let get_document_symbols state uri =
+  match Lsp_state.get_document state uri with
+  | None -> []
   | Some doc ->
-      doc.dirty <- false;
-      let updated_doc = { doc with parse_result = Some parse_result } in
-      Hashtbl.replace t.documents uri updated_doc
-  | None -> ()
-
-(* Check if a document needs re-parsing *)
-let is_dirty t uri =
-  match Hashtbl.find_opt t.documents uri with
-  | Some doc -> doc.dirty
-  | None -> false
-
-(* Get the parse result for a document *)
-let get_parse_result t uri =
-  match Hashtbl.find_opt t.documents uri with
-  | Some doc -> doc.parse_result
-  | None -> None
+      (* Convert internal symbols to LSP document symbols *)
+      List.map (fun (sym : Lsp_state.symbol_info) ->
+        let range = Lsp_protocol.range_of_loc sym.loc in
+        let selection_range = range in (* Use same range for now *)
+        DocumentSymbol.create ()
+          ~name:sym.name
+          ~kind:sym.kind
+          ~range
+          ~selectionRange:selection_range
+          ~detail:sym.detail
+      ) doc.symbols

@@ -1,43 +1,63 @@
 {
-  "name": "cabol-language-support",
+  "name": "cabol-vscode",
   "displayName": "CABOL Language Support",
   "description": "Language support for CABOL (Cardano Business Oriented Language)",
   "version": "0.1.0",
   "publisher": "cabol-team",
   "engines": {
-    "vscode": "^1.75.0"
+    "vscode": "^1.74.0"
   },
-  "categories": ["Programming Languages"],
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "cabol",
+    "cardano",
+    "smart contracts",
+    "blockchain"
+  ],
   "activationEvents": [
     "onLanguage:cabol"
   ],
   "main": "./out/extension.js",
   "contributes": {
-    "languages": [{
-      "id": "cabol",
-      "aliases": ["CABOL", "cabol"],
-      "extensions": [".cabol", ".cbl"],
-      "configuration": "./language-configuration.json"
-    }],
-    "grammars": [{
-      "language": "cabol",
-      "scopeName": "source.cabol",
-      "path": "./syntaxes/cabol.tmLanguage.json"
-    }],
+    "languages": [
+      {
+        "id": "cabol",
+        "aliases": [
+          "CABOL",
+          "cabol"
+        ],
+        "extensions": [
+          ".cabol"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cabol",
+        "scopeName": "source.cabol",
+        "path": "./syntaxes/cabol.tmLanguage.json"
+      }
+    ],
     "configuration": {
-      "type": "object",
       "title": "CABOL",
       "properties": {
-        "cabol.serverPath": {
+        "cabol.server.path": {
           "type": "string",
           "default": "cabol-lsp",
           "description": "Path to the CABOL language server executable"
         },
         "cabol.trace.server": {
           "type": "string",
-          "enum": ["off", "messages", "verbose"],
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
           "default": "off",
-          "description": "Traces the communication between VS Code and the CABOL language server"
+          "description": "Traces the communication between VS Code and the language server."
         }
       }
     }
@@ -51,8 +71,8 @@
     "vscode-languageclient": "^8.1.0"
   },
   "devDependencies": {
-    "@types/vscode": "^1.75.0",
+    "@types/vscode": "^1.74.0",
     "@types/node": "^18.x",
-    "typescript": "^5.0.0"
+    "typescript": "^4.9.4"
   }
 }

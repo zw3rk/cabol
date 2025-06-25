@@ -41,6 +41,7 @@
             ocamlPackages.yojson
             ocamlPackages.ppx_yojson_conv_lib
             ocamlPackages.logs
+            ocamlPackages.fmt
             ocamlPackages.lwt
             
             # Testing libraries

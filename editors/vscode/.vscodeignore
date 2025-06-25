@@ -1,0 +1,9 @@
+.vscode/**
+.vscode-test/**
+src/**
+.gitignore
+.vscodeignore
+tsconfig.json
+*.vsix
+node_modules/**
+!node_modules/vscode-languageclient/**

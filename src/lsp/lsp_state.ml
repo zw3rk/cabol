@@ -1,147 +1,112 @@
-(** LSP server state management *)
+(* LSP Server state management *)
 
 open Lsp.Types
 
-(** Parsed document information *)
-type document_info = {
-  uri : DocumentUri.t;
-  version : int;
-  content : string;
-  ast : Cabol_common.Ast.program option;
-  diagnostics : Diagnostic.t list;
-  symbols : DocumentSymbol.t list;
-}
-
-(** Symbol information for go-to-definition and find-references *)
+(* Symbol information *)
 type symbol_info = {
   name : string;
   kind : SymbolKind.t;
-  definition_loc : Location.t;
-  references : Location.t list;
+  loc : Cabol_common.Ast.loc;
+  detail : string option;
 }
 
-(** Server state *)
+(* Document state *)
+type document = {
+  uri : DocumentUri.t;
+  version : int;
+  content : string;
+  lines : string array;  (* Pre-split for efficient line access *)
+  ast : Cabol_parser.Ast.program option;
+  symbols : symbol_info list;
+  diagnostics : Diagnostic.t list;
+}
+
+(* Server state *)
 type t = {
-  documents : (DocumentUri.t, document_info) Hashtbl.t;
-  symbols : (DocumentUri.t, (string, symbol_info) Hashtbl.t) Hashtbl.t;
+  documents : (DocumentUri.t, document) Hashtbl.t;
   client_capabilities : ClientCapabilities.t option;
-  initialization_options : Yojson.Safe.t option;
 }
 
-(** Create initial state *)
+(* Create initial state *)
 let create () = {
-  documents = Hashtbl.create 32;
-  symbols = Hashtbl.create 32;
+  documents = Hashtbl.create 10;
   client_capabilities = None;
-  initialization_options = None;
 }
 
-(** Update client capabilities *)
-let set_client_capabilities state caps = {
-  state with client_capabilities = Some caps
-}
+(* Update client capabilities *)
+let set_client_capabilities state caps =
+  { state with client_capabilities = Some caps }
 
-(** Set initialization options *)
-let set_initialization_options state options = {
-  state with initialization_options = Some options
-}
-
-(** Get document info *)
+(* Get a document *)
 let get_document state uri =
   Hashtbl.find_opt state.documents uri
 
-(** Update document *)
-let update_document state uri ~version ~content ~ast ~diagnostics ~symbols =
-  let doc_info = {
+(* Add or update a document *)
+let update_document state uri version content =
+  let lines = content |> String.split_on_char '\n' |> Array.of_list in
+  let doc = {
     uri;
     version;
     content;
-    ast;
-    diagnostics;
-    symbols;
+    lines;
+    ast = None;
+    symbols = [];
+    diagnostics = [];
   } in
-  Hashtbl.replace state.documents uri doc_info
+  Hashtbl.replace state.documents uri doc;
+  doc
 
-(** Remove document *)
+(* Remove a document *)
 let remove_document state uri =
-  Hashtbl.remove state.documents uri;
-  Hashtbl.remove state.symbols uri
+  Hashtbl.remove state.documents uri
 
-(** Get all diagnostics for publishing *)
-let get_diagnostics state uri =
+(* Update document AST and diagnostics *)
+let update_document_ast state uri ast diagnostics =
   match get_document state uri with
-  | Some doc -> doc.diagnostics
-  | None -> []
-
-(** Update symbols for a document *)
-let update_symbols state uri symbol_table =
-  Hashtbl.replace state.symbols uri symbol_table
-
-(** Find symbol at position *)
-let find_symbol_at_position state uri position =
-  match get_document state uri with
-  | None -> None
   | Some doc ->
-      match doc.ast with
-      | None -> None
-      | Some ast ->
-          (* TODO: Implement AST traversal to find symbol at position *)
-          None
+      let updated = { doc with ast = Some ast; diagnostics } in
+      Hashtbl.replace state.documents uri updated
+  | None -> ()
 
-(** Get all symbols in document *)
-let get_document_symbols state uri =
+(* Update document symbols *)
+let update_document_symbols state uri symbols =
   match get_document state uri with
-  | Some doc -> doc.symbols
-  | None -> []
+  | Some doc ->
+      let updated = { doc with symbols } in
+      Hashtbl.replace state.documents uri updated
+  | None -> ()
 
-(** Find symbol definition *)
-let find_definition state uri symbol_name =
-  match Hashtbl.find_opt state.symbols uri with
+(* Get line at position *)
+let get_line_at_position doc (pos : Position.t) =
+  if pos.line >= 0 && pos.line < Array.length doc.lines then
+    Some doc.lines.(pos.line)
+  else
+    None
+
+(* Get word at position *)
+let get_word_at_position doc (pos : Position.t) =
+  match get_line_at_position doc pos with
   | None -> None
-  | Some symbol_table ->
-      match Hashtbl.find_opt symbol_table symbol_name with
-      | None -> None
-      | Some sym_info -> Some sym_info.definition_loc
-
-(** Find all references to a symbol *)
-let find_references state uri symbol_name =
-  match Hashtbl.find_opt state.symbols uri with
-  | None -> []
-  | Some symbol_table ->
-      match Hashtbl.find_opt symbol_table symbol_name with
-      | None -> []
-      | Some sym_info -> sym_info.references
-
-(** Check if client supports a capability *)
-let client_supports state capability =
-  match state.client_capabilities with
-  | None -> false
-  | Some caps ->
-      match capability with
-      | `WorkspaceEdit ->
-          (match caps.workspace with
-          | None -> false
-          | Some ws ->
-              match ws.workspaceEdit with
-              | None -> false
-              | Some _ -> true)
-      | `DocumentChanges ->
-          (match caps.workspace with
-          | None -> false
-          | Some ws ->
-              match ws.workspaceEdit with
-              | None -> false
-              | Some we -> Option.value we.documentChanges ~default:false)
-      | `SymbolKind kinds ->
-          (match caps.textDocument with
-          | None -> true  (* Assume support if not specified *)
-          | Some td ->
-              match td.documentSymbol with
-              | None -> true
-              | Some ds ->
-                  match ds.symbolKind with
-                  | None -> true
-                  | Some sk ->
-                      List.for_all (fun k ->
-                        List.mem k (Option.value sk.valueSet ~default:[]))
-                        kinds)
+  | Some line ->
+      let col = pos.character in
+      if col < 0 || col >= String.length line then None
+      else
+        (* Find word boundaries *)
+        let is_word_char c = 
+          (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || 
+          (c >= '0' && c <= '9') || c = '-' || c = '_' 
+        in
+        let start = ref col in
+        let end_ = ref col in
+        (* Find start of word *)
+        while !start > 0 && is_word_char line.[!start - 1] do
+          decr start
+        done;
+        (* Find end of word *)
+        while !end_ < String.length line && is_word_char line.[!end_] do
+          incr end_
+        done;
+        if !start < !end_ then
+          Some (String.sub line !start (!end_ - !start))
+        else
+          None

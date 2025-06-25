@@ -1,281 +1,196 @@
-(** Utility functions for LSP operations *)
+(* AST analysis utilities for LSP *)
 
-open Cabol_common.Ast
-open Lsp.Types
+open Cabol_parser.Ast
+open Lsp_state
 
-(** Extract text at a given range from document content *)
-let get_text_at_range content range =
-  let lines = String.split_on_char '\n' content in
-  let start_line = range.Range.start.line in
-  let start_char = range.Range.start.character in
-  let end_line = range.Range.end_.line in
-  let end_char = range.Range.end_.character in
+(* Extract symbols from AST *)
+let extract_symbols (prog : program) : symbol_info list =
+  let symbols = ref [] in
   
-  if start_line = end_line then
-    (* Single line *)
-    match List.nth_opt lines start_line with
-    | None -> None
-    | Some line ->
-        let len = String.length line in
-        if start_char <= len && end_char <= len then
-          Some (String.sub line start_char (end_char - start_char))
-        else None
-  else
-    (* Multi-line - simplified for now *)
-    None
-
-(** Check if a position is within a location *)
-let position_in_loc (pos : Position.t) (loc : loc) : bool =
-  let line = pos.line + 1 in  (* Convert to 1-based *)
-  let col = pos.character + 1 in
-  line >= loc.line_start && line <= loc.line_end &&
-  (if line = loc.line_start then col >= loc.col_start else true) &&
-  (if line = loc.line_end then col <= loc.col_end else true)
-
-(** Find identifier at position in AST *)
-let rec find_identifier_at_pos ast pos : (string * loc) option =
-  let check_operand op =
-    match op with
-    | OpIdentifier id -> Some (id, get_loc op)
-    | OpQualified (field, record) -> 
-        if position_in_loc pos (get_loc op) then
-          Some (field, get_loc op)
-        else None
-    | _ -> None
+  (* Add a symbol *)
+  let add_symbol name kind loc detail =
+    symbols := { name; kind = Lsp_protocol.symbol_kind_of_ast_node kind; loc; detail } :: !symbols
   in
   
-  let rec check_statement stmt =
-    match stmt.node with
-    | MoveStmt (src, dst) ->
-        (match check_operand src.node with
-        | Some _ as result -> result
-        | None -> if position_in_loc pos stmt.loc then Some (dst, stmt.loc) else None)
-    | ComputeStmt (dst, _) ->
-        if position_in_loc pos stmt.loc then Some (dst, stmt.loc) else None
-    | _ -> None
-  in
-  
-  let check_paragraph para =
-    if position_in_loc pos para.loc then
-      Some (para.node.name, para.loc)
-    else
-      List.find_map check_statement (List.concat para.node.sentences)
-  in
-  
-  (* Check paragraphs *)
-  List.find_map check_paragraph ast.procedure.node.paragraphs
-
-(** Collect all symbol definitions from AST *)
-let collect_symbols (ast : program) : (string, symbol_info) Hashtbl.t =
-  let symbols = Hashtbl.create 64 in
-  let uri = DocumentUri.of_path ast.identification.loc.filename in
-  
-  (* Add data entries *)
-  let add_data_entry entry =
-    match entry.node with
-    | DataDescription desc ->
-        let loc = Location.create
-          ~uri
-          ~range:(Lsp_protocol.ast_loc_to_range entry.loc)
+  (* Extract from data description *)
+  let rec extract_data_desc desc =
+    match desc with
+    | DataItem { level; name; picture; occurs; loc; _ } ->
+        let detail = 
+          match picture with
+          | Some pic -> Some (Printf.sprintf "PIC %s" pic)
+          | None -> None
         in
-        Hashtbl.replace symbols desc.name {
-          name = desc.name;
-          kind = SymbolKind.Variable;
-          definition_loc = loc;
-          references = [];
-        }
-    | ConditionName cond ->
-        let loc = Location.create
-          ~uri
-          ~range:(Lsp_protocol.ast_loc_to_range entry.loc)
-        in
-        Hashtbl.replace symbols cond.name {
-          name = cond.name;
-          kind = SymbolKind.Boolean;
-          definition_loc = loc;
-          references = [];
-        }
-  in
-  
-  List.iter add_data_entry ast.data.node.working_storage;
-  List.iter add_data_entry ast.data.node.datum_record;
-  List.iter add_data_entry ast.data.node.redeemer_record;
-  List.iter add_data_entry ast.data.node.script_context_record;
-  
-  (* Add paragraphs *)
-  List.iter (fun para ->
-    let loc = Location.create
-      ~uri
-      ~range:(Lsp_protocol.ast_loc_to_range para.loc)
-    in
-    Hashtbl.replace symbols para.node.name {
-      name = para.node.name;
-      kind = SymbolKind.Function;
-      definition_loc = loc;
-      references = [];
-    }
-  ) ast.procedure.node.paragraphs;
-  
-  symbols
-
-(** Collect all references to symbols *)
-let collect_references (ast : program) (symbols : (string, symbol_info) Hashtbl.t) : unit =
-  let uri = DocumentUri.of_path ast.identification.loc.filename in
-  
-  let add_reference name loc =
-    match Hashtbl.find_opt symbols name with
-    | None -> ()
-    | Some sym_info ->
-        let ref_loc = Location.create ~uri ~range:(Lsp_protocol.ast_loc_to_range loc) in
-        sym_info.references <- ref_loc :: sym_info.references
-  in
-  
-  let rec process_operand loc = function
-    | OpIdentifier id -> add_reference id loc
-    | OpQualified (field, record) -> add_reference field loc
-    | OpFunctionCall (name, args) ->
-        add_reference name loc;
-        List.iter (fun op -> process_operand (get_loc op) op) args
-    | _ -> ()
-  in
-  
-  let rec process_arithmetic_expr expr =
-    match expr.node with
-    | AEOperand op -> process_operand expr.loc op
-    | AEBinary (left, _, right) ->
-        process_arithmetic_expr left;
-        process_arithmetic_expr right
-  in
-  
-  let rec process_condition cond =
-    match cond.node with
-    | CondCompare (left, _, right) ->
-        process_arithmetic_expr left;
-        process_arithmetic_expr right
-    | CondIdentifier (var, cond_name) ->
-        add_reference var cond.loc;
-        add_reference cond_name cond.loc
-    | CondAnd (left, right) | CondOr (left, right) ->
-        process_condition left;
-        process_condition right
-    | CondNot c -> process_condition c
-    | _ -> ()
-  in
-  
-  let process_statement stmt =
-    match stmt.node with
-    | MoveStmt (src, dst) ->
-        process_operand stmt.loc src.node;
-        add_reference dst stmt.loc
-    | ComputeStmt (dst, expr) ->
-        add_reference dst stmt.loc;
-        process_arithmetic_expr expr
-    | IfStmt { condition; then_stmts; else_stmts } ->
-        process_condition condition;
-        List.iter process_statement then_stmts;
-        Option.iter (List.iter process_statement) else_stmts
-    | PerformStmt { varying; from; by; until; body } ->
-        add_reference varying stmt.loc;
-        process_operand from.loc from.node;
-        process_operand by.loc by.node;
-        process_condition until;
-        List.iter process_statement body
-    | _ -> ()
-  in
-  
-  List.iter (fun para ->
-    List.iter (List.iter process_statement) para.node.sentences
-  ) ast.procedure.node.paragraphs
-
-(** Build document symbols hierarchy *)
-let build_document_symbols (ast : program) : DocumentSymbol.t list =
-  let filename = ast.identification.loc.filename in
-  
-  (* Helper to create a division symbol *)
-  let make_division name loc children =
-    DocumentSymbol.create
-      ~name
-      ~kind:SymbolKind.Namespace
-      ~range:(Lsp_protocol.ast_loc_to_range loc)
-      ~selectionRange:(Lsp_protocol.ast_loc_to_range loc)
-      ~children
-      ()
-  in
-  
-  (* Data division symbols *)
-  let data_symbols =
-    let make_data_symbol entry =
-      match entry.node with
-      | DataDescription desc ->
-          let detail = match desc.picture with
-            | Some pic -> Printf.sprintf "PIC %s" pic
-            | None -> ""
-          in
-          DocumentSymbol.create
-            ~name:desc.name
-            ~detail
-            ~kind:SymbolKind.Variable
-            ~range:(Lsp_protocol.ast_loc_to_range entry.loc)
-            ~selectionRange:(Lsp_protocol.ast_loc_to_range entry.loc)
-            ~children:[]
-            ()
-      | ConditionName cond ->
-          DocumentSymbol.create
-            ~name:cond.name
-            ~detail:(Printf.sprintf "VALUE %s" cond.value)
-            ~kind:SymbolKind.Boolean
-            ~range:(Lsp_protocol.ast_loc_to_range entry.loc)
-            ~selectionRange:(Lsp_protocol.ast_loc_to_range entry.loc)
-            ~children:[]
-            ()
-    in
-    
-    let ws_symbols = List.map make_data_symbol ast.data.node.working_storage in
-    let datum_symbols = List.map make_data_symbol ast.data.node.datum_record in
-    let redeemer_symbols = List.map make_data_symbol ast.data.node.redeemer_record in
-    let context_symbols = List.map make_data_symbol ast.data.node.script_context_record in
-    
-    ws_symbols @ datum_symbols @ redeemer_symbols @ context_symbols
-  in
-  
-  (* Procedure division symbols *)
-  let procedure_symbols =
-    List.map (fun para ->
-      DocumentSymbol.create
-        ~name:para.node.name
-        ~kind:SymbolKind.Function
-        ~range:(Lsp_protocol.ast_loc_to_range para.loc)
-        ~selectionRange:(Lsp_protocol.ast_loc_to_range para.loc)
-        ~children:[]
+        add_symbol name `DataItem loc detail;
+        (* TODO: Handle nested items *)
         ()
-    ) ast.procedure.node.paragraphs
+    | ConditionItem { level; name; values; loc } ->
+        let detail = Some (Printf.sprintf "Condition with %d values" (List.length values)) in
+        add_symbol name `Condition loc detail
+    | FillerItem _ -> ()
   in
   
-  [
-    make_division "IDENTIFICATION DIVISION" ast.identification.loc [];
-    make_division "DATA DIVISION" ast.data.loc data_symbols;
-    make_division "PROCEDURE DIVISION" ast.procedure.loc procedure_symbols;
-  ]
+  (* Extract from statement *)
+  let rec extract_stmt stmt =
+    match stmt with
+    | Move _ | Add _ | Subtract _ | Multiply _ | Divide _ | Compute _ 
+    | Display _ | Accept _ | Perform _ | If _ | Evaluate _ | GoBack _ 
+    | RejectTransaction _ | ValidateSignature _ -> ()
+    (* Statements don't define symbols, only use them *)
+  in
+  
+  (* Extract from paragraph *)
+  let extract_paragraph para =
+    add_symbol para.name `Paragraph para.loc None;
+    List.iter extract_stmt para.statements
+  in
+  
+  (* Extract from section *)
+  let extract_section sec =
+    match sec with
+    | WorkingStorageSection items ->
+        List.iter extract_data_desc items
+    | LinkageSection items ->
+        List.iter extract_data_desc items
+    | _ -> ()
+  in
+  
+  (* Extract from division *)
+  let extract_division div =
+    match div with
+    | IdentificationDivision { contract_id; author; version; loc } ->
+        add_symbol contract_id `Contract loc 
+          (Some (match author, version with
+                 | Some a, Some v -> Printf.sprintf "Author: %s, Version: %s" a v
+                 | Some a, None -> Printf.sprintf "Author: %s" a
+                 | None, Some v -> Printf.sprintf "Version: %s" v
+                 | None, None -> ""))
+    | EnvironmentDivision _ -> ()
+    | DataDivision sections ->
+        List.iter extract_section sections
+    | ProcedureDivision paras ->
+        List.iter extract_paragraph paras
+  in
+  
+  (* Process the program *)
+  List.iter extract_division prog.divisions;
+  List.rev !symbols
 
-(** Format CABOL code *)
-let format_document content =
-  (* Simple formatting for now - just ensure consistent indentation *)
-  let lines = String.split_on_char '\n' content in
-  let formatted = List.map (fun line ->
-    let trimmed = String.trim line in
-    if trimmed = "" then ""
-    else if String.length trimmed > 0 && trimmed.[0] = '*' then
-      "      * " ^ String.sub trimmed 1 (String.length trimmed - 1)
-    else if List.exists (fun kw -> String.starts_with ~prefix:kw (String.uppercase_ascii trimmed))
-      ["IDENTIFICATION"; "ENVIRONMENT"; "DATA"; "PROCEDURE"; "END"] then
-      "       " ^ trimmed
-    else if List.exists (fun kw -> String.starts_with ~prefix:kw (String.uppercase_ascii trimmed))
-      ["WORKING-STORAGE"; "LINKAGE"; "01 "; "77 "] then
-      "       " ^ trimmed
-    else if List.exists (fun kw -> String.starts_with ~prefix:kw (String.uppercase_ascii trimmed))
-      ["05 "; "10 "; "15 "; "20 "; "88 "] then
-      "           " ^ trimmed
-    else
-      "           " ^ trimmed
-  ) lines in
-  String.concat "\n" formatted
+(* Find all references to a symbol *)
+let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.loc list =
+  let refs = ref [] in
+  
+  (* Check identifier usage *)
+  let check_ident ident =
+    match ident with
+    | SimpleIdentifier (name, loc) when name = symbol_name ->
+        refs := loc :: !refs
+    | QualifiedIdentifier (field, record, loc) when field = symbol_name || record = symbol_name ->
+        refs := loc :: !refs
+    | _ -> ()
+  in
+  
+  (* Check expression for identifiers *)
+  let rec check_expr expr =
+    match expr with
+    | Identifier ident -> check_ident ident
+    | Literal _ -> ()
+    | BinaryOp (_, e1, e2, _) -> check_expr e1; check_expr e2
+    | UnaryOp (_, e, _) -> check_expr e
+    | FunctionCall (_, args, _) -> List.iter check_expr args
+  in
+  
+  (* Check statement for identifiers *)
+  let rec check_stmt stmt =
+    match stmt with
+    | Move (src, dst, _) ->
+        check_ident src; check_ident dst
+    | Add (items, dst, _, _) ->
+        List.iter check_ident items;
+        (match dst with Some id -> check_ident id | None -> ())
+    | Subtract (items, dst, _, _) ->
+        List.iter check_ident items;
+        (match dst with Some id -> check_ident id | None -> ())
+    | Multiply (i1, i2, dst, _, _) ->
+        check_ident i1; check_ident i2;
+        (match dst with Some id -> check_ident id | None -> ())
+    | Divide (i1, i2, dst, _, _, _) ->
+        check_ident i1; check_ident i2;
+        (match dst with Some id -> check_ident id | None -> ())
+    | Compute (dst, expr, _, _) ->
+        check_ident dst; check_expr expr
+    | Display (items, _) ->
+        List.iter check_ident items
+    | Accept (dst, _) ->
+        check_ident dst
+    | Perform (Paragraph (name, loc)) when name = symbol_name ->
+        refs := loc :: !refs
+    | Perform (Loop { statements; _ }) ->
+        List.iter check_stmt statements
+    | If (cond, then_stmts, else_stmts, _) ->
+        check_condition cond;
+        List.iter check_stmt then_stmts;
+        List.iter check_stmt else_stmts
+    | Evaluate (subj, whens, _) ->
+        check_ident subj;
+        List.iter (fun (_, stmts) -> List.iter check_stmt stmts) whens
+    | GoBack (ret, _) ->
+        (match ret with Some id -> check_ident id | None -> ())
+    | RejectTransaction _ -> ()
+    | ValidateSignature (ident, _) ->
+        check_ident ident
+  
+  and check_condition cond =
+    match cond with
+    | Comparison (i1, _, i2, _) ->
+        check_ident i1; check_ident i2
+    | Not (c, _) -> check_condition c
+    | And (c1, c2, _) | Or (c1, c2, _) ->
+        check_condition c1; check_condition c2
+  in
+  
+  (* Check paragraph *)
+  let check_paragraph para =
+    if para.name = symbol_name then
+      refs := para.loc :: !refs;
+    List.iter check_stmt para.statements
+  in
+  
+  (* Check data description *)
+  let rec check_data_desc desc =
+    match desc with
+    | DataItem { name; loc; _ } when name = symbol_name ->
+        refs := loc :: !refs
+    | ConditionItem { name; loc; _ } when name = symbol_name ->
+        refs := loc :: !refs
+    | _ -> ()
+  in
+  
+  (* Check section *)
+  let check_section sec =
+    match sec with
+    | WorkingStorageSection items | LinkageSection items ->
+        List.iter check_data_desc items
+    | _ -> ()
+  in
+  
+  (* Check division *)
+  let check_division div =
+    match div with
+    | DataDivision sections ->
+        List.iter check_section sections
+    | ProcedureDivision paras ->
+        List.iter check_paragraph paras
+    | _ -> ()
+  in
+  
+  (* Process the program *)
+  List.iter check_division prog.divisions;
+  List.rev !refs
+
+(* Find symbol definition *)
+let find_definition (prog : program) (symbol_name : string) : Cabol_common.Ast.loc option =
+  let symbols = extract_symbols prog in
+  match List.find_opt (fun s -> s.name = symbol_name) symbols with
+  | Some sym -> Some sym.loc
+  | None -> None

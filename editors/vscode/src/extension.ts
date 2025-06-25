@@ -1,45 +1,81 @@
+import * as vscode from 'vscode';
 import * as path from 'path';
-import { workspace, ExtensionContext } from 'vscode';
-import {
+import { 
     LanguageClient,
     LanguageClientOptions,
     ServerOptions,
-    TransportKind
+    TransportKind 
 } from 'vscode-languageclient/node';
 
 let client: LanguageClient;
 
-export function activate(context: ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext) {
+    const outputChannel = vscode.window.createOutputChannel('CABOL Language Server');
+    
     // Get the server path from configuration
-    const serverPath = workspace.getConfiguration('cabol').get<string>('serverPath', 'cabol-lsp');
+    const config = vscode.workspace.getConfiguration('cabol');
+    let serverPath = config.get<string>('server.path', 'cabol-lsp');
+    
+    // If it's a relative path, resolve it relative to the workspace
+    if (!path.isAbsolute(serverPath)) {
+        // First try to find it in the workspace
+        const workspaceFolders = vscode.workspace.workspaceFolders;
+        if (workspaceFolders && workspaceFolders.length > 0) {
+            const workspacePath = workspaceFolders[0].uri.fsPath;
+            const possiblePaths = [
+                path.join(workspacePath, '_build', 'default', 'src', 'lsp', 'cabol_lsp_main.exe'),
+                path.join(workspacePath, '_build', 'install', 'default', 'bin', 'cabol-lsp'),
+                serverPath // Fall back to PATH
+            ];
+            
+            // Find the first existing path
+            for (const p of possiblePaths) {
+                try {
+                    await vscode.workspace.fs.stat(vscode.Uri.file(p));
+                    serverPath = p;
+                    outputChannel.appendLine(`Found CABOL LSP server at: ${serverPath}`);
+                    break;
+                } catch {
+                    // Path doesn't exist, try next
+                }
+            }
+        }
+    }
     
     // Server options
     const serverOptions: ServerOptions = {
         command: serverPath,
         args: [],
-        transport: TransportKind.stdio
-    };
-
-    // Client options
-    const clientOptions: LanguageClientOptions = {
-        // Register the server for CABOL documents
-        documentSelector: [{ scheme: 'file', language: 'cabol' }],
-        synchronize: {
-            // Notify the server about file changes to '.cabol' files in the workspace
-            fileEvents: workspace.createFileSystemWatcher('**/*.{cabol,cbl}')
+        transport: TransportKind.stdio,
+        options: {
+            env: process.env
         }
     };
-
-    // Create the language client and start it
+    
+    // Client options
+    const clientOptions: LanguageClientOptions = {
+        documentSelector: [{ scheme: 'file', language: 'cabol' }],
+        outputChannel: outputChannel,
+        traceOutputChannel: outputChannel
+    };
+    
+    // Create and start the language client
     client = new LanguageClient(
-        'cabol',
+        'cabol-lsp',
         'CABOL Language Server',
         serverOptions,
         clientOptions
     );
-
-    // Start the client. This will also launch the server
-    client.start();
+    
+    try {
+        await client.start();
+        outputChannel.appendLine('CABOL Language Server started successfully');
+    } catch (error) {
+        outputChannel.appendLine(`Failed to start CABOL Language Server: ${error}`);
+        vscode.window.showErrorMessage(
+            `Failed to start CABOL Language Server. Please ensure cabol-lsp is installed and in your PATH.`
+        );
+    }
 }
 
 export function deactivate(): Thenable<void> | undefined {
