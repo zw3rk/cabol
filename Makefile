@@ -109,8 +109,3 @@ task-add: ## Add a new task (usage: make task-add TASK="description")
 
 task-done: ## Mark task as done (usage: make task-done ID=1)
 	@gtd done $(ID) || echo "GTD not available. Run 'direnv allow' to load environment."
-
-summary: ## Show project summary and current state
-	@echo "CABOL Project Summary"
-	@echo "==================="
-	@cat SUMMARY.md || echo "SUMMARY.md not found"
