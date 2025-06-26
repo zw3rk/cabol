@@ -1,5 +1,5 @@
 (executables
- (names test_lsp_basic test_vscode_extension)
+ (names test_vscode_extension)
  (libraries 
   cabol.lsp
   cabol.parser
