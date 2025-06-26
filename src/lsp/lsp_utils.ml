@@ -441,19 +441,91 @@ let build_document_symbols (prog : program) =
   (* IDENTIFICATION DIVISION *)
   let id_div = prog.identification in
   let id_range = Lsp_protocol.ast_loc_to_range id_div.loc in
-  let id_children = [
-    (* Use the actual location of the contract-id, not the division location *)
-    make_symbol (Printf.sprintf "CONTRACT-ID: %s" id_div.node.contract_id) 
-      SymbolKind.Property id_range [];
-  ] in
+  let id_children = 
+    (* We don't have individual field locations, so estimate based on division location *)
+    let make_id_field name value line_offset =
+      match value with
+      | None -> None
+      | Some v ->
+          let field_range = 
+            if id_div.loc.line_start < id_div.loc.line_end then
+              (* Multi-line division - offset from start *)
+              let loc = { id_div.loc with 
+                line_start = id_div.loc.line_start + line_offset; 
+                line_end = id_div.loc.line_start + line_offset;
+                col_start = 0;
+                col_end = String.length name + String.length v + 3  (* name. value. *)
+              } in
+              Lsp_protocol.ast_loc_to_range loc
+            else
+              (* Single line division - use same range *)
+              id_range
+          in
+          Some (make_symbol (Printf.sprintf "%s: %s" name v) 
+            SymbolKind.Property field_range [])
+    in
+    let contract_id_range = 
+      if id_div.loc.line_start < id_div.loc.line_end then
+        let loc = { id_div.loc with 
+          line_start = id_div.loc.line_start + 1; 
+          line_end = id_div.loc.line_start + 1;
+          col_start = 0;
+          col_end = String.length "CONTRACT-ID." + String.length id_div.node.contract_id + 1
+        } in
+        Lsp_protocol.ast_loc_to_range loc
+      else
+        id_range
+    in
+    let fields = [
+      Some (make_symbol (Printf.sprintf "CONTRACT-ID: %s" id_div.node.contract_id) 
+        SymbolKind.Property contract_id_range []);
+      make_id_field "AUTHOR" id_div.node.author 2;
+      make_id_field "VERSION" id_div.node.version 3;
+      make_id_field "DATE-WRITTEN" id_div.node.date_written 4;
+    ] in
+    List.filter_map (fun x -> x) fields
+  in
   let id_symbol = make_symbol "IDENTIFICATION DIVISION" SymbolKind.Module id_range id_children in
   
   (* ENVIRONMENT DIVISION *)
   let env_div = prog.environment in
   let env_range = Lsp_protocol.ast_loc_to_range env_div.loc in
-  let env_children = [] in  (* TODO: Add reference scripts/inputs as children *)
+  let env_children = 
+    let children = ref [] in
+    (* Add reference scripts *)
+    if env_div.node.reference_scripts <> [] then begin
+      let scripts = List.mapi (fun i stmt ->
+        match stmt with
+        | SelectScript (name, hash) ->
+            let stmt_range = env_range in  (* We don't have individual locations *)
+            make_symbol (Printf.sprintf "REFERENCE-SCRIPT %s: %s" name hash) 
+              SymbolKind.File stmt_range []
+        | SelectUtxo (name, ref) ->
+            let stmt_range = env_range in
+            make_symbol (Printf.sprintf "REFERENCE-UTXO %s: %s" name ref) 
+              SymbolKind.File stmt_range []
+      ) env_div.node.reference_scripts in
+      children := scripts @ !children
+    end;
+    (* Add reference inputs *)
+    if env_div.node.reference_inputs <> [] then begin
+      let inputs = List.mapi (fun i stmt ->
+        match stmt with
+        | SelectScript (name, hash) ->
+            let stmt_range = env_range in
+            make_symbol (Printf.sprintf "INPUT-SCRIPT %s: %s" name hash) 
+              SymbolKind.File stmt_range []
+        | SelectUtxo (name, ref) ->
+            let stmt_range = env_range in
+            make_symbol (Printf.sprintf "INPUT-UTXO %s: %s" name ref) 
+              SymbolKind.File stmt_range []
+      ) env_div.node.reference_inputs in
+      children := inputs @ !children
+    end;
+    List.rev !children
+  in
   let env_symbol = 
-    if env_div.node.reference_scripts <> [] || env_div.node.reference_inputs <> [] then
+    if env_children <> [] then
       Some (make_symbol "ENVIRONMENT DIVISION" SymbolKind.Module env_range env_children)
     else None in
   
