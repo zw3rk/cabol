@@ -44,7 +44,7 @@ let test_file filepath =
     
     (* Test parsing *)
     Printf.printf "  • Parsing... ";
-    let parse_result = Cabol_parser.Parse.parse_string content in
+    let parse_result = Cabol_parser.Parse.parse_string ~filename:filepath content in
     let parse_success = match parse_result with
       | Ok _ -> 
           Printf.printf "%s\n" (green "✓");
@@ -57,7 +57,7 @@ let test_file filepath =
     
     (* Test diagnostics *)
     Printf.printf "  • Diagnostics... ";
-    let diagnostics = match Diagnostics.analyze_document content with
+    let diagnostics = match Diagnostics.analyze_document ~filename:filepath content with
       | (Some prog, syntax_diags) ->
           let semantic_diags = Diagnostics.validate_semantics prog in
           Printf.printf "%s (syntax: %d, semantic: %d)\n" 

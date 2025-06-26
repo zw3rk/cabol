@@ -168,7 +168,116 @@ class cabol_lsp_server =
           match self#get_word_at_position doc.content pos with
           | None -> Linol_lwt.return None
           | Some word ->
-              let content = Printf.sprintf "**%s**\n\nCABOL identifier" word in
+              (* Look up symbol information *)
+              let content = match Lsp_state.find_symbol_info state uri word with
+                | None -> 
+                    (* Check if it's a CABOL keyword *)
+                    let keywords = [
+                      ("MOVE", "Move data from source to destination");
+                      ("TO", "Target of MOVE operation");
+                      ("ADD", "Add numeric values");
+                      ("SUBTRACT", "Subtract numeric values");
+                      ("MULTIPLY", "Multiply numeric values");
+                      ("DIVIDE", "Divide numeric values");
+                      ("COMPUTE", "Evaluate arithmetic expression");
+                      ("IF", "Conditional statement");
+                      ("THEN", "Then branch of IF");
+                      ("ELSE", "Else branch of IF");
+                      ("END-IF", "End of IF statement");
+                      ("PERFORM", "Execute paragraph or loop");
+                      ("VARYING", "Loop variable");
+                      ("FROM", "Starting value");
+                      ("BY", "Increment value");
+                      ("UNTIL", "Loop condition");
+                      ("END-PERFORM", "End of PERFORM");
+                      ("DISPLAY", "Display output");
+                      ("ACCEPT", "Accept transaction");
+                      ("REJECT", "Reject transaction");
+                      ("GOBACK", "Return from contract");
+                      ("VALIDATE", "Validate transaction data");
+                      ("ASSERT", "Assert condition");
+                      ("PIC", "Picture clause - defines data format");
+                      ("VALUE", "Initial value");
+                      ("OCCURS", "Array declaration");
+                      ("TIMES", "Array size specification");
+                    ] in
+                    (match List.find_opt (fun (kw, _) -> kw = String.uppercase_ascii word) keywords with
+                     | Some (_, desc) -> Printf.sprintf "**%s** (keyword)\n\n%s" word desc
+                     | None -> Printf.sprintf "**%s**\n\nCABOL identifier" word)
+                | Some info ->
+                    let kind_str = match info.Lsp_types.kind with
+                      | SymbolKind.Variable -> "variable"
+                      | SymbolKind.Function -> "paragraph"
+                      | SymbolKind.Module -> "contract"
+                      | SymbolKind.Boolean -> "condition"
+                      | _ -> "symbol"
+                    in
+                    (* Get additional details from AST *)
+                    let details = match doc.ast with
+                      | None -> ""
+                      | Some ast ->
+                          (* Find the symbol in the AST for more info *)
+                          let data_info = 
+                            let rec find_in_entries entries =
+                              List.find_opt (fun entry ->
+                                match entry.Ast.node with
+                                | Ast.DataDescription desc -> desc.name = word
+                                | Ast.ConditionName cond -> cond.name = word
+                              ) entries
+                            in
+                            let data_div = ast.data.Ast.node in
+                            match find_in_entries data_div.working_storage with
+                            | Some entry -> Some entry
+                            | None -> 
+                                match find_in_entries data_div.datum_record with
+                                | Some entry -> Some entry
+                                | None -> find_in_entries data_div.redeemer_record
+                          in
+                          match data_info with
+                          | Some entry ->
+                              (match entry.Ast.node with
+                               | Ast.DataDescription desc ->
+                                   let pic = match desc.picture with
+                                     | Some p -> Printf.sprintf "\n\nPicture: `PIC %s`" p
+                                     | None -> ""
+                                   in
+                                   let usage = match desc.usage with
+                                     | Some u -> 
+                                         let usage_str = match u with
+                                           | Ast.Display -> "DISPLAY"
+                                           | Ast.Computational5 -> "COMPUTATIONAL-5"
+                                           | Ast.Comp5 -> "COMP-5"
+                                           | Ast.Binary -> "BINARY"
+                                         in
+                                         Printf.sprintf "\nUsage: %s" usage_str
+                                     | None -> ""
+                                   in
+                                   let value = match desc.value with
+                                     | Some v -> 
+                                         let v_str = match v with
+                                           | Ast.OpLiteral lit -> lit
+                                           | Ast.OpInteger i -> string_of_int i
+                                           | Ast.OpIdentifier id -> id
+                                           | _ -> "<complex value>"
+                                         in
+                                         Printf.sprintf "\nValue: %s" v_str
+                                     | None -> ""
+                                   in
+                                   pic ^ usage ^ value
+                               | Ast.ConditionName cond ->
+                                   Printf.sprintf "\n\nCondition value: `%s`" cond.value)
+                          | None -> ""
+                    in
+                    let location = 
+                      let Location.{ uri = loc_uri; range } = info.definition_loc in
+                      if loc_uri = uri then
+                        Printf.sprintf "\n\nDefined at line %d" (range.start.line + 1)
+                      else
+                        Printf.sprintf "\n\nDefined in %s at line %d" 
+                          (DocumentUri.to_path loc_uri) (range.start.line + 1)
+                    in
+                    Printf.sprintf "**%s** (%s)%s%s" word kind_str details location
+              in
               let markup = MarkupContent.create ~kind:MarkupKind.Markdown ~value:content in
               let hover = Hover.create ~contents:(`MarkupContent markup) () in
               Linol_lwt.return (Some hover)

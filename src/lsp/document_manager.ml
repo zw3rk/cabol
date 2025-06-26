@@ -47,7 +47,8 @@ let apply_content_changes (content : string) (changes : TextDocumentContentChang
 
 (* Analyze document and update state *)
 let analyze_and_update_state state uri content =
-  let (ast, diagnostics) = Diagnostics.analyze_document content in
+  let filename = DocumentUri.to_path uri in
+  let (ast, diagnostics) = Diagnostics.analyze_document ~filename content in
   
   (* Build document symbols *)
   let symbols = match ast with

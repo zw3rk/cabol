@@ -21,9 +21,9 @@ let diagnostics_from_parse_error (error : Cabol_parser.Parse.parse_error) : Diag
     ~message:error.message
 
 (* Create diagnostics from parsing result *)
-let create_diagnostics content =
+let create_diagnostics ~filename content =
   try
-    match Cabol_parser.Parse.parse_string content with
+    match Cabol_parser.Parse.parse_string ~filename content with
     | Ok _prog -> []  (* No parse errors *)
     | Error err -> [diagnostics_from_parse_error err]
   with
@@ -31,7 +31,13 @@ let create_diagnostics content =
       [diagnostics_from_parse_error err]
   | e ->
       (* Generic error *)
-      let loc = Ast.dummy_loc in
+      let loc = {
+        Ast.filename = filename;
+        line_start = 1;
+        line_end = 1;
+        col_start = 1;
+        col_end = 1;
+      } in
       let range = Lsp_protocol.ast_loc_to_range loc in
       [Diagnostic.create ()
         ~range
@@ -230,13 +236,13 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
   List.rev !diagnostics
 
 (* Create all diagnostics for a document *)
-let analyze_document content =
-  let parse_diagnostics = create_diagnostics content in
+let analyze_document ~filename content =
+  let parse_diagnostics = create_diagnostics ~filename content in
   match parse_diagnostics with
   | [] ->
       (* No parse errors, try semantic analysis *)
       (try
-        match Cabol_parser.Parse.parse_string content with
+        match Cabol_parser.Parse.parse_string ~filename content with
         | Ok prog ->
             let semantic_diagnostics = validate_semantics prog in
             (Some prog, semantic_diagnostics)

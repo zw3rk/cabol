@@ -50,6 +50,9 @@ val find_definition : t -> DocumentUri.t -> string -> Location.t option
 (** Find all references to a symbol *)
 val find_references : t -> DocumentUri.t -> string -> Location.t list
 
+(** Find symbol information *)
+val find_symbol_info : t -> DocumentUri.t -> string -> symbol_info option
+
 (** Check if client supports a specific capability *)
 val client_supports :
   t ->

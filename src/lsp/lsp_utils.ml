@@ -309,12 +309,28 @@ let build_document_symbols (prog : program) =
   
   (* Helper to create a document symbol *)
   let make_symbol name kind range children =
-    DocumentSymbol.create ()
-      ~name
-      ~kind
-      ~range
-      ~selectionRange:range
-      ~children
+    (* Validate range has valid values *)
+    if range.Range.start.Position.line >= 0 && 
+       range.Range.start.Position.character >= 0 &&
+       range.Range.end_.Position.line >= 0 &&
+       range.Range.end_.Position.character >= 0 then
+      DocumentSymbol.create ()
+        ~name
+        ~kind
+        ~range
+        ~selectionRange:range
+        ~children
+    else
+      (* Create a default range if invalid *)
+      let default_range = Range.create 
+        ~start:(Position.create ~line:0 ~character:0)
+        ~end_:(Position.create ~line:0 ~character:0) in
+      DocumentSymbol.create ()
+        ~name
+        ~kind
+        ~range:default_range
+        ~selectionRange:default_range
+        ~children
   in
   
   (* Extract data entries as symbols *)
@@ -327,22 +343,10 @@ let build_document_symbols (prog : program) =
             | Some pic -> Some (Printf.sprintf "PIC %s" pic)
             | None -> None
           in
-          Some (DocumentSymbol.create ()
-            ~name:desc.name
-            ~kind:SymbolKind.Variable
-            ~range
-            ~selectionRange:range
-            ?detail
-            ~children:[])
+          Some (make_symbol desc.name SymbolKind.Variable range [])
       | ConditionName cond ->
           let range = Lsp_protocol.ast_loc_to_range entry.loc in
-          Some (DocumentSymbol.create ()
-            ~name:cond.name
-            ~kind:SymbolKind.Boolean
-            ~range
-            ~selectionRange:range
-            ~detail:(Printf.sprintf "VALUE %s" cond.value)
-            ~children:[])
+          Some (make_symbol cond.name SymbolKind.Boolean range [])
     ) entries
   in
   

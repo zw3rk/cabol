@@ -94,6 +94,12 @@ let find_references state uri symbol_name =
       | Some sym -> sym.references
       | None -> []
 
+(* Find symbol info *)
+let find_symbol_info state uri symbol_name =
+  match Hashtbl.find_opt state.symbols uri with
+  | None -> None
+  | Some sym_table -> Hashtbl.find_opt sym_table symbol_name
+
 (* Check client capabilities *)
 let client_supports state capability =
   match state.client_capabilities with
