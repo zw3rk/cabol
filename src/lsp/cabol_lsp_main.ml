@@ -10,15 +10,18 @@ let () =
     (* Run on stdio *)
     Cabol_lsp.Lsp_logger.log "Starting JSON-RPC on stdio";
     
+    (* Create JSON-RPC server instance *)
+    let module J = Linol_lwt.Jsonrpc2 in
+    let env = () in (* Lwt uses unit for env *)
+    let jsonrpc_server = J.create_stdio ~env (server :> J.server) in
+    
+    (* Define shutdown condition *)
+    let shutdown () = server#get_status = `ReceivedExit in
+    
     Cabol_lsp.Lsp_logger.log "Running server loop";
     
-    (* Run the server using the IO module *)
-    let module J = Linol_lwt.Jsonrpc2 in
-    Lwt_main.run (
-      let ic = Lwt_io.stdin in
-      let oc = Lwt_io.stdout in
-      J.IO.run ic oc (server :> J.server)
-    );
+    (* Run the server *)
+    Linol_lwt.run (J.run ~shutdown jsonrpc_server);
     
     Cabol_lsp.Lsp_logger.log "LSP Main exiting normally"
   with exn ->

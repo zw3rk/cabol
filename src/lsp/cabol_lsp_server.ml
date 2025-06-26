@@ -83,7 +83,7 @@ class cabol_lsp_server =
       self#on_notification_doc_did_change params
     
     (* Initialize method - try Linol's expected name *)
-    method on_req_initialize ~notify_back init_params =
+    method! on_req_initialize ~notify_back init_params =
       Lsp_logger.log "on_req_initialize called";
       (* Store client capabilities *)
       state <- Lsp_state.set_client_capabilities state init_params.InitializeParams.capabilities;
@@ -154,7 +154,7 @@ class cabol_lsp_server =
       | None -> Linol_lwt.return ()
     
     (* Hover request - using Linol's interface *)
-    method on_req_hover ~notify_back ~id ~uri ~pos ~workDoneToken:_ _ =
+    method! on_req_hover ~notify_back ~id ~uri ~pos ~workDoneToken:_ _ =
       Lsp_logger.log (Printf.sprintf "on_req_hover called for %s at %d:%d" 
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
@@ -174,7 +174,7 @@ class cabol_lsp_server =
               Linol_lwt.return (Some hover)
     
     (* Go to definition *)
-    method on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken ~partialResultToken _ =
+    method! on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken ~partialResultToken _ =
       Lsp_logger.log (Printf.sprintf "on_req_definition called for %s at %d:%d" 
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
@@ -196,14 +196,14 @@ class cabol_lsp_server =
     
     
     (* Document symbols *)
-    method on_req_symbol ~notify_back ~id ~uri ~workDoneToken ~partialResultToken _ =
+    method! on_req_symbol ~notify_back ~id ~uri ~workDoneToken ~partialResultToken _ =
       Lsp_logger.log (Printf.sprintf "on_req_symbol called for %s" 
         (DocumentUri.to_path uri));
       let symbols = Document_manager.get_document_symbols state uri in
       Linol_lwt.return (Some (`DocumentSymbol symbols : [ `DocumentSymbol of DocumentSymbol.t list | `SymbolInformation of SymbolInformation.t list ]))
     
     (* Completion *)
-    method on_req_completion ~notify_back ~id ~uri ~pos ~ctx ~workDoneToken ~partialResultToken _ =
+    method! on_req_completion ~notify_back ~id ~uri ~pos ~ctx ~workDoneToken ~partialResultToken _ =
       Lsp_logger.log (Printf.sprintf "on_req_completion called for %s at %d:%d" 
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
