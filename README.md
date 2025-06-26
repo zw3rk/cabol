@@ -1,0 +1,196 @@
+# CABOL - Cardano Business Oriented Language
+
+CABOL is a COBOL-inspired domain-specific language designed for writing smart contracts on the Cardano blockchain. It compiles to UPLC (Untyped Plutus Core) and provides a familiar, business-oriented syntax for blockchain development.
+
+## Features
+
+- **COBOL-like Syntax**: Familiar structure with divisions (IDENTIFICATION, ENVIRONMENT, DATA, PROCEDURE)
+- **Smart Contract Focused**: Built-in support for Cardano concepts (datum, redeemer, script context)
+- **Type Safety**: Picture clauses for data types, computational types for efficiency
+- **Optimization**: Multiple optimization levels (O0, O1, O2) for contract size reduction
+- **Language Server Protocol (LSP)**: Full IDE support with diagnostics, completion, and more
+- **VSCode Extension**: First-class editor support with syntax highlighting
+
+## Installation
+
+### Prerequisites
+
+- Nix package manager with flakes enabled
+- direnv (recommended for automatic environment loading)
+
+### Setup
+
+1. Clone the repository:
+```bash
+git clone https://github.com/your-org/cabol.git
+cd cabol
+```
+
+2. Set up the development environment:
+```bash
+echo "use flake" > .envrc
+direnv allow
+```
+
+3. Build the project:
+```bash
+dune build
+```
+
+## Language Server Protocol (LSP)
+
+CABOL includes a full-featured Language Server that provides IDE support.
+
+### Features
+
+- **Diagnostics**: Real-time syntax and semantic error checking
+- **Code Completion**: Context-aware suggestions for keywords, variables, and paragraphs
+- **Hover Information**: Type information and documentation on hover
+- **Go to Definition**: Jump to where symbols are defined
+- **Find References**: Find all uses of a symbol
+- **Document Symbols**: Outline view of contracts
+- **Formatting**: Automatic code formatting
+
+### Running the LSP Server
+
+The LSP server can be started with:
+
+```bash
+dune exec bin/cabol-lsp
+```
+
+The server communicates via stdin/stdout using the Language Server Protocol.
+
+### VSCode Extension
+
+The CABOL VSCode extension provides the best development experience.
+
+#### Installation
+
+1. Navigate to the extension directory:
+```bash
+cd editors/vscode
+```
+
+2. Install dependencies:
+```bash
+npm install
+```
+
+3. Build the extension:
+```bash
+npm run compile
+```
+
+4. Install in VSCode:
+   - Open VSCode
+   - Press `Ctrl+Shift+P` (or `Cmd+Shift+P` on macOS)
+   - Run "Developer: Install Extension from Location..."
+   - Select the `editors/vscode` directory
+
+#### Usage
+
+Once installed, the extension automatically activates for `.cabol` files and provides:
+
+- Syntax highlighting
+- Real-time diagnostics
+- Code completion with IntelliSense
+- Hover information
+- Go to definition (`F12`)
+- Find references (`Shift+F12`)
+- Document outline
+- Code formatting (`Shift+Alt+F`)
+
+## Writing CABOL Contracts
+
+### Basic Structure
+
+```cobol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MyContract.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 my-variable PIC X(32).
+01 counter PIC 9(10) COMP-5.
+
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 owner PIC X(28).
+01 REDEEMER-RECORD.
+   05 action PIC 9.
+01 SCRIPT-CONTEXT-RECORD.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF action = 1
+        VALIDATE TRANSACTION
+    ELSE
+        REJECT TRANSACTION
+    END-IF.
+    GO-BACK.
+
+END CONTRACT MyContract.
+```
+
+### Compilation
+
+Compile CABOL to UPLC:
+
+```bash
+dune exec bin/cabol -- compile contract.cabol -o contract.uplc
+```
+
+With optimization:
+
+```bash
+dune exec bin/cabol -- compile contract.cabol -o contract.uplc -O2
+```
+
+### Testing
+
+Run the test suite:
+
+```bash
+dune test
+```
+
+Run LSP tests:
+
+```bash
+dune exec test/lsp/test_lsp_basic.exe
+```
+
+## Project Structure
+
+```
+cabol/
+├── bin/                 # Executable entry points
+│   ├── cabol.ml        # Main compiler CLI
+│   └── cabol-lsp/      # LSP server executable
+├── src/
+│   ├── parser/         # CABOL parser and lexer
+│   ├── common/         # AST and common types
+│   ├── cps/            # CPS transformation
+│   ├── uplc/           # UPLC code generation
+│   └── lsp/            # Language Server implementation
+├── editors/
+│   └── vscode/         # VSCode extension
+├── examples/           # Example CABOL contracts
+└── test/              # Test suite
+    └── lsp/           # LSP-specific tests
+```
+
+## Contributing
+
+Contributions are welcome! Please read our contributing guidelines and submit pull requests to our repository.
+
+## License
+
+[Insert License Here]
+
+## Acknowledgments
+
+This project is inspired by COBOL's business-oriented approach and adapted for the modern blockchain era on Cardano.
