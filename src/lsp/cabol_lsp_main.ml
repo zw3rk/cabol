@@ -1,27 +1,27 @@
 (* Main entry point for CABOL LSP server *)
 
-(* Create JSON-RPC handler *)
-let create_jsonrpc_server server =
-  let module J = Linol_lwt.Jsonrpc2 in
-  let jsonrpc_server = J.create (server :> J.server) in
-  jsonrpc_server
-
 let () =
-  Cabol_lsp.Lsp_logger.log "CABOL LSP Main starting";
-  (* Create LSP server instance *)
-  let server = new Cabol_lsp.Cabol_lsp_server.cabol_lsp_server in
-  
-  (* Create jsonrpc instance *)
-  let jsonrpc = create_jsonrpc_server server in
-  
-  (* Run on stdio *)
-  Cabol_lsp.Lsp_logger.log "Starting JSON-RPC on stdio";
-  let () = Lwt_main.run (
-    let ic = Lwt_io.stdin in
-    let oc = Lwt_io.stdout in
-    Cabol_lsp.Lsp_logger.log "Running JSON-RPC handler";
-    let t = jsonrpc ~ic ~oc in
-    Linol_lwt.Jsonrpc2.run t
-  ) in
-  Cabol_lsp.Lsp_logger.log "LSP Main exiting";
-  ()
+  Printexc.record_backtrace true;
+  try
+    Cabol_lsp.Lsp_logger.log "CABOL LSP Main starting";
+    (* Create LSP server instance *)
+    let server = new Cabol_lsp.Cabol_lsp_server.cabol_lsp_server in
+    
+    (* Run on stdio *)
+    Cabol_lsp.Lsp_logger.log "Starting JSON-RPC on stdio";
+    
+    Cabol_lsp.Lsp_logger.log "Running server loop";
+    
+    (* Run the server using the IO module *)
+    let module J = Linol_lwt.Jsonrpc2 in
+    Lwt_main.run (
+      let ic = Lwt_io.stdin in
+      let oc = Lwt_io.stdout in
+      J.IO.run ic oc (server :> J.server)
+    );
+    
+    Cabol_lsp.Lsp_logger.log "LSP Main exiting normally"
+  with exn ->
+    Cabol_lsp.Lsp_logger.log (Printf.sprintf "Fatal error: %s" (Printexc.to_string exn));
+    Cabol_lsp.Lsp_logger.log (Printf.sprintf "Backtrace: %s" (Printexc.get_backtrace ()));
+    exit 1

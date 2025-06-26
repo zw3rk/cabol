@@ -49,6 +49,7 @@ class cabol_lsp_server =
     (* Server state *)
     val mutable state = Lsp_state.create ()
     val mutable notify_back_ref : Linol_lwt.Jsonrpc2.notify_back option = None
+    val mutable initialized = false
     
     (* Helper to send diagnostics *)
     method private send_diagnostics uri diagnostics =
@@ -113,6 +114,12 @@ class cabol_lsp_server =
       Lsp_logger.log (Printf.sprintf "Capabilities: hover=%b, definition=%b, formatting=%b" 
         true true true);
       Linol_lwt.return result
+    
+    (* Handle initialized notification - TODO: fix type issues *)
+    (* method on_notification_initialized _ =
+      Lsp_logger.log "on_notification_initialized called";
+      initialized <- true;
+      Linol_lwt.return () *)
     
     (* Text document synchronization *)
     method on_notification_doc_did_open params =

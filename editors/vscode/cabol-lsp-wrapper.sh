@@ -13,4 +13,4 @@ echo "[cabol-lsp-wrapper] Project root: $PROJECT_ROOT" >&2
 # Always use dune exec to ensure we're running the latest version
 # dune exec will automatically rebuild if source files have changed
 echo "[cabol-lsp-wrapper] Running via dune exec (auto-rebuild if needed)" >&2
-cd "$PROJECT_ROOT" && exec dune exec cabol-lsp -- "$@"
+cd "$PROJECT_ROOT" && exec dune exec cabol-lsp --profile=release -- "$@" 2>> "$LOG_FILE"
