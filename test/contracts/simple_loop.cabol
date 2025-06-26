@@ -24,4 +24,6 @@ MAIN.
         REJECT TRANSACTION BECAUSE "Invalid sum"
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT SimpleLoop.

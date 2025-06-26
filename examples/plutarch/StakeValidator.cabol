@@ -23,7 +23,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 INPUTS OCCURS 10.
+             10 INPUTS OCCURS 10 TIMES.
                 15 INPUT-REF  PIC X(70).
           05 PURPOSE          PIC X(10).
              88 REWARDING     VALUE "REWARD".
@@ -48,4 +48,6 @@
               REJECT TRANSACTION BECAUSE "invalid stake validation"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT STAKE-VALIDATOR.

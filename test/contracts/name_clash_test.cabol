@@ -22,4 +22,6 @@ MAIN.
         END-IF
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT NameClashTest.

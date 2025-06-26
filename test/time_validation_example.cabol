@@ -63,4 +63,6 @@ MAIN.
         REJECT TRANSACTION BECAUSE "Beneficiary must sign"
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT TimeValidationExample.

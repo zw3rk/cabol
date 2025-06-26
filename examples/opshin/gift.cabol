@@ -23,7 +23,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 SIGNATORIES OCCURS 10.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
       *
        PROCEDURE DIVISION.
@@ -32,4 +32,6 @@
       * Beneficiary must sign the transaction
            VALIDATE SIGNATURE OF BENEFICIARY.
       *
+           GO-BACK.
+
        END CONTRACT GIFT.

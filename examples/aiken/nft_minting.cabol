@@ -24,7 +24,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 INPUTS OCCURS 10.
+             10 INPUTS OCCURS 10 TIMES.
                 15 INPUT-TX-HASH PIC X(64).
                 15 INPUT-INDEX   PIC 9(5).
              10 MINT-AMOUNT   PIC S9(18) COMP-5.
@@ -39,7 +39,7 @@
        VALIDATE-NFT-MINT.
       *
       * Check exactly one token is minted
-           IF MINT-AMOUNT NOT = 1
+           IF NOT MINT-AMOUNT = 1
               REJECT TRANSACTION BECAUSE "Must mint exactly one NFT"
            END-IF.
       *
@@ -58,4 +58,6 @@
               REJECT TRANSACTION BECAUSE "Required UTXO not spent"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT NFT-MINTING.

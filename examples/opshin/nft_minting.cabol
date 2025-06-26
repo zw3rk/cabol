@@ -24,7 +24,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 INPUTS OCCURS 10.
+             10 INPUTS OCCURS 10 TIMES.
                 15 IN-TX-HASH PIC X(64).
                 15 IN-OUTPUT-IDX PIC 9(5).
              10 MINT-AMOUNT   PIC S9(18) COMP-5.
@@ -54,8 +54,10 @@
            END-IF.
       *
       * Check exactly one token minted
-           IF MINT-AMOUNT NOT = 1
+           IF NOT MINT-AMOUNT = 1
               REJECT TRANSACTION BECAUSE "Must mint exactly one token"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT OPSHIN-NFT-MINTING.

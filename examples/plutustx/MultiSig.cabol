@@ -14,7 +14,7 @@
       *
       * DATUM: Multi-sig configuration
        01 MULTISIG-DATUM.
-          05 SIGNATORIES OCCURS 3.
+          05 SIGNATORIES OCCURS 3 TIMES.
              10 SIGNATORY-PKH PIC X(56).
           05 REQUIRED-SIGS    PIC 9(2) VALUE 2.
       *
@@ -24,7 +24,7 @@
       *
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 TX-SIGNATORIES OCCURS 10.
+          05 TX-SIGNATORIES OCCURS 10 TIMES.
              10 TX-SIGNATORY  PIC X(56).
       *
        WORKING-STORAGE SECTION.
@@ -57,4 +57,6 @@
               END-IF
            END-PERFORM.
       *
+           GO-BACK.
+
        END CONTRACT MULTISIG.

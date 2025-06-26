@@ -19,4 +19,6 @@ MAIN.
         REJECT TRANSACTION BECAUSE "Arithmetic check failed"
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT ArithmeticCheck.

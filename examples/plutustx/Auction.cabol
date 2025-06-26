@@ -30,7 +30,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 SIGNATORIES OCCURS 10.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
              10 VALID-RANGE.
                 15 LOWER-BOUND PIC S9(18) COMP-5.
@@ -69,4 +69,6 @@
       * Check seller has signed
            VALIDATE SIGNATURE OF SELLER.
       *
+           GO-BACK.
+
        END CONTRACT AUCTION.

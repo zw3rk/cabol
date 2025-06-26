@@ -23,18 +23,20 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 SIGNATORIES OCCURS 10.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
       *
        PROCEDURE DIVISION.
        VALIDATE-HELLO.
       *
       * Check message is correct
-           IF MESSAGE NOT = "Hello, Cardano!"
+           IF NOT MESSAGE = "Hello, Cardano!"
               REJECT TRANSACTION BECAUSE "Wrong message"
            END-IF.
       *
       * Check owner signature
            VALIDATE SIGNATURE OF OWNER-PKH.
+           
+           GO-BACK.
       *
        END CONTRACT HELLO-VALIDATOR.

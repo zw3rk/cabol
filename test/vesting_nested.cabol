@@ -47,4 +47,6 @@ MAIN.
         REJECT TRANSACTION BECAUSE "Not signed by beneficiary"
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT VestingNested.

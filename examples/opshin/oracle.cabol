@@ -29,8 +29,8 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 INPUTS OCCURS 10.
-                15 INPUT-VALUE OCCURS 5.
+             10 INPUTS OCCURS 10 TIMES.
+                15 INPUT-VALUE OCCURS 5 TIMES.
                    20 ASSET   PIC X(64).
       *
        WORKING-STORAGE SECTION.

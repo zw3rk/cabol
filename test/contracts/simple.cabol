@@ -21,4 +21,6 @@ MAIN-LOGIC.
         REJECT TRANSACTION BECAUSE "Amount too large"
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT SimpleTest.

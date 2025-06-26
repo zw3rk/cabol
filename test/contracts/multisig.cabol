@@ -48,4 +48,6 @@
                   BECAUSE "INSUFFICIENT SIGNATURES: REQUIRES 2 OF 3"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT WALLET-2-OF-3-MULTISIG.

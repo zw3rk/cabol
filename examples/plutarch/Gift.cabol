@@ -23,7 +23,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 SIGNATORIES OCCURS 10.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
       *
        PROCEDURE DIVISION.
@@ -34,4 +34,6 @@
               REJECT TRANSACTION BECAUSE "not-beneficiary"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT PLUTARCH-GIFT.

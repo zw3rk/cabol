@@ -23,4 +23,6 @@ MAIN.
         END-PERFORM
     END-PERFORM.
     
+           GO-BACK.
+
 END CONTRACT LoopTest.

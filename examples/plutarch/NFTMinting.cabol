@@ -23,11 +23,11 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 INPUTS OCCURS 10.
+             10 INPUTS OCCURS 10 TIMES.
                 15 OUT-REF    PIC X(70).
              10 MINT-MAP.
                 15 POLICY-ID  PIC X(56).
-                15 TOKENS OCCURS 5.
+                15 TOKENS OCCURS 5 TIMES.
                    20 TOKEN-NAME PIC X(32).
                    20 AMOUNT  PIC S9(18) COMP-5.
           05 PURPOSE.
@@ -66,8 +66,10 @@
            END-PERFORM.
       *
       * Must mint exactly one
-           IF WS-TOTAL-MINTED NOT = 1
+           IF NOT WS-TOTAL-MINTED = 1
               REJECT TRANSACTION BECAUSE "invalid NFT mint"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT PLUTARCH-NFT-MINTING.

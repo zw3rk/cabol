@@ -20,4 +20,6 @@ MAIN.
         REJECT TRANSACTION BECAUSE "Array value mismatch"
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT SimpleArray.

@@ -62,4 +62,6 @@
               REJECT TRANSACTION BECAUSE "negative mint"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT MULTI-VALIDATOR.

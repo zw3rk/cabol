@@ -23,18 +23,20 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 SIGNATORIES OCCURS 10.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
       *
        PROCEDURE DIVISION.
        VALIDATE-HELLO.
       *
       * Check message is "Hello, World!"
-           IF MESSAGE NOT = "Hello, World!"
+           IF NOT MESSAGE = "Hello, World!"
               REJECT TRANSACTION BECAUSE "Wrong message"
            END-IF.
       *
       * Check owner has signed
            VALIDATE SIGNATURE OF OWNER.
+           
+           GO-BACK.
       *
        END CONTRACT HELLO-WORLD.

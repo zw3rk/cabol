@@ -24,7 +24,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 SIGNATORIES OCCURS 10.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
              10 INTERVAL.
                 15 FROM-BOUND PIC S9(18) COMP-5.
@@ -40,4 +40,6 @@
               REJECT TRANSACTION BECAUSE "Deadline not reached"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT PLUTS-VESTING.

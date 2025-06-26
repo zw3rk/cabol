@@ -27,7 +27,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 INPUTS OCCURS 10.
+             10 INPUTS OCCURS 10 TIMES.
                 15 INPUT-TX   PIC X(64).
                 15 INPUT-IDX  PIC 9(5).
              10 MINT-AMOUNT   PIC S9(18) COMP-5.
@@ -70,8 +70,10 @@
            END-IF.
       *
       * Check exactly 1 minted
-           IF MINT-AMOUNT NOT = 1
+           IF NOT MINT-AMOUNT = 1
               REJECT TRANSACTION BECAUSE "Must mint exactly 1"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT PLUTS-NFT-MINTING.

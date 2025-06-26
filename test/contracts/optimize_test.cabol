@@ -15,4 +15,6 @@ MAIN.
         REJECT TRANSACTION
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT OptimizeTest.

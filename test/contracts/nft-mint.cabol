@@ -59,4 +59,6 @@
               REJECT TRANSACTION BECAUSE "NFT QUANTITY MUST BE 1"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT ONESHOT-NFT-MINT.

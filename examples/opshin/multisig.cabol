@@ -14,7 +14,7 @@
       *
       * DATUM: Multisig configuration
        01 MULTISIG-DATUM.
-          05 SIGNATORIES OCCURS 7.
+          05 SIGNATORIES OCCURS 7 TIMES.
              10 SIGNATORY     PIC X(56).
           05 THRESHOLD        PIC 9(2).
       *
@@ -25,7 +25,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 TX-SIGNATORIES OCCURS 10.
+             10 TX-SIGNATORIES OCCURS 10 TIMES.
                 15 TX-SIGNATORY PIC X(56).
       *
        WORKING-STORAGE SECTION.
@@ -42,7 +42,7 @@
            
            PERFORM VARYING WS-IDX FROM 1 BY 1
                    UNTIL WS-IDX > 7
-              IF SIGNATORY(WS-IDX) NOT = SPACES
+              IF NOT SIGNATORY(WS-IDX) = SPACES
                  PERFORM CHECK-SIGNATURE
               END-IF
            END-PERFORM.
@@ -61,4 +61,6 @@
               END-IF
            END-PERFORM.
       *
+           GO-BACK.
+
        END CONTRACT OPSHIN-MULTISIG.

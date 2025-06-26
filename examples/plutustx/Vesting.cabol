@@ -23,8 +23,8 @@
       *
       * SCRIPT CONTEXT: Transaction information
        01 SCRIPT-CONTEXT.
-          05 TX-INFO OCCURS 1.
-             10 SIGNATORIES OCCURS 10.
+          05 TX-INFO OCCURS 1 TIMES.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY PIC X(56).
              10 VALID-RANGE.
                 15 LOWER-BOUND PIC S9(18) COMP-5.
@@ -38,4 +38,6 @@
       * Check deadline has been reached
            VALIDATE TIME-RANGE IS AFTER DEADLINE.
       *
+           GO-BACK.
+
        END CONTRACT VESTING.

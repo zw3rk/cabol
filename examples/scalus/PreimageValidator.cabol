@@ -23,7 +23,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 SIGNATORIES OCCURS 10.
+             10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
       *
        WORKING-STORAGE SECTION.
@@ -46,8 +46,10 @@
            INSPECT SCRIPT-CONTEXT 
               TALLYING WS-SIG-COUNT FOR ALL SIGNATORY.
       *
-           IF WS-SIG-COUNT NOT = 1
+           IF NOT WS-SIG-COUNT = 1
               REJECT TRANSACTION BECAUSE "Requires exactly one signature"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT PREIMAGE-VALIDATOR.

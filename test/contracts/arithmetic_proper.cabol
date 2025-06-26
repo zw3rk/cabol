@@ -23,4 +23,6 @@ MAIN.
         REJECT TRANSACTION BECAUSE "Insufficient payment"
     END-IF.
     
+           GO-BACK.
+
 END CONTRACT ArithmeticProper.

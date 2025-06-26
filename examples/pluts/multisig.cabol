@@ -14,7 +14,7 @@
       *
       * DATUM: Multisig configuration
        01 MULTISIG-DATUM.
-          05 SIGNATORIES OCCURS 5.
+          05 SIGNATORIES OCCURS 5 TIMES.
              10 SIGNATORY     PIC X(56).
           05 THRESHOLD        PIC 9(2).
       *
@@ -25,7 +25,7 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
-             10 TX-SIGNATORIES OCCURS 10.
+             10 TX-SIGNATORIES OCCURS 10 TIMES.
                 15 TX-SIG     PIC X(56).
       *
        WORKING-STORAGE SECTION.
@@ -56,4 +56,6 @@
               REJECT TRANSACTION BECAUSE "Threshold not met"
            END-IF.
       *
+           GO-BACK.
+
        END CONTRACT PLUTS-MULTISIG.
