@@ -15,11 +15,10 @@ class cabol_lsp_server =
       Lsp_logger.log "CABOL LSP Server class initialized"
     
     (* Override to see all incoming messages *)
-    method! on_unknown_request ~id (req : Jsonrpc.Request.t) =
-      Lsp_logger.log (Printf.sprintf "Unknown request: method=%s id=%s" 
-        (Jsonrpc.Request.method_ req)
-        (match id with Some id -> Jsonrpc.Id.to_string id | None -> "none"));
-      super#on_unknown_request ~id req
+    method! on_unknown_request ~notify_back ~server_request ~id method_ params =
+      Lsp_logger.log (Printf.sprintf "Unknown request: method=%s" 
+        method_);
+      super#on_unknown_request ~notify_back ~server_request ~id method_ params
     
     (* Helper to get word at position *)
     method private get_word_at_position content pos =
@@ -83,7 +82,7 @@ class cabol_lsp_server =
       self#on_notification_doc_did_change params
     
     (* Initialize method - try Linol's expected name *)
-    method on_req_initialize init_params =
+    method on_req_initialize ~notify_back init_params =
       Lsp_logger.log "on_req_initialize called";
       (* Store client capabilities *)
       state <- Lsp_state.set_client_capabilities state init_params.InitializeParams.capabilities;
@@ -148,9 +147,9 @@ class cabol_lsp_server =
       | None -> Linol_lwt.return ()
     
     (* Hover request - using Linol's interface *)
-    method on_req_hover ~id:_ ~uri ~pos () =
+    method on_req_hover ~notify_back ~id ~uri ~pos ~workDoneToken:_ _ =
       Lsp_logger.log (Printf.sprintf "on_req_hover called for %s at %d:%d" 
-        (DocumentUri.to_path uri) pos.line pos.character);
+        (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
       match Lsp_state.get_document state uri with
       | None -> 
@@ -168,9 +167,9 @@ class cabol_lsp_server =
               Linol_lwt.return (Some hover)
     
     (* Go to definition *)
-    method on_request_definition (params : DefinitionParams.t) =
-      let uri = params.textDocument.uri in
-      let pos = params.position in
+    method on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken ~partialResultToken _ =
+      Lsp_logger.log (Printf.sprintf "on_req_definition called for %s at %d:%d" 
+        (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
       match Lsp_state.get_document state uri with
       | None -> Linol_lwt.return None
@@ -186,49 +185,20 @@ class cabol_lsp_server =
                   match Lsp_state.find_definition state uri word with
                   | None -> Linol_lwt.return None
                   | Some location ->
-                      Linol_lwt.return (Some location)
+                      Linol_lwt.return (Some (`Location [location]))
     
-    (* Find references *)
-    method on_request_references (params : ReferenceParams.t) =
-      let uri = params.textDocument.uri in
-      let pos = params.position in
-      let include_decl = params.context.includeDeclaration in
-      
-      match Lsp_state.get_document state uri with
-      | None -> Linol_lwt.return None
-      | Some doc ->
-          match doc.ast with
-          | None -> Linol_lwt.return None
-          | Some ast ->
-              (* Get word at position *)
-              match self#get_word_at_position doc.content pos with
-              | None -> Linol_lwt.return None
-              | Some word ->
-                  (* Find all references using state *)
-                  let locations = Lsp_state.find_references state uri word in
-                  (* Filter out definition if not requested *)
-                  let locations = 
-                    if include_decl then locations
-                    else
-                      match Lsp_state.find_definition state uri word with
-                      | None -> locations
-                      | Some def_loc ->
-                          List.filter (fun loc ->
-                            loc <> def_loc
-                          ) locations
-                  in
-                  Linol_lwt.return (Some locations)
     
     (* Document symbols *)
-    method on_request_symbol (params : DocumentSymbolParams.t) =
-      let uri = params.textDocument.uri in
+    method on_req_symbol ~notify_back ~id ~uri ~workDoneToken ~partialResultToken _ =
+      Lsp_logger.log (Printf.sprintf "on_req_symbol called for %s" 
+        (DocumentUri.to_path uri));
       let symbols = Document_manager.get_document_symbols state uri in
       Linol_lwt.return (Some (`DocumentSymbol symbols : [ `DocumentSymbol of DocumentSymbol.t list | `SymbolInformation of SymbolInformation.t list ]))
     
     (* Completion *)
-    method on_request_completion (params : CompletionParams.t) =
-      let uri = params.textDocument.uri in
-      let pos = params.position in
+    method on_req_completion ~notify_back ~id ~uri ~pos ~ctx ~workDoneToken ~partialResultToken _ =
+      Lsp_logger.log (Printf.sprintf "on_req_completion called for %s at %d:%d" 
+        (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
       (* Get document context *)
       match Lsp_state.get_document state uri with
@@ -253,18 +223,18 @@ class cabol_lsp_server =
             ~isIncomplete:false
             ~items
           in
-          Linol_lwt.return (Some result)
+          Linol_lwt.return (Some (`CompletionList result))
       | Some doc ->
           (* Analyze context to provide intelligent completions *)
           let lines = String.split_on_char '\n' doc.content in
           let current_line = 
-            if pos.line < List.length lines then 
-              List.nth lines pos.line 
+            if pos.Position.line < List.length lines then 
+              List.nth lines pos.Position.line 
             else "" 
           in
           let prefix = 
-            if pos.character > 0 && pos.character <= String.length current_line then
-              String.sub current_line 0 pos.character
+            if pos.Position.character > 0 && pos.Position.character <= String.length current_line then
+              String.sub current_line 0 pos.Position.character
             else current_line
           in
           let trimmed_prefix = String.trim prefix in
@@ -456,42 +426,6 @@ class cabol_lsp_server =
             ~isIncomplete:false
             ~items:sorted_items
           in
-          Linol_lwt.return (Some result)
+          Linol_lwt.return (Some (`CompletionList result))
     
-    
-    (* Document formatting *)
-    method on_request_formatting (params : DocumentFormattingParams.t) =
-      let uri = params.textDocument.uri in
-      Lsp_logger.log (Printf.sprintf "on_request_formatting called for %s" 
-        (DocumentUri.to_path uri));
-      
-      match Lsp_state.get_document state uri with
-      | None -> Linol_lwt.return None
-      | Some doc ->
-          (* Simple CABOL formatting rules *)
-          let lines = String.split_on_char '\n' doc.content in
-          let formatted_lines = List.map (fun line ->
-            let trimmed = String.trim line in
-            if trimmed = "" then ""
-            else if String.ends_with ~suffix:"DIVISION." trimmed then
-              trimmed  (* No indent for divisions *)
-            else if String.ends_with ~suffix:"SECTION." trimmed then
-              "  " ^ trimmed  (* 2 spaces for sections *)
-            else if List.exists (fun kw -> String.starts_with ~prefix:kw trimmed)
-                      ["01 "; "05 "; "10 "; "15 "] then
-              "  " ^ trimmed  (* 2 spaces for data items *)
-            else if List.exists (fun kw -> String.starts_with ~prefix:(kw ^ ".") trimmed)
-                      ["MAIN"; "VALIDATE"] then
-              trimmed  (* No indent for paragraph names *)
-            else
-              "    " ^ trimmed  (* 4 spaces for statements *)
-          ) lines in
-          
-          let formatted = String.concat "\n" formatted_lines in
-          let full_range = Range.create
-            ~start:(Position.create ~line:0 ~character:0)
-            ~end_:(Position.create ~line:(List.length lines) ~character:0)
-          in
-          let edit = Lsp_protocol.make_text_edit ~range:full_range ~newText:formatted in
-          Linol_lwt.return (Some [edit])
   end
