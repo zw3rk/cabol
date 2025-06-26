@@ -1,7 +1,7 @@
 (library
  (name cabol_lsp)
  (public_name cabol.lsp)
- (modules lsp_types lsp_protocol lsp_state lsp_utils diagnostics document_manager cabol_lsp_server)
+ (modules lsp_types lsp_protocol lsp_state lsp_utils diagnostics document_manager cabol_lsp_server lsp_logger)
  (libraries 
    cabol.parser 
    cabol.common 

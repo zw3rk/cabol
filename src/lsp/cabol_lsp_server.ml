@@ -4,10 +4,22 @@ open Lsp.Types
 open Linol_lwt
 open Cabol_common
 
+let () = Lsp_logger.init_log_file ()
+
 (* CABOL LSP Server class *)
 class cabol_lsp_server =
   object (self)
     inherit Linol_lwt.Jsonrpc2.server as super
+    
+    initializer
+      Lsp_logger.log "CABOL LSP Server class initialized"
+    
+    (* Override to see all incoming messages *)
+    method! on_unknown_request ~id (req : Jsonrpc.Request.t) =
+      Lsp_logger.log (Printf.sprintf "Unknown request: method=%s id=%s" 
+        (Jsonrpc.Request.method_ req)
+        (match id with Some id -> Jsonrpc.Id.to_string id | None -> "none"));
+      super#on_unknown_request ~id req
     
     (* Helper to get word at position *)
     method private get_word_at_position content pos =
@@ -51,7 +63,9 @@ class cabol_lsp_server =
           notify_back#send_notification (PublishDiagnostics params)
     
     (* Required virtual methods *)
-    method spawn_query_handler f = Lwt.async f
+    method spawn_query_handler f = 
+      Lsp_logger.log "spawn_query_handler called";
+      Lwt.async f
       
     method on_notif_doc_did_open ~notify_back doc ~content =
       notify_back_ref <- Some notify_back;
@@ -68,8 +82,9 @@ class cabol_lsp_server =
       let params = DidChangeTextDocumentParams.create ~textDocument:doc ~contentChanges:changes in
       self#on_notification_doc_did_change params
     
-    (* Initialize method *)
-    method on_request_init init_params =
+    (* Initialize method - try Linol's expected name *)
+    method on_req_initialize init_params =
+      Lsp_logger.log "on_req_initialize called";
       (* Store client capabilities *)
       state <- Lsp_state.set_client_capabilities state init_params.InitializeParams.capabilities;
       
@@ -95,10 +110,14 @@ class cabol_lsp_server =
           ~name:"CABOL Language Server"
           ~version:"0.1.0")
       in
+      Lsp_logger.log "Returning initialization result with capabilities";
+      Lsp_logger.log (Printf.sprintf "Capabilities: hover=%b, definition=%b, formatting=%b" 
+        true true true);
       Linol_lwt.return result
     
     (* Text document synchronization *)
     method on_notification_doc_did_open params =
+      Lsp_logger.log "on_notification_doc_did_open called";
       match Document_manager.on_document_open state params with
       | Some (uri, diagnostics) ->
           let params = PublishDiagnosticsParams.create ()
@@ -128,93 +147,25 @@ class cabol_lsp_server =
           self#send_diagnostics uri diagnostics
       | None -> Linol_lwt.return ()
     
-    (* Hover request *)
-    method on_request_hover (params : HoverParams.t) =
-      let uri = params.textDocument.uri in
-      let pos = params.position in
+    (* Hover request - using Linol's interface *)
+    method on_req_hover ~id:_ ~uri ~pos () =
+      Lsp_logger.log (Printf.sprintf "on_req_hover called for %s at %d:%d" 
+        (DocumentUri.to_path uri) pos.line pos.character);
       
       match Lsp_state.get_document state uri with
-      | None -> Linol_lwt.return None
+      | None -> 
+          Lsp_logger.log "No document found in state";
+          Linol_lwt.return None
       | Some doc ->
+          Lsp_logger.log "Document found, processing hover";
           (* Get word at position *)
           match self#get_word_at_position doc.content pos with
           | None -> Linol_lwt.return None
           | Some word ->
-              (* Try to find symbol information *)
-              match doc.ast with
-              | None -> 
-                  (* No AST, just show the word *)
-                  let content = Printf.sprintf "**%s**" word in
-                  let markup = MarkupContent.create ~kind:MarkupKind.Markdown ~value:content in
-                  let hover = Hover.create ~contents:(`MarkupContent markup) () in
-                  Linol_lwt.return (Some hover)
-              | Some ast ->
-                  (* Look up symbol information *)
-                  let symbols = Lsp_utils.collect_symbols ast in
-                  match Hashtbl.find_opt symbols word with
-                  | None ->
-                      (* Not a known symbol, might be a keyword *)
-                      let content = 
-                        if List.mem word ["MOVE"; "TO"; "IF"; "THEN"; "ELSE"; "END-IF";
-                                          "PERFORM"; "DISPLAY"; "ACCEPT"; "COMPUTE";
-                                          "ADD"; "SUBTRACT"; "MULTIPLY"; "DIVIDE";
-                                          "GIVING"; "BY"; "FROM"; "INTO"; "REMAINDER";
-                                          "CONTRACT"; "IDENTIFICATION"; "DIVISION";
-                                          "DATA"; "PROCEDURE"; "WORKING-STORAGE"; "SECTION";
-                                          "GO-BACK"; "EVALUATE"; "WHEN"; "OTHER"] then
-                          Printf.sprintf "**%s** (keyword)\n\nCABOL language keyword" word
-                        else
-                          Printf.sprintf "**%s**" word
-                      in
-                      let markup = MarkupContent.create ~kind:MarkupKind.Markdown ~value:content in
-                      let hover = Hover.create ~contents:(`MarkupContent markup) () in
-                      Linol_lwt.return (Some hover)
-                  | Some sym ->
-                      (* Found symbol, show detailed information *)
-                      let kind_str = match sym.kind with
-                        | SymbolKind.Variable -> "variable"
-                        | SymbolKind.Function -> "paragraph"
-                        | SymbolKind.Module -> "contract"
-                        | SymbolKind.Boolean -> "condition"
-                        | _ -> "symbol"
-                      in
-                      (* Try to extract additional details from AST *)
-                      let details = 
-                        let data_entries = 
-                          ast.data.Ast.node.working_storage @
-                          ast.data.Ast.node.datum_record @
-                          ast.data.Ast.node.redeemer_record @
-                          ast.data.Ast.node.script_context_record @
-                          ast.data.Ast.node.transaction_section
-                        in
-                        match List.find_opt (fun (entry : Ast.data_entry Ast.node) ->
-                          match entry.Ast.node with
-                          | Ast.DataDescription desc -> desc.name = word
-                          | Ast.ConditionName cond -> cond.name = word
-                        ) data_entries with
-                        | Some entry ->
-                            (match entry.Ast.node with
-                             | Ast.DataDescription desc ->
-                                 let pic_str = match desc.picture with
-                                   | Some pic -> Printf.sprintf "\n\nPicture: `%s`" pic
-                                   | None -> ""
-                                 in
-                                 let usage_str = match desc.usage with
-                                   | Some Ast.Display -> "\n\nUsage: DISPLAY"
-                                   | Some Ast.Computational5 -> "\n\nUsage: COMPUTATIONAL-5"
-                                   | Some Ast.Comp5 -> "\n\nUsage: COMP-5"
-                                   | Some Ast.Binary -> "\n\nUsage: BINARY"
-                                   | None -> ""
-                                 in
-                                 pic_str ^ usage_str
-                             | Ast.ConditionName cond ->
-                                 Printf.sprintf "\n\nValue: `%s`" cond.value)
-                        | None -> ""
-                      in
-                      let content = Printf.sprintf "**%s** (%s)%s" word kind_str details in
-                      let markup = MarkupContent.create ~kind:MarkupKind.Markdown ~value:content in
-                      let hover = Hover.create ~contents:(`MarkupContent markup) () in
-                      Linol_lwt.return (Some hover)
+              let content = Printf.sprintf "**%s**\n\nCABOL identifier" word in
+              let markup = MarkupContent.create ~kind:MarkupKind.Markdown ~value:content in
+              let hover = Hover.create ~contents:(`MarkupContent markup) () in
+              Linol_lwt.return (Some hover)
     
     (* Go to definition *)
     method on_request_definition (params : DefinitionParams.t) =
@@ -507,9 +458,12 @@ class cabol_lsp_server =
           in
           Linol_lwt.return (Some result)
     
+    
     (* Document formatting *)
     method on_request_formatting (params : DocumentFormattingParams.t) =
       let uri = params.textDocument.uri in
+      Lsp_logger.log (Printf.sprintf "on_request_formatting called for %s" 
+        (DocumentUri.to_path uri));
       
       match Lsp_state.get_document state uri with
       | None -> Linol_lwt.return None
