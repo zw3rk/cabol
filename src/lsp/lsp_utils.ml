@@ -56,6 +56,59 @@ let extract_symbols (prog : program) =
   List.iter extract_data_entry data_div.script_context_record;
   List.iter extract_data_entry data_div.transaction_section;
   
+  (* Add linkage record names (01-level items from LINKAGE SECTION) *)
+  (* These are stored separately and need to be added as symbols *)
+  (* Try to find a better location by looking for their first child *)
+  List.iter (fun name ->
+    (* Find first child of this linkage record to get an approximate location *)
+    let find_child_loc entries =
+      List.find_opt (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            (* This is a child if it's not level 01 *)
+            desc.level <> Level01
+        | _ -> false
+      ) entries
+    in
+    let loc = 
+      (* Check which section this linkage record's children are in *)
+      if List.mem name ["CONFIG-DATA"; "CONFIG"] && data_div.datum_record <> [] then
+        match find_child_loc data_div.datum_record with
+        | Some child -> 
+            (* Use the parent's location (approximated from first child) *)
+            { child.loc with 
+              line_start = max 1 (child.loc.line_start - 1);
+              line_end = max 1 (child.loc.line_start - 1);
+              col_start = 0;
+              col_end = String.length ("01 " ^ name ^ ".") 
+            }
+        | None -> dummy_loc
+      else if List.mem name ["REQUEST-DATA"; "REQUEST"] && data_div.redeemer_record <> [] then
+        match find_child_loc data_div.redeemer_record with
+        | Some child -> 
+            { child.loc with 
+              line_start = max 1 (child.loc.line_start - 1);
+              line_end = max 1 (child.loc.line_start - 1);
+              col_start = 0;
+              col_end = String.length ("01 " ^ name ^ ".") 
+            }
+        | None -> dummy_loc
+      else if List.mem name ["TX-INFO"; "SCRIPT-CONTEXT"] && data_div.script_context_record <> [] then
+        match find_child_loc data_div.script_context_record with
+        | Some child -> 
+            { child.loc with 
+              line_start = max 1 (child.loc.line_start - 1);
+              line_end = max 1 (child.loc.line_start - 1);
+              col_start = 0;
+              col_end = String.length ("01 " ^ name ^ ".") 
+            }
+        | None -> dummy_loc
+      else
+        dummy_loc
+    in
+    add_symbol name SymbolKind.Variable loc
+  ) data_div.linkage_record_names;
+  
   (* Procedure division *)
   List.iter extract_paragraph prog.procedure.node.paragraphs;
   

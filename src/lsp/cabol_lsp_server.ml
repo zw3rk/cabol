@@ -132,6 +132,8 @@ class cabol_lsp_server =
       if pos.Position.line >= 0 && pos.line < List.length lines then
         let line = List.nth lines pos.line in
         let col = pos.character in
+        Lsp_logger.log (Printf.sprintf "get_word_at_position: line=%d, col=%d, line_content='%s'" 
+          pos.line col (String.escaped line));
         if col >= 0 && col < String.length line then
           (* Check if we're inside a string literal *)
           let in_string = ref false in
@@ -166,7 +168,9 @@ class cabol_lsp_server =
                 incr end_
               done;
               if !start < !end_ then
-                Some (String.sub line !start (!end_ - !start))
+                let word = String.sub line !start (!end_ - !start) in
+                Lsp_logger.log (Printf.sprintf "Extracted word: '%s' from positions %d-%d" word !start !end_);
+                Some word
               else None
             end else None
         else None
@@ -443,12 +447,18 @@ class cabol_lsp_server =
           | Some ast ->
               (* Get word at position *)
               match self#get_word_at_position doc.content pos with
-              | None -> Linol_lwt.return None
+              | None -> 
+                  Lsp_logger.log "No word found at position";
+                  Linol_lwt.return None
               | Some word ->
+                  Lsp_logger.log (Printf.sprintf "Found word '%s' at position" word);
                   (* Find definition *)
                   match Lsp_state.find_definition state uri word with
-                  | None -> Linol_lwt.return None
+                  | None -> 
+                      Lsp_logger.log (Printf.sprintf "No definition found for '%s'" word);
+                      Linol_lwt.return None
                   | Some location ->
+                      Lsp_logger.log (Printf.sprintf "Found definition for '%s'" word);
                       Linol_lwt.return (Some (`Location [location]))
     
     
