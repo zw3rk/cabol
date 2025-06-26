@@ -331,9 +331,10 @@ let build_document_symbols (prog : program) =
         ~children
   in
   
-  (* Extract data entries as symbols with hierarchy *)
-  let extract_data_entries entries =
-    List.filter_map (fun entry ->
+  (* Build hierarchical data entries based on level numbers *)
+  let build_data_hierarchy entries =
+    (* First, convert all entries to symbols with their level info *)
+    let entry_infos = List.filter_map (fun entry ->
       match entry.node with
       | DataDescription desc ->
           let range = Lsp_protocol.ast_loc_to_range entry.loc in
@@ -373,23 +374,65 @@ let build_document_symbols (prog : program) =
             | [] -> None
             | _ -> Some (String.concat " " (List.rev !parts))
           in
-          Some (DocumentSymbol.create ()
-            ~name:desc.name
-            ~kind:SymbolKind.Variable
+          Some (desc.level, desc.name, SymbolKind.Variable, range, detail, entry.loc)
+      | ConditionName cond ->
+          let range = Lsp_protocol.ast_loc_to_range entry.loc in
+          (* Condition names are level 88, we'll use Level77 + special flag in detail *)
+          Some (Level77, cond.name, SymbolKind.Boolean, range, 
+                Some (Printf.sprintf "88 VALUE %s" cond.value), entry.loc)
+    ) entries in
+    
+    (* Helper to get numeric level for comparison *)
+    let level_to_int = function
+      | Level01 -> 1 | Level05 -> 5 | Level10 -> 10 
+      | Level15 -> 15 | Level20 -> 20 | Level25 -> 25 | Level77 -> 77
+    in
+    
+    (* Build tree structure *)
+    let rec build_tree items =
+      match items with
+      | [] -> []
+      | (level, name, kind, range, detail, loc) :: rest ->
+          let level_num = level_to_int level in
+          (* Special handling for condition names (88 level) *)
+          let is_condition_name = match (kind, detail) with
+            | (SymbolKind.Boolean, Some d) when String.starts_with ~prefix:"88 " d -> true
+            | _ -> false
+          in
+          (* Find all children (items with higher level number before next same/lower level) *)
+          let rec collect_children acc remaining =
+            match remaining with
+            | [] -> (List.rev acc, [])
+            | (child_level, child_name, child_kind, _, child_detail, _) as child :: tail ->
+                let child_level_num = level_to_int child_level in
+                let is_child_condition = match (child_kind, child_detail) with
+                  | (SymbolKind.Boolean, Some d) when String.starts_with ~prefix:"88 " d -> true
+                  | _ -> false
+                in
+                if is_child_condition && not is_condition_name then
+                  (* Condition names (88) are children of any non-condition item *)
+                  collect_children (child :: acc) tail
+                else if child_level_num <= level_num then
+                  (* Found same or lower level, stop collecting *)
+                  (List.rev acc, remaining)
+                else
+                  (* Higher level number = subordinate item *)
+                  collect_children (child :: acc) tail
+          in
+          let (child_items, remaining) = collect_children [] rest in
+          let children = build_tree child_items in
+          let symbol = DocumentSymbol.create ()
+            ~name
+            ~kind
             ~range
             ~selectionRange:range
             ?detail
-            ~children:[])
-      | ConditionName cond ->
-          let range = Lsp_protocol.ast_loc_to_range entry.loc in
-          Some (DocumentSymbol.create ()
-            ~name:cond.name
-            ~kind:SymbolKind.Boolean
-            ~range
-            ~selectionRange:range
-            ~detail:(Printf.sprintf "VALUE %s" cond.value)
-            ~children:[])
-    ) entries
+            ~children
+          in
+          symbol :: build_tree remaining
+    in
+    
+    build_tree entry_infos
   in
   
   (* Build hierarchical structure for divisions *)
@@ -399,6 +442,7 @@ let build_document_symbols (prog : program) =
   let id_div = prog.identification in
   let id_range = Lsp_protocol.ast_loc_to_range id_div.loc in
   let id_children = [
+    (* Use the actual location of the contract-id, not the division location *)
     make_symbol (Printf.sprintf "CONTRACT-ID: %s" id_div.node.contract_id) 
       SymbolKind.Property id_range [];
   ] in
@@ -418,30 +462,42 @@ let build_document_symbols (prog : program) =
   let data_range = Lsp_protocol.ast_loc_to_range prog.data.loc in
   let data_children = ref [] in
   
+  (* Helper to get a reasonable range for sections (use first item's location if available) *)
+  let section_range items default_range =
+    match items with
+    | [] -> default_range
+    | first :: _ -> Lsp_protocol.ast_loc_to_range first.loc
+  in
+  
   (* Add sections as children of DATA DIVISION *)
   if data_div.working_storage <> [] then begin
-    let ws_children = extract_data_entries data_div.working_storage in
-    data_children := make_symbol "WORKING-STORAGE SECTION" SymbolKind.Namespace data_range ws_children :: !data_children
+    let ws_children = build_data_hierarchy data_div.working_storage in
+    let ws_range = section_range data_div.working_storage data_range in
+    data_children := make_symbol "WORKING-STORAGE SECTION" SymbolKind.Namespace ws_range ws_children :: !data_children
   end;
   
   if data_div.datum_record <> [] then begin
-    let datum_children = extract_data_entries data_div.datum_record in
-    data_children := make_symbol "DATUM-RECORD" SymbolKind.Namespace data_range datum_children :: !data_children
+    let datum_children = build_data_hierarchy data_div.datum_record in
+    let datum_range = section_range data_div.datum_record data_range in
+    data_children := make_symbol "DATUM-RECORD" SymbolKind.Namespace datum_range datum_children :: !data_children
   end;
   
   if data_div.redeemer_record <> [] then begin
-    let redeemer_children = extract_data_entries data_div.redeemer_record in
-    data_children := make_symbol "REDEEMER-RECORD" SymbolKind.Namespace data_range redeemer_children :: !data_children
+    let redeemer_children = build_data_hierarchy data_div.redeemer_record in
+    let redeemer_range = section_range data_div.redeemer_record data_range in
+    data_children := make_symbol "REDEEMER-RECORD" SymbolKind.Namespace redeemer_range redeemer_children :: !data_children
   end;
   
   if data_div.script_context_record <> [] then begin
-    let ctx_children = extract_data_entries data_div.script_context_record in
-    data_children := make_symbol "SCRIPT-CONTEXT-RECORD" SymbolKind.Namespace data_range ctx_children :: !data_children
+    let ctx_children = build_data_hierarchy data_div.script_context_record in
+    let ctx_range = section_range data_div.script_context_record data_range in
+    data_children := make_symbol "SCRIPT-CONTEXT-RECORD" SymbolKind.Namespace ctx_range ctx_children :: !data_children
   end;
   
   if data_div.transaction_section <> [] then begin
-    let tx_children = extract_data_entries data_div.transaction_section in
-    data_children := make_symbol "TRANSACTION SECTION" SymbolKind.Namespace data_range tx_children :: !data_children
+    let tx_children = build_data_hierarchy data_div.transaction_section in
+    let tx_range = section_range data_div.transaction_section data_range in
+    data_children := make_symbol "TRANSACTION SECTION" SymbolKind.Namespace tx_range tx_children :: !data_children
   end;
   
   let data_symbol = 

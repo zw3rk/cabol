@@ -10,8 +10,9 @@ type cabol_server_capabilities = {
 
 (* Convert CABOL AST location to LSP range *)
 let range_of_loc (loc : Cabol_common.Ast.loc) : Range.t =
-  let start_pos = Position.create ~line:(loc.line_start - 1) ~character:(loc.col_start - 1) in
-  let end_pos = Position.create ~line:(loc.line_end - 1) ~character:(loc.col_end - 1) in
+  (* CABOL uses 1-based lines but 0-based columns *)
+  let start_pos = Position.create ~line:(loc.line_start - 1) ~character:loc.col_start in
+  let end_pos = Position.create ~line:(loc.line_end - 1) ~character:loc.col_end in
   Range.create ~start:start_pos ~end_:end_pos
 
 (* Alias for interface compatibility *)

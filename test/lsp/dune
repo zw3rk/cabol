@@ -1,5 +1,5 @@
 (executables
- (names test_vscode_extension)
+ (names test_vscode_extension test_locations)
  (libraries 
   cabol.lsp
   cabol.parser
