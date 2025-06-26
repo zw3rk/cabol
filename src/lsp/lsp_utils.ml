@@ -305,8 +305,6 @@ let collect_references (prog : program) (symbols : (string, Lsp_types.symbol_inf
 
 (* Build document symbols *)
 let build_document_symbols (prog : program) =
-  let symbols = ref [] in
-  
   (* Helper to create a document symbol *)
   let make_symbol name kind range children =
     (* Validate range has valid values *)
@@ -333,44 +331,204 @@ let build_document_symbols (prog : program) =
         ~children
   in
   
-  (* Extract data entries as symbols *)
+  (* Extract data entries as symbols with hierarchy *)
   let extract_data_entries entries =
     List.filter_map (fun entry ->
       match entry.node with
       | DataDescription desc ->
           let range = Lsp_protocol.ast_loc_to_range entry.loc in
-          let detail = match desc.picture with
-            | Some pic -> Some (Printf.sprintf "PIC %s" pic)
-            | None -> None
+          let detail = 
+            let parts = ref [] in
+            (match desc.picture with
+             | Some pic -> parts := (Printf.sprintf "PIC %s" pic) :: !parts
+             | None -> ());
+            (match desc.usage with
+             | Some usage ->
+                 let usage_str = match usage with
+                   | Display -> "DISPLAY"
+                   | Computational5 -> "COMP-5"
+                   | Comp5 -> "COMP-5"
+                   | Binary -> "BINARY"
+                 in
+                 parts := usage_str :: !parts
+             | None -> ());
+            (match desc.value with
+             | Some v ->
+                 let val_str = match v with
+                   | OpLiteral lit -> Printf.sprintf "VALUE %s" lit
+                   | OpInteger i -> Printf.sprintf "VALUE %d" i
+                   | _ -> "VALUE ..."
+                 in
+                 parts := val_str :: !parts
+             | None -> ());
+            (match desc.occurs with
+             | Some (n, indexed_by) -> 
+                 let indexed = match indexed_by with
+                   | Some idx -> Printf.sprintf " INDEXED BY %s" idx
+                   | None -> ""
+                 in
+                 parts := (Printf.sprintf "OCCURS %d TIMES%s" n indexed) :: !parts
+             | None -> ());
+            match !parts with
+            | [] -> None
+            | _ -> Some (String.concat " " (List.rev !parts))
           in
-          Some (make_symbol desc.name SymbolKind.Variable range [])
+          Some (DocumentSymbol.create ()
+            ~name:desc.name
+            ~kind:SymbolKind.Variable
+            ~range
+            ~selectionRange:range
+            ?detail
+            ~children:[])
       | ConditionName cond ->
           let range = Lsp_protocol.ast_loc_to_range entry.loc in
-          Some (make_symbol cond.name SymbolKind.Boolean range [])
+          Some (DocumentSymbol.create ()
+            ~name:cond.name
+            ~kind:SymbolKind.Boolean
+            ~range
+            ~selectionRange:range
+            ~detail:(Printf.sprintf "VALUE %s" cond.value)
+            ~children:[])
     ) entries
   in
   
-  (* Contract ID *)
-  let id_range = Lsp_protocol.ast_loc_to_range prog.identification.loc in
-  symbols := make_symbol prog.identification.node.contract_id SymbolKind.Module id_range [] :: !symbols;
+  (* Build hierarchical structure for divisions *)
+  let divisions = [] in
   
-  (* Data Division sections *)
+  (* IDENTIFICATION DIVISION *)
+  let id_div = prog.identification in
+  let id_range = Lsp_protocol.ast_loc_to_range id_div.loc in
+  let id_children = [
+    make_symbol (Printf.sprintf "CONTRACT-ID: %s" id_div.node.contract_id) 
+      SymbolKind.Property id_range [];
+  ] in
+  let id_symbol = make_symbol "IDENTIFICATION DIVISION" SymbolKind.Module id_range id_children in
+  
+  (* ENVIRONMENT DIVISION *)
+  let env_div = prog.environment in
+  let env_range = Lsp_protocol.ast_loc_to_range env_div.loc in
+  let env_children = [] in  (* TODO: Add reference scripts/inputs as children *)
+  let env_symbol = 
+    if env_div.node.reference_scripts <> [] || env_div.node.reference_inputs <> [] then
+      Some (make_symbol "ENVIRONMENT DIVISION" SymbolKind.Module env_range env_children)
+    else None in
+  
+  (* DATA DIVISION *)
   let data_div = prog.data.node in
+  let data_range = Lsp_protocol.ast_loc_to_range prog.data.loc in
+  let data_children = ref [] in
+  
+  (* Add sections as children of DATA DIVISION *)
   if data_div.working_storage <> [] then begin
-    let ws_range = Lsp_protocol.ast_loc_to_range prog.data.loc in
     let ws_children = extract_data_entries data_div.working_storage in
-    symbols := make_symbol "WORKING-STORAGE" SymbolKind.Namespace ws_range ws_children :: !symbols
+    data_children := make_symbol "WORKING-STORAGE SECTION" SymbolKind.Namespace data_range ws_children :: !data_children
   end;
   
-  (* Procedure Division paragraphs *)
+  if data_div.datum_record <> [] then begin
+    let datum_children = extract_data_entries data_div.datum_record in
+    data_children := make_symbol "DATUM-RECORD" SymbolKind.Namespace data_range datum_children :: !data_children
+  end;
+  
+  if data_div.redeemer_record <> [] then begin
+    let redeemer_children = extract_data_entries data_div.redeemer_record in
+    data_children := make_symbol "REDEEMER-RECORD" SymbolKind.Namespace data_range redeemer_children :: !data_children
+  end;
+  
+  if data_div.script_context_record <> [] then begin
+    let ctx_children = extract_data_entries data_div.script_context_record in
+    data_children := make_symbol "SCRIPT-CONTEXT-RECORD" SymbolKind.Namespace data_range ctx_children :: !data_children
+  end;
+  
+  if data_div.transaction_section <> [] then begin
+    let tx_children = extract_data_entries data_div.transaction_section in
+    data_children := make_symbol "TRANSACTION SECTION" SymbolKind.Namespace data_range tx_children :: !data_children
+  end;
+  
+  let data_symbol = 
+    if !data_children <> [] then
+      Some (make_symbol "DATA DIVISION" SymbolKind.Module data_range (List.rev !data_children))
+    else None in
+  
+  (* PROCEDURE DIVISION *)
+  let proc_div = prog.procedure in
+  let proc_range = Lsp_protocol.ast_loc_to_range proc_div.loc in
   let para_symbols = List.map (fun para ->
     let range = Lsp_protocol.ast_loc_to_range para.loc in
     make_symbol para.node.name SymbolKind.Function range []
-  ) prog.procedure.node.paragraphs in
+  ) proc_div.node.paragraphs in
+  let proc_symbol = make_symbol "PROCEDURE DIVISION" SymbolKind.Module proc_range para_symbols in
   
-  symbols := para_symbols @ !symbols;
+  (* Build final symbol list *)
+  let all_symbols = ref [id_symbol] in
+  (match env_symbol with Some s -> all_symbols := s :: !all_symbols | None -> ());
+  (match data_symbol with Some s -> all_symbols := s :: !all_symbols | None -> ());
+  all_symbols := proc_symbol :: !all_symbols;
   
-  List.rev !symbols
+  List.rev !all_symbols
+
+(* Generate example value for PIC clause *)
+let pic_clause_example pic =
+  let rec parse_pic chars acc count =
+    match chars with
+    | [] -> List.rev acc
+    | '(' :: rest ->
+        (* Parse repeat count *)
+        let rec get_count cs num =
+          match cs with
+          | ')' :: rest -> (int_of_string num, rest)
+          | c :: rest when c >= '0' && c <= '9' -> get_count rest (num ^ String.make 1 c)
+          | _ -> (1, cs)  (* Invalid, default to 1 *)
+        in
+        let (repeat, rest) = get_count rest "" in
+        parse_pic rest acc repeat
+    | '9' :: rest ->
+        (* Numeric digit *)
+        let digits = List.init count (fun _ -> '9') in
+        parse_pic rest (List.rev_append digits acc) 1
+    | 'X' :: rest | 'x' :: rest ->
+        (* Alphanumeric *)
+        let chars = List.init count (fun _ -> 'X') in
+        parse_pic rest (List.rev_append chars acc) 1
+    | 'A' :: rest | 'a' :: rest ->
+        (* Alphabetic *)
+        let chars = List.init count (fun _ -> 'A') in
+        parse_pic rest (List.rev_append chars acc) 1
+    | 'S' :: rest | 's' :: rest ->
+        (* Sign *)
+        parse_pic rest ('+' :: acc) 1
+    | 'V' :: rest | 'v' :: rest ->
+        (* Implied decimal point *)
+        parse_pic rest ('.' :: acc) 1
+    | '.' :: rest ->
+        (* Actual decimal point *)
+        parse_pic rest ('.' :: acc) 1
+    | '-' :: rest ->
+        (* Minus sign *)
+        parse_pic rest ('-' :: acc) 1
+    | 'Z' :: rest | 'z' :: rest ->
+        (* Zero suppression *)
+        let chars = List.init count (fun _ -> ' ') in
+        parse_pic rest (List.rev_append chars acc) 1
+    | c :: rest ->
+        (* Other characters, skip *)
+        parse_pic rest acc 1
+  in
+  
+  let chars = parse_pic (String.to_seq pic |> List.of_seq) [] 1 in
+  let example = String.of_seq (List.to_seq chars) in
+  
+  (* Generate actual example values *)
+  let result = String.map (fun c ->
+    match c with
+    | '9' -> '1'
+    | 'X' -> 'A'
+    | 'A' -> 'B'
+    | ' ' -> ' '
+    | c -> c
+  ) example in
+  
+  (* Clean up and format *)
+  String.trim result
 
 (* Format document *)
 let format_document content =

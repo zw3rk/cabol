@@ -11,14 +11,120 @@ class cabol_lsp_server =
   object (self)
     inherit Linol_lwt.Jsonrpc2.server as super
     
+    (* Server state *)
+    val mutable state = Lsp_state.create ()
+    val mutable notify_back_ref : Linol_lwt.Jsonrpc2.notify_back option = None
+    val mutable initialized = false
+    
     initializer
       Lsp_logger.log "CABOL LSP Server class initialized"
     
     (* Override to see all incoming messages *)
     method! on_unknown_request ~notify_back ~server_request ~id method_ params =
-      Lsp_logger.log (Printf.sprintf "Unknown request: method=%s" 
-        method_);
-      super#on_unknown_request ~notify_back ~server_request ~id method_ params
+      Lsp_logger.log (Printf.sprintf "Unknown request: method=%s" method_);
+      
+      (* Handle formatting and references requests manually *)
+      match method_ with
+      | "textDocument/formatting" ->
+          Lsp_logger.log "Handling formatting request";
+          let result = match params with
+           | Some (`Assoc params) ->
+               (try
+                  let text_document = List.assoc "textDocument" params in
+                  let uri = match text_document with
+                    | `Assoc td -> 
+                        (match List.assoc "uri" td with
+                         | `String u -> Obj.magic u  (* Force cast string to DocumentUri.t *)
+                         | _ -> raise Not_found)
+                    | _ -> raise Not_found
+                  in
+                  match Lsp_state.get_document state uri with
+                  | None -> `List []
+                  | Some doc ->
+                      let formatted = Lsp_utils.format_document doc.content in
+                      if formatted = doc.content then
+                        `List []
+                      else
+                        let lines = String.split_on_char '\n' doc.content in
+                        let line_count = List.length lines in
+                        let last_line = if line_count > 0 then line_count - 1 else 0 in
+                        let last_char = 
+                          if line_count > 0 then 
+                            String.length (List.nth lines (line_count - 1))
+                          else 0 
+                        in
+                        let full_range = Range.create
+                          ~start:(Position.create ~line:0 ~character:0)
+                          ~end_:(Position.create ~line:last_line ~character:last_char)
+                        in
+                        let edit = TextEdit.create ~range:full_range ~newText:formatted in
+                        let json_edit = Lsp.Types.TextEdit.yojson_of_t edit in
+                        `List [json_edit]
+                with _ -> `List [])
+           | _ -> `List []
+          in
+          Linol_lwt.return result
+          
+      | "textDocument/references" ->
+          Lsp_logger.log "Handling references request";
+          let result = match params with
+           | Some (`Assoc params) ->
+               (try
+                  let text_document = List.assoc "textDocument" params in
+                  let uri = match text_document with
+                    | `Assoc td -> 
+                        (match List.assoc "uri" td with
+                         | `String u -> Obj.magic u  (* Force cast string to DocumentUri.t *)
+                         | _ -> raise Not_found)
+                    | _ -> raise Not_found
+                  in
+                  let position = match List.assoc "position" params with
+                    | `Assoc p ->
+                        let line = match List.assoc "line" p with
+                          | `Int l -> l
+                          | _ -> raise Not_found
+                        in
+                        let character = match List.assoc "character" p with
+                          | `Int c -> c
+                          | _ -> raise Not_found
+                        in
+                        Position.create ~line ~character
+                    | _ -> raise Not_found
+                  in
+                  let include_declaration = 
+                    try
+                      match List.assoc "context" params with
+                      | `Assoc ctx ->
+                          (match List.assoc "includeDeclaration" ctx with
+                           | `Bool b -> b
+                           | _ -> true)
+                      | _ -> true
+                    with Not_found -> true
+                  in
+                  
+                  match Lsp_state.get_document state uri with
+                  | None -> `List []
+                  | Some doc ->
+                      match self#get_word_at_position doc.content position with
+                      | None -> `List []
+                      | Some word ->
+                          let locations = Lsp_state.find_references state uri word in
+                          let locations = 
+                            if include_declaration then
+                              match Lsp_state.find_definition state uri word with
+                              | None -> locations
+                              | Some def_loc -> def_loc :: locations
+                            else locations
+                          in
+                          let json_locs = List.map Location.yojson_of_t locations in
+                          `List json_locs
+                with _ -> `List [])
+           | _ -> `List []
+          in
+          Linol_lwt.return result
+          
+      | _ ->
+          super#on_unknown_request ~notify_back ~server_request ~id method_ params
     
     (* Helper to get word at position *)
     method private get_word_at_position content pos =
@@ -27,29 +133,44 @@ class cabol_lsp_server =
         let line = List.nth lines pos.line in
         let col = pos.character in
         if col >= 0 && col < String.length line then
-          (* Simple word extraction *)
-          let is_word_char c = 
-            (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || 
-            (c >= '0' && c <= '9') || c = '-' || c = '_' 
-          in
-          let start = ref col in
-          let end_ = ref col in
-          while !start > 0 && is_word_char line.[!start - 1] do
-            decr start
+          (* Check if we're inside a string literal *)
+          let in_string = ref false in
+          let quote_start = ref (-1) in
+          for i = 0 to min col (String.length line - 1) do
+            if line.[i] = '"' || line.[i] = '\'' then begin
+              if !in_string && !quote_start >= 0 && line.[!quote_start] = line.[i] then
+                in_string := false
+              else if not !in_string then begin
+                in_string := true;
+                quote_start := i
+              end
+            end
           done;
-          while !end_ < String.length line && is_word_char line.[!end_] do
-            incr end_
-          done;
-          if !start < !end_ then
-            Some (String.sub line !start (!end_ - !start))
-          else None
+          
+          if !in_string then
+            None  (* Inside a string literal, don't treat as identifier *)
+          else
+            (* Simple word extraction *)
+            let is_word_char c = 
+              (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || 
+              (c >= '0' && c <= '9') || c = '-' || c = '_' 
+            in
+            let start = ref col in
+            let end_ = ref col in
+            (* Check if we're on a word character *)
+            if col < String.length line && is_word_char line.[col] then begin
+              while !start > 0 && is_word_char line.[!start - 1] do
+                decr start
+              done;
+              while !end_ < String.length line && is_word_char line.[!end_] do
+                incr end_
+              done;
+              if !start < !end_ then
+                Some (String.sub line !start (!end_ - !start))
+              else None
+            end else None
         else None
       else None
-    
-    (* Server state *)
-    val mutable state = Lsp_state.create ()
-    val mutable notify_back_ref : Linol_lwt.Jsonrpc2.notify_back option = None
-    val mutable initialized = false
     
     (* Helper to send diagnostics *)
     method private send_diagnostics uri diagnostics =
@@ -218,7 +339,7 @@ class cabol_lsp_server =
                       | Some ast ->
                           (* Find the symbol in the AST for more info *)
                           let data_info = 
-                            let rec find_in_entries entries =
+                            let find_in_entries entries =
                               List.find_opt (fun entry ->
                                 match entry.Ast.node with
                                 | Ast.DataDescription desc -> desc.name = word
@@ -237,8 +358,26 @@ class cabol_lsp_server =
                           | Some entry ->
                               (match entry.Ast.node with
                                | Ast.DataDescription desc ->
+                                   let level_info = match desc.level with
+                                     | Ast.Level77 -> "\n\nLevel: 77"
+                                     | Ast.Level01 -> "\n\nLevel: 01"
+                                     | Ast.Level05 -> "\n\nLevel: 05"
+                                     | Ast.Level10 -> "\n\nLevel: 10"
+                                     | Ast.Level15 -> "\n\nLevel: 15"
+                                     | Ast.Level20 -> "\n\nLevel: 20"
+                                     | Ast.Level25 -> "\n\nLevel: 25"
+                                   in
+                                   let struct_info = 
+                                     match desc.level with
+                                     | Ast.Level01 when desc.picture = None -> "\nType: Structure/Group item"
+                                     | Ast.Level77 -> "\nType: Independent item"
+                                     | _ when desc.picture = None -> "\nType: Group item"
+                                     | _ -> "\nType: Elementary item"
+                                   in
                                    let pic = match desc.picture with
-                                     | Some p -> Printf.sprintf "\n\nPicture: `PIC %s`" p
+                                     | Some p -> 
+                                         let example = Lsp_utils.pic_clause_example p in
+                                         Printf.sprintf "\n\nPicture: `PIC %s`\nExample: `%s`" p example
                                      | None -> ""
                                    in
                                    let usage = match desc.usage with
@@ -263,9 +402,18 @@ class cabol_lsp_server =
                                          Printf.sprintf "\nValue: %s" v_str
                                      | None -> ""
                                    in
-                                   pic ^ usage ^ value
+                                   let occurs_info = match desc.occurs with
+                                     | Some (times, indexed_by) ->
+                                         let idx = match indexed_by with
+                                           | Some idx -> Printf.sprintf " INDEXED BY %s" idx
+                                           | None -> ""
+                                         in
+                                         Printf.sprintf "\nOccurs: %d times%s" times idx
+                                     | None -> ""
+                                   in
+                                   level_info ^ struct_info ^ pic ^ usage ^ value ^ occurs_info
                                | Ast.ConditionName cond ->
-                                   Printf.sprintf "\n\nCondition value: `%s`" cond.value)
+                                   Printf.sprintf "\n\nLevel: 88\nType: Condition name\nCondition value: `%s`" cond.value)
                           | None -> ""
                     in
                     let location = 

@@ -38,3 +38,7 @@ val build_document_symbols : program -> DocumentSymbol.t list
 
 (** Format CABOL code with proper indentation *)
 val format_document : string -> string
+
+(** Generate example value for PIC clause.
+    For example, PIC 9(10) returns "1111111111". *)
+val pic_clause_example : string -> string
