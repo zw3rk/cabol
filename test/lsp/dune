@@ -1,0 +1,10 @@
+(executables
+ (names test_lsp_basic test_vscode_extension)
+ (libraries 
+  cabol.lsp
+  cabol.parser
+  cabol.common
+  lsp
+  lwt
+  lwt.unix)
+ (preprocess (pps ppx_yojson_conv)))

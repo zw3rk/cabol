@@ -16,6 +16,7 @@ depends: [
   "menhir"
   "ppx_deriving"
   "ppx_sexp_conv"
+  "ppx_yojson_conv"
   "sexplib"
   "odoc" {with-doc}
 ]
