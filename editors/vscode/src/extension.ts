@@ -75,7 +75,10 @@ export async function activate(context: vscode.ExtensionContext) {
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: 'file', language: 'cabol' }],
         outputChannel: outputChannel,
-        traceOutputChannel: outputChannel
+        traceOutputChannel: outputChannel,
+        synchronize: {
+            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.cabol')
+        }
     };
     
     // Create and start the language client
