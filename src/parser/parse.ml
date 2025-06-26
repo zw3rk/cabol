@@ -39,7 +39,18 @@ let parse_string ?(filename = "<string>") source =
   | Lexer.LexError (msg, pos) ->
       Error (make_error filename pos ("Lexical error: " ^ msg))
   | Parser.Error ->
-      Error (make_error filename lexbuf.Lexing.lex_curr_p "Syntax error")
+      let pos = lexbuf.Lexing.lex_curr_p in
+      let line_start = pos.pos_bol in
+      let current_pos = pos.pos_cnum in
+      let source_line = 
+        try
+          (* Try to extract the current line from source *)
+          let lines = String.split_on_char '\n' source in
+          List.nth lines (pos.pos_lnum - 1)
+        with _ -> ""
+      in
+      let enhanced_msg = Syntax_helper.format_syntax_error filename pos "Syntax error" source_line in
+      Error (make_error filename pos enhanced_msg)
   | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
   | e ->
       let pos = lexbuf.Lexing.lex_curr_p in
@@ -59,7 +70,16 @@ let parse_file filename =
       | Lexer.LexError (msg, pos) ->
           Error (make_error filename pos ("Lexical error: " ^ msg))
       | Parser.Error ->
-          Error (make_error filename lexbuf.Lexing.lex_curr_p "Syntax error")
+          let pos = lexbuf.Lexing.lex_curr_p in
+          (* Read the source line from file for better error reporting *)
+          let source_line = 
+            try
+              seek_in channel (pos.pos_bol);
+              input_line channel
+            with _ -> ""
+          in
+          let enhanced_msg = Syntax_helper.format_syntax_error filename pos "Syntax error" source_line in
+          Error (make_error filename pos enhanced_msg)
       | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
       | e ->
           let pos = lexbuf.Lexing.lex_curr_p in
