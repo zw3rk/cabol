@@ -10,6 +10,13 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-UTXO-SPENT    PIC X VALUE 'N'.
+             88 UTXO-SPENT    VALUE 'Y'.
+          05 WS-TOTAL-MINTED  PIC S9(18) COMP-5 VALUE 0.
+          05 WS-IDX           PIC 9(2).
+      *
        LINKAGE SECTION.
       *
       * DATUM: Not used
@@ -32,13 +39,6 @@
                    20 AMOUNT  PIC S9(18) COMP-5.
           05 PURPOSE.
              10 MINTING-POLICY PIC X(56).
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-UTXO-SPENT    PIC X VALUE 'N'.
-             88 UTXO-SPENT    VALUE 'Y'.
-          05 WS-TOTAL-MINTED  PIC S9(18) COMP-5 VALUE 0.
-          05 WS-IDX           PIC 9(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-NFT-MINT.

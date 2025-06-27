@@ -10,6 +10,12 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-UTXO-FOUND    PIC X VALUE 'N'.
+             88 UTXO-FOUND    VALUE 'Y'.
+          05 WS-IDX           PIC 9(2).
+      *
        LINKAGE SECTION.
       *
       * DATUM: Not used for minting policy
@@ -28,12 +34,6 @@
                 15 INPUT-TX-HASH PIC X(64).
                 15 INPUT-INDEX   PIC 9(5).
              10 MINT-AMOUNT   PIC S9(18) COMP-5.
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-UTXO-FOUND    PIC X VALUE 'N'.
-             88 UTXO-FOUND    VALUE 'Y'.
-          05 WS-IDX           PIC 9(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-NFT-MINT.

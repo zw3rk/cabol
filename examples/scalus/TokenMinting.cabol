@@ -10,6 +10,10 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONSTANTS.
+          05 AUTHORIZED-MINTER PIC X(56) VALUE "DEADBEEF".
+      *
        LINKAGE SECTION.
       *
       * DATUM: Not used for minting
@@ -28,10 +32,6 @@
              10 MINT-AMOUNT   PIC S9(18) COMP-5.
              10 SIGNATORIES OCCURS 10 TIMES.
                 15 SIGNATORY  PIC X(56).
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-CONSTANTS.
-          05 AUTHORIZED-MINTER PIC X(56) VALUE "DEADBEEF".
       *
        PROCEDURE DIVISION.
        VALIDATE-MINTING.

@@ -10,6 +10,11 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MINING.
+          05 WS-HASH          PIC X(64).
+          05 WS-ZEROS         PIC 9(2).
+      *
        LINKAGE SECTION.
       *
       * DATUM: Mining state
@@ -26,11 +31,6 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 FILLER           PIC X(1).
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-MINING.
-          05 WS-HASH          PIC X(64).
-          05 WS-ZEROS         PIC 9(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-MINING.

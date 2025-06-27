@@ -10,6 +10,13 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-HAS-NFT       PIC X VALUE 'N'.
+             88 HAS-NFT       VALUE 'Y'.
+          05 WS-IDX           PIC 9(2).
+          05 WS-IDX2          PIC 9(2).
+      *
        LINKAGE SECTION.
       *
       * DATUM: Oracle state
@@ -32,13 +39,6 @@
              10 INPUTS OCCURS 10 TIMES.
                 15 INPUT-ASSETS OCCURS 5 TIMES.
                    20 ASSET-ID PIC X(64).
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-HAS-NFT       PIC X VALUE 'N'.
-             88 HAS-NFT       VALUE 'Y'.
-          05 WS-IDX           PIC 9(2).
-          05 WS-IDX2          PIC 9(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-ORACLE.

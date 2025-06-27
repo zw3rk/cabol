@@ -10,6 +10,12 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-VALID         PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2).
+          05 WS-IDX2          PIC 9(2).
+      *
        LINKAGE SECTION.
       *
       * DATUM: Multisig configuration
@@ -27,12 +33,6 @@
           05 TX-INFO.
              10 TX-SIGNATORIES OCCURS 10 TIMES.
                 15 TX-SIG     PIC X(56).
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-COUNTERS.
-          05 WS-VALID         PIC 9(2) VALUE 0.
-          05 WS-IDX           PIC 9(2).
-          05 WS-IDX2          PIC 9(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-MULTISIG.

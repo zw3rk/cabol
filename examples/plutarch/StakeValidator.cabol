@@ -10,6 +10,10 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-INPUT-COUNT   PIC 9(2) VALUE 0.
+      *
        LINKAGE SECTION.
       *
       * DATUM: Generic data
@@ -27,10 +31,6 @@
                 15 INPUT-REF  PIC X(70).
           05 PURPOSE          PIC X(10).
              88 REWARDING     VALUE "REWARD".
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-COUNTERS.
-          05 WS-INPUT-COUNT   PIC 9(2) VALUE 0.
       *
        PROCEDURE DIVISION.
        VALIDATE-STAKE.

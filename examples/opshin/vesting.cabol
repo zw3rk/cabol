@@ -10,6 +10,12 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-FEE-PAID      PIC X VALUE 'N'.
+             88 FEE-PAID      VALUE 'Y'.
+          05 WS-IDX           PIC 9(2).
+      *
        LINKAGE SECTION.
       *
       * DATUM: Vesting parameters with fee
@@ -33,12 +39,6 @@
              10 OUTPUTS OCCURS 10 TIMES.
                 15 OUTPUT-ADDRESS PIC X(100).
                 15 OUTPUT-VALUE   PIC S9(18) COMP-5.
-      *
-       WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-FEE-PAID      PIC X VALUE 'N'.
-             88 FEE-PAID      VALUE 'Y'.
-          05 WS-IDX           PIC 9(2).
       *
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
