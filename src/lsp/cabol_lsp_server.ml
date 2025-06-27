@@ -329,9 +329,11 @@ class cabol_lsp_server =
           match self#get_word_at_position doc.content pos with
           | None -> Linol_lwt.return None
           | Some word ->
+              Lsp_logger.log (Printf.sprintf "Hover for word: '%s'" word);
               (* Look up symbol information *)
               let content = match Lsp_state.find_symbol_info state uri word with
                 | None -> 
+                    Lsp_logger.log (Printf.sprintf "No symbol info found for '%s'" word);
                     (* Check if it's a CABOL keyword *)
                     let keywords = [
                       ("MOVE", "Move data from source to destination");

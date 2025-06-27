@@ -294,7 +294,15 @@ let find_identifier_at_pos (prog : program) (pos : Position.t) =
 let collect_symbols (prog : program) =
   let table = Hashtbl.create 50 in
   let symbols = extract_symbols prog in
+  Lsp_logger.log (Printf.sprintf "Collected %d symbols" (List.length symbols));
   List.iter (fun (sym : Lsp_types.symbol_info) ->
+    Lsp_logger.log (Printf.sprintf "  Symbol: %s (kind: %s)" 
+      sym.name 
+      (match sym.kind with
+       | SymbolKind.Variable -> "Variable"
+       | SymbolKind.Function -> "Function"
+       | SymbolKind.Struct -> "Struct"
+       | _ -> "Other"));
     Hashtbl.replace table sym.name sym
   ) symbols;
   table
