@@ -128,6 +128,8 @@ class cabol_lsp_server =
           let result = match params with
            | Some (`Assoc params) ->
                (try
+                  Lsp_logger.log (Printf.sprintf "Folding range params: %s" 
+                    (Yojson.Safe.to_string (`Assoc params)));
                   let text_document = List.assoc "textDocument" params in
                   let uri = match text_document with
                     | `Assoc td -> 
@@ -137,14 +139,23 @@ class cabol_lsp_server =
                     | _ -> raise Not_found
                   in
                   match Lsp_state.get_document state uri with
-                  | None -> `List []
+                  | None -> 
+                      Lsp_logger.log "No document found for folding range";
+                      `List []
                   | Some doc ->
                       let ranges = Lsp_folding.get_folding_ranges doc.content in
+                      Lsp_logger.log (Printf.sprintf "Found %d folding ranges" (List.length ranges));
                       let json_ranges = List.map FoldingRange.yojson_of_t ranges in
                       `List json_ranges
-                with _ -> `List [])
-           | _ -> `List []
+                with e -> 
+                  Lsp_logger.log (Printf.sprintf "Error in folding range: %s" (Printexc.to_string e));
+                  `List [])
+           | _ -> 
+               Lsp_logger.log "No params for folding range";
+               `List []
           in
+          Lsp_logger.log (Printf.sprintf "Returning folding range result: %s" 
+            (Yojson.Safe.to_string result));
           Linol_lwt.return result
           
       | _ ->
