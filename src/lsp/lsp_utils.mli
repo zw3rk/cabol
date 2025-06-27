@@ -39,6 +39,10 @@ val build_document_symbols : program -> DocumentSymbol.t list
 (** Format CABOL code with proper indentation *)
 val format_document : string -> string
 
-(** Generate example value for PIC clause.
-    For example, PIC 9(10) returns "1111111111". *)
+(** Decode PIC clause into human-readable type description.
+    For example, PIC S9(18) returns "signed 18-digit number". *)
 val pic_clause_example : string -> string
+
+(** Get children of a data item for hover display.
+    Returns the list of subordinate data entries. *)
+val get_data_item_children : program -> string -> data_entry node list

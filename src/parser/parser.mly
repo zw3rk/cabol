@@ -161,15 +161,16 @@ data_division:
     ws = option(working_storage_section)
     link = option(linkage_section)
     trans = option(transaction_section)
-    { let ((datum, redeemer, context), names) = match link with
-        | Some ((d, r, c), n) -> ((d, r, c), n)
-        | None -> (([], [], []), []) in
+    { let ((datum, redeemer, context), names, locs) = match link with
+        | Some ((d, r, c), n, l) -> ((d, r, c), n, l)
+        | None -> (([], [], []), [], []) in
       mk_node { working_storage = opt_value ws;
                 datum_record = datum;
                 redeemer_record = redeemer;
                 script_context_record = context;
                 transaction_section = opt_value trans;
-                linkage_record_names = names } $startpos $endpos }
+                linkage_record_names = names;
+                linkage_record_locs = locs } $startpos $endpos }
 
 working_storage_section:
   | WORKING_STORAGE SECTION DOT
@@ -180,16 +181,17 @@ linkage_section:
   | LINKAGE SECTION DOT
     records = list(linkage_record)
     { 
-      (* Extract record names *)
-      let names = List.map fst records in
+      (* Extract record names and locations *)
+      let names = List.map (fun (n, _, _) -> n) records in
+      let locs = List.map (fun (_, loc, _) -> loc) records in
       (* Use positional mapping: 1st record = datum, 2nd = redeemer, 3rd = context *)
       let entries = match records with
       | [] -> ([], [], [])
-      | [(_, entries1)] -> (entries1, [], [])
-      | [(_, entries1); (_, entries2)] -> (entries1, entries2, [])
-      | (_, entries1) :: (_, entries2) :: (_, entries3) :: _ -> (entries1, entries2, entries3)
+      | [(_, _, entries1)] -> (entries1, [], [])
+      | [(_, _, entries1); (_, _, entries2)] -> (entries1, entries2, [])
+      | (_, _, entries1) :: (_, _, entries2) :: (_, _, entries3) :: _ -> (entries1, entries2, entries3)
       in
-      (entries, names)
+      (entries, names, locs)
     }
 
 transaction_section:
@@ -200,10 +202,26 @@ transaction_section:
 linkage_record:
   | LEVEL01 name = record_name DOT
     entries = list(data_entry_non_01)
-    { (name, entries) }
+    { let loc = {
+        filename = $startpos.Lexing.pos_fname;
+        line_start = $startpos.Lexing.pos_lnum;
+        line_end = $endpos.Lexing.pos_lnum;
+        col_start = $startpos.Lexing.pos_cnum - $startpos.Lexing.pos_bol;
+        col_end = $endpos.Lexing.pos_cnum - $endpos.Lexing.pos_bol;
+      } in
+      (name, loc, entries) }
   | n = INTEGER_LITERAL name = record_name DOT
     entries = list(data_entry_non_01)
-    { if n = 1 then (name, entries) else failwith "Expected 01 level" }
+    { if n = 1 then 
+        let loc = {
+          filename = $startpos.Lexing.pos_fname;
+          line_start = $startpos.Lexing.pos_lnum;
+          line_end = $endpos.Lexing.pos_lnum;
+          col_start = $startpos.Lexing.pos_cnum - $startpos.Lexing.pos_bol;
+          col_end = $endpos.Lexing.pos_cnum - $endpos.Lexing.pos_bol;
+        } in
+        (name, loc, entries) 
+      else failwith "Expected 01 level" }
 
 record_name:
   | DATUM_RECORD { "DATUM_RECORD" }

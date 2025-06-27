@@ -123,6 +123,30 @@ class cabol_lsp_server =
           in
           Linol_lwt.return result
           
+      | "textDocument/foldingRange" ->
+          Lsp_logger.log "Handling folding range request";
+          let result = match params with
+           | Some (`Assoc params) ->
+               (try
+                  let text_document = List.assoc "textDocument" params in
+                  let uri = match text_document with
+                    | `Assoc td -> 
+                        (match List.assoc "uri" td with
+                         | `String u -> Obj.magic u  (* Force cast string to DocumentUri.t *)
+                         | _ -> raise Not_found)
+                    | _ -> raise Not_found
+                  in
+                  match Lsp_state.get_document state uri with
+                  | None -> `List []
+                  | Some doc ->
+                      let ranges = Lsp_folding.get_folding_ranges doc.content in
+                      let json_ranges = List.map FoldingRange.yojson_of_t ranges in
+                      `List json_ranges
+                with _ -> `List [])
+           | _ -> `List []
+          in
+          Linol_lwt.return result
+          
       | _ ->
           super#on_unknown_request ~notify_back ~server_request ~id method_ params
     
@@ -227,6 +251,7 @@ class cabol_lsp_server =
           ~triggerCharacters:["."; "-"]
           ~resolveProvider:false)
         ~documentFormattingProvider:(`Bool true)
+        ~foldingRangeProvider:(`Bool true)
       in
       
       let result = InitializeResult.create ()
@@ -356,12 +381,51 @@ class cabol_lsp_server =
                             | None -> 
                                 match find_in_entries data_div.datum_record with
                                 | Some entry -> Some entry
-                                | None -> find_in_entries data_div.redeemer_record
+                                | None -> 
+                                    match find_in_entries data_div.redeemer_record with
+                                    | Some entry -> Some entry
+                                    | None ->
+                                        match find_in_entries data_div.script_context_record with
+                                        | Some entry -> Some entry
+                                        | None -> find_in_entries data_div.transaction_section
                           in
-                          match data_info with
-                          | Some entry ->
-                              (match entry.Ast.node with
-                               | Ast.DataDescription desc ->
+                          (* Check if this is a LINKAGE SECTION 01-level item *)
+                          let linkage_info = 
+                            if List.mem word ast.data.Ast.node.linkage_record_names then
+                              (* This is a 01-level LINKAGE item, build info *)
+                              let children_info = 
+                                let children = Lsp_utils.get_data_item_children ast word in
+                                if children = [] then ""
+                                else
+                                  let child_strs = List.map (fun child ->
+                                    match child.Ast.node with
+                                    | Ast.DataDescription cd ->
+                                        let level = match cd.level with
+                                          | Ast.Level01 -> "01" | Ast.Level05 -> "05" | Ast.Level10 -> "10"
+                                          | Ast.Level15 -> "15" | Ast.Level20 -> "20" | Ast.Level25 -> "25"
+                                          | Ast.Level77 -> "77"
+                                        in
+                                        let pic = match cd.picture with
+                                          | Some p -> Printf.sprintf " PIC %s" p
+                                          | None -> " (group)"
+                                        in
+                                        Printf.sprintf "  %s %s%s" level cd.name pic
+                                    | Ast.ConditionName cn ->
+                                        Printf.sprintf "  88 %s VALUE %s" cn.name cn.value
+                                  ) children in
+                                  "\n\nSubordinate items:\n```\n" ^ (String.concat "\n" child_strs) ^ "\n```"
+                              in
+                              Some (Printf.sprintf "\n\nLevel: 01\nType: Group item (LINKAGE SECTION)%s" children_info)
+                            else
+                              None
+                          in
+                          match linkage_info with
+                          | Some info -> info
+                          | None ->
+                              match data_info with
+                              | Some entry ->
+                                  (match entry.Ast.node with
+                                   | Ast.DataDescription desc ->
                                    let level_info = match desc.level with
                                      | Ast.Level77 -> "\n\nLevel: 77"
                                      | Ast.Level01 -> "\n\nLevel: 01"
@@ -380,8 +444,8 @@ class cabol_lsp_server =
                                    in
                                    let pic = match desc.picture with
                                      | Some p -> 
-                                         let example = Lsp_utils.pic_clause_example p in
-                                         Printf.sprintf "\n\nPicture: `PIC %s`\nExample: `%s`" p example
+                                         let type_desc = Lsp_utils.pic_clause_example p in
+                                         Printf.sprintf "\n\nPicture: `PIC %s`\nType: %s" p type_desc
                                      | None -> ""
                                    in
                                    let usage = match desc.usage with
@@ -415,7 +479,32 @@ class cabol_lsp_server =
                                          Printf.sprintf "\nOccurs: %d times%s" times idx
                                      | None -> ""
                                    in
-                                   level_info ^ struct_info ^ pic ^ usage ^ value ^ occurs_info
+                                   (* Add children info for group items *)
+                                  let children_info = 
+                                    if desc.picture = None then
+                                      let children = Lsp_utils.get_data_item_children ast desc.name in
+                                      if children = [] then ""
+                                      else
+                                        let child_strs = List.map (fun child ->
+                                          match child.Ast.node with
+                                          | Ast.DataDescription cd ->
+                                              let level = match cd.level with
+                                                | Ast.Level01 -> "01" | Ast.Level05 -> "05" | Ast.Level10 -> "10"
+                                                | Ast.Level15 -> "15" | Ast.Level20 -> "20" | Ast.Level25 -> "25"
+                                                | Ast.Level77 -> "77"
+                                              in
+                                              let pic = match cd.picture with
+                                                | Some p -> Printf.sprintf " PIC %s" p
+                                                | None -> " (group)"
+                                              in
+                                              Printf.sprintf "  %s %s%s" level cd.name pic
+                                          | Ast.ConditionName cn ->
+                                              Printf.sprintf "  88 %s VALUE %s" cn.name cn.value
+                                        ) children in
+                                        "\n\nSubordinate items:\n```\n" ^ (String.concat "\n" child_strs) ^ "\n```"
+                                    else ""
+                                  in
+                                  level_info ^ struct_info ^ pic ^ usage ^ value ^ occurs_info ^ children_info
                                | Ast.ConditionName cond ->
                                    Printf.sprintf "\n\nLevel: 88\nType: Condition name\nCondition value: `%s`" cond.value)
                           | None -> ""

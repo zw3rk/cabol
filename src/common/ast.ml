@@ -204,6 +204,8 @@ type data_division = {
   transaction_section : data_entry node list;
   (* Store the original LINKAGE SECTION record names in order *)
   linkage_record_names : string list;
+  (* Store linkage record locations - parallel list to linkage_record_names *)
+  linkage_record_locs : loc list;
 }
 (** DATA DIVISION *)
 

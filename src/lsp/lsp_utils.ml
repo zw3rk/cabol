@@ -24,7 +24,12 @@ let extract_symbols (prog : program) =
   let extract_data_entry entry =
     match entry.node with
     | DataDescription desc ->
-        add_symbol desc.name SymbolKind.Variable entry.loc
+        (* Distinguish between group items (no PIC) and elementary items (has PIC) *)
+        let kind = match desc.picture with
+          | None -> SymbolKind.Struct  (* Group item *)
+          | Some _ -> SymbolKind.Variable  (* Elementary item *)
+        in
+        add_symbol desc.name kind entry.loc
     | ConditionName cond ->
         add_symbol cond.name SymbolKind.Boolean entry.loc
   in
@@ -57,57 +62,11 @@ let extract_symbols (prog : program) =
   List.iter extract_data_entry data_div.transaction_section;
   
   (* Add linkage record names (01-level items from LINKAGE SECTION) *)
-  (* These are stored separately and need to be added as symbols *)
-  (* Try to find a better location by looking for their first child *)
-  List.iter (fun name ->
-    (* Find first child of this linkage record to get an approximate location *)
-    let find_child_loc entries =
-      List.find_opt (fun entry ->
-        match entry.node with
-        | DataDescription desc ->
-            (* This is a child if it's not level 01 *)
-            desc.level <> Level01
-        | _ -> false
-      ) entries
-    in
-    let loc = 
-      (* Check which section this linkage record's children are in *)
-      if List.mem name ["CONFIG-DATA"; "CONFIG"] && data_div.datum_record <> [] then
-        match find_child_loc data_div.datum_record with
-        | Some child -> 
-            (* Use the parent's location (approximated from first child) *)
-            { child.loc with 
-              line_start = max 1 (child.loc.line_start - 1);
-              line_end = max 1 (child.loc.line_start - 1);
-              col_start = 0;
-              col_end = String.length ("01 " ^ name ^ ".") 
-            }
-        | None -> dummy_loc
-      else if List.mem name ["REQUEST-DATA"; "REQUEST"] && data_div.redeemer_record <> [] then
-        match find_child_loc data_div.redeemer_record with
-        | Some child -> 
-            { child.loc with 
-              line_start = max 1 (child.loc.line_start - 1);
-              line_end = max 1 (child.loc.line_start - 1);
-              col_start = 0;
-              col_end = String.length ("01 " ^ name ^ ".") 
-            }
-        | None -> dummy_loc
-      else if List.mem name ["TX-INFO"; "SCRIPT-CONTEXT"] && data_div.script_context_record <> [] then
-        match find_child_loc data_div.script_context_record with
-        | Some child -> 
-            { child.loc with 
-              line_start = max 1 (child.loc.line_start - 1);
-              line_end = max 1 (child.loc.line_start - 1);
-              col_start = 0;
-              col_end = String.length ("01 " ^ name ^ ".") 
-            }
-        | None -> dummy_loc
-      else
-        dummy_loc
-    in
-    add_symbol name SymbolKind.Variable loc
-  ) data_div.linkage_record_names;
+  (* Now we have proper locations from the parser! *)
+  List.iter2 (fun name loc ->
+    (* Linkage items are group items (01-level without PIC) *)
+    add_symbol name SymbolKind.Struct loc
+  ) data_div.linkage_record_names data_div.linkage_record_locs;
   
   (* Procedure division *)
   List.iter extract_paragraph prog.procedure.node.paragraphs;
@@ -393,9 +352,10 @@ let build_document_symbols (prog : program) =
           let range = Lsp_protocol.ast_loc_to_range entry.loc in
           let detail = 
             let parts = ref [] in
+            (* Indicate if it's a group item *)
             (match desc.picture with
              | Some pic -> parts := (Printf.sprintf "PIC %s" pic) :: !parts
-             | None -> ());
+             | None -> parts := "Group item" :: !parts);
             (match desc.usage with
              | Some usage ->
                  let usage_str = match usage with
@@ -427,7 +387,12 @@ let build_document_symbols (prog : program) =
             | [] -> None
             | _ -> Some (String.concat " " (List.rev !parts))
           in
-          Some (desc.level, desc.name, SymbolKind.Variable, range, detail, entry.loc)
+          (* Distinguish between group items (no PIC) and elementary items (has PIC) *)
+          let kind = match desc.picture with
+            | None -> SymbolKind.Struct  (* Group item *)
+            | Some _ -> SymbolKind.Variable  (* Elementary item *)
+          in
+          Some (desc.level, desc.name, kind, range, detail, entry.loc)
       | ConditionName cond ->
           let range = Lsp_protocol.ast_loc_to_range entry.loc in
           (* Condition names are level 88, we'll use Level77 + special flag in detail *)
@@ -601,22 +566,72 @@ let build_document_symbols (prog : program) =
     data_children := make_symbol "WORKING-STORAGE SECTION" SymbolKind.Namespace ws_range ws_children :: !data_children
   end;
   
-  if data_div.datum_record <> [] then begin
-    let datum_children = build_data_hierarchy data_div.datum_record in
-    let datum_range = section_range data_div.datum_record data_range in
-    data_children := make_symbol "DATUM-RECORD" SymbolKind.Namespace datum_range datum_children :: !data_children
-  end;
-  
-  if data_div.redeemer_record <> [] then begin
-    let redeemer_children = build_data_hierarchy data_div.redeemer_record in
-    let redeemer_range = section_range data_div.redeemer_record data_range in
-    data_children := make_symbol "REDEEMER-RECORD" SymbolKind.Namespace redeemer_range redeemer_children :: !data_children
-  end;
-  
-  if data_div.script_context_record <> [] then begin
-    let ctx_children = build_data_hierarchy data_div.script_context_record in
-    let ctx_range = section_range data_div.script_context_record data_range in
-    data_children := make_symbol "SCRIPT-CONTEXT-RECORD" SymbolKind.Namespace ctx_range ctx_children :: !data_children
+  (* Check if we have LINKAGE SECTION items *)
+  let has_linkage = data_div.linkage_record_names <> [] in
+  if has_linkage then begin
+    (* Build LINKAGE SECTION with proper 01-level items *)
+    let linkage_children = ref [] in
+    let linkage_sections = [
+      data_div.datum_record;
+      data_div.redeemer_record;
+      data_div.script_context_record;
+    ] in
+    
+    (* Process each linkage record name with its corresponding section *)
+    (* Use the actual locations from the parser, not section_range *)
+    List.iteri (fun idx name ->
+      if idx < List.length linkage_sections && idx < List.length data_div.linkage_record_locs then
+        let section = List.nth linkage_sections idx in
+        let loc = List.nth data_div.linkage_record_locs idx in
+        if section <> [] then begin
+          let children = build_data_hierarchy section in
+          (* Use just the first line of the location for the 01 item itself *)
+          let range = Lsp_protocol.ast_loc_to_range 
+            { loc with 
+              line_end = loc.line_start;  (* Only the 01 line, not the whole record *)
+              col_end = loc.col_end 
+            } in
+          linkage_children := make_symbol name SymbolKind.Struct range children :: !linkage_children
+        end
+    ) data_div.linkage_record_names;
+    
+    (* Create LINKAGE SECTION *)
+    (* Try to get a better range for LINKAGE SECTION *)
+    let linkage_range = 
+      match data_div.linkage_record_locs with
+      | first_loc :: _ ->
+          (* LINKAGE SECTION should be on the line before the first 01 item *)
+          Lsp_protocol.ast_loc_to_range 
+            { first_loc with 
+              line_start = max 1 (first_loc.line_start - 1);
+              line_end = max 1 (first_loc.line_start - 1);
+              col_start = 0;
+              col_end = String.length "LINKAGE SECTION."
+            }
+      | [] -> 
+          (* Fallback to data division range *)
+          data_range
+    in
+    data_children := make_symbol "LINKAGE SECTION" SymbolKind.Namespace linkage_range (List.rev !linkage_children) :: !data_children
+  end else begin
+    (* No LINKAGE SECTION - show sections as before for backwards compatibility *)
+    if data_div.datum_record <> [] then begin
+      let datum_children = build_data_hierarchy data_div.datum_record in
+      let datum_range = section_range data_div.datum_record data_range in
+      data_children := make_symbol "DATUM-RECORD" SymbolKind.Namespace datum_range datum_children :: !data_children
+    end;
+    
+    if data_div.redeemer_record <> [] then begin
+      let redeemer_children = build_data_hierarchy data_div.redeemer_record in
+      let redeemer_range = section_range data_div.redeemer_record data_range in
+      data_children := make_symbol "REDEEMER-RECORD" SymbolKind.Namespace redeemer_range redeemer_children :: !data_children
+    end;
+    
+    if data_div.script_context_record <> [] then begin
+      let ctx_children = build_data_hierarchy data_div.script_context_record in
+      let ctx_range = section_range data_div.script_context_record data_range in
+      data_children := make_symbol "SCRIPT-CONTEXT-RECORD" SymbolKind.Namespace ctx_range ctx_children :: !data_children
+    end;
   end;
   
   if data_div.transaction_section <> [] then begin
@@ -647,69 +662,166 @@ let build_document_symbols (prog : program) =
   
   List.rev !all_symbols
 
-(* Generate example value for PIC clause *)
+(* Decode PIC clause into human-readable type description *)
 let pic_clause_example pic =
-  let rec parse_pic chars acc count =
+  (* Parse the PIC clause to understand the type *)
+  let has_sign = ref false in
+  let digit_count = ref 0 in
+  let decimal_places = ref 0 in
+  let alpha_count = ref 0 in
+  let alphanum_count = ref 0 in
+  let counting_decimal = ref false in
+  let has_zero_suppress = ref false in
+  
+  let rec parse_pic chars =
     match chars with
-    | [] -> List.rev acc
+    | [] -> ()
     | '(' :: rest ->
         (* Parse repeat count *)
         let rec get_count cs num =
           match cs with
           | ')' :: rest -> (int_of_string num, rest)
           | c :: rest when c >= '0' && c <= '9' -> get_count rest (num ^ String.make 1 c)
-          | _ -> (1, cs)  (* Invalid, default to 1 *)
+          | _ -> (1, rest)  (* Invalid, default to 1 *)
         in
         let (repeat, rest) = get_count rest "" in
-        parse_pic rest acc repeat
+        (* Apply repeat to previous character *)
+        if !counting_decimal then
+          decimal_places := !decimal_places + repeat - 1
+        else if !alpha_count > 0 then
+          alpha_count := !alpha_count + repeat - 1
+        else if !alphanum_count > 0 then
+          alphanum_count := !alphanum_count + repeat - 1
+        else
+          digit_count := !digit_count + repeat - 1;
+        parse_pic rest
     | '9' :: rest ->
-        (* Numeric digit *)
-        let digits = List.init count (fun _ -> '9') in
-        parse_pic rest (List.rev_append digits acc) 1
-    | 'X' :: rest | 'x' :: rest ->
-        (* Alphanumeric *)
-        let chars = List.init count (fun _ -> 'X') in
-        parse_pic rest (List.rev_append chars acc) 1
-    | 'A' :: rest | 'a' :: rest ->
-        (* Alphabetic *)
-        let chars = List.init count (fun _ -> 'A') in
-        parse_pic rest (List.rev_append chars acc) 1
+        if !counting_decimal then
+          incr decimal_places
+        else
+          incr digit_count;
+        parse_pic rest
     | 'S' :: rest | 's' :: rest ->
-        (* Sign *)
-        parse_pic rest ('+' :: acc) 1
+        has_sign := true;
+        parse_pic rest
     | 'V' :: rest | 'v' :: rest ->
-        (* Implied decimal point *)
-        parse_pic rest ('.' :: acc) 1
+        counting_decimal := true;
+        parse_pic rest
     | '.' :: rest ->
-        (* Actual decimal point *)
-        parse_pic rest ('.' :: acc) 1
-    | '-' :: rest ->
-        (* Minus sign *)
-        parse_pic rest ('-' :: acc) 1
+        counting_decimal := true;
+        parse_pic rest
+    | 'X' :: rest | 'x' :: rest ->
+        incr alphanum_count;
+        parse_pic rest
+    | 'A' :: rest | 'a' :: rest ->
+        incr alpha_count;
+        parse_pic rest
     | 'Z' :: rest | 'z' :: rest ->
-        (* Zero suppression *)
-        let chars = List.init count (fun _ -> ' ') in
-        parse_pic rest (List.rev_append chars acc) 1
-    | c :: rest ->
-        (* Other characters, skip *)
-        parse_pic rest acc 1
+        has_zero_suppress := true;
+        if !counting_decimal then
+          incr decimal_places
+        else
+          incr digit_count;
+        parse_pic rest
+    | '-' :: rest ->
+        has_sign := true;
+        parse_pic rest
+    | _ :: rest ->
+        parse_pic rest
   in
   
-  let chars = parse_pic (String.to_seq pic |> List.of_seq) [] 1 in
-  let example = String.of_seq (List.to_seq chars) in
+  parse_pic (String.to_seq pic |> List.of_seq);
   
-  (* Generate actual example values *)
-  let result = String.map (fun c ->
-    match c with
-    | '9' -> '1'
-    | 'X' -> 'A'
-    | 'A' -> 'B'
-    | ' ' -> ' '
-    | c -> c
-  ) example in
+  (* Build description *)
+  if !alpha_count > 0 then
+    Printf.sprintf "%d-character alphabetic field" !alpha_count
+  else if !alphanum_count > 0 then
+    Printf.sprintf "%d-character alphanumeric field" !alphanum_count
+  else if !digit_count > 0 || !decimal_places > 0 then
+    let sign_str = if !has_sign then "signed " else "" in
+    let suppress_str = if !has_zero_suppress then " with zero suppression" else "" in
+    if !decimal_places > 0 then
+      Printf.sprintf "%s%d-digit number with %d decimal places%s" 
+        sign_str !digit_count !decimal_places suppress_str
+    else
+      Printf.sprintf "%s%d-digit number%s" sign_str !digit_count suppress_str
+  else
+    "unknown type"
+
+(* Get children of a data item for hover display *)
+let get_data_item_children (prog : program) (item_name : string) =
+  let data_div = prog.data.node in
+  (* Helper to find children in a list of data entries *)
+  let find_children_in_section entries =
+    (* First find the parent item *)
+    let rec find_parent idx = function
+      | [] -> None
+      | entry :: rest ->
+          match entry.node with
+          | DataDescription desc when desc.name = item_name ->
+              (* Found parent, now collect its children *)
+              let parent_level = match desc.level with
+                | Level01 -> 1 | Level05 -> 5 | Level10 -> 10
+                | Level15 -> 15 | Level20 -> 20 | Level25 -> 25 | Level77 -> 77
+              in
+              let rec collect_children acc = function
+                | [] -> List.rev acc
+                | child_entry :: rest ->
+                    match child_entry.node with
+                    | DataDescription child_desc ->
+                        let child_level = match child_desc.level with
+                          | Level01 -> 1 | Level05 -> 5 | Level10 -> 10
+                          | Level15 -> 15 | Level20 -> 20 | Level25 -> 25 | Level77 -> 77
+                        in
+                        if child_level > parent_level then
+                          (* This is a child *)
+                          collect_children (child_entry :: acc) rest
+                        else
+                          (* Same or lower level, stop collecting *)
+                          List.rev acc
+                    | ConditionName _ ->
+                        (* Condition names are always children *)
+                        collect_children (child_entry :: acc) rest
+              in
+              Some (collect_children [] rest)
+          | _ -> find_parent (idx + 1) rest
+    in
+    find_parent 0 entries
+  in
   
-  (* Clean up and format *)
-  String.trim result
+  (* For LINKAGE SECTION 01-level items, get children from the appropriate section *)
+  if List.mem item_name data_div.linkage_record_names then
+    (* This is a 01-level LINKAGE item - find its position to get the right section *)
+    let rec find_index idx = function
+      | [] -> None
+      | h :: t -> if h = item_name then Some idx else find_index (idx + 1) t
+    in
+    let linkage_sections = [
+      data_div.datum_record;
+      data_div.redeemer_record;
+      data_div.script_context_record;
+    ] in
+    match find_index 0 data_div.linkage_record_names with
+    | Some idx when idx < List.length linkage_sections ->
+        List.nth linkage_sections idx
+    | _ -> []
+  else
+    (* Search in all sections *)
+    match find_children_in_section data_div.working_storage with
+    | Some children -> children
+    | None ->
+        match find_children_in_section data_div.datum_record with
+        | Some children -> children
+        | None ->
+            match find_children_in_section data_div.redeemer_record with
+            | Some children -> children
+            | None ->
+                match find_children_in_section data_div.script_context_record with
+                | Some children -> children
+                | None ->
+                    match find_children_in_section data_div.transaction_section with
+                    | Some children -> children
+                    | None -> []
 
 (* Format document *)
 let format_document content =
