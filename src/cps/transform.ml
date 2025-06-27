@@ -12,14 +12,10 @@ type context = {
   vars : (identifier * var) list;
   (* Current continuation *)
   cont : cont option;
-  (* Data record field mappings with positions *)
-  datum_fields : (identifier * int) list; (* field name -> position *)
-  redeemer_fields : (identifier * int) list;
-  context_fields : (identifier * int) list;
-  (* Actual parameter names from LINKAGE SECTION *)
-  datum_param_name : string option;
-  redeemer_param_name : string option;
-  context_param_name : string option;
+  (* Linkage record field mappings: record name -> (field name -> position) *)
+  linkage_fields : (string * (identifier * int) list) list;
+  (* Actual parameter names from LINKAGE SECTION in order *)
+  linkage_param_names : string list;
 }
 (** Transformation context *)
 
@@ -27,12 +23,8 @@ let empty_context =
   {
     vars = [];
     cont = None;
-    datum_fields = [];
-    redeemer_fields = [];
-    context_fields = [];
-    datum_param_name = None;
-    redeemer_param_name = None;
-    context_param_name = None;
+    linkage_fields = [];
+    linkage_param_names = [];
   }
 
 (** Look up a variable in context *)
@@ -42,26 +34,19 @@ let lookup_var ctx id =
 
 (** Transform an identifier that might be a field access *)
 let transform_identifier ctx id =
-  (* Check if this is a field access *)
-  try
-    let _ = List.assoc id ctx.datum_fields in
-    let param_name = Option.value ctx.datum_param_name ~default:"datum" in
-    TSelect (mk_var param_name, id)
-  with Not_found -> (
-    try
-      let _ = List.assoc id ctx.redeemer_fields in
-      let param_name =
-        Option.value ctx.redeemer_param_name ~default:"redeemer"
-      in
-      TSelect (mk_var param_name, id)
-    with Not_found -> (
-      try
-        let _ = List.assoc id ctx.context_fields in
-        let param_name =
-          Option.value ctx.context_param_name ~default:"scriptContext"
-        in
-        TSelect (mk_var param_name, id)
-      with Not_found -> mk_var (lookup_var ctx id)))
+  (* Check if this is a field access in any linkage record *)
+  let rec check_linkage_records records param_names =
+    match records, param_names with
+    | (record_name, fields) :: rest_records, param_name :: rest_params ->
+        (try
+           let _ = List.assoc id fields in
+           Some (TSelect (mk_var param_name, id))
+         with Not_found -> check_linkage_records rest_records rest_params)
+    | _ -> None
+  in
+  match check_linkage_records ctx.linkage_fields ctx.linkage_param_names with
+  | Some term -> term
+  | None -> mk_var (lookup_var ctx id)
 
 (** Add variable binding to context *)
 let _bind_var ctx id var = { ctx with vars = (id, var) :: ctx.vars }
@@ -546,33 +531,34 @@ and transform_validate ctx = function
       (* Time validation: check if tx valid range starts after given timestamp *)
       let deadline_timestamp = transform_identifier ctx id in
 
-      (* Access the script context parameter *)
-      let context_param =
-        Option.value ctx.context_param_name ~default:"scriptContext"
-      in
+      (* In Plutus V3, the script context contains the time range fields.
+         The CABOL program defines the structure in LINKAGE SECTION. *)
 
-      (* In Plutus Data encoding, ScriptContext is typically:
-         Constr 0 [txInfo, purpose]
-         where txInfo contains the valid range
-         
-         For simplicity, we'll assume the CABOL program defines the structure
-         in LINKAGE SECTION with the fields we need to access.
-      *)
-
-      (* Check if we have direct access to range fields *)
+      (* Look for RANGE-START or SCR-RANGE-START in any linkage record *)
       let range_start_term =
-        (* Look for RANGE-START or SCR-RANGE-START in context fields *)
-        if
-          List.exists (fun (name, _) -> name = "RANGE-START") ctx.context_fields
-        then TSelect (mk_var context_param, "RANGE-START")
-        else if
-          List.exists
-            (fun (name, _) -> name = "SCR-RANGE-START")
-            ctx.context_fields
-        then TSelect (mk_var context_param, "SCR-RANGE-START")
-        else
-          (* Default to RANGE-START *)
-          TSelect (mk_var context_param, "RANGE-START")
+        let rec find_field field_names =
+          match field_names with
+          | [] -> None
+          | field_name :: rest ->
+              let rec check_records records params =
+                match records, params with
+                | (_, fields) :: rest_records, param :: rest_params ->
+                    if List.exists (fun (name, _) -> name = field_name) fields then
+                      Some (TSelect (mk_var param, field_name))
+                    else check_records rest_records rest_params
+                | _ -> None
+              in
+              match check_records ctx.linkage_fields ctx.linkage_param_names with
+              | Some term -> Some term
+              | None -> find_field rest
+        in
+        match find_field ["RANGE-START"; "SCR-RANGE-START"] with
+        | Some term -> term
+        | None ->
+            (* Default: assume it's in the first linkage record *)
+            match ctx.linkage_param_names with
+            | param :: _ -> TSelect (mk_var param, "RANGE-START")
+            | [] -> Error.raise (FieldNotFound "RANGE-START")
       in
 
       (* Compare: range_start > deadline *)
@@ -590,23 +576,31 @@ and transform_validate ctx = function
       (* Time validation: check if tx valid range ends before given timestamp *)
       let expiry_timestamp = transform_identifier ctx id in
 
-      (* Access the script context parameter *)
-      let context_param =
-        Option.value ctx.context_param_name ~default:"scriptContext"
-      in
-
-      (* Look for range end field *)
+      (* Look for RANGE-END or SCR-RANGE-END in any linkage record *)
       let range_end_term =
-        if List.exists (fun (name, _) -> name = "RANGE-END") ctx.context_fields
-        then TSelect (mk_var context_param, "RANGE-END")
-        else if
-          List.exists
-            (fun (name, _) -> name = "SCR-RANGE-END")
-            ctx.context_fields
-        then TSelect (mk_var context_param, "SCR-RANGE-END")
-        else
-          (* Default to RANGE-END *)
-          TSelect (mk_var context_param, "RANGE-END")
+        let rec find_field field_names =
+          match field_names with
+          | [] -> None
+          | field_name :: rest ->
+              let rec check_records records params =
+                match records, params with
+                | (_, fields) :: rest_records, param :: rest_params ->
+                    if List.exists (fun (name, _) -> name = field_name) fields then
+                      Some (TSelect (mk_var param, field_name))
+                    else check_records rest_records rest_params
+                | _ -> None
+              in
+              match check_records ctx.linkage_fields ctx.linkage_param_names with
+              | Some term -> Some term
+              | None -> find_field rest
+        in
+        match find_field ["RANGE-END"; "SCR-RANGE-END"] with
+        | Some term -> term
+        | None ->
+            (* Default: assume it's in the first linkage record *)
+            match ctx.linkage_param_names with
+            | param :: _ -> TSelect (mk_var param, "RANGE-END")
+            | [] -> Error.raise (FieldNotFound "RANGE-END")
       in
 
       (* Compare: range_end < expiry *)
@@ -870,9 +864,6 @@ let transform_data_division data_div =
     in
     assign_positions 0 entries
   in
-  let tx_fields =
-    process_entries_with_positions data_div.node.transaction_section
-  in
 
   (* Process working storage entries to get variable names and initial values *)
   let ws_vars =
@@ -903,29 +894,20 @@ let transform_data_division data_div =
       [] data_div.node.working_storage
   in
 
+  (* Process linkage records *)
+  let linkage_fields =
+    List.map
+      (fun (name, _loc, entries) ->
+        (name, process_entries_with_positions entries))
+      data_div.node.linkage_records
+  in
+  let linkage_param_names = List.map (fun (name, _, _) -> name) data_div.node.linkage_records in
+  
   let ctx =
     {
       empty_context with
-      datum_fields = process_entries_with_positions data_div.node.datum_record;
-      redeemer_fields =
-        process_entries_with_positions data_div.node.redeemer_record;
-      (* Merge script context and transaction fields *)
-      context_fields =
-        process_entries_with_positions data_div.node.script_context_record
-        @ tx_fields;
-      (* Set parameter names based on linkage record names *)
-      datum_param_name =
-        (match data_div.node.linkage_record_names with
-        | name :: _ -> Some name
-        | [] -> None);
-      redeemer_param_name =
-        (match data_div.node.linkage_record_names with
-        | _ :: name :: _ -> Some name
-        | _ -> None);
-      context_param_name =
-        (match data_div.node.linkage_record_names with
-        | _ :: _ :: name :: _ -> Some name
-        | _ -> None);
+      linkage_fields;
+      linkage_param_names;
     }
   in
 
@@ -960,37 +942,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   in
 
   (* Use the actual LINKAGE SECTION record names *)
-  let determine_linkage_params data_div =
-    (* Get the names stored by the parser *)
-    let names = data_div.node.linkage_record_names in
-
-    (* Filter out names for sections that don't have entries *)
-    let has_entries entries = List.length entries > 0 in
-
-    match names with
-    | [] -> []
-    | [ name1 ] ->
-        if has_entries data_div.node.datum_record then [ name1 ] else []
-    | [ name1; name2 ] ->
-        let params =
-          if has_entries data_div.node.datum_record then [ name1 ] else []
-        in
-        if has_entries data_div.node.redeemer_record then params @ [ name2 ]
-        else params
-    | name1 :: name2 :: name3 :: _ ->
-        let params =
-          if has_entries data_div.node.datum_record then [ name1 ] else []
-        in
-        let params =
-          if has_entries data_div.node.redeemer_record then params @ [ name2 ]
-          else params
-        in
-        if has_entries data_div.node.script_context_record then
-          params @ [ name3 ]
-        else params
-  in
-
-  let param_names = determine_linkage_params prog.data in
+  let param_names = ctx.linkage_param_names in
 
   (* Parameters are passed directly as lambda arguments - no extraction needed *)
   let wrapped_body = body_with_ws in

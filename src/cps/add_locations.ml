@@ -107,10 +107,10 @@ let build_loc_map program =
   let data_locs = 
     let dd = program.data.node in
     let ws_locs = List.fold_left collect_data_entry_locs [] dd.working_storage in
-    let datum_locs = List.fold_left collect_data_entry_locs [] dd.datum_record in
-    let redeemer_locs = List.fold_left collect_data_entry_locs [] dd.redeemer_record in
-    let ctx_locs = List.fold_left collect_data_entry_locs [] dd.script_context_record in
-    ws_locs @ datum_locs @ redeemer_locs @ ctx_locs
+    let linkage_locs = List.fold_left (fun acc (_, _, entries) ->
+      List.fold_left collect_data_entry_locs acc entries
+    ) [] dd.linkage_records in
+    ws_locs @ linkage_locs
   in
   
   (* Collect from procedure division *)

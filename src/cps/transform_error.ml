@@ -6,6 +6,7 @@ type t =
   | InvalidEvaluateTrueValue
   | UnsupportedPattern of string
   | UnsupportedInspectTarget of string
+  | FieldNotFound of string
 
 exception Error of t
 
@@ -20,5 +21,7 @@ let to_string = function
       Printf.sprintf "Unsupported pattern in EVALUATE: %s" pattern
   | UnsupportedInspectTarget target ->
       Printf.sprintf "Unsupported target in INSPECT: %s" target
+  | FieldNotFound field ->
+      Printf.sprintf "Field not found in linkage records: %s" field
 
 let raise err = raise (Error err)

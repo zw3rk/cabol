@@ -50,37 +50,21 @@ let extract_folding_ranges (ast : program) =
   );
   
   (* Linkage section - if there are linkage records *)
-  if data_div.linkage_record_names <> [] then (
-    (* Find all entries that belong to linkage section *)
-    let all_entries = List.concat [
-      data_div.working_storage;
-      data_div.datum_record;
-      data_div.redeemer_record;
-      data_div.script_context_record;
-      data_div.transaction_section
-    ] in
-    
-    (* Filter entries that are linkage items or their children *)
-    let linkage_entries = List.filter (fun entry ->
-      match entry.node with
-      | DataDescription desc ->
-          (* Check if it's a linkage item *)
-          List.mem desc.name data_div.linkage_record_names
-      | _ -> false
-    ) all_entries in
-    
-    match linkage_entries with
-    | first :: _ ->
-        let last = List.hd (List.rev linkage_entries) in
-        let start_loc = first.loc in
-        let end_loc = last.loc in
-        if start_loc.line_start < end_loc.line_end then
-          let range = FoldingRange.create
-            ~startLine:(start_loc.line_start - 1)
-            ~endLine:(end_loc.line_end - 1) ()
-          in
-          ranges := range :: !ranges
-    | [] -> ()
+  if data_div.linkage_records <> [] then (
+    (* Process each linkage record *)
+    List.iter (fun (name, loc, entries) ->
+      (* Add folding range for each linkage record if it spans multiple lines *)
+      match entries with
+      | first :: _ ->
+          let last = List.hd (List.rev entries) in
+          if loc.line_start < last.loc.line_end then
+            let range = FoldingRange.create
+              ~startLine:(loc.line_start - 1)
+              ~endLine:(last.loc.line_end - 1) ()
+            in
+            ranges := range :: !ranges
+      | [] -> ()
+    ) data_div.linkage_records
   );
   
   (* Process data entries - fold group items *)
@@ -96,10 +80,8 @@ let extract_folding_ranges (ast : program) =
   in
   
   process_entries data_div.working_storage;
-  process_entries data_div.datum_record;
-  process_entries data_div.redeemer_record;
-  process_entries data_div.script_context_record;
-  process_entries data_div.transaction_section;
+  (* Process entries in linkage records *)
+  List.iter (fun (_, _, entries) -> process_entries entries) data_div.linkage_records;
   
   (* Process procedure division *)
   add_range_if_multiline ast.procedure.loc;

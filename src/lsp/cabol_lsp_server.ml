@@ -379,19 +379,19 @@ class cabol_lsp_server =
                             match find_in_entries data_div.working_storage with
                             | Some entry -> Some entry
                             | None -> 
-                                match find_in_entries data_div.datum_record with
-                                | Some entry -> Some entry
-                                | None -> 
-                                    match find_in_entries data_div.redeemer_record with
-                                    | Some entry -> Some entry
-                                    | None ->
-                                        match find_in_entries data_div.script_context_record with
-                                        | Some entry -> Some entry
-                                        | None -> find_in_entries data_div.transaction_section
+                                (* Search in linkage records *)
+                                let rec search_linkage = function
+                                  | [] -> None
+                                  | (_, _, entries) :: rest ->
+                                      match find_in_entries entries with
+                                      | Some entry -> Some entry
+                                      | None -> search_linkage rest
+                                in
+                                search_linkage data_div.linkage_records
                           in
                           (* Check if this is a LINKAGE SECTION 01-level item *)
                           let linkage_info = 
-                            if List.mem word ast.data.Ast.node.linkage_record_names then
+                            if List.exists (fun (name, _, _) -> name = word) ast.data.Ast.node.linkage_records then
                               (* This is a 01-level LINKAGE item, build info *)
                               let children_info = 
                                 let children = Lsp_utils.get_data_item_children ast word in

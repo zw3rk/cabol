@@ -56,17 +56,14 @@ let extract_symbols (prog : program) =
   (* Data division *)
   let data_div = prog.data.node in
   List.iter extract_data_entry data_div.working_storage;
-  List.iter extract_data_entry data_div.datum_record;
-  List.iter extract_data_entry data_div.redeemer_record;
-  List.iter extract_data_entry data_div.script_context_record;
-  List.iter extract_data_entry data_div.transaction_section;
   
-  (* Add linkage record names (01-level items from LINKAGE SECTION) *)
-  (* Now we have proper locations from the parser! *)
-  List.iter2 (fun name loc ->
-    (* Linkage items are group items (01-level without PIC) *)
-    add_symbol name SymbolKind.Struct loc
-  ) data_div.linkage_record_names data_div.linkage_record_locs;
+  (* Process linkage records *)
+  List.iter (fun (name, loc, entries) ->
+    (* Add the record name as a struct symbol *)
+    add_symbol name SymbolKind.Struct loc;
+    (* Extract symbols from entries within the record *)
+    List.iter extract_data_entry entries
+  ) data_div.linkage_records;
   
   (* Procedure division *)
   List.iter extract_paragraph prog.procedure.node.paragraphs;
@@ -567,39 +564,29 @@ let build_document_symbols (prog : program) =
   end;
   
   (* Check if we have LINKAGE SECTION items *)
-  let has_linkage = data_div.linkage_record_names <> [] in
-  if has_linkage then begin
+  if data_div.linkage_records <> [] then begin
     (* Build LINKAGE SECTION with proper 01-level items *)
     let linkage_children = ref [] in
-    let linkage_sections = [
-      data_div.datum_record;
-      data_div.redeemer_record;
-      data_div.script_context_record;
-    ] in
     
-    (* Process each linkage record name with its corresponding section *)
-    (* Use the actual locations from the parser, not section_range *)
-    List.iteri (fun idx name ->
-      if idx < List.length linkage_sections && idx < List.length data_div.linkage_record_locs then
-        let section = List.nth linkage_sections idx in
-        let loc = List.nth data_div.linkage_record_locs idx in
-        if section <> [] then begin
-          let children = build_data_hierarchy section in
-          (* Use just the first line of the location for the 01 item itself *)
-          let range = Lsp_protocol.ast_loc_to_range 
-            { loc with 
-              line_end = loc.line_start;  (* Only the 01 line, not the whole record *)
-              col_end = loc.col_end 
-            } in
-          linkage_children := make_symbol name SymbolKind.Struct range children :: !linkage_children
-        end
-    ) data_div.linkage_record_names;
+    (* Process each linkage record *)
+    List.iter (fun (name, loc, entries) ->
+      if entries <> [] then begin
+        let children = build_data_hierarchy entries in
+        (* Use just the first line of the location for the 01 item itself *)
+        let range = Lsp_protocol.ast_loc_to_range 
+          { loc with 
+            line_end = loc.line_start;  (* Only the 01 line, not the whole record *)
+            col_end = loc.col_end 
+          } in
+        linkage_children := make_symbol name SymbolKind.Struct range children :: !linkage_children
+      end
+    ) data_div.linkage_records;
     
     (* Create LINKAGE SECTION *)
     (* Try to get a better range for LINKAGE SECTION *)
     let linkage_range = 
-      match data_div.linkage_record_locs with
-      | first_loc :: _ ->
+      match data_div.linkage_records with
+      | (_, first_loc, _) :: _ ->
           (* LINKAGE SECTION should be on the line before the first 01 item *)
           Lsp_protocol.ast_loc_to_range 
             { first_loc with 
@@ -613,31 +600,6 @@ let build_document_symbols (prog : program) =
           data_range
     in
     data_children := make_symbol "LINKAGE SECTION" SymbolKind.Namespace linkage_range (List.rev !linkage_children) :: !data_children
-  end else begin
-    (* No LINKAGE SECTION - show sections as before for backwards compatibility *)
-    if data_div.datum_record <> [] then begin
-      let datum_children = build_data_hierarchy data_div.datum_record in
-      let datum_range = section_range data_div.datum_record data_range in
-      data_children := make_symbol "DATUM-RECORD" SymbolKind.Namespace datum_range datum_children :: !data_children
-    end;
-    
-    if data_div.redeemer_record <> [] then begin
-      let redeemer_children = build_data_hierarchy data_div.redeemer_record in
-      let redeemer_range = section_range data_div.redeemer_record data_range in
-      data_children := make_symbol "REDEEMER-RECORD" SymbolKind.Namespace redeemer_range redeemer_children :: !data_children
-    end;
-    
-    if data_div.script_context_record <> [] then begin
-      let ctx_children = build_data_hierarchy data_div.script_context_record in
-      let ctx_range = section_range data_div.script_context_record data_range in
-      data_children := make_symbol "SCRIPT-CONTEXT-RECORD" SymbolKind.Namespace ctx_range ctx_children :: !data_children
-    end;
-  end;
-  
-  if data_div.transaction_section <> [] then begin
-    let tx_children = build_data_hierarchy data_div.transaction_section in
-    let tx_range = section_range data_div.transaction_section data_range in
-    data_children := make_symbol "TRANSACTION SECTION" SymbolKind.Namespace tx_range tx_children :: !data_children
   end;
   
   let data_symbol = 
@@ -789,39 +751,26 @@ let get_data_item_children (prog : program) (item_name : string) =
     find_parent 0 entries
   in
   
-  (* For LINKAGE SECTION 01-level items, get children from the appropriate section *)
-  if List.mem item_name data_div.linkage_record_names then
-    (* This is a 01-level LINKAGE item - find its position to get the right section *)
-    let rec find_index idx = function
-      | [] -> None
-      | h :: t -> if h = item_name then Some idx else find_index (idx + 1) t
-    in
-    let linkage_sections = [
-      data_div.datum_record;
-      data_div.redeemer_record;
-      data_div.script_context_record;
-    ] in
-    match find_index 0 data_div.linkage_record_names with
-    | Some idx when idx < List.length linkage_sections ->
-        List.nth linkage_sections idx
-    | _ -> []
-  else
+  (* For LINKAGE SECTION 01-level items, get children from the appropriate record *)
+  let linkage_record_entries = 
+    List.find_opt (fun (name, _, _) -> name = item_name) data_div.linkage_records 
+  in
+  match linkage_record_entries with
+  | Some (_, _, entries) -> entries
+  | None ->
     (* Search in all sections *)
     match find_children_in_section data_div.working_storage with
     | Some children -> children
     | None ->
-        match find_children_in_section data_div.datum_record with
-        | Some children -> children
-        | None ->
-            match find_children_in_section data_div.redeemer_record with
-            | Some children -> children
-            | None ->
-                match find_children_in_section data_div.script_context_record with
-                | Some children -> children
-                | None ->
-                    match find_children_in_section data_div.transaction_section with
-                    | Some children -> children
-                    | None -> []
+        (* Search in linkage records *)
+        let rec search_linkage_records = function
+          | [] -> []
+          | (_, _, entries) :: rest ->
+              match find_children_in_section entries with
+              | Some children -> children
+              | None -> search_linkage_records rest
+        in
+        search_linkage_records data_div.linkage_records
 
 (* Format document *)
 let format_document content =

@@ -23,12 +23,12 @@ let opt_value = function
 %token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE
-%token DATA WORKING_STORAGE LINKAGE DATUM_RECORD REDEEMER_RECORD SCRIPT_CONTEXT_RECORD
+%token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMPUTATIONAL_5 COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
-%token REJECT GOBACK ACCEPT RETURNING TRANSACTION BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
+%token REJECT GOBACK ACCEPT RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
@@ -160,17 +160,8 @@ data_division:
   | DATA DIVISION DOT
     ws = option(working_storage_section)
     link = option(linkage_section)
-    trans = option(transaction_section)
-    { let ((datum, redeemer, context), names, locs) = match link with
-        | Some ((d, r, c), n, l) -> ((d, r, c), n, l)
-        | None -> (([], [], []), [], []) in
-      mk_node { working_storage = opt_value ws;
-                datum_record = datum;
-                redeemer_record = redeemer;
-                script_context_record = context;
-                transaction_section = opt_value trans;
-                linkage_record_names = names;
-                linkage_record_locs = locs } $startpos $endpos }
+    { mk_node { working_storage = opt_value ws;
+                linkage_records = opt_value link } $startpos $endpos }
 
 working_storage_section:
   | WORKING_STORAGE SECTION DOT
@@ -180,24 +171,8 @@ working_storage_section:
 linkage_section:
   | LINKAGE SECTION DOT
     records = list(linkage_record)
-    { 
-      (* Extract record names and locations *)
-      let names = List.map (fun (n, _, _) -> n) records in
-      let locs = List.map (fun (_, loc, _) -> loc) records in
-      (* Use positional mapping: 1st record = datum, 2nd = redeemer, 3rd = context *)
-      let entries = match records with
-      | [] -> ([], [], [])
-      | [(_, _, entries1)] -> (entries1, [], [])
-      | [(_, _, entries1); (_, _, entries2)] -> (entries1, entries2, [])
-      | (_, _, entries1) :: (_, _, entries2) :: (_, _, entries3) :: _ -> (entries1, entries2, entries3)
-      in
-      (entries, names, locs)
-    }
+    { records }
 
-transaction_section:
-  | TRANSACTION SECTION DOT
-    entries = list(data_entry)
-    { entries }
 
 linkage_record:
   | LEVEL01 name = record_name DOT
@@ -224,9 +199,6 @@ linkage_record:
       else failwith "Expected 01 level" }
 
 record_name:
-  | DATUM_RECORD { "DATUM_RECORD" }
-  | REDEEMER_RECORD { "REDEEMER_RECORD" }
-  | SCRIPT_CONTEXT_RECORD { "SCRIPT_CONTEXT_RECORD" }
   | id = IDENTIFIER { id }
 
 (* Data entries that are not 01 level *)
@@ -486,7 +458,7 @@ assert_statement:
     { mk_node (AssertStmt (AssertMintedValue id)) $startpos $endpos }
 
 reject_statement:
-  | REJECT TRANSACTION reason = option(because_clause)
+  | REJECT reason = option(because_clause)
     { mk_node (RejectStmt reason) $startpos $endpos }
 
 goback_statement:
@@ -494,8 +466,6 @@ goback_statement:
     { mk_node (GobackStmt (Some value)) $startpos $endpos }
 
 accept_statement:
-  | ACCEPT TRANSACTION
-    { mk_node AcceptStmt $startpos $endpos }
   | ACCEPT
     { mk_node AcceptStmt $startpos $endpos }
 

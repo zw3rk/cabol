@@ -134,9 +134,6 @@ rule token = parse
       | "DATA" -> DATA
       | "WORKING-STORAGE" -> WORKING_STORAGE
       | "LINKAGE" -> LINKAGE
-      | "DATUM-RECORD" -> DATUM_RECORD
-      | "REDEEMER-RECORD" -> REDEEMER_RECORD
-      | "SCRIPT-CONTEXT-RECORD" -> SCRIPT_CONTEXT_RECORD
       | "PICTURE" -> PICTURE
       | "PIC" -> PIC
       | "USAGE" -> USAGE
@@ -192,7 +189,6 @@ rule token = parse
       | "GOBACK" -> GOBACK
       | "ACCEPT" -> ACCEPT
       | "RETURNING" -> RETURNING
-      | "TRANSACTION" -> TRANSACTION
       | "BECAUSE" -> BECAUSE
       | "END" -> END
       | "CONTRACT" -> CONTRACT
@@ -307,9 +303,6 @@ let string_of_token = function
   | Parser.DATA -> "DATA"
   | Parser.WORKING_STORAGE -> "WORKING-STORAGE"
   | Parser.LINKAGE -> "LINKAGE"
-  | Parser.DATUM_RECORD -> "DATUM-RECORD"
-  | Parser.REDEEMER_RECORD -> "REDEEMER-RECORD"
-  | Parser.SCRIPT_CONTEXT_RECORD -> "SCRIPT-CONTEXT-RECORD"
   | Parser.PICTURE -> "PICTURE"
   | Parser.PIC -> "PIC"
   | Parser.USAGE -> "USAGE"
@@ -362,7 +355,6 @@ let string_of_token = function
   | Parser.GOBACK -> "GOBACK"
   | Parser.ACCEPT -> "ACCEPT"
   | Parser.RETURNING -> "RETURNING"
-  | Parser.TRANSACTION -> "TRANSACTION"
   | Parser.BECAUSE -> "BECAUSE"
   | Parser.END -> "END"
   | Parser.CONTRACT -> "CONTRACT"

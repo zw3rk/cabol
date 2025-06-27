@@ -4,24 +4,17 @@ open Cabol_common.Ast
 open Cps_ast
 
 type field_info = {
-  datum_fields : (string * int) list;
-  redeemer_fields : (string * int) list;
-  context_fields : (string * int) list;
-  (* Store the actual parameter names from LINKAGE SECTION *)
-  datum_param_name : string option;
-  redeemer_param_name : string option;
-  context_param_name : string option;
+  (* Map from record name to its fields and positions *)
+  linkage_fields : (string * (string * int) list) list;
+  (* Parameter names in order *)
+  linkage_param_names : string list;
 }
 (** Field information for code generation *)
 
 let empty_field_info =
   {
-    datum_fields = [];
-    redeemer_fields = [];
-    context_fields = [];
-    datum_param_name = None;
-    redeemer_param_name = None;
-    context_param_name = None;
+    linkage_fields = [];
+    linkage_param_names = [];
   }
 
 (** Collect field declarations from DATA sections *)
@@ -47,21 +40,16 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
   in
 
   let data_div = program.data.node in
-  (* Get the actual parameter names from linkage_record_names *)
-  let datum_param, redeemer_param, context_param =
-    match data_div.linkage_record_names with
-    | [] -> (None, None, None)
-    | [ p1 ] -> (Some p1, None, None)
-    | [ p1; p2 ] -> (Some p1, Some p2, None)
-    | p1 :: p2 :: p3 :: _ -> (Some p1, Some p2, Some p3)
+  (* Process linkage records *)
+  let linkage_fields = 
+    List.map (fun (name, _, entries) ->
+      (name, process_data_entries entries)
+    ) data_div.linkage_records
   in
+  let linkage_param_names = List.map (fun (name, _, _) -> name) data_div.linkage_records in
   {
-    datum_fields = process_data_entries data_div.datum_record;
-    redeemer_fields = process_data_entries data_div.redeemer_record;
-    context_fields = process_data_entries data_div.script_context_record;
-    datum_param_name = datum_param;
-    redeemer_param_name = redeemer_param;
-    context_param_name = context_param;
+    linkage_fields;
+    linkage_param_names;
   }
 
 (** Analyze a CPS program to determine which fields are accessed *)
@@ -92,33 +80,21 @@ let rec analyze_field_access (term : term) : (string * string) list =
 
 (** Check if a field is actually used in the program *)
 let is_field_used field_info accesses record_name field_name =
-  (* Check if field is accessed using the actual parameter name *)
-  let actual_record_name =
-    if record_name = "datum" && field_info.datum_param_name <> None then
-      Option.get field_info.datum_param_name
-    else if record_name = "redeemer" && field_info.redeemer_param_name <> None
-    then Option.get field_info.redeemer_param_name
-    else if
-      record_name = "scriptContext" && field_info.context_param_name <> None
-    then Option.get field_info.context_param_name
-    else record_name
-  in
-  List.exists (fun (r, f) -> r = actual_record_name && f = field_name) accesses
+  (* For the new structure, record_name is already the actual parameter name *)
+  List.exists (fun (r, f) -> r = record_name && f = field_name) accesses
 
 (** Filter field info to only include fields actually accessed *)
 let filter_used_fields field_info accesses =
-  let filter_fields record_name fields =
-    List.filter
+  let filter_record (record_name, fields) =
+    let filtered_fields = List.filter
       (fun (field, _) -> is_field_used field_info accesses record_name field)
       fields
+    in
+    (record_name, filtered_fields)
   in
   {
-    datum_fields = filter_fields "datum" field_info.datum_fields;
-    redeemer_fields = filter_fields "redeemer" field_info.redeemer_fields;
-    context_fields = filter_fields "scriptContext" field_info.context_fields;
-    datum_param_name = field_info.datum_param_name;
-    redeemer_param_name = field_info.redeemer_param_name;
-    context_param_name = field_info.context_param_name;
+    linkage_fields = List.map filter_record field_info.linkage_fields;
+    linkage_param_names = field_info.linkage_param_names;
   }
 
 (** Analyze a CABOL program and CPS term to get field information *)

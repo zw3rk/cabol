@@ -150,9 +150,9 @@ let collect_identifiers program =
   in
 
   List.iter collect_from_data_entry program.data.node.working_storage;
-  List.iter collect_from_data_entry program.data.node.datum_record;
-  List.iter collect_from_data_entry program.data.node.redeemer_record;
-  List.iter collect_from_data_entry program.data.node.script_context_record;
+  List.iter (fun (_, _, entries) ->
+    List.iter collect_from_data_entry entries
+  ) program.data.node.linkage_records;
 
   (* Return unique identifiers *)
   List.sort_uniq String.compare !ids

@@ -277,39 +277,19 @@ let show_data_division dd =
           (List.map (fun e -> e.node) entries)
         :: sections
   in
+  (* Add LINKAGE SECTION if there are any linkage records *)
   let sections =
-    match dd.datum_record with
+    match dd.linkage_records with
     | [] -> sections
-    | entries ->
-        show_storage_section "DATUM-RECORD" (List.map (fun e -> e.node) entries)
-        :: sections
-  in
-  let sections =
-    match dd.redeemer_record with
-    | [] -> sections
-    | entries ->
-        show_storage_section "REDEEMER-RECORD"
-          (List.map (fun e -> e.node) entries)
-        :: sections
-  in
-  let sections =
-    match dd.script_context_record with
-    | [] -> sections
-    | entries ->
-        show_storage_section "SCRIPT-CONTEXT-RECORD"
-          (List.map (fun e -> e.node) entries)
-        :: sections
-  in
-  (* Add LINKAGE SECTION if there are any linkage record names *)
-  let sections =
-    match dd.linkage_record_names with
-    | [] -> sections
-    | names ->
-        let linkage_info =
-          Printf.sprintf "    LINKAGE SECTION.\n        * Records: %s"
-            (String.concat ", " names)
-        in
-        linkage_info :: sections
+    | records ->
+        let linkage_sections = List.map (fun (name, _, entries) ->
+          if entries = [] then
+            Printf.sprintf "        01 %s." name
+          else
+            show_storage_section name (List.map (fun e -> e.node) entries)
+        ) records in
+        let linkage_header = "    LINKAGE SECTION." in
+        linkage_header :: (List.rev linkage_sections) @ sections
   in
   match sections with
   | [] -> ""

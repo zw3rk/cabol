@@ -6,6 +6,7 @@ type t =
   | InvalidEvaluateTrueValue
   | UnsupportedPattern of string
   | UnsupportedInspectTarget of string
+  | FieldNotFound of string
 
 exception Error of t
 

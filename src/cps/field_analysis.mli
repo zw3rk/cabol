@@ -1,13 +1,10 @@
 (** Field position analysis for CABOL programs *)
 
 type field_info = {
-  datum_fields : (string * int) list;
-  redeemer_fields : (string * int) list;
-  context_fields : (string * int) list;
-  (* Store the actual parameter names from LINKAGE SECTION *)
-  datum_param_name : string option;
-  redeemer_param_name : string option;
-  context_param_name : string option;
+  (* Map from record name to its fields and positions *)
+  linkage_fields : (string * (string * int) list) list;
+  (* Parameter names in order *)
+  linkage_param_names : string list;
 }
 (** Field information for code generation *)
 

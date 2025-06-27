@@ -198,14 +198,8 @@ type environment_division = {
 
 type data_division = {
   working_storage : data_entry node list;
-  datum_record : data_entry node list;
-  redeemer_record : data_entry node list;
-  script_context_record : data_entry node list;
-  transaction_section : data_entry node list;
-  (* Store the original LINKAGE SECTION record names in order *)
-  linkage_record_names : string list;
-  (* Store linkage record locations - parallel list to linkage_record_names *)
-  linkage_record_locs : loc list;
+  (* Store linkage records as a list of (name, location, entries) *)
+  linkage_records : (string * loc * data_entry node list) list;
 }
 (** DATA DIVISION *)
 
