@@ -167,37 +167,6 @@ END CONTRACT EvaluateTrueCompileTest.|} in
   | Lambda _ -> ()
   | _ -> failwith "Expected lambda term"
 
-(** Test TRANSACTION SECTION compilation *)
-let test_transaction_section_compilation () =
-  let program = {|IDENTIFICATION DIVISION.
-CONTRACT-ID. TransactionCompileTest.
-
-ENVIRONMENT DIVISION.
-
-DATA DIVISION.
-WORKING-STORAGE SECTION.
-    77 RESULT PIC 9(3) VALUE 0.
-
-TRANSACTION SECTION.
-    01 TX-FEE PIC 9(10).
-
-PROCEDURE DIVISION.
-MAIN.
-    IF TX-FEE > 1000000
-        MOVE 1 TO RESULT
-    END-IF.
-
-END CONTRACT TransactionCompileTest.|} in
-  let uplc = compile_string program in
-  (* Transaction fields should be accessed through scriptContext *)
-  let uplc_str = Uplc_pp.string_of_term uplc.term in
-  Printf.printf "Transaction Test UPLC output (truncated): %s\n" 
-    (String.sub uplc_str 0 (min 200 (String.length uplc_str)));
-  (* Just check it compiles successfully *)
-  match uplc.term with
-  | Lambda _ -> ()
-  | _ -> failwith "Expected lambda term"
-
 (** Test REJECT statement compilation *)
 let test_reject_compilation () =
   let program = {|IDENTIFICATION DIVISION.
@@ -253,7 +222,6 @@ let () =
     ("Array Access Compilation", test_array_compilation);
     ("EVALUATE Compilation", test_evaluate_compilation);
     ("EVALUATE TRUE Compilation", test_evaluate_true_compilation);
-    ("Transaction Section Compilation", test_transaction_section_compilation);
     ("REJECT Statement Compilation", test_reject_compilation);
     ("VALIDATE Statement Compilation", test_validate_compilation);
   ] in

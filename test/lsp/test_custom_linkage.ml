@@ -16,7 +16,8 @@ let () =
       Printf.printf "Parse error: %s\n" (Cabol_parser.Parse.format_error err)
   | Ok prog ->
       let data_div = prog.data.node in
-      Printf.printf "Linkage record names: [%s]\n" (String.concat ", " data_div.linkage_record_names);
+      let record_names = List.map (fun (name, _, _) -> name) data_div.linkage_records in
+      Printf.printf "Linkage record names: [%s]\n" (String.concat ", " record_names);
       
       (* Test document symbols *)
       Printf.printf "\nDocument symbols:\n";

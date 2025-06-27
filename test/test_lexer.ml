@@ -25,7 +25,6 @@ let test_line line =
             | Parser.ELSE -> "ELSE"
             | Parser.END_IF -> "END_IF"
             | Parser.REJECT -> "REJECT"
-            | Parser.TRANSACTION -> "TRANSACTION"
             | Parser.END -> "END"
             | Parser.CONTRACT -> "CONTRACT"
             | Parser.USAGE -> "USAGE"
@@ -37,9 +36,6 @@ let test_line line =
             | Parser.LEVEL01 -> "LEVEL01"
             | Parser.LEVEL05 -> "LEVEL05"
             | Parser.LEVEL10 -> "LEVEL10"
-            | Parser.DATUM_RECORD -> "DATUM_RECORD"
-            | Parser.REDEEMER_RECORD -> "REDEEMER_RECORD"
-            | Parser.SCRIPT_CONTEXT_RECORD -> "SCRIPT_CONTEXT_RECORD"
             | Parser.IDENTIFIER s -> Printf.sprintf "IDENTIFIER(%s)" s
             | Parser.INTEGER_LITERAL n -> Printf.sprintf "INTEGER(%d)" n
             | Parser.PICTURE_STRING s -> Printf.sprintf "PICTURE_STRING(%s)" s

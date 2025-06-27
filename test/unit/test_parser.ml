@@ -45,10 +45,14 @@ let test_linkage_section _ =
   " in
   match parse_string contract with
   | Ok prog ->
-      (* Check datum fields *)
-      assert_equal 1 (List.length prog.data.node.datum_record);
-      (* Check redeemer fields *)
-      assert_equal 1 (List.length prog.data.node.redeemer_record)
+      (* Check linkage records *)
+      assert_equal 2 (List.length prog.data.node.linkage_records);
+      let (name1, _, entries1) = List.nth prog.data.node.linkage_records 0 in
+      let (name2, _, entries2) = List.nth prog.data.node.linkage_records 1 in
+      assert_equal "DATUM-RECORD" name1;
+      assert_equal "REDEEMER-RECORD" name2;
+      assert_equal 1 (List.length entries1);
+      assert_equal 1 (List.length entries2)
   | Error err ->
       assert_failure (Parse.format_error err)
 

@@ -19,10 +19,10 @@ let () =
       
       (* Show the linkage record names and their locations *)
       Printf.printf "Linkage record names and locations:\n";
-      List.iter2 (fun name loc ->
+      List.iter (fun (name, loc, _) ->
         Printf.printf "  %s at AST line %d-%d, col %d-%d\n" name 
           loc.line_start loc.line_end loc.col_start loc.col_end
-      ) data_div.linkage_record_names data_div.linkage_record_locs;
+      ) data_div.linkage_records;
       
       (* Build document symbols and check their ranges *)
       Printf.printf "\nDocument symbols for 01-level items:\n";

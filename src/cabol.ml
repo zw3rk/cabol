@@ -71,14 +71,10 @@ let compile_command opts =
         Cabol_cps.Field_analysis.analyze_program program final_prog 
       in
       
-      (* Convert field info to codegen format *)
+      (* Convert field info to codegen format - same structure now *)
       let codegen_field_info = Cabol_uplc.Codegen_textual.FieldInfo.{
-        datum_fields = field_info.datum_fields;
-        redeemer_fields = field_info.redeemer_fields;
-        context_fields = field_info.context_fields;
-        datum_param_name = field_info.datum_param_name;
-        redeemer_param_name = field_info.redeemer_param_name;
-        context_param_name = field_info.context_param_name;
+        linkage_fields = field_info.linkage_fields;
+        linkage_param_names = field_info.linkage_param_names;
       } in
       
       (* Generate UPLC *)

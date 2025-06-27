@@ -21,40 +21,23 @@ let fresh_var =
 (** Field position information *)
 module FieldInfo = struct
   type t = {
-    datum_fields : (string * int) list;
-    redeemer_fields : (string * int) list;
-    context_fields : (string * int) list;
-    (* Store the actual parameter names from LINKAGE SECTION *)
-    datum_param_name : string option;
-    redeemer_param_name : string option;
-    context_param_name : string option;
+    (* Map from record name to its fields and positions *)
+    linkage_fields : (string * (string * int) list) list;
+    (* Parameter names in order *)
+    linkage_param_names : string list;
   }
 
   let empty =
     {
-      datum_fields = [];
-      redeemer_fields = [];
-      context_fields = [];
-      datum_param_name = None;
-      redeemer_param_name = None;
-      context_param_name = None;
+      linkage_fields = [];
+      linkage_param_names = [];
     }
 
   let lookup_field_position field_name record_name field_info =
-    (* Check using actual parameter names if available *)
-    if field_info.datum_param_name = Some record_name then
-      List.assoc_opt field_name field_info.datum_fields
-    else if field_info.redeemer_param_name = Some record_name then
-      List.assoc_opt field_name field_info.redeemer_fields
-    else if field_info.context_param_name = Some record_name then
-      List.assoc_opt field_name field_info.context_fields
-    else
-      (* Fallback to hardcoded names for compatibility *)
-      match record_name with
-      | "datum" -> List.assoc_opt field_name field_info.datum_fields
-      | "redeemer" -> List.assoc_opt field_name field_info.redeemer_fields
-      | "scriptContext" -> List.assoc_opt field_name field_info.context_fields
-      | _ -> None
+    (* Look up in the linkage fields *)
+    match List.assoc_opt record_name field_info.linkage_fields with
+    | Some fields -> List.assoc_opt field_name fields
+    | None -> None
 end
 
 (** Environment for tracking variable bindings during code generation *)
@@ -305,9 +288,7 @@ let rec generate_term env = function
               (* For Plutus Data structures (all LINKAGE SECTION params), we need to destructure *)
               (* Check if this is one of the linkage parameters *)
               if
-                env.field_info.datum_param_name = Some rname
-                || env.field_info.redeemer_param_name = Some rname
-                || env.field_info.context_param_name = Some rname
+                List.mem rname env.field_info.linkage_param_names
               then
                 (* Assume these are Data values encoded as lists *)
                 (* Apply tailList position times, then headList *)

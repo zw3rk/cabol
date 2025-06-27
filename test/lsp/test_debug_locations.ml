@@ -38,9 +38,9 @@ let () =
         end
       in
       
-      print_entries "DATUM-RECORD" data_div.datum_record;
-      print_entries "REDEEMER-RECORD" data_div.redeemer_record;
-      print_entries "SCRIPT-CONTEXT-RECORD" data_div.script_context_record;
+      List.iter (fun (name, _, entries) ->
+        print_entries name entries
+      ) data_div.linkage_records;
       
       (* Check extracted symbols and their locations *)
       Printf.printf "\nExtracted symbols with LSP locations:\n";

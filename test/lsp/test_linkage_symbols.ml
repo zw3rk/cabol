@@ -18,11 +18,12 @@ let () =
       (* Check what's in each section *)
       let data_div = prog.data.node in
       Printf.printf "WORKING-STORAGE entries: %d\n" (List.length data_div.working_storage);
-      Printf.printf "DATUM-RECORD entries: %d\n" (List.length data_div.datum_record);
-      Printf.printf "REDEEMER-RECORD entries: %d\n" (List.length data_div.redeemer_record);
-      Printf.printf "SCRIPT-CONTEXT-RECORD entries: %d\n" (List.length data_div.script_context_record);
-      Printf.printf "TRANSACTION-SECTION entries: %d\n" (List.length data_div.transaction_section);
-      Printf.printf "Linkage record names: [%s]\n" (String.concat ", " data_div.linkage_record_names);
+      Printf.printf "Linkage records: %d\n" (List.length data_div.linkage_records);
+      List.iter (fun (name, _, entries) ->
+        Printf.printf "%s entries: %d\n" name (List.length entries)
+      ) data_div.linkage_records;
+      let record_names = List.map (fun (name, _, _) -> name) data_div.linkage_records in
+      Printf.printf "Linkage record names: [%s]\n" (String.concat ", " record_names);
       
       (* Print first few entries from each section *)
       let print_entries name entries =
@@ -43,10 +44,9 @@ let () =
       in
       
       print_entries "WORKING-STORAGE" data_div.working_storage;
-      print_entries "DATUM-RECORD" data_div.datum_record;
-      print_entries "REDEEMER-RECORD" data_div.redeemer_record;
-      print_entries "SCRIPT-CONTEXT-RECORD" data_div.script_context_record;
-      print_entries "TRANSACTION" data_div.transaction_section;
+      List.iter (fun (name, _, entries) ->
+        print_entries name entries
+      ) data_div.linkage_records;
       
       (* Extract and show symbols *)
       Printf.printf "\nExtracted symbols:\n";

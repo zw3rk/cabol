@@ -91,12 +91,15 @@ MAIN.
 
 END CONTRACT LinkageTest.|} in
   let prog = parse_string program_text in
-  if List.length prog.data.node.datum_record = 0 then
-    failwith "Datum record not parsed";
-  if List.length prog.data.node.redeemer_record = 0 then
-    failwith "Redeemer record not parsed";
-  if List.length prog.data.node.script_context_record = 0 then
-    failwith "Script context record not parsed"
+  if List.length prog.data.node.linkage_records < 3 then
+    failwith "Expected 3 linkage records";
+  let record_names = List.map (fun (name, _, _) -> name) prog.data.node.linkage_records in
+  if not (List.mem "DATUM-RECORD" record_names) then
+    failwith "DATUM-RECORD not found in linkage records";
+  if not (List.mem "REDEEMER-RECORD" record_names) then
+    failwith "REDEEMER-RECORD not found in linkage records";
+  if not (List.mem "SCRIPT-CONTEXT-RECORD" record_names) then
+    failwith "SCRIPT-CONTEXT-RECORD not found in linkage records"
 
 (** Test IF statement *)
 let test_if_statement () =
@@ -232,28 +235,6 @@ END CONTRACT QualifiedTest.|} in
        | _ -> failwith "Expected qualified field reference")
   | _ -> failwith "Expected MOVE statement"
 
-(** Test TRANSACTION SECTION *)
-let test_transaction_section () =
-  let program_text = {|IDENTIFICATION DIVISION.
-CONTRACT-ID. TransactionTest.
-
-ENVIRONMENT DIVISION.
-
-DATA DIVISION.
-TRANSACTION SECTION.
-    01 TX-FEE PIC 9(10).
-
-PROCEDURE DIVISION.
-MAIN.
-    IF TX-FEE > 1000000
-        REJECT TRANSACTION BECAUSE "Fee too high"
-    END-IF.
-
-END CONTRACT TransactionTest.|} in
-  let prog = parse_string program_text in
-  if List.length prog.data.node.transaction_section = 0 then
-    failwith "Transaction section not parsed"
-
 (** Main test runner *)
 let () =
   Printf.printf "Running CABOL Parser Tests\n";
@@ -268,7 +249,6 @@ let () =
     ("EVALUATE TRUE", test_evaluate_true);
     ("Array Access", test_array_access);
     ("Qualified Field", test_qualified_field);
-    ("Transaction Section", test_transaction_section);
   ] in
   
   let results = List.map (fun (name, test) -> run_test name test) tests in
