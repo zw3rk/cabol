@@ -94,7 +94,7 @@
         },
         {
           "name": "keyword.control.transaction.cabol",
-          "match": "\\b(REJECT|TRANSACTION|BECAUSE|VALIDATE|SIGNATURE|OF|TIME-RANGE|IS|AFTER|BEFORE|BETWEEN|AND)\\b"
+          "match": "\\b(REJECT|BECAUSE|VALIDATE|SIGNATURE|OF|TIME-RANGE|IS|AFTER|BEFORE|BETWEEN|AND)\\b"
         },
         {
           "name": "keyword.other.cabol",

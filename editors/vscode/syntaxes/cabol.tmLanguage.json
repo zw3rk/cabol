@@ -52,7 +52,7 @@
         },
         {
           "name": "keyword.control.contract.cabol",
-          "match": "\\b(REJECT|TRANSACTION|BECAUSE|VALIDATE|SIGNATURE|OF)\\b"
+          "match": "\\b(REJECT|BECAUSE|VALIDATE|SIGNATURE|OF)\\b"
         },
         {
           "name": "keyword.control.contract-end.cabol",
