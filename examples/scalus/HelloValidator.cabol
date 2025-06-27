@@ -31,7 +31,7 @@
       *
       * Check message is correct
            IF NOT MESSAGE = "Hello, Cardano!"
-              REJECT TRANSACTION BECAUSE "Wrong message"
+              REJECT BECAUSE "Wrong message"
            END-IF.
       *
       * Check owner signature

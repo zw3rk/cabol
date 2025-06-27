@@ -31,7 +31,7 @@
       *
       * Check message is "Hello, World!"
            IF NOT MESSAGE = "Hello, World!"
-              REJECT TRANSACTION BECAUSE "Wrong message"
+              REJECT BECAUSE "Wrong message"
            END-IF.
       *
       * Check owner has signed

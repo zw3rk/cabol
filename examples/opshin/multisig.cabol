@@ -49,7 +49,7 @@
       *
       * Check threshold met
            IF WS-VALID-SIGS < THRESHOLD
-              REJECT TRANSACTION BECAUSE "Need more signatures"
+              REJECT BECAUSE "Need more signatures"
            END-IF.
       *
        CHECK-SIGNATURE.

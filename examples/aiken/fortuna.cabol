@@ -43,7 +43,7 @@
       *
       * For now, simplified validation
            IF NEW-NONCE = NONCE
-              REJECT TRANSACTION BECAUSE "Nonce must change"
+              REJECT BECAUSE "Nonce must change"
            END-IF.
       *
       * Note: Real implementation would need hash functions

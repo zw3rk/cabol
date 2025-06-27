@@ -37,7 +37,7 @@
       *
       * Check deadline reached
            IF FROM-BOUND < DEADLINE
-              REJECT TRANSACTION BECAUSE "Deadline not reached"
+              REJECT BECAUSE "Deadline not reached"
            END-IF.
       *
            GO-BACK.

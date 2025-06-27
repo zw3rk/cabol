@@ -30,8 +30,8 @@
        VALIDATE-GIFT.
       *
       * Check beneficiary is signatory
-           IF NOT BENEFICIARY IN SIGNATORIES
-              REJECT TRANSACTION BECAUSE "not-beneficiary"
+           IF NOT SIGNATORIES CONTAINS BENEFICIARY
+              REJECT BECAUSE "not-beneficiary"
            END-IF.
       *
            GO-BACK.

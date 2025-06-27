@@ -46,7 +46,7 @@
       *
       * Verify threshold is met
            IF WS-SIG-COUNT < REQUIRED-SIGS
-              REJECT TRANSACTION BECAUSE "Insufficient signatures"
+              REJECT BECAUSE "Insufficient signatures"
            END-IF.
       *
        CHECK-SIGNATURE.

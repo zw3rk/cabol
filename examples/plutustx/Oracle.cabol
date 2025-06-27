@@ -44,7 +44,7 @@
                  PERFORM VALIDATE-USE
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid oracle action"
+                 REJECT BECAUSE "Invalid oracle action"
            END-EVALUATE.
       *
        VALIDATE-UPDATE.
@@ -53,7 +53,7 @@
       *
       * New timestamp must be after last update
            IF NEW-TIMESTAMP <= LAST-UPDATED
-              REJECT TRANSACTION BECAUSE "Invalid update time"
+              REJECT BECAUSE "Invalid update time"
            END-IF.
       *
       * Note: In real implementation, would verify output datum

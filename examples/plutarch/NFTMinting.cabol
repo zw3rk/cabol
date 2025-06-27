@@ -54,7 +54,7 @@
            END-PERFORM.
       *
            IF NOT UTXO-SPENT
-              REJECT TRANSACTION BECAUSE "invalid NFT mint"
+              REJECT BECAUSE "invalid NFT mint"
            END-IF.
       *
       * Calculate total minted
@@ -67,7 +67,7 @@
       *
       * Must mint exactly one
            IF NOT WS-TOTAL-MINTED = 1
-              REJECT TRANSACTION BECAUSE "invalid NFT mint"
+              REJECT BECAUSE "invalid NFT mint"
            END-IF.
       *
            GO-BACK.

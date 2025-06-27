@@ -37,7 +37,7 @@
       *
       * Must be rewarding purpose
            IF NOT REWARDING
-              REJECT TRANSACTION BECAUSE "invalid stake validation"
+              REJECT BECAUSE "invalid stake validation"
            END-IF.
       *
       * Count inputs (must have at least one)
@@ -45,7 +45,7 @@
               TALLYING WS-INPUT-COUNT FOR ALL INPUT-REF.
       *
            IF WS-INPUT-COUNT = 0
-              REJECT TRANSACTION BECAUSE "invalid stake validation"
+              REJECT BECAUSE "invalid stake validation"
            END-IF.
       *
            GO-BACK.

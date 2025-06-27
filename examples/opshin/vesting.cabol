@@ -61,7 +61,7 @@
            END-PERFORM.
       *
            IF NOT FEE-PAID
-              REJECT TRANSACTION BECAUSE "Fee not paid"
+              REJECT BECAUSE "Fee not paid"
            END-IF.
       *
            GO-BACK.

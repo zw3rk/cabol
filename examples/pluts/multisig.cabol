@@ -53,7 +53,7 @@
       *
       * Check threshold
            IF WS-VALID < THRESHOLD
-              REJECT TRANSACTION BECAUSE "Threshold not met"
+              REJECT BECAUSE "Threshold not met"
            END-IF.
       *
            GO-BACK.

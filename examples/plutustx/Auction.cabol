@@ -47,13 +47,13 @@
                  PERFORM VALIDATE-CLOSE
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid auction action"
+                 REJECT BECAUSE "Invalid auction action"
            END-EVALUATE.
       *
        VALIDATE-BID.
       * Check bid is higher than current
            IF BID-AMOUNT <= HIGH-BID
-              REJECT TRANSACTION BECAUSE "Bid too low"
+              REJECT BECAUSE "Bid too low"
            END-IF.
       *
       * Check deadline not passed

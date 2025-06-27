@@ -40,16 +40,16 @@
            EVALUATE TRUE
               WHEN MINT-TOKENS
                  IF MINT-AMOUNT <= 0
-                    REJECT TRANSACTION BECAUSE "Must mint positive amount"
+                    REJECT BECAUSE "Must mint positive amount"
                  END-IF
                  
               WHEN BURN-TOKENS
                  IF MINT-AMOUNT >= 0
-                    REJECT TRANSACTION BECAUSE "Must burn negative amount"
+                    REJECT BECAUSE "Must burn negative amount"
                  END-IF
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid minting action"
+                 REJECT BECAUSE "Invalid minting action"
            END-EVALUATE.
       *
        END CONTRACT TOKEN-MINTING.

@@ -48,12 +48,17 @@ let apply_content_changes (content : string) (changes : TextDocumentContentChang
 (* Analyze document and update state *)
 let analyze_and_update_state state uri content =
   let filename = DocumentUri.to_path uri in
+  Lsp_logger.log (Printf.sprintf "Analyzing document: %s" filename);
   let (ast, diagnostics) = Diagnostics.analyze_document ~filename content in
   
   (* Build document symbols *)
   let symbols = match ast with
-    | Some ast -> Lsp_utils.build_document_symbols ast
-    | None -> []
+    | Some ast -> 
+        Lsp_logger.log "AST parsed successfully, building symbols";
+        Lsp_utils.build_document_symbols ast
+    | None -> 
+        Lsp_logger.log "No AST available, no symbols extracted";
+        []
   in
   
   (* Update document with all information *)
@@ -66,10 +71,13 @@ let analyze_and_update_state state uri content =
   (* Update symbol table if we have an AST *)
   (match ast with
    | Some ast ->
+       Lsp_logger.log "Collecting symbols for symbol table";
        let symbol_table = Lsp_utils.collect_symbols ast in
+       Lsp_logger.log (Printf.sprintf "Symbol table has %d entries" (Hashtbl.length symbol_table));
        Lsp_utils.collect_references ast symbol_table;
        Lsp_state.update_symbols state uri symbol_table
-   | None -> ());
+   | None -> 
+       Lsp_logger.log "No AST, skipping symbol table update");
   
   (ast, diagnostics)
 

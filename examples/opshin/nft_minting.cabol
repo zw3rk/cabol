@@ -50,12 +50,12 @@
            END-PERFORM.
       *
            IF NOT UTXO-SPENT
-              REJECT TRANSACTION BECAUSE "Required UTXO not spent"
+              REJECT BECAUSE "Required UTXO not spent"
            END-IF.
       *
       * Check exactly one token minted
            IF NOT MINT-AMOUNT = 1
-              REJECT TRANSACTION BECAUSE "Must mint exactly one token"
+              REJECT BECAUSE "Must mint exactly one token"
            END-IF.
       *
            GO-BACK.

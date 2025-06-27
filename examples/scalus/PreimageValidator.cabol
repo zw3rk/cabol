@@ -39,7 +39,7 @@
       *
       * For now, simple length check as placeholder
            IF PREIMAGE = SPACES
-              REJECT TRANSACTION BECAUSE "Empty preimage"
+              REJECT BECAUSE "Empty preimage"
            END-IF.
       *
       * Count signatures (require exactly one)
@@ -47,7 +47,7 @@
               TALLYING WS-SIG-COUNT FOR ALL SIGNATORY.
       *
            IF NOT WS-SIG-COUNT = 1
-              REJECT TRANSACTION BECAUSE "Requires exactly one signature"
+              REJECT BECAUSE "Requires exactly one signature"
            END-IF.
       *
            GO-BACK.

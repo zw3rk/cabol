@@ -34,13 +34,13 @@
        VALIDATE-VESTING.
       *
       * Check beneficiary signed
-           IF NOT BENEFICIARY IN SIGNATORIES
-              REJECT TRANSACTION BECAUSE "vesting conditions not met"
+           IF NOT SIGNATORIES CONTAINS BENEFICIARY
+              REJECT BECAUSE "vesting conditions not met"
            END-IF.
       *
       * Check deadline reached
            IF LB-TIME < DEADLINE
-              REJECT TRANSACTION BECAUSE "vesting conditions not met"
+              REJECT BECAUSE "vesting conditions not met"
            END-IF.
       *
            GO-BACK.

@@ -40,7 +40,7 @@
       *
       * Check exactly one token is minted
            IF NOT MINT-AMOUNT = 1
-              REJECT TRANSACTION BECAUSE "Must mint exactly one NFT"
+              REJECT BECAUSE "Must mint exactly one NFT"
            END-IF.
       *
       * Check specified UTXO is being spent
@@ -55,7 +55,7 @@
            END-PERFORM.
       *
            IF NOT UTXO-FOUND
-              REJECT TRANSACTION BECAUSE "Required UTXO not spent"
+              REJECT BECAUSE "Required UTXO not spent"
            END-IF.
       *
            GO-BACK.

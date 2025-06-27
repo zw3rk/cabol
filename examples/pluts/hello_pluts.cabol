@@ -32,7 +32,7 @@
       *
       * Check polite message
            IF NOT MESSAGE = "Hello plu-ts"
-              REJECT TRANSACTION BECAUSE "Not being polite"
+              REJECT BECAUSE "Not being polite"
            END-IF.
       *
       * Check owner signed

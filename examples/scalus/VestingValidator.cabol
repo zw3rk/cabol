@@ -38,7 +38,7 @@
       *
       * Check deadline has passed
            IF LOWER-BOUND < DEADLINE
-              REJECT TRANSACTION BECAUSE "Deadline not reached"
+              REJECT BECAUSE "Deadline not reached"
            END-IF.
       *
            GO-BACK.

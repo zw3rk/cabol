@@ -39,18 +39,18 @@
            EVALUATE TRUE
               WHEN MINT
                  IF MINT-AMOUNT <= 0
-                    REJECT TRANSACTION BECAUSE "Must mint positive amount"
+                    REJECT BECAUSE "Must mint positive amount"
                  END-IF
                  VALIDATE SIGNATURE OF AUTHORIZED-MINTER
                  
               WHEN BURN
                  IF MINT-AMOUNT >= 0
-                    REJECT TRANSACTION BECAUSE "Must burn negative amount"
+                    REJECT BECAUSE "Must burn negative amount"
                  END-IF
       *          Anyone can burn their tokens
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid action"
+                 REJECT BECAUSE "Invalid action"
            END-EVALUATE.
       *
        END CONTRACT SCALUS-TOKEN-MINTING.

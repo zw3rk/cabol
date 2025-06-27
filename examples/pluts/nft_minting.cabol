@@ -50,7 +50,7 @@
                  CONTINUE
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid action"
+                 REJECT BECAUSE "Invalid action"
            END-EVALUATE.
       *
        VALIDATE-MINT.
@@ -66,12 +66,12 @@
            END-PERFORM.
       *
            IF NOT UTXO-FOUND
-              REJECT TRANSACTION BECAUSE "UTXO not spent"
+              REJECT BECAUSE "UTXO not spent"
            END-IF.
       *
       * Check exactly 1 minted
            IF NOT MINT-AMOUNT = 1
-              REJECT TRANSACTION BECAUSE "Must mint exactly 1"
+              REJECT BECAUSE "Must mint exactly 1"
            END-IF.
       *
            GO-BACK.

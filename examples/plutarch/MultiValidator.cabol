@@ -40,13 +40,13 @@
                  PERFORM VALIDATE-MINT
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid action"
+                 REJECT BECAUSE "Invalid action"
            END-EVALUATE.
       *
        VALIDATE-SPEND.
       * Must be spending purpose
            IF NOT SPENDING
-              REJECT TRANSACTION BECAUSE "wrong purpose for spend"
+              REJECT BECAUSE "wrong purpose for spend"
            END-IF.
       *
       * Additional spending validation would go here
@@ -54,12 +54,12 @@
        VALIDATE-MINT.
       * Must be minting purpose
            IF NOT MINTING
-              REJECT TRANSACTION BECAUSE "wrong purpose for mint"
+              REJECT BECAUSE "wrong purpose for mint"
            END-IF.
       *
       * Check positive mint
            IF MINT-AMOUNT <= 0
-              REJECT TRANSACTION BECAUSE "negative mint"
+              REJECT BECAUSE "negative mint"
            END-IF.
       *
            GO-BACK.

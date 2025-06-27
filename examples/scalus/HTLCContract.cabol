@@ -45,14 +45,14 @@
                  PERFORM VALIDATE-REFUND
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid HTLC action"
+                 REJECT BECAUSE "Invalid HTLC action"
            END-EVALUATE.
       *
        VALIDATE-CLAIM.
       * In real implementation would verify SHA256(PREIMAGE) = HASHLOCK
       * For now, check preimage is not empty
            IF PREIMAGE = SPACES
-              REJECT TRANSACTION BECAUSE "Invalid preimage"
+              REJECT BECAUSE "Invalid preimage"
            END-IF.
       *
       * Buyer must sign
@@ -61,7 +61,7 @@
        VALIDATE-REFUND.
       * Check deadline passed
            IF LOWER-BOUND < DEADLINE
-              REJECT TRANSACTION BECAUSE "Deadline not reached"
+              REJECT BECAUSE "Deadline not reached"
            END-IF.
       *
       * Seller must sign

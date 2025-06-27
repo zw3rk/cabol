@@ -52,7 +52,7 @@
                  CONTINUE
                  
               WHEN OTHER
-                 REJECT TRANSACTION BECAUSE "Invalid action"
+                 REJECT BECAUSE "Invalid action"
            END-EVALUATE.
       *
        VALIDATE-UPDATE.
@@ -70,12 +70,12 @@
            END-PERFORM.
       *
            IF NOT HAS-NFT
-              REJECT TRANSACTION BECAUSE "Oracle NFT missing"
+              REJECT BECAUSE "Oracle NFT missing"
            END-IF.
       *
       * Validate timestamp
            IF NEW-TIMESTAMP <= LAST-UPDATE
-              REJECT TRANSACTION BECAUSE "Invalid timestamp"
+              REJECT BECAUSE "Invalid timestamp"
            END-IF.
       *
       * Note: Would verify output datum in real implementation

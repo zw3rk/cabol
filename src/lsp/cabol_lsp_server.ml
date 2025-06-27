@@ -319,17 +319,13 @@ class cabol_lsp_server =
       try
         Lsp_logger.log (Printf.sprintf "on_req_hover called for %s at %d:%d" 
           (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
-        Lsp_logger.log (Printf.sprintf "doc_state type: %s" 
-          (try Obj.magic doc_state |> String.escaped with _ -> "unknown"));
+        Lsp_logger.log (Printf.sprintf "doc_state - uri: %s, version: %d, content length: %d" 
+          (DocumentUri.to_path doc_state.uri) doc_state.version (String.length doc_state.content));
         
-        match Lsp_state.get_document state uri with
-      | None -> 
-          Lsp_logger.log "No document found in state for hover";
-          Linol_lwt.return None
-      | Some doc ->
-          Lsp_logger.log "Document found, processing hover";
-          (* Get word at position *)
-          match self#get_word_at_position doc.content pos with
+        (* Use doc_state content directly *)
+        Lsp_logger.log "Using doc_state content for hover";
+        (* Get word at position *)
+        match self#get_word_at_position doc_state.content pos with
           | None -> 
               Lsp_logger.log "No word found at hover position";
               Linol_lwt.return None
@@ -381,9 +377,14 @@ class cabol_lsp_server =
                       | _ -> "symbol"
                     in
                     (* Get additional details from AST *)
-                    let details = match doc.ast with
+                    let details = 
+                      (* Get the document from state to access the AST *)
+                      match Lsp_state.get_document state uri with
                       | None -> ""
-                      | Some ast ->
+                      | Some doc ->
+                        match doc.ast with
+                        | None -> ""
+                        | Some ast ->
                           (* Find the symbol in the AST for more info *)
                           let data_info = 
                             let find_in_entries entries =
