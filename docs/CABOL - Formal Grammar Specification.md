@@ -68,27 +68,14 @@ This document provides the formal grammar for the CABOL language, based on the c
 <data-division> ::= DATA DIVISION.  
                     [ <working-storage-section> ]  
                     [ <linkage-section> ]
-                    [ <transaction-section> ]
 
 <working-storage-section> ::= WORKING-STORAGE SECTION.  
                               { <data-description-entry> }
 
 <linkage-section> ::= LINKAGE SECTION.  
-                      [ <datum-record> ]  
-                      [ <redeemer-record> ]  
-                      [ <script-context-record> ]
+                      { <linkage-record> }
 
-<transaction-section> ::= TRANSACTION SECTION.  
-                          [ <tx-info-record> ]  
-                          [ <script-purpose-record> ]  
-                          [ <script-context-record> ]
-
-<datum-record>          ::= 01 DATUM-RECORD. { <data-description-entry> }  
-<redeemer-record>       ::= 01 REDEEMER-RECORD. { <data-description-entry> }  
-<script-context-record> ::= 01 SCRIPT-CONTEXT-RECORD. { <data-description-entry> }
-<tx-info-record>        ::= 01 TX-INFO. { <data-description-entry> }
-<script-purpose-record> ::= 01 SCRIPT-PURPOSE. { <data-description-entry> }
-<script-context-record> ::= 01 SCRIPT-CONTEXT. { <data-description-entry> }
+<linkage-record> ::= 01 <identifier>. { <data-description-entry> }
 
 <data-description-entry> ::= <level-number> <identifier>  
                                 [ <pic-clause> ]  
@@ -162,7 +149,7 @@ This document provides the formal grammar for the CABOL language, based on the c
 <assert-statement> ::= ASSERT OUTPUT <integer> ( HAS-VALUE <identifier> | HAS-DATUM <identifier> | MATCHES <identifier> )  
                      | ASSERT MINTED-VALUE IS <identifier>
 
-<reject-statement> ::= REJECT TRANSACTION [ BECAUSE <literal> ]
+<reject-statement> ::= REJECT [ BECAUSE <literal> ]
 
 <end-program-statement> ::= END CONTRACT <contract-name>.
 
