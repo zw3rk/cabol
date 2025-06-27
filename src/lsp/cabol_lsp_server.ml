@@ -315,19 +315,24 @@ class cabol_lsp_server =
       | None -> Linol_lwt.return ()
     
     (* Hover request - using Linol's interface *)
-    method! on_req_hover ~notify_back ~id ~uri ~pos ~workDoneToken:_ _ =
-      Lsp_logger.log (Printf.sprintf "on_req_hover called for %s at %d:%d" 
-        (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
-      
-      match Lsp_state.get_document state uri with
+    method! on_req_hover ~notify_back ~id ~uri ~pos ~workDoneToken:_ doc_state =
+      try
+        Lsp_logger.log (Printf.sprintf "on_req_hover called for %s at %d:%d" 
+          (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
+        Lsp_logger.log (Printf.sprintf "doc_state type: %s" 
+          (try Obj.magic doc_state |> String.escaped with _ -> "unknown"));
+        
+        match Lsp_state.get_document state uri with
       | None -> 
-          Lsp_logger.log "No document found in state";
+          Lsp_logger.log "No document found in state for hover";
           Linol_lwt.return None
       | Some doc ->
           Lsp_logger.log "Document found, processing hover";
           (* Get word at position *)
           match self#get_word_at_position doc.content pos with
-          | None -> Linol_lwt.return None
+          | None -> 
+              Lsp_logger.log "No word found at hover position";
+              Linol_lwt.return None
           | Some word ->
               Lsp_logger.log (Printf.sprintf "Hover for word: '%s'" word);
               (* Look up symbol information *)
@@ -532,9 +537,22 @@ class cabol_lsp_server =
                     in
                     Printf.sprintf "**%s** (%s)%s%s" word kind_str details location
               in
+              Lsp_logger.log (Printf.sprintf "Hover content created: %s" (String.sub content 0 (min 100 (String.length content))));
               let markup = MarkupContent.create ~kind:MarkupKind.Markdown ~value:content in
               let hover = Hover.create ~contents:(`MarkupContent markup) () in
-              Linol_lwt.return (Some hover)
+              Lsp_logger.log "Hover object created successfully";
+              let result = Some hover in
+              Lsp_logger.log (Printf.sprintf "Returning hover result: %b" (result <> None));
+              (try
+                let hover_json = Hover.yojson_of_t hover in
+                Lsp_logger.log (Printf.sprintf "Hover JSON: %s" (Yojson.Safe.to_string hover_json))
+              with e -> 
+                Lsp_logger.log (Printf.sprintf "Error serializing hover: %s" (Printexc.to_string e)));
+              Linol_lwt.return result
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_hover: %s\nStacktrace: %s" 
+          (Printexc.to_string e) (Printexc.get_backtrace ()));
+        Linol_lwt.return None
     
     (* Go to definition *)
     method! on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken ~partialResultToken _ =
