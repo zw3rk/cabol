@@ -556,7 +556,7 @@ class cabol_lsp_server =
         Linol_lwt.return None
     
     (* Go to definition *)
-    method! on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken ~partialResultToken _ =
+    method! on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken ~partialResultToken doc_state =
       Lsp_logger.log (Printf.sprintf "on_req_definition called for %s at %d:%d" 
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
@@ -566,8 +566,8 @@ class cabol_lsp_server =
           match doc.ast with
           | None -> Linol_lwt.return None
           | Some ast ->
-              (* Get word at position *)
-              match self#get_word_at_position doc.content pos with
+              (* Get word at position using doc_state *)
+              match self#get_word_at_position doc_state.content pos with
               | None -> 
                   Lsp_logger.log "No word found at position";
                   Linol_lwt.return None
@@ -584,14 +584,14 @@ class cabol_lsp_server =
     
     
     (* Document symbols *)
-    method! on_req_symbol ~notify_back ~id ~uri ~workDoneToken ~partialResultToken _ =
+    method! on_req_symbol ~notify_back ~id ~uri ~workDoneToken ~partialResultToken doc_state =
       Lsp_logger.log (Printf.sprintf "on_req_symbol called for %s" 
         (DocumentUri.to_path uri));
       let symbols = Document_manager.get_document_symbols state uri in
       Linol_lwt.return (Some (`DocumentSymbol symbols : [ `DocumentSymbol of DocumentSymbol.t list | `SymbolInformation of SymbolInformation.t list ]))
     
     (* Completion *)
-    method! on_req_completion ~notify_back ~id ~uri ~pos ~ctx ~workDoneToken ~partialResultToken _ =
+    method! on_req_completion ~notify_back ~id ~uri ~pos ~ctx ~workDoneToken ~partialResultToken doc_state =
       Lsp_logger.log (Printf.sprintf "on_req_completion called for %s at %d:%d" 
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
@@ -621,7 +621,7 @@ class cabol_lsp_server =
           Linol_lwt.return (Some (`CompletionList result))
       | Some doc ->
           (* Analyze context to provide intelligent completions *)
-          let lines = String.split_on_char '\n' doc.content in
+          let lines = String.split_on_char '\n' doc_state.content in
           let current_line = 
             if pos.Position.line < List.length lines then 
               List.nth lines pos.Position.line 
