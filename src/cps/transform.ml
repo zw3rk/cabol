@@ -16,6 +16,8 @@ type context = {
   linkage_fields : (string * (identifier * int) list) list;
   (* Actual parameter names from LINKAGE SECTION in order *)
   linkage_param_names : string list;
+  (* Condition name mappings: variable -> condition name -> value *)
+  condition_values : (string * (string * string) list) list;
 }
 (** Transformation context *)
 
@@ -25,6 +27,7 @@ let empty_context =
     cont = None;
     linkage_fields = [];
     linkage_param_names = [];
+    condition_values = [];
   }
 
 (** Look up a variable in context *)
@@ -243,11 +246,53 @@ let rec transform_condition ctx cond =
                         ( TVar gt_result,
                           mk_value (VBool false),
                           mk_value (VBool true) ) ) ) )
-  | CondIdentifier (id1, id2) ->
-      (* Check if id1 has condition-name id2 *)
-      TApp
-        ( mk_value (VBuiltin "hasCondition"),
-          [ mk_var (lookup_var ctx id1); mk_value (VString id2) ] )
+  | CondIdentifier (cond_name, var_name) ->
+      (* Check if var_name has condition-name cond_name *)
+      (* Note: parser gives us (condition_name, variable_name) *)
+      (* For simple case, var_name is the variable, for qualified we need to resolve it *)
+      let resolved_var_term = 
+        if var_name = "" then
+          (* Single identifier condition - need to find which variable it belongs to *)
+          (try
+             let var, _ = List.find (fun (v, conds) -> 
+               List.exists (fun (c, _) -> c = cond_name) conds
+             ) ctx.condition_values in
+             (* Transform the variable name to get the actual term *)
+             transform_identifier ctx var
+           with Not_found -> 
+             Error.raise (UndefinedCondition ("<unknown>", cond_name)))
+        else
+          (* Transform the identifier to get the proper term (might be TSelect) *)
+          transform_identifier ctx var_name
+      in
+      (* Now we need to find the actual variable name for looking up conditions *)
+      let var_for_conditions = 
+        if var_name = "" then
+          (* Find which variable has this condition *)
+          (try
+             let var, _ = List.find (fun (v, conds) -> 
+               List.exists (fun (c, _) -> c = cond_name) conds
+             ) ctx.condition_values in
+             var
+           with Not_found -> 
+             Error.raise (UndefinedCondition ("<unknown>", cond_name)))
+        else
+          var_name
+      in
+      (try
+         let conditions = List.assoc var_for_conditions ctx.condition_values in
+         let cond_value = List.assoc cond_name conditions in
+         (* Transform to equality check: var == value *)
+         (* Try to parse as integer first, fall back to string *)
+         let value_term = 
+           try mk_value (VInt (int_of_string cond_value))
+           with Failure _ -> mk_value (VString cond_value)
+         in
+         let k = fresh_cont "cond_check" in
+         TPrimApp (PEq, [ resolved_var_term; value_term ], k)
+       with Not_found ->
+         (* Condition not found - this is an error *)
+         Error.raise (UndefinedCondition (var_for_conditions, cond_name)))
   | CondContains (list_id, item_id) ->
       (* Check if list contains item - implement as recursive function *)
       (* We'll generate: fix (\f lst -> if null lst then false else if head lst == item then true else f (tail lst)) *)
@@ -874,6 +919,30 @@ let transform_data_division data_div =
     in
     assign_positions 0 entries
   in
+  
+  (* Process condition names from entries *)
+  let collect_condition_names entries =
+    let rec collect current_var acc entries =
+      match entries with
+      | [] -> acc
+      | entry :: rest -> (
+          match entry.node with
+          | DataDescription desc ->
+              (* This is a new variable that might have condition names *)
+              collect desc.name acc rest
+          | ConditionName cond ->
+              (* Add this condition to the current variable *)
+              let conditions = 
+                try List.assoc current_var acc
+                with Not_found -> []
+              in
+              let updated_conditions = (cond.name, cond.value) :: conditions in
+              let acc' = (current_var, updated_conditions) :: 
+                        List.remove_assoc current_var acc in
+              collect current_var acc' rest)
+    in
+    collect "" [] entries
+  in
 
   (* Process working storage entries to get variable names and initial values *)
   let ws_vars =
@@ -913,11 +982,34 @@ let transform_data_division data_div =
   in
   let linkage_param_names = List.map (fun (name, _, _) -> name) data_div.node.linkage_records in
   
+  (* Collect condition names from both working storage and linkage sections *)
+  let ws_conditions = collect_condition_names data_div.node.working_storage in
+  let linkage_conditions = 
+    List.fold_left
+      (fun acc (name, _loc, entries) ->
+        let record_conditions = collect_condition_names entries in
+        (* Prefix condition variable names with record name for linkage records *)
+        List.fold_left
+          (fun acc' (var, conds) ->
+            (* Add to existing conditions for this variable *)
+            let existing = try List.assoc var acc' with Not_found -> [] in
+            (var, conds @ existing) :: List.remove_assoc var acc'
+          )
+          acc
+          record_conditions
+      )
+      []
+      data_div.node.linkage_records
+  in
+  
+  let condition_values = ws_conditions @ linkage_conditions in
+  
   let ctx =
     {
       empty_context with
       linkage_fields;
       linkage_param_names;
+      condition_values;
     }
   in
 

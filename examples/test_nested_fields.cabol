@@ -21,6 +21,8 @@
                       25 LOVELACE PIC S9(18).
           05 PURPOSE.
              10 PURPOSE-TYPE PIC 9(1).
+                88 IS-SPENDING VALUE "0".
+                88 IS-MINTING VALUE "1".
        
        01 DATUM.
           05 REQUIRED-SIGNATORIES OCCURS 3 TIMES.
@@ -30,6 +32,8 @@
        
        01 REDEEMER.
           05 ACTION PIC 9(1).
+             88 WITHDRAW VALUE "0".
+             88 UPDATE VALUE "1".
        
        PROCEDURE DIVISION.
        MAIN-LOGIC.
@@ -51,10 +55,13 @@
                GOBACK RETURNING 1
            END-IF
            
-           *> Additional nested field tests
-           IF VALID-TO OF TX-VALID-RANGE OF TX-INFO OF SCRIPT-CTX > DEADLINE OF DATUM
-               DISPLAY "Transaction past deadline"
-               GOBACK RETURNING 1
+           *> Check redeemer action using condition name
+           IF WITHDRAW OF ACTION
+               *> Additional nested field tests
+               IF VALID-TO OF TX-VALID-RANGE OF TX-INFO OF SCRIPT-CTX > DEADLINE OF DATUM
+                   DISPLAY "Transaction past deadline"
+                   GOBACK RETURNING 1
+               END-IF
            END-IF
            
            *> Success

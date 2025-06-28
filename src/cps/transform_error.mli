@@ -7,6 +7,7 @@ type t =
   | UnsupportedPattern of string
   | UnsupportedInspectTarget of string
   | FieldNotFound of string
+  | UndefinedCondition of string * string
 
 exception Error of t
 

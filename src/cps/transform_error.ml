@@ -7,6 +7,7 @@ type t =
   | UnsupportedPattern of string
   | UnsupportedInspectTarget of string
   | FieldNotFound of string
+  | UndefinedCondition of string * string
 
 exception Error of t
 
@@ -23,5 +24,7 @@ let to_string = function
       Printf.sprintf "Unsupported target in INSPECT: %s" target
   | FieldNotFound field ->
       Printf.sprintf "Field not found in linkage records: %s" field
+  | UndefinedCondition (var, cond) ->
+      Printf.sprintf "Undefined condition name '%s' for variable '%s'" cond var
 
 let raise err = raise (Error err)
