@@ -19,6 +19,7 @@ type command =
   | Ast of string * string list    (* filename, copy_dirs *)
   | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
+  | Preprocess of string * string list  (* filename, copy_dirs *)
 
 let parse_args () =
   let command = ref None in
@@ -64,10 +65,11 @@ let parse_args () =
   let usage_msg = 
     "Usage: cabol <command> [options] <file>\n\
      Commands:\n\
-     \ \ parse    Parse and validate a CABOL source file\n\
-     \ \ ast      Parse and display the AST\n\
-     \ \ cps      Transform to CPS and display\n\
-     \ \ compile  Compile to UPLC\n\
+     \ \ parse       Parse and validate a CABOL source file\n\
+     \ \ ast         Parse and display the AST\n\
+     \ \ cps         Transform to CPS and display\n\
+     \ \ compile     Compile to UPLC\n\
+     \ \ preprocess  Show preprocessed source (after COPY expansion)\n\
      \n\
      Options:"
   in
@@ -110,6 +112,7 @@ let parse_args () =
   | "parse" -> Parse (!input_file, List.rev !copy_dirs)
   | "ast" -> Ast (!input_file, List.rev !copy_dirs)
   | "cps" -> Cps (!input_file, List.rev !copy_dirs)
+  | "preprocess" -> Preprocess (!input_file, List.rev !copy_dirs)
   | "compile" ->
       let opts = {
         input_file = !input_file;

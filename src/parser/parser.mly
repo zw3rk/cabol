@@ -254,6 +254,8 @@ data_description_entry:
 condition_name_entry:
   | LEVEL88 name = IDENTIFIER VALUE IS lit = STRING_LITERAL DOT
     { mk_node (ConditionName { name; value = lit }) $startpos $endpos }
+  | LEVEL88 name = IDENTIFIER VALUE lit = STRING_LITERAL DOT
+    { mk_node (ConditionName { name; value = lit }) $startpos $endpos }
 
 level_number:
   | LEVEL77 { Level77 }
@@ -504,8 +506,6 @@ condition:
 condition_term:
   | left = arithmetic_expression op = comparison_op right = arithmetic_expression
     { mk_node (CondCompare (left, op, right)) $startpos $endpos }
-  | id1 = IDENTIFIER id2 = IDENTIFIER
-    { mk_node (CondIdentifier (id1, id2)) $startpos $endpos }
   | cond_name = IDENTIFIER OF field = IDENTIFIER OF record = IDENTIFIER
     { mk_node (CondQualified (cond_name, field, record)) $startpos $endpos }
   | id1 = IDENTIFIER CONTAINS op = operand
@@ -522,6 +522,9 @@ condition_term:
     { mk_node (CondFunction (fname, args)) $startpos $endpos }
   | LPAREN c = condition RPAREN
     { c }
+  | id = IDENTIFIER
+    { (* Single identifier - likely a level 88 condition name - must be last to avoid conflicts *)
+      mk_node (CondIdentifier (id, "")) $startpos $endpos }
 
 comparison_op:
   | IS EQUAL TO { Equal }

@@ -19,5 +19,6 @@ type command =
   | Ast of string * string list    (* filename, copy_dirs *)
   | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
+  | Preprocess of string * string list  (* filename, copy_dirs *)
 
 val parse_args : unit -> command

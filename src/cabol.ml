@@ -145,6 +145,34 @@ let compile_command opts =
       Parse.print_error err;
       exit 1
 
+let preprocess_command filename copy_dirs =
+  try
+    (* Read file content *)
+    let channel = open_in filename in
+    let content = really_input_string channel (in_channel_length channel) in
+    close_in channel;
+    
+    (* Preprocess to expand COPY statements *)
+    let preprocessed = 
+      try
+        Cabol_preprocessor.Preprocessor.preprocess_file ~copy_dirs ~filename ~content
+      with
+      | Cabol_preprocessor.Preprocessor.CopyFileNotFound name ->
+          Printf.eprintf "Error: Copybook not found: %s\n" name;
+          exit 1
+      | Cabol_preprocessor.Preprocessor.CircularCopy files ->
+          Printf.eprintf "Error: Circular COPY dependency: %s\n" 
+            (String.concat " -> " files);
+          exit 1
+    in
+    
+    (* Output preprocessed content *)
+    print_string preprocessed;
+    exit 0
+  with Sys_error msg ->
+    Printf.eprintf "Error: %s\n" msg;
+    exit 1
+
 let main () =
   try
     match Cli_args.parse_args () with
@@ -152,6 +180,7 @@ let main () =
     | Ast (filename, copy_dirs) -> ast_command filename copy_dirs
     | Cps (filename, copy_dirs) -> cps_command filename copy_dirs
     | Compile opts -> compile_command opts
+    | Preprocess (filename, copy_dirs) -> preprocess_command filename copy_dirs
   with
   | Failure msg ->
       Printf.eprintf "Error: %s\n" msg;
