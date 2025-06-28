@@ -1,0 +1,26 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TestCopySuppressing.
+AUTHOR. "Test Suite".
+VERSION. "1.0.0".
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+* Copy with suppressing to remove debug fields
+COPY test_suppress SUPPRESSING ==DEBUG==.
+
+LINKAGE SECTION.
+01 CONTRACT-DATUM.
+   05 AMOUNT PIC 9(10).
+
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+    * The debug fields should not be available
+    MOVE "TEST" TO FIELD1.
+    MOVE 100 TO FIELD2.
+    MOVE "DATA" TO FIELD3.
+    GO-BACK.
+    
+END CONTRACT TestCopySuppressing.

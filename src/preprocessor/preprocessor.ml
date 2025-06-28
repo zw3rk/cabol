@@ -5,6 +5,7 @@ open Printf
 type copy_stmt = {
   filename : string;
   replacing : (string * string) list option;
+  suppressing : string list option;
 }
 
 exception CopyFileNotFound of string
@@ -12,11 +13,15 @@ exception CircularCopy of string list
 
 (** Regular expression for matching COPY statements *)
 let copy_stmt_re = Str.regexp 
-  "\\(^\\|\n\\)[ \t]*COPY[ \t]+\\([^ \t.\n]+\\)\\([ \t\n]+REPLACING[^.]*\\)?\\."
+  "\\(^\\|\n\\)[ \t]*COPY[ \t]+\\([^ \t.\n]+\\)\\([ \t\n]+\\(REPLACING\\|SUPPRESSING\\)[^.]*\\)?\\."
 
 (** Regular expression for REPLACING clause pairs *)
 let replacing_pair_re = Str.regexp 
   "==\\([^=]+\\)==[ \t\n]+BY[ \t\n]+==\\([^=]+\\)=="
+
+(** Regular expression for SUPPRESSING clause items *)
+let suppressing_item_re = Str.regexp 
+  "==\\([^=]+\\)=="
 
 (** Find a copybook file by trying different extensions *)
 let find_copybook ~copy_dirs name =
@@ -59,6 +64,20 @@ let parse_replacing replacing_text =
   in
   find_all_matches [] 0
 
+(** Parse SUPPRESSING clause to extract items *)
+let parse_suppressing suppressing_text =
+  let rec find_all_matches acc pos =
+    try
+      let _ = Str.search_forward suppressing_item_re suppressing_text pos in
+      let item = Str.matched_group 1 suppressing_text in
+      let new_pos = Str.match_end () in
+      find_all_matches (String.trim item :: acc) new_pos
+    with 
+    | Not_found -> List.rev acc
+    | Invalid_argument _ -> List.rev acc
+  in
+  find_all_matches [] 0
+
 (** Apply replacements using pseudo-text delimiters *)
 let apply_replacements replacements content =
   List.fold_left (fun text (pattern, replacement) ->
@@ -67,6 +86,21 @@ let apply_replacements replacements content =
     let pattern_re = Str.regexp (Str.quote pattern_with_delims) in
     Str.global_replace pattern_re replacement text
   ) content replacements
+
+(** Apply suppressions by removing lines containing the suppressed text *)
+let apply_suppressing suppressions content =
+  let lines = String.split_on_char '\n' content in
+  let filtered_lines = List.filter (fun line ->
+    not (List.exists (fun pattern ->
+      (* Check if the line contains the pattern with == delimiters *)
+      let pattern_with_delims = "==" ^ pattern ^ "==" in
+      try
+        let _ = Str.search_forward (Str.regexp (Str.quote pattern_with_delims)) line 0 in
+        true
+      with Not_found -> false
+    ) suppressions)
+  ) lines in
+  String.concat "\n" filtered_lines
 
 (** Extract COPY statements from content *)
 let extract_copy_stmts content =
@@ -78,31 +112,54 @@ let extract_copy_stmts content =
       let match_end = Str.match_end () in
       let matched = Str.matched_string content in
       let filename = Str.matched_group 2 content in  (* Group 2 is filename *)
-      let replacing = 
+      let (replacing, suppressing) = 
         try
-          (* Try to get the REPLACING group - it might not exist *)
-          let replacing_clause = Str.matched_group 3 content in
-          (* Extract just the REPLACING part without the "REPLACING" keyword *)
-          let replacing_text = 
-            try
-              let re = Str.regexp "REPLACING[ \t\n]+" in
-              if Str.string_match re replacing_clause 0 then
-                String.sub replacing_clause (Str.match_end ()) 
-                  (String.length replacing_clause - Str.match_end ())
-              else
-                (* Try with leading whitespace *)
-                let re2 = Str.regexp "[ \t\n]+REPLACING[ \t\n]+" in
-                if Str.string_match re2 replacing_clause 0 then
-                  String.sub replacing_clause (Str.match_end ()) 
-                    (String.length replacing_clause - Str.match_end ())
+          (* Try to get the REPLACING/SUPPRESSING clause *)
+          let clause = Str.matched_group 3 content in
+          (* Check if it's REPLACING or SUPPRESSING *)
+          if Str.string_match (Str.regexp ".*REPLACING") clause 0 then
+            (* Extract just the REPLACING part *)
+            let replacing_text = 
+              try
+                let re = Str.regexp "REPLACING[ \t\n]+" in
+                if Str.string_match re clause 0 then
+                  String.sub clause (Str.match_end ()) 
+                    (String.length clause - Str.match_end ())
                 else
-                  replacing_clause
-            with _ -> replacing_clause
-          in
-          Some (parse_replacing replacing_text)
-        with Not_found | Invalid_argument _ -> None
+                  (* Try with leading whitespace *)
+                  let re2 = Str.regexp "[ \t\n]+REPLACING[ \t\n]+" in
+                  if Str.string_match re2 clause 0 then
+                    String.sub clause (Str.match_end ()) 
+                      (String.length clause - Str.match_end ())
+                  else
+                    clause
+              with _ -> clause
+            in
+            (Some (parse_replacing replacing_text), None)
+          else if Str.string_match (Str.regexp ".*SUPPRESSING") clause 0 then
+            (* Extract just the SUPPRESSING part *)
+            let suppressing_text = 
+              try
+                let re = Str.regexp "SUPPRESSING[ \t\n]+" in
+                if Str.string_match re clause 0 then
+                  String.sub clause (Str.match_end ()) 
+                    (String.length clause - Str.match_end ())
+                else
+                  (* Try with leading whitespace *)
+                  let re2 = Str.regexp "[ \t\n]+SUPPRESSING[ \t\n]+" in
+                  if Str.string_match re2 clause 0 then
+                    String.sub clause (Str.match_end ()) 
+                      (String.length clause - Str.match_end ())
+                  else
+                    clause
+              with _ -> clause
+            in
+            (None, Some (parse_suppressing suppressing_text))
+          else
+            (None, None)
+        with Not_found | Invalid_argument _ -> (None, None)
       in
-      let stmt = { filename = String.trim filename; replacing } in
+      let stmt = { filename = String.trim filename; replacing; suppressing } in
       find_all ((stmt, match_start, match_end, matched) :: acc) match_end
     with Not_found | Invalid_argument _ -> List.rev acc
   in
@@ -122,6 +179,12 @@ let rec expand_copy ~copy_dirs ~seen stmt =
   (* Apply replacements if any *)
   let content = match stmt.replacing with
     | Some replacements -> apply_replacements replacements content
+    | None -> content
+  in
+  
+  (* Apply suppressions if any *)
+  let content = match stmt.suppressing with
+    | Some suppressions -> apply_suppressing suppressions content
     | None -> content
   in
   

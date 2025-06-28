@@ -7,6 +7,7 @@
 type copy_stmt = {
   filename : string;  (** Copybook name without extension *)
   replacing : (string * string) list option;  (** Optional REPLACING pairs *)
+  suppressing : string list option;  (** Optional SUPPRESSING items *)
 }
 
 (** Exception raised when a copybook cannot be found *)
@@ -50,3 +51,9 @@ val expand_copy : copy_dirs:string list -> seen:string list -> copy_stmt -> stri
     @param content Content to process
     @return Content with replacements applied *)
 val apply_replacements : (string * string) list -> string -> string
+
+(** [apply_suppressing suppressions content] removes lines containing suppressed patterns.
+    @param suppressions List of patterns to suppress
+    @param content Content to process
+    @return Content with suppressed lines removed *)
+val apply_suppressing : string list -> string -> string
