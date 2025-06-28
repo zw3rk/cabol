@@ -1,0 +1,23 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TEST-GOBACK.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 DATUM.
+          05 DATUM-VALUE      PIC S9(18) COMP-5.
+      *
+       01 REDEEMER.
+          05 ACTION           PIC X(10).
+      *
+       01 CONTEXT.
+          05 TIMESTAMP        PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-CONTRACT.
+      *
+           GO-BACK.
+      *
+       END CONTRACT TEST-GOBACK.
