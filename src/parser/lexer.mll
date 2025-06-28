@@ -141,6 +141,8 @@ rule token = parse
       | "COMPUTATIONAL-5" -> COMPUTATIONAL_5
       | "COMP-5" -> COMP_5
       | "BINARY" -> BINARY
+      | "STAKE-CREDENTIAL" -> STAKE_CREDENTIAL
+      | "REWARD-ADDRESS" -> REWARD_ADDRESS
       | "OCCURS" -> OCCURS
       | "TIMES" -> TIMES
       | "INDEXED" -> INDEXED
@@ -311,6 +313,8 @@ let string_of_token = function
   | Parser.DISPLAY -> "DISPLAY"
   | Parser.COMPUTATIONAL_5 -> "COMPUTATIONAL-5"
   | Parser.COMP_5 -> "COMP-5"
+  | Parser.STAKE_CREDENTIAL -> "STAKE-CREDENTIAL"
+  | Parser.REWARD_ADDRESS -> "REWARD-ADDRESS"
   | Parser.OCCURS -> "OCCURS"
   | Parser.TIMES -> "TIMES"
   | Parser.INDEXED -> "INDEXED"

@@ -1,0 +1,9 @@
+(test
+ (name test_replacing_fix)
+ (libraries cabol_preprocessor ounit2 str)
+ (modules test_replacing_fix))
+
+(test
+ (name test_features)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
+ (modules test_features))

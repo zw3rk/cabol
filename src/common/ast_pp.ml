@@ -30,6 +30,8 @@ let show_blockchain_usage = function
   | Timestamp -> "TIMESTAMP"
   | Slot -> "SLOT"
   | Epoch -> "EPOCH"
+  | StakeCredential -> "STAKE-CREDENTIAL"
+  | RewardAddress -> "REWARD-ADDRESS"
 
 (** Show usage type *)
 let show_usage = function

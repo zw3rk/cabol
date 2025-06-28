@@ -15,6 +15,8 @@ let expand_blockchain_type = function
   | Timestamp -> ("S9", 18, Some Comp5)
   | Slot -> ("9", 10, Some Comp5)
   | Epoch -> ("9", 5, Some Comp5)
+  | StakeCredential -> ("X", 56, None)
+  | RewardAddress -> ("X", 57, None)
 
 (** Convert blockchain usage to picture string and usage *)
 let blockchain_to_picture_and_usage blockchain_type =

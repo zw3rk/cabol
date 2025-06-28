@@ -1,3 +1,4 @@
-(executables
- (names test_lexer_simple test_parser_simple debug_lexer)
+(executable
+ (name debug_lexer)
+ (modules debug_lexer)
  (libraries cabol_parser cabol_common))

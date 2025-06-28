@@ -25,6 +25,7 @@ let opt_value = function
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE
 %token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMPUTATIONAL_5 COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES
+%token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
@@ -302,6 +303,8 @@ usage_type:
   | COMPUTATIONAL_5 { Computational5 }
   | COMP_5 { Comp5 }
   | BINARY { Binary }
+  | STAKE_CREDENTIAL { Blockchain StakeCredential }
+  | REWARD_ADDRESS { Blockchain RewardAddress }
   | id = IDENTIFIER {
       (* Handle blockchain types as identifiers *)
       match String.uppercase_ascii id with
@@ -316,6 +319,8 @@ usage_type:
       | "TIMESTAMP" -> Blockchain Timestamp
       | "SLOT" -> Blockchain Slot
       | "EPOCH" -> Blockchain Epoch
+      | "STAKE-CREDENTIAL" -> Blockchain StakeCredential
+      | "REWARD-ADDRESS" -> Blockchain RewardAddress
       | _ -> failwith (Printf.sprintf "Unknown usage type: %s" id)
     }
 

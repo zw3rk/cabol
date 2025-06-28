@@ -1,0 +1,15 @@
+# dune build --root . --build-dir _build_test -f simple_dune test_features.exe
+# OCAMLPARAM: unset
+# Shared cache: enabled-except-user-rules
+# Shared cache location: /Users/angerman/.cache/dune/db
+# Workspace root: /Users/angerman/Projects/zw3rk/cabol/test
+# Auto-detected concurrency: 8
+# Dune context:
+#  { name = "default"
+#  ; kind = "default"
+#  ; profile = Dev
+#  ; merlin = true
+#  ; fdo_target_exe = None
+#  ; build_dir = In_build_dir "default"
+#  ; instrument_with = []
+#  }
