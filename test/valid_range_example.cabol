@@ -2,6 +2,7 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. ValidRangeExample.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -26,7 +27,7 @@ LINKAGE SECTION.
       10 SIGNER-1 PIC X(56).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     * CURRENT LIMITATION: Cannot use VALIDATE TIME-RANGE directly
     * with nested VALID-RANGE structure because it looks for
     * RANGE-START at the top level of context
@@ -35,7 +36,7 @@ MAIN.
     * Note: This generates many tailList operations due to 
     * group items being counted in positions
     IF RANGE-START OF CONTEXT < LOCK-UNTIL
-        REJECT TRANSACTION BECAUSE "Still locked"
+        REJECT BECAUSE "Still locked"
     END-IF.
     
     * WORKAROUND 2: For production use, recommend flat structure:

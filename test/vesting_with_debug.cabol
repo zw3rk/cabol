@@ -2,6 +2,7 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. VestingWithDebug.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -17,7 +18,7 @@ LINKAGE SECTION.
    05 SIGNER PIC X(56).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     * Debug: Display the unlock time
     DISPLAY "Unlock time:".
     DISPLAY UNLOCK-TIME.
@@ -29,7 +30,7 @@ MAIN.
     * Check if vesting period has passed
     IF TX-TIME < UNLOCK-TIME
         DISPLAY "Transaction too early"
-        REJECT TRANSACTION BECAUSE "Vesting period not complete"
+        REJECT BECAUSE "Vesting period not complete"
     END-IF.
     
     * Debug: Display who's trying to withdraw
@@ -41,7 +42,7 @@ MAIN.
     * Check if correct beneficiary
     IF SIGNER IS NOT EQUAL TO BENEFICIARY
         DISPLAY "Wrong beneficiary"
-        REJECT TRANSACTION BECAUSE "Not authorized"
+        REJECT BECAUSE "Not authorized"
     END-IF.
     
     * All checks passed

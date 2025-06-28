@@ -2,6 +2,7 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. TestNestedTime.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -21,19 +22,19 @@ LINKAGE SECTION.
          15 RANGE-END PIC S9(18).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     * In COBOL, you can reference nested fields directly by their elementary name
     * if the name is unique, or use qualification with OF
     
     * Check that transaction starts after unlock time
     * Test three-level nested OF
     IF RANGE-START OF VALID-RANGE OF TX-INFO OF TX-CONTEXT < UNLOCK-TIME
-        REJECT TRANSACTION BECAUSE "Too early to unlock"
+        REJECT BECAUSE "Too early to unlock"
     END-IF.
     
     * Also test direct access to a unique field name
     IF RANGE-START < UNLOCK-TIME
-        REJECT TRANSACTION BECAUSE "Still locked" 
+        REJECT BECAUSE "Still locked" 
     END-IF.
     
     ACCEPT.

@@ -2,6 +2,7 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. SimpleMultisig.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -19,7 +20,7 @@ LINKAGE SECTION.
    05 TX-SIGNER-3 PIC X(56).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     * Count signatures by checking each signer explicitly
     * This is a workaround until CONTAINS is implemented
     
@@ -44,6 +45,6 @@ MAIN.
         END-IF
     END-IF.
     
-    REJECT TRANSACTION BECAUSE "Need at least 2 signatures".
+    REJECT BECAUSE "Need at least 2 signatures".
     
 END CONTRACT SimpleMultisig.

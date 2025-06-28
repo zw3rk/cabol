@@ -2,6 +2,7 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. VestingNested.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -24,16 +25,16 @@ LINKAGE SECTION.
       10 SIGNER-2 PIC X(56).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     * Method 1: Direct field reference (if unique)
     * This works because VALID-FROM is unique in the data structure
     IF VALID-FROM < VESTING-DEADLINE
-        REJECT TRANSACTION BECAUSE "Vesting period not complete"
+        REJECT BECAUSE "Vesting period not complete"
     END-IF.
     
     * Method 2: Using qualified reference
     IF VALID-FROM OF SCRIPT-CTX < VESTING-DEADLINE
-        REJECT TRANSACTION BECAUSE "Too early"
+        REJECT BECAUSE "Too early"
     END-IF.
     
     * Method 3: Using VALIDATE TIME-RANGE
@@ -44,7 +45,7 @@ MAIN.
     IF BENEFICIARY = SIGNER-1 OR BENEFICIARY = SIGNER-2
         ACCEPT
     ELSE
-        REJECT TRANSACTION BECAUSE "Not signed by beneficiary"
+        REJECT BECAUSE "Not signed by beneficiary"
     END-IF.
     
            GO-BACK.

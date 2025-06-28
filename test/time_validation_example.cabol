@@ -2,6 +2,7 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. TimeValidationExample.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -33,16 +34,16 @@ LINKAGE SECTION.
    05 SIGNER-3 PIC X(56).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     * Example 1: Check transaction is after a specific time
     IF TX-VALID-FROM < LOCK-START
-        REJECT TRANSACTION BECAUSE "Lock period not started"
+        REJECT BECAUSE "Lock period not started"
     END-IF.
     
     * Example 2: Check transaction is within a time window
     COMPUTE COMPUTED-EXPIRY = LOCK-START + LOCK-DURATION.
     IF TX-VALID-TO > COMPUTED-EXPIRY
-        REJECT TRANSACTION BECAUSE "Lock period expired"
+        REJECT BECAUSE "Lock period expired"
     END-IF.
     
     * Example 3: Using VALIDATE TIME-RANGE syntax
@@ -57,10 +58,10 @@ MAIN.
         IF TX-VALID-FROM >= LOCK-START
             ACCEPT
         ELSE
-            REJECT TRANSACTION BECAUSE "Too early"
+            REJECT BECAUSE "Too early"
         END-IF
     ELSE
-        REJECT TRANSACTION BECAUSE "Beneficiary must sign"
+        REJECT BECAUSE "Beneficiary must sign"
     END-IF.
     
            GO-BACK.

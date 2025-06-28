@@ -4,6 +4,7 @@ AUTHOR. "Test".
 VERSION. "1.0.0".
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -25,11 +26,11 @@ LINKAGE SECTION.
    05 RANGE-END         PIC S9(18).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     * Check 1: Transaction must be signed by beneficiary
     * For simplicity, we check if beneficiary is the first signatory
     IF BENEFICIARY-PKH IS NOT EQUAL TO SIGNATORY-1-PKH
-        REJECT TRANSACTION BECAUSE "Not signed by beneficiary"
+        REJECT BECAUSE "Not signed by beneficiary"
     END-IF.
     
     * Check 2: Transaction validity must start after deadline

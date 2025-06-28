@@ -2,6 +2,7 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. CustomParamsFull.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -14,16 +15,16 @@ LINKAGE SECTION.
         05 SLOT-NUMBER PIC 9(10).
 
 PROCEDURE DIVISION.
-MAIN.
+VALIDATE.
     IF OPERATION = "UNLOCK"
         IF AMOUNT > 1000000
-            REJECT TRANSACTION BECAUSE "Amount too large"
+            REJECT BECAUSE "Amount too large"
         END-IF
         IF SLOT-NUMBER < 100
-            REJECT TRANSACTION BECAUSE "Too early"
+            REJECT BECAUSE "Too early"
         END-IF
         ACCEPT
     END-IF.
-    REJECT TRANSACTION BECAUSE "Invalid operation".
+    REJECT BECAUSE "Invalid operation".
     
 END CONTRACT CustomParamsFull.
