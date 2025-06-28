@@ -3,8 +3,8 @@
 open Cabol_parser
 open Cli_args
 
-let parse_command filename =
-  match Parse.parse_and_validate_file filename with
+let parse_command filename copy_dirs =
+  match Parse.parse_and_validate_file ~copy_dirs filename with
   | Ok program ->
       Printf.printf "Successfully parsed: %s\n" filename;
       let meta = Parse.get_metadata program in
@@ -16,8 +16,8 @@ let parse_command filename =
       Parse.print_error err;
       exit 1
 
-let ast_command filename =
-  match Parse.parse_file filename with
+let ast_command filename copy_dirs =
+  match Parse.parse_file ~copy_dirs filename with
   | Ok program ->
       print_string (Cabol_common.Ast_pp.show_contract program);
       print_newline ();
@@ -26,8 +26,8 @@ let ast_command filename =
       Parse.print_error err;
       exit 1
 
-let cps_command filename =
-  match Parse.parse_file filename with
+let cps_command filename copy_dirs =
+  match Parse.parse_file ~copy_dirs filename with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
       (* CPS command always uses O1 optimization *)
@@ -148,9 +148,9 @@ let compile_command opts =
 let main () =
   try
     match Cli_args.parse_args () with
-    | Parse filename -> parse_command filename
-    | Ast filename -> ast_command filename
-    | Cps filename -> cps_command filename
+    | Parse (filename, copy_dirs) -> parse_command filename copy_dirs
+    | Ast (filename, copy_dirs) -> ast_command filename copy_dirs
+    | Cps (filename, copy_dirs) -> cps_command filename copy_dirs
     | Compile opts -> compile_command opts
   with
   | Failure msg ->

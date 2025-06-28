@@ -15,9 +15,9 @@ type compile_options = {
 }
 
 type command =
-  | Parse of string
-  | Ast of string
-  | Cps of string
+  | Parse of string * string list  (* filename, copy_dirs *)
+  | Ast of string * string list    (* filename, copy_dirs *)
+  | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
 
 val parse_args : unit -> command

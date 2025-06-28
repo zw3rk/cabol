@@ -12,7 +12,7 @@ exception CircularCopy of string list
 
 (** Regular expression for matching COPY statements *)
 let copy_stmt_re = Str.regexp 
-  "^[ \t]*COPY[ \t]+\\([^ \t.]+\\)\\([ \t]+REPLACING\\(.\\|\n\\)*\\)?\\."
+  "\\(^\\|\n\\)[ \t]*COPY[ \t]+\\([^ \t.\n]+\\)\\([ \t\n]+REPLACING[^.]*\\)?\\."
 
 (** Regular expression for REPLACING clause pairs *)
 let replacing_pair_re = Str.regexp 
@@ -69,26 +69,74 @@ let apply_replacements replacements content =
 
 (** Extract COPY statements from content *)
 let extract_copy_stmts content =
+  (* Debug: print when called *)
+  if Sys.getenv_opt "CABOL_DEBUG" <> None then (
+    Printf.eprintf "extract_copy_stmts called, content length: %d\n" (String.length content);
+    (* Show first few lines *)
+    let lines = String.split_on_char '\n' content in
+    List.iteri (fun i line ->
+      if i < 20 && String.contains line 'C' && String.contains line 'O' && String.contains line 'P' && String.contains line 'Y' then
+        Printf.eprintf "  Line %d: %S\n" (i+1) line
+    ) lines;
+    (* Test regex directly *)
+    Printf.eprintf "Testing regex directly...\n";
+    try
+      let _ = Str.search_forward copy_stmt_re content 0 in
+      Printf.eprintf "  -> Regex DOES match!\n"
+    with Not_found ->
+      Printf.eprintf "  -> Regex does NOT match\n"
+  );
   let rec find_all acc pos =
     try
       let _ = Str.search_forward copy_stmt_re content pos in
+      let match_start = Str.match_beginning () in
+      let match_end = Str.match_end () in
       let matched = Str.matched_string content in
-      let filename = Str.matched_group 1 content in
+      let filename = Str.matched_group 2 content in  (* Changed from 1 to 2 *)
+      if Sys.getenv_opt "CABOL_DEBUG" <> None then
+        Printf.eprintf "  find_all: Found match at pos %d, filename=%S\n" match_start filename;
       let replacing = 
         try
           (* Try to get the REPLACING group - it might not exist *)
-          let _ = Str.matched_group 2 content in
-          try
-            let replacing_text = Str.matched_group 3 content in
-            Some (parse_replacing replacing_text)
-          with Not_found | Invalid_argument _ -> None
+          let replacing_clause = Str.matched_group 3 content in
+          (* Extract just the REPLACING part without the "REPLACING" keyword *)
+          let replacing_text = 
+            try
+              let re = Str.regexp "REPLACING[ \t\n]+" in
+              if Str.string_match re replacing_clause 0 then
+                String.sub replacing_clause (Str.match_end ()) 
+                  (String.length replacing_clause - Str.match_end ())
+              else
+                (* Try with leading whitespace *)
+                let re2 = Str.regexp "[ \t\n]+REPLACING[ \t\n]+" in
+                if Str.string_match re2 replacing_clause 0 then
+                  String.sub replacing_clause (Str.match_end ()) 
+                    (String.length replacing_clause - Str.match_end ())
+                else
+                  replacing_clause
+            with _ -> replacing_clause
+          in
+          Some (parse_replacing replacing_text)
         with Not_found | Invalid_argument _ -> None
       in
       let stmt = { filename = String.trim filename; replacing } in
-      let match_start = Str.match_beginning () in
-      let match_end = Str.match_end () in
+      (* Debug: print found COPY statement *)
+      if Sys.getenv_opt "CABOL_DEBUG" <> None then
+        Printf.eprintf "Found COPY stmt: filename=%S, start=%d, end=%d\n" stmt.filename match_start match_end;
       find_all ((stmt, match_start, match_end, matched) :: acc) match_end
-    with Not_found | Invalid_argument _ -> List.rev acc
+    with 
+    | Not_found -> 
+        if Sys.getenv_opt "CABOL_DEBUG" <> None && acc = [] then
+          Printf.eprintf "No COPY statements found by regex\n";
+        List.rev acc
+    | Invalid_argument msg -> 
+        if Sys.getenv_opt "CABOL_DEBUG" <> None then
+          Printf.eprintf "  find_all: Invalid_argument: %s\n" msg;
+        List.rev acc
+    | exn ->
+        if Sys.getenv_opt "CABOL_DEBUG" <> None then
+          Printf.eprintf "  find_all: Exception: %s\n" (Printexc.to_string exn);
+        List.rev acc
   in
   find_all [] 0
 
@@ -115,6 +163,10 @@ let rec expand_copy ~copy_dirs ~seen stmt =
 (** Preprocess content by expanding all COPY statements *)
 and preprocess_content ~copy_dirs ~seen content =
   let copy_stmts = extract_copy_stmts content in
+  
+  (* Debug: print number of COPY statements found *)
+  if Sys.getenv_opt "CABOL_DEBUG" <> None then
+    Printf.eprintf "preprocess_content: found %d COPY statements\n" (List.length copy_stmts);
   
   (* Process from end to beginning to maintain positions *)
   List.fold_right (fun (stmt, start_pos, end_pos, _) acc ->

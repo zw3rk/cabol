@@ -15,9 +15,9 @@ type compile_options = {
 }
 
 type command =
-  | Parse of string
-  | Ast of string
-  | Cps of string
+  | Parse of string * string list  (* filename, copy_dirs *)
+  | Ast of string * string list    (* filename, copy_dirs *)
+  | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
 
 let parse_args () =
@@ -107,9 +107,9 @@ let parse_args () =
   
   (* Build command *)
   match cmd with
-  | "parse" -> Parse !input_file
-  | "ast" -> Ast !input_file
-  | "cps" -> Cps !input_file
+  | "parse" -> Parse (!input_file, List.rev !copy_dirs)
+  | "ast" -> Ast (!input_file, List.rev !copy_dirs)
+  | "cps" -> Cps (!input_file, List.rev !copy_dirs)
   | "compile" ->
       let opts = {
         input_file = !input_file;
