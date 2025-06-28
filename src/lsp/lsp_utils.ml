@@ -1,6 +1,7 @@
 (* AST analysis utilities for LSP *)
 
 open Cabol_common.Ast
+open Cabol_common
 (* open Lsp_state - removed to avoid circular dependency *)
 open Lsp.Types
 
@@ -368,6 +369,7 @@ let build_document_symbols (prog : program) =
                    | Computational5 -> "COMP-5"
                    | Comp5 -> "COMP-5"
                    | Binary -> "BINARY"
+                   | Blockchain bu -> Cabol_common.Ast.string_of_blockchain_usage bu
                  in
                  parts := usage_str :: !parts
              | None -> ());

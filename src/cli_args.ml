@@ -11,6 +11,7 @@ type compile_options = {
   source_map_file : string option;
   optimization_level : Cabol_common.Optimization_level.t;
   compact : bool;
+  copy_dirs : string list;
 }
 
 type command =
@@ -29,6 +30,7 @@ let parse_args () =
   let optimization_level = ref None in
   let no_optimize = ref false in
   let compact = ref false in
+  let copy_dirs = ref [] in
   
   let set_command cmd =
     match !command with
@@ -53,6 +55,10 @@ let parse_args () =
      " Disable optimizations (same as -O0)");
     ("--compact", Arg.Set compact,
      " Use compact output format (no indentation)");
+    ("-I", Arg.String (fun s -> copy_dirs := s :: !copy_dirs),
+     "DIR Add DIR to copybook search path");
+    ("--copy-path", Arg.String (fun s -> copy_dirs := s :: !copy_dirs),
+     "DIR Add DIR to copybook search path");
   ] in
   
   let usage_msg = 
@@ -116,6 +122,7 @@ let parse_args () =
            | None, true -> Cabol_common.Optimization_level.O0
            | None, false -> Cabol_common.Optimization_level.default);
         compact = !compact || !source_map;  (* Compact is implied by source maps *)
+        copy_dirs = List.rev !copy_dirs;  (* Reverse to maintain order *)
       } in
       Compile opts
   | _ -> failwith ("Unknown command: " ^ cmd)

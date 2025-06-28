@@ -17,12 +17,27 @@ let show_level_number = function
   | Level20 -> "20"
   | Level25 -> "25"
 
+(** Show blockchain usage type *)
+let show_blockchain_usage = function
+  | PKH -> "PKH"
+  | PolicyId -> "POLICY-ID"
+  | TxHash -> "TX-HASH"
+  | ScriptHash -> "SCRIPT-HASH"
+  | AssetName -> "ASSET-NAME"
+  | DatumHash -> "DATUM-HASH"
+  | Lovelace -> "LOVELACE"
+  | TokenAmount -> "TOKEN-AMOUNT"
+  | Timestamp -> "TIMESTAMP"
+  | Slot -> "SLOT"
+  | Epoch -> "EPOCH"
+
 (** Show usage type *)
 let show_usage = function
   | Display -> "DISPLAY"
   | Computational5 -> "COMPUTATIONAL-5"
   | Comp5 -> "COMP-5"
   | Binary -> "BINARY"
+  | Blockchain bu -> show_blockchain_usage bu
 
 (** Show arithmetic operator *)
 let show_arithmetic_op = function

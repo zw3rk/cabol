@@ -1,0 +1,4 @@
+(library
+ (name cabol_preprocessor)
+ (public_name cabol.preprocessor)
+ (libraries str))

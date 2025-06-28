@@ -1,0 +1,52 @@
+(** CABOL Preprocessor - Handles COPY statement expansion
+    
+    This module implements the preprocessing phase for CABOL source files,
+    expanding COPY statements before the main parsing phase. *)
+
+(** Type representing a COPY statement *)
+type copy_stmt = {
+  filename : string;  (** Copybook name without extension *)
+  replacing : (string * string) list option;  (** Optional REPLACING pairs *)
+}
+
+(** Exception raised when a copybook cannot be found *)
+exception CopyFileNotFound of string
+
+(** Exception raised for circular COPY dependencies *)
+exception CircularCopy of string list
+
+(** [preprocess_file ~copy_dirs filename content] preprocesses the CABOL source
+    content, expanding all COPY statements. 
+    @param copy_dirs List of directories to search for copybooks
+    @param filename Name of the source file (for error reporting)
+    @param content Source content to preprocess
+    @return Preprocessed source with COPY statements expanded *)
+val preprocess_file : copy_dirs:string list -> filename:string -> content:string -> string
+
+(** [preprocess_string ~copy_dirs content] preprocesses a string of CABOL source,
+    expanding all COPY statements.
+    @param copy_dirs List of directories to search for copybooks
+    @param content Source content to preprocess
+    @return Preprocessed source with COPY statements expanded *)
+val preprocess_string : copy_dirs:string list -> string -> string
+
+(** [find_copybook ~copy_dirs name] searches for a copybook file.
+    Tries extensions in order: .cpy, .copy, .cabol
+    @param copy_dirs List of directories to search
+    @param name Copybook name (may include path like "common/types")
+    @return Full path to the copybook file
+    @raise CopyFileNotFound if not found *)
+val find_copybook : copy_dirs:string list -> string -> string
+
+(** [expand_copy ~copy_dirs ~seen stmt] expands a single COPY statement.
+    @param copy_dirs List of directories to search for copybooks
+    @param seen Set of already processed files (for circular dependency detection)
+    @param stmt The COPY statement to expand
+    @return Expanded content *)
+val expand_copy : copy_dirs:string list -> seen:string list -> copy_stmt -> string
+
+(** [apply_replacements replacements content] applies REPLACING clause substitutions.
+    @param replacements List of (pattern, replacement) pairs
+    @param content Content to process
+    @return Content with replacements applied *)
+val apply_replacements : (string * string) list -> string -> string

@@ -1,0 +1,69 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOKEN-SALE-CONTRACT.
+       AUTHOR. "CABOL-DEMO".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      * Include common type definitions
+       COPY common/types.
+      *
+      * Contract-specific variables using blockchain types
+       01 SALE-CONFIG.
+          05 SELLER-PKH            USAGE IS PKH.
+          05 PRICE-PER-TOKEN       USAGE IS LOVELACE.
+          05 SALE-END-TIME         USAGE IS TIMESTAMP.
+          05 TOKEN-POLICY          USAGE IS POLICY-ID.
+          05 TOKEN-NAME            USAGE IS ASSET-NAME.
+      *
+       01 CALCULATION-VARS.
+          05 TOKENS-REQUESTED      USAGE IS TOKEN-AMOUNT.
+          05 PAYMENT-REQUIRED      USAGE IS LOVELACE.
+          05 PAYMENT-RECEIVED      USAGE IS LOVELACE.
+      *
+       LINKAGE SECTION.
+       01 SALE-DATUM.
+          05 SELLER                USAGE IS PKH.
+          05 PRICE                 USAGE IS LOVELACE.
+          05 END-TIME              USAGE IS TIMESTAMP.
+          05 POLICY                USAGE IS POLICY-ID.
+          05 ASSET-ID              USAGE IS ASSET-NAME.
+          05 REMAINING-TOKENS      USAGE IS TOKEN-AMOUNT.
+      *
+       01 PURCHASE-REDEEMER.
+          05 AMOUNT-TO-BUY         USAGE IS TOKEN-AMOUNT.
+      *
+       01 SALE-CONTEXT.
+          05 TX-TIMESTAMP          USAGE IS TIMESTAMP.
+          05 BUYER-SIGNATURE       USAGE IS PKH.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE.
+      *
+      * Copy datum values to working storage
+           MOVE SELLER OF SALE-DATUM TO SELLER-PKH OF SALE-CONFIG.
+           MOVE PRICE OF SALE-DATUM TO PRICE-PER-TOKEN OF SALE-CONFIG.
+           MOVE END-TIME OF SALE-DATUM TO SALE-END-TIME OF SALE-CONFIG.
+      *
+      * Check sale is still active
+           IF TX-TIMESTAMP OF SALE-CONTEXT > SALE-END-TIME OF SALE-CONFIG
+               REJECT BECAUSE "Sale has ended"
+           END-IF.
+      *
+      * Calculate payment required
+           MOVE AMOUNT-TO-BUY OF PURCHASE-REDEEMER 
+                TO TOKENS-REQUESTED.
+           COMPUTE PAYMENT-REQUIRED = 
+                TOKENS-REQUESTED * PRICE-PER-TOKEN OF SALE-CONFIG.
+      *
+      * Verify sufficient tokens remain
+           IF TOKENS-REQUESTED > REMAINING-TOKENS OF SALE-DATUM
+               REJECT BECAUSE "Insufficient tokens available"
+           END-IF.
+      *
+      * Additional validation would check outputs, minting, etc.
+           GOBACK.
+      *
+       END CONTRACT TOKEN-SALE-CONTRACT.

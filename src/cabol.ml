@@ -56,7 +56,7 @@ let write_output output_dest content =
       Printf.eprintf "Wrote %s\n" filename
 
 let compile_command opts =
-  match Parse.parse_file opts.input_file with
+  match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
       (* Generate UPLC using regular pipeline *)
       let cps_prog = Cabol_cps.Transform.transform_program program in

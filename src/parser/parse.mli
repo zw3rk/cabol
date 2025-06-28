@@ -28,8 +28,14 @@ val parse_string : ?filename:string -> string -> parse_result
     @param source the CABOL source code
     @return Ok with parsed program or Error with parse error *)
 
-val parse_file : string -> parse_result
-(** Parse a file containing CABOL source code.
+val parse_file : ?copy_dirs:string list -> string -> parse_result
+(** Parse a file containing CABOL source code with COPY statement support.
+    @param copy_dirs optional list of directories to search for copybooks
+    @param filename path to the CABOL source file
+    @return Ok with parsed program or Error with parse error *)
+
+val parse_file_raw : string -> parse_result
+(** Parse a file containing CABOL source code without preprocessing.
     @param filename path to the CABOL source file
     @return Ok with parsed program or Error with parse error *)
 
@@ -65,8 +71,9 @@ val validate_program : Ast.program -> parse_result
     @param program the parsed program to validate
     @return Ok with program or Error with validation error *)
 
-val parse_and_validate_file : string -> parse_result
+val parse_and_validate_file : ?copy_dirs:string list -> string -> parse_result
 (** Parse and validate a file.
+    @param copy_dirs optional list of directories to search for copybooks
     @param filename path to the CABOL source file
     @return Ok with validated program or Error with parse/validation error *)
 

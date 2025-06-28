@@ -45,8 +45,27 @@ type level_number =
   | Level20
   | Level25
 
+(** Blockchain-specific usage types *)
+type blockchain_usage =
+  | PKH              (** Public Key Hash - PIC X(56) *)
+  | PolicyId         (** Policy ID - PIC X(56) *)
+  | TxHash           (** Transaction Hash - PIC X(64) *)
+  | ScriptHash       (** Script Hash - PIC X(56) *)
+  | AssetName        (** Asset Name - PIC X(64) *)
+  | DatumHash        (** Datum Hash - PIC X(64) *)
+  | Lovelace         (** ADA amount in lovelace - PIC S9(18) COMP-5 *)
+  | TokenAmount      (** Token amount - PIC S9(18) COMP-5 *)
+  | Timestamp        (** POSIX timestamp - PIC S9(18) COMP-5 *)
+  | Slot             (** Slot number - PIC 9(10) COMP-5 *)
+  | Epoch            (** Epoch number - PIC 9(5) COMP-5 *)
+
 (** Data usage types *)
-type usage = Display | Computational5 | Comp5 | Binary
+type usage = 
+  | Display 
+  | Computational5 
+  | Comp5 
+  | Binary
+  | Blockchain of blockchain_usage  (** New blockchain-specific types *)
 
 (** Arithmetic operators *)
 type arithmetic_op = Add | Subtract | Multiply | Divide
@@ -230,11 +249,25 @@ let string_of_level = function
   | Level20 -> "20"
   | Level25 -> "25"
 
+let string_of_blockchain_usage = function
+  | PKH -> "PKH"
+  | PolicyId -> "POLICY-ID"
+  | TxHash -> "TX-HASH"
+  | ScriptHash -> "SCRIPT-HASH"
+  | AssetName -> "ASSET-NAME"
+  | DatumHash -> "DATUM-HASH"
+  | Lovelace -> "LOVELACE"
+  | TokenAmount -> "TOKEN-AMOUNT"
+  | Timestamp -> "TIMESTAMP"
+  | Slot -> "SLOT"
+  | Epoch -> "EPOCH"
+
 let string_of_usage = function
   | Display -> "DISPLAY"
   | Computational5 -> "COMPUTATIONAL-5"
   | Comp5 -> "COMP-5"
   | Binary -> "BINARY"
+  | Blockchain bu -> string_of_blockchain_usage bu
 
 let string_of_arithmetic_op = function
   | Add -> "+"

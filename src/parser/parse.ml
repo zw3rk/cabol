@@ -4,6 +4,7 @@
     file I/O, lexing, parsing, and error reporting. *)
 
 open Cabol_common
+module Preprocessor = Cabol_preprocessor.Preprocessor
 
 (** Parse result type *)
 type parse_result = Ok of Ast.program | Error of parse_error
@@ -57,8 +58,8 @@ let parse_string ?(filename = "<string>") source =
       Error
         (make_error filename pos ("Unexpected error: " ^ Printexc.to_string e))
 
-(** Parse a file containing CABOL source code *)
-let parse_file filename =
+(** Parse a file containing CABOL source code (without preprocessing) *)
+let parse_file_raw filename =
   try
     let channel = open_in filename in
     let lexbuf = Lexer.from_channel filename channel in
@@ -89,6 +90,35 @@ let parse_file filename =
     in
     close_in channel;
     result
+  with Sys_error msg ->
+    Error { filename; line = 0; column = 0; message = "File error: " ^ msg }
+
+(** Parse a file containing CABOL source code (with preprocessing) *)
+let parse_file ?(copy_dirs = []) filename =
+  try
+    (* Read file content *)
+    let channel = open_in filename in
+    let content = really_input_string channel (in_channel_length channel) in
+    close_in channel;
+    
+    (* Preprocess to expand COPY statements *)
+    let preprocessed = 
+      try
+        Preprocessor.preprocess_file ~copy_dirs ~filename ~content
+      with
+      | Preprocessor.CopyFileNotFound name ->
+          raise (Failure (Printf.sprintf "Copybook not found: %s" name))
+      | Preprocessor.CircularCopy files ->
+          raise (Failure (Printf.sprintf "Circular COPY dependency: %s" 
+                    (String.concat " -> " files)))
+    in
+    
+    (* Parse preprocessed content *)
+    let result = parse_string ~filename preprocessed in
+    (* Expand blockchain types after parsing *)
+    match result with
+    | Ok program -> Ok (Type_expansion.expand_program program)
+    | Error _ as e -> e
   with Sys_error msg ->
     Error { filename; line = 0; column = 0; message = "File error: " ^ msg }
 
@@ -181,8 +211,8 @@ let validate_program program =
 (* Return first error for now *)
 
 (** Parse and validate a file *)
-let parse_and_validate_file filename =
-  match parse_file filename with
+let parse_and_validate_file ?(copy_dirs = []) filename =
+  match parse_file ~copy_dirs filename with
   | Ok program -> validate_program program
   | Error _ as err -> err
 

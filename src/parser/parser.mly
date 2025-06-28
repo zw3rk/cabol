@@ -30,6 +30,7 @@ let opt_value = function
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
+%token COPY REPLACING
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
 %token <string> STRING_LITERAL
@@ -299,6 +300,22 @@ usage_type:
   | COMPUTATIONAL_5 { Computational5 }
   | COMP_5 { Comp5 }
   | BINARY { Binary }
+  | id = IDENTIFIER {
+      (* Handle blockchain types as identifiers *)
+      match String.uppercase_ascii id with
+      | "PKH" -> Blockchain PKH
+      | "POLICY-ID" -> Blockchain PolicyId
+      | "TX-HASH" -> Blockchain TxHash
+      | "SCRIPT-HASH" -> Blockchain ScriptHash
+      | "ASSET-NAME" -> Blockchain AssetName
+      | "DATUM-HASH" -> Blockchain DatumHash
+      | "LOVELACE" -> Blockchain Lovelace
+      | "TOKEN-AMOUNT" -> Blockchain TokenAmount
+      | "TIMESTAMP" -> Blockchain Timestamp
+      | "SLOT" -> Blockchain Slot
+      | "EPOCH" -> Blockchain Epoch
+      | _ -> failwith (Printf.sprintf "Unknown usage type: %s" id)
+    }
 
 occurs_clause:
   | OCCURS n = INTEGER_LITERAL TIMES idx = option(indexed_clause)
