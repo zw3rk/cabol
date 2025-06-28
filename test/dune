@@ -28,3 +28,8 @@
  (public_name test_variable_mapping)
  (name test_variable_mapping)
  (libraries cabol_common cabol_cps cabol_uplc zarith))
+
+(test
+ (name test_replacing_fix)
+ (libraries cabol_preprocessor ounit2 str)
+ (modules test_replacing_fix))

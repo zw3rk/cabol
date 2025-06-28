@@ -483,6 +483,8 @@ reject_statement:
 goback_statement:
   | GOBACK RETURNING value = operand
     { mk_node (GobackStmt (Some value)) $startpos $endpos }
+  | GOBACK
+    { mk_node (GobackStmt None) $startpos $endpos }
 
 accept_statement:
   | ACCEPT
@@ -508,6 +510,8 @@ condition_term:
     { mk_node (CondCompare (left, op, right)) $startpos $endpos }
   | cond_name = IDENTIFIER OF field = IDENTIFIER OF record = IDENTIFIER
     { mk_node (CondQualified (cond_name, field, record)) $startpos $endpos }
+  | cond_name = IDENTIFIER OF record = IDENTIFIER
+    { mk_node (CondIdentifier (cond_name, record)) $startpos $endpos }
   | id1 = IDENTIFIER CONTAINS op = operand
     { mk_node (CondContainsOp (id1, op)) $startpos $endpos }
   | op = operand IN arr = IDENTIFIER

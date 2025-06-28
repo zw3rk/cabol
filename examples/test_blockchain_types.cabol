@@ -29,7 +29,7 @@
           05 PRICE                 USAGE IS LOVELACE.
           05 END-TIME              USAGE IS TIMESTAMP.
           05 POLICY                USAGE IS POLICY-ID.
-          05 ASSET-ID              USAGE IS ASSET-NAME.
+          05 ASSET-NAME            USAGE IS ASSET-NAME.
           05 REMAINING-TOKENS      USAGE IS TOKEN-AMOUNT.
       *
        01 PURCHASE-REDEEMER.
@@ -40,15 +40,15 @@
           05 BUYER-SIGNATURE       USAGE IS PKH.
       *
        PROCEDURE DIVISION.
-       VALIDATE.
+       VALIDATE-PURCHASE.
       *
       * Copy datum values to working storage
-           MOVE SELLER OF SALE-DATUM TO SELLER-PKH OF SALE-CONFIG.
-           MOVE PRICE OF SALE-DATUM TO PRICE-PER-TOKEN OF SALE-CONFIG.
-           MOVE END-TIME OF SALE-DATUM TO SALE-END-TIME OF SALE-CONFIG.
+           MOVE SELLER OF SALE-DATUM TO SELLER-PKH.
+           MOVE PRICE OF SALE-DATUM TO PRICE-PER-TOKEN.
+           MOVE END-TIME OF SALE-DATUM TO SALE-END-TIME.
       *
       * Check sale is still active
-           IF TX-TIMESTAMP OF SALE-CONTEXT > SALE-END-TIME OF SALE-CONFIG
+           IF TX-TIMESTAMP OF SALE-CONTEXT > SALE-END-TIME
                REJECT BECAUSE "Sale has ended"
            END-IF.
       *
@@ -56,7 +56,7 @@
            MOVE AMOUNT-TO-BUY OF PURCHASE-REDEEMER 
                 TO TOKENS-REQUESTED.
            COMPUTE PAYMENT-REQUIRED = 
-                TOKENS-REQUESTED * PRICE-PER-TOKEN OF SALE-CONFIG.
+                TOKENS-REQUESTED * PRICE-PER-TOKEN.
       *
       * Verify sufficient tokens remain
            IF TOKENS-REQUESTED > REMAINING-TOKENS OF SALE-DATUM
@@ -64,6 +64,6 @@
            END-IF.
       *
       * Additional validation would check outputs, minting, etc.
-           GOBACK.
+           GO-BACK.
       *
        END CONTRACT TOKEN-SALE-CONTRACT.

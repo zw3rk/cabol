@@ -62,39 +62,22 @@ let parse_replacing replacing_text =
 (** Apply replacements using pseudo-text delimiters *)
 let apply_replacements replacements content =
   List.fold_left (fun text (pattern, replacement) ->
-    (* Create regex that matches the pattern as whole words/tokens *)
-    let pattern_re = Str.regexp (Str.quote pattern) in
+    (* Create regex that matches the pattern with == delimiters *)
+    let pattern_with_delims = "==" ^ pattern ^ "==" in
+    let pattern_re = Str.regexp (Str.quote pattern_with_delims) in
     Str.global_replace pattern_re replacement text
   ) content replacements
 
 (** Extract COPY statements from content *)
 let extract_copy_stmts content =
-  (* Debug: print when called *)
-  if Sys.getenv_opt "CABOL_DEBUG" <> None then (
-    Printf.eprintf "extract_copy_stmts called, content length: %d\n" (String.length content);
-    (* Show first few lines *)
-    let lines = String.split_on_char '\n' content in
-    List.iteri (fun i line ->
-      if i < 20 && String.contains line 'C' && String.contains line 'O' && String.contains line 'P' && String.contains line 'Y' then
-        Printf.eprintf "  Line %d: %S\n" (i+1) line
-    ) lines;
-    (* Test regex directly *)
-    Printf.eprintf "Testing regex directly...\n";
-    try
-      let _ = Str.search_forward copy_stmt_re content 0 in
-      Printf.eprintf "  -> Regex DOES match!\n"
-    with Not_found ->
-      Printf.eprintf "  -> Regex does NOT match\n"
-  );
   let rec find_all acc pos =
     try
       let _ = Str.search_forward copy_stmt_re content pos in
+      (* Capture positions before accessing groups *)
       let match_start = Str.match_beginning () in
       let match_end = Str.match_end () in
       let matched = Str.matched_string content in
-      let filename = Str.matched_group 2 content in  (* Changed from 1 to 2 *)
-      if Sys.getenv_opt "CABOL_DEBUG" <> None then
-        Printf.eprintf "  find_all: Found match at pos %d, filename=%S\n" match_start filename;
+      let filename = Str.matched_group 2 content in  (* Group 2 is filename *)
       let replacing = 
         try
           (* Try to get the REPLACING group - it might not exist *)
@@ -120,23 +103,8 @@ let extract_copy_stmts content =
         with Not_found | Invalid_argument _ -> None
       in
       let stmt = { filename = String.trim filename; replacing } in
-      (* Debug: print found COPY statement *)
-      if Sys.getenv_opt "CABOL_DEBUG" <> None then
-        Printf.eprintf "Found COPY stmt: filename=%S, start=%d, end=%d\n" stmt.filename match_start match_end;
       find_all ((stmt, match_start, match_end, matched) :: acc) match_end
-    with 
-    | Not_found -> 
-        if Sys.getenv_opt "CABOL_DEBUG" <> None && acc = [] then
-          Printf.eprintf "No COPY statements found by regex\n";
-        List.rev acc
-    | Invalid_argument msg -> 
-        if Sys.getenv_opt "CABOL_DEBUG" <> None then
-          Printf.eprintf "  find_all: Invalid_argument: %s\n" msg;
-        List.rev acc
-    | exn ->
-        if Sys.getenv_opt "CABOL_DEBUG" <> None then
-          Printf.eprintf "  find_all: Exception: %s\n" (Printexc.to_string exn);
-        List.rev acc
+    with Not_found | Invalid_argument _ -> List.rev acc
   in
   find_all [] 0
 
@@ -164,10 +132,6 @@ let rec expand_copy ~copy_dirs ~seen stmt =
 and preprocess_content ~copy_dirs ~seen content =
   let copy_stmts = extract_copy_stmts content in
   
-  (* Debug: print number of COPY statements found *)
-  if Sys.getenv_opt "CABOL_DEBUG" <> None then
-    Printf.eprintf "preprocess_content: found %d COPY statements\n" (List.length copy_stmts);
-  
   (* Process from end to beginning to maintain positions *)
   List.fold_right (fun (stmt, start_pos, end_pos, _) acc ->
     let prefix = String.sub acc 0 start_pos in
@@ -178,6 +142,15 @@ and preprocess_content ~copy_dirs ~seen content =
         (* Add comment about expansion failure *)
         sprintf "* COPY expansion failed: %s\n" (Printexc.to_string exn)
     in
+    (* Ensure proper line breaks: if the prefix doesn't end with a newline
+       and the expanded content doesn't start with one, add one *)
+    let needs_newline_before = 
+      String.length prefix > 0 && 
+      prefix.[String.length prefix - 1] <> '\n' &&
+      String.length expanded > 0 && 
+      expanded.[0] <> '\n' 
+    in
+    let expanded = if needs_newline_before then "\n" ^ expanded else expanded in
     prefix ^ expanded ^ suffix
   ) copy_stmts content
 
