@@ -1,6 +1,7 @@
 (** Code generator from CPS AST to textual UPLC AST *)
 
 open Cabol_cps.Cps_ast
+open Cabol_cps.Field_analysis
 open Uplc_ast
 
 (** Sanitize variable names for UPLC *)
@@ -18,43 +19,31 @@ let fresh_var =
     | "z_2" -> "z"
     | _ -> Printf.sprintf "%s%d" prefix !counter
 
-(** Field position information *)
-module FieldInfo = struct
-  type t = {
-    (* Map from record name to its fields and positions *)
-    linkage_fields : (string * (string * int) list) list;
-    (* Parameter names in order *)
-    linkage_param_names : string list;
-  }
-
-  let empty =
-    {
-      linkage_fields = [];
-      linkage_param_names = [];
-    }
-
-  let lookup_field_position field_name record_name field_info =
-    (* Look up in the linkage fields *)
-    match List.assoc_opt record_name field_info.linkage_fields with
-    | Some fields -> List.assoc_opt field_name fields
-    | None -> None
-end
+(** Helper to extract field path from nested TSelect *)
+let rec extract_field_path term =
+  match term with
+  | TSelect (inner, field) -> 
+      (match extract_field_path inner with
+       | Some (record_name, path) -> Some (record_name, path @ [field])
+       | None -> None)
+  | TVar record_name -> Some (record_name, [])
+  | _ -> None
 
 (** Environment for tracking variable bindings during code generation *)
 module Env = struct
   type t = {
     vars : string list; (* Stack of variable names *)
     conts : (string * term) list; (* Maps continuation names to UPLC terms *)
-    field_info : FieldInfo.t; (* Field position information *)
+    field_info : field_info; (* Field position information from field_analysis *)
   }
 
-  let empty = { vars = []; conts = []; field_info = FieldInfo.empty }
+  let empty = { vars = []; conts = []; field_info = empty_field_info }
   let bind_var var env = { env with vars = var :: env.vars }
 
   let bind_cont k cont_term env =
     { env with conts = (k, cont_term) :: env.conts }
 
-  let with_field_info field_info env = { env with field_info }
+  let with_field_info fi env = { env with field_info = fi }
 
   let lookup_var var env =
     (* Find position in the stack *)
@@ -272,23 +261,19 @@ let rec generate_term env = function
       (* Empty record is unit *)
   | TSelect (record, field) -> (
       (* Field selection with proper offset-based extraction *)
-      let record_term = generate_term env record in
-
-      (* Try to extract record name from TVar if possible *)
-      let record_name =
-        match record with TVar name -> Some name | _ -> None
-      in
-
-      (* Look up field position if we have record name *)
-      match record_name with
-      | Some rname -> (
-          match FieldInfo.lookup_field_position field rname env.field_info with
+      (* Try to extract the full field path from current TSelect *)
+      match extract_field_path (TSelect (record, field)) with
+      | Some (record_name, field_path) -> (
+          (* Look up field position using hierarchical path *)
+          match get_field_position env.field_info record_name field_path with
           | Some position ->
+              (* Generate the record term *)
+              let record_term = generate_term env (TVar record_name) in
               (* Generate field access using position *)
               (* For Plutus Data structures (all LINKAGE SECTION params), we need to destructure *)
               (* Check if this is one of the linkage parameters *)
               if
-                List.mem rname env.field_info.linkage_param_names
+                List.mem record_name env.field_info.linkage_param_names
               then
                 (* Assume these are Data values encoded as lists *)
                 (* Apply tailList position times, then headList *)
@@ -316,33 +301,22 @@ let rec generate_term env = function
                 in
                 extract_field position record_term
           | None ->
-              (* No position info - fall back to hardcoded mapping *)
-              let field_index =
-                match field with
-                (* Datum fields from vesting contract *)
-                | "BENEFICIARY-PKH" | "BENEFICIARY_PKH" -> 0
-                | "DEADLINE-TIMESTAMP" | "DEADLINE_TIMESTAMP" -> 1
-                (* Time validation test fields *)
-                | "DEADLINE" -> 0
-                | "START-TIME" | "START_TIME" -> 1
-                | "EXPIRY" -> 2
-                (* Test field *)
-                | "TEST-FIELD" | "TEST_FIELD" -> 0
-                (* Default to first field *)
-                | _ ->
-                    Printf.eprintf
-                      "Warning: Unknown field '%s', defaulting to index 0\n"
-                      field;
-                    0
-              in
-              (* Use nested tailList/headList to access nth element *)
+              (* No position info - generate the term anyway and show warning *)
+              let record_term = generate_term env record in
+              let field_str = String.concat "." field_path in
+              Printf.eprintf
+                "Warning: Unknown field '%s' in record '%s', defaulting to index 0\n"
+                field_str record_name;
+              (* Use first field as fallback *)
               let rec access_nth n term =
                 if n = 0 then Apply (Builtin HeadList, term)
                 else access_nth (n - 1) (Apply (Builtin TailList, term))
               in
-              access_nth field_index record_term)
+              access_nth 0 record_term)
       | None ->
-          (* Can't determine record name - use fallback *)
+          (* Can't extract field path - fall back to generating record term *)
+          let record_term = generate_term env record in
+          (* Try simple field name lookup as fallback *)
           let field_index =
             match field with
             (* Datum fields from vesting contract *)

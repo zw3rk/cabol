@@ -71,16 +71,10 @@ let compile_command opts =
         Cabol_cps.Field_analysis.analyze_program program final_prog 
       in
       
-      (* Convert field info to codegen format - same structure now *)
-      let codegen_field_info = Cabol_uplc.Codegen_textual.FieldInfo.{
-        linkage_fields = field_info.linkage_fields;
-        linkage_param_names = field_info.linkage_param_names;
-      } in
-      
-      (* Generate UPLC *)
+      (* Generate UPLC with field info *)
       let uplc_prog = 
         Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
-          codegen_field_info final_prog.params final_prog.body 
+          field_info final_prog.params final_prog.body 
       in
       
       (* Apply UPLC optimizations based on level *)

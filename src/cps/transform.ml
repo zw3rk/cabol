@@ -107,15 +107,25 @@ let rec transform_operand ctx = function
   | OpQualified (field, record) ->
       (* Transform qualified field access: field OF record *)
       TSelect (transform_identifier ctx record, field)
-  | OpQualifiedMulti (field, records) ->
+  | OpQualifiedMulti (field, records) -> (
       (* Transform nested qualified field access: field OF group OF record *)
-      (* Build nested TSelect from right to left *)
-      let rec build_nested_select = function
-        | [] -> Error.raise EmptyQualifierList
-        | [ record ] -> transform_identifier ctx record
-        | record :: rest -> TSelect (build_nested_select rest, record)
-      in
-      TSelect (build_nested_select (List.rev records), field)
+      (* The last element in records is the base record variable.
+         For VALID-FROM OF TX-VALID-RANGE OF TX-INFO OF SCRIPT-CTX:
+         - field = "VALID-FROM"
+         - records = ["TX-VALID-RANGE"; "TX-INFO"; "SCRIPT-CTX"]
+         - base record = "SCRIPT-CTX" (last element)
+         - field path = ["TX-INFO"; "TX-VALID-RANGE"] (rest in reverse) *)
+      match List.rev records with
+      | [] -> Error.raise EmptyQualifierList
+      | base_record :: field_names ->
+          (* Build nested TSelect from the base record outward *)
+          let base_term = mk_var (lookup_var ctx base_record) in
+          let result = List.fold_left 
+            (fun acc field_name -> TSelect (acc, field_name)) 
+            base_term 
+            field_names 
+          in
+          TSelect (result, field))
   | OpQualifiedArray (field, record, indices) -> (
       (* Transform qualified array access: field OF record(idx1, idx2) *)
       let field_term = TSelect (transform_identifier ctx record, field) in
