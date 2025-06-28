@@ -43,7 +43,14 @@
            PERFORM VARYING WS-IDX FROM 1 BY 1
                    UNTIL WS-IDX > 7
               IF NOT SIGNATORY(WS-IDX) = SPACES
-                 PERFORM CHECK-SIGNATURE
+      * Inline CHECK-SIGNATURE logic
+                 PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                         UNTIL WS-IDX2 > 10
+                    IF SIGNATORY(WS-IDX) = TX-SIGNATORY(WS-IDX2)
+                       ADD 1 TO WS-VALID-SIGS
+                       EXIT PERFORM
+                    END-IF
+                 END-PERFORM
               END-IF
            END-PERFORM.
       *
@@ -51,16 +58,5 @@
            IF WS-VALID-SIGS < THRESHOLD
               REJECT BECAUSE "Need more signatures"
            END-IF.
-      *
-       CHECK-SIGNATURE.
-           PERFORM VARYING WS-IDX2 FROM 1 BY 1
-                   UNTIL WS-IDX2 > 10
-              IF SIGNATORY(WS-IDX) = TX-SIGNATORY(WS-IDX2)
-                 ADD 1 TO WS-VALID-SIGS
-                 EXIT PERFORM
-              END-IF
-           END-PERFORM.
-      *
-           GO-BACK.
 
        END CONTRACT OPSHIN-MULTISIG.

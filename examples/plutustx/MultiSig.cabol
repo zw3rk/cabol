@@ -41,22 +41,18 @@
            
            PERFORM VARYING WS-IDX FROM 1 BY 1 
                    UNTIL WS-IDX > 3
-              PERFORM CHECK-SIGNATURE
+      * Inline CHECK-SIGNATURE logic
+              PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                      UNTIL WS-IDX2 > 10
+                 IF SIGNATORY-PKH(WS-IDX) = TX-SIGNATORY(WS-IDX2)
+                    ADD 1 TO WS-SIG-COUNT
+                 END-IF
+              END-PERFORM
            END-PERFORM.
       *
       * Verify threshold is met
            IF WS-SIG-COUNT < REQUIRED-SIGS
               REJECT BECAUSE "Insufficient signatures"
            END-IF.
-      *
-       CHECK-SIGNATURE.
-           PERFORM VARYING WS-IDX2 FROM 1 BY 1
-                   UNTIL WS-IDX2 > 10
-              IF SIGNATORY-PKH(WS-IDX) = TX-SIGNATORY(WS-IDX2)
-                 ADD 1 TO WS-SIG-COUNT
-              END-IF
-           END-PERFORM.
-      *
-           GO-BACK.
 
        END CONTRACT MULTISIG.

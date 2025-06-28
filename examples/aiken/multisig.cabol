@@ -41,23 +41,19 @@
            
            PERFORM VARYING WS-IDX FROM 1 BY 1
                    UNTIL WS-IDX > 5
-              PERFORM CHECK-IF-SIGNED
+      * Inline CHECK-IF-SIGNED logic
+              PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                      UNTIL WS-IDX2 > 10
+                 IF SIGNATORY(WS-IDX) = TX-SIGNATORY(WS-IDX2)
+                    ADD 1 TO WS-PRESENT
+                    EXIT PERFORM
+                 END-IF
+              END-PERFORM
            END-PERFORM.
       *
       * Verify threshold met
            IF WS-PRESENT < THRESHOLD
               REJECT BECAUSE "Insufficient signatures"
            END-IF.
-      *
-       CHECK-IF-SIGNED.
-           PERFORM VARYING WS-IDX2 FROM 1 BY 1
-                   UNTIL WS-IDX2 > 10
-              IF SIGNATORY(WS-IDX) = TX-SIGNATORY(WS-IDX2)
-                 ADD 1 TO WS-PRESENT
-                 EXIT PERFORM
-              END-IF
-           END-PERFORM.
-      *
-           GO-BACK.
 
        END CONTRACT AIKEN-MULTISIG.

@@ -34,34 +34,26 @@
       *
            EVALUATE TRUE
               WHEN SPEND-ACTION
-                 PERFORM VALIDATE-SPEND
+      * Inline VALIDATE-SPEND logic
+      * Must be spending purpose
+                 IF NOT SPENDING
+                    REJECT BECAUSE "wrong purpose for spend"
+                 END-IF
+      * Additional spending validation would go here
                  
               WHEN MINT-ACTION
-                 PERFORM VALIDATE-MINT
+      * Inline VALIDATE-MINT logic
+      * Must be minting purpose
+                 IF NOT MINTING
+                    REJECT BECAUSE "wrong purpose for mint"
+                 END-IF
+      * Check positive mint
+                 IF MINT-AMOUNT <= 0
+                    REJECT BECAUSE "negative mint"
+                 END-IF
                  
               WHEN OTHER
                  REJECT BECAUSE "Invalid action"
            END-EVALUATE.
-      *
-       VALIDATE-SPEND.
-      * Must be spending purpose
-           IF NOT SPENDING
-              REJECT BECAUSE "wrong purpose for spend"
-           END-IF.
-      *
-      * Additional spending validation would go here
-      *
-       VALIDATE-MINT.
-      * Must be minting purpose
-           IF NOT MINTING
-              REJECT BECAUSE "wrong purpose for mint"
-           END-IF.
-      *
-      * Check positive mint
-           IF MINT-AMOUNT <= 0
-              REJECT BECAUSE "negative mint"
-           END-IF.
-      *
-           GO-BACK.
 
        END CONTRACT MULTI-VALIDATOR.
