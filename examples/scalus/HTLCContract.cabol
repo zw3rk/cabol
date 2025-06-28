@@ -22,8 +22,8 @@
       * REDEEMER: Claim or refund
        01 HTLC-REDEEMER.
           05 ACTION           PIC X(10).
-             88 CLAIM         VALUE "CLAIM".
-             88 REFUND        VALUE "REFUND".
+       88 CLAIM VALUE IS "CLAIM".
+       88 REFUND VALUE IS "REFUND".
           05 PREIMAGE         PIC X(32).
       *
       * SCRIPT CONTEXT
@@ -35,37 +35,31 @@
                 15 LOWER-BOUND PIC S9(18) COMP-5.
       *
        PROCEDURE DIVISION.
-       VALIDATE-HTLC.
+VALIDATE.
       *
-           EVALUATE TRUE
-              WHEN CLAIM
-                 PERFORM VALIDATE-CLAIM
+           EVALUATE ACTION
+              WHEN "CLAIM"
+      * In real implementation would verify SHA256(PREIMAGE) = HASHLOCK
+      * For now, check preimage is not empty
+                 IF PREIMAGE = SPACES
+                    REJECT BECAUSE "Invalid preimage"
+                 END-IF
+      *
+      * Buyer must sign
+                 VALIDATE SIGNATURE OF BUYER
                  
-              WHEN REFUND
-                 PERFORM VALIDATE-REFUND
+              WHEN "REFUND"
+      * Check deadline passed
+                 IF LOWER-BOUND < DEADLINE
+                    REJECT BECAUSE "Deadline not reached"
+                 END-IF
+      *
+      * Seller must sign
+                 VALIDATE SIGNATURE OF SELLER
                  
               WHEN OTHER
                  REJECT BECAUSE "Invalid HTLC action"
            END-EVALUATE.
-      *
-       VALIDATE-CLAIM.
-      * In real implementation would verify SHA256(PREIMAGE) = HASHLOCK
-      * For now, check preimage is not empty
-           IF PREIMAGE = SPACES
-              REJECT BECAUSE "Invalid preimage"
-           END-IF.
-      *
-      * Buyer must sign
-           VALIDATE SIGNATURE OF BUYER.
-      *
-       VALIDATE-REFUND.
-      * Check deadline passed
-           IF LOWER-BOUND < DEADLINE
-              REJECT BECAUSE "Deadline not reached"
-           END-IF.
-      *
-      * Seller must sign
-           VALIDATE SIGNATURE OF SELLER.
       *
            GO-BACK.
 

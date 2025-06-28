@@ -13,7 +13,7 @@
        WORKING-STORAGE SECTION.
        01 WS-FLAGS.
           05 WS-NFT-FOUND     PIC X VALUE 'N'.
-             88 NFT-FOUND     VALUE 'Y'.
+       88 NFT-FOUND VALUE IS 'Y'.
           05 WS-IDX           PIC 9(2).
           05 WS-IDX2          PIC 9(2).
       *
@@ -28,8 +28,8 @@
       * REDEEMER: Oracle actions
        01 ORACLE-REDEEMER.
           05 ACTION           PIC 9(1).
-             88 CONTINUE      VALUE 0.
-             88 UPDATE        VALUE 1.
+       88 CONTINUE VALUE IS 0.
+       88 UPDATE VALUE IS 1.
           05 NEW-VALUE        PIC S9(18) COMP-5.
           05 NEW-TIMESTAMP    PIC S9(18) COMP-5.
       *
@@ -41,43 +41,40 @@
                    20 ASSET   PIC X(64).
       *
        PROCEDURE DIVISION.
-       VALIDATE-ORACLE.
+VALIDATE.
       *
-           EVALUATE TRUE
-              WHEN UPDATE
-                 PERFORM VALIDATE-UPDATE
+           EVALUATE ACTION
+              WHEN 1
+      * Check oracle NFT is present
+                 MOVE 'N' TO WS-NFT-FOUND
                  
-              WHEN CONTINUE
+                 PERFORM VARYING WS-IDX FROM 1 BY 1
+                         UNTIL WS-IDX > 10 OR WS-NFT-FOUND = 'Y'
+                    PERFORM VARYING WS-IDX2 FROM 1 BY 1
+                            UNTIL WS-IDX2 > 5
+                       IF ASSET(WS-IDX, WS-IDX2) = ORACLE-NFT
+                          MOVE 'Y' TO WS-NFT-FOUND
+                       END-IF
+                    END-PERFORM
+                 END-PERFORM
+      *
+                 IF NOT WS-NFT-FOUND = 'Y'
+                    REJECT BECAUSE "Oracle NFT not found"
+                 END-IF
+      *
+      * Check new timestamp is later
+                 IF NEW-TIMESTAMP <= TIMESTAMP
+                    REJECT BECAUSE "Invalid timestamp"
+                 END-IF
+      *
+      * Note: Would also verify output datum in real implementation
+                 
+              WHEN 0
       *          Just reading - no validation needed
                  CONTINUE
                  
               WHEN OTHER
                  REJECT BECAUSE "Invalid action"
            END-EVALUATE.
-      *
-       VALIDATE-UPDATE.
-      * Check oracle NFT is present
-           MOVE 'N' TO WS-NFT-FOUND.
-           
-           PERFORM VARYING WS-IDX FROM 1 BY 1
-                   UNTIL WS-IDX > 10 OR NFT-FOUND
-              PERFORM VARYING WS-IDX2 FROM 1 BY 1
-                      UNTIL WS-IDX2 > 5
-                 IF ASSET(WS-IDX, WS-IDX2) = ORACLE-NFT
-                    MOVE 'Y' TO WS-NFT-FOUND
-                 END-IF
-              END-PERFORM
-           END-PERFORM.
-      *
-           IF NOT NFT-FOUND
-              REJECT BECAUSE "Oracle NFT not found"
-           END-IF.
-      *
-      * Check new timestamp is later
-           IF NEW-TIMESTAMP <= TIMESTAMP
-              REJECT BECAUSE "Invalid timestamp"
-           END-IF.
-      *
-      * Note: Would also verify output datum in real implementation
       *
        END CONTRACT OPSHIN-ORACLE.

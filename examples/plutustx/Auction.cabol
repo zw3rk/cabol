@@ -23,8 +23,8 @@
       * REDEEMER: Auction actions
        01 AUCTION-REDEEMER.
           05 ACTION           PIC X(10).
-             88 BID-ACTION    VALUE "BID".
-             88 CLOSE-ACTION  VALUE "CLOSE".
+       88 BID-ACTION VALUE IS "BID".
+       88 CLOSE-ACTION VALUE IS "CLOSE".
           05 BID-AMOUNT       PIC S9(18) COMP-5.
       *
       * SCRIPT CONTEXT
@@ -37,37 +37,31 @@
                 15 UPPER-BOUND PIC S9(18) COMP-5.
       *
        PROCEDURE DIVISION.
-       VALIDATE-AUCTION.
+VALIDATE.
       *
-           EVALUATE TRUE
-              WHEN BID-ACTION
-                 PERFORM VALIDATE-BID
+           EVALUATE ACTION
+              WHEN "BID"
+      * Check bid is higher than current
+                 IF BID-AMOUNT <= HIGH-BID
+                    REJECT BECAUSE "Bid too low"
+                 END-IF
+      *
+      * Check deadline not passed
+                 VALIDATE TIME-RANGE IS BEFORE DEADLINE
+      *
+      * Note: In real implementation, would verify output datum
+      * updates HIGH-BIDDER and HIGH-BID correctly
                  
-              WHEN CLOSE-ACTION
-                 PERFORM VALIDATE-CLOSE
+              WHEN "CLOSE"
+      * Check deadline has passed
+                 VALIDATE TIME-RANGE IS AFTER DEADLINE
+      *
+      * Check seller has signed
+                 VALIDATE SIGNATURE OF SELLER
                  
               WHEN OTHER
                  REJECT BECAUSE "Invalid auction action"
            END-EVALUATE.
-      *
-       VALIDATE-BID.
-      * Check bid is higher than current
-           IF BID-AMOUNT <= HIGH-BID
-              REJECT BECAUSE "Bid too low"
-           END-IF.
-      *
-      * Check deadline not passed
-           VALIDATE TIME-RANGE IS BEFORE DEADLINE.
-      *
-      * Note: In real implementation, would verify output datum
-      * updates HIGH-BIDDER and HIGH-BID correctly
-      *
-       VALIDATE-CLOSE.
-      * Check deadline has passed
-           VALIDATE TIME-RANGE IS AFTER DEADLINE.
-      *
-      * Check seller has signed
-           VALIDATE SIGNATURE OF SELLER.
       *
            GO-BACK.
 
