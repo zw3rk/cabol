@@ -1,5 +1,5 @@
 (program 1.0.0
-(lam DATUM_RECORD
+(lam CONTRACT_DATUM
   [(lam a
      (force
        [(builtin ifThenElse)
@@ -8,7 +8,7 @@
            [(builtin headList)
              [(builtin tailList)
                [(builtin tailList)
-                 [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]]]
+                 [(builtin sndPair) [(builtin unConstrData) CONTRACT_DATUM]]]]]]
          (delay (error))
          (delay (con unit ()))]))
     [(lam x (con unit ()))
@@ -16,5 +16,5 @@
         [(builtin headList)
           [(builtin tailList)
             [(builtin tailList)
-              [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]]
+              [(builtin sndPair) [(builtin unConstrData) CONTRACT_DATUM]]]]]
         (con integer 100)]]]))

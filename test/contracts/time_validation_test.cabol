@@ -11,7 +11,7 @@ LINKAGE SECTION.
    05 START-TIME PIC S9(18).
 
 PROCEDURE DIVISION.
-VALIDATE.
+MAIN-LOGIC.
     * Check that transaction is after deadline
     VALIDATE TIME-RANGE IS AFTER DEADLINE.
     

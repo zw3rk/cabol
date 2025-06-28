@@ -10,7 +10,7 @@ LINKAGE SECTION.
    05 AMOUNT PIC 9(10).
 
 PROCEDURE DIVISION.
-VALIDATE.
+MAIN-LOGIC.
     * This should optimize away the lambda
     IF AMOUNT > 1000
         REJECT

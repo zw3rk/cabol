@@ -1,7 +1,5 @@
 (** Integration tests for the full CABOL to UPLC compilation pipeline *)
 
-(* Tests disabled temporarily - uncomment when ounit2 is available *)
-(*
 open OUnit2
 
 (** Helper to compile a CABOL file and return the UPLC output *)
@@ -20,7 +18,7 @@ let compile_file filename =
         | Cabol_cps.Cps_ast.TContApp _ | Cabol_cps.Cps_ast.TApp _ 
         | Cabol_cps.Cps_ast.TPrimApp _ | Cabol_cps.Cps_ast.TLetCont _
         | Cabol_cps.Cps_ast.TRecord _ | Cabol_cps.Cps_ast.TVar _
-        | Cabol_cps.Cps_ast.TConst _ -> false
+        | Cabol_cps.Cps_ast.TValue _ | Cabol_cps.Cps_ast.THalt _ | Cabol_cps.Cps_ast.TError _ -> false
       in
       
       (* Generate the validator based on whether field access is used *)
@@ -28,14 +26,14 @@ let compile_file filename =
         if uses_field_access cps_prog.body then
           Cabol_uplc.Codegen.generate_validator_program cps_prog.params cps_prog.body
         else
-          Cabol_uplc.Codegen.generate_simple_program cps_prog.params cps_prog.body
+          Cabol_uplc.Codegen.generate_program cps_prog.body
       in
       Ok (Cabol_uplc.Uplc_pp.string_of_program uplc_prog)
   | Error err ->
       Error (Cabol_parser.Parse.format_error err)
 
 (** Test that contracts compile without errors *)
-let test_compile_contract name () =
+let test_compile_contract name _ =
   let filename = Printf.sprintf "../contracts/%s.cabol" name in
   match compile_file filename with
   | Ok uplc ->
@@ -52,10 +50,27 @@ let test_compile_contract name () =
 (** Create test suite *)
 let suite =
   "CABOL Compilation Tests" >::: [
-    "compile hello_world" >:: test_compile_contract "hello_world";
-    "compile simple_validator" >:: test_compile_contract "simple_validator";
-    (* Add more contract tests here as they are created *)
+    "compile always_accept" >:: test_compile_contract "always_accept";
+    "compile arithmetic_proper" >:: test_compile_contract "arithmetic_proper";
+    "compile loop_test" >:: test_compile_contract "loop_test";
+    "compile minimal" >:: test_compile_contract "minimal";
+    "compile optimize_test" >:: test_compile_contract "optimize_test";
+    "compile simple" >:: test_compile_contract "simple";
+    "compile source_vars" >:: test_compile_contract "source_vars";
+    "compile tiny" >:: test_compile_contract "tiny";
+    (* Contracts without UPLC output yet - will generate these next *)
+    "compile arithmetic_check" >:: test_compile_contract "arithmetic_check";
+    "compile array_test" >:: test_compile_contract "array_test";
+    "compile many_vars" >:: test_compile_contract "many_vars";
+    "compile multisig" >:: test_compile_contract "multisig";
+    "compile multisig_simple" >:: test_compile_contract "multisig_simple";
+    "compile name_clash_test" >:: test_compile_contract "name_clash_test";
+    "compile nft-mint" >:: test_compile_contract "nft-mint";
+    "compile simple_array" >:: test_compile_contract "simple_array";
+    "compile simple_loop" >:: test_compile_contract "simple_loop";
+    "compile test_goto_def" >:: test_compile_contract "test_goto_def";
+    "compile time_validation_test" >:: test_compile_contract "time_validation_test";
+    "compile vesting" >:: test_compile_contract "vesting";
   ]
 
 let () = run_test_tt_main suite
-*)

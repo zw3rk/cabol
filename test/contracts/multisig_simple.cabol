@@ -20,7 +20,7 @@ LINKAGE SECTION.
    05 TX-SIGNER-3 PIC X(56).
 
 PROCEDURE DIVISION.
-VALIDATE.
+MAIN-LOGIC.
     * Count signatures by checking each signer explicitly
     * This is a workaround until CONTAINS is implemented
     

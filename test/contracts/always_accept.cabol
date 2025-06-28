@@ -16,7 +16,7 @@ LINKAGE SECTION.
    05 FILLER PIC X(1).
 
 PROCEDURE DIVISION.
-VALIDATE.
+MAIN-LOGIC.
     * This contract always accepts - it does nothing and returns success
     * No REJECT statement means the contract succeeds
     

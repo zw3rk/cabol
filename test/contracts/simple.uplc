@@ -1,12 +1,12 @@
 (program 1.0.0
-(lam DATUM_RECORD
-  (lam REDEEMER_RECORD
-    (lam SCRIPT_CONTEXT_RECORD
+(lam CONTRACT_DATUM
+  (lam CONTRACT_REDEEMER
+    (lam CONTRACT_CONTEXT
       (force
         [(builtin ifThenElse)
           [(builtin lessThanInteger)
             (con integer 1000)
             [(builtin headList)
-              [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]
+              [(builtin sndPair) [(builtin unConstrData) CONTRACT_DATUM]]]]
           (delay (error))
           (delay (con unit ()))])))))

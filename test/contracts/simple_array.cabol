@@ -12,7 +12,7 @@ LINKAGE SECTION.
    05 EXPECTED PIC 9(10).
 
 PROCEDURE DIVISION.
-VALIDATE.
+MAIN-LOGIC.
     * Test array access
     IF VALUES(INDEX) = EXPECTED
         * Accept - values match

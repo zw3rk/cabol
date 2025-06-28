@@ -11,7 +11,7 @@ LINKAGE SECTION.
    05 Y PIC 9(10).
 
 PROCEDURE DIVISION.
-VALIDATE.
+MAIN-LOGIC.
     * This should create multiple variables named 'x'
     COMPUTE X = X + 1.
     

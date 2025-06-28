@@ -12,7 +12,7 @@ LINKAGE SECTION.
    05 FIELD3 PIC 9(10).
 
 PROCEDURE DIVISION.
-VALIDATE.
+MAIN-LOGIC.
     * Create many temporary variables to test naming
     COMPUTE FIELD1 = FIELD1 + 1.
     COMPUTE FIELD2 = FIELD2 + 2.
