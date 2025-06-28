@@ -149,13 +149,7 @@ type statement =
       when_clauses : (value_or_condition node * statement node list) list;
       when_other : statement node list option;
     }
-  | PerformStmt of {
-      varying : identifier;
-      from : operand node;
-      by : operand node;
-      until : condition node;
-      body : statement node list;
-    }
+  | PerformStmt of perform_stmt
   | MoveStmt of operand node * identifier
   | AddStmt of operand node * identifier
   | SubtractStmt of operand node * identifier
@@ -175,6 +169,7 @@ type statement =
 and inspect_for =
   | InspectIdentifier of identifier
   | InspectAnyAsset of identifier
+  | InspectAll of identifier
 
 and validate_type =
   | ValidateSignature of identifier
@@ -186,6 +181,16 @@ and assert_type =
   | AssertOutputHasDatum of integer * identifier
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier
+
+and perform_stmt =
+  | PerformParagraph of identifier
+  | PerformVarying of {
+      varying : identifier;
+      from : operand node;
+      by : operand node;
+      until : condition node;
+      body : statement node list;
+    }
 
 type sentence = statement node list
 (** Sentence is a list of statements terminated by period *)

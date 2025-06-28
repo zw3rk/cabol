@@ -36,11 +36,16 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
       let acc'' = List.fold_left collect_stmt_locs acc' then_stmts in
       Option.fold ~none:acc'' ~some:(List.fold_left collect_stmt_locs acc'') else_stmts
       
-  | PerformStmt { varying; body; _ } ->
+  | PerformStmt perform -> (
       let marker = fresh_stmt_id "perform" in
-      let _desc = Printf.sprintf "PERFORM VARYING %s" varying in
-      let acc' = (marker, loc) :: acc in
-      List.fold_left collect_stmt_locs acc' body
+      match perform with
+      | PerformParagraph para ->
+          let _desc = Printf.sprintf "PERFORM %s" para in
+          (marker, loc) :: acc
+      | PerformVarying { varying; body; _ } ->
+          let _desc = Printf.sprintf "PERFORM VARYING %s" varying in
+          let acc' = (marker, loc) :: acc in
+          List.fold_left collect_stmt_locs acc' body)
       
   | GobackStmt _ ->
       let marker = fresh_stmt_id "goback" in

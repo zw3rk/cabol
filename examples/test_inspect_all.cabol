@@ -1,0 +1,30 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. INSPECT-ALL-TEST.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 TEXT-DATA PIC X(50) VALUE "HELLO WORLD HELLO CABOL HELLO TEST".
+       01 CHAR-COUNT PIC 9(5) VALUE 0.
+       01 WORD-COUNT PIC 9(5) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 INPUT-DATA.
+          05 SEARCH-CHAR PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           DISPLAY "Testing INSPECT with ALL"
+           
+           *> Count all occurrences of a character
+           INSPECT TEXT-DATA TALLYING CHAR-COUNT FOR ALL SEARCH-CHAR
+           
+           *> Count specific identifier
+           INSPECT TEXT-DATA TALLYING WORD-COUNT FOR SEARCH-CHAR
+           
+           DISPLAY "Character count complete"
+           GOBACK RETURNING 0.
+      *
+       END CONTRACT INSPECT-ALL-TEST.

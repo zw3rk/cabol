@@ -160,12 +160,16 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
           List.iter check_statement stmts
         ) when_clauses;
         Option.iter (List.iter check_statement) when_other
-    | PerformStmt { varying; from; by; until; body } ->
-        check_identifier varying stmt.loc;
-        check_operand from.node;
-        check_operand by.node;
-        check_condition until;
-        List.iter check_statement body
+    | PerformStmt perform -> (
+        match perform with
+        | PerformParagraph para ->
+            check_identifier para stmt.loc
+        | PerformVarying { varying; from; by; until; body } ->
+            check_identifier varying stmt.loc;
+            check_operand from.node;
+            check_operand by.node;
+            check_condition until;
+            List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
     | MoveStmt (src, dst) ->
         check_operand src.node;
@@ -195,7 +199,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_identifier target stmt.loc;
         check_identifier tallying stmt.loc;
         (match for_what with
-         | InspectIdentifier id | InspectAnyAsset id -> 
+         | InspectIdentifier id | InspectAnyAsset id | InspectAll id -> 
              check_identifier id stmt.loc)
     | RejectStmt _ -> ()
     | GobackStmt opt_op ->

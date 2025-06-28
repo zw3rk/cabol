@@ -118,6 +118,7 @@ let show_value_or_condition = function
 let show_inspect_for = function
   | InspectIdentifier id -> id
   | InspectAnyAsset id -> Printf.sprintf "ANY-ASSET IN %s" id
+  | InspectAll id -> Printf.sprintf "ALL %s" id
 
 (** Show validate type *)
 let show_validate_type = function
@@ -169,13 +170,7 @@ let rec show_statement = function
       Printf.sprintf "EVALUATE %s\n%s%s\nEND-EVALUATE" expr
         (String.concat "\n" when_strs)
         other_str
-  | PerformStmt { varying; from; by; until; body } ->
-      Printf.sprintf
-        "PERFORM VARYING %s FROM %s BY %s UNTIL %s\n        %s\n    END-PERFORM"
-        varying (show_operand from.node) (show_operand by.node)
-        (show_condition until.node)
-        (String.concat "\n        "
-           (List.map (fun s -> show_statement s.node) body))
+  | PerformStmt perform -> show_perform_stmt perform
   | MoveStmt (from, to_var) ->
       Printf.sprintf "MOVE %s TO %s" (show_operand from.node) to_var
   | AddStmt (value, to_var) ->
@@ -206,6 +201,16 @@ let rec show_statement = function
       Printf.sprintf "GOBACK%s" ret_part
   | AcceptStmt -> "ACCEPT TRANSACTION"
   | DisplayStmt op -> Printf.sprintf "DISPLAY %s" (show_operand op)
+
+and show_perform_stmt = function
+  | PerformParagraph para -> Printf.sprintf "PERFORM %s" para
+  | PerformVarying { varying; from; by; until; body } ->
+      Printf.sprintf
+        "PERFORM VARYING %s FROM %s BY %s UNTIL %s\n        %s\n    END-PERFORM"
+        varying (show_operand from.node) (show_operand by.node)
+        (show_condition until.node)
+        (String.concat "\n        "
+           (List.map (fun s -> show_statement s.node) body))
 
 (** Show data description *)
 let show_data_description dd =

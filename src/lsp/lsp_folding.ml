@@ -103,12 +103,17 @@ let extract_folding_ranges (ast : program) =
         (match else_stmts with
          | Some else_stmts -> List.iter process_statement else_stmts
          | None -> ())
-    | PerformStmt { varying; from; by; until; body } ->
-        (* Only fold PERFORM with body (inline PERFORM) *)
-        if stmt.loc.line_start < stmt.loc.line_end then
-          add_range_if_multiline stmt.loc;
-        (* Process nested statements in body *)
-        List.iter process_statement body
+    | PerformStmt perform -> (
+        match perform with
+        | PerformParagraph _ ->
+            (* Simple PERFORM doesn't need folding *)
+            ()
+        | PerformVarying { varying; from; by; until; body } ->
+            (* Only fold PERFORM with body (inline PERFORM) *)
+            if stmt.loc.line_start < stmt.loc.line_end then
+              add_range_if_multiline stmt.loc;
+            (* Process nested statements in body *)
+            List.iter process_statement body)
     | _ -> ()
   in
   

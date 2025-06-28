@@ -104,10 +104,14 @@ let rec collect_stmt_locs value_map acc stmt =
         List.fold_left (collect_stmt_locs value_map) acc stmts) acc when_clauses in
       Option.fold ~none:acc' ~some:(List.fold_left (collect_stmt_locs value_map) acc') when_other
       
-  | PerformStmt { varying; until; body; _ } ->
-      let acc' = (varying, stmt.loc) :: acc in
-      let acc'' = collect_condition_locs value_map acc' until in
-      List.fold_left (collect_stmt_locs value_map) acc'' body
+  | PerformStmt perform -> (
+      match perform with
+      | PerformParagraph para ->
+          (para, stmt.loc) :: acc
+      | PerformVarying { varying; until; body; _ } ->
+          let acc' = (varying, stmt.loc) :: acc in
+          let acc'' = collect_condition_locs value_map acc' until in
+          List.fold_left (collect_stmt_locs value_map) acc'' body)
       
   | DisplayStmt op -> 
       (* Track display operands *)

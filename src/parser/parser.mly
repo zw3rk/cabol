@@ -416,17 +416,19 @@ value_or_condition:
   | cond = condition { mk_node (Condition cond) $startpos $endpos }
 
 perform_statement:
+  | PERFORM para = IDENTIFIER
+    { mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
   | PERFORM VARYING var = IDENTIFIER
     FROM from_val = operand
     BY by_val = operand
     UNTIL until_cond = condition
     body = nonempty_list(statement)
     END_PERFORM
-    { mk_node (PerformStmt { varying = var;
-                             from = mk_node from_val $startpos(from_val) $endpos(from_val);
-                             by = mk_node by_val $startpos(by_val) $endpos(by_val);
-                             until = until_cond;
-                             body }) $startpos $endpos }
+    { mk_node (PerformStmt (PerformVarying { varying = var;
+                                              from = mk_node from_val $startpos(from_val) $endpos(from_val);
+                                              by = mk_node by_val $startpos(by_val) $endpos(by_val);
+                                              until = until_cond;
+                                              body })) $startpos $endpos }
 
 move_statement:
   | MOVE src = operand TO dest = IDENTIFIER
@@ -457,6 +459,7 @@ inspect_statement:
 inspect_for:
   | id = IDENTIFIER { InspectIdentifier id }
   | ANY ASSET OF id = IDENTIFIER { InspectAnyAsset id }
+  | ALL id = IDENTIFIER { InspectAll id }
 
 validate_statement:
   | VALIDATE SIGNATURE OF id = IDENTIFIER

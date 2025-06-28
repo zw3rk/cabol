@@ -1,0 +1,35 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-PERFORM-TEST.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 COUNTER PIC 9(5) VALUE 0.
+       01 RESULT PIC 9(10) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 INPUT-DATA.
+          05 MAX-COUNT PIC 9(5).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           DISPLAY "Starting simple PERFORM test"
+           
+           *> Test simple PERFORM paragraph call
+           PERFORM INIT-VALUES
+           
+           *> Test PERFORM VARYING loop
+           PERFORM VARYING COUNTER FROM 1 BY 1 UNTIL COUNTER > MAX-COUNT
+               ADD COUNTER TO RESULT
+           END-PERFORM
+           
+           DISPLAY "Final result"
+           GOBACK RETURNING 0.
+       
+       INIT-VALUES.
+           MOVE 0 TO RESULT
+           DISPLAY "Values initialized".
+      *
+       END CONTRACT SIMPLE-PERFORM-TEST.

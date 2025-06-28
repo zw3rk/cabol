@@ -167,12 +167,16 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
           List.iter check_statement stmts
         ) when_clauses;
         Option.iter (List.iter check_statement) when_other
-    | Ast.PerformStmt { varying; from; by; until; body } ->
-        check_undefined_ident varying stmt.Ast.loc;
-        check_operand from.loc from.node;
-        check_operand by.loc by.node;
-        check_condition until;
-        List.iter check_statement body
+    | Ast.PerformStmt perform -> (
+        match perform with
+        | Ast.PerformParagraph para ->
+            check_undefined_ident para stmt.Ast.loc
+        | Ast.PerformVarying { varying; from; by; until; body } ->
+            check_undefined_ident varying stmt.Ast.loc;
+            check_operand from.loc from.node;
+            check_operand by.loc by.node;
+            check_condition until;
+            List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
     | Ast.MoveStmt (src, dst) ->
         check_operand src.loc src.node;
@@ -202,7 +206,7 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
         check_undefined_ident target stmt.Ast.loc;
         check_undefined_ident tallying stmt.Ast.loc;
         (match for_what with
-         | Ast.InspectIdentifier id | Ast.InspectAnyAsset id -> 
+         | Ast.InspectIdentifier id | Ast.InspectAnyAsset id | Ast.InspectAll id -> 
              check_undefined_ident id stmt.Ast.loc)
     | Ast.RejectStmt _ -> ()
     | Ast.GobackStmt opt_op ->
