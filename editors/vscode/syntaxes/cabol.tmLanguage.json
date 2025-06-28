@@ -47,6 +47,10 @@
           "match": "\\b(MOVE|TO|ADD|SUBTRACT|MULTIPLY|DIVIDE|COMPUTE|GIVING)\\b"
         },
         {
+          "name": "keyword.control.copy.cabol",
+          "match": "\\b(COPY|REPLACING|BY)\\b"
+        },
+        {
           "name": "keyword.control.io.cabol",
           "match": "\\b(DISPLAY|ACCEPT)\\b"
         },
@@ -77,6 +81,10 @@
         {
           "name": "keyword.other.data.cabol",
           "match": "\\b(OCCURS|TIMES|FILLER|VALUE|VALUES)\\b"
+        },
+        {
+          "name": "storage.type.blockchain.cabol",
+          "match": "\\b(PKH|POLICY-ID|TX-HASH|SCRIPT-HASH|ASSET-NAME|DATUM-HASH|LOVELACE|TOKEN-AMOUNT|TIMESTAMP|SLOT|EPOCH)\\b"
         }
       ]
     },

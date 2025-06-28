@@ -7,6 +7,8 @@ CABOL is a COBOL-inspired domain-specific language designed for writing smart co
 - **COBOL-like Syntax**: Familiar structure with divisions (IDENTIFICATION, ENVIRONMENT, DATA, PROCEDURE)
 - **Smart Contract Focused**: Built-in support for Cardano concepts (datum, redeemer, script context)
 - **Type Safety**: Picture clauses for data types, computational types for efficiency
+- **Blockchain Type Shorthands**: Simplified USAGE types for common blockchain data (PKH, LOVELACE, etc.)
+- **COPY Statement Support**: Include reusable code from copybooks with REPLACING support
 - **Optimization**: Multiple optimization levels (O0, O1, O2) for contract size reduction
 - **Language Server Protocol (LSP)**: Full IDE support with diagnostics, completion, and more
 - **VSCode Extension**: First-class editor support with syntax highlighting
@@ -135,6 +137,54 @@ MAIN.
 END CONTRACT MyContract.
 ```
 
+### Blockchain Type Shorthands
+
+CABOL provides convenient type shorthands for common blockchain data:
+
+```cobol
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WALLET-ADDRESS       USAGE IS PKH.           * Expands to PIC X(56)
+01 TOKEN-BALANCE        USAGE IS LOVELACE.     * Expands to PIC S9(18) COMP-5  
+01 LOCK-TIME           USAGE IS TIMESTAMP.     * Expands to PIC S9(18) COMP-5
+01 TOKEN-POLICY        USAGE IS POLICY-ID.     * Expands to PIC X(56)
+```
+
+Available blockchain types:
+- `PKH` - Public Key Hash (28 bytes)
+- `POLICY-ID` - Currency Policy ID
+- `TX-HASH` - Transaction Hash (32 bytes)
+- `SCRIPT-HASH` - Script Hash
+- `ASSET-NAME` - Asset Name within a policy
+- `DATUM-HASH` - Datum Hash
+- `LOVELACE` - ADA amount in lovelace
+- `TOKEN-AMOUNT` - Native token amount
+- `TIMESTAMP` - POSIX timestamp
+- `SLOT` - Slot number
+- `EPOCH` - Epoch number
+
+### COPY Statement Support
+
+Include reusable code from copybooks:
+
+```cobol
+DATA DIVISION.
+LINKAGE SECTION.
+* Include standard types
+COPY common/types.
+
+* Include with replacements
+COPY templates/datum
+     REPLACING ==PREFIX== BY ==VESTING==
+               ==MAX-SIZE== BY ==10==.
+```
+
+Use the `-I` flag to specify copybook directories:
+
+```bash
+dune exec bin/cabol -- compile -I copybooks contract.cabol -o contract.uplc
+```
+
 ### Compilation
 
 Compile CABOL to UPLC:
@@ -147,6 +197,12 @@ With optimization:
 
 ```bash
 dune exec bin/cabol -- compile contract.cabol -o contract.uplc -O2
+```
+
+With copybook paths:
+
+```bash
+dune exec bin/cabol -- compile -I copybooks -I lib contract.cabol -o contract.uplc
 ```
 
 ### Testing
