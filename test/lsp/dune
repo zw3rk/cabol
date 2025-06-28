@@ -1,5 +1,5 @@
 (executables
- (names test_vscode_extension test_locations test_word_extraction test_symbol_lookup test_linkage_symbols test_group_items test_pic_types test_custom_linkage test_debug_locations test_detailed_locations test_folding_ranges)
+ (names test_vscode_extension test_locations test_word_extraction test_symbol_lookup test_linkage_symbols test_group_items test_pic_types test_custom_linkage test_debug_locations test_detailed_locations test_folding_ranges test_hover_corrected)
  (libraries 
   cabol.lsp
   cabol.parser
