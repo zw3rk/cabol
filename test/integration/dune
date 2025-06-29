@@ -12,6 +12,3 @@
  (name test_basic_compilation)
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2))
 
-(executable
- (name test_lexer_debug)
- (libraries cabol_parser cabol_common))

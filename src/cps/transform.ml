@@ -530,7 +530,7 @@ let rec transform_stmt ctx stmt =
       (* GOBACK RETURNING value - this should halt execution with the return value *)
       match ret with
       | Some op -> THalt (transform_operand ctx op)
-      | None -> Error.raise (InvalidGobackStatement "GOBACK must have RETURNING clause"))
+      | None -> THalt (mk_value VUnit)  (* GO-BACK without RETURNING acts like ACCEPT *))
   | AcceptStmt ->
       (* ACCEPT TRANSACTION - returns unit and halts *)
       THalt (mk_value VUnit)

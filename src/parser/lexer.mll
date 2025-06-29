@@ -138,7 +138,6 @@ rule token = parse
       | "PIC" -> PIC
       | "USAGE" -> USAGE
       | "DISPLAY" -> DISPLAY
-      | "COMPUTATIONAL-5" -> COMPUTATIONAL_5
       | "COMP-5" -> COMP_5
       | "BINARY" -> BINARY
       | "STAKE-CREDENTIAL" -> STAKE_CREDENTIAL
@@ -340,7 +339,6 @@ let string_of_token = function
   | Parser.PIC -> "PIC"
   | Parser.USAGE -> "USAGE"
   | Parser.DISPLAY -> "DISPLAY"
-  | Parser.COMPUTATIONAL_5 -> "COMPUTATIONAL-5"
   | Parser.COMP_5 -> "COMP-5"
   | Parser.STAKE_CREDENTIAL -> "STAKE-CREDENTIAL"
   | Parser.REWARD_ADDRESS -> "REWARD-ADDRESS"
