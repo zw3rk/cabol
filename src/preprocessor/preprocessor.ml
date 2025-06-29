@@ -2,6 +2,9 @@
 
 open Printf
 
+(* Global cache instance *)
+let cache = Preprocessor_cache.create ()
+
 type copy_stmt = {
   filename : string;
   replacing : (string * string) list option;
@@ -50,12 +53,9 @@ let find_copybook ~copy_dirs name =
       | Some path -> path
       | None -> raise (CopyFileNotFound name)
 
-(** Read entire file content *)
+(** Read a file - use cached version *)
 let read_file filename =
-  let ic = open_in filename in
-  let content = really_input_string ic (in_channel_length ic) in
-  close_in ic;
-  content
+  Preprocessor_cache.read_file_cached cache filename
 
 (** Parse REPLACING clause to extract pairs *)
 let parse_replacing replacing_text =
@@ -241,6 +241,16 @@ let rec process_replace_directives content =
 
 (** Preprocess content by expanding all COPY statements and processing REPLACE directives *)
 and preprocess_content ~copy_dirs ~seen content =
+  (* Check cache first *)
+  match Preprocessor_cache.get_processed cache content seen with
+  | Some result -> result
+  | None ->
+      (* Not in cache, process normally *)
+      let result = preprocess_content_uncached ~copy_dirs ~seen content in
+      Preprocessor_cache.store_processed cache content seen result;
+      result
+
+and preprocess_content_uncached ~copy_dirs ~seen content =
   (* First process REPLACE directives *)
   let content = process_replace_directives content in
   
@@ -309,3 +319,11 @@ let preprocess_file ~copy_dirs ~filename ~content =
   | CircularCopy files ->
       failwith (sprintf "Circular COPY dependency detected: %s" 
         (String.concat " -> " (List.rev files)))
+
+(** Clear the cache *)
+let clear_cache () =
+  Preprocessor_cache.clear cache
+
+(** Get cache statistics *)
+let cache_stats () =
+  Preprocessor_cache.stats cache

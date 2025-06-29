@@ -68,3 +68,10 @@ val extract_replace_pairs : string -> (string * string) list
     @param content Content to process
     @return Content with REPLACE directives processed *)
 val process_replace_directives : string -> string
+
+(** [clear_cache ()] clears all cached data.
+    Useful when files have been modified outside the preprocessor. *)
+val clear_cache : unit -> unit
+
+(** [cache_stats ()] returns a string describing cache statistics *)
+val cache_stats : unit -> string
