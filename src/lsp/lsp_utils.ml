@@ -415,6 +415,7 @@ let build_document_symbols (prog : program) =
     let level_to_int = function
       | Level01 -> 1 | Level05 -> 5 | Level10 -> 10 
       | Level15 -> 15 | Level20 -> 20 | Level25 -> 25 | Level77 -> 77
+      | Level88 -> 88
     in
     
     (* Build tree structure *)
@@ -739,6 +740,7 @@ let get_data_item_children (prog : program) (item_name : string) =
               let parent_level = match desc.level with
                 | Level01 -> 1 | Level05 -> 5 | Level10 -> 10
                 | Level15 -> 15 | Level20 -> 20 | Level25 -> 25 | Level77 -> 77
+                | Level88 -> 88
               in
               let rec collect_children acc = function
                 | [] -> List.rev acc
@@ -748,6 +750,7 @@ let get_data_item_children (prog : program) (item_name : string) =
                         let child_level = match child_desc.level with
                           | Level01 -> 1 | Level05 -> 5 | Level10 -> 10
                           | Level15 -> 15 | Level20 -> 20 | Level25 -> 25 | Level77 -> 77
+                          | Level88 -> 88
                         in
                         if child_level > parent_level then
                           (* This is a child *)

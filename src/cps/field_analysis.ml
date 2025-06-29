@@ -37,6 +37,7 @@ let level_to_int = function
   | Level20 -> 20
   | Level25 -> 25
   | Level77 -> 77
+  | Level88 -> 88
 
 (** Collect field declarations from DATA sections preserving hierarchy *)
 let collect_field_info (program : Cabol_common.Ast.program) : field_info =

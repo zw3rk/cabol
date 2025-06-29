@@ -44,6 +44,7 @@ type level_number =
   | Level15
   | Level20
   | Level25
+  | Level88
 
 (** Blockchain-specific usage types *)
 type blockchain_usage =
@@ -255,6 +256,7 @@ let string_of_level = function
   | Level15 -> "15"
   | Level20 -> "20"
   | Level25 -> "25"
+  | Level88 -> "88"
 
 let string_of_blockchain_usage = function
   | PKH -> "PKH"

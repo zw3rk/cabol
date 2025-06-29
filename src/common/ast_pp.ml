@@ -16,6 +16,7 @@ let show_level_number = function
   | Level15 -> "15"
   | Level20 -> "20"
   | Level25 -> "25"
+  | Level88 -> "88"
 
 (** Show blockchain usage type *)
 let show_blockchain_usage = function

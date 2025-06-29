@@ -39,6 +39,7 @@ type level_number =
   | Level15
   | Level20
   | Level25
+  | Level88
 
 (** Blockchain-specific usage types *)
 type blockchain_usage =

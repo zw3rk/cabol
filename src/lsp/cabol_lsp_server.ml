@@ -422,7 +422,7 @@ class cabol_lsp_server =
                                         let level = match cd.level with
                                           | Ast.Level01 -> "01" | Ast.Level05 -> "05" | Ast.Level10 -> "10"
                                           | Ast.Level15 -> "15" | Ast.Level20 -> "20" | Ast.Level25 -> "25"
-                                          | Ast.Level77 -> "77"
+                                          | Ast.Level77 -> "77" | Ast.Level88 -> "88"
                                         in
                                         let pic = match cd.picture with
                                           | Some p -> Printf.sprintf " PIC %s" p
@@ -453,6 +453,7 @@ class cabol_lsp_server =
                                      | Ast.Level15 -> "\n\nLevel: 15"
                                      | Ast.Level20 -> "\n\nLevel: 20"
                                      | Ast.Level25 -> "\n\nLevel: 25"
+                                     | Ast.Level88 -> "\n\nLevel: 88"
                                    in
                                    let struct_info = 
                                      match desc.level with
@@ -511,7 +512,7 @@ class cabol_lsp_server =
                                               let level = match cd.level with
                                                 | Ast.Level01 -> "01" | Ast.Level05 -> "05" | Ast.Level10 -> "10"
                                                 | Ast.Level15 -> "15" | Ast.Level20 -> "20" | Ast.Level25 -> "25"
-                                                | Ast.Level77 -> "77"
+                                                | Ast.Level77 -> "77" | Ast.Level88 -> "88"
                                               in
                                               let pic = match cd.picture with
                                                 | Some p -> Printf.sprintf " PIC %s" p

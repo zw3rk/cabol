@@ -36,7 +36,7 @@ let () =
                   (match desc.level with
                    | Level01 -> "01" | Level05 -> "05" | Level10 -> "10"
                    | Level15 -> "15" | Level20 -> "20" | Level25 -> "25"
-                   | Level77 -> "77")
+                   | Level77 -> "77" | Level88 -> "88")
             | ConditionName cond ->
                 Printf.printf "  - %s (condition)\n" cond.name
           ) (List.take (min 5 (List.length entries)) entries)
