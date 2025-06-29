@@ -1,4 +1,0 @@
-       IDENTIFICATION DIVISION.
-       DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       01 my-var PIC 9(3).
