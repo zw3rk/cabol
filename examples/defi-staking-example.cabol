@@ -1,0 +1,103 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. DEFI-STAKING-EXAMPLE.
+       AUTHOR. "CABOL-EXAMPLES".
+       VERSION. "1.0.0".
+      *****************************************************************
+      * Example DeFi staking contract using standard copybooks
+      *****************************************************************
+       
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      * Include common utilities
+       COPY common/time-validation
+            REPLACING ==PREFIX== BY ==STAKE-==.
+       
+       COPY common/value-calculations
+            REPLACING ==PREFIX== BY ==STAKE-==
+                      ==MAX-ASSETS== BY ==2==.
+       
+      * Include staking-specific structures
+       COPY domain/defi/staking-rewards
+            REPLACING ==PREFIX== BY ==POOL-==
+                      ==MAX-STAKERS== BY ==100==.
+       
+       01 WS-CALCULATIONS.
+          05 WS-ELAPSED-TIME        USAGE IS SLOT.
+          05 WS-REWARD-AMOUNT       USAGE IS TOKEN-AMOUNT.
+          05 WS-NEW-TOTAL           USAGE IS TOKEN-AMOUNT.
+       
+       LINKAGE SECTION.
+       01 STAKING-DATUM.
+          05 DATUM-TYPE             PIC X(10).
+             88 POOL-DATUM          VALUE "POOL".
+             88 STAKER-DATUM        VALUE "STAKER".
+          05 POOL-DATA.
+             COPY domain/defi/staking-rewards
+                  REPLACING ==PREFIX== BY ==DATUM-==
+                            ==MAX-STAKERS== BY ==1==.
+       
+       01 STAKING-REDEEMER.
+          05 ACTION                 PIC X(10).
+             88 STAKE-TOKENS        VALUE "STAKE".
+             88 UNSTAKE-TOKENS      VALUE "UNSTAKE".
+             88 CLAIM-REWARDS       VALUE "CLAIM".
+       
+       01 SCRIPT-CONTEXT.
+          COPY common/script_context
+               REPLACING ==MAX-INPUTS== BY ==5==
+                         ==MAX-OUTPUTS== BY ==5==
+                         ==MAX-SIGNERS== BY ==1==.
+       
+       PROCEDURE DIVISION USING STAKING-DATUM STAKING-REDEEMER SCRIPT-CONTEXT.
+       
+       MAIN-VALIDATION.
+      * Get current time for calculations
+           MOVE VALID-FROM OF TX-VALID-RANGE OF TX-INFO 
+                OF SCRIPT-CONTEXT TO STAKE-DEADLINE.
+           
+      * Route to appropriate validation based on action
+           EVALUATE TRUE
+               WHEN STAKE-TOKENS
+                   PERFORM VALIDATE-STAKE
+               WHEN UNSTAKE-TOKENS
+                   PERFORM VALIDATE-UNSTAKE
+               WHEN CLAIM-REWARDS
+                   PERFORM VALIDATE-CLAIM
+               WHEN OTHER
+                   EXIT PROGRAM RETURNING FALSE
+           END-EVALUATE.
+           
+           EXIT PROGRAM RETURNING TRUE.
+       
+       VALIDATE-STAKE.
+      * Check minimum stake amount
+           IF DATUM-STAKED-AMOUNT OF POOL-DATA < DATUM-MIN-STAKE-AMOUNT OF POOL-DATA
+               EXIT PROGRAM RETURNING FALSE
+           END-IF.
+           
+      * Verify tokens are being locked
+           MOVE DATUM-STAKED-AMOUNT OF POOL-DATA TO STAKE-TOTAL-ADA.
+           SET STAKE-ADA-OK TO TRUE.
+       
+       VALIDATE-UNSTAKE.
+      * Check lock period has passed
+           COMPUTE WS-ELAPSED-TIME = STAKE-DEADLINE - DATUM-STAKE-TIMESTAMP OF POOL-DATA.
+           IF WS-ELAPSED-TIME < DATUM-LOCK-PERIOD OF POOL-DATA
+               EXIT PROGRAM RETURNING FALSE
+           END-IF.
+       
+       VALIDATE-CLAIM.
+      * Calculate pending rewards
+           COMPUTE WS-ELAPSED-TIME = STAKE-DEADLINE - DATUM-LAST-CLAIM-TIME OF POOL-DATA.
+           COMPUTE WS-REWARD-AMOUNT = 
+               DATUM-STAKED-AMOUNT OF POOL-DATA * DATUM-REWARD-RATE OF POOL-DATA * WS-ELAPSED-TIME / 86400.
+           
+      * Verify reward amount matches
+           IF WS-REWARD-AMOUNT NOT = DATUM-PENDING-REWARDS OF POOL-DATA
+               EXIT PROGRAM RETURNING FALSE
+           END-IF.
+       
+       END CONTRACT DEFI-STAKING-EXAMPLE.
