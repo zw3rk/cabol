@@ -116,17 +116,14 @@ let rec transform_operand ctx = function
          - records = ["TX-VALID-RANGE"; "TX-INFO"; "SCRIPT-CTX"]
          - base record = "SCRIPT-CTX" (last element)
          - field path = ["TX-INFO"; "TX-VALID-RANGE"] (rest in reverse) *)
-      match List.rev records with
-      | [] -> Error.raise EmptyQualifierList
-      | base_record :: field_names ->
-          (* Build nested TSelect from the base record outward *)
-          let base_term = mk_var (lookup_var ctx base_record) in
-          let result = List.fold_left 
-            (fun acc field_name -> TSelect (acc, field_name)) 
-            base_term 
-            field_names 
-          in
-          TSelect (result, field))
+      (* Process the list from right to left without reversing *)
+      let rec build_selects = function
+        | [] -> Error.raise EmptyQualifierList
+        | [base_record] -> TSelect (mk_var (lookup_var ctx base_record), field)
+        | record :: rest ->
+            TSelect (build_selects rest, record)
+      in
+      build_selects records)
   | OpQualifiedArray (field, record, indices) -> (
       (* Transform qualified array access: field OF record(idx1, idx2) *)
       let field_term = TSelect (transform_identifier ctx record, field) in
@@ -881,19 +878,7 @@ and transform_inspect ctx target tallying for_what =
 (** Transform data division to context and initialization *)
 let transform_data_division data_div =
   let process_entries_with_positions entries =
-    let rec assign_positions pos entries =
-      match entries with
-      | [] -> []
-      | entry :: rest -> (
-          match entry.node with
-          | DataDescription desc ->
-              (* Map field name to its position *)
-              (desc.name, pos) :: assign_positions (pos + 1) rest
-          | ConditionName _ ->
-              (* Skip condition names - they don't take up a position *)
-              assign_positions pos rest)
-    in
-    assign_positions 0 entries
+    Transform_perf.assign_field_positions entries
   in
   
   (* Process condition names from entries *)
@@ -902,33 +887,7 @@ let transform_data_division data_div =
   in
 
   (* Process working storage entries to get variable names and initial values *)
-  let ws_vars =
-    List.fold_left
-      (fun acc entry ->
-        match entry.node with
-        | DataDescription desc ->
-            let initial_value =
-              match desc.usage with
-              | Some Binary -> mk_value (VString "") (* Empty bytestring *)
-              | _ -> (
-                  (* Check for VALUE clause *)
-                  match desc.value with
-                  | Some (OpInteger n) -> mk_value (VInt n)
-                  | Some (OpLiteral s) -> mk_value (VString s)
-                  | Some _ ->
-                      mk_value (VInt 0) (* Other operand types default to 0 *)
-                  | None -> (
-                      (* Default based on picture *)
-                      match desc.picture with
-                      | Some pic when String.contains pic '9' ->
-                          mk_value (VInt 0) (* Numeric *)
-                      | _ -> mk_value (VString "")))
-              (* Alphanumeric *)
-            in
-            (desc.name, initial_value) :: acc
-        | ConditionName _ -> acc)
-      [] data_div.node.working_storage
-  in
+  let ws_vars = Transform_perf.build_var_init_list data_div.node.working_storage in
 
   (* Process linkage records *)
   let linkage_fields =
@@ -945,21 +904,14 @@ let transform_data_division data_div =
     List.fold_left
       (fun acc (name, _loc, entries) ->
         let record_conditions = collect_condition_names entries in
-        (* Prefix condition variable names with record name for linkage records *)
-        List.fold_left
-          (fun acc' (var, conds) ->
-            (* Add to existing conditions for this variable *)
-            let existing = try List.assoc var acc' with Not_found -> [] in
-            (var, conds @ existing) :: List.remove_assoc var acc'
-          )
-          acc
-          record_conditions
+        record_conditions @ acc
       )
       []
       data_div.node.linkage_records
   in
   
-  let condition_values = ws_conditions @ linkage_conditions in
+  (* Merge condition lists efficiently *)
+  let condition_values = Transform_perf.merge_condition_lists (ws_conditions @ linkage_conditions) in
   
   let ctx =
     {
