@@ -286,11 +286,11 @@ pic_clause:
 
 /* Handle picture strings */
 picture_string:
-  | i = IDENTIFIER LPAREN n = INTEGER_LITERAL RPAREN
-    { i ^ "(" ^ string_of_int n ^ ")" }
+  | p = PICTURE_STRING { p }
   | n = INTEGER_LITERAL LPAREN m = INTEGER_LITERAL RPAREN
     { string_of_int n ^ "(" ^ string_of_int m ^ ")" }
-  | p = PICTURE_STRING { p }
+  | i = IDENTIFIER LPAREN n = INTEGER_LITERAL RPAREN
+    { i ^ "(" ^ string_of_int n ^ ")" }
   | i = IDENTIFIER { i }
 
 usage_clause:

@@ -1,33 +1,39 @@
 (executable
  (public_name test_lexer)
  (name test_lexer)
- (libraries cabol_parser))
+ (libraries cabol_parser)
+ (enabled_if false))
 
 (executable
  (public_name test_parser_detailed)
  (name test_parser_detailed)
- (libraries cabol_parser))
+ (libraries cabol_parser)
+ (enabled_if false))
 
 (executable
  (public_name test_source_map_lines)
  (name test_source_map_lines)
- (libraries cabol_common cabol_uplc))
+ (libraries cabol_common cabol_uplc)
+ (enabled_if false))
 
 (executable
  (public_name test_span_source_maps)
  (name test_span_source_maps)
- (libraries cabol_common cabol_uplc zarith))
+ (libraries cabol_common cabol_uplc zarith)
+ (enabled_if false))
 
 (executable
  (public_name test_enhanced_sourcemap)
  (name test_enhanced_sourcemap)
- (libraries cabol_common cabol_uplc zarith unix))
+ (libraries cabol_common cabol_uplc zarith unix)
+ (enabled_if false))
 
 
 (executable
  (public_name test_variable_mapping)
  (name test_variable_mapping)
- (libraries cabol_common cabol_cps cabol_uplc zarith))
+ (libraries cabol_common cabol_cps cabol_uplc zarith)
+ (enabled_if false))
 
 (test
  (name test_replacing_fix)

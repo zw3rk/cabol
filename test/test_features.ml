@@ -23,7 +23,7 @@ END CONTRACT TestBasic.
 |} in
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      assert_equal "TestBasic" ast.contract_id
+      assert_equal "TestBasic" ast.identification.node.contract_id
   | Error err ->
       assert_failure ("Parse failed: " ^ Cabol_parser.Parse.format_error err)
 
@@ -48,7 +48,7 @@ END CONTRACT TestCPS.
       let cps_prog = Cabol_cps.Transform.transform_program ast in
       assert_bool "CPS transform succeeded" true
   | Error err ->
-      assert_failure err
+      assert_failure (Cabol_parser.Parse.format_error err)
 
 let suite =
   "CABOL Tests" >::: [

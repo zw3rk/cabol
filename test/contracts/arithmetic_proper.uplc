@@ -1,27 +1,27 @@
 (program 1.0.0
-(lam DATUM_RECORD
-  (lam REDEEMER_RECORD
-    (lam SCRIPT_CONTEXT_RECORD
+(lam CALCULATION_DATUM
+  (lam CALCULATION_REDEEMER
+    (lam CALCULATION_CONTEXT
       [(lam TOTAL_PRICE
          (force
            [(builtin ifThenElse)
              [(builtin lessThanInteger)
                [(builtin headList)
-                 [(builtin sndPair) [(builtin unConstrData) REDEEMER_RECORD]]]
+                 [(builtin sndPair)
+                   [(builtin unConstrData) CALCULATION_REDEEMER]]]
                TOTAL_PRICE]
              (delay (error))
              (delay (con unit ()))]))
         [(lam y
-           [(lam z z)
-             [(builtin addInteger)
-               [(builtin headList)
-                 [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]
-               y]])
-          [(lam x [(lam c c) [(builtin divideInteger) x (con integer 100)]])
-            [(lam f f)
-              [(builtin multiplyInteger)
-                [(builtin headList)
-                  [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]
-                [(builtin headList)
-                  [(builtin tailList)
-                    [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]]]]]]))))
+           [(builtin addInteger)
+             [(builtin headList)
+               [(builtin sndPair) [(builtin unConstrData) CALCULATION_DATUM]]]
+             y])
+          [(lam x [(builtin divideInteger) x (con integer 100)])
+            [(builtin multiplyInteger)
+              [(builtin headList)
+                [(builtin sndPair) [(builtin unConstrData) CALCULATION_DATUM]]]
+              [(builtin headList)
+                [(builtin tailList)
+                  [(builtin sndPair)
+                    [(builtin unConstrData) CALCULATION_DATUM]]]]]]]]))))
