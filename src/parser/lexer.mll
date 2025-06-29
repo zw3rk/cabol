@@ -43,9 +43,9 @@ let alphanumeric = letter | digit | '-' | '_'
 let identifier = letter alphanumeric*
 let integer = digit+
 
-(* Picture string - handled specially after PIC/PICTURE keywords *)
-let pic_digit = ['0'-'9']
-let pic_char = ['S' '9' 'V' 'X' 'A' 'U']
+(* Picture string pattern - matches complete picture strings after PIC/PICTURE *)
+(* This includes all valid COBOL picture characters and repetition counts *)
+let pic_string = ['S' 's' '9' 'X' 'x' 'A' 'a' 'V' 'v' 'Z' 'z' 'P' 'p' '+' '-' ',' '.' '$' 'B' 'b' '0' 'C' 'c' 'D' 'd' 'R' 'r' '*' '(' ')' '/' '1'-'9' '0']+
 
 (* Main lexing rules *)
 rule token = parse
@@ -204,6 +204,7 @@ rule token = parse
       | "AND" -> AND
       | "OR" -> OR
       | "TRUE" -> TRUE
+      | "FALSE" -> FALSE
       | "FUNCTION" -> FUNCTION
       | "ALL" -> ALL
       | "COPY" -> COPY
@@ -220,6 +221,12 @@ rule token = parse
   | _ as c        { 
       raise (LexError (Printf.sprintf "Unexpected character: %c" c, lexbuf.lex_curr_p))
     }
+
+(* Special rule for after PIC/PICTURE keyword *)
+and pic_clause = parse
+  | whitespace    { pic_clause lexbuf }  (* Skip whitespace *)
+  | pic_string as ps { PICTURE_STRING ps }
+  | ""            { token lexbuf }  (* No picture string found, continue normal lexing *)
 
 (* Comment handling - COBOL style line comments starting with * *)
 and comment = parse
@@ -264,6 +271,12 @@ and escape cont = parse
     }
 
 {
+(** State variable to track if we should look for picture strings *)
+let pic_mode = ref false
+
+(** Queue for tokens that need to be returned *)
+let token_queue = Queue.create ()
+
 (** Create a lexer from a string *)
 let from_string filename str =
   let lexbuf = Lexing.from_string str in
@@ -277,7 +290,23 @@ let from_channel filename chan =
   lexbuf
 
 (** Get the next token *)
-let next_token lexbuf = token lexbuf
+let next_token lexbuf =
+  (* Check if we have queued tokens first *)
+  if not (Queue.is_empty token_queue) then
+    Queue.take token_queue
+  else
+    let tok = 
+      if !pic_mode then begin
+        pic_mode := false;
+        pic_clause lexbuf
+      end else
+        token lexbuf
+    in
+    match tok with
+    | PIC | PICTURE -> 
+        pic_mode := true;
+        tok
+    | _ -> tok
 
 (** Convert token to string for debugging *)
 let string_of_token = function

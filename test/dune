@@ -9,3 +9,8 @@
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
  (modules test_features)
  (package cabol))
+
+(test
+ (name test_pic_parsing)
+ (libraries cabol_parser)
+ (modules test_pic_parsing))
