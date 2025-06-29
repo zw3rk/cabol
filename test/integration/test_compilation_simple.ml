@@ -15,7 +15,9 @@ let compile_string str =
   let cps = Transform.transform_program ast in
   
   (* Generate UPLC as validator *)
-  let uplc = Codegen.generate_validator_program ["datum"; "redeemer"; "scriptContext"] cps.body in
+  let field_info = Cabol_cps.Field_analysis.analyze_program ast cps in
+  let uplc = Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
+    field_info cps.params cps.body in
   uplc
 
 (** Test result type *)

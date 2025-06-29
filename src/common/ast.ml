@@ -65,7 +65,6 @@ type blockchain_usage =
 (** Data usage types *)
 type usage = 
   | Display 
-  | Computational5 
   | Comp5 
   | Binary
   | Blockchain of blockchain_usage  (** New blockchain-specific types *)
@@ -275,7 +274,6 @@ let string_of_blockchain_usage = function
 
 let string_of_usage = function
   | Display -> "DISPLAY"
-  | Computational5 -> "COMPUTATIONAL-5"
   | Comp5 -> "COMP-5"
   | Binary -> "BINARY"
   | Blockchain bu -> string_of_blockchain_usage bu

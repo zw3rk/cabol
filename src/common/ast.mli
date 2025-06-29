@@ -60,7 +60,6 @@ type blockchain_usage =
 (** Data usage types *)
 type usage = 
   | Display 
-  | Computational5 
   | Comp5 
   | Binary
   | Blockchain of blockchain_usage  (** New blockchain-specific types *)

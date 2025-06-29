@@ -472,7 +472,6 @@ class cabol_lsp_server =
                                      | Some u -> 
                                          let usage_str = match u with
                                            | Ast.Display -> "DISPLAY"
-                                           | Ast.Computational5 -> "COMPUTATIONAL-5"
                                            | Ast.Comp5 -> "COMP-5"
                                            | Ast.Binary -> "BINARY"
                                            | Ast.Blockchain bu -> Ast.string_of_blockchain_usage bu

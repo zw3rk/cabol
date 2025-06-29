@@ -300,7 +300,7 @@ usage_clause:
 
 usage_type:
   | DISPLAY { Display }
-  | COMPUTATIONAL_5 { Computational5 }
+  | COMPUTATIONAL_5 { Comp5 }
   | COMP_5 { Comp5 }
   | BINARY { Binary }
   | STAKE_CREDENTIAL { Blockchain StakeCredential }

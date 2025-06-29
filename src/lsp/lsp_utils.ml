@@ -370,7 +370,6 @@ let build_document_symbols (prog : program) =
              | Some usage ->
                  let usage_str = match usage with
                    | Display -> "DISPLAY"
-                   | Computational5 -> "COMP-5"
                    | Comp5 -> "COMP-5"
                    | Binary -> "BINARY"
                    | Blockchain bu -> Cabol_common.Ast.string_of_blockchain_usage bu

@@ -7,7 +7,9 @@ let compile_source source =
   match Cabol_parser.Parse.parse_string source with
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
-      let uplc_prog = Cabol_uplc.Codegen.generate_program cps_prog.body in
+      let field_info = Cabol_cps.Field_analysis.analyze_program program cps_prog in
+      let uplc_prog = Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
+        field_info cps_prog.params cps_prog.body in
       Ok (Cabol_uplc.Uplc_pp.string_of_program uplc_prog)
   | Error err ->
       Error (Cabol_parser.Parse.format_error err)
@@ -17,6 +19,8 @@ let test_simple_accept _ =
   let source = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. SimpleAccept.
+
+ENVIRONMENT DIVISION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -49,6 +53,8 @@ let test_copy_statement _ =
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestCopy.
 
+ENVIRONMENT DIVISION.
+
 DATA DIVISION.
 LINKAGE SECTION.
 COPY script_context.
@@ -73,6 +79,8 @@ let test_blockchain_types _ =
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestBlockchain.
 
+ENVIRONMENT DIVISION.
+
 DATA DIVISION.
 LINKAGE SECTION.
 01 CONTRACT-DATUM.
@@ -96,6 +104,8 @@ let test_condition_names _ =
   let source = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestConditions.
+
+ENVIRONMENT DIVISION.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -125,6 +135,8 @@ let test_perform_paragraph _ =
   let source = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestPerform.
+
+ENVIRONMENT DIVISION.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.

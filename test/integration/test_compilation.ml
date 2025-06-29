@@ -22,11 +22,10 @@ let compile_file filename =
       in
       
       (* Generate the validator based on whether field access is used *)
+      let field_info = Cabol_cps.Field_analysis.analyze_program program cps_prog in
       let uplc_prog = 
-        if uses_field_access cps_prog.body then
-          Cabol_uplc.Codegen.generate_validator_program cps_prog.params cps_prog.body
-        else
-          Cabol_uplc.Codegen.generate_program cps_prog.body
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
+          field_info cps_prog.params cps_prog.body
       in
       Ok (Cabol_uplc.Uplc_pp.string_of_program uplc_prog)
   | Error err ->
