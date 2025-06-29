@@ -144,8 +144,11 @@ let format_syntax_error filename pos message source_line =
   (* Try to provide specific error message based on context *)
   let last_token = 
     try
-      let words = Str.split (Str.regexp "[ \t]+") source_line in
-      List.nth words (List.length words - 1)
+      (* Split by whitespace and punctuation to get actual tokens *)
+      let words = Str.split (Str.regexp "[ \t\\.]+") source_line in
+      (* Filter out empty strings *)
+      let words = List.filter (fun s -> s <> "") words in
+      if words = [] then "" else List.nth words (List.length words - 1)
     with _ -> ""
   in
   
