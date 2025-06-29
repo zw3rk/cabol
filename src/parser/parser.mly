@@ -24,7 +24,7 @@ let opt_value = function
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE
 %token DATA WORKING_STORAGE LINKAGE
-%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES
+%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES REDEFINES
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
@@ -211,12 +211,13 @@ data_entry_non_01:
 data_description_entry_non_01:
   | level = level_number_non_01
     name = IDENTIFIER
+    redefines = option(redefines_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines })
               $startpos $endpos }
 
 level_number_non_01:
@@ -244,12 +245,13 @@ data_entry:
 data_description_entry:
   | level = level_number
     name = IDENTIFIER
+    redefines = option(redefines_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines })
               $startpos $endpos }
 
 condition_name_entry:
@@ -277,6 +279,9 @@ level_number:
       | 25 -> Level25
       | _ -> failwith (Printf.sprintf "Invalid level number: %d" n)
     }
+
+redefines_clause:
+  | REDEFINES id = IDENTIFIER { id }
 
 pic_clause:
   | PICTURE pic = picture_string { pic }
@@ -515,10 +520,6 @@ condition:
 condition_term:
   | left = arithmetic_expression op = comparison_op right = arithmetic_expression
     { mk_node (CondCompare (left, op, right)) $startpos $endpos }
-  | cond_name = IDENTIFIER OF field = IDENTIFIER OF record = IDENTIFIER
-    { mk_node (CondQualified (cond_name, field, record)) $startpos $endpos }
-  | cond_name = IDENTIFIER OF record = IDENTIFIER
-    { mk_node (CondIdentifier (cond_name, record)) $startpos $endpos }
   | id1 = IDENTIFIER CONTAINS op = operand
     { mk_node (CondContainsOp (id1, op)) $startpos $endpos }
   | op = operand IN arr = IDENTIFIER
@@ -529,13 +530,22 @@ condition_term:
     { mk_node CondTrue $startpos $endpos }
   | FALSE
     { mk_node CondFalse $startpos $endpos }
-  | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
-    { mk_node (CondFunction (fname, args)) $startpos $endpos }
   | LPAREN c = condition RPAREN
     { c }
   | id = IDENTIFIER
-    { (* Single identifier - likely a level 88 condition name - must be last to avoid conflicts *)
+    { (* Single identifier - likely a level 88 condition name *)
       mk_node (CondIdentifier (id, "")) $startpos $endpos }
+  | field = IDENTIFIER OF rest = qualified_chain
+    { (* Qualified condition - convert to comparison *)
+      let op = match rest with
+        | [record] -> OpQualified (field, record)
+        | _ -> OpQualifiedMulti (field, rest)
+      in
+      mk_node (CondCompare (
+        mk_node (AEOperand op) $startpos $endpos,
+        Equal,
+        mk_node (AEOperand (OpIdentifier "TRUE")) $startpos $endpos
+      )) $startpos $endpos }
 
 comparison_op:
   | IS EQUAL TO { Equal }

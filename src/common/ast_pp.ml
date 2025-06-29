@@ -107,9 +107,6 @@ let rec show_condition = function
         (show_condition c2.node)
   | CondTrue -> "TRUE"
   | CondFalse -> "FALSE"
-  | CondFunction (fname, args) ->
-      Printf.sprintf "FUNCTION %s(%s)" fname
-        (String.concat ", " (List.map show_operand args))
 
 (** Show value or condition *)
 let show_value_or_condition = function
@@ -216,6 +213,11 @@ and show_perform_stmt = function
 
 (** Show data description *)
 let show_data_description dd =
+  let redefines_part =
+    match dd.redefines with
+    | None -> ""
+    | Some r -> Printf.sprintf " REDEFINES %s" r
+  in
   let pic_part =
     match dd.picture with None -> "" | Some p -> Printf.sprintf " PIC %s" p
   in
@@ -240,9 +242,9 @@ let show_data_description dd =
     | None -> ""
     | Some v -> Printf.sprintf " VALUE %s" (show_operand v)
   in
-  Printf.sprintf "%s %s%s%s%s%s."
+  Printf.sprintf "%s %s%s%s%s%s%s."
     (show_level_number dd.level)
-    dd.name pic_part usage_part occurs_part value_part
+    dd.name redefines_part pic_part usage_part occurs_part value_part
 
 (** Show condition name *)
 let show_condition_name (cn : condition_name) =

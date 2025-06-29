@@ -140,8 +140,6 @@ and collect_condition_locs value_map acc cond =
       let acc' = collect_condition_locs value_map acc left in
       collect_condition_locs value_map acc' right
   | CondNot c -> collect_condition_locs value_map acc c
-  | CondFunction (fname, _args) ->
-      (fname, cond.loc) :: acc
   | _ -> acc
 
 (** Collect locations from data entries *)

@@ -145,9 +145,6 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
     | Ast.CondAnd (c1, c2) | Ast.CondOr (c1, c2) ->
         check_condition c1;
         check_condition c2
-    | Ast.CondFunction (func, args) ->
-        check_undefined_ident func cond.Ast.loc;
-        List.iter (check_operand cond.loc) args
     | Ast.CondTrue | Ast.CondFalse -> ()
   in
   

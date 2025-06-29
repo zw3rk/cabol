@@ -1,0 +1,43 @@
+# CABOL Changelog
+
+All notable changes to the CABOL language and compiler will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- **REDEFINES Clause**: Standard COBOL feature for reinterpreting storage
+  - Added REDEFINES token to lexer and parser
+  - Extended data_description AST to include redefines field
+  - Updated pretty printer to display REDEFINES clauses
+  - Example usage:
+    ```cobol
+    05 DATE-YYYYMMDD PIC 9(8).
+    05 DATE-PARTS REDEFINES DATE-YYYYMMDD.
+        10 YEAR PIC 9(4).
+        10 MONTH PIC 99.
+        10 DAY PIC 99.
+    ```
+
+### Removed
+- **BREAKING**: Removed `IF FUNCTION` syntax from CABOL to maintain standard COBOL compliance
+  - The `IF FUNCTION` construct was a non-standard CABOL extension that allowed functions returning boolean values to be used directly in conditions
+  - Standard COBOL does not support this syntax - function results must be stored in variables first
+  - This removal eliminates parser conflicts between function calls in conditions vs arithmetic expressions
+  - Migration: Replace `IF FUNCTION hash-matches(x, y)` with:
+    ```cobol
+    COMPUTE result = FUNCTION hash-matches(x, y)
+    IF result = TRUE
+    ```
+  - Affected files: parser.mly, ast.ml, ast.mli, transform.ml, ast_pp.ml, lsp_utils.ml, diagnostics.ml, add_locations.ml, add_locations_enhanced.ml, transform_refactored.ml
+
+### Fixed
+- Fixed PIC clause parsing with context-sensitive lexing (18/20 tests passing)
+- Fixed GO-BACK keyword recognition (was incorrectly recognized as GOBACK)
+- Removed COMPUTATIONAL-5 from lexer and parser (only COMP-5 is supported)
+- Reduced parser conflicts from 64 to 34 total:
+  - Removed IF FUNCTION: 64 → 49 conflicts
+  - Removed condition-specific qualified field rules: 49 → 36 conflicts
+  - Cleaned up grammar ambiguities: 36 → 34 conflicts

@@ -95,8 +95,6 @@ and collect_condition_locs acc cond =
       let acc' = collect_condition_locs acc left in
       collect_condition_locs acc' right
   | CondNot c -> collect_condition_locs acc c
-  | CondFunction (fname, _args) ->
-      (fname, cond.loc) :: acc
   | _ -> acc
 
 (** Collect locations from data entries *)

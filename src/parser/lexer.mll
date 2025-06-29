@@ -150,6 +150,7 @@ rule token = parse
       | "ZERO" -> ZERO
       | "ZEROS" -> ZEROS
       | "ZEROES" -> ZEROES
+      | "REDEFINES" -> REDEFINES
       
       (* PROCEDURE DIVISION keywords *)
       | "PROCEDURE" -> PROCEDURE
@@ -350,6 +351,7 @@ let string_of_token = function
   | Parser.ZERO -> "ZERO"
   | Parser.ZEROS -> "ZEROS"
   | Parser.ZEROES -> "ZEROES"
+  | Parser.REDEFINES -> "REDEFINES"
   | Parser.PROCEDURE -> "PROCEDURE"
   | Parser.IF -> "IF"
   | Parser.ELSE -> "ELSE"

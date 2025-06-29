@@ -115,8 +115,6 @@ type condition =
   | CondOr of condition node * condition node (* condition OR condition *)
   | CondTrue (* TRUE literal *)
   | CondFalse (* FALSE literal *)
-  | CondFunction of
-      identifier * operand list (* FUNCTION call returning boolean *)
 
 (** Value or condition for EVALUATE statements *)
 type value_or_condition = ValueCond of operand | Condition of condition node
@@ -128,6 +126,7 @@ type data_description = {
   usage : usage option;
   occurs : (integer * identifier option) option; (* times, indexed by *)
   value : operand option;
+  redefines : identifier option; (* REDEFINES clause *)
 }
 (** Data description entry *)
 

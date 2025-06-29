@@ -1,45 +1,5 @@
 
-** Conflict (reduce/reduce) in state 294.
-** Tokens involved: VALIDATE SUBTRACT RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
-** The following explanations concentrate on token RPAREN.
-** This state is reached from program after reading:
-
-identification_division environment_division data_division PROCEDURE DIVISION DOT IDENTIFIER DOT IF LPAREN FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN
-
-** The derivations that appear below have the following common factor:
-** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
-
-program 
-identification_division environment_division data_division procedure_division END CONTRACT IDENTIFIER DOT EOF 
-                                                           PROCEDURE DIVISION DOT list(paragraph) 
-                                                                                  paragraph list(paragraph) 
-                                                                                  IDENTIFIER DOT list(sentence) 
-                                                                                                 sentence list(sentence) 
-                                                                                                 nonempty_list(statement) DOT 
-                                                                                                 statement 
-                                                                                                 if_statement 
-                                                                                                 IF condition nonempty_list(statement) option(else_clause) END_IF 
-                                                                                                    condition_term 
-                                                                                                    (?)
-
-** In state 294, looking ahead at RPAREN, reducing production
-** condition_term -> FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN
-** is permitted because of the following sub-derivation:
-
-LPAREN condition RPAREN // lookahead token appears
-       condition_term // lookahead token is inherited
-       FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN . 
-
-** In state 294, looking ahead at RPAREN, reducing production
-** operand -> FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN
-** is permitted because of the following sub-derivation:
-
-arithmetic_expression comparison_op arithmetic_expression 
-LPAREN arithmetic_expression RPAREN // lookahead token appears
-       operand // lookahead token is inherited
-       FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN . 
-
-** Conflict (reduce/reduce) in state 287.
+** Conflict (reduce/reduce) in state 286.
 ** Tokens involved: VALIDATE SUBTRACT RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
 ** The following explanations concentrate on token RPAREN.
 ** This state is reached from program after reading:
@@ -62,7 +22,7 @@ identification_division environment_division data_division procedure_division EN
                                                                                                     condition_term 
                                                                                                     (?)
 
-** In state 287, looking ahead at RPAREN, reducing production
+** In state 286, looking ahead at RPAREN, reducing production
 ** condition_term -> IDENTIFIER OF IDENTIFIER OF IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
@@ -70,7 +30,7 @@ LPAREN condition RPAREN // lookahead token appears
        condition_term // lookahead token is inherited
        IDENTIFIER OF IDENTIFIER OF IDENTIFIER . 
 
-** In state 287, looking ahead at RPAREN, reducing production
+** In state 286, looking ahead at RPAREN, reducing production
 ** qualified_chain -> IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
@@ -81,7 +41,7 @@ LPAREN arithmetic_expression RPAREN // lookahead token appears
                      IDENTIFIER OF qualified_chain // lookahead token is inherited
                                    IDENTIFIER . 
 
-** Conflict (reduce/reduce) in state 285.
+** Conflict (reduce/reduce) in state 284.
 ** Tokens involved: VALIDATE SUBTRACT RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
 ** The following explanations concentrate on token RPAREN.
 ** This state is reached from program after reading:
@@ -104,7 +64,7 @@ identification_division environment_division data_division procedure_division EN
                                                                                                     condition_term 
                                                                                                     (?)
 
-** In state 285, looking ahead at RPAREN, reducing production
+** In state 284, looking ahead at RPAREN, reducing production
 ** condition_term -> IDENTIFIER OF IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
@@ -112,7 +72,7 @@ LPAREN condition RPAREN // lookahead token appears
        condition_term // lookahead token is inherited
        IDENTIFIER OF IDENTIFIER . 
 
-** In state 285, looking ahead at RPAREN, reducing production
+** In state 284, looking ahead at RPAREN, reducing production
 ** qualified_chain -> IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
@@ -122,7 +82,7 @@ LPAREN arithmetic_expression RPAREN // lookahead token appears
        IDENTIFIER OF qualified_chain // lookahead token is inherited
                      IDENTIFIER . 
 
-** Conflict (shift/reduce) in state 283.
+** Conflict (shift/reduce) in state 282.
 ** Tokens involved: VALIDATE SUBTRACT RPAREN REJECT PERFORM MOVE INSPECT IN IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
 ** The following explanations concentrate on token IN.
 ** This state is reached from program after reading:
@@ -145,20 +105,20 @@ identification_division environment_division data_division procedure_division EN
                                                                                                     condition_term 
                                                                                                     (?)
 
-** In state 283, looking ahead at IN, reducing production
+** In state 282, looking ahead at IN, reducing production
 ** operand -> IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
 operand IN IDENTIFIER // lookahead token appears
 IDENTIFIER . 
 
-** In state 283, looking ahead at IN, shifting is permitted
+** In state 282, looking ahead at IN, shifting is permitted
 ** because of the following sub-derivation:
 
 operand IN IDENTIFIER 
 IDENTIFIER . IN IDENTIFIER 
 
-** Conflict (shift/reduce) in state 208.
+** Conflict (shift/reduce) in state 207.
 ** Token involved: INTEGER_LITERAL
 ** This state is reached from program after reading:
 
@@ -174,7 +134,7 @@ identification_division environment_division data_division procedure_division EN
                                                                                                LINKAGE SECTION DOT list(linkage_record) 
                                                                                                                    (?)
 
-** In state 208, looking ahead at INTEGER_LITERAL, shifting is permitted
+** In state 207, looking ahead at INTEGER_LITERAL, shifting is permitted
 ** because of the following sub-derivation:
 
 linkage_record list(linkage_record) 
@@ -184,7 +144,7 @@ INTEGER_LITERAL record_name DOT list(data_entry_non_01)
                                 level_number_non_01 IDENTIFIER option(pic_clause) option(usage_clause) option(occurs_clause) option(value_clause) DOT 
                                 . INTEGER_LITERAL 
 
-** In state 208, looking ahead at INTEGER_LITERAL, reducing production
+** In state 207, looking ahead at INTEGER_LITERAL, reducing production
 ** list(data_entry_non_01) ->
 ** is permitted because of the following sub-derivation:
 
@@ -192,7 +152,7 @@ linkage_record list(linkage_record) // lookahead token appears because list(link
 INTEGER_LITERAL record_name DOT list(data_entry_non_01) // lookahead token is inherited
                                 . 
 
-** Conflict (shift/reduce) in state 202.
+** Conflict (shift/reduce) in state 201.
 ** Token involved: INTEGER_LITERAL
 ** This state is reached from program after reading:
 
@@ -208,7 +168,7 @@ identification_division environment_division data_division procedure_division EN
                                                                                                LINKAGE SECTION DOT list(linkage_record) 
                                                                                                                    (?)
 
-** In state 202, looking ahead at INTEGER_LITERAL, shifting is permitted
+** In state 201, looking ahead at INTEGER_LITERAL, shifting is permitted
 ** because of the following sub-derivation:
 
 linkage_record list(linkage_record) 
@@ -219,7 +179,7 @@ LEVEL01 record_name DOT list(data_entry_non_01)
                                           level_number_non_01 IDENTIFIER option(pic_clause) option(usage_clause) option(occurs_clause) option(value_clause) DOT 
                                           . INTEGER_LITERAL 
 
-** In state 202, looking ahead at INTEGER_LITERAL, reducing production
+** In state 201, looking ahead at INTEGER_LITERAL, reducing production
 ** list(data_entry_non_01) ->
 ** is permitted because of the following sub-derivation:
 
@@ -228,7 +188,7 @@ LEVEL01 record_name DOT list(data_entry_non_01) // lookahead token is inherited
                         data_entry_non_01 list(data_entry_non_01) // lookahead token is inherited
                                           . 
 
-** Conflict (shift/reduce) in state 186.
+** Conflict (shift/reduce) in state 185.
 ** Token involved: INTEGER_LITERAL
 ** This state is reached from program after reading:
 
@@ -244,7 +204,7 @@ identification_division environment_division data_division procedure_division EN
                                                                                                LINKAGE SECTION DOT list(linkage_record) 
                                                                                                                    (?)
 
-** In state 186, looking ahead at INTEGER_LITERAL, shifting is permitted
+** In state 185, looking ahead at INTEGER_LITERAL, shifting is permitted
 ** because of the following sub-derivation:
 
 linkage_record list(linkage_record) 
@@ -254,7 +214,7 @@ LEVEL01 record_name DOT list(data_entry_non_01)
                         level_number_non_01 IDENTIFIER option(pic_clause) option(usage_clause) option(occurs_clause) option(value_clause) DOT 
                         . INTEGER_LITERAL 
 
-** In state 186, looking ahead at INTEGER_LITERAL, reducing production
+** In state 185, looking ahead at INTEGER_LITERAL, reducing production
 ** list(data_entry_non_01) ->
 ** is permitted because of the following sub-derivation:
 

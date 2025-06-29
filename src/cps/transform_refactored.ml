@@ -356,8 +356,6 @@ let rec transform_condition ctx cond =
         (left_result, left, TIf (TVar left_result, mk_value (VBool true), right))
   | CondTrue -> mk_value (VBool true)
   | CondFalse -> mk_value (VBool false)
-  | CondFunction (fname, args) ->
-      transform_operand ctx (OpFunctionCall (fname, args))
   | CondQualified (cond_name, field, record) ->
       let field_term = TSelect (transform_identifier ctx record, field) in
       TApp

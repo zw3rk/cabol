@@ -474,9 +474,6 @@ let rec transform_condition ctx cond =
   | CondFalse ->
       (* FALSE literal *)
       mk_value (VBool false)
-  | CondFunction (fname, args) ->
-      (* Function call returning boolean *)
-      transform_operand ctx (OpFunctionCall (fname, args))
   | CondQualified (cond_name, field, record) ->
       (* Check qualified condition: cond-name OF field OF record *)
       let field_term = TSelect (transform_identifier ctx record, field) in

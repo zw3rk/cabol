@@ -138,9 +138,6 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | CondAnd (c1, c2) | CondOr (c1, c2) ->
         check_condition c1;
         check_condition c2
-    | CondFunction (func, args) ->
-        check_identifier func cond.loc;
-        List.iter check_operand args
     | CondTrue | CondFalse -> ()
   in
   
