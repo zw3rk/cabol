@@ -9,8 +9,14 @@ let test_replacing_pattern _ =
 |} in
   let replacements = [(":DATUM:", "CONTRACT")] in
   let result = Cabol_preprocessor.Preprocessor.apply_replacements replacements content in
-  assert_bool "Should replace :DATUM: with CONTRACT" 
-    (Str.string_match (Str.regexp ".*CONTRACT-FIELD.*") result 0)
+  (* Check if the result contains CONTRACT-FIELD *)
+  let contains_contract_field = 
+    try 
+      let _ = Str.search_forward (Str.regexp "CONTRACT-FIELD") result 0 in
+      true
+    with Not_found -> false
+  in
+  assert_bool "Should replace :DATUM: with CONTRACT" contains_contract_field
 
 let suite =
   "COPY REPLACING tests" >::: [
