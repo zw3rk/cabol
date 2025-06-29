@@ -6,6 +6,13 @@
 open Cabol_common.Ast
 open Cps_ast
 module Error = Transform_error
+module Utils = Transform_utils
+
+(* Import commonly used functions *)
+let fresh_var = Utils.fresh_var
+let fresh_cont = Utils.fresh_cont
+let mk_var = Utils.mk_var
+let mk_value = Utils.mk_value
 
 type context = {
   (* Variable mappings *)
@@ -38,17 +45,8 @@ let lookup_var ctx id =
 (** Transform an identifier that might be a field access *)
 let transform_identifier ctx id =
   (* Check if this is a field access in any linkage record *)
-  let rec check_linkage_records records param_names =
-    match records, param_names with
-    | (record_name, fields) :: rest_records, param_name :: rest_params ->
-        (try
-           let _ = List.assoc id fields in
-           Some (TSelect (mk_var param_name, id))
-         with Not_found -> check_linkage_records rest_records rest_params)
-    | _ -> None
-  in
-  match check_linkage_records ctx.linkage_fields ctx.linkage_param_names with
-  | Some term -> term
+  match Utils.FieldResolver.find_field_in_linkage ctx.linkage_fields ctx.linkage_param_names [id] with
+  | Some field_info -> TSelect (mk_var field_info.param_name, id)
   | None -> mk_var (lookup_var ctx id)
 
 (** Add variable binding to context *)
@@ -506,27 +504,15 @@ let rec transform_stmt ctx stmt =
       (* MOVE statement creates a new binding that shadows the old one *)
       TLet (dest, src_term, mk_value VUnit)
   | AddStmt (src, dest) ->
-      let k = fresh_cont "add" in
-      let result = fresh_var "add_result" in
-      TLetCont
-        ( k,
-          [ result ],
-          TLet (dest, TVar result, mk_value VUnit),
-          TPrimApp
-            ( PAdd,
-              [ transform_identifier ctx dest; transform_operand ctx src.node ],
-              k ) )
+      Utils.CpsPatterns.binary_op_assign PAdd
+        (transform_identifier ctx dest)
+        (transform_operand ctx src.node)
+        dest "add"
   | SubtractStmt (src, dest) ->
-      let k = fresh_cont "sub" in
-      let result = fresh_var "sub_result" in
-      TLetCont
-        ( k,
-          [ result ],
-          TLet (dest, TVar result, mk_value VUnit),
-          TPrimApp
-            ( PSub,
-              [ transform_identifier ctx dest; transform_operand ctx src.node ],
-              k ) )
+      Utils.CpsPatterns.binary_op_assign PSub
+        (transform_identifier ctx dest)
+        (transform_operand ctx src.node)
+        dest "sub"
   | ComputeStmt (dest, expr) ->
       (* COMPUTE statement creates a new binding *)
       TLet (dest, transform_arith_expr ctx expr, mk_value VUnit)
@@ -565,17 +551,7 @@ let rec transform_stmt ctx stmt =
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =
-  match stmts with
-  | [] -> mk_value VUnit
-  | [ stmt ] -> transform_stmt ctx stmt
-  | stmt :: rest -> (
-      let first = transform_stmt ctx stmt in
-      let rest_term = transform_stmts ctx rest in
-      (* Sequential composition *)
-      match first with
-      | TLet (x, e1, _) -> TLet (x, e1, rest_term)
-      | TError _ -> first (* Error short-circuits *)
-      | _ -> TLet (fresh_var "ignore", first, rest_term))
+  Utils.CpsPatterns.sequence (List.map (transform_stmt ctx) stmts)
 
 (** Transform VALIDATE statement *)
 and transform_validate ctx = function
@@ -591,24 +567,11 @@ and transform_validate ctx = function
 
       (* Look for RANGE-START or SCR-RANGE-START in any linkage record *)
       let range_start_term =
-        let rec find_field field_names =
-          match field_names with
-          | [] -> None
-          | field_name :: rest ->
-              let rec check_records records params =
-                match records, params with
-                | (_, fields) :: rest_records, param :: rest_params ->
-                    if List.exists (fun (name, _) -> name = field_name) fields then
-                      Some (TSelect (mk_var param, field_name))
-                    else check_records rest_records rest_params
-                | _ -> None
-              in
-              match check_records ctx.linkage_fields ctx.linkage_param_names with
-              | Some term -> Some term
-              | None -> find_field rest
-        in
-        match find_field ["RANGE-START"; "SCR-RANGE-START"] with
-        | Some term -> term
+        match Utils.FieldResolver.find_field_in_linkage 
+          ctx.linkage_fields ctx.linkage_param_names 
+          ["RANGE-START"; "SCR-RANGE-START"] with
+        | Some field_info -> 
+            TSelect (mk_var field_info.param_name, field_info.field_name)
         | None ->
             (* Default: assume it's in the first linkage record *)
             match ctx.linkage_param_names with
@@ -633,24 +596,11 @@ and transform_validate ctx = function
 
       (* Look for RANGE-END or SCR-RANGE-END in any linkage record *)
       let range_end_term =
-        let rec find_field field_names =
-          match field_names with
-          | [] -> None
-          | field_name :: rest ->
-              let rec check_records records params =
-                match records, params with
-                | (_, fields) :: rest_records, param :: rest_params ->
-                    if List.exists (fun (name, _) -> name = field_name) fields then
-                      Some (TSelect (mk_var param, field_name))
-                    else check_records rest_records rest_params
-                | _ -> None
-              in
-              match check_records ctx.linkage_fields ctx.linkage_param_names with
-              | Some term -> Some term
-              | None -> find_field rest
-        in
-        match find_field ["RANGE-END"; "SCR-RANGE-END"] with
-        | Some term -> term
+        match Utils.FieldResolver.find_field_in_linkage 
+          ctx.linkage_fields ctx.linkage_param_names 
+          ["RANGE-END"; "SCR-RANGE-END"] with
+        | Some field_info -> 
+            TSelect (mk_var field_info.param_name, field_info.field_name)
         | None ->
             (* Default: assume it's in the first linkage record *)
             match ctx.linkage_param_names with
@@ -699,26 +649,24 @@ and transform_evaluate ctx expr when_clauses when_other =
   (* Special handling for EVALUATE TRUE *)
   if expr = "TRUE" then
     (* EVALUATE TRUE means we evaluate conditions in order *)
-    let rec build_if_chain clauses =
-      match clauses with
-      | [] -> (
-          (* No more clauses - use WHEN OTHER or unit *)
-          match when_other with
-          | Some stmts -> transform_stmts ctx stmts
-          | None -> mk_value VUnit)
-      | (value_or_cond, stmts) :: rest -> (
-          match value_or_cond.node with
-          | Condition cond ->
-              (* This is a condition - evaluate it *)
-              TIf
-                ( transform_condition ctx cond,
-                  transform_stmts ctx stmts,
-                  build_if_chain rest )
-          | ValueCond _ ->
-              (* Value in EVALUATE TRUE doesn't make sense *)
-              Error.raise InvalidEvaluateTrueValue)
+    let default = match when_other with
+      | Some stmts -> transform_stmts ctx stmts
+      | None -> mk_value VUnit
     in
-    build_if_chain when_clauses
+    let extract_cond vc = match vc.node with
+      | Condition cond -> cond
+      | ValueCond _ -> Error.raise InvalidEvaluateTrueValue
+    in
+    let rec build_chain = function
+      | [] -> default
+      | (vc, stmts) :: rest ->
+          TIf (
+            transform_condition ctx (extract_cond vc),
+            transform_stmts ctx stmts,
+            build_chain rest
+          )
+    in
+    build_chain when_clauses
   else
     (* Normal EVALUATE on a variable *)
     let expr_var = lookup_var ctx expr in
@@ -950,26 +898,7 @@ let transform_data_division data_div =
   
   (* Process condition names from entries *)
   let collect_condition_names entries =
-    let rec collect current_var acc entries =
-      match entries with
-      | [] -> acc
-      | entry :: rest -> (
-          match entry.node with
-          | DataDescription desc ->
-              (* This is a new variable that might have condition names *)
-              collect desc.name acc rest
-          | ConditionName cond ->
-              (* Add this condition to the current variable *)
-              let conditions = 
-                try List.assoc current_var acc
-                with Not_found -> []
-              in
-              let updated_conditions = (cond.name, cond.value) :: conditions in
-              let acc' = (current_var, updated_conditions) :: 
-                        List.remove_assoc current_var acc in
-              collect current_var acc' rest)
-    in
-    collect "" [] entries
+    Utils.ConditionNames.collect_from_entries "" [] entries
   in
 
   (* Process working storage entries to get variable names and initial values *)
