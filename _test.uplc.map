@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "_test.uplc",
-  "sourceRoot": "",
-  "sources": ["_test.cabol"],
-  "names": ["PROGRAM", "RESULT", "GOBACK RETURNING", "COMPUTE", "+", "X", "Y"],
-  "mappings": "AAAAA,e,C,KASAC,M,CAOIC,M,C,C,C,K,C,C,C,C,CADAC,CAAmBC,oB,CAAFC,e,CAAIC,e,C,C,C"
-}

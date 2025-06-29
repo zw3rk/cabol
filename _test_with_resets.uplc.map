@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "_test_with_resets.uplc",
-  "sourceRoot": "",
-  "sources": ["_test.cabol"],
-  "names": ["RESULT", "[RESET: no-loc expression]", "_compute_expr_RESULT", "addInteger", "[RESET: COMPUTE expression]", "[RESET: Program]"],
-  "mappings": "qBASAA,MAVAC,CAiBID,MAjBJC,CAAAA,QAAAA,EAAAA,CAAAA,CAgBIC,EAAmBC,oBAhBvBF,CAcI,eAdJA,CAgBAG,CADI,eACJA,CAhBAH,CAAAA,CAAAI,CAAAA"
-}
