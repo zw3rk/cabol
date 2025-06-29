@@ -57,3 +57,14 @@ val apply_replacements : (string * string) list -> string -> string
     @param content Content to process
     @return Content with suppressed lines removed *)
 val apply_suppressing : string list -> string -> string
+
+(** [extract_replace_pairs text] extracts replacement pairs from REPLACE directive text.
+    @param text The text containing ==pattern== BY ==replacement== pairs
+    @return List of (pattern, replacement) pairs *)
+val extract_replace_pairs : string -> (string * string) list
+
+(** [process_replace_directives content] processes REPLACE directives in content.
+    Handles REPLACE and REPLACE OFF directives, applying replacements to appropriate sections.
+    @param content Content to process
+    @return Content with REPLACE directives processed *)
+val process_replace_directives : string -> string

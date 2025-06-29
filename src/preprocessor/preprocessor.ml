@@ -23,6 +23,14 @@ let replacing_pair_re = Str.regexp
 let suppressing_item_re = Str.regexp 
   "==\\([^=]+\\)=="
 
+(** Regular expression for REPLACE directive - matches the whole directive *)
+let replace_directive_re = Str.regexp
+  "\\(^\\|\n\\)[ \t]*REPLACE[ \t]+\\([^.]+\\)\\."
+
+(** Regular expression for REPLACE OFF directive *)
+let replace_off_re = Str.regexp
+  "\\(^\\|\n\\)[ \t]*REPLACE[ \t]+OFF[ \t]*\\."
+
 (** Find a copybook file by trying different extensions *)
 let find_copybook ~copy_dirs name =
   let extensions = [".cpy"; ".copy"; ".cabol"; ""] in
@@ -78,12 +86,11 @@ let parse_suppressing suppressing_text =
   in
   find_all_matches [] 0
 
-(** Apply replacements using pseudo-text delimiters *)
+(** Apply replacements to content *)
 let apply_replacements replacements content =
   List.fold_left (fun text (pattern, replacement) ->
-    (* Create regex that matches the pattern with == delimiters *)
-    let pattern_with_delims = "==" ^ pattern ^ "==" in
-    let pattern_re = Str.regexp (Str.quote pattern_with_delims) in
+    (* Just replace the pattern directly *)
+    let pattern_re = Str.regexp (Str.quote pattern) in
     Str.global_replace pattern_re replacement text
   ) content replacements
 
@@ -165,34 +172,79 @@ let extract_copy_stmts content =
   in
   find_all [] 0
 
-(** Expand a single COPY statement *)
-let rec expand_copy ~copy_dirs ~seen stmt =
-  let filepath = find_copybook ~copy_dirs stmt.filename in
-  
-  (* Check for circular dependencies *)
-  if List.mem filepath seen then
-    raise (CircularCopy (filepath :: seen));
-  
-  (* Read copybook content *)
-  let content = read_file filepath in
-  
-  (* Apply replacements if any *)
-  let content = match stmt.replacing with
-    | Some replacements -> apply_replacements replacements content
-    | None -> content
-  in
-  
-  (* Apply suppressions if any *)
-  let content = match stmt.suppressing with
-    | Some suppressions -> apply_suppressing suppressions content
-    | None -> content
-  in
-  
-  (* Recursively expand any COPY statements in the copybook *)
-  preprocess_content ~copy_dirs ~seen:(filepath :: seen) content
 
-(** Preprocess content by expanding all COPY statements *)
+(** Extract REPLACE directive replacements *)
+let extract_replace_pairs text =
+  let rec find_all acc pos =
+    try
+      let _ = Str.search_forward replacing_pair_re text pos in
+      let pattern = Str.matched_group 1 text in
+      let replacement = Str.matched_group 2 text in
+      let new_pos = Str.match_end () in
+      find_all ((String.trim pattern, String.trim replacement) :: acc) new_pos
+    with Not_found -> List.rev acc
+  in
+  find_all [] 0
+
+(** Process REPLACE directives in content *)
+let rec process_replace_directives content =
+  (* Find all REPLACE directives and REPLACE OFF directives *)
+  let rec process_sections acc current_replacements pos =
+    (* First check for REPLACE OFF *)
+    let off_match = 
+      try 
+        let _ = Str.search_forward replace_off_re content pos in
+        Some (Str.match_beginning (), Str.match_end ())
+      with Not_found -> None 
+    in
+    (* Then check for REPLACE directive *)
+    let replace_match = 
+      try 
+        let _ = Str.search_forward replace_directive_re content pos in
+        Some (Str.match_beginning (), Str.match_end (), Str.matched_group 2 content)
+      with Not_found -> None 
+    in
+    
+    match off_match, replace_match with
+    | None, None ->
+        (* No more directives, process remaining content *)
+        let remaining = String.sub content pos (String.length content - pos) in
+        let processed = apply_replacements current_replacements remaining in
+        acc ^ processed
+    | Some (off_start, off_end), None ->
+        (* REPLACE OFF comes first *)
+        let section = String.sub content pos (off_start - pos) in
+        let processed = apply_replacements current_replacements section in
+        (* Don't include the REPLACE OFF directive in output *)
+        process_sections (acc ^ processed) [] off_end
+    | Some (off_start, off_end), Some (rep_start, _, _) when off_start < rep_start ->
+        (* REPLACE OFF comes first *)
+        let section = String.sub content pos (off_start - pos) in
+        let processed = apply_replacements current_replacements section in
+        process_sections (acc ^ processed) [] off_end
+    | None, Some (rep_start, rep_end, replace_text) ->
+        (* REPLACE directive comes first *)
+        let section = String.sub content pos (rep_start - pos) in
+        let processed = apply_replacements current_replacements section in
+        let new_replacements = extract_replace_pairs replace_text in
+        (* Don't include the REPLACE directive in output *)
+        process_sections (acc ^ processed) new_replacements rep_end
+    | Some (off_start, _), Some (rep_start, rep_end, replace_text) when rep_start <= off_start ->
+        (* REPLACE directive comes first *)
+        let section = String.sub content pos (rep_start - pos) in
+        let processed = apply_replacements current_replacements section in
+        let new_replacements = extract_replace_pairs replace_text in
+        process_sections (acc ^ processed) new_replacements rep_end
+    | _ -> failwith "Unexpected pattern matching case"
+  in
+  process_sections "" [] 0
+
+(** Preprocess content by expanding all COPY statements and processing REPLACE directives *)
 and preprocess_content ~copy_dirs ~seen content =
+  (* First process REPLACE directives *)
+  let content = process_replace_directives content in
+  
+  (* Then expand COPY statements *)
   let copy_stmts = extract_copy_stmts content in
   
   (* Process from end to beginning to maintain positions *)
@@ -216,6 +268,32 @@ and preprocess_content ~copy_dirs ~seen content =
     let expanded = if needs_newline_before then "\n" ^ expanded else expanded in
     prefix ^ expanded ^ suffix
   ) copy_stmts content
+
+(** Actual implementation of expand_copy *)
+and expand_copy ~copy_dirs ~seen stmt =
+  let filepath = find_copybook ~copy_dirs stmt.filename in
+  
+  (* Check for circular dependencies *)
+  if List.mem filepath seen then
+    raise (CircularCopy (filepath :: seen));
+  
+  (* Read copybook content *)
+  let content = read_file filepath in
+  
+  (* Apply replacements if any *)
+  let content = match stmt.replacing with
+    | Some replacements -> apply_replacements replacements content
+    | None -> content
+  in
+  
+  (* Apply suppressions if any *)
+  let content = match stmt.suppressing with
+    | Some suppressions -> apply_suppressing suppressions content
+    | None -> content
+  in
+  
+  (* Recursively expand any COPY statements in the copybook *)
+  preprocess_content ~copy_dirs ~seen:(filepath :: seen) content
 
 (** Main preprocessing functions *)
 let preprocess_string ~copy_dirs content =
