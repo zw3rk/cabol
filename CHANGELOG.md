@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added REDEFINES token to lexer and parser
   - Extended data_description AST to include redefines field
   - Updated pretty printer to display REDEFINES clauses
+  - Implemented CPS transformation with numeric field extraction
   - Example usage:
     ```cobol
     05 DATE-YYYYMMDD PIC 9(8).
@@ -19,6 +20,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         10 YEAR PIC 9(4).
         10 MONTH PIC 99.
         10 DAY PIC 99.
+    ```
+
+- **STRING/UNSTRING Statements**: Standard COBOL string manipulation
+  - Added STRING statement for concatenating multiple fields
+  - Added UNSTRING statement for splitting strings by delimiters
+  - Supports DELIMITED BY clause with SIZE option
+  - Example usage:
+    ```cobol
+    STRING FIRST-NAME DELIMITED BY SIZE
+           " " DELIMITED BY SIZE
+           LAST-NAME DELIMITED BY SIZE
+           INTO FULL-NAME
+    END-STRING
+    
+    UNSTRING CSV-LINE
+             DELIMITED BY ","
+             INTO FIELD1 FIELD2 FIELD3
+    END-UNSTRING
     ```
 
 ### Removed

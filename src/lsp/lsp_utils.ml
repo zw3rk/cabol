@@ -201,6 +201,12 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | RejectStmt _ -> ()
     | GobackStmt opt_op ->
         Option.iter check_operand opt_op
+    | StringStmt s ->
+        List.iter (fun (op, _) -> check_operand op) s.sources;
+        check_identifier s.target stmt.loc
+    | UnstringStmt u ->
+        check_operand u.source;
+        List.iter (fun id -> check_identifier id stmt.loc) u.targets
   in
   
   (* Check all paragraphs *)

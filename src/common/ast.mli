@@ -167,11 +167,31 @@ type statement =
   | GobackStmt of operand option (* GOBACK RETURNING value *)
   | AcceptStmt (* ACCEPT TRANSACTION *)
   | DisplayStmt of operand (* DISPLAY for debugging *)
+  | StringStmt of string_stmt
+  | UnstringStmt of unstring_stmt
 
 and inspect_for =
   | InspectIdentifier of identifier
   | InspectAnyAsset of identifier
   | InspectAll of identifier
+
+and string_stmt = {
+  sources : (operand * string_delimiter option) list;
+  target : identifier;
+  string_pointer : identifier option;
+}
+
+and string_delimiter =
+  | DelimitedSize
+  | DelimitedBy of operand
+
+and unstring_stmt = {
+  source : operand;
+  delimiters : operand list;
+  targets : identifier list;
+  unstring_pointer : identifier option;
+  tallying : identifier option;
+}
 
 and validate_type =
   | ValidateSignature of identifier

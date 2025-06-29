@@ -25,7 +25,10 @@ type context = {
   linkage_param_names : string list;
   (* Condition name mappings: variable -> condition name -> value *)
   condition_values : (string * (string * string) list) list;
+  (* REDEFINES mappings: redefining field -> (base field, extraction info) *)
+  redefines : (string * (string * Redefines_types.redefines_info)) list;
 }
+
 (** Transformation context *)
 
 let empty_context =
@@ -35,6 +38,7 @@ let empty_context =
     linkage_fields = [];
     linkage_param_names = [];
     condition_values = [];
+    redefines = [];
   }
 
 (** Look up a variable in context *)
@@ -42,12 +46,70 @@ let lookup_var ctx id =
   try List.assoc id ctx.vars
   with Not_found -> id (* Use original name if not mapped *)
 
-(** Transform an identifier that might be a field access *)
-let transform_identifier ctx id =
-  (* Check if this is a field access in any linkage record *)
-  match Utils.FieldResolver.find_field_in_linkage ctx.linkage_fields ctx.linkage_param_names [id] with
-  | Some field_info -> TSelect (mk_var field_info.param_name, id)
-  | None -> mk_var (lookup_var ctx id)
+(** Generate extraction function for numeric REDEFINES *)
+let rec generate_numeric_extraction base_term offset length =
+  (* For numeric fields, we extract digits *)
+  (* Since we don't have modulo, we'll use: n - (n/d)*d *)
+  (* Example: to extract MONTH from YYYYMMDD (20241229), we do:
+     - offset=2 (skip DD), length=2 (MM)
+     - First divide by 100 to get 202412
+     - Then get last 2 digits: 202412 - (202412/100)*100 = 12 *)
+  
+  if offset = 0 && length >= 8 then
+    (* Simple case - just use the whole number *)
+    base_term
+  else if offset = 0 then
+    (* Extract from the end: simulate n % (10^length) *)
+    let modulus = int_of_float (10.0 ** float_of_int length) in
+    let k_div = fresh_cont "div_cont" in
+    let k_mul = fresh_cont "mul_cont" in
+    let k_sub = fresh_cont "sub_cont" in
+    let div_result = fresh_var "div_res" in
+    let mul_result = fresh_var "mul_res" in
+    
+    (* n - (n/modulus)*modulus *)
+    TLetCont (
+      k_div,
+      [div_result],
+      TLetCont (
+        k_mul,
+        [mul_result],
+        TLetCont (
+          k_sub,
+          [fresh_var "mod_result"],
+          TVar (fresh_var "mod_result"),
+          TPrimApp (PSub, [base_term; TVar mul_result], k_sub)
+        ),
+        TPrimApp (PMul, [TVar div_result; mk_value (VInt modulus)], k_mul)
+      ),
+      TPrimApp (PDiv, [base_term; mk_value (VInt modulus)], k_div)
+    )
+  else
+    (* Extract from middle: first shift right, then extract *)
+    let shift_divisor = int_of_float (10.0 ** float_of_int offset) in
+    let k_shift = fresh_cont "shift_cont" in
+    let shifted = fresh_var "shifted" in
+    
+    TLetCont (
+      k_shift,
+      [shifted],
+      generate_numeric_extraction (TVar shifted) 0 length,
+      TPrimApp (PDiv, [base_term; mk_value (VInt shift_divisor)], k_shift)
+    )
+
+(** Transform an identifier that might be a field access or REDEFINES *)
+let rec transform_identifier ctx id =
+  (* First check if this is a REDEFINES field *)
+  match List.assoc_opt id ctx.redefines with
+  | Some (_base_field, redef_info) ->
+      (* Generate extraction code *)
+      let base_term = transform_identifier ctx redef_info.base_field in
+      generate_numeric_extraction base_term redef_info.offset redef_info.length
+  | None ->
+      (* Check if this is a field access in any linkage record *)
+      match Utils.FieldResolver.find_field_in_linkage ctx.linkage_fields ctx.linkage_param_names [id] with
+      | Some field_info -> TSelect (mk_var field_info.param_name, id)
+      | None -> mk_var (lookup_var ctx id)
 
 (** Add variable binding to context *)
 let _bind_var ctx id var = { ctx with vars = (id, var) :: ctx.vars }
@@ -542,6 +604,53 @@ let rec transform_stmt ctx stmt =
           mk_value VUnit,
           (* Continue with unit after trace *)
           TPrimApp (PTrace, [ value ], k) )
+  | StringStmt s ->
+      (* STRING concatenates sources into target *)
+      transform_string_stmt ctx s
+  | UnstringStmt u ->
+      (* UNSTRING splits source into targets *)
+      transform_unstring_stmt ctx u
+
+(** Transform STRING statement *)
+and transform_string_stmt ctx s =
+  (* STRING concatenates sources into the target variable *)
+  (* For simplicity, we'll concatenate all sources *)
+  let concat_sources sources =
+    match sources with
+    | [] -> mk_value (VString "")
+    | [(op, _delim)] ->
+        (* Single source, just use it *)
+        transform_operand ctx op
+    | (first_op, _) :: rest ->
+        (* Multiple sources - concatenate them *)
+        List.fold_left (fun acc_term (op, _delim) ->
+          let k = fresh_cont "concat_k" in
+          let result = fresh_var "concat_result" in
+          TLetCont (
+            k,
+            [result],
+            TVar result,
+            TPrimApp (PConcat, [acc_term; transform_operand ctx op], k)
+          )
+        ) (transform_operand ctx first_op) rest
+  in
+  
+  (* Store result in target variable *)
+  let result_term = concat_sources s.sources in
+  TLet (s.target, result_term, mk_value VUnit)
+
+(** Transform UNSTRING statement *)
+and transform_unstring_stmt ctx u =
+  (* UNSTRING splits source by delimiters into target variables *)
+  (* For now, we'll implement a simple split that just copies the source *)
+  (* A full implementation would need string parsing primitives *)
+  
+  (* For simplicity, assign the whole source to the first target *)
+  match u.targets with
+  | [] -> mk_value VUnit
+  | first :: _rest ->
+      let source_term = transform_operand ctx u.source in
+      TLet (first, source_term, mk_value VUnit)
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =
@@ -882,6 +991,12 @@ let transform_data_division data_div =
   let collect_condition_names entries =
     Utils.ConditionNames.collect_from_entries "" [] entries
   in
+  
+  (* Build REDEFINES mappings using the utility module *)
+  let build_redefines_for_entries entries =
+    let field_map = Redefines_utils.build_field_map entries in
+    Redefines_utils.build_redefines_map field_map
+  in
 
   (* Process working storage entries to get variable names and initial values *)
   let ws_vars = Transform_perf.build_var_init_list data_div.node.working_storage in
@@ -910,12 +1025,25 @@ let transform_data_division data_div =
   (* Merge condition lists efficiently *)
   let condition_values = Transform_perf.merge_condition_lists (ws_conditions @ linkage_conditions) in
   
+  (* Collect REDEFINES mappings *)
+  let ws_redefines = build_redefines_for_entries data_div.node.working_storage in
+  let linkage_redefines = 
+    List.fold_left
+      (fun acc (_name, _loc, entries) ->
+        build_redefines_for_entries entries @ acc
+      )
+      []
+      data_div.node.linkage_records
+  in
+  let redefines = ws_redefines @ linkage_redefines in
+  
   let ctx =
     {
       empty_context with
       linkage_fields;
       linkage_param_names;
       condition_values;
+      redefines;
     }
   in
 

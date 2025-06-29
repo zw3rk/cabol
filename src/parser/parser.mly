@@ -28,6 +28,7 @@ let opt_value = function
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
+%token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
@@ -376,6 +377,8 @@ statement:
   | s = goback_statement { s }
   | s = accept_statement { s }
   | s = display_statement { s }
+  | s = string_statement { s }
+  | s = unstring_statement { s }
 
 if_statement:
   | IF cond = condition
@@ -505,6 +508,28 @@ accept_statement:
 display_statement:
   | DISPLAY value = operand
     { mk_node (DisplayStmt value) $startpos $endpos }
+
+string_statement:
+  | STRING
+    sources = nonempty_list(string_source)
+    INTO target = IDENTIFIER
+    END_STRING
+    { mk_node (StringStmt { sources; target; string_pointer = None }) $startpos $endpos }
+
+string_source:
+  | op = operand DELIMITED BY delimiter = operand
+    { (op, Some (DelimitedBy delimiter)) }
+  | op = operand DELIMITED BY SIZE
+    { (op, Some DelimitedSize) }
+  | op = operand
+    { (op, None) }
+
+unstring_statement:
+  | UNSTRING source = operand
+    DELIMITED BY delimiters = separated_nonempty_list(OR, operand)
+    INTO targets = nonempty_list(IDENTIFIER)
+    END_UNSTRING
+    { mk_node (UnstringStmt { source; delimiters; targets; unstring_pointer = None; tallying = None }) $startpos $endpos }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }

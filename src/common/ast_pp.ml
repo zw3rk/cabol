@@ -200,6 +200,27 @@ let rec show_statement = function
       Printf.sprintf "GOBACK%s" ret_part
   | AcceptStmt -> "ACCEPT TRANSACTION"
   | DisplayStmt op -> Printf.sprintf "DISPLAY %s" (show_operand op)
+  | StringStmt s -> show_string_stmt s
+  | UnstringStmt u -> show_unstring_stmt u
+
+and show_string_stmt s =
+  let show_source (op, delim) =
+    let delim_part = match delim with
+      | None -> ""
+      | Some DelimitedSize -> " DELIMITED BY SIZE"
+      | Some (DelimitedBy d) -> Printf.sprintf " DELIMITED BY %s" (show_operand d)
+    in
+    Printf.sprintf "%s%s" (show_operand op) delim_part
+  in
+  Printf.sprintf "STRING %s INTO %s END-STRING"
+    (String.concat " " (List.map show_source s.sources))
+    s.target
+
+and show_unstring_stmt u =
+  Printf.sprintf "UNSTRING %s DELIMITED BY %s INTO %s END-UNSTRING"
+    (show_operand u.source)
+    (String.concat " OR " (List.map show_operand u.delimiters))
+    (String.concat " " u.targets)
 
 and show_perform_stmt = function
   | PerformParagraph para -> Printf.sprintf "PERFORM %s" para

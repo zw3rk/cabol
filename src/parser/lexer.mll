@@ -169,6 +169,13 @@ rule token = parse
       | "MOVE" -> MOVE
       | "ADD" -> ADD
       | "SUBTRACT" -> SUBTRACT
+      | "STRING" -> STRING
+      | "UNSTRING" -> UNSTRING
+      | "DELIMITED" -> DELIMITED
+      | "INTO" -> INTO
+      | "END-STRING" -> END_STRING
+      | "END-UNSTRING" -> END_UNSTRING
+      | "SIZE" -> SIZE
       | "COMPUTE" -> COMPUTE
       | "INSPECT" -> INSPECT
       | "TALLYING" -> TALLYING
@@ -368,6 +375,13 @@ let string_of_token = function
   | Parser.MOVE -> "MOVE"
   | Parser.ADD -> "ADD"
   | Parser.SUBTRACT -> "SUBTRACT"
+  | Parser.STRING -> "STRING"
+  | Parser.UNSTRING -> "UNSTRING"
+  | Parser.DELIMITED -> "DELIMITED"
+  | Parser.INTO -> "INTO"
+  | Parser.END_STRING -> "END-STRING"
+  | Parser.END_UNSTRING -> "END-UNSTRING"
+  | Parser.SIZE -> "SIZE"
   | Parser.COMPUTE -> "COMPUTE"
   | Parser.INSPECT -> "INSPECT"
   | Parser.TALLYING -> "TALLYING"

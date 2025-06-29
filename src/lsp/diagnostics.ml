@@ -208,6 +208,13 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
     | Ast.RejectStmt _ -> ()
     | Ast.GobackStmt opt_op ->
         Option.iter (fun op -> check_operand stmt.Ast.loc op) opt_op
+    | Ast.StringStmt s ->
+        List.iter (fun (op, _) -> check_operand stmt.Ast.loc op) s.sources;
+        check_undefined_ident s.target stmt.Ast.loc
+    | Ast.UnstringStmt u ->
+        check_operand stmt.Ast.loc u.source;
+        List.iter (fun op -> check_operand stmt.Ast.loc op) u.delimiters;
+        List.iter (fun id -> check_undefined_ident id stmt.Ast.loc) u.targets
   in
   
   (* Check all paragraphs *)
