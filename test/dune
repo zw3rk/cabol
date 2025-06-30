@@ -79,3 +79,8 @@
  (name test_error_demo)
  (libraries cabol_parser)
  (modules test_error_demo))
+
+(test
+ (name test_validation)
+ (libraries cabol_parser cabol_validation ounit2 str)
+ (modules test_validation))
