@@ -64,3 +64,8 @@
  (name test_call_cps)
  (libraries cabol_parser cabol_common cabol_cps ounit2 str)
  (modules test_call_cps))
+
+(test
+ (name test_redefines)
+ (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (modules test_redefines))
