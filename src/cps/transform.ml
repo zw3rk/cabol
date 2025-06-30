@@ -613,6 +613,9 @@ let rec transform_stmt ctx stmt =
   | SetStmt s ->
       (* SET statement for index variables and condition names *)
       transform_set_stmt ctx s
+  | SearchStmt s ->
+      (* SEARCH statement for table lookups *)
+      transform_search_stmt ctx s
 
 (** Transform STRING statement *)
 and transform_string_stmt ctx s =
@@ -684,6 +687,43 @@ and transform_set_stmt ctx = function
           (* Not a condition name - treat as a boolean variable *)
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           TLet (id, bool_term, mk_value VUnit)
+
+(** Transform SEARCH statement *)
+and transform_search_stmt ctx = function
+  | SearchBasic { table_name; varying; at_end; when_clauses } ->
+      (* SEARCH performs a linear search through a table *)
+      (* We'll implement this as a loop that checks each element *)
+      (* For now, we'll generate a simplified version *)
+      let index_var = match varying with
+        | Some v -> v
+        | None -> table_name ^ "_idx"  (* Default index name *)
+      in
+      (* Initialize index to 1 *)
+      let init_index = TLet (index_var, mk_value (VInt 1), 
+        (* For each WHEN clause, check condition and execute statements *)
+        let rec build_search_loop clauses =
+          match clauses with
+          | [] ->
+              (* No more WHEN clauses - execute AT END *)
+              transform_stmts ctx at_end
+          | (cond, stmts) :: rest ->
+              (* Check this condition *)
+              let cond_term = transform_condition ctx cond in
+              let then_branch = transform_stmts ctx stmts in
+              let else_branch = build_search_loop rest in
+              TIf (cond_term, then_branch, else_branch)
+        in
+        build_search_loop when_clauses
+      ) in
+      init_index
+  | SearchAll { table_name; at_end; when_clause } ->
+      (* SEARCH ALL performs a binary search on a sorted table *)
+      (* For now, implement similar to basic search *)
+      let (cond, stmts) = when_clause in
+      let cond_term = transform_condition ctx cond in
+      let found_branch = transform_stmts ctx stmts in
+      let not_found_branch = transform_stmts ctx at_end in
+      TIf (cond_term, found_branch, not_found_branch)
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =

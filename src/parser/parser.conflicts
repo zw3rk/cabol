@@ -1,0 +1,40 @@
+
+** Conflict (reduce/reduce) in state 311.
+** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
+** The following explanations concentrate on token RPAREN.
+** This state is reached from program after reading:
+
+identification_division option(environment_division) option(data_division) PROCEDURE DIVISION DOT IDENTIFIER DOT IF LPAREN IDENTIFIER
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division option(environment_division) option(data_division) procedure_division END CONTRACT IDENTIFIER DOT EOF 
+                                                                           PROCEDURE DIVISION DOT list(paragraph) 
+                                                                                                  paragraph list(paragraph) 
+                                                                                                  IDENTIFIER DOT list(sentence) 
+                                                                                                                 sentence list(sentence) 
+                                                                                                                 nonempty_list(statement) DOT 
+                                                                                                                 statement 
+                                                                                                                 if_statement 
+                                                                                                                 IF condition nonempty_list(statement) option(else_clause) END_IF 
+                                                                                                                    condition_term 
+                                                                                                                    (?)
+
+** In state 311, looking ahead at RPAREN, reducing production
+** condition_term -> IDENTIFIER
+** is permitted because of the following sub-derivation:
+
+LPAREN condition RPAREN // lookahead token appears
+       condition_term // lookahead token is inherited
+       IDENTIFIER . 
+
+** In state 311, looking ahead at RPAREN, reducing production
+** operand -> IDENTIFIER
+** is permitted because of the following sub-derivation:
+
+arithmetic_expression comparison_op arithmetic_expression 
+LPAREN arithmetic_expression RPAREN // lookahead token appears
+       operand // lookahead token is inherited
+       IDENTIFIER . 

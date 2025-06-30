@@ -214,6 +214,15 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
              check_operand op
          | SetCondition (id, _) ->
              check_identifier id stmt.loc)
+    | SearchStmt s ->
+        (match s with
+         | SearchBasic { table_name; varying; when_clauses; _ } ->
+             check_identifier table_name stmt.loc;
+             Option.iter (fun v -> check_identifier v stmt.loc) varying;
+             List.iter (fun (cond, _) -> check_condition cond) when_clauses
+         | SearchAll { table_name; when_clause = (cond, _); _ } ->
+             check_identifier table_name stmt.loc;
+             check_condition cond)
   in
   
   (* Check all paragraphs *)

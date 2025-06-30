@@ -31,6 +31,7 @@ let opt_value = function
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
+%token SEARCH END_SEARCH AT
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
@@ -53,14 +54,21 @@ let opt_value = function
 /* Top-level program structure */
 program:
   | id_div = identification_division
-    env_div = environment_division
-    data_div = data_division
+    env_div = option(environment_division)
+    data_div = option(data_division)
     proc_div = procedure_division
     END CONTRACT end_name = IDENTIFIER DOT
     EOF
     { { identification = id_div;
-        environment = env_div;
-        data = data_div;
+        environment = (match env_div with 
+                       | Some e -> e 
+                       | None -> mk_node { decimal_point_is_comma = false;
+                                           reference_scripts = [];
+                                           reference_inputs = [] } Lexing.dummy_pos Lexing.dummy_pos);
+        data = (match data_div with 
+                | Some d -> d 
+                | None -> mk_node { working_storage = [];
+                                    linkage_records = [] } Lexing.dummy_pos Lexing.dummy_pos);
         procedure = proc_div;
         end_contract_name = end_name } }
 
@@ -355,6 +363,7 @@ statement:
   | s = string_statement { s }
   | s = unstring_statement { s }
   | s = set_statement { s }
+  | s = search_statement { s }
 
 if_statement:
   | IF cond = condition
@@ -514,6 +523,39 @@ set_statement:
     { mk_node (SetStmt (SetCondition (id, true))) $startpos $endpos }
   | SET id = IDENTIFIER TO FALSE
     { mk_node (SetStmt (SetCondition (id, false))) $startpos $endpos }
+
+search_statement:
+  | SEARCH table = IDENTIFIER
+    varying = option(search_varying)
+    at_end = search_at_end
+    when_clauses = nonempty_list(search_when)
+    END_SEARCH
+    { mk_node (SearchStmt (SearchBasic {
+        table_name = table;
+        varying = varying;
+        at_end = at_end;
+        when_clauses = when_clauses
+      })) $startpos $endpos }
+  | SEARCH ALL table = IDENTIFIER
+    at_end = search_at_end
+    when_clause = search_when
+    END_SEARCH
+    { mk_node (SearchStmt (SearchAll {
+        table_name = table;
+        at_end = at_end;
+        when_clause = when_clause
+      })) $startpos $endpos }
+
+search_varying:
+  | VARYING id = IDENTIFIER { id }
+
+search_at_end:
+  | { [] } (* AT END is optional *)
+  | AT END stmts = nonempty_list(statement) { stmts }
+
+search_when:
+  | WHEN cond = condition stmts = nonempty_list(statement)
+    { (cond, stmts) }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }

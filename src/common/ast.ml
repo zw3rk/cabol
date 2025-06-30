@@ -169,6 +169,7 @@ type statement =
   | StringStmt of string_stmt
   | UnstringStmt of unstring_stmt
   | SetStmt of set_stmt
+  | SearchStmt of search_stmt
 
 and inspect_for =
   | InspectIdentifier of identifier
@@ -196,6 +197,19 @@ and unstring_stmt = {
 and set_stmt =
   | SetIndex of identifier * operand (* SET index TO value *)
   | SetCondition of identifier * bool (* SET condition-name TO TRUE/FALSE *)
+
+and search_stmt =
+  | SearchBasic of {
+      table_name : identifier;
+      varying : identifier option; (* Optional VARYING clause *)
+      at_end : statement node list;    (* AT END statements *)
+      when_clauses : (condition node * statement node list) list; (* WHEN condition statements *)
+    }
+  | SearchAll of {
+      table_name : identifier;
+      at_end : statement node list;
+      when_clause : condition node * statement node list; (* Single WHEN for SEARCH ALL *)
+    }
 
 and validate_type =
   | ValidateSignature of identifier

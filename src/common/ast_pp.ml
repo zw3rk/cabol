@@ -203,6 +203,7 @@ let rec show_statement = function
   | StringStmt s -> show_string_stmt s
   | UnstringStmt u -> show_unstring_stmt u
   | SetStmt s -> show_set_stmt s
+  | SearchStmt s -> show_search_stmt s
 
 and show_string_stmt s =
   let show_source (op, delim) =
@@ -227,6 +228,34 @@ and show_set_stmt = function
   | SetIndex (id, value) -> Printf.sprintf "SET %s TO %s" id (show_operand value)
   | SetCondition (id, true) -> Printf.sprintf "SET %s TO TRUE" id
   | SetCondition (id, false) -> Printf.sprintf "SET %s TO FALSE" id
+
+and show_search_stmt = function
+  | SearchBasic { table_name; varying; at_end; when_clauses } ->
+      let varying_part = match varying with
+        | Some v -> Printf.sprintf " VARYING %s" v
+        | None -> ""
+      in
+      let at_end_part = if at_end = [] then "" else
+        Printf.sprintf "\n    AT END\n        %s" 
+          (String.concat "\n        " (List.map (fun s -> show_statement s.node) at_end))
+      in
+      let when_parts = List.map (fun (cond, stmts) ->
+        Printf.sprintf "    WHEN %s\n        %s"
+          (show_condition cond.node)
+          (String.concat "\n        " (List.map (fun s -> show_statement s.node) stmts))
+      ) when_clauses in
+      Printf.sprintf "SEARCH %s%s%s\n%s\nEND-SEARCH"
+        table_name varying_part at_end_part (String.concat "\n" when_parts)
+  | SearchAll { table_name; at_end; when_clause } ->
+      let at_end_part = if at_end = [] then "" else
+        Printf.sprintf "\n    AT END\n        %s" 
+          (String.concat "\n        " (List.map (fun s -> show_statement s.node) at_end))
+      in
+      let (cond, stmts) = when_clause in
+      Printf.sprintf "SEARCH ALL %s%s\n    WHEN %s\n        %s\nEND-SEARCH"
+        table_name at_end_part
+        (show_condition cond.node)
+        (String.concat "\n        " (List.map (fun s -> show_statement s.node) stmts))
 
 and show_perform_stmt = function
   | PerformParagraph para -> Printf.sprintf "PERFORM %s" para

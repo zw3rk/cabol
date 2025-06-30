@@ -1,0 +1,41 @@
+IDENTIFICATION DIVISION.
+CONTRACT-ID. search-test.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+    01 PRODUCT-TABLE.
+        05 PRODUCT OCCURS 10 TIMES INDEXED BY IDX.
+            10 PRODUCT-ID PIC 9(4).
+            10 PRODUCT-NAME PIC X(20).
+            10 PRODUCT-PRICE PIC 9(6)V99.
+    01 SEARCH-ID PIC 9(4) VALUE 1234.
+    01 FOUND-FLAG PIC X VALUE "N".
+        88 PRODUCT-FOUND VALUE "Y".
+        88 PRODUCT-NOT-FOUND VALUE "N".
+
+PROCEDURE DIVISION.
+    MAIN.
+        * Basic SEARCH example
+        SEARCH PRODUCT VARYING IDX
+            AT END
+                SET PRODUCT-NOT-FOUND TO TRUE
+                DISPLAY "Product not found"
+            WHEN PRODUCT-ID(IDX) = SEARCH-ID
+                SET PRODUCT-FOUND TO TRUE
+                DISPLAY "Found product at index"
+                DISPLAY IDX
+            WHEN PRODUCT-ID(IDX) = 9999
+                DISPLAY "Found special product"
+        END-SEARCH.
+        
+        * SEARCH ALL example (assumes sorted table)
+        SEARCH ALL PRODUCT
+            AT END
+                DISPLAY "Not found in binary search"
+            WHEN PRODUCT-ID(IDX) = SEARCH-ID
+                DISPLAY "Found in binary search"
+        END-SEARCH.
+        
+        GO-BACK.
+
+END CONTRACT search-test.

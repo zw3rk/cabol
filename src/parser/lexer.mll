@@ -215,6 +215,9 @@ rule token = parse
       | "FALSE" -> FALSE
       | "FUNCTION" -> FUNCTION
       | "ALL" -> ALL
+      | "SEARCH" -> SEARCH
+      | "END-SEARCH" -> END_SEARCH
+      | "AT" -> AT
       
       (* If not a keyword, it's an identifier *)
       | _ -> IDENTIFIER id
@@ -440,6 +443,9 @@ let string_of_token = function
   | Parser.FALSE -> "FALSE"
   | Parser.FUNCTION -> "FUNCTION"
   | Parser.ALL -> "ALL"
+  | Parser.SEARCH -> "SEARCH"
+  | Parser.END_SEARCH -> "END-SEARCH"
+  | Parser.AT -> "AT"
   | Parser.COMMA_DELIM -> ","
   | Parser.IDENTIFIER s -> Printf.sprintf "IDENTIFIER(%s)" s
   | Parser.STRING_LITERAL s -> Printf.sprintf "STRING(%S)" s
