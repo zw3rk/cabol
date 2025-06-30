@@ -60,22 +60,23 @@ rule token = parse
       if col < 20 then comment lexbuf else MULTIPLY 
     }
   
-  (* Level numbers - only at start of line, allowing for COBOL indentation *)
-  | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  (* Level numbers - only recognize at beginning of line (first 10 columns) *)
+  (* This allows reasonable indentation while avoiding false positives *)
+  | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL77 else INTEGER_LITERAL 77 }
-  | "01"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  | "01"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL01 else INTEGER_LITERAL 1 }
-  | "05"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  | "05"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL05 else INTEGER_LITERAL 5 }
-  | "10"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  | "10"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL10 else INTEGER_LITERAL 10 }
-  | "15"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  | "15"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL15 else INTEGER_LITERAL 15 }
-  | "20"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  | "20"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL20 else INTEGER_LITERAL 20 }
-  | "25"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  | "25"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL25 else INTEGER_LITERAL 25 }
-  | "88"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol <= 20 
+  | "88"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
                     then LEVEL88 else INTEGER_LITERAL 88 }
   
   (* Operators and delimiters *)
@@ -234,7 +235,17 @@ rule token = parse
 (* Special rule for after PIC/PICTURE keyword *)
 and pic_clause = parse
   | whitespace    { pic_clause lexbuf }  (* Skip whitespace *)
-  | pic_string as ps { PICTURE_STRING ps }
+  | pic_string as ps { 
+      (* Check if the picture string ends with a period that should be a separate token *)
+      let len = String.length ps in
+      if len > 0 && ps.[len-1] = '.' && len > 1 then begin
+        (* Push back the period *)
+        let actual_pic = String.sub ps 0 (len-1) in
+        lexbuf.lex_curr_pos <- lexbuf.lex_curr_pos - 1;
+        PICTURE_STRING actual_pic
+      end else
+        PICTURE_STRING ps
+    }
   | ""            { token lexbuf }  (* No picture string found, continue normal lexing *)
 
 (* Comment handling - COBOL style line comments starting with * *)

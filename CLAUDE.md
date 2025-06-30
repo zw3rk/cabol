@@ -181,3 +181,4 @@ While optimization passes are not the initial focus, the architecture should sup
 4. This is a Cardano Blockchain Language. We want to follow COBOL in spirit, but we MUST compile down to UPLC. Always keep this in mind. If there are UPLC builtins, we must expose them somehow in CABOL.
 5. Our parser should always produce high quality error messages that are easy to understand, and point to the exact location of the issue.
 6. Our compiler must always produce good code (uplc), and the sourcemap (uplc.map) alongside. Compilation errors must be easy to understand, and act upon.
+7. This project is not public yet, we can make breaking changes, if necessary. For breaking changes ask the user for review and confirmation. Then note them down.

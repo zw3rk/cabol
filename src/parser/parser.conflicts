@@ -1,6 +1,6 @@
 
-** Conflict (reduce/reduce) in state 311.
-** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
+** Conflict (reduce/reduce) in state 319.
+** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET SEARCH RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
 ** The following explanations concentrate on token RPAREN.
 ** This state is reached from program after reading:
 
@@ -22,7 +22,7 @@ identification_division option(environment_division) option(data_division) proce
                                                                                                                     condition_term 
                                                                                                                     (?)
 
-** In state 311, looking ahead at RPAREN, reducing production
+** In state 319, looking ahead at RPAREN, reducing production
 ** condition_term -> IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
@@ -30,7 +30,7 @@ LPAREN condition RPAREN // lookahead token appears
        condition_term // lookahead token is inherited
        IDENTIFIER . 
 
-** In state 311, looking ahead at RPAREN, reducing production
+** In state 319, looking ahead at RPAREN, reducing production
 ** operand -> IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
