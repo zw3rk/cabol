@@ -49,3 +49,8 @@
  (name debug_lexer)
  (libraries cabol_parser)
  (modules debug_lexer))
+
+(executable
+ (name test_level88_debug)
+ (libraries cabol_parser)
+ (modules test_level88_debug))

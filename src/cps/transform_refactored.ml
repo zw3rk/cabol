@@ -441,29 +441,41 @@ let rec transform_stmt ctx stmt =
       TIf (test, then_branch, else_branch)
   | MoveStmt (src, dest) ->
       let src_term = transform_operand ctx src.node in
-      TLet (dest, src_term, mk_value VUnit)
+      (match dest with
+       | OpIdentifier id ->
+           TLet (id, src_term, mk_value VUnit)
+       | _ ->
+           Error.raise (UnsupportedPattern "Complex destination in MOVE not yet implemented"))
   | AddStmt (src, dest) ->
-      let k = fresh_cont "add" in
-      let result = fresh_var "add_result" in
-      TLetCont
-        ( k,
-          [ result ],
-          TLet (dest, TVar result, mk_value VUnit),
-          TPrimApp
-            ( PAdd,
-              [ transform_identifier ctx dest; transform_operand ctx src.node ],
-              k ) )
+      (match dest with
+       | OpIdentifier id ->
+           let k = fresh_cont "add" in
+           let result = fresh_var "add_result" in
+           TLetCont
+             ( k,
+               [ result ],
+               TLet (id, TVar result, mk_value VUnit),
+               TPrimApp
+                 ( PAdd,
+                   [ transform_identifier ctx id; transform_operand ctx src.node ],
+                   k ) )
+       | _ ->
+           Error.raise (UnsupportedPattern "Complex destination in ADD not yet implemented"))
   | SubtractStmt (src, dest) ->
-      let k = fresh_cont "sub" in
-      let result = fresh_var "sub_result" in
-      TLetCont
-        ( k,
-          [ result ],
-          TLet (dest, TVar result, mk_value VUnit),
-          TPrimApp
-            ( PSub,
-              [ transform_identifier ctx dest; transform_operand ctx src.node ],
-              k ) )
+      (match dest with
+       | OpIdentifier id ->
+           let k = fresh_cont "sub" in
+           let result = fresh_var "sub_result" in
+           TLetCont
+             ( k,
+               [ result ],
+               TLet (id, TVar result, mk_value VUnit),
+               TPrimApp
+                 ( PSub,
+                   [ transform_identifier ctx id; transform_operand ctx src.node ],
+                   k ) )
+       | _ ->
+           Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented"))
   | ComputeStmt (dest, expr) ->
       TLet (dest, transform_arith_expr ctx expr, mk_value VUnit)
   | ValidateStmt vtype -> transform_validate ctx vtype

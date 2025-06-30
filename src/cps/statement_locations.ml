@@ -27,7 +27,7 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
       
   | MoveStmt (_src, dst) ->
       let marker = fresh_stmt_id "move" in  
-      let _desc = Printf.sprintf "MOVE to %s" dst in
+      let _desc = Printf.sprintf "MOVE to %s" (Cabol_common.Ast_pp.show_operand dst) in
       (marker, loc) :: acc
       
   | IfStmt { condition = _; then_stmts; else_stmts; _ } ->

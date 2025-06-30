@@ -170,13 +170,13 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     (* PerformInline and PerformParagraph removed from AST *)
     | MoveStmt (src, dst) ->
         check_operand src.node;
-        check_identifier dst stmt.loc
-    | AddStmt (op, id) ->
+        check_operand dst
+    | AddStmt (op, dst) ->
         check_operand op.node;
-        check_identifier id stmt.loc
-    | SubtractStmt (op, id) ->
+        check_operand dst
+    | SubtractStmt (op, dst) ->
         check_operand op.node;
-        check_identifier id stmt.loc
+        check_operand dst
     | ComputeStmt (dst, expr) ->
         check_identifier dst stmt.loc;
         check_arith_expr_node expr

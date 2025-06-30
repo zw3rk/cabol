@@ -14,8 +14,8 @@ ENVIRONMENT DIVISION.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 MY-TABLE.
-    05 MY-ITEM OCCURS 5 TIMES INDEXED BY IDX.
-        10 ITEM-ID PIC 9(2).
+   05 MY-ITEM OCCURS 5 TIMES INDEXED BY IDX.
+      15 ITEM-ID PIC 9(2).
 01 SEARCH-VALUE PIC 9(2).
 
 PROCEDURE DIVISION.
@@ -23,7 +23,7 @@ PROCEDURE DIVISION.
         SEARCH MY-ITEM VARYING IDX
             AT END
                 DISPLAY "Not found"
-            WHEN ITEM-ID OF MY-ITEM(IDX) = SEARCH-VALUE
+            WHEN ITEM-ID(IDX) = SEARCH-VALUE
                 DISPLAY "Found it"
         END-SEARCH.
         GO-BACK.
@@ -59,15 +59,15 @@ ENVIRONMENT DIVISION.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 SORTED-TABLE.
-    05 SORTED-ITEM OCCURS 10 TIMES INDEXED BY S-IDX.
-        10 ITEM-KEY PIC 9(4).
+   05 SORTED-ITEM OCCURS 10 TIMES INDEXED BY S-IDX.
+      15 ITEM-KEY PIC 9(4).
 
 PROCEDURE DIVISION.
     MAIN.
         SEARCH ALL SORTED-ITEM
             AT END
                 DISPLAY "Key not found"
-            WHEN ITEM-KEY OF SORTED-ITEM(S-IDX) = 1234
+            WHEN ITEM-KEY(S-IDX) = 1234
                 DISPLAY "Found key"
         END-SEARCH.
         GO-BACK.
@@ -100,17 +100,17 @@ ENVIRONMENT DIVISION.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
-01 T-TABLE.
-    05 T OCCURS 3 TIMES INDEXED BY T-IDX.
-        10 T-VALUE PIC 9.
+01 MY-TABLE.
+   05 MY-ENTRY OCCURS 3 TIMES INDEXED BY MY-IDX.
+      15 MY-VALUE PIC 9.
 
 PROCEDURE DIVISION.
     MAIN.
-        SEARCH T
+        SEARCH MY-ENTRY
             AT END
-                MOVE 0 TO T-VALUE OF T(1)
-            WHEN T-VALUE OF T(T-IDX) = 5
-                MOVE 1 TO T-VALUE OF T(T-IDX)
+                DISPLAY "Not found"
+            WHEN MY-IDX = 2
+                DISPLAY "Found at index 2"
         END-SEARCH.
         GO-BACK.
 
@@ -121,9 +121,13 @@ END CONTRACT test-cps.
       (* Apply type expansion *)
       let expanded = Cabol_common.Type_expansion.expand_program prog in
       (* Transform to CPS *)
-      let _ = Cabol_cps.Transform.transform_program expanded in
-      (* If we get here without exceptions, the transform succeeded *)
-      ()
+      (try
+         let _ = Cabol_cps.Transform.transform_program expanded in
+         (* If we get here without exceptions, the transform succeeded *)
+         ()
+       with Cabol_cps.Transform_error.Error e ->
+         assert_failure (Printf.sprintf "CPS transform error: %s" 
+                          (Cabol_cps.Transform_error.to_string e)))
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 

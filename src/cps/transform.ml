@@ -7,6 +7,8 @@ open Cabol_common.Ast
 open Cps_ast
 module Error = Transform_error
 module Utils = Transform_utils
+open Transform_utils
+module ListUpdate = Transform_utils.ListUpdate
 
 (* Import commonly used functions *)
 let fresh_var = Utils.fresh_var
@@ -557,18 +559,117 @@ let rec transform_stmt ctx stmt =
       TIf (test, then_branch, else_branch)
   | MoveStmt (src, dest) ->
       let src_term = transform_operand ctx src.node in
-      (* MOVE statement creates a new binding that shadows the old one *)
-      TLet (dest, src_term, mk_value VUnit)
+      (* Handle different destination types *)
+      (match dest with
+       | OpIdentifier id ->
+           (* Simple variable assignment *)
+           TLet (id, src_term, mk_value VUnit)
+       | OpArrayAccess (arr, indices) ->
+           (* Array element assignment - update the array and rebind it *)
+           (match indices with
+            | [idx] ->
+                (* Single dimension array update *)
+                let arr_term = transform_identifier ctx arr in
+                let idx_term = transform_operand ctx idx in
+                let updated_list = 
+                  match idx with
+                  | OpInteger n ->
+                      (* Constant index - use optimized version *)
+                      ListUpdate.update_at_index arr_term n src_term
+                  | _ ->
+                      (* Dynamic index *)
+                      ListUpdate.update_at_dynamic_index arr_term idx_term src_term
+                in
+                (* Rebind the array variable with the updated list *)
+                TLet (arr, updated_list, mk_value VUnit)
+            | _ ->
+                (* Multi-dimensional arrays not yet supported *)
+                Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
+       | OpQualified (field, record) ->
+           (* Field assignment - needs special handling *)
+           Error.raise (UnsupportedPattern "Qualified field assignment in MOVE not yet implemented")
+       | _ ->
+           Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
   | AddStmt (src, dest) ->
-      Utils.CpsPatterns.binary_op_assign PAdd
-        (transform_identifier ctx dest)
-        (transform_operand ctx src.node)
-        dest "add"
+      (match dest with
+       | OpIdentifier id ->
+           Utils.CpsPatterns.binary_op_assign PAdd
+             (transform_identifier ctx id)
+             (transform_operand ctx src.node)
+             id "add"
+       | OpArrayAccess (arr, indices) ->
+           (match indices with
+            | [idx] ->
+                (* Single dimension array update with addition *)
+                let arr_term = transform_identifier ctx arr in
+                (* First, get the current value *)
+                let current_val = transform_operand ctx (OpArrayAccess (arr, indices)) in
+                (* Add the source to current value *)
+                let k_add = fresh_cont "add_arr" in
+                let sum = fresh_var "sum" in
+                let src_val = transform_operand ctx src.node in
+                (* First do the addition, then update the array *)
+                let cont_body = 
+                  let idx_term = transform_operand ctx idx in
+                  let updated_list = 
+                    match idx with
+                    | OpInteger n ->
+                        ListUpdate.update_at_index arr_term n (TVar sum)
+                    | _ ->
+                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum)
+                  in
+                  TLet (arr, updated_list, mk_value VUnit)
+                in
+                TLetCont (
+                  k_add,
+                  [sum],
+                  cont_body,
+                  TPrimApp (PAdd, [current_val; src_val], k_add)
+                )
+            | _ ->
+                Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
+       | _ ->
+           Error.raise (UnsupportedPattern "Complex destination in ADD not yet implemented"))
   | SubtractStmt (src, dest) ->
-      Utils.CpsPatterns.binary_op_assign PSub
-        (transform_identifier ctx dest)
-        (transform_operand ctx src.node)
-        dest "sub"
+      (match dest with
+       | OpIdentifier id ->
+           Utils.CpsPatterns.binary_op_assign PSub
+             (transform_identifier ctx id)
+             (transform_operand ctx src.node)
+             id "sub"
+       | OpArrayAccess (arr, indices) ->
+           (match indices with
+            | [idx] ->
+                (* Single dimension array update with subtraction *)
+                let arr_term = transform_identifier ctx arr in
+                (* First, get the current value *)
+                let current_val = transform_operand ctx (OpArrayAccess (arr, indices)) in
+                (* Subtract the source from current value *)
+                let k_sub = fresh_cont "sub_arr" in
+                let diff = fresh_var "diff" in
+                let src_val = transform_operand ctx src.node in
+                (* First do the subtraction, then update the array *)
+                let cont_body = 
+                  let idx_term = transform_operand ctx idx in
+                  let updated_list = 
+                    match idx with
+                    | OpInteger n ->
+                        ListUpdate.update_at_index arr_term n (TVar diff)
+                    | _ ->
+                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff)
+                  in
+                  TLet (arr, updated_list, mk_value VUnit)
+                in
+                TLetCont (
+                  k_sub,
+                  [diff],
+                  cont_body,
+                  TPrimApp (PSub, [current_val; src_val], k_sub)
+                )
+            | _ ->
+                Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
+       | _ ->
+           Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented"))
   | ComputeStmt (dest, expr) ->
       (* COMPUTE statement creates a new binding *)
       TLet (dest, transform_arith_expr ctx expr, mk_value VUnit)

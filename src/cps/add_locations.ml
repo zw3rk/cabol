@@ -38,8 +38,11 @@ let rec collect_stmt_locs acc stmt =
       in
       collect_arith_locs acc'' expr
   | MoveStmt (src, dst) -> 
-      (* Track the destination *)
-      let acc' = (dst, stmt.loc) :: acc in
+      (* Track the destination if it's a simple identifier *)
+      let acc' = match dst with
+        | OpIdentifier id -> (id, stmt.loc) :: acc
+        | _ -> acc  (* Skip complex destinations for now *)
+      in
       (* Track constants from MOVE statements *)
       let acc'' = match src.node with
         | OpInteger n -> 

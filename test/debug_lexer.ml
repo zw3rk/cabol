@@ -2,19 +2,21 @@ open Cabol_parser
 
 let () =
   let source = {|IDENTIFICATION DIVISION.
-CONTRACT-ID. with-data.
+CONTRACT-ID. debug.
 
 ENVIRONMENT DIVISION.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
-01 X PIC 9.
+01 TABLE-DATA.
+   05 ITEM OCCURS 3 TIMES INDEXED BY I.
+          10 ITEM-VALUE PIC 9.
 
 PROCEDURE DIVISION.
 MAIN.
     GO-BACK.
 
-END CONTRACT with-data.|} in
+END CONTRACT debug.|} in
   
   let lexbuf = Lexer.from_string "test.cabol" source in
   let rec lex_all () =

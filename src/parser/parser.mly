@@ -254,6 +254,10 @@ condition_name_entry:
     { mk_node (ConditionName { name; value = lit }) $startpos $endpos }
   | LEVEL88 name = IDENTIFIER VALUE lit = STRING_LITERAL DOT
     { mk_node (ConditionName { name; value = lit }) $startpos $endpos }
+  | LEVEL88 name = IDENTIFIER VALUE IS n = INTEGER_LITERAL DOT
+    { mk_node (ConditionName { name; value = Printf.sprintf "%02d" n }) $startpos $endpos }
+  | LEVEL88 name = IDENTIFIER VALUE n = INTEGER_LITERAL DOT
+    { mk_node (ConditionName { name; value = Printf.sprintf "%02d" n }) $startpos $endpos }
 
 level_number:
   | LEVEL77 { Level77 }
@@ -428,17 +432,17 @@ perform_statement:
                                               body })) $startpos $endpos }
 
 move_statement:
-  | MOVE src = operand TO dest = IDENTIFIER
+  | MOVE src = operand TO dest = operand
     { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest)) 
               $startpos $endpos }
 
 add_statement:
-  | ADD src = operand TO dest = IDENTIFIER
+  | ADD src = operand TO dest = operand
     { mk_node (AddStmt (mk_node src $startpos(src) $endpos(src), dest)) 
               $startpos $endpos }
 
 subtract_statement:
-  | SUBTRACT src = operand FROM dest = IDENTIFIER
+  | SUBTRACT src = operand FROM dest = operand
     { mk_node (SubtractStmt (mk_node src $startpos(src) $endpos(src), dest)) 
               $startpos $endpos }
 

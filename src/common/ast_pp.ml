@@ -171,11 +171,11 @@ let rec show_statement = function
         other_str
   | PerformStmt perform -> show_perform_stmt perform
   | MoveStmt (from, to_var) ->
-      Printf.sprintf "MOVE %s TO %s" (show_operand from.node) to_var
+      Printf.sprintf "MOVE %s TO %s" (show_operand from.node) (show_operand to_var)
   | AddStmt (value, to_var) ->
-      Printf.sprintf "ADD %s TO %s" (show_operand value.node) to_var
+      Printf.sprintf "ADD %s TO %s" (show_operand value.node) (show_operand to_var)
   | SubtractStmt (value, from_var) ->
-      Printf.sprintf "SUBTRACT %s FROM %s" (show_operand value.node) from_var
+      Printf.sprintf "SUBTRACT %s FROM %s" (show_operand value.node) (show_operand from_var)
   | ComputeStmt (var, expr) ->
       Printf.sprintf "COMPUTE %s = %s" var (show_arithmetic_expr expr.node)
   | InspectStmt { target; tallying; for_what } ->

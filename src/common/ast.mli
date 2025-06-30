@@ -152,9 +152,9 @@ type statement =
       when_other : statement node list option;
     }
   | PerformStmt of perform_stmt
-  | MoveStmt of operand node * identifier
-  | AddStmt of operand node * identifier
-  | SubtractStmt of operand node * identifier
+  | MoveStmt of operand node * operand
+  | AddStmt of operand node * operand
+  | SubtractStmt of operand node * operand
   | ComputeStmt of identifier * arithmetic_expr node
   | InspectStmt of {
       target : identifier;

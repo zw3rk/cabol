@@ -58,3 +58,9 @@ module CpsPatterns : sig
   val build_if_chain :
     ('a -> term) -> ('b -> term) -> ('a * 'b) list -> term -> term
 end
+
+(** List update utilities *)
+module ListUpdate : sig
+  val update_at_index : term -> int -> term -> term
+  val update_at_dynamic_index : term -> term -> term -> term
+end

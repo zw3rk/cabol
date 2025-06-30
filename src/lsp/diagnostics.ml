@@ -177,13 +177,13 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
     (* PerformInline and PerformParagraph removed from AST *)
     | Ast.MoveStmt (src, dst) ->
         check_operand src.loc src.node;
-        check_undefined_ident dst stmt.Ast.loc
-    | Ast.AddStmt (op, id) ->
+        check_operand stmt.Ast.loc dst
+    | Ast.AddStmt (op, dst) ->
         check_operand op.loc op.node;
-        check_undefined_ident id stmt.Ast.loc
-    | Ast.SubtractStmt (op, id) ->
+        check_operand stmt.Ast.loc dst
+    | Ast.SubtractStmt (op, dst) ->
         check_operand op.loc op.node;
-        check_undefined_ident id stmt.Ast.loc
+        check_operand stmt.Ast.loc dst
     | Ast.ComputeStmt (dst, expr) ->
         check_undefined_ident dst stmt.Ast.loc;
         check_arith_expr_node expr

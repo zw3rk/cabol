@@ -163,3 +163,13 @@ module CpsPatterns = struct
           build_if_chain build_test build_body rest default
         )
 end
+
+(** List update utilities *)
+module ListUpdate = struct
+  (* Simplified approach: for now, just fail with error *)
+  let update_at_index list_term index new_value =
+    TError "Array assignment not yet implemented in UPLC backend"
+    
+  let update_at_dynamic_index list_term index_term new_value =
+    TError "Array assignment not yet implemented in UPLC backend"
+end
