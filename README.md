@@ -103,6 +103,12 @@ Once installed, the extension automatically activates for `.cabol` files and pro
 - Document outline
 - Code formatting (`Shift+Alt+F`)
 
+## Documentation
+
+- [MOVE vs SET Statements](docs/MOVE-vs-SET.md) - Understanding when to use MOVE vs SET
+- [UPLC Builtins](docs/UPLC-BUILTINS.md) - Complete reference of available UPLC operations
+- [Phase 6 Plan](docs/Phase6-Plan.md) - Parser improvements and feature additions
+
 ## Writing CABOL Contracts
 
 ### Basic Structure

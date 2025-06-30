@@ -72,6 +72,42 @@ type default_fun =
     (* ByteString -> ByteString -> ByteString -> Bool *)
   | VerifySchnorrSecp256k1Signature
   (* ByteString -> ByteString -> ByteString -> Bool *)
+  (* Bitwise operations *)
+  | AndByteString (* ByteString -> ByteString -> ByteString *)
+  | OrByteString (* ByteString -> ByteString -> ByteString *)
+  | XorByteString (* ByteString -> ByteString -> ByteString *)
+  | ComplementByteString (* ByteString -> ByteString *)
+  | ShiftByteString (* ByteString -> Integer -> ByteString *)
+  | RotateByteString (* ByteString -> Integer -> ByteString *)
+  | TestBitByteString (* ByteString -> Integer -> Bool *)
+  | WriteBitByteString (* ByteString -> Integer -> Bool -> ByteString *)
+  | ReplicateByte (* Integer -> Integer -> ByteString *)
+  (* Conversion operations *)
+  | IntegerToByteString (* Bool -> Integer -> Integer -> ByteString *)
+  | ByteStringToInteger (* Bool -> ByteString -> Integer *)
+  (* Additional cryptographic *)
+  | Blake2b_224 (* ByteString -> ByteString *)
+  | Keccak_256 (* ByteString -> ByteString *)
+  (* BLS12-381 G1 operations *)
+  | Bls12_381_G1_add (* G1Element -> G1Element -> G1Element *)
+  | Bls12_381_G1_neg (* G1Element -> G1Element *)
+  | Bls12_381_G1_scalarMul (* Integer -> G1Element -> G1Element *)
+  | Bls12_381_G1_equal (* G1Element -> G1Element -> Bool *)
+  | Bls12_381_G1_hashToGroup (* ByteString -> ByteString -> G1Element *)
+  | Bls12_381_G1_compress (* G1Element -> ByteString *)
+  | Bls12_381_G1_uncompress (* ByteString -> G1Element *)
+  (* BLS12-381 G2 operations *)
+  | Bls12_381_G2_add (* G2Element -> G2Element -> G2Element *)
+  | Bls12_381_G2_neg (* G2Element -> G2Element *)
+  | Bls12_381_G2_scalarMul (* Integer -> G2Element -> G2Element *)
+  | Bls12_381_G2_equal (* G2Element -> G2Element -> Bool *)
+  | Bls12_381_G2_hashToGroup (* ByteString -> ByteString -> G2Element *)
+  | Bls12_381_G2_compress (* G2Element -> ByteString *)
+  | Bls12_381_G2_uncompress (* ByteString -> G2Element *)
+  (* BLS12-381 pairing operations *)
+  | Bls12_381_millerLoop (* G1Element -> G2Element -> MlResult *)
+  | Bls12_381_mulMlResult (* MlResult -> MlResult -> MlResult *)
+  | Bls12_381_finalVerify (* MlResult -> MlResult -> Bool *)
   (* String operations *)
   | AppendString (* String -> String -> String *)
   | EqualsString (* String -> String -> Bool *)
@@ -244,3 +280,39 @@ let string_of_builtin = function
   | MkPairData -> "mkPairData"
   | MkNilData -> "mkNilData"
   | MkNilPairData -> "mkNilPairData"
+  (* Bitwise operations *)
+  | AndByteString -> "andByteString"
+  | OrByteString -> "orByteString"
+  | XorByteString -> "xorByteString"
+  | ComplementByteString -> "complementByteString"
+  | ShiftByteString -> "shiftByteString"
+  | RotateByteString -> "rotateByteString"
+  | TestBitByteString -> "testBitByteString"
+  | WriteBitByteString -> "writeBitByteString"
+  | ReplicateByte -> "replicateByte"
+  (* Conversion operations *)
+  | IntegerToByteString -> "integerToByteString"
+  | ByteStringToInteger -> "byteStringToInteger"
+  (* Additional cryptographic *)
+  | Blake2b_224 -> "blake2b_224"
+  | Keccak_256 -> "keccak_256"
+  (* BLS12-381 G1 operations *)
+  | Bls12_381_G1_add -> "bls12_381_G1_add"
+  | Bls12_381_G1_neg -> "bls12_381_G1_neg"
+  | Bls12_381_G1_scalarMul -> "bls12_381_G1_scalarMul"
+  | Bls12_381_G1_equal -> "bls12_381_G1_equal"
+  | Bls12_381_G1_hashToGroup -> "bls12_381_G1_hashToGroup"
+  | Bls12_381_G1_compress -> "bls12_381_G1_compress"
+  | Bls12_381_G1_uncompress -> "bls12_381_G1_uncompress"
+  (* BLS12-381 G2 operations *)
+  | Bls12_381_G2_add -> "bls12_381_G2_add"
+  | Bls12_381_G2_neg -> "bls12_381_G2_neg"
+  | Bls12_381_G2_scalarMul -> "bls12_381_G2_scalarMul"
+  | Bls12_381_G2_equal -> "bls12_381_G2_equal"
+  | Bls12_381_G2_hashToGroup -> "bls12_381_G2_hashToGroup"
+  | Bls12_381_G2_compress -> "bls12_381_G2_compress"
+  | Bls12_381_G2_uncompress -> "bls12_381_G2_uncompress"
+  (* BLS12-381 pairing operations *)
+  | Bls12_381_millerLoop -> "bls12_381_millerLoop"
+  | Bls12_381_mulMlResult -> "bls12_381_mulMlResult"
+  | Bls12_381_finalVerify -> "bls12_381_finalVerify"

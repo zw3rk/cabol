@@ -116,6 +116,42 @@ let pp_default_fun ppf = function
   | MkPairData -> fprintf ppf "mkPairData"
   | MkNilData -> fprintf ppf "mkNilData"
   | MkNilPairData -> fprintf ppf "mkNilPairData"
+  (* Bitwise operations *)
+  | AndByteString -> fprintf ppf "andByteString"
+  | OrByteString -> fprintf ppf "orByteString"
+  | XorByteString -> fprintf ppf "xorByteString"
+  | ComplementByteString -> fprintf ppf "complementByteString"
+  | ShiftByteString -> fprintf ppf "shiftByteString"
+  | RotateByteString -> fprintf ppf "rotateByteString"
+  | TestBitByteString -> fprintf ppf "testBitByteString"
+  | WriteBitByteString -> fprintf ppf "writeBitByteString"
+  | ReplicateByte -> fprintf ppf "replicateByte"
+  (* Conversion operations *)
+  | IntegerToByteString -> fprintf ppf "integerToByteString"
+  | ByteStringToInteger -> fprintf ppf "byteStringToInteger"
+  (* Additional cryptographic *)
+  | Blake2b_224 -> fprintf ppf "blake2b_224"
+  | Keccak_256 -> fprintf ppf "keccak_256"
+  (* BLS12-381 G1 operations *)
+  | Bls12_381_G1_add -> fprintf ppf "bls12_381_G1_add"
+  | Bls12_381_G1_neg -> fprintf ppf "bls12_381_G1_neg"
+  | Bls12_381_G1_scalarMul -> fprintf ppf "bls12_381_G1_scalarMul"
+  | Bls12_381_G1_equal -> fprintf ppf "bls12_381_G1_equal"
+  | Bls12_381_G1_hashToGroup -> fprintf ppf "bls12_381_G1_hashToGroup"
+  | Bls12_381_G1_compress -> fprintf ppf "bls12_381_G1_compress"
+  | Bls12_381_G1_uncompress -> fprintf ppf "bls12_381_G1_uncompress"
+  (* BLS12-381 G2 operations *)
+  | Bls12_381_G2_add -> fprintf ppf "bls12_381_G2_add"
+  | Bls12_381_G2_neg -> fprintf ppf "bls12_381_G2_neg"
+  | Bls12_381_G2_scalarMul -> fprintf ppf "bls12_381_G2_scalarMul"
+  | Bls12_381_G2_equal -> fprintf ppf "bls12_381_G2_equal"
+  | Bls12_381_G2_hashToGroup -> fprintf ppf "bls12_381_G2_hashToGroup"
+  | Bls12_381_G2_compress -> fprintf ppf "bls12_381_G2_compress"
+  | Bls12_381_G2_uncompress -> fprintf ppf "bls12_381_G2_uncompress"
+  (* BLS12-381 pairing operations *)
+  | Bls12_381_millerLoop -> fprintf ppf "bls12_381_millerLoop"
+  | Bls12_381_mulMlResult -> fprintf ppf "bls12_381_mulMlResult"
+  | Bls12_381_finalVerify -> fprintf ppf "bls12_381_finalVerify"
 
 (** Collect arguments from nested applications *)
 let rec collect_args acc = function

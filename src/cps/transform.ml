@@ -610,6 +610,9 @@ let rec transform_stmt ctx stmt =
   | UnstringStmt u ->
       (* UNSTRING splits source into targets *)
       transform_unstring_stmt ctx u
+  | SetStmt s ->
+      (* SET statement for index variables and condition names *)
+      transform_set_stmt ctx s
 
 (** Transform STRING statement *)
 and transform_string_stmt ctx s =
@@ -644,13 +647,43 @@ and transform_unstring_stmt ctx u =
   (* UNSTRING splits source by delimiters into target variables *)
   (* For now, we'll implement a simple split that just copies the source *)
   (* A full implementation would need string parsing primitives *)
-  
   (* For simplicity, assign the whole source to the first target *)
   match u.targets with
   | [] -> mk_value VUnit
-  | first :: _rest ->
+  | target :: _ -> 
       let source_term = transform_operand ctx u.source in
-      TLet (first, source_term, mk_value VUnit)
+      TLet (target, source_term, mk_value VUnit)
+
+(** Transform SET statement *)
+and transform_set_stmt ctx = function
+  | SetIndex (id, value) ->
+      (* SET index TO value - simple assignment *)
+      let value_term = transform_operand ctx value in
+      TLet (id, value_term, mk_value VUnit)
+  | SetCondition (id, bool_val) ->
+      (* SET condition-name TO TRUE/FALSE *)
+      (* Look up the condition value and set the associated variable *)
+      (* First find which variable this condition belongs to *)
+      let rec find_condition = function
+        | [] -> None
+        | (var_name, conditions) :: rest ->
+            match List.assoc_opt id conditions with
+            | Some true_val -> Some (var_name, true_val)
+            | None -> find_condition rest
+      in
+      match find_condition ctx.condition_values with
+      | Some (var_name, true_val) ->
+          (* For condition names, we set the variable to the value that makes the condition true *)
+          if bool_val then
+            (* SET TO TRUE - set to the condition's value *)
+            TLet (var_name, mk_value (VString true_val), mk_value VUnit)
+          else
+            (* SET TO FALSE - set to something else (e.g., empty string) *)
+            TLet (var_name, mk_value (VString ""), mk_value VUnit)
+      | None ->
+          (* Not a condition name - treat as a boolean variable *)
+          let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
+          TLet (id, bool_term, mk_value VUnit)
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =

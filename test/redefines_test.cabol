@@ -24,6 +24,6 @@ PROCEDURE DIVISION.
         MOVE 1234567890 TO AMOUNT-NUMERIC.
         DISPLAY AMOUNT-DISPLAY.
         
-        GOBACK.
+        GO-BACK.
 
 END CONTRACT redefines-test.

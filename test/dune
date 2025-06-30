@@ -14,3 +14,8 @@
  (name test_pic_parsing)
  (libraries cabol_parser)
  (modules test_pic_parsing))
+
+(test
+ (name test_phase6)
+ (libraries cabol_parser cabol_common cabol_uplc ounit2)
+ (modules test_phase6))

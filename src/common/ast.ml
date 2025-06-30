@@ -168,6 +168,7 @@ type statement =
   | DisplayStmt of operand (* DISPLAY for debugging *)
   | StringStmt of string_stmt
   | UnstringStmt of unstring_stmt
+  | SetStmt of set_stmt
 
 and inspect_for =
   | InspectIdentifier of identifier
@@ -191,6 +192,10 @@ and unstring_stmt = {
   unstring_pointer : identifier option;
   tallying : identifier option;
 }
+
+and set_stmt =
+  | SetIndex of identifier * operand (* SET index TO value *)
+  | SetCondition of identifier * bool (* SET condition-name TO TRUE/FALSE *)
 
 and validate_type =
   | ValidateSignature of identifier

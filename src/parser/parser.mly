@@ -28,11 +28,10 @@ let opt_value = function
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
-%token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE
+%token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
-%token COPY REPLACING
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
 %token <string> STRING_LITERAL
@@ -43,11 +42,8 @@ let opt_value = function
 /* Operator precedence and associativity */
 %left OR
 %left AND
-%nonassoc IN
-%nonassoc EQUAL LESS_THAN GREATER_THAN
 %left PLUS MINUS
 %left MULTIPLY DIVIDE
-%nonassoc NOT
 
 /* Start symbol */
 %start <Cabol_common.Ast.program> program
@@ -228,16 +224,6 @@ level_number_non_01:
   | LEVEL15 { Level15 }
   | LEVEL20 { Level20 }
   | LEVEL25 { Level25 }
-  | n = INTEGER_LITERAL { 
-      match n with
-      | 77 -> Level77
-      | 5 -> Level05
-      | 10 -> Level10
-      | 15 -> Level15
-      | 20 -> Level20
-      | 25 -> Level25
-      | _ -> failwith (Printf.sprintf "Invalid non-01 level number: %d" n)
-    }
 
 data_entry:
   | desc = data_description_entry { desc }
@@ -269,17 +255,6 @@ level_number:
   | LEVEL15 { Level15 }
   | LEVEL20 { Level20 }
   | LEVEL25 { Level25 }
-  | n = INTEGER_LITERAL { 
-      match n with
-      | 77 -> Level77
-      | 1 -> Level01
-      | 5 -> Level05
-      | 10 -> Level10
-      | 15 -> Level15
-      | 20 -> Level20
-      | 25 -> Level25
-      | _ -> failwith (Printf.sprintf "Invalid level number: %d" n)
-    }
 
 redefines_clause:
   | REDEFINES id = IDENTIFIER { id }
@@ -379,6 +354,7 @@ statement:
   | s = display_statement { s }
   | s = string_statement { s }
   | s = unstring_statement { s }
+  | s = set_statement { s }
 
 if_statement:
   | IF cond = condition
@@ -531,6 +507,14 @@ unstring_statement:
     END_UNSTRING
     { mk_node (UnstringStmt { source; delimiters; targets; unstring_pointer = None; tallying = None }) $startpos $endpos }
 
+set_statement:
+  | SET id = IDENTIFIER TO value = operand
+    { mk_node (SetStmt (SetIndex (id, value))) $startpos $endpos }
+  | SET id = IDENTIFIER TO TRUE
+    { mk_node (SetStmt (SetCondition (id, true))) $startpos $endpos }
+  | SET id = IDENTIFIER TO FALSE
+    { mk_node (SetStmt (SetCondition (id, false))) $startpos $endpos }
+
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }
 
@@ -558,19 +542,8 @@ condition_term:
   | LPAREN c = condition RPAREN
     { c }
   | id = IDENTIFIER
-    { (* Single identifier - likely a level 88 condition name *)
+    { (* Single identifier - must be a level 88 condition name *)
       mk_node (CondIdentifier (id, "")) $startpos $endpos }
-  | field = IDENTIFIER OF rest = qualified_chain
-    { (* Qualified condition - convert to comparison *)
-      let op = match rest with
-        | [record] -> OpQualified (field, record)
-        | _ -> OpQualifiedMulti (field, rest)
-      in
-      mk_node (CondCompare (
-        mk_node (AEOperand op) $startpos $endpos,
-        Equal,
-        mk_node (AEOperand (OpIdentifier "TRUE")) $startpos $endpos
-      )) $startpos $endpos }
 
 comparison_op:
   | IS EQUAL TO { Equal }
@@ -612,12 +585,9 @@ operand:
       | [record] -> OpQualified (field, record)
       | _ -> OpQualifiedMulti (field, rest)
     }
-  | field = IDENTIFIER IN record = IDENTIFIER { OpQualified (field, record) }
   | arr = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN 
     { OpArrayAccess (arr, indices) }
   | field = IDENTIFIER OF record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
-    { OpQualifiedArray (field, record, indices) }
-  | field = IDENTIFIER IN record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
     { OpQualifiedArray (field, record, indices) }
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
     { OpFunctionCall (fname, args) }

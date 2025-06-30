@@ -34,6 +34,6 @@ PROCEDURE DIVISION.
         DISPLAY FRUIT2.
         DISPLAY FRUIT3.
         
-        GOBACK.
+        GO-BACK.
 
 END CONTRACT string-test.

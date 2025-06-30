@@ -176,6 +176,7 @@ rule token = parse
       | "END-STRING" -> END_STRING
       | "END-UNSTRING" -> END_UNSTRING
       | "SIZE" -> SIZE
+      | "SET" -> SET
       | "COMPUTE" -> COMPUTE
       | "INSPECT" -> INSPECT
       | "TALLYING" -> TALLYING
@@ -214,8 +215,6 @@ rule token = parse
       | "FALSE" -> FALSE
       | "FUNCTION" -> FUNCTION
       | "ALL" -> ALL
-      | "COPY" -> COPY
-      | "REPLACING" -> REPLACING
       
       (* If not a keyword, it's an identifier *)
       | _ -> IDENTIFIER id
@@ -382,6 +381,7 @@ let string_of_token = function
   | Parser.END_STRING -> "END-STRING"
   | Parser.END_UNSTRING -> "END-UNSTRING"
   | Parser.SIZE -> "SIZE"
+  | Parser.SET -> "SET"
   | Parser.COMPUTE -> "COMPUTE"
   | Parser.INSPECT -> "INSPECT"
   | Parser.TALLYING -> "TALLYING"
@@ -440,8 +440,6 @@ let string_of_token = function
   | Parser.FALSE -> "FALSE"
   | Parser.FUNCTION -> "FUNCTION"
   | Parser.ALL -> "ALL"
-  | Parser.COPY -> "COPY"
-  | Parser.REPLACING -> "REPLACING"
   | Parser.COMMA_DELIM -> ","
   | Parser.IDENTIFIER s -> Printf.sprintf "IDENTIFIER(%s)" s
   | Parser.STRING_LITERAL s -> Printf.sprintf "STRING(%S)" s

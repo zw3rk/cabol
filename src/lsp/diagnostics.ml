@@ -215,6 +215,13 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
         check_operand stmt.Ast.loc u.source;
         List.iter (fun op -> check_operand stmt.Ast.loc op) u.delimiters;
         List.iter (fun id -> check_undefined_ident id stmt.Ast.loc) u.targets
+    | Ast.SetStmt s ->
+        (match s with
+         | Ast.SetIndex (id, op) ->
+             check_undefined_ident id stmt.Ast.loc;
+             check_operand stmt.Ast.loc op
+         | Ast.SetCondition (id, _) ->
+             check_undefined_ident id stmt.Ast.loc)
   in
   
   (* Check all paragraphs *)

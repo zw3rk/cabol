@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Complete UPLC Builtin Support**: Added all missing UPLC builtins for full blockchain functionality
+  - Bitwise operations: `andByteString`, `orByteString`, `xorByteString`, `complementByteString`, `shiftByteString`, `rotateByteString`, `testBitByteString`, `writeBitByteString`, `replicateByte`
+  - BLS12-381 operations: Complete support for G1, G2, and pairing operations for advanced cryptography
+  - Conversion operations: `integerToByteString`, `byteStringToInteger`
+  - Additional hash functions: `blake2b_224`, `keccak_256`
+
+- **SET Statement**: Standard COBOL statement for setting variables and condition names
+  - `SET index-var TO value` for setting index variables
+  - `SET condition-name TO TRUE/FALSE` for 88-level condition names
+  - Example usage:
+    ```cobol
+    01 STATUS-FLAG PIC X.
+        88 IS-VALID VALUE "Y".
+    
+    SET IS-VALID TO TRUE
+    ```
+
 - **REDEFINES Clause**: Standard COBOL feature for reinterpreting storage
   - Added REDEFINES token to lexer and parser
   - Extended data_description AST to include redefines field
@@ -39,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
              INTO FIELD1 FIELD2 FIELD3
     END-UNSTRING
     ```
+
+### Fixed
+- **Parser Conflicts Eliminated**: Achieved 0 parser conflicts (down from 64)
+  - Removed ambiguous grammar rules for qualified identifiers
+  - Cleaned up operator precedence declarations
+  - Removed unused COPY/REPLACING tokens
+  - Simplified level number parsing
 
 ### Removed
 - **BREAKING**: Removed `IF FUNCTION` syntax from CABOL to maintain standard COBOL compliance

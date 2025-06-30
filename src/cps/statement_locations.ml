@@ -90,6 +90,18 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
   | InspectStmt _ ->
       let marker = fresh_stmt_id "inspect" in
       (marker, loc) :: acc
+      
+  | StringStmt _ ->
+      let marker = fresh_stmt_id "string" in
+      (marker, loc) :: acc
+      
+  | UnstringStmt _ ->
+      let marker = fresh_stmt_id "unstring" in
+      (marker, loc) :: acc
+      
+  | SetStmt _ ->
+      let marker = fresh_stmt_id "set" in
+      (marker, loc) :: acc
 
 let collect_statement_locations program =
   counter := 0;  (* Reset counter *)

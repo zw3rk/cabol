@@ -202,6 +202,7 @@ let rec show_statement = function
   | DisplayStmt op -> Printf.sprintf "DISPLAY %s" (show_operand op)
   | StringStmt s -> show_string_stmt s
   | UnstringStmt u -> show_unstring_stmt u
+  | SetStmt s -> show_set_stmt s
 
 and show_string_stmt s =
   let show_source (op, delim) =
@@ -221,6 +222,11 @@ and show_unstring_stmt u =
     (show_operand u.source)
     (String.concat " OR " (List.map show_operand u.delimiters))
     (String.concat " " u.targets)
+
+and show_set_stmt = function
+  | SetIndex (id, value) -> Printf.sprintf "SET %s TO %s" id (show_operand value)
+  | SetCondition (id, true) -> Printf.sprintf "SET %s TO TRUE" id
+  | SetCondition (id, false) -> Printf.sprintf "SET %s TO FALSE" id
 
 and show_perform_stmt = function
   | PerformParagraph para -> Printf.sprintf "PERFORM %s" para

@@ -207,6 +207,13 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | UnstringStmt u ->
         check_operand u.source;
         List.iter (fun id -> check_identifier id stmt.loc) u.targets
+    | SetStmt s ->
+        (match s with
+         | SetIndex (id, op) ->
+             check_identifier id stmt.loc;
+             check_operand op
+         | SetCondition (id, _) ->
+             check_identifier id stmt.loc)
   in
   
   (* Check all paragraphs *)
