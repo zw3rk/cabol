@@ -8,6 +8,7 @@ type t =
   | UnsupportedInspectTarget of string
   | FieldNotFound of string
   | UndefinedCondition of string * string
+  | InvalidCallUsage of string
 
 exception Error of t
 

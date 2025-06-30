@@ -231,6 +231,12 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
          | Ast.SearchAll { table_name; when_clause = (cond, _); _ } ->
              check_undefined_ident table_name stmt.Ast.loc;
              check_condition cond)
+    | Ast.CallStmt c ->
+        (match c.call_target with
+         | Ast.CallIdentifier id -> check_undefined_ident id stmt.Ast.loc
+         | Ast.CallLiteral _ -> ());
+        List.iter (check_operand stmt.Ast.loc) c.using_params;
+        Option.iter (fun id -> check_undefined_ident id stmt.Ast.loc) c.returning
   in
   
   (* Check all paragraphs *)

@@ -223,6 +223,12 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | SearchAll { table_name; when_clause = (cond, _); _ } ->
              check_identifier table_name stmt.loc;
              check_condition cond)
+    | CallStmt c ->
+        (match c.call_target with
+         | CallIdentifier id -> check_identifier id stmt.loc
+         | CallLiteral _ -> ());
+        List.iter check_operand c.using_params;
+        Option.iter (fun id -> check_identifier id stmt.loc) c.returning
   in
   
   (* Check all paragraphs *)

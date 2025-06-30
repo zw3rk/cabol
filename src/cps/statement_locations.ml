@@ -106,6 +106,10 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
   | SearchStmt _ ->
       let marker = fresh_stmt_id "search" in
       (marker, loc) :: acc
+      
+  | CallStmt _ ->
+      let marker = fresh_stmt_id "call" in
+      (marker, loc) :: acc
 
 let collect_statement_locations program =
   counter := 0;  (* Reset counter *)

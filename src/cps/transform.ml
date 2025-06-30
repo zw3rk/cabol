@@ -717,6 +717,9 @@ let rec transform_stmt ctx stmt =
   | SearchStmt s ->
       (* SEARCH statement for table lookups *)
       transform_search_stmt ctx s
+  | CallStmt c ->
+      (* CALL statement - map to function application or builtin *)
+      transform_call_stmt ctx c
 
 (** Transform STRING statement *)
 and transform_string_stmt ctx s =
@@ -825,6 +828,74 @@ and transform_search_stmt ctx = function
       let found_branch = transform_stmts ctx stmts in
       let not_found_branch = transform_stmts ctx at_end in
       TIf (cond_term, found_branch, not_found_branch)
+
+(** Transform CALL statement *)
+and transform_call_stmt ctx call =
+  (* Map CALL targets to UPLC operations *)
+  let target_term = match call.call_target with
+    | CallLiteral name ->
+        (* Map known builtin function names to UPLC primitives *)
+        (match String.lowercase_ascii name with
+         | "sha256" -> 
+             (* SHA256 hash function *)
+             let k = fresh_cont "sha256_cont" in
+             (match call.using_params, call.returning with
+              | [input], Some result ->
+                  (* CALL "sha256" USING input RETURNING result *)
+                  let input_term = transform_operand ctx input in
+                  let hash_result = fresh_var "hash_result" in
+                  TLetCont (
+                    k,
+                    [hash_result],
+                    TLet (result, TVar hash_result, mk_value VUnit),
+                    TPrimApp (PSha256, [input_term], k)
+                  )
+              | _ ->
+                  Error.raise (InvalidCallUsage "sha256 requires one input and a return variable"))
+         | "blake2b" ->
+             (* Blake2b hash function *)
+             let k = fresh_cont "blake2b_cont" in
+             (match call.using_params, call.returning with
+              | [input], Some result ->
+                  let input_term = transform_operand ctx input in
+                  let hash_result = fresh_var "hash_result" in
+                  TLetCont (
+                    k,
+                    [hash_result],
+                    TLet (result, TVar hash_result, mk_value VUnit),
+                    TPrimApp (PBlake2b_256, [input_term], k)
+                  )
+              | _ ->
+                  Error.raise (InvalidCallUsage "blake2b requires one input and a return variable"))
+         | "get-current-time" ->
+             (* Get current block time *)
+             (match call.using_params, call.returning with
+              | [], Some result ->
+                  (* Look for current time in script context *)
+                  let time_term = 
+                    match Utils.FieldResolver.find_field_in_linkage 
+                      ctx.linkage_fields ctx.linkage_param_names 
+                      ["CURRENT-TIME"; "SCR-CURRENT-TIME"] with
+                    | Some field_info -> 
+                        TSelect (mk_var field_info.param_name, field_info.field_name)
+                    | None ->
+                        Error.raise (FieldNotFound "CURRENT-TIME")
+                  in
+                  TLet (result, time_term, mk_value VUnit)
+              | [], None ->
+                  (* No return value - just unit *)
+                  mk_value VUnit
+              | _ ->
+                  Error.raise (InvalidCallUsage "get-current-time takes no parameters"))
+         | _ ->
+             (* Unknown function - generate error *)
+             TError (Printf.sprintf "Unknown function: %s" name))
+    | CallIdentifier id ->
+        (* Identifier-based call - could be a stored function name or contract reference *)
+        (* For now, generate an error as we don't support dynamic calls yet *)
+        TError (Printf.sprintf "Dynamic CALL not yet implemented: %s" id)
+  in
+  target_term
 
 (** Transform multiple statements *)
 and transform_stmts ctx stmts =

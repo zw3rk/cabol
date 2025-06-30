@@ -30,7 +30,7 @@ let opt_value = function
 %token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
-%token REJECT GOBACK ACCEPT RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
+%token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token SEARCH END_SEARCH AT
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
@@ -368,6 +368,7 @@ statement:
   | s = unstring_statement { s }
   | s = set_statement { s }
   | s = search_statement { s }
+  | s = call_statement { s }
 
 if_statement:
   | IF cond = condition
@@ -560,6 +561,24 @@ search_at_end:
 search_when:
   | WHEN cond = condition stmts = nonempty_list(statement)
     { (cond, stmts) }
+
+call_statement:
+  | CALL target = call_target 
+    params = option(call_using_clause)
+    ret = option(call_returning_clause)
+    { let using_params = Option.value params ~default:[] in
+      let returning = ret in
+      mk_node (CallStmt { call_target = target; using_params; returning }) $startpos $endpos }
+
+call_target:
+  | lit = STRING_LITERAL { CallLiteral lit }
+  | id = IDENTIFIER { CallIdentifier id }
+
+call_using_clause:
+  | USING params = nonempty_list(operand) { params }
+
+call_returning_clause:
+  | RETURNING id = IDENTIFIER { id }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }

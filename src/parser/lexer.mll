@@ -199,6 +199,8 @@ rule token = parse
       | "REJECT" -> REJECT
       | "GO-BACK" -> GOBACK
       | "ACCEPT" -> ACCEPT
+      | "CALL" -> CALL
+      | "USING" -> USING
       | "RETURNING" -> RETURNING
       | "BECAUSE" -> BECAUSE
       | "END" -> END
@@ -457,6 +459,8 @@ let string_of_token = function
   | Parser.SEARCH -> "SEARCH"
   | Parser.END_SEARCH -> "END-SEARCH"
   | Parser.AT -> "AT"
+  | Parser.CALL -> "CALL"
+  | Parser.USING -> "USING"
   | Parser.COMMA_DELIM -> ","
   | Parser.IDENTIFIER s -> Printf.sprintf "IDENTIFIER(%s)" s
   | Parser.STRING_LITERAL s -> Printf.sprintf "STRING(%S)" s

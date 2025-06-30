@@ -170,6 +170,7 @@ type statement =
   | UnstringStmt of unstring_stmt
   | SetStmt of set_stmt
   | SearchStmt of search_stmt
+  | CallStmt of call_stmt
 
 and inspect_for =
   | InspectIdentifier of identifier
@@ -210,6 +211,16 @@ and search_stmt =
       at_end : statement node list;
       when_clause : condition node * statement node list; (* Single WHEN for SEARCH ALL *)
     }
+
+and call_stmt = {
+  call_target : call_target;
+  using_params : operand list;
+  returning : identifier option;
+}
+
+and call_target =
+  | CallLiteral of string      (* CALL "function-name" *)
+  | CallIdentifier of string   (* CALL identifier *)
 
 and validate_type =
   | ValidateSignature of identifier

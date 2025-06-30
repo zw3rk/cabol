@@ -204,6 +204,7 @@ let rec show_statement = function
   | UnstringStmt u -> show_unstring_stmt u
   | SetStmt s -> show_set_stmt s
   | SearchStmt s -> show_search_stmt s
+  | CallStmt c -> show_call_stmt c
 
 and show_string_stmt s =
   let show_source (op, delim) =
@@ -256,6 +257,21 @@ and show_search_stmt = function
         table_name at_end_part
         (show_condition cond.node)
         (String.concat "\n        " (List.map (fun s -> show_statement s.node) stmts))
+
+and show_call_stmt c =
+  let target_str = match c.call_target with
+    | CallLiteral lit -> Printf.sprintf "\"%s\"" lit
+    | CallIdentifier id -> id
+  in
+  let using_part = 
+    if c.using_params = [] then ""
+    else Printf.sprintf " USING %s" (String.concat " " (List.map show_operand c.using_params))
+  in
+  let returning_part = match c.returning with
+    | None -> ""
+    | Some id -> Printf.sprintf " RETURNING %s" id
+  in
+  Printf.sprintf "CALL %s%s%s" target_str using_part returning_part
 
 and show_perform_stmt = function
   | PerformParagraph para -> Printf.sprintf "PERFORM %s" para
