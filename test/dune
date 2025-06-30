@@ -69,3 +69,13 @@
  (name test_redefines)
  (libraries cabol_parser cabol_common cabol_cps ounit2)
  (modules test_redefines))
+
+(test
+ (name test_error_ranges)
+ (libraries cabol_parser ounit2 str)
+ (modules test_error_ranges))
+
+(executable
+ (name test_error_demo)
+ (libraries cabol_parser)
+ (modules test_error_demo))
