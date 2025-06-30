@@ -9,6 +9,9 @@ CABOL is a COBOL-inspired domain-specific language designed for writing smart co
 - **Type Safety**: Picture clauses for data types, computational types for efficiency
 - **Blockchain Type Shorthands**: Simplified USAGE types for common blockchain data (PKH, LOVELACE, etc.)
 - **COPY Statement Support**: Include reusable code from copybooks with REPLACING support
+- **Table Operations**: SEARCH and SEARCH ALL for efficient table lookups
+- **SET Statement**: Standard COBOL SET for index variables and condition names
+- **STRING/UNSTRING**: String manipulation for concatenation and parsing
 - **Optimization**: Multiple optimization levels (O0, O1, O2) for contract size reduction
 - **Language Server Protocol (LSP)**: Full IDE support with diagnostics, completion, and more
 - **VSCode Extension**: First-class editor support with syntax highlighting

@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## Phase 7 (2025-06-30)
+
+### Added
+- **SEARCH Statement**: Standard COBOL table search functionality
+  - Basic SEARCH with linear search and VARYING clause
+  - SEARCH ALL for binary search on sorted tables
+  - AT END clause for not-found handling
+  - WHEN clauses for search conditions
+  - Example usage:
+    ```cobol
+    SEARCH table-name VARYING index-name
+        AT END
+            DISPLAY "Not found"
+        WHEN condition
+            DISPLAY "Found"
+    END-SEARCH
+    ```
+- **Parser Debugging Utilities**: Tools for troubleshooting parser issues
+- **Parser Conflicts Documentation**: Comprehensive guide at docs/PARSER-CONFLICTS.md
+
+### Fixed
+- **Optional Divisions**: ENVIRONMENT and DATA divisions are now optional
+- **Parser Flexibility**: Programs can now omit divisions they don't need
+
+### Changed
+- Parser conflicts increased from 18 to 19 due to SEARCH statement additions
+
+### Known Issues
+- Level number positioning in lexer requires specific column alignment
+- Some tests fail due to strict indentation requirements
+
+## Phase 6 (Previous)
+
 ### Added
 - **Complete UPLC Builtin Support**: Added all missing UPLC builtins for full blockchain functionality
   - Bitwise operations: `andByteString`, `orByteString`, `xorByteString`, `complementByteString`, `shiftByteString`, `rotateByteString`, `testBitByteString`, `writeBitByteString`, `replicateByte`
