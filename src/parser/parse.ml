@@ -176,7 +176,7 @@ let collect_identifiers program =
   let collect_from_data_entry entry =
     match entry.node with
     | DataDescription desc -> ids := desc.name :: !ids
-    | ConditionName cond -> ids := cond.name :: !ids
+    | ConditionName cond -> ids := cond.cn_name :: !ids
   in
 
   List.iter collect_from_data_entry program.data.node.working_storage;

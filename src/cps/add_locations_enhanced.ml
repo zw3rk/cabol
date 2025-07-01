@@ -155,7 +155,7 @@ let collect_data_entry_locs acc entry =
        | Some (OpInteger n) -> 
            (Printf.sprintf "const_%d" n, entry.loc) :: base
        | _ -> base)
-  | ConditionName { name; _ } -> (name, entry.loc) :: acc
+  | ConditionName { cn_name; _ } -> (cn_name, entry.loc) :: acc
 
 (** Build enhanced location map from program *)
 let build_enhanced_loc_map program =

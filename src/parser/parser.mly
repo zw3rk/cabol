@@ -66,9 +66,8 @@ program:
                                            reference_scripts = [];
                                            reference_inputs = [] } Lexing.dummy_pos Lexing.dummy_pos);
         data = (match data_div with 
-                | Some d -> d 
-                | None -> mk_node { working_storage = [];
-                                    linkage_records = [] } Lexing.dummy_pos Lexing.dummy_pos);
+                | Some d -> { d with node = Hierarchy_builder.process_data_division d.node }
+                | None -> mk_node { working_storage = []; linkage_records = [] } Lexing.dummy_pos Lexing.dummy_pos);
         procedure = proc_div;
         end_contract_name = end_name } }
 
@@ -222,7 +221,7 @@ data_description_entry_non_01:
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; subordinates = [] })
               $startpos $endpos }
 
 level_number_non_01:
@@ -246,18 +245,18 @@ data_description_entry:
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; subordinates = [] })
               $startpos $endpos }
 
 condition_name_entry:
   | LEVEL88 name = IDENTIFIER VALUE IS lit = STRING_LITERAL DOT
-    { mk_node (ConditionName { name; value = lit }) $startpos $endpos }
+    { mk_node (ConditionName { cn_name = name; cn_value = lit }) $startpos $endpos }
   | LEVEL88 name = IDENTIFIER VALUE lit = STRING_LITERAL DOT
-    { mk_node (ConditionName { name; value = lit }) $startpos $endpos }
+    { mk_node (ConditionName { cn_name = name; cn_value = lit }) $startpos $endpos }
   | LEVEL88 name = IDENTIFIER VALUE IS n = INTEGER_LITERAL DOT
-    { mk_node (ConditionName { name; value = Printf.sprintf "%02d" n }) $startpos $endpos }
+    { mk_node (ConditionName { cn_name = name; cn_value = Printf.sprintf "%02d" n }) $startpos $endpos }
   | LEVEL88 name = IDENTIFIER VALUE n = INTEGER_LITERAL DOT
-    { mk_node (ConditionName { name; value = Printf.sprintf "%02d" n }) $startpos $endpos }
+    { mk_node (ConditionName { cn_name = name; cn_value = Printf.sprintf "%02d" n }) $startpos $endpos }
 
 level_number:
   | LEVEL77 { Level77 }

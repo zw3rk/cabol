@@ -127,14 +127,15 @@ type data_description = {
   occurs : (integer * identifier option) option; (* times, indexed by *)
   value : operand option;
   redefines : identifier option; (* REDEFINES clause *)
+  subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)
 
-type condition_name = { name : identifier; value : literal }
+and condition_name = { cn_name : identifier; cn_value : literal }
 (** Condition name entry (88 level) *)
 
 (** Data entry can be regular or condition name *)
-type data_entry =
+and data_entry =
   | DataDescription of data_description
   | ConditionName of condition_name
 

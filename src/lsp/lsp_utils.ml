@@ -32,7 +32,7 @@ let extract_symbols (prog : program) =
         in
         add_symbol desc.name kind entry.loc
     | ConditionName cond ->
-        add_symbol cond.name SymbolKind.Boolean entry.loc
+        add_symbol cond.cn_name SymbolKind.Boolean entry.loc
   in
   
   (* Extract from paragraph *)
@@ -431,8 +431,8 @@ let build_document_symbols (prog : program) =
       | ConditionName cond ->
           let range = Lsp_protocol.ast_loc_to_range entry.loc in
           (* Condition names are level 88, we'll use Level77 + special flag in detail *)
-          Some (Level77, cond.name, SymbolKind.Boolean, range, 
-                Some (Printf.sprintf "88 VALUE %s" cond.value), entry.loc)
+          Some (Level77, cond.cn_name, SymbolKind.Boolean, range, 
+                Some (Printf.sprintf "88 VALUE %s" cond.cn_value), entry.loc)
     ) entries in
     
     (* Helper to get numeric level for comparison *)

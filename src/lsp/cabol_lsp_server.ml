@@ -391,7 +391,7 @@ class cabol_lsp_server =
                               List.find_opt (fun entry ->
                                 match entry.Ast.node with
                                 | Ast.DataDescription desc -> desc.name = word
-                                | Ast.ConditionName cond -> cond.name = word
+                                | Ast.ConditionName cond -> cond.cn_name = word
                               ) entries
                             in
                             let data_div = ast.data.Ast.node in
@@ -430,7 +430,7 @@ class cabol_lsp_server =
                                         in
                                         Printf.sprintf "  %s %s%s" level cd.name pic
                                     | Ast.ConditionName cn ->
-                                        Printf.sprintf "  88 %s VALUE %s" cn.name cn.value
+                                        Printf.sprintf "  88 %s VALUE %s" cn.cn_name cn.cn_value
                                   ) children in
                                   "\n\nSubordinate items:\n```\n" ^ (String.concat "\n" child_strs) ^ "\n```"
                               in
@@ -519,14 +519,14 @@ class cabol_lsp_server =
                                               in
                                               Printf.sprintf "  %s %s%s" level cd.name pic
                                           | Ast.ConditionName cn ->
-                                              Printf.sprintf "  88 %s VALUE %s" cn.name cn.value
+                                              Printf.sprintf "  88 %s VALUE %s" cn.cn_name cn.cn_value
                                         ) children in
                                         "\n\nSubordinate items:\n```\n" ^ (String.concat "\n" child_strs) ^ "\n```"
                                     else ""
                                   in
                                   level_info ^ struct_info ^ pic ^ usage ^ value ^ occurs_info ^ children_info
                                | Ast.ConditionName cond ->
-                                   Printf.sprintf "\n\nLevel: 88\nType: Condition name\nCondition value: `%s`" cond.value)
+                                   Printf.sprintf "\n\nLevel: 88\nType: Condition name\nCondition value: `%s`" cond.cn_value)
                           | None -> ""
                     in
                     let location = 

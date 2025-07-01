@@ -104,7 +104,7 @@ and collect_condition_locs acc cond =
 let collect_data_entry_locs acc entry =
   match entry.node with
   | DataDescription { name; _ } -> (name, entry.loc) :: acc
-  | ConditionName { name; _ } -> (name, entry.loc) :: acc
+  | ConditionName { cn_name; _ } -> (cn_name, entry.loc) :: acc
 
 (** Build location map from program *)
 let build_loc_map program =

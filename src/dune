@@ -10,3 +10,8 @@
  (name test_cps_transform)
  (modules test_cps_transform)
  (libraries cabol.parser cabol.common cabol.cps))
+
+(executable
+ (name test_field_paths)
+ (modules test_field_paths)
+ (libraries cabol.parser cabol.common cabol.cps))

@@ -42,7 +42,7 @@ let level_to_int = function
 (** Collect field declarations from DATA sections preserving hierarchy *)
 let collect_field_info (program : Cabol_common.Ast.program) : field_info =
   let process_data_entries entries =
-    let rec collect_fields parent_path parent_level position acc entries =
+    let rec collect_fields parent_path position acc entries =
       match entries with
       | [] -> List.rev acc
       | entry :: rest -> (
@@ -51,23 +51,18 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
               let current_level = level_to_int desc.level in
               if current_level = 88 then
                 (* Skip condition names *)
-                collect_fields parent_path parent_level position acc rest
-              else if current_level <= parent_level then
-                (* End of current group, backtrack *)
-                List.rev acc
+                collect_fields parent_path position acc rest
               else
                 (* Process this field *)
                 let current_path = parent_path @ [desc.name] in
-                (* Check if this has subordinate fields *)
-                let has_children = has_subordinate_fields current_level rest in
-                (* Look for nested fields *)
-                let nested_fields, remaining = 
+                (* Check if this has subordinates using our hierarchical structure *)
+                let has_children = desc.subordinates <> [] in
+                (* Process subordinates if any *)
+                let nested_fields = 
                   if has_children then
-                    let nested = collect_fields current_path current_level 0 [] rest in
-                    let remaining = skip_subordinate_fields current_level rest in
-                    (nested, remaining)
+                    collect_fields current_path 0 [] desc.subordinates
                   else
-                    ([], rest)
+                    []
                 in
                 (* Only add this as a field if it has no children (i.e., it's a leaf field) *)
                 let all_fields = 
@@ -80,36 +75,15 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
                       position = position;
                       level = current_level;
                     } in
-                    field_entry :: acc @ nested_fields  (* Leaf field - include it *)
+                    field_entry :: acc
                 in
-                collect_fields parent_path parent_level (position + 1) all_fields remaining
+                collect_fields parent_path (position + 1) all_fields rest
           | ConditionName _ ->
               (* Skip condition names *)
-              collect_fields parent_path parent_level position acc rest)
-    and has_subordinate_fields parent_level entries =
-      match entries with
-      | [] -> false
-      | entry :: _ -> (
-          match entry.node with
-          | DataDescription desc ->
-              let level = level_to_int desc.level in
-              level > parent_level && level <> 88
-          | _ -> false)
-    and skip_subordinate_fields parent_level entries =
-      match entries with
-      | [] -> []
-      | entry :: rest -> (
-          match entry.node with
-          | DataDescription desc ->
-              let level = level_to_int desc.level in
-              if level > parent_level && level <> 88 then
-                skip_subordinate_fields parent_level rest
-              else
-                entries
-          | _ -> skip_subordinate_fields parent_level rest)
+              collect_fields parent_path position acc rest)
     in
-    (* Start with level 0 to process all entries *)
-    collect_fields [] 0 0 [] entries
+    (* Start with empty parent path *)
+    collect_fields [] 0 [] entries
   in
 
   let data_div = program.data.node in

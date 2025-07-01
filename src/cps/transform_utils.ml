@@ -98,14 +98,14 @@ module ConditionNames = struct
     | [] -> acc
     | entry :: rest -> (
         match entry.node with
-        | ConditionName { name; value; _ } ->
+        | ConditionName { cn_name; cn_value; _ } ->
             let updated_acc =
               match List.assoc_opt current_var acc with
               | Some conditions -> 
-                  (current_var, (name, value) :: conditions) :: 
+                  (current_var, (cn_name, cn_value) :: conditions) :: 
                   List.remove_assoc current_var acc
               | None -> 
-                  (current_var, [(name, value)]) :: acc
+                  (current_var, [(cn_name, cn_value)]) :: acc
             in
             collect_from_entries current_var updated_acc rest
         | DataDescription { name; _ } ->

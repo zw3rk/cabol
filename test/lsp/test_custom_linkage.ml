@@ -44,5 +44,5 @@ let () =
             Printf.printf "  - %s %s\n" desc.name
               (match desc.picture with Some pic -> "(PIC " ^ pic ^ ")" | None -> "(group)")
         | ConditionName cond ->
-            Printf.printf "  - %s (condition)\n" cond.name
+            Printf.printf "  - %s (condition)\n" cond.cn_name
       ) children

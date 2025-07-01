@@ -25,6 +25,8 @@ type context = {
   linkage_fields : (string * (identifier * int) list) list;
   (* Actual parameter names from LINKAGE SECTION in order *)
   linkage_param_names : string list;
+  (* Full linkage records for hierarchical field resolution *)
+  linkage_records : (string * loc * data_entry node list) list;
   (* Condition name mappings: variable -> condition name -> value *)
   condition_values : (string * (string * string) list) list;
   (* REDEFINES mappings: redefining field -> (base field, extraction info) *)
@@ -39,6 +41,7 @@ let empty_context =
     cont = None;
     linkage_fields = [];
     linkage_param_names = [];
+    linkage_records = [];
     condition_values = [];
     redefines = [];
   }
@@ -108,9 +111,9 @@ let rec transform_identifier ctx id =
       let base_term = transform_identifier ctx redef_info.base_field in
       generate_numeric_extraction base_term redef_info.offset redef_info.length
   | None ->
-      (* Check if this is a field access in any linkage record *)
-      match Utils.FieldResolver.find_field_in_linkage ctx.linkage_fields ctx.linkage_param_names [id] with
-      | Some field_info -> TSelect (mk_var field_info.param_name, id)
+      (* Check if this is a field access in any linkage record using hierarchical resolution *)
+      match Field_resolver.find_field_hierarchical ctx.linkage_records ctx.linkage_param_names id with
+      | Some result -> Field_resolver.build_field_access_from_result result
       | None -> mk_var (lookup_var ctx id)
 
 (** Add variable binding to context *)
@@ -171,23 +174,28 @@ let rec transform_operand ctx = function
             arr_term indices)
   | OpQualified (field, record) ->
       (* Transform qualified field access: field OF record *)
-      TSelect (transform_identifier ctx record, field)
+      (* Use hierarchical resolution *)
+      (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
+       | Some result -> Field_resolver.build_field_access_from_result result
+       | None -> 
+           (* Not in linkage - might be a local variable *)
+           TSelect (transform_identifier ctx record, field))
   | OpQualifiedMulti (field, records) -> (
       (* Transform nested qualified field access: field OF group OF record *)
-      (* The last element in records is the base record variable.
-         For VALID-FROM OF TX-VALID-RANGE OF TX-INFO OF SCRIPT-CTX:
+      (* For VALID-FROM OF TX-VALID-RANGE OF TX-INFO OF SCRIPT-CTX:
          - field = "VALID-FROM"
-         - records = ["TX-VALID-RANGE"; "TX-INFO"; "SCRIPT-CTX"]
-         - base record = "SCRIPT-CTX" (last element)
-         - field path = ["TX-INFO"; "TX-VALID-RANGE"] (rest in reverse) *)
-      (* Process the list from right to left without reversing *)
-      let rec build_selects = function
-        | [] -> Error.raise EmptyQualifierList
-        | [base_record] -> TSelect (mk_var (lookup_var ctx base_record), field)
-        | record :: rest ->
-            TSelect (build_selects rest, record)
-      in
-      build_selects records)
+         - records = ["TX-VALID-RANGE"; "TX-INFO"; "SCRIPT-CTX"] *)
+      match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
+      | Some result -> Field_resolver.build_field_access_from_result result
+      | None ->
+          (* Not in linkage - fall back to old behavior *)
+          let rec build_selects = function
+            | [] -> Error.raise EmptyQualifierList
+            | [base_record] -> TSelect (mk_var (lookup_var ctx base_record), field)
+            | record :: rest ->
+                TSelect (build_selects rest, record)
+          in
+          build_selects records)
   | OpQualifiedArray (field, record, indices) -> (
       (* Transform qualified array access: field OF record(idx1, idx2) *)
       let field_term = TSelect (transform_identifier ctx record, field) in
@@ -1287,6 +1295,7 @@ let transform_data_division data_div =
       empty_context with
       linkage_fields;
       linkage_param_names;
+      linkage_records = data_div.node.linkage_records;
       condition_values;
       redefines;
     }

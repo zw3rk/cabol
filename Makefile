@@ -65,6 +65,16 @@ test-ast: ## Test AST generation
 		dune exec cabol -- ast "$$f" > /dev/null && echo "  ✓ Success" || echo "  ✗ Failed"; \
 	done
 
+test-field-paths: ## Debug field path extraction
+	@echo "Testing field path extraction..."
+	@if [ -z "$(FILE)" ]; then \
+		echo "Testing with test_flat_group.cabol..."; \
+		dune exec src/test_field_paths.exe -- test_flat_group.cabol; \
+	else \
+		echo "Testing with $(FILE)..."; \
+		dune exec src/test_field_paths.exe -- "$(FILE)"; \
+	fi
+
 install: ## Install the cabol compiler
 	@echo "Installing cabol compiler..."
 	@dune install

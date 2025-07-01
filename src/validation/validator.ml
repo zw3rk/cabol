@@ -92,10 +92,10 @@ let validate_data_entry collector entry =
        | _ -> ())
       
   | ConditionName cond ->
-      check_identifier_naming cond.name entry.loc collector;
+      check_identifier_naming cond.cn_name entry.loc collector;
       
       (* Check condition value *)
-      if String.length cond.value = 0 then
+      if String.length cond.cn_value = 0 then
         ErrorCollector.add_error collector entry.loc "DATA007"
           "Condition name must have a non-empty value"
 

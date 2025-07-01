@@ -38,7 +38,7 @@ let () =
                    | Level15 -> "15" | Level20 -> "20" | Level25 -> "25"
                    | Level77 -> "77" | Level88 -> "88")
             | ConditionName cond ->
-                Printf.printf "  - %s (condition)\n" cond.name
+                Printf.printf "  - %s (condition)\n" cond.cn_name
           ) (List.take (min 5 (List.length entries)) entries)
         end
       in

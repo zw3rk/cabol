@@ -284,7 +284,7 @@ and show_perform_stmt = function
            (List.map (fun s -> show_statement s.node) body))
 
 (** Show data description *)
-let show_data_description dd =
+let rec show_data_description dd =
   let redefines_part =
     match dd.redefines with
     | None -> ""
@@ -314,13 +314,24 @@ let show_data_description dd =
     | None -> ""
     | Some v -> Printf.sprintf " VALUE %s" (show_operand v)
   in
-  Printf.sprintf "%s %s%s%s%s%s%s."
+  let main_line = Printf.sprintf "%s %s%s%s%s%s%s."
     (show_level_number dd.level)
     dd.name redefines_part pic_part usage_part occurs_part value_part
+  in
+  (* Handle subordinates *)
+  match dd.subordinates with
+  | [] -> main_line
+  | subs ->
+      let sub_lines = List.map (fun e -> 
+        match e.node with
+        | DataDescription sub_dd -> show_data_description sub_dd
+        | ConditionName cn -> show_condition_name cn
+      ) subs in
+      main_line ^ "\n        " ^ String.concat "\n        " sub_lines
 
 (** Show condition name *)
-let show_condition_name (cn : condition_name) =
-  Printf.sprintf "88 %s VALUE \"%s\"." cn.name cn.value
+and show_condition_name (cn : condition_name) =
+  Printf.sprintf "88 %s VALUE \"%s\"." cn.cn_name cn.cn_value
 
 (** Show data entry *)
 let show_data_entry = function

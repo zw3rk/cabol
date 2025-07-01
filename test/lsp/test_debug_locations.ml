@@ -32,7 +32,7 @@ let () =
                 Printf.printf "  - %s at line %d, col %d\n" desc.name
                   entry.loc.line_start entry.loc.col_start
             | ConditionName cond ->
-                Printf.printf "  - %s (condition) at line %d, col %d\n" cond.name
+                Printf.printf "  - %s (condition) at line %d, col %d\n" cond.cn_name
                   entry.loc.line_start entry.loc.col_start
           ) (List.take (min 3 (List.length entries)) entries)
         end
