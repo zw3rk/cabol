@@ -1,0 +1,32 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TEST-HIERARCHY.
+*
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CTX.
+          05 TX-INFO         PIC X(100).
+          05 TX-FEE          PIC S9(18).
+          05 TX-VALID-RANGE  PIC X(100).
+          05 VALID-FROM      PIC S9(18).
+          05 VALID-TO        PIC S9(18).
+          05 PURPOSE         PIC X(100).
+          05 PURPOSE-TYPE    PIC 9(1).
+          88 IS-SPENDING     VALUE "0".
+          88 IS-MINTING      VALUE "1".
+*
+       01 DATUM.
+          05 FIELD1          PIC 9(5).
+*
+       01 REDEEMER.
+          05 FIELD2          PIC X(20).
+*
+       01 SCRIPT-CONTEXT.
+          05 FILLER          PIC X(1).
+*
+       PROCEDURE DIVISION.
+       VALIDATE-CONTRACT.
+           IF TX-FEE OF SCRIPT-CTX > 1000000
+               REJECT BECAUSE "Fee too high"
+           END-IF.
+           ACCEPT.
+       END CONTRACT TEST-HIERARCHY.
