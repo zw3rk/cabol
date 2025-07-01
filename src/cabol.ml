@@ -59,7 +59,19 @@ let compile_command opts =
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
       (* Generate UPLC using regular pipeline *)
-      let cps_prog = Cabol_cps.Transform.transform_program program in
+      let cps_prog = 
+        try 
+          Cabol_cps.Transform.transform_program program 
+        with 
+        | Cabol_cps.Transform_error.Error err ->
+            Printf.eprintf "CPS transformation error: %s\n" 
+              (Cabol_cps.Transform_error.to_string err);
+            exit 1
+        | e ->
+            Printf.eprintf "Unexpected error during CPS transformation: %s\n" 
+              (Printexc.to_string e);
+            exit 1
+      in
       
       (* Apply CPS optimizations based on level *)
       let final_prog = 
