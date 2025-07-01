@@ -55,7 +55,7 @@ let write_output output_dest content =
       close_out oc;
       Printf.eprintf "Wrote %s\n" filename
 
-let compile_command opts =
+let compile_command (opts : Cli_args.compile_options) =
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
       (* Validation feature placeholder - to be implemented *)
@@ -183,6 +183,17 @@ let preprocess_command filename copy_dirs =
     Printf.eprintf "Error: %s\n" msg;
     exit 1
 
+let batch_command (opts : Cli_args.batch_options) =
+  Batch_compile.run_batch opts
+
+let watch_command (opts : Cli_args.watch_options) =
+  Printf.eprintf "Watch mode not yet implemented\n";
+  Printf.eprintf "Would watch directories: %s\n" 
+    (String.concat ", " opts.Cli_args.watch_dirs);
+  Printf.eprintf "Output to: %s\n" opts.output_dir;
+  (* TODO: Implement file watching using inotify or similar *)
+  exit 1
+
 let main () =
   try
     match Cli_args.parse_args () with
@@ -190,6 +201,8 @@ let main () =
     | Ast (filename, copy_dirs) -> ast_command filename copy_dirs
     | Cps (filename, copy_dirs) -> cps_command filename copy_dirs
     | Compile opts -> compile_command opts
+    | Batch opts -> batch_command opts
+    | Watch opts -> watch_command opts
     | Preprocess (filename, copy_dirs) -> preprocess_command filename copy_dirs
   with
   | Failure msg ->

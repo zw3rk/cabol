@@ -16,11 +16,34 @@ type compile_options = {
   verbose : bool;
 }
 
+type batch_options = {
+  input_pattern : string;  (* Glob pattern for input files *)
+  output_dir : string;     (* Output directory *)
+  source_map : bool;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  validate : bool;
+  verbose : bool;
+  parallel : bool;         (* Run compilations in parallel *)
+}
+
+type watch_options = {
+  watch_dirs : string list;  (* Directories to watch *)
+  output_dir : string;       (* Output directory *)
+  source_map : bool;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  validate : bool;
+  verbose : bool;
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
   | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
+  | Batch of batch_options
+  | Watch of watch_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
 
 let parse_args () =
@@ -36,6 +59,10 @@ let parse_args () =
   let copy_dirs = ref [] in
   let validate = ref false in
   let verbose = ref false in
+  let parallel = ref false in
+  let watch_dirs = ref [] in
+  let output_dir = ref "" in
+  let input_pattern = ref "" in
   
   let set_command cmd =
     match !command with
@@ -70,6 +97,12 @@ let parse_args () =
      " Enable verbose output");
     ("--verbose", Arg.Set verbose,
      " Enable verbose output");
+    ("--parallel", Arg.Set parallel,
+     " Run batch compilations in parallel");
+    ("--watch", Arg.String (fun s -> watch_dirs := s :: !watch_dirs),
+     "DIR Watch directory for changes");
+    ("--output-dir", Arg.String (fun s -> output_dir := s),
+     "DIR Output directory for batch/watch modes");
   ] in
   
   let usage_msg = 
@@ -79,6 +112,8 @@ let parse_args () =
      \ \ ast         Parse and display the AST\n\
      \ \ cps         Transform to CPS and display\n\
      \ \ compile     Compile to UPLC\n\
+     \ \ batch       Compile multiple files matching a pattern\n\
+     \ \ watch       Watch directories and compile on changes\n\
      \ \ preprocess  Show preprocessed source (after COPY expansion)\n\
      \n\
      Options:"
@@ -101,7 +136,7 @@ let parse_args () =
     | Some c -> c
   in
   
-  if !input_file = "" then
+  if !input_file = "" && cmd <> "batch" && cmd <> "watch" then
     failwith "No input file specified";
   
   (* Determine output destination *)
@@ -140,4 +175,43 @@ let parse_args () =
         verbose = !verbose;
       } in
       Compile opts
+  | "batch" ->
+      if !input_file = "" then
+        input_file := "*.cabol";  (* Default pattern *)
+      if !output_dir = "" then
+        output_dir := "_build/batch";  (* Default output dir *)
+      let opts = {
+        input_pattern = !input_file;
+        output_dir = !output_dir;
+        source_map = !source_map;
+        optimization_level = 
+          (match !optimization_level, !no_optimize with
+           | Some level, _ -> level
+           | None, true -> Cabol_common.Optimization_level.O0
+           | None, false -> Cabol_common.Optimization_level.default);
+        copy_dirs = List.rev !copy_dirs;
+        validate = !validate;
+        verbose = !verbose;
+        parallel = !parallel;
+      } in
+      Batch opts
+  | "watch" ->
+      if !watch_dirs = [] then
+        failwith "Watch mode requires at least one --watch directory";
+      if !output_dir = "" then
+        failwith "Watch mode requires --output-dir";
+      let opts = {
+        watch_dirs = List.rev !watch_dirs;
+        output_dir = !output_dir;
+        source_map = !source_map;
+        optimization_level = 
+          (match !optimization_level, !no_optimize with
+           | Some level, _ -> level
+           | None, true -> Cabol_common.Optimization_level.O0
+           | None, false -> Cabol_common.Optimization_level.default);
+        copy_dirs = List.rev !copy_dirs;
+        validate = !validate;
+        verbose = !verbose;
+      } in
+      Watch opts
   | _ -> failwith ("Unknown command: " ^ cmd)

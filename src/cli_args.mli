@@ -16,11 +16,34 @@ type compile_options = {
   verbose : bool;
 }
 
+type batch_options = {
+  input_pattern : string;  (* Glob pattern for input files *)
+  output_dir : string;     (* Output directory *)
+  source_map : bool;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  validate : bool;
+  verbose : bool;
+  parallel : bool;         (* Run compilations in parallel *)
+}
+
+type watch_options = {
+  watch_dirs : string list;  (* Directories to watch *)
+  output_dir : string;       (* Output directory *)
+  source_map : bool;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  validate : bool;
+  verbose : bool;
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
   | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
+  | Batch of batch_options
+  | Watch of watch_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
 
 val parse_args : unit -> command
