@@ -20,7 +20,7 @@ let to_string = function
   | InvalidEvaluateTrueValue ->
       "Cannot use literal values with EVALUATE TRUE"
   | UnsupportedPattern pattern ->
-      Printf.sprintf "Unsupported pattern in EVALUATE: %s" pattern
+      Printf.sprintf "Unsupported pattern: %s" pattern
   | UnsupportedInspectTarget target ->
       Printf.sprintf "Unsupported target in INSPECT: %s" target
   | FieldNotFound field ->
