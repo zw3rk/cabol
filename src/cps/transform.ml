@@ -594,8 +594,18 @@ let rec transform_stmt ctx stmt =
                 (* Multi-dimensional arrays not yet supported *)
                 Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
        | OpQualified (field, record) ->
-           (* Field assignment - needs special handling *)
-           Error.raise (UnsupportedPattern "Qualified field assignment in MOVE not yet implemented")
+           (* Check if this is really a field OF array(idx) pattern *)
+           if String.contains record '(' then
+             (* This is parsed as OpQualified but should be field access on array element *)
+             Error.raise (UnsupportedPattern 
+               (Printf.sprintf "Field access on array elements (like %s OF %s) is not yet supported. Consider using a temporary variable." field record))
+           else
+             (* Regular field assignment - needs special handling *)
+             Error.raise (UnsupportedPattern "Qualified field assignment in MOVE not yet implemented")
+       | OpQualifiedArray (field, arr, indices) ->
+           (* Qualified array element assignment: field OF array(idx) *)
+           (* This is like array assignment but we need to update a field within the array element *)
+           Error.raise (UnsupportedPattern "Qualified array field assignment in MOVE not yet implemented")
        | _ ->
            Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
   | AddStmt (src, dest) ->
