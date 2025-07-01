@@ -15,3 +15,8 @@
  (name test_field_paths)
  (modules test_field_paths)
  (libraries cabol.parser cabol.common cabol.cps))
+
+(executable
+ (name test_move_parse)
+ (modules test_move_parse)
+ (libraries cabol.parser cabol.common))
