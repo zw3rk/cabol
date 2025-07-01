@@ -12,6 +12,8 @@ type compile_options = {
   optimization_level : Cabol_common.Optimization_level.t;
   compact : bool;
   copy_dirs : string list;
+  validate : bool;
+  verbose : bool;
 }
 
 type command =
@@ -32,6 +34,8 @@ let parse_args () =
   let no_optimize = ref false in
   let compact = ref false in
   let copy_dirs = ref [] in
+  let validate = ref false in
+  let verbose = ref false in
   
   let set_command cmd =
     match !command with
@@ -60,6 +64,12 @@ let parse_args () =
      "DIR Add DIR to copybook search path");
     ("--copy-path", Arg.String (fun s -> copy_dirs := s :: !copy_dirs),
      "DIR Add DIR to copybook search path");
+    ("--validate", Arg.Set validate,
+     " Run validation checks on the contract");
+    ("-v", Arg.Set verbose,
+     " Enable verbose output");
+    ("--verbose", Arg.Set verbose,
+     " Enable verbose output");
   ] in
   
   let usage_msg = 
@@ -126,6 +136,8 @@ let parse_args () =
            | None, false -> Cabol_common.Optimization_level.default);
         compact = !compact || !source_map;  (* Compact is implied by source maps *)
         copy_dirs = List.rev !copy_dirs;  (* Reverse to maintain order *)
+        validate = !validate;
+        verbose = !verbose;
       } in
       Compile opts
   | _ -> failwith ("Unknown command: " ^ cmd)

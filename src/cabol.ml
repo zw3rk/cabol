@@ -58,6 +58,10 @@ let write_output output_dest content =
 let compile_command opts =
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
+      (* Validation feature placeholder - to be implemented *)
+      if opts.validate then
+        if opts.verbose then
+          Printf.eprintf "Note: Validation feature not yet implemented\n";
       (* Generate UPLC using regular pipeline *)
       let cps_prog = 
         try 

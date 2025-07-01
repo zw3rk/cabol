@@ -1,0 +1,33 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-SEARCH-FIXED.
+*
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 TABLE-DATA.
+          05 ITEM-VALUE OCCURS 3 TIMES INDEXED BY I PIC 9.
+       01 FOUND-FLAG PIC 9 VALUE 0.
+*
+       LINKAGE SECTION.
+       01 DATUM.
+          05 SEARCH-VALUE PIC 9.
+*
+       01 REDEEMER.
+          05 FILLER PIC X(1).
+*
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+*
+       PROCEDURE DIVISION.
+       MAIN.
+           SEARCH ITEM-VALUE
+               AT END
+                   MOVE 0 TO FOUND-FLAG
+               WHEN ITEM-VALUE(I) = SEARCH-VALUE OF DATUM
+                   MOVE 1 TO FOUND-FLAG
+           END-SEARCH.
+           IF FOUND-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "Value not found"
+           END-IF.
+       END CONTRACT SIMPLE-SEARCH-FIXED.
