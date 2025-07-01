@@ -15,7 +15,7 @@ CABOL Source → Parser → AST → CPS Transformation → CPS AST → UPLC Comp
 - ✅ CPS (Continuation-Passing Style) transformation
 - ✅ UPLC code generation with source map support
 - ✅ Optimization framework (CPS and UPLC levels)
-- ✅ CLI with multiple commands (parse, ast, cps, compile)
+- ✅ CLI with multiple commands (parse, ast, cps, compile, batch)
 - ✅ COPY/REPLACE preprocessor directives
 - ✅ Basic arithmetic and control flow
 - ✅ Arrays with OCCURS clause
@@ -23,6 +23,8 @@ CABOL Source → Parser → AST → CPS Transformation → CPS AST → UPLC Comp
 - ✅ VALIDATE TIME-RANGE statements
 - ✅ REJECT/ACCEPT/GO-BACK statements
 - ✅ Integration test suite
+- ✅ Batch compilation mode
+- ✅ Source map generation for debugging
 
 ### Compilation Statistics
 - **Total test files**: 95
@@ -87,8 +89,22 @@ dune build
 ```
 
 ### Run Compiler
+
+#### Single File Compilation
 ```bash
 ./cabol compile <input.cabol> -o <output.uplc> --source-map
+```
+
+#### Batch Compilation
+```bash
+# Compile all .cabol files in a directory
+./cabol batch test/contracts --output-dir build/
+
+# With source maps
+./cabol batch test/contracts --output-dir build/ --source-map
+
+# With validation (placeholder)
+./cabol batch test/contracts --output-dir build/ --validate --verbose
 ```
 
 ### Run Tests
@@ -109,19 +125,18 @@ Performance is measured in Cardano execution units (CPU/memory) using the `pluc`
 ## Next Steps
 
 ### High Priority
-1. Implement group item syntax in parser
-2. Fix SEARCH statement transformations
-3. Expand test coverage
+1. Implement group item syntax in parser (~40 files blocked)
+2. Expand test coverage to remaining syntax issues
 
 ### Medium Priority
-1. Create source map visualization tool
-2. Enhance CLI with watch mode
-3. Implement batch compilation
+1. Implement watch mode for automatic recompilation
+2. Add parallel compilation support for batch mode
+3. Complete validation framework implementation
 
 ### Low Priority
-1. CPS transformation performance optimization
+1. CPS transformation performance optimization (waiting for `pluc`)
 2. Additional UPLC optimizations
-3. Advanced COBOL features
+3. Advanced COBOL features (CALL, complex SEARCH, etc.)
 
 ## Related Tools
 - `pluc` - Plutus Core interpreter (for performance measurement)
