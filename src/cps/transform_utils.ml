@@ -108,9 +108,12 @@ module ConditionNames = struct
                   (current_var, [(cn_name, cn_value)]) :: acc
             in
             collect_from_entries current_var updated_acc rest
-        | DataDescription { name; _ } ->
+        | DataDescription { name; subordinates; _ } ->
             (* New variable context *)
-            collect_from_entries name acc rest)
+            (* First process any subordinate condition names *)
+            let acc_with_subordinates = collect_from_entries name acc subordinates in
+            (* Then continue with the rest *)
+            collect_from_entries name acc_with_subordinates rest)
 
   (** Lookup condition value *)
   let lookup_value condition_values var_name cond_name =
