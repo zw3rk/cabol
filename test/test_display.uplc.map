@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/test_display.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/test_display.cabol"],
+  "names": ["PROGRAM", "USER_DATA", "ACTION", "CONTEXT", "ignore_22", "ignore_21", "ignore_20", "ignore_19", "ignore_18", "?", "trace_result_17", "trace", "Transaction approved", "ifThenElse", "lessThanInteger", "1000000", "headList", "tailList", "sndPair", "unConstrData", "ignore_15", "ignore_14", "trace_result_13", "trace_result_11", "Large transaction detected", "trace_result_6", "trace_result_4", "trace_result_2", "Starting contract execution"],
+  "mappings": "AAAAA,e,K,S,C,K,M,C,K,O,C,C,K,S,C,C,K,S,C,C,K,S,C,C,K,S,C,C,K,S,C,Q,C,C,C,K,e,C,Q,C,C,C,e,C,mC,C,C,C,C,C,O,C,oB,C,C,yB,CAgCqBe,qB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,S,C,C,C,C,C,C,O,C,K,S,C,C,K,S,C,O,C,C,C,K,e,C,Q,C,C,C,e,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,S,C,C,C,C,C,C,C,C,C,C,K,e,C,Q,C,C,C,e,CACbS,yC,C,C,C,C,C,O,Q,C,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,S,C,C,C,C,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,C,kB,C,C,iB,C,C,sB,C,S,C,C,C,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,0C,C,C,C,C,C,C"
+}

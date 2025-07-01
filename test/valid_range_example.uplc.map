@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/valid_range_example.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/valid_range_example.cabol"],
+  "names": ["PROGRAM", "LOCK_INFO", "CLAIM", "CONTEXT", "ignore_4", "?", "ifThenElse", "lessThanInteger", "headList", "tailList", "sndPair", "unConstrData"],
+  "mappings": "AAAAA,e,K,S,C,K,K,C,K,O,C,C,K,Q,C,Q,C,C,O,C,oB,C,C,yB,C,C,kB,C,O,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,S,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,C"
+}

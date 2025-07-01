@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/vesting_nested.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/vesting_nested.cabol"],
+  "names": ["PROGRAM", "VESTING_PARAMS", "WITHDRAW_REQUEST", "SCRIPT_CTX", "ignore_16", "ignore_15", "ignore_14", "?", "ifThenElse", "or_left_13", "t", "f", "equalsInteger", "headList", "sndPair", "unConstrData", "tailList", "lessThanInteger"],
+  "mappings": "AAAAA,e,K,c,C,K,gB,C,K,U,C,C,K,S,C,C,K,S,C,C,K,S,C,Q,C,C,O,C,oB,C,C,K,U,C,O,C,oB,C,U,C,O,K,C,C,K,C,C,C,C,C,C,C,O,C,uB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,O,Q,C,C,O,O,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,U,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,C"
+}

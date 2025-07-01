@@ -1,0 +1,1 @@
+(program 1.0.0 (lam MY_CUSTOM_CONFIG (lam USER_INPUT_DATA (lam BLOCKCHAIN_INFO [(lam ignore_4 (error)) (force [(builtin ifThenElse) [(builtin lessThanInteger) (con integer 1000) [(builtin headList) [(builtin tailList) [(builtin sndPair) [(builtin unConstrData) USER_INPUT_DATA]]]]] (delay (con ? )) (delay (con ? ))])]))))

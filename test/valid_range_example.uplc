@@ -1,0 +1,1 @@
+(program 1.0.0 (lam LOCK_INFO (lam CLAIM (lam CONTEXT [(lam ignore_4 (con ? )) (force [(builtin ifThenElse) [(builtin lessThanInteger) [(builtin headList) CONTEXT] [(builtin headList) [(builtin tailList) [(builtin sndPair) [(builtin unConstrData) LOCK_INFO]]]]] (delay (error)) (delay (con ? ))])]))))

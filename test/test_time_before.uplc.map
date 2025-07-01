@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/test_time_before.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/test_time_before.cabol"],
+  "names": ["PROGRAM", "CONFIG", "ACTION", "CONTEXT", "EXPIRY", "time_valid_6", "?", "COMPUTE", "lessThanInteger", "headList", "tailList", "sndPair", "unConstrData", "+"],
+  "mappings": "AAAAA,e,K,M,C,K,M,C,K,O,C,C,KAQAI,M,C,C,K,Y,C,Q,C,CAeIG,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,O,C,C,C,C,CAfJH,M,C,C,C,CAeIG,CAA4BM,oB,C,C,kB,C,C,iB,C,C,sB,C,M,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,M,C,C,C,C,C,C,C,C,C"
+}

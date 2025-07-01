@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test_flat_group.uplc",
+  "sourceRoot": "",
+  "sources": ["./test_flat_group.cabol"],
+  "names": ["PROGRAM", "EMPLOYEE_RECORD", "DATUM", "REDEEMER", "SCRIPT_CONTEXT", "?"],
+  "mappings": "AAAOA,e,K,e,C,K,K,C,K,Q,C,K,c,C,Q,C,C,C,C"
+}
