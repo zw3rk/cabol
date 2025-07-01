@@ -22,7 +22,7 @@ LINKAGE SECTION.
          15 RANGE-END PIC S9(18).
 
 PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
     * In COBOL, you can reference nested fields directly by their elementary name
     * if the name is unique, or use qualification with OF
     

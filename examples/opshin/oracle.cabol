@@ -41,7 +41,7 @@
                    20 ASSET   PIC X(64).
       *
        PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
       *
            EVALUATE ACTION
               WHEN 1

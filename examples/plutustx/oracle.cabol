@@ -34,7 +34,7 @@
              10 CURRENT-TIME  PIC S9(18) COMP-5.
       *
        PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
       *
            EVALUATE ACTION
               WHEN "UPDATE"

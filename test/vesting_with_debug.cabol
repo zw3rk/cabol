@@ -18,7 +18,7 @@ LINKAGE SECTION.
    05 SIGNER PIC X(56).
 
 PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
     * Debug: Display the unlock time
     DISPLAY "Unlock time:".
     DISPLAY UNLOCK-TIME.

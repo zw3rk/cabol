@@ -19,7 +19,7 @@ LINKAGE SECTION.
    05 RANGE-END PIC S9(18).
 
 PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
     * Calculate expiry as start time plus duration
     COMPUTE EXPIRY = START-TIME + DURATION.
     

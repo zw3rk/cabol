@@ -19,7 +19,7 @@ LINKAGE SECTION.
    05 TIMESTAMP PIC S9(18).
 
 PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
     * Display literal string for debugging
     DISPLAY "Starting contract execution".
     

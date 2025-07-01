@@ -25,7 +25,7 @@ LINKAGE SECTION.
       10 SIGNER-2 PIC X(56).
 
 PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
     * Method 1: Direct field reference (if unique)
     * This works because VALID-FROM is unique in the data structure
     IF VALID-FROM < VESTING-DEADLINE

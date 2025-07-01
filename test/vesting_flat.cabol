@@ -26,7 +26,7 @@ LINKAGE SECTION.
    05 RANGE-END         PIC S9(18).
 
 PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
     * Check 1: Transaction must be signed by beneficiary
     * For simplicity, we check if beneficiary is the first signatory
     IF BENEFICIARY-PKH IS NOT EQUAL TO SIGNATORY-1-PKH

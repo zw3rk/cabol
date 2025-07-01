@@ -34,7 +34,7 @@ LINKAGE SECTION.
    05 SIGNER-3 PIC X(56).
 
 PROCEDURE DIVISION.
-VALIDATE.
+VALIDATE-CONTRACT.
     * Example 1: Check transaction is after a specific time
     IF TX-VALID-FROM < LOCK-START
         REJECT BECAUSE "Lock period not started"
