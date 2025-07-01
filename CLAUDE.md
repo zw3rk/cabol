@@ -120,7 +120,7 @@ Tasks are organized into the following categories:
 - Unit tests for each component
 - Integration tests for full pipeline
 - Validate sample contracts compile correctly
-- Performance benchmarking
+- Performance benchmarking (see Performance Measurement section)
 
 ## Development Guidelines
 
@@ -155,6 +155,25 @@ While optimization passes are not the initial focus, the architecture should sup
 - Constant folding
 - Inlining optimizations
 - Size reduction techniques
+
+## Performance Measurement
+
+**IMPORTANT**: Performance optimization for CABOL is measured differently than typical compilers:
+
+1. **Metrics**: Performance is measured in Cardano execution units (CPU and memory consumption) as reported by `pluc`, not wall-clock compilation time.
+
+2. **Tool**: We use `pluc` (Plutus Core interpreter) to execute the generated UPLC and measure resource consumption.
+   - Note: `pluc` is not fully ready yet, so performance optimization tasks are deferred.
+
+3. **Goal**: The optimization target is to generate UPLC code that consumes fewer on-chain resources when executed, not to make the compiler itself faster.
+
+4. **Benchmarking**: When `pluc` becomes available:
+   - Execute compiled contracts with `pluc`
+   - Measure CPU steps and memory units consumed
+   - Compare different optimization strategies based on these metrics
+   - Profile hot spots in the generated UPLC code
+
+This approach ensures our optimizations directly benefit the on-chain execution costs for smart contract users.
 
 ## Additional Resources
 
