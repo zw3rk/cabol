@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/redefines_test.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/redefines_test.cabol"],
+  "names": ["PROGRAM", "ignore_14", "ignore_13", "ignore_12", "ignore_11", "?", "trace_result_10", "trace", "divideInteger", "AMOUNT-NUMERIC", "10000000000", "trace_result_6", "0", "trace_result_4", "trace_result_2"],
+  "mappings": "AAAAA,e,C,K,S,C,C,K,S,C,C,K,S,C,C,K,S,C,Q,C,C,C,K,e,C,Q,C,C,C,e,C,C,uB,CAuBQS,wB,C,yB,C,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,e,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,e,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,e,C,C,C"
+}

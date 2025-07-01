@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/string_test.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/string_test.cabol"],
+  "names": ["PROGRAM", "FULL_NAME", "ignore_16", "ignore_15", "ignore_14", "ignore_13", "?", "trace_result_12", "trace", "", "trace_result_10", "trace_result_8", "apple,banana,cherry", "trace_result_6", "appendByteString", "John", " ", "Doe"],
+  "mappings": "AAAAA,e,C,K,S,C,C,K,S,C,C,K,S,C,C,K,S,C,C,K,S,C,Q,C,C,C,K,e,C,Q,C,C,C,e,C,e,C,C,C,C,C,C,K,e,C,Q,C,C,C,e,C,e,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,kC,C,C,C,C,C,C,K,c,C,Q,C,C,C,e,C,S,C,C,C,C,C,C,0B,C,C,0B,C,mB,C,gB,C,C,kB,C,C"
+}

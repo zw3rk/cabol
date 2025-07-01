@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./examples/test_blockchain_types.uplc",
+  "sourceRoot": "",
+  "sources": ["./examples/test_blockchain_types.cabol"],
+  "names": ["PROGRAM", "SALE_DATUM", "PURCHASE_REDEEMER", "SALE_CONTEXT", "ignore_12", "PAYMENT_REQUIRED", "ignore_11", "?", "COMPUTE", "ifThenElse", "lessThanInteger", "headList", "tailList", "sndPair", "unConstrData", "multiplyInteger"],
+  "mappings": "AAAOA,e,K,U,C,K,iB,C,K,Y,C,C,K,S,C,C,K,gB,C,C,K,S,C,Q,C,C,OA0DIQ,C,oB,CAAAA,C,yB,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,CAAAA,CACsBO,yB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,C,OADtBP,C,oB,CAAAA,C,yB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,Y,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,C"
+}

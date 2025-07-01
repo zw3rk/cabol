@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/minimal_working.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/minimal_working.cabol"],
+  "names": ["PROGRAM", "?"],
+  "mappings": "AAAAA,e,Q"
+}

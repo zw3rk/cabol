@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/contracts/arithmetic_check.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/contracts/arithmetic_check.cabol"],
+  "names": ["PROGRAM", "CALCULATION_DATUM", "ignore_8", "?", "ifThenElse", "x_1", "equalsInteger", "headList", "tailList", "sndPair", "unConstrData", "result_7", "+"],
+  "mappings": "AAAAA,e,K,iB,C,C,K,Q,C,Q,C,C,O,C,oB,C,C,K,G,C,C,uB,C,G,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,C,C,C,C,K,Q,C,Q,C,C,CAgBaY,oB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,C,C,C,O,Q,C,C,O,O,C,C,C,C,C"
+}

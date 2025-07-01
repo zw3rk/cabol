@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/test_array_assign.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/test_array_assign.cabol"],
+  "names": ["PROGRAM", "MY_VALUE", "?"],
+  "mappings": "AAAAA,e,C,K,Q,C,Q,C,C,O,C"
+}

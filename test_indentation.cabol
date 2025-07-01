@@ -1,0 +1,22 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TEST-INDENT.
+*
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TEST.
+          05 WS-FIELD        PIC X(10).
+*
+       LINKAGE SECTION.
+       01 DATUM.
+          05 FIELD1          PIC 9(5).
+*
+       01 REDEEMER.
+          05 FIELD2          PIC X(20).
+*
+       01 SCRIPT-CONTEXT.
+          05 FILLER          PIC X(1).
+*
+       PROCEDURE DIVISION.
+       VALIDATE-CONTRACT.
+           ACCEPT.
+       END CONTRACT TEST-INDENT.

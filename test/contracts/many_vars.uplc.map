@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/contracts/many_vars.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/contracts/many_vars.cabol"],
+  "names": ["PROGRAM", "CONTRACT_DATUM", "FIELD1", "FIELD2", "FIELD3", "ignore_31", "?", "COMPUTE", "ifThenElse", "lessThanInteger", "headList", "tailList", "sndPair", "unConstrData", "+", "3", "2", "1"],
+  "mappings": "AAAAA,e,K,c,C,C,KASGE,M,C,C,KACAC,M,C,C,KACAC,M,C,C,KAFAF,M,C,C,KACAC,M,C,C,KACAC,M,C,C,K,S,C,Q,C,C,OAUCG,C,oB,CAAAA,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,O,OAAAA,C,oB,CAAAA,C,yB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,O,Q,C,C,C,C,C,CAAAA,CAAwBO,oB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,CAAxBP,CAAwBO,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,CAAxBP,CAAwBO,oB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,CAAxBP,CAAwBO,oB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,CAHEC,e,C,C,C,CAG1BR,CAAwBO,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,CAJEE,e,C,C,C,CAI1BT,CAAwBO,oB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,CALEG,e,C,C,C"
+}

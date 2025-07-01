@@ -1,0 +1,1 @@
+(program 1.0.0 (lam FORTUNA_DATUM (lam FORTUNA_REDEEMER (lam SCRIPT_CONTEXT (force [(builtin ifThenElse) [(builtin equalsInteger) [(builtin headList) [(builtin sndPair) [(builtin unConstrData) FORTUNA_REDEEMER]]] [(builtin headList) [(builtin tailList) [(builtin tailList) [(builtin sndPair) [(builtin unConstrData) FORTUNA_DATUM]]]]]] (delay (error)) (delay (con ? ))])))))

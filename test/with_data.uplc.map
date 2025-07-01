@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "./test/with_data.uplc",
+  "sourceRoot": "",
+  "sources": ["./test/with_data.cabol"],
+  "names": ["PROGRAM", "?"],
+  "mappings": "AAAAA,e,Q"
+}

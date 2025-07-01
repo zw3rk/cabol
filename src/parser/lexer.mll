@@ -60,23 +60,23 @@ rule token = parse
       if col < 20 then comment lexbuf else MULTIPLY 
     }
   
-  (* Level numbers - only recognize at beginning of line (first 10 columns) *)
+  (* Level numbers - only recognize at beginning of line (first 15 columns) *)
   (* This allows reasonable indentation while avoiding false positives *)
-  | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL77 else INTEGER_LITERAL 77 }
-  | "01"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "01"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL01 else INTEGER_LITERAL 1 }
-  | "05"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "05"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL05 else INTEGER_LITERAL 5 }
-  | "10"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "10"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL10 else INTEGER_LITERAL 10 }
-  | "15"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "15"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL15 else INTEGER_LITERAL 15 }
-  | "20"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "20"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL20 else INTEGER_LITERAL 20 }
-  | "25"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "25"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL25 else INTEGER_LITERAL 25 }
-  | "88"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 10 
+  | "88"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 15 
                     then LEVEL88 else INTEGER_LITERAL 88 }
   
   (* Operators and delimiters *)
