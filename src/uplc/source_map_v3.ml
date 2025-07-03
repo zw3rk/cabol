@@ -23,6 +23,13 @@ let json_escape s =
   ) s;
   Buffer.contents buf
 
+(** Remove leading ./ from paths for cleaner sourcemap paths *)
+let clean_path path =
+  if String.length path >= 2 && String.sub path 0 2 = "./" then
+    String.sub path 2 (String.length path - 2)
+  else
+    path
+
 (** Convert mappings to VLQ segments with delta encoding and names *)
 let mappings_to_segments_with_names mappings name_index source_index =
   (* Sort mappings by position *)
@@ -265,7 +272,7 @@ let generate ~input_file:_ ~output_file ~mappings =
   "names": [%s],
   "mappings": "%s"
 }|}
-    (json_escape output_file)
-    (String.concat ", " (List.map (fun f -> Printf.sprintf "\"%s\"" (json_escape f)) sources))
+    (json_escape (clean_path output_file))
+    (String.concat ", " (List.map (fun f -> Printf.sprintf "\"%s\"" (json_escape (clean_path f))) sources))
     (String.concat ", " (List.map (fun n -> Printf.sprintf "\"%s\"" (json_escape n)) names))
     encoded_mappings
