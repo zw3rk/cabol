@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/test_copy_suppressing.uplc",
+  "file": "test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/test_copy_suppressing.cabol"],
+  "sources": ["test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.cabol"],
   "names": ["PROGRAM", "CONTRACT_DATUM", "?"],
   "mappings": "AAAAA,e,K,c,C,Q,C"
 }

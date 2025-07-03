@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/always_accept.uplc",
+  "file": "test/golden/sourcemaps/always_accept/always_accept.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/always_accept.cabol"],
+  "sources": ["test/golden/sourcemaps/always_accept/always_accept.cabol"],
   "names": ["PROGRAM", "CONTRACT_DATUM", "CONTRACT_REDEEMER", "CONTRACT_CONTEXT", "?"],
   "mappings": "AAAAA,e,K,c,C,K,iB,C,K,gB,C,Q,C,C,C"
 }

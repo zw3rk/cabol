@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/tiny.uplc",
+  "file": "test/golden/sourcemaps/tiny/tiny.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/tiny.cabol"],
+  "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
   "names": ["PROGRAM"],
   "mappings": "AAAAA,e,O"
 }
