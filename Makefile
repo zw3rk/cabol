@@ -119,3 +119,12 @@ task-add: ## Add a new task (usage: make task-add TASK="description")
 
 task-done: ## Mark task as done (usage: make task-done ID=1)
 	@gtd done $(ID) || echo "GTD not available. Run 'direnv allow' to load environment."
+
+# Sourcemap golden tests
+test-golden-sourcemaps: ## Test sourcemap generation against golden files
+	@echo "Testing sourcemap generation against golden files..."
+	@./scripts/test_golden_sourcemaps.sh
+
+update-golden-sourcemaps: ## Update all sourcemaps after generator fixes
+	@echo "Updating all sourcemaps with fixed generator..."
+	@./scripts/update_all_sourcemaps.sh
