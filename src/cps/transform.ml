@@ -922,8 +922,146 @@ and transform_stmts ctx stmts =
 (** Transform VALIDATE statement *)
 and transform_validate ctx = function
   | ValidateSignature id ->
-      let k = fresh_cont "validate_sig" in
-      TPrimApp (PValidateSignature, [ transform_identifier ctx id ], k)
+      (* VALIDATE SIGNATURE checks if the given PKH is in transaction signatories *)
+      let pkh_to_check = transform_identifier ctx id in
+      
+      (* Look for signatories field in script context *)
+      let signatories_term =
+        match Utils.FieldResolver.find_field_in_linkage 
+          ctx.linkage_fields ctx.linkage_param_names 
+          ["SIGNATORIES"; "SCR-SIGNATORIES"; "TX-SIGNATORIES"] with
+        | Some field_info -> 
+            TSelect (mk_var field_info.param_name, field_info.field_name)
+        | None ->
+            (* Default: try to find in script context *)
+            match ctx.linkage_param_names with
+            | [] -> Error.raise (FieldNotFound "SIGNATORIES")
+            | context_param :: _ -> 
+                (* Assume standard structure: context.txInfo.signatories *)
+                TSelect (TSelect (mk_var context_param, "TX-INFO"), "SIGNATORIES")
+      in
+      
+      (* Check if PKH is in signatories array *)
+      (* Generate a loop to check each signatory in the array *)
+      
+      (* First, we need to get the array bounds. For now, assume a fixed size of 10 *)
+      let max_signatories = 10 in
+      
+      (* Create a recursive function to check each signatory *)
+      let check_fn = fresh_var "check_sig" in
+      let idx_param = fresh_var "idx" in
+      let found_param = fresh_var "found" in
+      
+      (* The recursive function body *)
+      let check_body =
+        (* If already found or index > max, return found status *)
+        let k_check_done = fresh_cont "check_done" in
+        let k_check_idx = fresh_cont "check_idx" in
+        let k_get_sig = fresh_cont "get_sig" in
+        let k_compare = fresh_cont "compare" in
+        let k_recurse = fresh_cont "recurse" in
+        let idx_exceeded = fresh_var "idx_exceeded" in
+        let current_sig = fresh_var "current_sig" in
+        let is_match = fresh_var "is_match" in
+        let new_found = fresh_var "new_found" in
+        let next_idx = fresh_var "next_idx" in
+        
+        (* Check if we should continue checking *)
+        TIf (
+          TVar found_param,
+          (* Already found - return true *)
+          TVar found_param,
+          (* Not found yet - check if index is valid *)
+          TLetCont (
+            k_check_idx,
+            [idx_exceeded],
+            TIf (
+              TVar idx_exceeded,
+              (* Index exceeded - return false *)
+              TVar found_param,
+              (* Valid index - get signatory at this position *)
+              TLetCont (
+                k_get_sig,
+                [current_sig],
+                (* Compare with the PKH we're looking for *)
+                TLetCont (
+                  k_compare,
+                  [is_match],
+                  TIf (
+                    TVar is_match,
+                    (* Found a match - return true *)
+                    mk_value (VBool true),
+                    (* No match - recurse with next index *)
+                    TLetCont (
+                      k_recurse,
+                      [next_idx],
+                      TApp (mk_var check_fn, [TVar next_idx; TVar found_param]),
+                      TPrimApp (PAdd, [TVar idx_param; mk_value (VInt 1)], k_recurse)
+                    )
+                  ),
+                  TPrimApp (PEq, [TVar current_sig; pkh_to_check], k_compare)
+                ),
+                (* Access array element at index using list operations *)
+                (* Convert 1-based COBOL index to 0-based list index *)
+                let k_adj_idx = fresh_cont "adj_idx" in
+                let zero_idx = fresh_var "zero_idx" in
+                TLetCont (
+                  k_adj_idx,
+                  [zero_idx],
+                  TPrimApp (PListNth, [signatories_term; TVar zero_idx], k_get_sig),
+                  TPrimApp (PSub, [TVar idx_param; mk_value (VInt 1)], k_adj_idx)
+                )
+              )
+            ),
+            TPrimApp (PLt, [mk_value (VInt max_signatories); TVar idx_param], k_check_idx)
+          )
+        )
+      in
+      
+      (* Create the recursive function using fix *)
+      let check_sigs = TLet (
+        check_fn,
+        TApp (
+          mk_value (VBuiltin "fix"),
+          [
+            TApp (
+              mk_value (VBuiltin "lambda"),
+              [
+                mk_var "self";
+                TApp (
+                  mk_value (VBuiltin "lambda"),
+                  [
+                    mk_var idx_param;
+                    TApp (
+                      mk_value (VBuiltin "lambda"),
+                      [
+                        mk_var found_param;
+                        check_body
+                      ]
+                    )
+                  ]
+                )
+              ]
+            )
+          ]
+        ),
+        (* Call the function starting at index 1 with found=false *)
+        TApp (mk_var check_fn, [mk_value (VInt 1); mk_value (VBool false)])
+      ) in
+      
+      (* Check the result and error if not found *)
+      let k_validate_result = fresh_cont "validate_result" in
+      let is_signed = fresh_var "is_signed" in
+      TLetCont (
+        k_validate_result,
+        [is_signed],
+        TIf (
+          TVar is_signed,
+          mk_value VUnit,  (* Success - continue *)
+          TError "Signature not found"
+        ),
+        check_sigs
+      )
   | ValidateTimeAfter id ->
       (* Time validation: check if tx valid range starts after given timestamp *)
       let deadline_timestamp = transform_identifier ctx id in

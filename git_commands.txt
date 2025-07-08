@@ -1,0 +1,50 @@
+# Git commands to run for committing the sourcemap golden test infrastructure
+
+# First, make scripts executable
+chmod +x scripts/test_golden_sourcemaps.sh
+chmod +x scripts/update_all_sourcemaps.sh
+chmod +x scripts/test_single_golden.sh
+chmod +x scripts/setup_golden_tests.sh
+
+# Stage the new files
+git add .claude/
+git add Makefile
+git add scripts/test_golden_sourcemaps.sh
+git add scripts/update_all_sourcemaps.sh
+git add scripts/test_single_golden.sh
+git add scripts/setup_golden_tests.sh
+git add SOURCEMAP_GOLDEN_TESTS.md
+
+# Create the commit
+git commit -m "feat: Add golden test infrastructure for sourcemap accuracy
+
+Created comprehensive infrastructure for iteratively improving sourcemap
+generation through golden tests:
+
+Infrastructure:
+- Added Makefile targets: test-golden-sourcemaps, update-golden-sourcemaps
+- Created test scripts for running and updating golden tests
+- Added visualization tool integration for debugging mappings
+- Set up 10 priority test cases in test/golden/sourcemaps/
+
+Claude Integration:
+- Added /project:fix-sourcemaps command for guided iteration
+- Command provides step-by-step workflow for fixing generator
+- Tracks which golden files have been manually updated
+- Automates the test-fix-retest cycle
+
+Scripts:
+- test_golden_sourcemaps.sh: Runs all golden tests, shows status
+- update_all_sourcemaps.sh: Regenerates all sourcemaps after fixes
+- test_single_golden.sh: Tests individual golden file with details
+- setup_golden_tests.sh: Sets up the infrastructure
+
+Documentation:
+- SOURCEMAP_GOLDEN_TESTS.md: Complete guide to the golden test system
+- .claude/commands/fix-sourcemaps.md: Detailed workflow instructions
+
+This infrastructure enables incremental improvement of sourcemap accuracy
+by comparing compiler output against manually-verified golden files."
+
+# Remove the temporary file
+rm git_commands.txt

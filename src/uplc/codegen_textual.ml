@@ -74,7 +74,9 @@ let convert_primop = function
   | PGte -> failwith "PGte should be desugared using PLte"
   | PConcat -> AppendByteString
   | PLength -> LengthOfByteString
-  | PValidateSignature -> VerifyEd25519Signature
+  | PValidateSignature -> 
+      (* VALIDATE SIGNATURE should check transaction signatories, not verify Ed25519 *)
+      failwith "PValidateSignature should be handled at CPS level, not as a builtin"
   | PValidateTimeAfter ->
       (* Time validation: check if tx valid range starts after given time *)
       (* This is complex and needs to be done at a higher level *)

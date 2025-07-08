@@ -48,7 +48,7 @@
                          UNTIL WS-IDX2 > 10
                     IF SIGNATORY(WS-IDX) = TX-SIGNATORY(WS-IDX2)
                        ADD 1 TO WS-VALID-SIGS
-                       EXIT PERFORM
+      *                EXIT PERFORM would go here
                     END-IF
                  END-PERFORM
               END-IF
