@@ -1,0 +1,69 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. OPTIMIZATION-TEST.
+       AUTHOR. "CABOL-TEST".
+       DATE-WRITTEN. "2025-01-08".
+      *
+      * Test contract to demonstrate optimizations
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-VARS.
+          05 WS-TOTAL         PIC 9(9) VALUE 0.
+          05 WS-COUNT         PIC 9(3) VALUE 0.
+          05 WS-INDEX         PIC 9(3).
+          05 WS-TEMP          PIC 9(9).
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: Test data with arrays and nested structures
+       01 TEST-DATUM.
+          05 CONFIG-DATA.
+             10 MAX-VALUE     PIC 9(9).
+             10 MIN-VALUE     PIC 9(9).
+             10 THRESHOLD     PIC 9(9).
+          05 VALUES OCCURS 10 TIMES.
+             10 VALUE-ITEM    PIC 9(9).
+      *
+      * REDEEMER: Not used
+       01 TEST-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 FEE           PIC 9(9).
+      *
+       PROCEDURE DIVISION.
+       OPTIMIZE-TEST.
+      *
+      * Test constant folding
+           COMPUTE WS-TEMP = 100 + 200 * 3.
+           ADD 50 TO WS-TEMP.
+      *
+      * Test field access optimization (multiple accesses to CONFIG-DATA)
+           IF MAX-VALUE OF CONFIG-DATA > MIN-VALUE OF CONFIG-DATA
+              COMPUTE WS-TOTAL = MAX-VALUE OF CONFIG-DATA - 
+                                 MIN-VALUE OF CONFIG-DATA
+           END-IF.
+      *
+      * Test array access optimization (constant indices)
+           ADD VALUE-ITEM(1) TO WS-TOTAL.
+           ADD VALUE-ITEM(2) TO WS-TOTAL.
+           ADD VALUE-ITEM(3) TO WS-TOTAL.
+      *
+      * Test combined optimizations
+           IF THRESHOLD OF CONFIG-DATA > 1000
+              COMPUTE WS-TOTAL = WS-TOTAL + 
+                                VALUE-ITEM(4) + 
+                                VALUE-ITEM(5)
+           END-IF.
+      *
+      * Final validation
+           IF WS-TOTAL > MAX-VALUE OF CONFIG-DATA
+              REJECT BECAUSE "Total exceeds maximum"
+           END-IF.
+      *
+       END CONTRACT OPTIMIZATION-TEST.
