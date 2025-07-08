@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/opshin/gift.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/opshin/gift.cabol"],
+  "names": ["PROGRAM", "GIFT_DATUM", "GIFT_REDEEMER", "SCRIPT_CONTEXT", "ignore_2", "?", "verifyEd25519Signature", "headList", "sndPair", "unConstrData"],
+  "mappings": "AAAOA,e,K,U,C,K,a,C,K,c,C,C,K,Q,C,a,C,C,C,gC,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,C"
+}

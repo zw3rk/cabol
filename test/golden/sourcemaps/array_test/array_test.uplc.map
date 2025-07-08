@@ -4,5 +4,5 @@
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/array_test/array_test.cabol"],
   "names": ["PROGRAM", "ARRAY_DATUM", "ignore_6", "?", "ifThenElse", "x_1", "equalsInteger", "headList", "tailList", "sndPair", "unConstrData", "elem_5"],
-  "mappings": "AAAAA,e,K,W,C,C,K,Q,C,Q,C,C,O,C,oB,C,C,K,G,C,C,uB,C,G,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,C,C,C,K,M,C,M,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,C,O,Q,C,C,O,O,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,W,C,C,K,Q,C,a,C,C,O,C,oB,C,C,K,G,C,C,uB,C,G,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,C,C,C,K,M,C,M,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,C,O,a,C,C,O,O,C,C,C,C,C"
 }

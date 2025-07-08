@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/search_test.uplc",
+  "file": "test/search_test.uplc",
   "sourceRoot": "",
-  "sources": ["./test/search_test.cabol"],
+  "sources": ["test/search_test.cabol"],
   "names": ["PROGRAM", "ignore_29", "?", "ifThenElse", "x_20", "equalsInteger", "SEARCH-ID", "elem_24", "headList", "PRODUCT_ID", "trace_result_26", "trace", "Found in binary search", "trace_result_28", "Not found in binary search"],
-  "mappings": "AAAAA,e,C,K,S,C,Q,C,C,O,C,oB,C,C,K,I,C,C,uB,C,I,CAUIM,kB,C,C,C,C,K,O,C,O,C,C,C,kB,C,U,C,C,C,C,O,C,K,e,C,Q,C,C,C,e,C,qC,C,C,C,C,O,C,K,e,C,Q,C,C,C,e,C,yC,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,C,K,S,C,a,C,C,O,C,oB,C,C,K,I,C,C,uB,C,I,CAUIM,kB,C,C,C,C,K,O,C,O,C,C,C,kB,C,U,C,C,C,C,O,C,K,e,C,a,C,C,C,e,C,qC,C,C,C,C,O,C,K,e,C,a,C,C,C,e,C,yC,C,C,C,C,C,C"
 }

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/contracts/multisig.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/multisig.cabol"],
+  "names": ["PROGRAM", "MULTISIG_DATUM", "MULTISIG_REDEEMER", "MULTISIG_CONTEXT", "loop_1", "ignore_25", "?", "ifThenElse", "lessThanInteger", "WS_SIGNATURE_COUNT", "2", "f", "x", "self", "WS-SIGNER-INDEX", "3", "WS_SIGNER_INDEX", "body_result_21", "+", "1", "check_contains_7", "headList", "elem_6", "sndPair", "unConstrData", "lst_8", "item_9", "is_null_14", "equalsInteger", "0", "t", "head_15", "is_eq_16", "tail_17", "tailList", "length_rec", "lst", "acc", "nullList", "add_result_19"],
+  "mappings": "AAAOA,e,K,c,C,K,iB,C,K,gB,C,C,K,M,C,C,K,S,C,a,C,C,O,C,oB,C,C,yB,C,kB,CA8CuCU,e,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KAXzBI,e,C,O,C,oB,C,C,yB,CAAkBC,e,C,e,C,C,O,a,C,C,O,C,K,c,C,C,K,e,C,C,I,C,e,C,C,C,C,oB,C,e,C,e,C,C,C,C,O,C,oB,C,C,K,gB,C,C,gB,C,C,kB,C,gB,C,C,C,K,M,C,M,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,K,K,C,K,M,C,C,K,U,C,O,C,oB,C,C,uB,C,U,C,e,C,C,O,K,C,C,K,C,C,C,C,C,C,C,O,C,K,O,C,C,K,Q,C,O,C,oB,C,Q,C,O,K,C,C,K,C,C,C,C,C,C,C,O,C,K,O,C,C,I,C,O,C,M,C,C,C,C,kB,C,K,C,C,C,C,C,C,C,C,uB,C,O,C,M,C,C,C,C,C,kB,C,K,C,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,K,U,C,K,G,C,K,G,C,C,O,oB,C,C,C,O,kB,C,C,G,C,C,G,C,C,U,C,C,O,kB,C,C,G,C,C,C,O,oB,C,C,G,C,e,C,C,C,C,C,C,C,K,C,e,C,C,C,C,C,C,C,C,O,C,K,a,C,a,C,C,C,oB,C,kB,C,e,C,C,C,C,O,a,C,C,C,C,C,C,C,C,C,C,C,C,C,C"
+}

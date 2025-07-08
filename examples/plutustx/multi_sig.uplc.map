@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/plutustx/multi_sig.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/plutustx/multi_sig.cabol"],
+  "names": ["PROGRAM", "MULTISIG_DATUM", "MULTISIG_REDEEMER", "SCRIPT_CONTEXT", "loop_1", "ifThenElse", "lessThanInteger", "WS-SIG-COUNT", "headList", "tailList", "sndPair", "unConstrData", "?", "f", "x", "self", "WS-IDX", "3", "WS_IDX", "body_result_21", "+", "1", "loop_5", "WS-IDX2", "10", "WS_IDX2", "body_result_19", "x_9", "y_10", "equalsInteger", "elem_13", "elem_15", "add_result_17"],
+  "mappings": "AAAOA,e,K,c,C,K,iB,C,K,c,C,C,K,M,C,O,C,oB,C,C,yB,CAuCIO,e,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KAGcS,M,C,O,C,oB,C,C,yB,CAASC,e,C,M,C,C,O,a,C,C,O,C,K,c,C,C,K,M,C,C,I,C,M,C,C,C,C,oB,C,M,C,e,C,C,C,C,C,K,M,C,C,M,C,e,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KAGNM,O,C,O,C,oB,C,C,yB,CAAUC,gB,C,O,C,C,O,a,C,C,O,C,K,c,C,C,K,O,C,C,I,C,O,C,C,C,C,oB,C,O,C,e,C,C,C,C,O,C,oB,C,C,K,G,C,C,K,I,C,C,uB,C,G,C,I,C,C,C,C,K,O,C,O,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,K,O,C,O,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,O,C,K,a,C,a,C,C,C,oB,CAN3BjB,e,C,e,C,C,C,C,O,a,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C"
+}

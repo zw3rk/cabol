@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/pluts/vesting.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/pluts/vesting.cabol"],
+  "names": ["PROGRAM", "VESTING_DATUM", "VESTING_REDEEMER", "SCRIPT_CONTEXT", "ignore_6", "ignore_5", "?", "ifThenElse", "lessThanInteger", "headList", "sndPair", "unConstrData", "tailList", "verifyEd25519Signature"],
+  "mappings": "AAAOA,e,K,a,C,K,gB,C,K,c,C,C,K,Q,C,C,K,Q,C,a,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,gC,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,C"
+}

@@ -4,5 +4,5 @@
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/simple/simple.cabol"],
   "names": ["PROGRAM", "CONTRACT_DATUM", "CONTRACT_REDEEMER", "CONTRACT_CONTEXT", "ignore_4", "?", "ifThenElse", "lessThanInteger", "1000", "headList", "sndPair", "unConstrData"],
-  "mappings": "AAAAA,e,K,c,C,K,iB,C,K,gB,C,C,K,Q,C,Q,C,C,O,C,oB,C,C,yB,CAoBgBQ,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,c,C,K,iB,C,K,gB,C,C,K,Q,C,a,C,C,O,C,oB,C,C,yB,CAoBgBQ,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
 }

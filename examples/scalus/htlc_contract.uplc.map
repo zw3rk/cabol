@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/scalus/htlc_contract.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/scalus/htlc_contract.cabol"],
+  "names": ["PROGRAM", "HTLC_DATUM", "HTLC_REDEEMER", "SCRIPT_CONTEXT", "ignore_11", "?", "case_scrut2", "ifThenElse", "equalsString", "case_scrut1", "CLAIM", "ignore_5", "verifyEd25519Signature", "headList", "tailList", "sndPair", "unConstrData", "equalsInteger", "SPACES", "REFUND", "ignore_10", "lessThanInteger", "ACTION"],
+  "mappings": "AAAOA,e,K,U,C,K,a,C,K,c,C,C,K,S,C,a,C,C,C,K,W,C,O,C,oB,C,C,sB,C,W,C,oB,C,C,O,C,K,Q,C,C,gC,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,O,C,oB,C,C,uB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,CA2CwBkB,M,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,O,C,oB,C,C,sB,C,W,C,qB,C,C,O,C,K,S,C,C,gC,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,O,C,C,C,C,C,C,C,CApBrBI,M,C,C,C,C,C"
+}

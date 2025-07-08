@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./examples/aiken/fortuna.uplc",
+  "file": "examples/aiken/fortuna.uplc",
   "sourceRoot": "",
-  "sources": ["./examples/aiken/fortuna.cabol"],
+  "sources": ["examples/aiken/fortuna.cabol"],
   "names": ["PROGRAM", "FORTUNA_DATUM", "FORTUNA_REDEEMER", "SCRIPT_CONTEXT", "ifThenElse", "equalsInteger", "headList", "sndPair", "unConstrData", "tailList", "?"],
-  "mappings": "AAAOA,e,K,a,C,K,gB,C,K,c,C,O,C,oB,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,gB,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C"
+  "mappings": "AAAOA,e,K,a,C,K,gB,C,K,c,C,O,C,oB,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,gB,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C"
 }

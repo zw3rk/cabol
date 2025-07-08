@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/opshin/nft_minting.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/opshin/nft_minting.cabol"],
+  "names": ["PROGRAM", "MINTING_DATUM", "MINT_REDEEMER", "SCRIPT_CONTEXT", "loop_1", "ignore_27", "ignore_26", "?", "ifThenElse", "not_result_25", "t", "f", "equalsInteger", "headList", "tailList", "sndPair", "unConstrData", "1", "not_result_21", "N", "Y", "x", "self", "WS-IDX", "or_left_6", "lessThanInteger", "10", "WS_IDX", "body_result_19", "+", "and_left_17", "x_12", "elem_16", "x_7", "elem_11"],
+  "mappings": "AAAOA,e,K,a,C,K,a,C,K,c,C,C,K,M,C,C,K,S,C,C,K,S,C,a,C,C,O,C,oB,C,C,K,a,C,O,C,oB,C,a,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,CAwDyBiB,e,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,K,a,C,O,C,oB,C,a,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,CAfrBE,gB,CAMMC,gB,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KAHQG,M,C,O,C,oB,C,C,K,S,C,O,C,oB,C,S,C,O,K,C,C,K,C,C,C,C,C,C,C,O,C,uB,CAHdJ,gB,CAMMC,gB,C,C,C,C,C,C,C,yB,CAHiBM,gB,C,M,C,C,C,O,a,C,C,O,C,K,c,C,C,K,M,C,C,I,C,M,C,C,C,C,oB,C,M,CAYFT,e,C,C,C,C,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,C,K,I,C,C,uB,C,I,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,C,K,O,C,O,C,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,K,G,C,C,uB,C,G,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,K,O,C,O,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,O,a,C,C,O,a,C,C,C,C,C,C,C,C,C,C,C,C,C,C"
+}

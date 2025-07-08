@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/test_custom_params_full.uplc",
+  "file": "test/test_custom_params_full.uplc",
   "sourceRoot": "",
-  "sources": ["./test/test_custom_params_full.cabol"],
+  "sources": ["test/test_custom_params_full.cabol"],
   "names": ["PROGRAM", "FOO", "BAR", "BAZ", "ignore_12", "ifThenElse", "equalsInteger", "headList", "sndPair", "unConstrData", "UNLOCK", "ignore_11", "ignore_10", "?", "lessThanInteger", "100", "1000000"],
-  "mappings": "AAAAA,e,K,G,C,K,G,C,K,G,C,C,K,S,C,O,C,C,O,C,oB,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,G,C,C,C,CAkB0BU,qB,C,C,O,C,K,S,C,C,K,S,C,Q,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,G,C,C,C,CAIDK,iB,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,O,C,oB,C,C,yB,CAHLC,qB,C,C,kB,C,C,iB,C,C,sB,C,G,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,O,Q,C,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,G,C,K,G,C,K,G,C,C,K,S,C,O,C,C,O,C,oB,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,G,C,C,C,CAkB0BU,qB,C,C,O,C,K,S,C,C,K,S,C,a,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,G,C,C,C,CAIDK,iB,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,yB,CAHLC,qB,C,C,kB,C,C,iB,C,C,sB,C,G,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,a,C,C,C,C,C,C,C"
 }

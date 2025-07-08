@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/test_field_destructure.uplc",
+  "file": "test/test_field_destructure.uplc",
   "sourceRoot": "",
-  "sources": ["./test/test_field_destructure.cabol"],
+  "sources": ["test/test_field_destructure.cabol"],
   "names": ["PROGRAM", "MY_STATE", "USER_REQUEST", "ignore_8", "ignore_7", "ifThenElse", "equalsInteger", "headList", "sndPair", "unConstrData", "INCREMENT", "?", "lessThanInteger", "tailList"],
-  "mappings": "AAAAA,e,K,Q,C,K,Y,C,C,K,Q,C,C,K,Q,C,O,C,C,O,C,oB,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,Y,C,C,C,CAmB0BU,wB,C,C,O,Q,C,C,O,Q,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,Q,C,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,Q,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,Q,C,K,Y,C,C,K,Q,C,C,K,Q,C,O,C,C,O,C,oB,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,Y,C,C,C,CAmB0BU,wB,C,C,O,a,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,Q,C,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,Q,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C"
 }

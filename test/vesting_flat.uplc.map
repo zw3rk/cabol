@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/vesting_flat.uplc",
+  "file": "test/vesting_flat.uplc",
   "sourceRoot": "",
-  "sources": ["./test/vesting_flat.cabol"],
+  "sources": ["test/vesting_flat.cabol"],
   "names": ["PROGRAM", "VESTING_DATUM", "VESTING_REDEEMER", "SCRIPT_CONTEXT", "ignore_7", "time_valid_6", "?", "lessThanInteger", "headList", "tailList", "sndPair", "unConstrData", "ifThenElse", "eq_result_4", "t", "f", "equalsInteger"],
-  "mappings": "AAAAA,e,K,a,C,K,gB,C,K,c,C,C,K,Q,C,C,K,Y,C,Q,C,C,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,C,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,a,C,K,gB,C,K,c,C,C,K,Q,C,C,K,Y,C,a,C,C,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,C,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
 }

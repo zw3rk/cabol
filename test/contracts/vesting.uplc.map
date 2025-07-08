@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/contracts/vesting.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/vesting.cabol"],
+  "names": ["PROGRAM", "VESTING_DATUM", "VESTING_REDEEMER", "VESTING_CONTEXT", "ignore_4", "time_valid_3", "?", "lessThanInteger", "headList", "tailList", "sndPair", "unConstrData", "verifyEd25519Signature"],
+  "mappings": "AAAOA,e,K,a,C,K,gB,C,K,e,C,C,K,Q,C,C,K,Y,C,a,C,C,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,kB,C,a,C,C,C,C,C,C,gC,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,C"
+}

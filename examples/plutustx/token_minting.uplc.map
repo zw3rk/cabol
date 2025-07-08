@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/plutustx/token_minting.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/plutustx/token_minting.cabol"],
+  "names": ["PROGRAM", "MINTING_DATUM", "MINT_REDEEMER", "SCRIPT_CONTEXT", "ignore_12", "ifThenElse", "equalsInteger", "headList", "MINT", "gt_result_10", "t", "f", "lessThanInteger", "0", "sndPair", "unConstrData", "?", "BURN", "lt_result_5", "verifyEd25519Signature", "tailList"],
+  "mappings": "AAAOA,e,K,a,C,K,a,C,K,c,C,C,K,S,C,O,C,oB,C,C,uB,C,C,kB,C,a,C,C,mB,C,C,O,O,C,oB,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,CA8C4Ba,e,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,O,O,C,oB,C,C,uB,C,C,kB,C,a,C,C,mB,C,C,O,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,CAAAA,e,C,C,C,O,O,C,C,O,a,C,C,C,C,C,O,O,C,C,C,C,C,C,C,C,C,gC,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,C,C"
+}

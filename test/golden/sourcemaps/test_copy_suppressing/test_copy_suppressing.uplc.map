@@ -4,5 +4,5 @@
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.cabol"],
   "names": ["PROGRAM", "CONTRACT_DATUM", "?"],
-  "mappings": "AAAAA,e,K,c,C,Q,C"
+  "mappings": "AAAAA,e,K,c,C,a,C"
 }

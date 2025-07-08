@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/plutarch/stake_validator.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/plutarch/stake_validator.cabol"],
+  "names": ["PROGRAM", "STAKE_DATUM", "STAKE_REDEEMER", "SCRIPT_CONTEXT", "ignore_10", "count_all_3", "ignore_9", "?", "ifThenElse", "equalsInteger", "WS_INPUT_COUNT", "0", "f", "x", "placeholder", "not_result_2", "t", "headList", "REWARD"],
+  "mappings": "AAAOA,e,K,W,C,K,c,C,K,c,C,C,K,S,C,C,K,W,C,C,K,Q,C,a,C,C,O,C,oB,C,C,uB,C,c,CA8CwBW,e,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,W,C,C,C,C,O,C,oB,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,c,C,C,qB,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
+}

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/plutarch/multi_validator.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/plutarch/multi_validator.cabol"],
+  "names": ["PROGRAM", "MULTI_DATUM", "MULTI_REDEEMER", "SCRIPT_CONTEXT", "ifThenElse", "equalsInteger", "headList", "SPEND", "not_result_10", "t", "f", "?", "MINT", "ignore_7", "gt_result_6", "lessThanInteger", "0", "tailList", "sndPair", "unConstrData", "not_result_2"],
+  "mappings": "AAAOA,e,K,W,C,K,c,C,K,c,C,O,C,oB,C,C,uB,C,C,kB,C,c,C,C,oB,C,C,O,O,C,oB,C,C,K,a,C,O,C,oB,C,a,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,c,C,C,oB,C,C,C,O,O,C,C,O,a,C,C,C,C,C,O,O,C,oB,C,C,uB,C,C,kB,C,c,C,C,mB,C,C,O,C,K,Q,C,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,CAkD4BgB,e,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,O,C,oB,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,c,C,C,mB,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,O,C,C,C,C,C,C,C,C,C"
+}

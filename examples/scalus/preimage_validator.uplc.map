@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/scalus/preimage_validator.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/scalus/preimage_validator.cabol"],
+  "names": ["PROGRAM", "PREIMAGE_DATUM", "PREIMAGE_REDEEMER", "SCRIPT_CONTEXT", "ignore_12", "count_all_4", "ignore_11", "?", "ifThenElse", "not_result_10", "t", "f", "equalsInteger", "WS_SIG_COUNT", "1", "x", "placeholder", "headList", "sndPair", "unConstrData", "SPACES"],
+  "mappings": "AAAOA,e,K,c,C,K,iB,C,K,c,C,C,K,S,C,C,K,W,C,C,K,S,C,a,C,C,O,C,oB,C,C,K,a,C,O,C,oB,C,a,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,Y,CAgD0Bc,e,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,W,C,C,C,C,O,C,oB,C,C,uB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,CARRM,M,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
+}

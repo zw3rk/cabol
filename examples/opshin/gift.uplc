@@ -1,0 +1,1 @@
+(program 1.0.0 (lam GIFT_DATUM (lam GIFT_REDEEMER (lam SCRIPT_CONTEXT [(lam ignore_2 (con unit ())) [(builtin verifyEd25519Signature) [(builtin headList) [(builtin sndPair) [(builtin unConstrData) GIFT_DATUM]]]]]))))

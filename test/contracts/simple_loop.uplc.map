@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/simple_loop.uplc",
+  "file": "test/contracts/simple_loop.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/simple_loop.cabol"],
+  "sources": ["test/contracts/simple_loop.cabol"],
   "names": ["PROGRAM", "LOOP_DATUM", "loop_1", "ignore_24", "?", "ifThenElse", "y_10", "equalsInteger", "headList", "tailList", "sndPair", "unConstrData", "x_13", "result_15", "divideInteger", "2", "y_18", "result_19", "multiplyInteger", "result_23", "+", "SUM", "f", "x", "self", "I", "lessThanInteger", "body_result_8", "add_result_6"],
-  "mappings": "AAAAA,e,K,U,C,C,K,M,C,C,K,S,C,Q,C,C,O,C,oB,C,C,K,I,C,C,uB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,I,C,C,C,C,K,I,C,C,K,S,C,S,C,C,CAoBiCc,uB,C,I,CAAEC,e,C,C,C,C,C,K,I,C,C,K,S,C,S,C,C,CAAhBG,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,I,C,C,C,C,C,K,S,C,S,C,C,CAASE,oB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,CAEpBC,e,C,C,C,C,C,C,O,Q,C,C,O,O,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KAPgCI,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,CAAAA,C,C,C,O,Q,C,C,O,C,K,a,C,C,KAAAA,C,C,C,I,CAAAA,C,C,C,C,CAKZL,oB,CALYK,C,CAOhCJ,e,C,C,C,C,C,K,Y,C,Q,C,C,CAFoBD,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,CALYK,C,C,C,C,C,C,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,U,C,C,K,M,C,C,K,S,C,a,C,C,O,C,oB,C,C,K,I,C,C,uB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,I,C,C,C,C,K,I,C,C,K,S,C,S,C,C,CAoBiCc,uB,C,I,CAAEC,e,C,C,C,C,C,K,I,C,C,K,S,C,S,C,C,CAAhBG,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,I,C,C,C,C,C,K,S,C,S,C,C,CAASE,oB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,CAEpBC,e,C,C,C,C,C,C,O,a,C,C,O,O,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KAPgCI,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,CAAAA,C,C,C,O,a,C,C,O,C,K,a,C,C,KAAAA,C,C,C,I,CAAAA,C,C,C,C,CAKZL,oB,CALYK,C,CAOhCJ,e,C,C,C,C,C,K,Y,C,a,C,C,CAFoBD,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,CALYK,C,C,C,C,C,C,C,C,C,C,C,C"
 }

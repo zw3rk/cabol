@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/plutarch/gift.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/plutarch/gift.cabol"],
+  "names": ["PROGRAM", "GIFT_DATUM", "GIFT_REDEEMER", "SCRIPT_CONTEXT", "ignore_13", "?", "ifThenElse", "not_result_12", "t", "f", "check_contains_1", "headList", "sndPair", "unConstrData", "x", "self", "lst_2", "item_3", "is_null_8", "equalsInteger", "0", "head_9", "is_eq_10", "tail_11", "tailList", "length_rec", "lst", "acc", "nullList", "+", "1"],
+  "mappings": "AAAOA,e,K,U,C,K,a,C,K,c,C,C,K,S,C,a,C,C,O,C,oB,C,C,K,a,C,O,C,oB,C,a,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,K,gB,C,C,gB,C,C,kB,C,C,kB,C,c,C,C,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,K,K,C,K,M,C,C,K,S,C,O,C,oB,C,C,uB,C,S,C,e,C,C,O,K,C,C,K,C,C,C,C,C,C,C,O,C,K,M,C,C,K,Q,C,O,C,oB,C,Q,C,O,K,C,C,K,C,C,C,C,C,C,C,O,C,K,O,C,C,I,C,O,C,M,C,C,C,C,kB,C,K,C,C,C,C,C,C,C,C,uB,C,M,C,M,C,C,C,C,C,kB,C,K,C,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,K,U,C,K,G,C,K,G,C,C,O,oB,C,C,C,O,kB,C,C,G,C,C,G,C,C,U,C,C,O,kB,C,C,G,C,C,C,O,oB,C,C,G,C,e,C,C,C,C,C,C,C,K,C,e,C,C,C,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
+}

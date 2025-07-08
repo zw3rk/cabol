@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/test_custom_linkage.uplc",
+  "file": "test/test_custom_linkage.uplc",
   "sourceRoot": "",
-  "sources": ["./test/test_custom_linkage.cabol"],
+  "sources": ["test/test_custom_linkage.cabol"],
   "names": ["PROGRAM", "MY_CUSTOM_CONFIG", "USER_INPUT_DATA", "BLOCKCHAIN_INFO", "ignore_4", "ifThenElse", "lessThanInteger", "1000", "headList", "tailList", "sndPair", "unConstrData", "?"],
-  "mappings": "AAAAA,e,K,gB,C,K,e,C,K,e,C,C,K,Q,C,O,C,C,O,C,oB,C,C,yB,CAsBoCO,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,C,O,Q,C,C,O,Q,C,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,gB,C,K,e,C,K,e,C,C,K,Q,C,O,C,C,O,C,oB,C,C,yB,CAsBoCO,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,C,O,a,C,C,O,a,C,C,C,C,C,C,C"
 }

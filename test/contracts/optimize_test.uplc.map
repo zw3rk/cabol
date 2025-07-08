@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/optimize_test.uplc",
+  "file": "test/contracts/optimize_test.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/optimize_test.cabol"],
+  "sources": ["test/contracts/optimize_test.cabol"],
   "names": ["PROGRAM", "OPTIMIZE_DATUM", "ignore_4", "?", "ifThenElse", "lessThanInteger", "1000", "headList", "sndPair", "unConstrData"],
-  "mappings": "AAAAA,e,K,c,C,C,K,Q,C,Q,C,C,O,C,oB,C,C,yB,CAcgBM,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,c,C,C,K,Q,C,a,C,C,O,C,oB,C,C,yB,CAcgBM,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C"
 }

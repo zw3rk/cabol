@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/test_simple_accept.uplc",
+  "file": "test/contracts/test_simple_accept.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/test_simple_accept.cabol"],
+  "sources": ["test/contracts/test_simple_accept.cabol"],
   "names": ["PROGRAM", "CONTRACT_DATUM", "CONTRACT_REDEEMER", "CONTRACT_CONTEXT", "?"],
-  "mappings": "AAAAA,e,K,c,C,K,iB,C,K,gB,C,Q,C,C,C"
+  "mappings": "AAAAA,e,K,c,C,K,iB,C,K,gB,C,a,C,C,C"
 }

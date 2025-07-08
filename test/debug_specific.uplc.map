@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/debug_specific.uplc",
+  "file": "test/debug_specific.uplc",
   "sourceRoot": "",
-  "sources": ["./test/debug_specific.cabol"],
+  "sources": ["test/debug_specific.cabol"],
   "names": ["PROGRAM", "?"],
-  "mappings": "AAAAA,e,Q"
+  "mappings": "AAAAA,e,a"
 }

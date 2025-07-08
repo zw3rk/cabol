@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/arithmetic_proper.uplc",
+  "file": "test/contracts/arithmetic_proper.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/arithmetic_proper.cabol"],
+  "sources": ["test/contracts/arithmetic_proper.cabol"],
   "names": ["PROGRAM", "CALCULATION_DATUM", "CALCULATION_REDEEMER", "CALCULATION_CONTEXT", "TOTAL_PRICE", "ignore_16", "?", "COMPUTE", "ifThenElse", "lessThanInteger", "headList", "sndPair", "unConstrData", "y_3", "+", "x_6", "divideInteger", "100", "multiplyInteger", "tailList"],
-  "mappings": "AAAAA,e,K,iB,C,K,oB,C,K,mB,C,C,K,W,C,C,K,S,C,Q,C,C,OAqBIO,C,oB,CAAAA,C,yB,C,C,kB,C,C,iB,C,C,sB,C,oB,C,C,C,C,W,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,C,K,G,CAAAA,CAA4BO,oB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,G,C,C,C,C,K,G,CAA5BP,CAAgDS,uB,C,G,CAAEC,iB,C,C,CAAlDV,CAAqCW,yB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,iB,C,K,oB,C,K,mB,C,C,K,W,C,C,K,S,C,a,C,C,OAqBIO,C,oB,CAAAA,C,yB,C,C,kB,C,C,iB,C,C,sB,C,oB,C,C,C,C,W,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,G,CAAAA,CAA4BO,oB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,G,C,C,C,C,K,G,CAA5BP,CAAgDS,uB,C,G,CAAEC,iB,C,C,CAAlDV,CAAqCW,yB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,iB,C,C,C,C,C,C,C,C,C,C,C"
 }

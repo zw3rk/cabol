@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/contracts/time_validation_test.uplc",
+  "file": "test/contracts/time_validation_test.uplc",
   "sourceRoot": "",
-  "sources": ["./test/contracts/time_validation_test.cabol"],
+  "sources": ["test/contracts/time_validation_test.cabol"],
   "names": ["PROGRAM", "TIME_DATUM", "time_valid_2", "EXPIRY", "time_valid_8", "?", "COMPUTE", "lessThanInteger", "headList", "+", "tailList", "sndPair", "unConstrData", "31536000"],
-  "mappings": "AAAAA,e,K,U,C,C,K,Y,C,C,KAkBIG,M,C,C,K,Y,C,Q,C,CAAAG,C,yB,C,C,kB,C,U,C,CAAAH,M,C,C,C,CAAAG,CAA4BG,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,CAAEI,sB,C,C,C,CAA9BP,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,kB,C,U,C,C,C,C"
+  "mappings": "AAAAA,e,K,U,C,C,K,Y,C,C,KAkBIG,M,C,C,K,Y,C,a,C,CAAAG,C,yB,C,C,kB,C,U,C,CAAAH,M,C,C,C,CAAAG,CAA4BG,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,CAAEI,sB,C,C,C,CAA9BP,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,kB,C,U,C,C,C,C"
 }

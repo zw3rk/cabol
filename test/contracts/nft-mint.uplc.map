@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/contracts/nft-mint.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/nft-mint.cabol"],
+  "names": ["PROGRAM", "MINT_REDEEMER", "MINT_DATUM", "NFT_CONTEXT", "count_items_1", "ignore_32", "ignore_31", "WS_MINTED_ASSET_QTY", "ignore_30", "?", "ifThenElse", "eq_result_29", "t", "f", "equalsInteger", "1", "tail_23", "headList", "tailList", "sndPair", "unConstrData", "eq_result_21", "eq_result_17", "WS_MINTED_ASSET_COUNT", "x", "self", "lst_2", "acc_3", "is_null_9", "WS-MINTED-ASSET-COUNT", "head_10", "is_eq_11", "tail_12", "new_acc_13", "+", "MINT_AUTHORITY_UTXO", "length_rec", "lst", "acc", "nullList"],
+  "mappings": "AAAOA,e,K,a,C,K,U,C,K,W,C,C,K,a,C,C,K,S,C,C,K,S,C,C,K,mB,C,C,K,S,C,a,C,C,O,C,oB,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,mB,CA0D2Ce,e,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,O,C,C,kB,C,O,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,C,C,C,C,O,C,oB,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,CAAAA,e,CAAAA,e,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,qB,CAAAA,e,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,K,K,C,K,K,C,C,K,S,C,O,C,oB,C,C,uB,C,S,CAXvCc,e,C,C,O,K,C,C,O,C,K,O,C,C,K,Q,C,C,K,O,C,O,C,oB,C,Q,C,O,C,K,U,C,C,I,C,O,C,U,C,C,C,C,oB,C,K,CAWuCd,e,C,C,C,C,O,C,I,C,O,C,K,C,C,C,C,C,C,C,kB,C,K,C,C,C,C,C,uB,C,O,C,mB,C,C,C,C,C,kB,C,K,C,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,K,U,C,K,G,C,K,G,C,C,O,oB,C,C,C,O,kB,C,C,G,C,C,G,C,C,U,C,C,O,kB,C,C,G,C,C,C,O,oB,C,C,G,CAAAA,e,C,C,C,C,C,C,C,K,CAXvCc,e,C,C,C,C,C,C,C,C,C,C"
+}

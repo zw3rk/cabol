@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/test_goback_simple.uplc",
+  "file": "test/test_goback_simple.uplc",
   "sourceRoot": "",
-  "sources": ["./test/test_goback_simple.cabol"],
+  "sources": ["test/test_goback_simple.cabol"],
   "names": ["PROGRAM", "DATUM", "REDEEMER", "CONTEXT", "?"],
-  "mappings": "AAAOA,e,K,K,C,K,Q,C,K,O,C,Q,C,C,C"
+  "mappings": "AAAOA,e,K,K,C,K,Q,C,K,O,C,a,C,C,C"
 }

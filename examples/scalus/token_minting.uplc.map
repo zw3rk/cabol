@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/scalus/token_minting.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/scalus/token_minting.cabol"],
+  "names": ["PROGRAM", "MINTING_DATUM", "MINT_REDEEMER", "SCRIPT_CONTEXT", "ifThenElse", "equalsInteger", "headList", "MINT", "ignore_11", "verifyEd25519Signature", "AUTHORIZED_MINTER", "gt_result_9", "t", "f", "lessThanInteger", "0", "sndPair", "unConstrData", "?", "BURN", "lt_result_4"],
+  "mappings": "AAAOA,e,K,a,C,K,a,C,K,c,C,O,C,oB,C,C,uB,C,C,kB,C,a,C,C,mB,C,C,O,C,K,S,C,C,gC,C,iB,C,C,C,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,CA8C4Be,e,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,O,C,oB,C,C,uB,C,C,kB,C,a,C,C,mB,C,C,O,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,CAAAA,e,C,C,C,O,O,C,C,O,a,C,C,C,C,C,O,O,C,C,C,C,C,C,C,C,C"
+}

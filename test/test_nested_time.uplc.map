@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/test_nested_time.uplc",
+  "file": "test/test_nested_time.uplc",
   "sourceRoot": "",
-  "sources": ["./test/test_nested_time.cabol"],
+  "sources": ["test/test_nested_time.cabol"],
   "names": ["PROGRAM", "LOCK_PARAMS", "UNLOCK_ACTION", "TX_CONTEXT", "ignore_8", "ignore_7", "?", "ifThenElse", "lessThanInteger", "headList", "sndPair", "unConstrData", "tailList"],
-  "mappings": "AAAAA,e,K,W,C,K,a,C,K,U,C,C,K,Q,C,C,K,Q,C,Q,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,kB,C,C,kB,C,U,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,O,O,C,C,O,Q,C,C,C,C,C,C,C"
+  "mappings": "AAAAA,e,K,W,C,K,a,C,K,U,C,C,K,Q,C,C,K,Q,C,a,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,kB,C,C,kB,C,U,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,W,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
 }

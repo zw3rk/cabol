@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/pluts/hello_pluts.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/pluts/hello_pluts.cabol"],
+  "names": ["PROGRAM", "HELLO_DATUM", "HELLO_REDEEMER", "SCRIPT_CONTEXT", "ignore_7", "ignore_6", "?", "verifyEd25519Signature", "headList", "sndPair", "unConstrData", "ifThenElse", "not_result_4", "t", "f", "equalsInteger", "tailList", "Hello plu-ts"],
+  "mappings": "AAAOA,e,K,W,C,K,c,C,K,c,C,C,K,Q,C,C,K,Q,C,a,C,C,C,gC,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,O,C,oB,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,uB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,CAiCkCiB,2B,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
+}

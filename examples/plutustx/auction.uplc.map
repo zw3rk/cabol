@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "examples/plutustx/auction.uplc",
+  "sourceRoot": "",
+  "sources": ["examples/plutustx/auction.cabol"],
+  "names": ["PROGRAM", "AUCTION_DATUM", "AUCTION_REDEEMER", "SCRIPT_CONTEXT", "ignore_11", "?", "case_scrut2", "ifThenElse", "equalsString", "case_scrut1", "BID", "ignore_7", "time_valid_6", "lessThanInteger", "headList", "tailList", "sndPair", "unConstrData", "gt_result_4", "t", "f", "CLOSE", "time_valid_9", "verifyEd25519Signature", "ACTION"],
+  "mappings": "AAAOA,e,K,a,C,K,gB,C,K,c,C,C,K,S,C,a,C,C,C,K,W,C,O,C,oB,C,C,sB,C,W,C,kB,C,C,O,C,K,Q,C,C,K,Y,C,O,C,oB,C,Y,C,O,a,C,C,O,O,C,C,C,C,C,C,yB,C,C,kB,C,a,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,C,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,gB,C,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,O,C,oB,C,C,sB,C,W,C,oB,C,C,O,C,K,Y,C,C,gC,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,C,yB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,a,C,C,C,C,C,C,kB,C,a,C,C,C,C,C,O,O,C,C,C,C,C,C,C,CAwBGwB,M,C,C,C,C,C"
+}

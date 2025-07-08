@@ -4,5 +4,5 @@
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/minimal_test/minimal_test.cabol"],
   "names": ["PROGRAM", "?"],
-  "mappings": "AAAAA,e,Q"
+  "mappings": "AAAAA,e,a"
 }

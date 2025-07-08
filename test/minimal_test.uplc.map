@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "./test/minimal_test.uplc",
+  "file": "test/minimal_test.uplc",
   "sourceRoot": "",
-  "sources": ["./test/minimal_test.cabol"],
+  "sources": ["test/minimal_test.cabol"],
   "names": ["PROGRAM", "?"],
-  "mappings": "AAAAA,e,Q"
+  "mappings": "AAAAA,e,a"
 }
