@@ -58,10 +58,7 @@ let write_output output_dest content =
 let compile_command (opts : Cli_args.compile_options) =
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
-      (* Validation feature placeholder - to be implemented *)
-      if opts.validate then
-        if opts.verbose then
-          Printf.eprintf "Note: Validation feature not yet implemented\n";
+      (* Validation will be performed after UPLC generation *)
       (* Generate UPLC using regular pipeline *)
       let cps_prog = 
         try 
@@ -98,6 +95,40 @@ let compile_command (opts : Cli_args.compile_options) =
         Cabol_uplc.Optimize.optimize_at_level opts.optimization_level uplc_prog.Cabol_uplc.Uplc_ast.term
       in
       let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
+      
+      (* Validate UPLC if requested *)
+      if opts.validate then begin
+        (* Basic validation *)
+        let validation_result = Cabol_uplc.Validator.validate_program uplc_prog in
+        (match validation_result with
+         | Cabol_uplc.Validator.Invalid errors ->
+             Printf.eprintf "UPLC validation failed:\n";
+             List.iter (fun err -> 
+               Printf.eprintf "  - %s\n" (Cabol_uplc.Validator.string_of_validation_error err)
+             ) errors;
+             exit 1
+         | Cabol_uplc.Validator.Valid ->
+             if opts.verbose then
+               Printf.eprintf "UPLC validation passed\n");
+        
+        (* Structural validation *)
+        let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
+        if structural_result.errors <> [] then begin
+          Printf.eprintf "UPLC structural errors:\n";
+          List.iter (fun err ->
+            Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
+          ) structural_result.errors;
+          exit 1
+        end;
+        
+        (* Print warnings if verbose *)
+        if opts.verbose && structural_result.warnings <> [] then begin
+          Printf.eprintf "UPLC structural warnings:\n";
+          List.iter (fun warn ->
+            Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue warn)
+          ) structural_result.warnings
+        end
+      end;
       
       (* Generate source map if requested *)
       if opts.source_map then begin

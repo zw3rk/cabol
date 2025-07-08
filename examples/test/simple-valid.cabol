@@ -1,0 +1,31 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-VALID.
+       AUTHOR. "CABOL-TEST".
+       DATE-WRITTEN. "2025-01-08".
+      *
+      * Simple contract that should generate valid UPLC
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+       01 DATUM.
+          05 DATUM-VALUE    PIC 9(9).
+      *
+       01 REDEEMER.
+          05 EXPECTED       PIC 9(9).
+      *
+       01 CONTEXT.
+          05 FILLER         PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VALUE.
+      *
+      * Simple validation: check if datum value equals redeemer expected
+           IF NOT DATUM-VALUE = EXPECTED
+              REJECT BECAUSE "Value mismatch"
+           END-IF.
+      *
+       END CONTRACT SIMPLE-VALID.

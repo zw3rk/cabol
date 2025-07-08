@@ -1,0 +1,330 @@
+(** UPLC Validator - Well-formedness and validation checks
+    
+    This module validates UPLC AST to ensure:
+    1. Well-formedness (no free variables, proper structure)
+    2. Correct builtin usage (right number of arguments)
+    3. Proper constant construction
+    4. Valid program structure
+*)
+
+open Uplc_ast
+
+(** Validation errors *)
+type validation_error =
+  | FreeVariable of string * name
+  | InvalidBuiltinArity of default_fun * int * int  (* builtin, expected, actual *)
+  | InvalidConstant of string
+  | InvalidProgramVersion of int * int * int
+  | InvalidLambdaBody of string
+  | InvalidApplicationStructure of string
+  | UnboundDeBruijnIndex of int * int  (* index, max_depth *)
+  | MalformedData of string
+  | InvalidForceTarget of string
+  | InvalidDelayContent of string
+  | DuplicateVariableBinding of name
+  | InvalidBooleanConstant of string
+
+type validation_result = 
+  | Valid
+  | Invalid of validation_error list
+
+(** Get expected arity for builtins *)
+let builtin_arity = function
+  (* Binary operations *)
+  | AddInteger | SubtractInteger | MultiplyInteger | DivideInteger 
+  | QuotientInteger | RemainderInteger | ModInteger 
+  | EqualsInteger | LessThanInteger | LessThanEqualsInteger -> 2
+  
+  (* ByteString binary operations *)
+  | AppendByteString | EqualsByteString | LessThanByteString 
+  | LessThanEqualsByteString | AndByteString | OrByteString 
+  | XorByteString -> 2
+  
+  (* ByteString unary operations *)
+  | LengthOfByteString | ComplementByteString | Sha2_256 | Sha3_256 
+  | Blake2b_256 | Blake2b_224 | Keccak_256 -> 1
+  
+  (* ByteString ternary operations *)
+  | SliceByteString -> 3
+  
+  (* ByteString special operations *)
+  | ConsByteString | IndexByteString | ShiftByteString 
+  | RotateByteString | TestBitByteString -> 2
+  | WriteBitByteString -> 3
+  | ReplicateByte -> 2
+  
+  (* Conversion operations *)
+  | IntegerToByteString -> 3  (* Bool -> Integer -> Integer -> ByteString *)
+  | ByteStringToInteger -> 2  (* Bool -> ByteString -> Integer *)
+  
+  (* Cryptographic verification *)
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature 
+  | VerifySchnorrSecp256k1Signature -> 3
+  
+  (* String operations *)
+  | AppendString | EqualsString -> 2
+  | EncodeUtf8 | DecodeUtf8 -> 1
+  
+  (* Control flow *)
+  | IfThenElse -> 3
+  | ChooseUnit -> 2
+  | Trace -> 2
+  
+  (* Pair operations *)
+  | FstPair | SndPair -> 1
+  
+  (* List operations *)
+  | ChooseList -> 3
+  | MkCons -> 2
+  | HeadList | TailList | NullList -> 1
+  
+  (* Data operations *)
+  | ChooseData -> 6
+  | ConstrData -> 2
+  | MapData | ListData | IData | BData -> 1
+  | UnConstrData | UnMapData | UnListData | UnIData | UnBData -> 1
+  | EqualsData -> 2
+  | SerialiseData -> 1
+  | MkPairData -> 2
+  | MkNilData | MkNilPairData -> 1
+  
+  (* BLS12-381 G1 operations *)
+  | Bls12_381_G1_add | Bls12_381_G1_equal -> 2
+  | Bls12_381_G1_neg | Bls12_381_G1_compress -> 1
+  | Bls12_381_G1_scalarMul | Bls12_381_G1_hashToGroup -> 2
+  | Bls12_381_G1_uncompress -> 1
+  
+  (* BLS12-381 G2 operations *)
+  | Bls12_381_G2_add | Bls12_381_G2_equal -> 2
+  | Bls12_381_G2_neg | Bls12_381_G2_compress -> 1
+  | Bls12_381_G2_scalarMul | Bls12_381_G2_hashToGroup -> 2
+  | Bls12_381_G2_uncompress -> 1
+  
+  (* BLS12-381 pairing operations *)
+  | Bls12_381_millerLoop | Bls12_381_mulMlResult | Bls12_381_finalVerify -> 2
+
+(** Check if a name is bound in the environment *)
+let is_bound env name =
+  match name with
+  | Name (s, _) -> List.exists (fun n -> 
+      match n with 
+      | Name (s', _) -> s = s' 
+      | _ -> false) env
+  | DeBruijn idx -> idx >= 0 && idx < List.length env
+
+(** Validate well-formedness of a term *)
+let rec validate_term env depth term =
+  match term with
+  | Var name ->
+      (match name with
+       | DeBruijn idx ->
+           if idx < 0 || idx >= depth then
+             [UnboundDeBruijnIndex (idx, depth)]
+           else []
+       | Name _ ->
+           if not (is_bound env name) then
+             [FreeVariable ("Unbound variable", name)]
+           else [])
+  
+  | Lambda (name, body) ->
+      (* Check for shadowing *)
+      let shadow_errors = 
+        if List.mem name env then [DuplicateVariableBinding name] else []
+      in
+      let body_errors = validate_term (name :: env) (depth + 1) body in
+      shadow_errors @ body_errors
+  
+  | Apply (f, x) ->
+      let f_errors = validate_term env depth f in
+      let x_errors = validate_term env depth x in
+      f_errors @ x_errors
+  
+  | Delay t ->
+      validate_term env depth t
+  
+  | Force t ->
+      (* Check if this is a valid force pattern *)
+      let rec is_valid_force_target = function
+        | Delay _ -> true
+        | Builtin _ -> true
+        | Apply (Builtin IfThenElse, _) -> true
+        | Apply (Apply (Builtin IfThenElse, _), _) -> true
+        | Apply (Apply (Apply (Builtin IfThenElse, _), _), _) -> true
+        | Apply (Builtin ChooseList, _) -> true
+        | Apply (Apply (Builtin ChooseList, _), _) -> true
+        | Apply (Apply (Apply (Builtin ChooseList, _), _), _) -> true
+        | Apply (Builtin ChooseUnit, _) -> true
+        | Apply (Apply (Builtin ChooseUnit, _), _) -> true
+        | Apply (Builtin ChooseData, _) -> true
+        | Apply (f, _) -> is_valid_force_target f
+        | _ -> false
+      in
+      if is_valid_force_target t then
+        validate_term env depth t
+      else
+        let errors = validate_term env depth t in
+        InvalidForceTarget "Force applied to non-delay/non-builtin" :: errors
+  
+  | Constant c ->
+      validate_constant c
+  
+  | Error -> []
+  
+  | Builtin _ -> []  (* Builtins are always valid on their own *)
+
+and validate_constant = function
+  | Integer _ -> []
+  | ByteString _ -> []
+  | String _ -> []
+  | Unit -> []
+  | Bool _ -> []
+  | Data d -> validate_data d
+  | List (ty, consts) ->
+      List.concat_map validate_constant consts
+  | Pair (_, _, c1, c2) ->
+      validate_constant c1 @ validate_constant c2
+
+and validate_data = function
+  | Constr (tag, fields) ->
+      if Z.sign tag < 0 then
+        [MalformedData "Constructor tag must be non-negative"]
+      else
+        List.concat_map validate_data fields
+  | Map pairs ->
+      List.concat_map (fun (k, v) -> validate_data k @ validate_data v) pairs
+  | DataList items ->
+      List.concat_map validate_data items
+  | I _ -> []
+  | B _ -> []
+
+(** Validate builtin applications *)
+let rec validate_builtin_apps term =
+  match term with
+  | Apply (f, x) ->
+      (match count_builtin_args f [x] with
+       | Some (builtin, args) ->
+           let expected = builtin_arity builtin in
+           let actual = List.length args in
+           if actual > expected then
+             [InvalidBuiltinArity (builtin, expected, actual)]
+           else
+             (* Also validate the arguments *)
+             List.concat_map validate_builtin_apps (f :: args)
+       | None ->
+           validate_builtin_apps f @ validate_builtin_apps x)
+  
+  | Lambda (_, body) -> validate_builtin_apps body
+  | Delay t -> validate_builtin_apps t
+  | Force t -> validate_builtin_apps t
+  | _ -> []
+
+and count_builtin_args term acc =
+  match term with
+  | Builtin b -> Some (b, acc)
+  | Apply (f, x) -> count_builtin_args f (x :: acc)
+  | _ -> None
+
+(** Check if constant matches type *)
+let constant_matches_type ty const =
+  match (ty, const) with
+  | (TyInteger, Integer _) -> true
+  | (TyByteString, ByteString _) -> true
+  | (TyString, String _) -> true
+  | (TyUnit, Unit) -> true
+  | (TyBool, Bool _) -> true
+  | (TyData, Data _) -> true
+  | (TyList ty', List (ty'', _)) -> ty' = ty''
+  | (TyPair (t1, t2), Pair (t1', t2', _, _)) -> t1 = t1' && t2 = t2'
+  | _ -> false
+
+(** Check if constants are well-typed *)
+let validate_constant_types term =
+  let rec check = function
+    | Constant (List (ty, items)) ->
+        let type_errors = List.filter_map (fun item ->
+          if not (constant_matches_type ty item) then
+            Some (InvalidConstant (Printf.sprintf "List element type mismatch"))
+          else None
+        ) items in
+        type_errors @ List.concat_map (fun c -> check (Constant c)) items
+    
+    | Constant (Pair (ty1, ty2, c1, c2)) ->
+        let errors = [] in
+        let errors = if not (constant_matches_type ty1 c1) then
+          InvalidConstant "First pair element type mismatch" :: errors
+        else errors in
+        let errors = if not (constant_matches_type ty2 c2) then
+          InvalidConstant "Second pair element type mismatch" :: errors
+        else errors in
+        errors @ check (Constant c1) @ check (Constant c2)
+    
+    | Apply (f, x) -> check f @ check x
+    | Lambda (_, body) -> check body
+    | Delay t -> check t
+    | Force t -> check t
+    | _ -> []
+  in
+  check term
+
+(** Validate program version *)
+let validate_version (major, minor, patch) =
+  if major = 1 && minor = 0 && patch = 0 then []
+  else if major = 1 && minor = 1 && patch = 0 then []
+  else [InvalidProgramVersion (major, minor, patch)]
+
+(** Main validation function *)
+let validate_program prog =
+  let version_errors = validate_version prog.version in
+  let term_errors = validate_term [] 0 prog.term in
+  let builtin_errors = validate_builtin_apps prog.term in
+  let type_errors = validate_constant_types prog.term in
+  
+  let all_errors = version_errors @ term_errors @ builtin_errors @ type_errors in
+  
+  if all_errors = [] then Valid
+  else Invalid all_errors
+
+(** Pretty print validation errors *)
+let string_of_validation_error = function
+  | FreeVariable (msg, name) ->
+      Printf.sprintf "%s: %s" msg (string_of_name name)
+  | InvalidBuiltinArity (builtin, expected, actual) ->
+      Printf.sprintf "Builtin %s expects %d arguments but got %d" 
+        (string_of_builtin builtin) expected actual
+  | InvalidConstant msg ->
+      Printf.sprintf "Invalid constant: %s" msg
+  | InvalidProgramVersion (major, minor, patch) ->
+      Printf.sprintf "Invalid program version: %d.%d.%d (expected 1.0.0 or 1.1.0)" 
+        major minor patch
+  | InvalidLambdaBody msg ->
+      Printf.sprintf "Invalid lambda body: %s" msg
+  | InvalidApplicationStructure msg ->
+      Printf.sprintf "Invalid application: %s" msg
+  | UnboundDeBruijnIndex (idx, depth) ->
+      Printf.sprintf "Unbound DeBruijn index %d (max depth: %d)" idx depth
+  | MalformedData msg ->
+      Printf.sprintf "Malformed data: %s" msg
+  | InvalidForceTarget msg ->
+      Printf.sprintf "Invalid force: %s" msg
+  | InvalidDelayContent msg ->
+      Printf.sprintf "Invalid delay: %s" msg
+  | DuplicateVariableBinding name ->
+      Printf.sprintf "Duplicate variable binding: %s" (string_of_name name)
+  | InvalidBooleanConstant msg ->
+      Printf.sprintf "Invalid boolean constant: %s" msg
+
+let string_of_validation_result = function
+  | Valid -> "Valid UPLC program"
+  | Invalid errors ->
+      let error_strs = List.map string_of_validation_error errors in
+      Printf.sprintf "Invalid UPLC program:\n%s" 
+        (String.concat "\n" (List.map (fun s -> "  - " ^ s) error_strs))
+
+(** Validate and report *)
+let validate_and_report prog =
+  let result = validate_program prog in
+  match result with
+  | Valid -> true
+  | Invalid errors ->
+      Printf.eprintf "%s\n" (string_of_validation_result result);
+      false
