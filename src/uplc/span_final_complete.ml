@@ -6,6 +6,20 @@ open Span_tree_enhanced
 open Span_flatten_stack
 open Cabol_cps.Add_locations_enhanced
 
+(** Convert builtin type to string for UPLC output *)
+let rec string_of_builtin_type = function
+  | TyInteger -> "integer"
+  | TyByteString -> "bytestring"
+  | TyString -> "string"
+  | TyUnit -> "unit"
+  | TyBool -> "bool"
+  | TyData -> "data"
+  | TyList ty -> Printf.sprintf "(list %s)" (string_of_builtin_type ty)
+  | TyPair (ty1, ty2) -> 
+      Printf.sprintf "(pair %s %s)" 
+        (string_of_builtin_type ty1) 
+        (string_of_builtin_type ty2)
+
 (* Re-export types from Span_flatten_stack *)
 type enhanced_mapping = mapping_entry
 
@@ -203,7 +217,37 @@ let rec pp_term ctx term =
            emit ctx "(con string ";
            emit ctx (Printf.sprintf "\"%s\"" (String.escaped s));
            emit ctx ")"
-       | _ -> emit ctx "(con ? )");
+       | Unit -> 
+           emit ctx "(con unit ())"
+       | Bool b ->
+           emit ctx "(con bool ";
+           emit ctx (if b then "True" else "False");
+           emit ctx ")"
+       | ByteString bs ->
+           emit ctx "(con bytestring #";
+           emit ctx (Bytes.to_string (Bytes.map (fun c -> 
+             let n = Char.code c in
+             Char.chr ((n lsr 4) + (if n lsr 4 < 10 then 48 else 87))) bs));
+           emit ctx (Bytes.to_string (Bytes.map (fun c -> 
+             let n = Char.code c land 0x0f in
+             Char.chr (n + (if n < 10 then 48 else 87))) bs));
+           emit ctx ")"
+       | Data _ ->
+           (* TODO: Implement proper data serialization *)
+           emit ctx "(con data ())"
+       | List (ty, lst) ->
+           (* TODO: Implement proper list serialization *)
+           emit ctx "(con (list ";
+           emit ctx (string_of_builtin_type ty);
+           emit ctx ") [])"
+       | Pair (ty1, ty2, v1, v2) ->
+           (* TODO: Implement proper pair serialization *)
+           emit ctx "(con (pair ";
+           emit ctx (string_of_builtin_type ty1);
+           emit ctx " ";
+           emit ctx (string_of_builtin_type ty2);
+           emit ctx ") ())"
+      );
       
       end_span ctx span;
       span
