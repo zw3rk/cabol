@@ -103,6 +103,18 @@ let convert_primop = function
   | PLengthOfByteString -> LengthOfByteString
   | PEqualsByteString -> EqualsByteString
   | PLessThanByteString -> LessThanByteString
+  | PUnConstrData -> UnConstrData
+  | PFstPair -> FstPair
+  | PSndPair -> SndPair
+  | PNullList -> NullList
+  | PUnIData -> UnIData
+  | PUnBData -> UnBData
+  | PConstrData -> ConstrData
+  | PListData -> ListData
+  | PUnListData -> UnListData
+  | PIData -> IData
+  | PBData -> BData
+  | PEqualsData -> EqualsData
   | PError -> failwith "PError is handled specially"
   | PTrace -> Trace
 

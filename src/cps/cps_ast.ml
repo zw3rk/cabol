@@ -62,6 +62,19 @@ type primop =
   | PLengthOfByteString
   | PEqualsByteString
   | PLessThanByteString
+  (* Data destructuring — used for V3 ScriptContext access *)
+  | PUnConstrData    (* Data -> Pair Integer (List Data) *)
+  | PFstPair         (* Pair a b -> a *)
+  | PSndPair         (* Pair a b -> b *)
+  | PNullList        (* List a -> Bool *)
+  | PUnIData         (* Data -> Integer *)
+  | PUnBData         (* Data -> ByteString *)
+  | PConstrData      (* Integer -> List Data -> Data *)
+  | PListData        (* List Data -> Data *)
+  | PUnListData      (* Data -> List Data *)
+  | PIData           (* Integer -> Data *)
+  | PBData           (* ByteString -> Data *)
+  | PEqualsData      (* Data -> Data -> Bool *)
   (* Error *)
   | PError
   (* Debug/Trace *)
