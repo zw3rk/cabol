@@ -71,24 +71,10 @@ let convert_primop = function
   | PLte -> LessThanEqualsInteger
   | PConcat -> AppendByteString
   | PLength -> LengthOfByteString
-  | PValidateSignature -> 
-      (* VALIDATE SIGNATURE should check transaction signatories, not verify Ed25519 *)
-      failwith "PValidateSignature should be handled at CPS level, not as a builtin"
-  | PValidateTimeAfter ->
-      (* Time validation: check if tx valid range starts after given time *)
-      (* This is complex and needs to be done at a higher level *)
-      failwith "Time validation needs special handling"
-  | PValidateTimeBefore ->
-      (* Time validation: check if tx valid range ends before given time *)
-      failwith "Time validation needs special handling"
   | PAssertOutputHasValue -> failwith "Assertions require context access"
   | PAssertOutputHasDatum -> failwith "Assertions require context access"
   | PAssertOutputMatches -> failwith "Assertions require context access"
   | PAssertMintedValue -> failwith "Assertions require context access"
-  | PGetDatum -> HeadList (* Simplified *)
-  | PGetRedeemer -> HeadList (* Simplified *)
-  | PGetScriptContext -> HeadList (* Simplified *)
-  | PGetSignatories -> HeadList (* Simplified *)
   | PListContains -> failwith "PListContains handled specially in generate_term"
   | PListLength -> failwith "PListLength handled specially in generate_term"
   | PListNth -> failwith "PListNth handled specially in generate_term"
@@ -167,19 +153,11 @@ let rec generate_term env = function
   | TVar x ->
       (* Use the variable name directly for textual output, sanitized *)
       Var (Name (sanitize_name x, 0))
-  | TLet (x, t1, t2) -> (
-      (* Special handling for datum/redeemer/scriptContext bindings *)
-      match (x, t1) with
-      | "datum", TPrimApp (PGetDatum, [], _)
-      | "redeemer", TPrimApp (PGetRedeemer, [], _)
-      | "scriptContext", TPrimApp (PGetScriptContext, [], _) ->
-          (* These are already bound as parameters, just continue *)
-          generate_term env t2
-      | _ ->
-          (* Normal let binding becomes lambda application *)
-          let t1_term = generate_term env t1 in
-          let t2_term = generate_term (Env.bind_var x env) t2 in
-          Apply (Lambda (Name (sanitize_name x, 0), t2_term), t1_term))
+  | TLet (x, t1, t2) ->
+      (* Let binding becomes lambda application: (λx. t2) t1 *)
+      let t1_term = generate_term env t1 in
+      let t2_term = generate_term (Env.bind_var x env) t2 in
+      Apply (Lambda (Name (sanitize_name x, 0), t2_term), t1_term)
   | TLetCont (k, params, cont_body, body) ->
       (* Continuation binding - create a lambda for the continuation *)
       let cont_lambda =

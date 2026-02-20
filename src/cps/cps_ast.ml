@@ -31,20 +31,11 @@ type primop =
   (* String operations *)
   | PConcat
   | PLength
-  (* Validation operations *)
-  | PValidateSignature
-  | PValidateTimeAfter
-  | PValidateTimeBefore
-  (* Assertion operations *)
+  (* Assertion operations — will move to CPS-level code generation *)
   | PAssertOutputHasValue
   | PAssertOutputHasDatum
   | PAssertOutputMatches
   | PAssertMintedValue
-  (* Script context access *)
-  | PGetDatum
-  | PGetRedeemer
-  | PGetScriptContext
-  | PGetSignatories
   (* List operations *)
   | PListContains
   | PListLength
