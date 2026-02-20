@@ -67,11 +67,8 @@ let convert_primop = function
   | PMul -> MultiplyInteger
   | PDiv -> DivideInteger
   | PEq -> EqualsInteger
-  | PNeq -> failwith "PNeq should be desugared using PEq"
   | PLt -> LessThanInteger
   | PLte -> LessThanEqualsInteger
-  | PGt -> failwith "PGt should be desugared using PLt"
-  | PGte -> failwith "PGte should be desugared using PLte"
   | PConcat -> AppendByteString
   | PLength -> LengthOfByteString
   | PValidateSignature -> 

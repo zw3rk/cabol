@@ -24,13 +24,10 @@ type primop =
   | PSub
   | PMul
   | PDiv
-  (* Comparison *)
+  (* Comparison — PGt/PGte/PNeq are desugared during CPS transform *)
   | PEq
-  | PNeq
   | PLt
   | PLte
-  | PGt
-  | PGte
   (* String operations *)
   | PConcat
   | PLength
