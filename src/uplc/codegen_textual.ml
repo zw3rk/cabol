@@ -112,12 +112,7 @@ let convert_primop = function
 (** Generate UPLC term from CPS value *)
 let generate_value _env = function
   | VInt n -> Constant (Integer (Z.of_int n))
-  | VBool b ->
-      (* Booleans are encoded as Church booleans in UPLC *)
-      (* true = \t.\f.t, false = \t.\f.f *)
-      if b then
-        Lambda (Name ("t", 0), Lambda (Name ("f", 0), Var (Name ("t", 0))))
-      else Lambda (Name ("t", 0), Lambda (Name ("f", 0), Var (Name ("f", 0))))
+  | VBool b -> Constant (Bool b)
   | VString s -> Constant (String s)
   | VUnit -> Constant Unit
   | VBuiltin name -> (
