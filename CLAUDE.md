@@ -175,6 +175,18 @@ While optimization passes are not the initial focus, the architecture should sup
 
 This approach ensures our optimizations directly benefit the on-chain execution costs for smart contract users.
 
+## Detailed Documentation (lode/)
+
+The `lode/` directory contains living documentation maintained alongside the code:
+
+- **`lode/ARCHITECTURE.md`** — Full compilation pipeline, module inventory, data flow
+- **`lode/STATE.md`** — Feature status matrix: what works, what's partial, what's stubbed
+- **`lode/GAPS.md`** — Missing features and correctness issues, ordered by severity
+- **`lode/DEBT.md`** — Dead code, mutable state audit, design issues
+- **`lode/ROADMAP.md`** — Prioritized continuation plan
+
+Consult these before starting work on any feature or fix. Update them when the state changes.
+
 ## Additional Resources
 
 - **CABOL Documentation**: Available in the `docs/` directory
