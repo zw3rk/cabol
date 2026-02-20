@@ -7,7 +7,7 @@ open Cabol_common.Ast
 open Cps_ast
 module Error = Transform_error
 module Utils = Transform_utils
-open Transform_utils
+(* Transform_utils functions used via Utils module prefix *)
 module ListUpdate = Transform_utils.ListUpdate
 
 (* Import commonly used functions *)
@@ -321,23 +321,23 @@ let rec transform_condition ctx cond =
         if var_name = "" then
           (* Single identifier condition - need to find which variable it belongs to *)
           (try
-             let var, _ = List.find (fun (v, conds) -> 
+             let var, _ = List.find (fun (_v, conds) ->
                List.exists (fun (c, _) -> c = cond_name) conds
              ) ctx.condition_values in
              (* Transform the variable name to get the actual term *)
              transform_identifier ctx var
-           with Not_found -> 
+           with Not_found ->
              Error.raise (UndefinedCondition ("<unknown>", cond_name)))
         else
           (* Transform the identifier to get the proper term (might be TSelect) *)
           transform_identifier ctx var_name
       in
       (* Now we need to find the actual variable name for looking up conditions *)
-      let var_for_conditions = 
+      let var_for_conditions =
         if var_name = "" then
           (* Find which variable has this condition *)
           (try
-             let var, _ = List.find (fun (v, conds) -> 
+             let var, _ = List.find (fun (_v, conds) ->
                List.exists (fun (c, _) -> c = cond_name) conds
              ) ctx.condition_values in
              var
@@ -602,7 +602,7 @@ let rec transform_stmt ctx stmt =
            else
              (* Regular field assignment - needs special handling *)
              Error.raise (UnsupportedPattern "Qualified field assignment in MOVE not yet implemented")
-       | OpQualifiedArray (field, arr, indices) ->
+       | OpQualifiedArray (_field, _arr, _indices) ->
            (* Qualified array element assignment: field OF array(idx) *)
            (* This is like array assignment but we need to update a field within the array element *)
            Error.raise (UnsupportedPattern "Qualified array field assignment in MOVE not yet implemented")
@@ -838,7 +838,7 @@ and transform_search_stmt ctx = function
         build_search_loop when_clauses
       ) in
       init_index
-  | SearchAll { table_name; at_end; when_clause } ->
+  | SearchAll { table_name = _table_name; at_end; when_clause } ->
       (* SEARCH ALL performs a binary search on a sorted table *)
       (* For now, implement similar to basic search *)
       let (cond, stmts) = when_clause in
@@ -955,7 +955,7 @@ and transform_validate ctx = function
       (* The recursive function body *)
       let check_body =
         (* If already found or index > max, return found status *)
-        let k_check_done = fresh_cont "check_done" in
+        let _k_check_done = fresh_cont "check_done" in
         let k_check_idx = fresh_cont "check_idx" in
         let k_get_sig = fresh_cont "get_sig" in
         let k_compare = fresh_cont "compare" in
@@ -963,7 +963,7 @@ and transform_validate ctx = function
         let idx_exceeded = fresh_var "idx_exceeded" in
         let current_sig = fresh_var "current_sig" in
         let is_match = fresh_var "is_match" in
-        let new_found = fresh_var "new_found" in
+        let _new_found = fresh_var "new_found" in
         let next_idx = fresh_var "next_idx" in
         
         (* Check if we should continue checking *)
@@ -1363,10 +1363,10 @@ and transform_inspect ctx target tallying for_what =
       TLet (tally_var, mk_value (VInt 1), mk_value VUnit)
   | InspectAll id ->
       (* Count ALL occurrences of id in target - same as InspectIdentifier *)
-      let item_var = lookup_var ctx id in
+      let _item_var = lookup_var ctx id in
       let count_fn = fresh_var "count_all" in
-      let lst_param = fresh_var "lst" in
-      let acc_param = fresh_var "acc" in
+      let _lst_param = fresh_var "lst" in
+      let _acc_param = fresh_var "acc" in
       (* Use the same counting logic as InspectIdentifier *)
       let count_body =
         (* ... same recursive counting implementation ... *)
@@ -1415,7 +1415,7 @@ let transform_data_division data_div =
   let ws_conditions = collect_condition_names data_div.node.working_storage in
   let linkage_conditions = 
     List.fold_left
-      (fun acc (name, _loc, entries) ->
+      (fun acc (_name, _loc, entries) ->
         let record_conditions = collect_condition_names entries in
         record_conditions @ acc
       )

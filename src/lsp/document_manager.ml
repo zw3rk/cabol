@@ -22,7 +22,7 @@ let apply_content_changes (content : string) (changes : TextDocumentContentChang
           (* Calculate absolute position from range *)
           let start_offset = ref 0 in
           let end_offset = ref 0 in
-          let current_offset = ref 0 in
+          let _current_offset = ref 0 in
           
           Array.iteri (fun line_idx line ->
             let line_len = String.length line + 1 in (* +1 for newline *)
@@ -101,8 +101,8 @@ let on_document_open state params =
 let on_document_change state params =
   let open DidChangeTextDocumentParams in
   let uri = params.textDocument.uri in
-  let version = params.textDocument.version in
-  
+  let _version = params.textDocument.version in
+
   match Lsp_state.get_document state uri with
   | None -> None  (* Document not tracked *)
   | Some doc ->

@@ -102,7 +102,7 @@ let validate_data_entry collector entry =
 (** Validate statement *)
 let rec validate_statement collector stmt =
   match stmt.node with
-  | MoveStmt (src, dest) ->
+  | MoveStmt (_src, dest) ->
       (* Check that we're not moving to a literal *)
       (match dest with
        | OpLiteral _ ->
@@ -110,7 +110,7 @@ let rec validate_statement collector stmt =
              "Cannot MOVE to a literal value"
        | _ -> ())
       
-  | ComputeStmt (id, expr) ->
+  | ComputeStmt (_id, expr) ->
       (* Check for division by zero literals *)
       let rec check_div_zero = function
         | AEBinary (_, Divide, right) ->
@@ -126,7 +126,7 @@ let rec validate_statement collector stmt =
       in
       check_div_zero expr.node
       
-  | IfStmt { condition; then_stmts; else_stmts; _ } ->
+  | IfStmt { then_stmts; else_stmts; _ } ->
       List.iter (validate_statement collector) then_stmts;
       Option.iter (List.iter (validate_statement collector)) else_stmts
       
@@ -176,7 +176,7 @@ let validate_linkage collector linkage_records =
   | [] ->
       ErrorCollector.add_info collector dummy_loc "LINK001"
         "No LINKAGE SECTION - contract has no parameters"
-  | [(datum_name, _, datum_entries); (redeemer_name, _, redeemer_entries); (context_name, _, context_entries)] ->
+  | [(_datum_name, _, _datum_entries); (_redeemer_name, _, _redeemer_entries); (_context_name, _, _context_entries)] ->
       (* Standard 3-parameter Plutus contract *)
       ()
   | _ ->

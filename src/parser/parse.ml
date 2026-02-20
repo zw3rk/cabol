@@ -41,8 +41,8 @@ let parse_string ?(filename = "<string>") source =
       Error (make_error filename pos ("Lexical error: " ^ msg))
   | Parser.Error ->
       let pos = lexbuf.Lexing.lex_curr_p in
-      let line_start = pos.pos_bol in
-      let current_pos = pos.pos_cnum in
+      let _line_start = pos.pos_bol in
+      let _current_pos = pos.pos_cnum in
       let source_line = 
         try
           (* Try to extract the current line from source *)

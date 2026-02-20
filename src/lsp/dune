@@ -1,8 +1,10 @@
 (library
  (name cabol_lsp)
  (public_name cabol.lsp)
+ (ocamlopt_flags (:standard -w -27-26-32-33))
+ (ocamlc_flags (:standard -w -27-26-32-33))
  (modules lsp_types lsp_protocol lsp_state lsp_utils diagnostics document_manager cabol_lsp_server lsp_logger lsp_folding)
- (libraries 
+ (libraries
    cabol.parser 
    cabol.common 
    cabol.cps 

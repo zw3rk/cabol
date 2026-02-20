@@ -144,7 +144,7 @@ let rec analyze_field_access (term : term) : (string * field_path) list =
   | TValue _ | TVar _ | TError _ -> []
 
 (** Check if a field is actually used in the program *)
-let is_field_used field_info accesses record_name field_entry =
+let is_field_used _field_info accesses record_name field_entry =
   (* Check if any access matches this field's path *)
   List.exists (fun (r, path) -> 
     r = record_name && 

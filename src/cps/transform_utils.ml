@@ -170,9 +170,9 @@ end
 (** List update utilities *)
 module ListUpdate = struct
   (* Simplified approach: for now, just fail with error *)
-  let update_at_index list_term index new_value =
+  let update_at_index _list_term _index _new_value =
     TError "Array assignment not yet implemented in UPLC backend"
-    
-  let update_at_dynamic_index list_term index_term new_value =
+
+  let update_at_dynamic_index _list_term _index_term _new_value =
     TError "Array assignment not yet implemented in UPLC backend"
 end

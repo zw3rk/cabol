@@ -1,5 +1,5 @@
 (env
  (dev
-  (flags (:standard -w -32-27-26-33-36)))
+  (flags (:standard)))
  (release
-  (flags (:standard -w -32-27-26-33-36))))
+  (flags (:standard))))

@@ -121,7 +121,7 @@ let get_context_help lexbuf =
   !suggestions
 
 (** Enhanced error message formatter *)
-let format_syntax_error filename pos message source_line =
+let format_syntax_error filename pos _message source_line =
   let line = pos.pos_lnum in
   let column = pos.pos_cnum - pos.pos_bol in
   

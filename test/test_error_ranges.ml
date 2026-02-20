@@ -27,8 +27,8 @@ let test_range_error _ =
 
 let test_underline_single _ =
   (* Test with a mock source line *)
-  let source = "    MOVE INVALID-VAR TO RESULT." in
-  let err = Error_report_enhanced.{
+  let _source = "    MOVE INVALID-VAR TO RESULT." in
+  let _err = Error_report_enhanced.{
     filename = "test.cabol";
     line = 1;
     column = 10;
@@ -40,8 +40,8 @@ let test_underline_single _ =
 
 let test_underline_range _ =
   (* Test underline for ranges *)
-  let source = "    MOVE INVALID-VAR TO RESULT." in
-  let err = Error_report_enhanced.{
+  let _source = "    MOVE INVALID-VAR TO RESULT." in
+  let _err = Error_report_enhanced.{
     filename = "test.cabol";
     line = 1;
     column = 10;

@@ -45,7 +45,7 @@ let () =
                              (show_operand src.node) (show_operand dest)
                        | _ -> ()
                      ) at_end;
-                     List.iter (fun (cond, stmts) ->
+                     List.iter (fun (_cond, stmts) ->
                        Printf.printf "  WHEN clause with %d statements\n" (List.length stmts);
                        List.iter (fun stmt ->
                          match stmt.node with

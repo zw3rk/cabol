@@ -55,13 +55,13 @@ let assign_field_positions entries =
   in
   aux 0 [] entries
 
-(** Memoization table for field lookups *)
+(** Memoization table for field lookups (reserved for future use) *)
 module FieldMemo = struct
   let table = Hashtbl.create 64
-  
-  let clear () = Hashtbl.clear table
-  
-  let find_or_compute key compute_fn =
+
+  let _clear () = Hashtbl.clear table
+
+  let _find_or_compute key compute_fn =
     match Hashtbl.find_opt table key with
     | Some result -> result
     | None ->

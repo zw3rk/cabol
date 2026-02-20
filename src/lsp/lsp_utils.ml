@@ -1,7 +1,6 @@
 (* AST analysis utilities for LSP *)
 
 open Cabol_common.Ast
-open Cabol_common
 (* open Lsp_state - removed to avoid circular dependency *)
 open Lsp.Types
 
@@ -446,7 +445,7 @@ let build_document_symbols (prog : program) =
     let rec build_tree items =
       match items with
       | [] -> []
-      | (level, name, kind, range, detail, loc) :: rest ->
+      | (level, name, kind, range, detail, _loc) :: rest ->
           let level_num = level_to_int level in
           (* Special handling for condition names (88 level) *)
           let is_condition_name = match (kind, detail) with
@@ -457,7 +456,7 @@ let build_document_symbols (prog : program) =
           let rec collect_children acc remaining =
             match remaining with
             | [] -> (List.rev acc, [])
-            | (child_level, child_name, child_kind, _, child_detail, _) as child :: tail ->
+            | (child_level, _child_name, child_kind, _, child_detail, _) as child :: tail ->
                 let child_level_num = level_to_int child_level in
                 let is_child_condition = match (child_kind, child_detail) with
                   | (SymbolKind.Boolean, Some d) when String.starts_with ~prefix:"88 " d -> true
@@ -490,7 +489,7 @@ let build_document_symbols (prog : program) =
   in
   
   (* Build hierarchical structure for divisions *)
-  let divisions = [] in
+  let _divisions = [] in
   
   (* IDENTIFICATION DIVISION *)
   let id_div = prog.identification in
@@ -548,7 +547,7 @@ let build_document_symbols (prog : program) =
     let children = ref [] in
     (* Add reference scripts *)
     if env_div.node.reference_scripts <> [] then begin
-      let scripts = List.mapi (fun i stmt ->
+      let scripts = List.mapi (fun _i stmt ->
         match stmt with
         | SelectScript (name, hash) ->
             let stmt_range = env_range in  (* We don't have individual locations *)
@@ -563,7 +562,7 @@ let build_document_symbols (prog : program) =
     end;
     (* Add reference inputs *)
     if env_div.node.reference_inputs <> [] then begin
-      let inputs = List.mapi (fun i stmt ->
+      let inputs = List.mapi (fun _i stmt ->
         match stmt with
         | SelectScript (name, hash) ->
             let stmt_range = env_range in

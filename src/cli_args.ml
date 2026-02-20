@@ -62,7 +62,7 @@ let parse_args () =
   let parallel = ref false in
   let watch_dirs = ref [] in
   let output_dir = ref "" in
-  let input_pattern = ref "" in
+  let _input_pattern = ref "" in
   
   let set_command cmd =
     match !command with

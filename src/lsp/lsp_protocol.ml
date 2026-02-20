@@ -39,16 +39,16 @@ let cps_error_to_diagnostic ~loc _error =
   diagnostic_of_error "CPS transformation error" loc
 
 (* Create a location from a CABOL location *)
-let location_of_loc (uri : DocumentUri.t) (loc : Cabol_common.Ast.loc) : Location.t =
+let _location_of_loc (uri : DocumentUri.t) (loc : Cabol_common.Ast.loc) : Location.t =
   let range = range_of_loc loc in
   Location.create ~uri ~range
 
 (* Convert position to line/column (1-based) for CABOL *)
-let position_to_line_col (pos : Position.t) : int * int =
+let _position_to_line_col (pos : Position.t) : int * int =
   (pos.line + 1, pos.character + 1)
 
 (* Symbol kind mapping for CABOL constructs *)
-let symbol_kind_of_ast_node = function
+let _symbol_kind_of_ast_node = function
   | `Division -> SymbolKind.Module
   | `Section -> SymbolKind.Namespace
   | `Paragraph -> SymbolKind.Function
@@ -65,7 +65,7 @@ let symbol_kind_paragraph = SymbolKind.Function
 let symbol_kind_division = SymbolKind.Module
 
 (* Completion item kind for CABOL *)
-let completion_kind_of_item = function
+let _completion_kind_of_item = function
   | `Keyword -> CompletionItemKind.Keyword
   | `Variable -> CompletionItemKind.Variable
   | `Paragraph -> CompletionItemKind.Function
@@ -73,7 +73,7 @@ let completion_kind_of_item = function
   | _ -> CompletionItemKind.Text
 
 (* Create a text edit *)
-let text_edit_of_range_and_text (range : Range.t) (text : string) : TextEdit.t =
+let _text_edit_of_range_and_text (range : Range.t) (text : string) : TextEdit.t =
   TextEdit.create ~range ~newText:text
 
 (* Create markup content for hover *)
@@ -129,10 +129,10 @@ let make_document_highlight ~range ~kind =
   DocumentHighlight.create ~range ~kind ()
 
 (* Create error response *)
-let make_error_response ~id ~code ~message =
+let make_error_response ~id:_ ~code ~message =
   let error = Jsonrpc.Response.Error.make ~code ~message () in
   `ResponseError error
 
 (* Create success response *)
-let make_success_response ~id ~result =
+let make_success_response ~id:_ ~result =
   `Response result

@@ -235,12 +235,12 @@ let rec pp_term ctx term =
        | Data _ ->
            (* TODO: Implement proper data serialization *)
            emit ctx "(con data ())"
-       | List (ty, lst) ->
+       | List (ty, _lst) ->
            (* TODO: Implement proper list serialization *)
            emit ctx "(con (list ";
            emit ctx (string_of_builtin_type ty);
            emit ctx ") [])"
-       | Pair (ty1, ty2, v1, v2) ->
+       | Pair (ty1, ty2, _v1, _v2) ->
            (* TODO: Implement proper pair serialization *)
            emit ctx "(con (pair ";
            emit ctx (string_of_builtin_type ty1);

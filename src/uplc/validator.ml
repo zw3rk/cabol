@@ -179,7 +179,7 @@ and validate_constant = function
   | Unit -> []
   | Bool _ -> []
   | Data d -> validate_data d
-  | List (ty, consts) ->
+  | List (_ty, consts) ->
       List.concat_map validate_constant consts
   | Pair (_, _, c1, c2) ->
       validate_constant c1 @ validate_constant c2
@@ -325,6 +325,6 @@ let validate_and_report prog =
   let result = validate_program prog in
   match result with
   | Valid -> true
-  | Invalid errors ->
+  | Invalid _errors ->
       Printf.eprintf "%s\n" (string_of_validation_result result);
       false

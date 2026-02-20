@@ -8,13 +8,13 @@ let compile_file filename =
   | Ok program ->
       let cps_prog = Cabol_cps.Transform.transform_program program in
       (* Check if the body uses field access *)
-      let rec uses_field_access = function
+      let rec _uses_field_access = function
         | Cabol_cps.Cps_ast.TSelect _ -> true
-        | Cabol_cps.Cps_ast.TLet (_, _, body) -> uses_field_access body
-        | Cabol_cps.Cps_ast.TIf (_, t, e) -> uses_field_access t || uses_field_access e
+        | Cabol_cps.Cps_ast.TLet (_, _, body) -> _uses_field_access body
+        | Cabol_cps.Cps_ast.TIf (_, t, e) -> _uses_field_access t || _uses_field_access e
         | Cabol_cps.Cps_ast.TCase (_, cases, def) ->
-            List.exists (fun (_, t) -> uses_field_access t) cases ||
-            (match def with None -> false | Some t -> uses_field_access t)
+            List.exists (fun (_, t) -> _uses_field_access t) cases ||
+            (match def with None -> false | Some t -> _uses_field_access t)
         | Cabol_cps.Cps_ast.TContApp _ | Cabol_cps.Cps_ast.TApp _ 
         | Cabol_cps.Cps_ast.TPrimApp _ | Cabol_cps.Cps_ast.TLetCont _
         | Cabol_cps.Cps_ast.TRecord _ | Cabol_cps.Cps_ast.TVar _

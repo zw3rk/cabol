@@ -52,10 +52,10 @@ let extract_folding_ranges (ast : program) =
   (* Linkage section - if there are linkage records *)
   if data_div.linkage_records <> [] then (
     (* Process each linkage record *)
-    List.iter (fun (name, loc, entries) ->
+    List.iter (fun (_name, loc, entries) ->
       (* Add folding range for each linkage record if it spans multiple lines *)
       match entries with
-      | first :: _ ->
+      | _first :: _ ->
           let last = List.hd (List.rev entries) in
           if loc.line_start < last.loc.line_end then
             let range = FoldingRange.create
@@ -95,7 +95,7 @@ let extract_folding_ranges (ast : program) =
   (* Process statements for control structures *)
   let rec process_statement stmt =
     match stmt.node with
-    | IfStmt { condition; then_stmts; else_stmts } ->
+    | IfStmt { then_stmts; else_stmts; _ } ->
         (* Fold the entire IF statement *)
         add_range_if_multiline stmt.loc;
         (* Process nested statements *)
@@ -108,7 +108,7 @@ let extract_folding_ranges (ast : program) =
         | PerformParagraph _ ->
             (* Simple PERFORM doesn't need folding *)
             ()
-        | PerformVarying { varying; from; by; until; body } ->
+        | PerformVarying { body; _ } ->
             (* Only fold PERFORM with body (inline PERFORM) *)
             if stmt.loc.line_start < stmt.loc.line_end then
               add_range_if_multiline stmt.loc;

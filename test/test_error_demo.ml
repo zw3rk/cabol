@@ -4,7 +4,7 @@ open Cabol_parser
 let () =
   (* Example 1: Single column error *)
   Printf.printf "\n=== Example 1: Single Column Error ===\n\n";
-  let err1 = Error_report_enhanced.{
+  let _err1 = Error_report_enhanced.{
     filename = "example.cabol";
     line = 15;
     column = 20;
@@ -39,7 +39,7 @@ let () =
   
   (* Example 3: Multi-token error *)
   Printf.printf "=== Example 3: Multi-Token Syntax Error ===\n\n";
-  let err3 = Error_report_enhanced.{
+  let _err3 = Error_report_enhanced.{
     filename = "contract.cabol";
     line = 42;
     column = 5;

@@ -1,6 +1,5 @@
 open OUnit2
 open Cabol_parser
-open Cabol_common.Ast
 open Cabol_cps
 
 let test_redefines_basic _ =
@@ -147,7 +146,7 @@ END CONTRACT test-nested-redefines.
       let _ = Transform.transform_program prog in
       assert_bool "Nested REDEFINES parsed and transformed" true
       
-  | Error err ->
+  | Error _err ->
       (* If it fails to parse, that's also ok for now *)
       assert_bool "Nested REDEFINES failed to parse" true
 

@@ -120,13 +120,13 @@ let validate_scott_booleans term =
   let rec check term =
     match term with
     (* Scott-encoded true: λt.λf.t *)
-    | Lambda (t, Lambda (f, Var t')) when t = t' ->
+    | Lambda (t, Lambda (_f, Var t')) when t = t' ->
         []  (* Valid true *)
     (* Scott-encoded false: λt.λf.f *)
     | Lambda (t, Lambda (f, Var f')) when f = f' && t <> f ->
         []  (* Valid false *)
     (* Check inside delays - booleans might be delayed *)
-    | Delay (Lambda (t, Lambda (f, Var t'))) when t = t' ->
+    | Delay (Lambda (t, Lambda (_f, Var t'))) when t = t' ->
         []  (* Valid delayed true *)
     | Delay (Lambda (t, Lambda (f, Var f'))) when f = f' && t <> f ->
         []  (* Valid delayed false *)

@@ -1,6 +1,5 @@
 open OUnit2
 open Cabol_parser
-open Cabol_common.Ast
 open Cabol_cps
 
 let test_call_sha256_cps _ =

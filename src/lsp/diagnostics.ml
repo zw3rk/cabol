@@ -67,7 +67,7 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
   
   List.iter (fun (sym : Lsp_types.symbol_info) ->
     match Hashtbl.find_opt symbol_table sym.name with
-    | Some prev_sym ->
+    | Some _prev_sym ->
         (* Extract location from the new symbol *)
         let Location.{ range; _ } = sym.definition_loc in
         let loc = {

@@ -1,6 +1,5 @@
 (* Test that corrected example files work with LSP hover functionality *)
 
-open Cabol_common.Ast
 open Cabol_lsp.Lsp_utils
 open Lsp.Types
 

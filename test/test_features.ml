@@ -45,7 +45,7 @@ END CONTRACT TestCPS.
 |} in
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      let cps_prog = Cabol_cps.Transform.transform_program ast in
+      let _cps_prog = Cabol_cps.Transform.transform_program ast in
       assert_bool "CPS transform succeeded" true
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)

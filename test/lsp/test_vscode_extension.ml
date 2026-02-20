@@ -1,6 +1,5 @@
 (* Test script for VSCode extension with real CABOL projects *)
 
-open Cabol_common.Ast
 open Lsp.Types
 open Cabol_lsp
 

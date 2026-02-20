@@ -42,7 +42,7 @@ let rec find_field_path field_name entry =
 let find_field_hierarchical linkage_records linkage_param_names field_name =
   let rec check_records records params =
     match (records, params) with
-    | (record_name, _, entries) :: rest_records, param_name :: rest_params ->
+    | (_record_name, _, entries) :: rest_records, param_name :: rest_params ->
         (* Check if any entry contains this field *)
         let rec check_entries = function
           | [] -> None

@@ -1,7 +1,5 @@
 (* Test word extraction at various positions *)
 
-open Lsp.Types
-
 let test_line = "    IF REQUEST-TIME >= MIN-TIME OF TIME-LIMITS OF CONFIG-DATA"
 
 let test_positions = [
