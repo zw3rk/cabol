@@ -4,11 +4,9 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-25.05";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    gtd.url = "github:zw3rk/gtd";
-    gtd.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = inputs@{ self, nixpkgs, flake-parts, gtd, ... }:
+  outputs = inputs@{ self, nixpkgs, flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       
@@ -54,9 +52,6 @@
             # Version control
             git
             
-            # Task management
-            gtd.packages.${system}.default
-            
             # Development utilities
             rlwrap
             entr
@@ -73,7 +68,6 @@
             echo "  - ocaml: OCaml interpreter"
             echo "  - dune: OCaml build system"
             echo "  - utop: Enhanced OCaml REPL"
-            echo "  - gtd: Task management system"
             echo "  - make: Build automation"
             echo ""
             echo "Run 'make help' for available build targets"

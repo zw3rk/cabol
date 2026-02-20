@@ -48,11 +48,6 @@ Each stage is designed to be modular and independently testable, facilitating fu
 
 2. Set up the `flake.nix` using flake-parts for modular configuration
 
-3. Include the task management tool:
-   ```nix
-   # Add github:zw3rk/gtd to the flake inputs and development shell
-   ```
-
 ### Environment Management Protocol
 
 **IMPORTANT**: When modifications are made to `flake.nix` that require environment reloading:
@@ -68,29 +63,10 @@ Each stage is designed to be modular and independently testable, facilitating fu
 
 This ensures environment consistency and prevents development disruptions.
 
-## Task Management
-
-We utilize the GTD (Getting Things Done) task management system from `github:zw3rk/gtd`.
-
-### GTD Integration
-
-- The tool is integrated into our development environment via `flake.nix`
-- Usage instructions: [GTD LLM Agent Usage Guide](https://github.com/zw3rk/gtd/blob/master/LLM_AGENT_USAGE.md)
-
-### Task Organization
-
-Tasks are organized into the following categories:
-- **Parser Development**: Lexing, parsing, AST construction
-- **CPS Transformation**: AST transformation logic
-- **UPLC Compilation**: Code generation and target integration
-- **Testing**: Contract examples and test suite development
-- **Documentation**: Code documentation and usage guides
-
 ## Implementation Stages
 
 ### Stage 1: Environment Setup
 - Configure `flake.nix` with OCaml development dependencies
-- Set up GTD task management
 - Establish project structure
 
 ### Stage 2: Parser Development
@@ -199,7 +175,6 @@ Consult these before starting work on any feature or fix. Update them when the s
 2. Ensure Nix flakes and direnv are installed
 3. Run `direnv allow` in the project directory
 4. Follow the implementation stages sequentially
-5. Use GTD for task tracking and management
 
 ---
 
@@ -208,7 +183,6 @@ Consult these before starting work on any feature or fix. Update them when the s
 ## Memories
 1. Regularly create high quality commits to track our progress.
 2. Do not create unnecesssary markdown files.
-3. Ensure to use the `gtd` program exclusively for task tracking after initial project setup.
 4. This is a Cardano Blockchain Language. We want to follow COBOL in spirit, but we MUST compile down to UPLC. Always keep this in mind. If there are UPLC builtins, we must expose them somehow in CABOL.
 5. Our parser should always produce high quality error messages that are easy to understand, and point to the exact location of the issue.
 6. Our compiler must always produce good code (uplc), and the sourcemap (uplc.map) alongside. Compilation errors must be easy to understand, and act upon.

@@ -110,16 +110,6 @@ dev: ## Start development mode with auto-rebuild
 
 # Removed old test targets - see test-parser, test-cps, test-uplc below
 
-# Task management
-tasks: ## Show current tasks using GTD
-	@gtd list || echo "GTD not available. Run 'direnv allow' to load environment."
-
-task-add: ## Add a new task (usage: make task-add TASK="description")
-	@gtd add "$(TASK)" || echo "GTD not available. Run 'direnv allow' to load environment."
-
-task-done: ## Mark task as done (usage: make task-done ID=1)
-	@gtd done $(ID) || echo "GTD not available. Run 'direnv allow' to load environment."
-
 # Sourcemap golden tests
 test-golden-sourcemaps: ## Test sourcemap generation against golden files
 	@echo "Testing sourcemap generation against golden files..."
