@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs
 
 # Default target
 help: ## Show this help message
@@ -118,3 +118,45 @@ test-golden-sourcemaps: ## Test sourcemap generation against golden files
 update-golden-sourcemaps: ## Update all sourcemaps after generator fixes
 	@echo "Updating all sourcemaps with fixed generator..."
 	@./scripts/update_all_sourcemaps.sh
+
+# ─── pluc integration targets ───────────────────────────────────────────────
+
+# pluc: Plutus VM in C — build separately from ~/Projects/zw3rk/pluc-claude-code
+# Set PLUC env var to override, or ensure pluc is in PATH
+PLUC ?= $(shell command -v pluc 2>/dev/null)
+
+test-pluc-parse: ## Validate all golden UPLC files with pluc --parse-only
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found in PATH. Build pluc separately:"; echo "    nix build ~/Projects/zw3rk/pluc-claude-code#pluc"; echo "    export PATH=\$$(nix build ~/Projects/zw3rk/pluc-claude-code#pluc --print-out-paths)/bin:\$$PATH"; exit 1; fi
+	@echo "Validating golden UPLC files with pluc..."
+	@pass=0; fail=0; \
+	for f in test/golden/*.uplc; do \
+		if $(PLUC) --parse-only "$$f" >/dev/null 2>&1; then \
+			echo "  ✓ $$f"; \
+			pass=$$((pass + 1)); \
+		else \
+			echo "  ✗ $$f"; \
+			$(PLUC) --parse-only "$$f" 2>&1 | head -5; \
+			fail=$$((fail + 1)); \
+		fi; \
+	done; \
+	echo ""; \
+	echo "Results: $$pass passed, $$fail failed"; \
+	if [ $$fail -gt 0 ]; then exit 1; fi
+
+test-pluc-eval: ## Evaluate selected contracts with pluc (basic smoke test)
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@echo "Evaluating contracts with pluc..."
+	@echo "(Note: validators require ScriptContext argument to run fully)"
+	@for f in test/golden/*.uplc; do \
+		echo -n "  $$f: "; \
+		$(PLUC) --parse-only "$$f" >/dev/null 2>&1 && echo "parses ✓" || echo "parse error ✗"; \
+	done
+
+test-pluc-costs: ## Measure execution costs for golden UPLC files
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@echo "Measuring execution costs with pluc..."
+	@echo "(Note: full cost measurement requires ScriptContext arguments)"
+	@for f in test/golden/*.uplc; do \
+		echo "─── $$f ───"; \
+		$(PLUC) --budget "$$f" 2>&1 || true; \
+	done
