@@ -295,45 +295,14 @@ let rec generate_term env = function
                 in
                 extract_field position record_term
           | None ->
-              (* No position info - generate the term anyway and show warning *)
-              let record_term = generate_term env record in
-              let field_str = String.concat "." field_path in
-              Printf.eprintf
-                "Warning: Unknown field '%s' in record '%s', defaulting to index 0\n"
-                field_str record_name;
-              (* Use first field as fallback *)
-              let rec access_nth n term =
-                if n = 0 then Apply (Builtin HeadList, term)
-                else access_nth (n - 1) (Apply (Builtin TailList, term))
-              in
-              access_nth 0 record_term)
+              failwith (Printf.sprintf
+                "Cannot resolve field '%s' in record '%s' — \
+                 check LINKAGE SECTION declaration"
+                (String.concat "." field_path) record_name))
       | None ->
-          (* Can't extract field path - fall back to generating record term *)
-          let record_term = generate_term env record in
-          (* Try simple field name lookup as fallback *)
-          let field_index =
-            match field with
-            (* Datum fields from vesting contract *)
-            | "BENEFICIARY-PKH" | "BENEFICIARY_PKH" -> 0
-            | "DEADLINE-TIMESTAMP" | "DEADLINE_TIMESTAMP" -> 1
-            (* Time validation test fields *)
-            | "DEADLINE" -> 0
-            | "START-TIME" | "START_TIME" -> 1
-            | "EXPIRY" -> 2
-            (* Test field *)
-            | "TEST-FIELD" | "TEST_FIELD" -> 0
-            (* Default to first field *)
-            | _ ->
-                Printf.eprintf
-                  "Warning: Unknown field '%s', defaulting to index 0\n" field;
-                0
-          in
-          (* Use nested tailList/headList to access nth element *)
-          let rec access_nth n term =
-            if n = 0 then Apply (Builtin HeadList, term)
-            else access_nth (n - 1) (Apply (Builtin TailList, term))
-          in
-          access_nth field_index record_term)
+          failwith (Printf.sprintf
+            "Cannot resolve field '%s' — \
+             check LINKAGE SECTION declaration" field))
   | TCase (scrutinee, cases, default) ->
       (* Pattern matching implemented as nested if-then-else *)
       let scrutinee_term = generate_term env scrutinee in

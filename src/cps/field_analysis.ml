@@ -55,19 +55,26 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
               else
                 (* Process this field *)
                 let current_path = parent_path @ [desc.name] in
-                (* Check if this has subordinates using our hierarchical structure *)
-                let has_children = desc.subordinates <> [] in
-                (* Process subordinates if any *)
-                let nested_fields = 
-                  if has_children then
+                (* A field is a "group item" only if it has non-88 subordinates
+                   (actual data children). Fields with only level 88 condition
+                   names are leaf fields — the condition names are just aliases
+                   for specific values, not real data children. *)
+                let has_data_children =
+                  List.exists (fun e ->
+                    match e.node with
+                    | DataDescription d -> level_to_int d.level <> 88
+                    | ConditionName _ -> false)
+                    desc.subordinates
+                in
+                let nested_fields =
+                  if has_data_children then
                     collect_fields current_path 0 [] desc.subordinates
                   else
                     []
                 in
-                (* Only add this as a field if it has no children (i.e., it's a leaf field) *)
-                let all_fields = 
-                  if has_children then
-                    acc @ nested_fields  (* Group item - only include its children *)
+                let all_fields =
+                  if has_data_children then
+                    acc @ nested_fields  (* Group item — only include its children *)
                   else
                     let field_entry = {
                       path = current_path;
