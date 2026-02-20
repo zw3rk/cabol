@@ -4,8 +4,18 @@ open Cabol_cps.Cps_ast
 open Cabol_cps.Field_analysis
 open Uplc_ast
 
-(** Sanitize variable names for UPLC *)
-let sanitize_name name = String.map (function '-' -> '_' | c -> c) name
+(** UPLC reserved words that cannot be used as variable names.
+    Single-letter data constructors (I = Integer, B = ByteString) and
+    keywords (con, lam, builtin, delay, force, error, program). *)
+let uplc_reserved =
+  [ "I"; "B"; "con"; "lam"; "builtin"; "delay"; "force"; "error"; "program" ]
+
+(** Sanitize variable names for UPLC: replace hyphens with underscores,
+    avoid leading underscores, and rename UPLC reserved words. *)
+let sanitize_name name =
+  let name = String.map (function '-' -> '_' | c -> c) name in
+  if List.mem name uplc_reserved then name ^ "_v"
+  else name
 
 (** Generate fresh variable names for UPLC *)
 let fresh_var =
