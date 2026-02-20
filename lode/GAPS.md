@@ -1,6 +1,6 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-02-20
+> Last updated: 2026-02-21
 
 ## Severity Levels
 
@@ -13,35 +13,17 @@
 
 ## CRITICAL — Correctness Issues
 
-### GAP-C1: Boolean Encoding Mismatch
+### ~~GAP-C1: Boolean Encoding Mismatch~~ — RESOLVED
 
-**Location:** `codegen_textual.ml` `generate_value` (VBool case)
+Fixed in Phase 1.2. Now uses native UPLC `Constant (Bool true/false)`.
 
-The compiler encodes booleans as Church booleans (`λt.λf.t` for true, `λt.λf.f` for false), but UPLC `IfThenElse` is a builtin that operates on native `Bool` constants. Comparison builtins like `EqualsInteger` and `LessThanInteger` return native `Bool`, not Church booleans.
+### ~~GAP-C2: Comparison Operators Crash in Codegen~~ — RESOLVED
 
-**Impact:** If a boolean value produced by `VBool true` is compared against a builtin result, the representations are incompatible. The `IfThenElse` codegen uses Force/Delay which works for Church booleans but is redundant for native Bool — and mixing the two in the same program will cause runtime failures.
+Fixed in Phase 1.3. Removed PGt/PGte/PNeq from primop type — they are desugared in CPS transform.
 
-**Fix:** Use native UPLC `Constant (Bool true)` / `Constant (Bool false)` everywhere. Remove Church encoding entirely.
+### ~~GAP-C3: Plutus Context Accessors Are Stubs~~ — RESOLVED
 
-### GAP-C2: Comparison Operators Crash in Codegen
-
-**Location:** `codegen_textual.ml` `convert_primop`
-
-`PGt`, `PGte`, and `PNeq` hit `failwith` in the UPLC codegen. They should be desugared in the CPS transform into `PLt`/`PLte`/`PEq` with argument flipping or negation, but there is no validation that this desugaring actually happened before codegen runs.
-
-**Impact:** Any CABOL program using `>`, `>=`, or `NOT =` comparisons in a context that doesn't get desugared will crash the compiler.
-
-**Fix:** Either (a) desugar in CPS transform and add an inter-stage assertion, or (b) implement them directly in codegen.
-
-### GAP-C3: Plutus Context Accessors Are Stubs
-
-**Location:** `codegen_textual.ml` `convert_primop`
-
-`PGetDatum`, `PGetRedeemer`, `PGetScriptContext`, and `PGetSignatories` are all mapped to `HeadList` with a `(* Simplified *)` comment. Real Plutus V2/V3 scripts receive a single `Data` argument that must be destructured using `UnConstrData`, field indexing into the script context structure, etc.
-
-**Impact:** Any compiled contract that accesses datum, redeemer, or script context will produce incorrect UPLC that accesses the wrong data.
-
-**Fix:** Implement proper Plutus script context destructuring according to the Plutus ledger API data encoding.
+Fixed in Phase 2.5. V3 single-parameter validators destructure ScriptContext via `UnConstrData`/`SndPair`/`HeadList`/`TailList`. Obsolete primops (PGetDatum etc.) removed.
 
 ### GAP-C4: Assertion Primops Crash
 
@@ -57,25 +39,13 @@ The compiler encodes booleans as Church booleans (`λt.λf.t` for true, `λt.λf
 
 ## HIGH — Behavioral Issues
 
-### GAP-H1: Hardcoded Field Indices in Codegen Fallback
+### ~~GAP-H1: Hardcoded Field Indices in Codegen Fallback~~ — RESOLVED
 
-**Location:** `codegen_textual.ml` TSelect fallback path
+Fixed in Phase 1.4. Removed hardcoded fallback, now emits compilation error if field analysis fails.
 
-When field analysis fails, the codegen falls back to a hardcoded mapping of field names to indices (BENEFICIARY-PKH → 0, DEADLINE-TIMESTAMP → 1, etc.). Unknown fields default to index 0 with a stderr warning.
+### ~~GAP-H2: VALIDATE SIGNATURE Hardcoded Bounds~~ — RESOLVED
 
-**Impact:** Any contract using field names not in the hardcoded list silently accesses the wrong field. This is a silent correctness bug.
-
-**Fix:** Remove the hardcoded fallback entirely. If field analysis fails, emit a compilation error.
-
-### GAP-H2: VALIDATE SIGNATURE Hardcoded Bounds
-
-**Location:** `transform.ml` `transform_validate_signature`
-
-The implementation iterates over signatories with `max_signatories = 10`. If a transaction has more than 10 signatories, the check silently fails to find matches beyond index 9.
-
-**Impact:** Contracts checking signatures in transactions with many signatories may incorrectly reject valid transactions.
-
-**Fix:** Use `NullList` to check for list end instead of hardcoded bounds.
+Fixed in Phase 2.6. Uses NullList-based iteration over signatories extracted from V3 txInfo field 8.
 
 ### GAP-H3: SEARCH ALL Not Binary
 
@@ -114,9 +84,9 @@ WORKING-STORAGE records are encoded as nested pairs (Church encoding), while LIN
 
 There is no type checking at any compilation stage. Type errors (e.g., MOVE of string to numeric field, arithmetic on PKH values) are not caught until UPLC runtime.
 
-### GAP-M2: No Plutus V3 Script Purpose
+### ~~GAP-M2: No Plutus V3 Script Purpose~~ — RESOLVED
 
-The compiler doesn't handle Plutus V3 script purposes (Spending, Minting, Certifying, Rewarding, Voting, Proposing). All contracts are treated as generic validators.
+Fixed in Phase 2.2-2.5. Added `SCRIPT-PURPOSE. SPENDING/MINTING.` declaration. V3 single-param validators with purpose-specific ScriptInfo destructuring.
 
 ### GAP-M3: No PERFORM UNTIL
 
@@ -134,9 +104,9 @@ Arithmetic overflow handling via `ON SIZE ERROR` / `NOT ON SIZE ERROR` is not im
 
 EVALUATE WHEN with ranges (`WHEN 1 THRU 5`) is not implemented.
 
-### GAP-M7: Validation Not in Pipeline
+### ~~GAP-M7: Validation Not in Pipeline~~ — RESOLVED
 
-`src/validation/validator.ml` implements comprehensive semantic checks (naming, data, statement, linkage validation) but is NOT integrated into the main compilation pipeline. It exists as an independent module.
+Fixed in Phase 1.6. Validation integrated into `compile_command` — runs after parsing, before CPS transform.
 
 ### GAP-M8: Dynamic CALL Unsupported
 

@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-02-20
+> Last updated: 2026-02-21
 
 ## Feature Status Legend
 
@@ -52,8 +52,8 @@
 | ACCEPT | DONE | Transaction acceptance |
 | REJECT | DONE | Transaction rejection |
 | GOBACK | DONE | With RETURNING clause |
-| VALIDATE SIGNATURE | DONE | List iteration over signatories (hardcoded max 10) |
-| VALIDATE TIME | DONE | AFTER/BEFORE time comparisons |
+| VALIDATE SIGNATURE | DONE | NullList-based iteration via EqualsData, V3 txInfo field 8 |
+| VALIDATE TIME | DONE | V3 POSIXTimeRange destructuring from txInfo field 7 |
 | ASSERT | DONE | OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE |
 | INSPECT (TALLYING) | DONE | Character counting |
 | INSPECT ALL | STUB | Placeholder with fix-point combinator |
@@ -74,11 +74,11 @@
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Integer constants | DONE | Via Zarith |
-| Boolean constants | DONE | Church encoded (see GAPS.md) |
+| Boolean constants | DONE | Native UPLC Bool constants |
 | String/ByteString constants | DONE | — |
 | Arithmetic builtins | DONE | AddInteger, SubtractInteger, MultiplyInteger, DivideInteger, ModInteger |
 | Comparison builtins | DONE | EqualsInteger, LessThanInteger, LessThanEqualsInteger |
-| PNeq / PGt / PGte | MISSING | `failwith` in convert_primop — should be desugared in CPS |
+| PNeq / PGt / PGte | DONE | Removed from primop type — desugared in CPS transform |
 | String builtins | DONE | AppendByteString, LengthOfByteString, EqualsByteString |
 | List builtins | DONE | HeadList, TailList, NullList, MkCons |
 | Data builtins | DONE | ConstrData, UnConstrData, FstPair, SndPair, ListData |
@@ -90,10 +90,9 @@
 | Record field access | DONE | Via HeadList/TailList chains |
 | Linkage data access | DONE | Via UnConstrData + SndPair + positional access |
 | List operations | DONE | Contains, Length, Nth — special-cased in generate_term |
-| PGetDatum | STUB | Mapped to HeadList (incorrect for real Plutus data) |
-| PGetRedeemer | STUB | Mapped to HeadList (incorrect) |
-| PGetScriptContext | STUB | Mapped to HeadList (incorrect) |
-| PGetSignatories | STUB | Mapped to HeadList (incorrect) |
+| V3 ScriptContext destructuring | DONE | Single-param validator with UnConstrData/SndPair/HeadList/TailList |
+| Spending validator preamble | DONE | Extracts datum, redeemer, txInfo from V3 ScriptContext |
+| Minting policy preamble | DONE | Extracts currencySymbol from V3 ScriptInfo |
 
 ## Optimization
 
@@ -122,7 +121,7 @@
 |------|--------|-------|
 | LSP server | DONE | Diagnostics, folding, hover, symbols |
 | VSCode extension | DONE | Syntax highlighting, LSP integration |
-| Source map visualizer | DONE | 6 compiled variants (should be consolidated) |
+| Source map visualizer | DONE | Single consolidated variant |
 | Makefile | DONE | Self-documenting with build/test/dev targets |
 
 ## Test Coverage
