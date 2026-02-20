@@ -4,7 +4,7 @@
  (public_name cabol)
  (name cabol)
  (modules cabol cli_args batch_compile)
- (libraries cabol.parser cabol.common cabol.cps cabol.uplc unix))
+ (libraries cabol.parser cabol.common cabol.cps cabol.uplc cabol.validation unix))
 
 (executable
  (name test_cps_transform)

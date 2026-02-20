@@ -58,9 +58,23 @@ let write_output output_dest content =
 let compile_command (opts : Cli_args.compile_options) =
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
-      (* Validation will be performed after UPLC generation *)
+      (* Run semantic validation before compilation *)
+      (match Cabol_validation.Validator.validate_program program with
+       | Cabol_validation.Validator.Valid -> ()
+       | Cabol_validation.Validator.Invalid errors ->
+           let has_errors = ref false in
+           List.iter (fun (err : Cabol_validation.Validator.validation_error) ->
+             let severity_str = match err.severity with
+               | Cabol_validation.Validator.Error -> has_errors := true; "error"
+               | Cabol_validation.Validator.Warning -> "warning"
+               | Cabol_validation.Validator.Info -> "info"
+             in
+             Printf.eprintf "%s: [%s] %s\n" severity_str err.code err.message
+           ) errors;
+           if !has_errors then exit 1);
+
       (* Generate UPLC using regular pipeline *)
-      let cps_prog = 
+      let cps_prog =
         try 
           Cabol_cps.Transform.transform_program program 
         with 
