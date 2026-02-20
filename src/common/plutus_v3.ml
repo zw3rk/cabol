@@ -1,0 +1,94 @@
+(** Plutus V3 (Conway era) Data layout constants.
+
+    This module is the single source of truth for the exact field positions
+    and constructor tags of the Plutus V3 ScriptContext. All index-based
+    destructuring of ScriptContext should reference these constants.
+
+    Reference: Plutus V3 ledger types (Conway era)
+    https://github.com/IntersectMBO/plutus/blob/master/plutus-ledger-api/src/PlutusLedgerApi/V3/Contexts.hs *)
+
+(** ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo] *)
+module ScriptContext = struct
+  let constr_tag = 0
+  let txinfo_idx = 0
+  let redeemer_idx = 1
+  let script_info_idx = 2
+end
+
+(** TxInfo = Constr 0 [inputs, referenceInputs, outputs, fee, mint, ...] *)
+module TxInfo = struct
+  let constr_tag = 0
+  let inputs = 0
+  let reference_inputs = 1
+  let outputs = 2
+  let fee = 3
+  let mint = 4
+  let tx_certs = 5
+  let wdrl = 6
+  let valid_range = 7
+  let signatories = 8
+  let redeemers = 9
+  let datums = 10
+  let tx_id = 11
+  let votes = 12
+  let proposal_procedures = 13
+  let current_treasury_amount = 14
+  let treasury_donation = 15
+end
+
+(** ScriptInfo constructor tags *)
+module ScriptInfo = struct
+  let minting_tag = 0     (* Constr 0 [CurrencySymbol] *)
+  let spending_tag = 1    (* Constr 1 [TxOutRef, Maybe Datum] *)
+  let rewarding_tag = 2   (* Constr 2 [Credential] *)
+  let certifying_tag = 3  (* Constr 3 [Integer, TxCert] *)
+  let voting_tag = 4      (* Constr 4 [Voter] *)
+  let proposing_tag = 5   (* Constr 5 [Integer, ProposalProcedure] *)
+
+  (** SpendingScript fields: Constr 1 [TxOutRef, Maybe Datum] *)
+  module Spending = struct
+    let tx_out_ref_idx = 0
+    let maybe_datum_idx = 1
+  end
+
+  (** MintingScript fields: Constr 0 [CurrencySymbol] *)
+  module Minting = struct
+    let currency_symbol_idx = 0
+  end
+end
+
+(** POSIXTimeRange = Interval POSIXTime
+    Interval = Constr 0 [LowerBound, UpperBound]
+    LowerBound = Constr 0 [Extended, Closure]
+    UpperBound = Constr 0 [Extended, Closure]
+    Extended = NegInf (Constr 0 []) | Finite (Constr 1 [a]) | PosInf (Constr 2 [])
+    Closure = Bool *)
+module Interval = struct
+  let constr_tag = 0
+  let lower_bound_idx = 0
+  let upper_bound_idx = 1
+
+  module Bound = struct
+    let constr_tag = 0
+    let extended_idx = 0
+    let closure_idx = 1
+  end
+
+  module Extended = struct
+    let neg_inf_tag = 0
+    let finite_tag = 1
+    let pos_inf_tag = 2
+    let finite_value_idx = 0
+  end
+end
+
+(** Maybe = Nothing (Constr 1 []) | Just (Constr 0 [a])
+    Note: Plutus encodes Just as Constr 0 and Nothing as Constr 1 *)
+module Maybe = struct
+  let just_tag = 0
+  let nothing_tag = 1
+  let just_value_idx = 0
+end
+
+(** Helper: number of TailList applications to reach field at given index *)
+let field_access_depth idx = idx
