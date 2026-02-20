@@ -17,8 +17,10 @@
                                             [(lam loop_1
                                                [(lam loop_9 (con unit ()))
                                                  [(lam f
-                                                    [(lam x [f (delay [x x])])
-                                                      (lam x [f (delay [x x])])])
+                                                    [(lam x
+                                                       [f (lam v [x x v])])
+                                                      (lam x
+                                                        [f (lam v [x x v])])])
                                                    (lam self
                                                      (lam I
                                                        (force
@@ -41,12 +43,12 @@
                                                                  [(lam f
                                                                     [(lam x
                                                                     [f
-                                                                    (delay
-                                                                    [x x])])
+                                                                    (lam v
+                                                                    [x x v])])
                                                                     (lam x
                                                                     [f
-                                                                    (delay
-                                                                    [x x])])])
+                                                                    (lam v
+                                                                    [x x v])])])
                                                                    (lam self
                                                                     (lam J
                                                                     (force
@@ -73,8 +75,8 @@
                                                                     LOOP_DATUM]]]]
                                                                     J]]])])))]]])])))]])
                                               [(lam f
-                                                 [(lam x [f (delay [x x])])
-                                                   (lam x [f (delay [x x])])])
+                                                 [(lam x [f (lam v [x x v])])
+                                                   (lam x [f (lam v [x x v])])])
                                                 (lam self
                                                   (lam I
                                                     (force

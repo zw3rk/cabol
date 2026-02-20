@@ -52,8 +52,8 @@
                                                      (delay (con unit ()))
                                                      (delay (error))])])
                                               [(lam f
-                                                 [(lam x [f (delay [x x])])
-                                                   (lam x [f (delay [x x])])])
+                                                 [(lam x [f (lam v [x x v])])
+                                                   (lam x [f (lam v [x x v])])])
                                                 (lam self
                                                   (lam I
                                                     (force

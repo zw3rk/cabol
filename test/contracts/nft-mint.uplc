@@ -77,8 +77,8 @@
                                                      (delay (error))
                                                      (delay (con unit ()))])])
                                               [(lam f
-                                                 [(lam x [f (delay [x x])])
-                                                   (lam x [f (delay [x x])])])
+                                                 [(lam x [f (lam v [x x v])])
+                                                   (lam x [f (lam v [x x v])])])
                                                 (lam self
                                                   (lam lst_2
                                                     (lam acc_3

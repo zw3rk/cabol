@@ -46,6 +46,37 @@ let empty_context =
     redefines = [];
   }
 
+(** {2 LINKAGE parameter role classification}
+
+    LINKAGE SECTION parameters are classified by suffix convention:
+    names ending with DATUM, REDEEMER, or CONTEXT map to the corresponding
+    V3 ScriptContext components. *)
+
+type linkage_role = LDatum | LRedeemer | LContext
+
+let classify_linkage_param name =
+  let upper = String.uppercase_ascii name in
+  if String.ends_with ~suffix:"DATUM" upper then Some LDatum
+  else if String.ends_with ~suffix:"REDEEMER" upper then Some LRedeemer
+  else if String.ends_with ~suffix:"CONTEXT" upper then Some LContext
+  else None
+
+(** Bind a primop result to a variable via a fresh continuation.
+    Generates: letcont k(result_var) = body in primop(args) -> k *)
+let bind_primop op args result_var body =
+  let k = fresh_cont "v3" in
+  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
+
+(** Generate CPS code to access the nth element of a Data field list.
+    Uses HeadList for index 0, chained TailList for deeper indices. *)
+let rec access_field_at list_var idx result_var body =
+  if idx = 0 then
+    bind_primop PHeadList [TVar list_var] result_var body
+  else
+    let tail_var = fresh_var "tl" in
+    bind_primop PTailList [TVar list_var] tail_var
+      (access_field_at tail_var (idx - 1) result_var body)
+
 (** Look up a variable in context *)
 let lookup_var ctx id =
   try List.assoc id ctx.vars
@@ -922,207 +953,170 @@ and transform_stmts ctx stmts =
 (** Transform VALIDATE statement *)
 and transform_validate ctx = function
   | ValidateSignature id ->
-      (* VALIDATE SIGNATURE checks if the given PKH is in transaction signatories *)
+      (* VALIDATE SIGNATURE: check if the given PKH is in transaction signatories.
+         In Plutus V3, signatories are at txInfo field 8 (a list of PubKeyHash Data).
+         We extract the list via unConstrData + unListData, then iterate with
+         NullList/HeadList/TailList using a recursive function via fix combinator. *)
       let pkh_to_check = transform_identifier ctx id in
-      
-      (* Look for signatories field in script context *)
-      let signatories_term =
-        match Utils.FieldResolver.find_field_in_linkage 
-          ctx.linkage_fields ctx.linkage_param_names 
-          ["SIGNATORIES"; "SCR-SIGNATORIES"; "TX-SIGNATORIES"] with
-        | Some field_info -> 
-            TSelect (mk_var field_info.param_name, field_info.field_name)
-        | None ->
-            (* Default: try to find in script context *)
-            match ctx.linkage_param_names with
-            | [] -> Error.raise (FieldNotFound "SIGNATORIES")
-            | context_param :: _ -> 
-                (* Assume standard structure: context.txInfo.signatories *)
-                TSelect (TSelect (mk_var context_param, "TX-INFO"), "SIGNATORIES")
+
+      (* Find the context LINKAGE param (bound to txInfo Data by V3 preamble).
+         Falls back to the preamble's default "v3txInfo" binding. *)
+      let context_param =
+        match List.find_opt (fun name ->
+          classify_linkage_param name = Some LContext
+        ) ctx.linkage_param_names with
+        | Some name -> name
+        | None -> "v3txInfo"
       in
-      
-      (* Check if PKH is in signatories array *)
-      (* Generate a loop to check each signatory in the array *)
-      
-      (* First, we need to get the array bounds. For now, assume a fixed size of 10 *)
-      let max_signatories = 10 in
-      
-      (* Create a recursive function to check each signatory *)
+
+      (* Build the recursive signatory check function:
+         let check_sig = fix(λself. λsigs. λpkh.
+           if nullList(sigs) then error("Signature not found")
+           else if equalsData(headList(sigs), pkh) then unit
+           else self(tailList(sigs), pkh)) *)
+      let self_name = "self" in
+      let sigs_param = fresh_var "sigs" in
+      let pkh_param = fresh_var "pkh" in
       let check_fn = fresh_var "check_sig" in
-      let idx_param = fresh_var "idx" in
-      let found_param = fresh_var "found" in
-      
-      (* The recursive function body *)
+
       let check_body =
-        (* If already found or index > max, return found status *)
-        let _k_check_done = fresh_cont "check_done" in
-        let k_check_idx = fresh_cont "check_idx" in
-        let k_get_sig = fresh_cont "get_sig" in
-        let k_compare = fresh_cont "compare" in
-        let k_recurse = fresh_cont "recurse" in
-        let idx_exceeded = fresh_var "idx_exceeded" in
-        let current_sig = fresh_var "current_sig" in
-        let is_match = fresh_var "is_match" in
-        let _new_found = fresh_var "new_found" in
-        let next_idx = fresh_var "next_idx" in
-        
-        (* Check if we should continue checking *)
-        TIf (
-          TVar found_param,
-          (* Already found - return true *)
-          TVar found_param,
-          (* Not found yet - check if index is valid *)
-          TLetCont (
-            k_check_idx,
-            [idx_exceeded],
-            TIf (
-              TVar idx_exceeded,
-              (* Index exceeded - return false *)
-              TVar found_param,
-              (* Valid index - get signatory at this position *)
-              TLetCont (
-                k_get_sig,
-                [current_sig],
-                (* Compare with the PKH we're looking for *)
-                TLetCont (
-                  k_compare,
-                  [is_match],
-                  TIf (
-                    TVar is_match,
-                    (* Found a match - return true *)
-                    mk_value (VBool true),
-                    (* No match - recurse with next index *)
-                    TLetCont (
-                      k_recurse,
-                      [next_idx],
-                      TApp (mk_var check_fn, [TVar next_idx; TVar found_param]),
-                      TPrimApp (PAdd, [TVar idx_param; mk_value (VInt 1)], k_recurse)
-                    )
-                  ),
-                  TPrimApp (PEq, [TVar current_sig; pkh_to_check], k_compare)
-                ),
-                (* Access array element at index using list operations *)
-                (* Convert 1-based COBOL index to 0-based list index *)
-                let k_adj_idx = fresh_cont "adj_idx" in
-                let zero_idx = fresh_var "zero_idx" in
-                TLetCont (
-                  k_adj_idx,
-                  [zero_idx],
-                  TPrimApp (PListNth, [signatories_term; TVar zero_idx], k_get_sig),
-                  TPrimApp (PSub, [TVar idx_param; mk_value (VInt 1)], k_adj_idx)
-                )
-              )
-            ),
-            TPrimApp (PLt, [mk_value (VInt max_signatories); TVar idx_param], k_check_idx)
-          )
-        )
+        let k_null = fresh_cont "null" in
+        let is_empty = fresh_var "empty" in
+        let k_head = fresh_cont "head" in
+        let current_sig = fresh_var "sig" in
+        let k_cmp = fresh_cont "cmp" in
+        let is_match = fresh_var "match" in
+        let k_tail = fresh_cont "tail" in
+        let rest_sigs = fresh_var "rest" in
+
+        TLetCont (k_null, [is_empty],
+          TIf (TVar is_empty,
+            TError "Signature not found",
+            TLetCont (k_head, [current_sig],
+              TLetCont (k_cmp, [is_match],
+                TIf (TVar is_match,
+                  mk_value VUnit,  (* Signature found — success *)
+                  TLetCont (k_tail, [rest_sigs],
+                    TApp (TVar self_name, [TVar rest_sigs; TVar pkh_param]),
+                    TPrimApp (PTailList, [TVar sigs_param], k_tail))),
+                TPrimApp (PEqualsData, [TVar current_sig; TVar pkh_param], k_cmp)),
+              TPrimApp (PHeadList, [TVar sigs_param], k_head))),
+          TPrimApp (PNullList, [TVar sigs_param], k_null))
       in
-      
-      (* Create the recursive function using fix *)
-      let check_sigs = TLet (
-        check_fn,
-        TApp (
-          mk_value (VBuiltin "fix"),
-          [
-            TApp (
-              mk_value (VBuiltin "lambda"),
-              [
-                mk_var "self";
-                TApp (
-                  mk_value (VBuiltin "lambda"),
-                  [
-                    mk_var idx_param;
-                    TApp (
-                      mk_value (VBuiltin "lambda"),
-                      [
-                        mk_var found_param;
-                        check_body
-                      ]
-                    )
-                  ]
-                )
-              ]
-            )
-          ]
-        ),
-        (* Call the function starting at index 1 with found=false *)
-        TApp (mk_var check_fn, [mk_value (VInt 1); mk_value (VBool false)])
-      ) in
-      
-      (* Check the result and error if not found *)
-      let k_validate_result = fresh_cont "validate_result" in
-      let is_signed = fresh_var "is_signed" in
-      TLetCont (
-        k_validate_result,
-        [is_signed],
-        TIf (
-          TVar is_signed,
-          mk_value VUnit,  (* Success - continue *)
-          TError "Signature not found"
-        ),
-        check_sigs
-      )
+
+      (* Wrap in fix combinator for recursion *)
+      let sig_idx = Cabol_common.Plutus_v3.TxInfo.signatories in
+      TLet (check_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+            TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
+              TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
+                check_body])])])]),
+        (* Extract signatories from txInfo (V3 field 8) and call check_fn:
+           unConstrData(context) → sndPair → access field 8 → unListData → call *)
+        bind_primop PUnConstrData [TVar context_param] "sig_ctx_pair" (
+          bind_primop PSndPair [TVar "sig_ctx_pair"] "sig_ctx_fields" (
+            access_field_at "sig_ctx_fields" sig_idx "sig_data" (
+              bind_primop PUnListData [TVar "sig_data"] "sig_list" (
+                TApp (mk_var check_fn, [TVar "sig_list"; pkh_to_check]))))))
   | ValidateTimeAfter id ->
-      (* Time validation: check if tx valid range starts after given timestamp *)
+      (* VALIDATE TIME-RANGE IS AFTER: check if tx valid range starts after timestamp.
+         In Plutus V3, validRange is at txInfo field 7. The POSIXTimeRange is:
+           Interval = Constr 0 [LowerBound, UpperBound]
+           LowerBound = Constr 0 [Extended, Closure]
+           Extended = NegInf (Constr 0 []) | Finite (Constr 1 [time]) | PosInf (Constr 2 [])
+         We extract the lower bound's Finite time and compare. *)
       let deadline_timestamp = transform_identifier ctx id in
 
-      (* In Plutus V3, the script context contains the time range fields.
-         The CABOL program defines the structure in LINKAGE SECTION. *)
-
-      (* Look for RANGE-START or SCR-RANGE-START in any linkage record *)
-      let range_start_term =
-        match Utils.FieldResolver.find_field_in_linkage 
-          ctx.linkage_fields ctx.linkage_param_names 
-          ["RANGE-START"; "SCR-RANGE-START"] with
-        | Some field_info -> 
-            TSelect (mk_var field_info.param_name, field_info.field_name)
-        | None ->
-            (* Default: assume it's in the first linkage record *)
-            match ctx.linkage_param_names with
-            | param :: _ -> TSelect (mk_var param, "RANGE-START")
-            | [] -> Error.raise (FieldNotFound "RANGE-START")
+      (* Find context LINKAGE param (bound to txInfo Data by V3 preamble).
+         Falls back to the preamble's default "v3txInfo" binding. *)
+      let context_param =
+        match List.find_opt (fun name ->
+          classify_linkage_param name = Some LContext
+        ) ctx.linkage_param_names with
+        | Some name -> name
+        | None -> "v3txInfo"
       in
 
-      (* Compare: range_start > deadline *)
-      let k = fresh_cont "validate_time" in
-      let cond_var = fresh_var "time_valid" in
-      TLet
-        ( cond_var,
-          TPrimApp (PLt, [ deadline_timestamp; range_start_term ], k),
-          TIf
-            ( TVar cond_var,
-              mk_value VUnit,
-              (* Success - continue *)
-              TError "Transaction not valid yet" ) )
+      let module P = Cabol_common.Plutus_v3 in
+      let vr_idx = P.TxInfo.valid_range in
+
+      (* Extract validRange from txInfo, then lower bound's time value:
+         unConstrData(context) → field 7 → unConstrData(interval) →
+         field 0 (lowerBound) → unConstrData(lowerBound) →
+         field 0 (extended) → unConstrData(extended) →
+         field 0 (finite value) → unIData → integer *)
+      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
+        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
+          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
+            bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
+              bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
+                (* Field 0 of Interval: LowerBound *)
+                bind_primop PHeadList [TVar "time_vr_fields"] "time_lb_data" (
+                  bind_primop PUnConstrData [TVar "time_lb_data"] "time_lb_pair" (
+                    bind_primop PSndPair [TVar "time_lb_pair"] "time_lb_fields" (
+                      (* Field 0 of LowerBound: Extended *)
+                      bind_primop PHeadList [TVar "time_lb_fields"] "time_ext_data" (
+                        bind_primop PUnConstrData [TVar "time_ext_data"] "time_ext_pair" (
+                          bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
+                            (* Field 0 of Finite (Constr 1): the time value *)
+                            bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
+                              bind_primop PUnIData [TVar "time_val_data"] "time_range_start" (
+                                (* Compare: range_start > deadline (i.e., deadline < range_start) *)
+                                let k = fresh_cont "validate_time" in
+                                let cond_var = fresh_var "time_valid" in
+                                TLetCont (k, [cond_var],
+                                  TIf (TVar cond_var,
+                                    mk_value VUnit,
+                                    TError "Transaction not valid yet"),
+                                  TPrimApp (PLt, [deadline_timestamp; TVar "time_range_start"], k)))))))))))))))
   | ValidateTimeBefore id ->
-      (* Time validation: check if tx valid range ends before given timestamp *)
+      (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
+         Extract the upper bound's Finite time and compare. *)
       let expiry_timestamp = transform_identifier ctx id in
 
-      (* Look for RANGE-END or SCR-RANGE-END in any linkage record *)
-      let range_end_term =
-        match Utils.FieldResolver.find_field_in_linkage 
-          ctx.linkage_fields ctx.linkage_param_names 
-          ["RANGE-END"; "SCR-RANGE-END"] with
-        | Some field_info -> 
-            TSelect (mk_var field_info.param_name, field_info.field_name)
-        | None ->
-            (* Default: assume it's in the first linkage record *)
-            match ctx.linkage_param_names with
-            | param :: _ -> TSelect (mk_var param, "RANGE-END")
-            | [] -> Error.raise (FieldNotFound "RANGE-END")
+      let context_param =
+        match List.find_opt (fun name ->
+          classify_linkage_param name = Some LContext
+        ) ctx.linkage_param_names with
+        | Some name -> name
+        | None -> "v3txInfo"
       in
 
-      (* Compare: range_end < expiry *)
-      let k = fresh_cont "validate_time" in
-      let cond_var = fresh_var "time_valid" in
-      TLet
-        ( cond_var,
-          TPrimApp (PLt, [ range_end_term; expiry_timestamp ], k),
-          TIf
-            ( TVar cond_var,
-              mk_value VUnit,
-              (* Success - continue *)
-              TError "Transaction expired" ) )
+      let module P = Cabol_common.Plutus_v3 in
+      let vr_idx = P.TxInfo.valid_range in
+
+      (* Extract upper bound time from validRange:
+         unConstrData(context) → field 7 → unConstrData(interval) →
+         field 1 (upperBound) → unConstrData(upperBound) →
+         field 0 (extended) → unConstrData(extended) →
+         field 0 (finite value) → unIData → integer *)
+      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
+        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
+          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
+            bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
+              bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
+                (* Field 1 of Interval: UpperBound *)
+                bind_primop PTailList [TVar "time_vr_fields"] "time_ub_tail" (
+                  bind_primop PHeadList [TVar "time_ub_tail"] "time_ub_data" (
+                    bind_primop PUnConstrData [TVar "time_ub_data"] "time_ub_pair" (
+                      bind_primop PSndPair [TVar "time_ub_pair"] "time_ub_fields" (
+                        (* Field 0 of UpperBound: Extended *)
+                        bind_primop PHeadList [TVar "time_ub_fields"] "time_ext_data" (
+                          bind_primop PUnConstrData [TVar "time_ext_data"] "time_ext_pair" (
+                            bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
+                              (* Field 0 of Finite (Constr 1): the time value *)
+                              bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
+                                bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
+                                  (* Compare: range_end < expiry *)
+                                  let k = fresh_cont "validate_time" in
+                                  let cond_var = fresh_var "time_valid" in
+                                  TLetCont (k, [cond_var],
+                                    TIf (TVar cond_var,
+                                      mk_value VUnit,
+                                      TError "Transaction expired"),
+                                    TPrimApp (PLt, [TVar "time_range_end"; expiry_timestamp], k))))))))))))))))
+
 
 (** Transform ASSERT statement *)
 and transform_assert ctx = function
@@ -1465,24 +1459,6 @@ let transform_procedure ctx proc_div =
     Plutus V3 validators receive a single ScriptContext argument (as Data).
     The preamble destructures it into the LINKAGE parameter bindings that
     the contract body expects: datum (spending only), redeemer, and txInfo. *)
-
-(** Roles for LINKAGE SECTION parameters, identified by naming convention *)
-type linkage_role = LDatum | LRedeemer | LContext
-
-(** Classify a LINKAGE parameter name by suffix convention.
-    E.g., VESTING-DATUM → LDatum, MINT-REDEEMER → LRedeemer *)
-let classify_linkage_param name =
-  let upper = String.uppercase_ascii name in
-  if String.ends_with ~suffix:"DATUM" upper then Some LDatum
-  else if String.ends_with ~suffix:"REDEEMER" upper then Some LRedeemer
-  else if String.ends_with ~suffix:"CONTEXT" upper then Some LContext
-  else None
-
-(** Bind a primop result to a variable via a fresh continuation.
-    Generates: letcont k(result_var) = body in primop(args) -> k *)
-let bind_primop op args result_var body =
-  let k = fresh_cont "v3" in
-  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 
 (** Generate V3 preamble that destructures the single ScriptContext Data
     parameter into LINKAGE bindings for the contract body.

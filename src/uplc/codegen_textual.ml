@@ -128,10 +128,12 @@ let generate_value _env = function
       (* Map builtin names to UPLC builtins or implementations *)
       match name with
       | "fix" ->
-          (* Y combinator: λf.(λx.f (x x)) (λx.f (x x)) *)
-          (* In practice, we use a simpler version with delay/force for call-by-value *)
-          let f = "f" in
-          let x = "x" in
+          (* Z combinator (strict/call-by-value fixed-point):
+             λf.(λx.f(λv.x x v))(λx.f(λv.x x v))
+             Unlike the Y combinator (which uses Delay/Force), the Z combinator
+             wraps self-application in a lambda, deferring evaluation until called.
+             This means recursive calls via `self` work directly without Force. *)
+          let f = "f" and x = "x" and v = "v" in
           Lambda
             ( Name (f, 0),
               Apply
@@ -139,14 +141,20 @@ let generate_value _env = function
                     ( Name (x, 0),
                       Apply
                         ( Var (Name (f, 0)),
-                          Delay (Apply (Var (Name (x, 0)), Var (Name (x, 0))))
-                        ) ),
+                          Lambda
+                            ( Name (v, 0),
+                              Apply
+                                ( Apply (Var (Name (x, 0)), Var (Name (x, 0))),
+                                  Var (Name (v, 0)) ) ) ) ),
                   Lambda
                     ( Name (x, 0),
                       Apply
                         ( Var (Name (f, 0)),
-                          Delay (Apply (Var (Name (x, 0)), Var (Name (x, 0))))
-                        ) ) ) )
+                          Lambda
+                            ( Name (v, 0),
+                              Apply
+                                ( Apply (Var (Name (x, 0)), Var (Name (x, 0))),
+                                  Var (Name (v, 0)) ) ) ) ) ) )
       | "lambda" ->
           (* Identity function that just returns its argument *)
           (* This is used as a marker in the CPS, we handle it specially *)
