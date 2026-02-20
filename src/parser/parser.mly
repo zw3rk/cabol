@@ -20,7 +20,7 @@ let opt_value = function
 %}
 
 /* Token declarations */
-%token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF
+%token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF SCRIPT_PURPOSE SPENDING MINTING
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE
 %token DATA WORKING_STORAGE LINKAGE
@@ -80,8 +80,14 @@ identification_division:
     date_written = option(date_written_paragraph)
     contract_hash = option(contract_hash_paragraph)
     minting_policy = option(minting_policy_paragraph)
-    { mk_node { contract_id; author; version; date_written; 
-                contract_hash; minting_policy } $startpos $endpos }
+    script_purpose = option(script_purpose_paragraph)
+    { let purpose = match script_purpose with
+        | Some p -> p
+        | None -> Spending  (* Default to spending validator *)
+      in
+      mk_node { contract_id; author; version; date_written;
+                contract_hash; minting_policy;
+                script_purpose = purpose } $startpos $endpos }
 
 contract_id_paragraph:
   | CONTRACT_ID DOT id = IDENTIFIER DOT { id }
@@ -104,6 +110,10 @@ contract_hash_paragraph:
 
 minting_policy_paragraph:
   | MINTING_POLICY_OF policy = STRING_LITERAL DOT { policy }
+
+script_purpose_paragraph:
+  | SCRIPT_PURPOSE DOT SPENDING DOT { Spending }
+  | SCRIPT_PURPOSE DOT MINTING DOT  { Minting }
 
 /* ENVIRONMENT DIVISION */
 environment_division:

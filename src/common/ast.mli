@@ -260,6 +260,11 @@ type select_stmt =
 
 (** {1 Program Divisions} *)
 
+(** Script purpose determines the Plutus V3 ScriptInfo constructor *)
+type script_purpose =
+  | Spending   (** ScriptInfo Constr 1: spending validator *)
+  | Minting    (** ScriptInfo Constr 0: minting policy *)
+
 type identification_division = {
   contract_id : identifier;
   author : identifier option;
@@ -267,6 +272,7 @@ type identification_division = {
   date_written : literal option;
   contract_hash : literal option;
   minting_policy : literal option;
+  script_purpose : script_purpose;  (** Plutus V3 script purpose *)
 }
 (** IDENTIFICATION DIVISION *)
 
