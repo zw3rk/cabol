@@ -1460,6 +1460,100 @@ let transform_procedure ctx proc_div =
   in
   transform_stmts ctx all_stmts
 
+(** {2 Plutus V3 ScriptContext destructuring}
+
+    Plutus V3 validators receive a single ScriptContext argument (as Data).
+    The preamble destructures it into the LINKAGE parameter bindings that
+    the contract body expects: datum (spending only), redeemer, and txInfo. *)
+
+(** Roles for LINKAGE SECTION parameters, identified by naming convention *)
+type linkage_role = LDatum | LRedeemer | LContext
+
+(** Classify a LINKAGE parameter name by suffix convention.
+    E.g., VESTING-DATUM → LDatum, MINT-REDEEMER → LRedeemer *)
+let classify_linkage_param name =
+  let upper = String.uppercase_ascii name in
+  if String.ends_with ~suffix:"DATUM" upper then Some LDatum
+  else if String.ends_with ~suffix:"REDEEMER" upper then Some LRedeemer
+  else if String.ends_with ~suffix:"CONTEXT" upper then Some LContext
+  else None
+
+(** Bind a primop result to a variable via a fresh continuation.
+    Generates: letcont k(result_var) = body in primop(args) -> k *)
+let bind_primop op args result_var body =
+  let k = fresh_cont "v3" in
+  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
+
+(** Generate V3 preamble that destructures the single ScriptContext Data
+    parameter into LINKAGE bindings for the contract body.
+
+    ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+    SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+    MintingScript  = Constr 0 [CurrencySymbol]
+
+    LINKAGE names are bound directly at extraction points (not via aliases)
+    so that field_info lookups in codegen resolve correctly even after
+    CPS optimization passes. *)
+let generate_v3_preamble (purpose : script_purpose) linkage_param_names body =
+  let find_by_role role =
+    List.find_opt (fun name ->
+      classify_linkage_param name = Some role
+    ) linkage_param_names
+  in
+  (* Use LINKAGE names directly as binding targets; fall back to internal
+     names when the contract doesn't declare that role. Names must not start
+     with underscore since UPLC doesn't allow leading underscores. *)
+  let ctx_var = Option.value (find_by_role LContext) ~default:"v3txInfo" in
+  let rdr_var = Option.value (find_by_role LRedeemer) ~default:"v3redeemer" in
+  let datum_var = Option.value (find_by_role LDatum) ~default:"v3datum" in
+
+  (* Step 2: ScriptInfo destructuring (purpose-specific) *)
+  let with_scriptinfo body =
+    match purpose with
+    | Spending ->
+      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)] *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_si_pair" (
+        bind_primop PSndPair [TVar "v3_si_pair"] "v3_si_fields" (
+          (* Skip TxOutRef (idx 0), get MaybeDatum (idx 1) *)
+          bind_primop PTailList [TVar "v3_si_fields"] "v3_si_tail" (
+            bind_primop PHeadList [TVar "v3_si_tail"] "v3_maybeDatum" (
+              (* Unwrap Maybe Just = Constr 0 [datum_value] *)
+              bind_primop PUnConstrData [TVar "v3_maybeDatum"] "v3_md_pair" (
+                bind_primop PSndPair [TVar "v3_md_pair"] "v3_md_fields" (
+                  (* Bind datum directly to LINKAGE name *)
+                  bind_primop PHeadList [TVar "v3_md_fields"] datum_var
+                    body
+                )
+              )
+            )
+          )
+        )
+      )
+    | Minting ->
+      (* MintingScript = Constr 0 [CurrencySymbol] — no datum extraction *)
+      body
+  in
+
+  (* Step 1: Destructure ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)] *)
+  bind_primop PUnConstrData [TVar "ctx"] "v3_ctx_pair" (
+    bind_primop PSndPair [TVar "v3_ctx_pair"] "v3_ctx_fields" (
+      (* Field 0: TxInfo — bind directly to LINKAGE context name *)
+      bind_primop PHeadList [TVar "v3_ctx_fields"] ctx_var (
+        bind_primop PTailList [TVar "v3_ctx_fields"] "v3_ctx_tail1" (
+          (* Field 1: Redeemer — bind directly to LINKAGE redeemer name *)
+          bind_primop PHeadList [TVar "v3_ctx_tail1"] rdr_var (
+            bind_primop PTailList [TVar "v3_ctx_tail1"] "v3_ctx_tail2" (
+              (* Field 2: ScriptInfo *)
+              bind_primop PHeadList [TVar "v3_ctx_tail2"] "v3_scriptInfo" (
+                with_scriptinfo body
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
 (** Main transformation function *)
 let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   (* Reset fresh name generation *)
@@ -1479,14 +1573,12 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       body ws_vars
   in
 
-  (* Use the actual LINKAGE SECTION record names *)
-  let param_names = ctx.linkage_param_names in
-
-  (* Parameters are passed directly as lambda arguments - no extraction needed *)
-  let wrapped_body = body_with_ws in
+  (* Plutus V3: single "ctx" parameter with ScriptContext destructuring preamble *)
+  let purpose = prog.identification.node.script_purpose in
+  let v3_body = generate_v3_preamble purpose ctx.linkage_param_names body_with_ws in
 
   {
     name = prog.identification.node.contract_id;
-    params = param_names;
-    body = wrapped_body;
+    params = ["ctx"];
+    body = v3_body;
   }
