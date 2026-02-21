@@ -12,14 +12,14 @@
                              [(lam v3_md_pair
                                 [(lam v3_md_fields
                                    [(lam LOOP_DATUM
-                                      [(lam ignore_32 (con unit ()))
+                                      [(lam ignore_31 (con unit ()))
                                         (force
                                           [(force (builtin ifThenElse))
-                                            [(lam y_12
-                                               [(lam x_11_int_14
+                                            [(lam y_11
+                                               [(lam x_10_int_13
                                                   [(builtin equalsInteger)
-                                                    x_11_int_14
-                                                    y_12])
+                                                    x_10_int_13
+                                                    y_11])
                                                  [(builtin unIData)
                                                    [(force (builtin headList))
                                                      [(force
@@ -29,18 +29,18 @@
                                                             (builtin sndPair)))
                                                          [(builtin unConstrData)
                                                            LOOP_DATUM]]]]]])
-                                              [(lam x_17
-                                                 [(lam result_19 result_19)
+                                              [(lam x_16
+                                                 [(lam result_18 result_18)
                                                    [(builtin divideInteger)
-                                                     x_17
+                                                     x_16
                                                      (con integer 2)]])
-                                                [(lam y_22
-                                                   [(lam x_21_int_24
-                                                      [(lam result_23
-                                                         result_23)
+                                                [(lam y_21
+                                                   [(lam x_20_int_23
+                                                      [(lam result_22
+                                                         result_22)
                                                         [(builtin multiplyInteger)
-                                                          x_21_int_24
-                                                          y_22]])
+                                                          x_20_int_23
+                                                          y_21]])
                                                      [(builtin unIData)
                                                        [(force
                                                           (builtin headList))
@@ -49,10 +49,10 @@
                                                               (builtin sndPair)))
                                                            [(builtin unConstrData)
                                                              LOOP_DATUM]]]]])
-                                                  [(lam x_27_int_30
-                                                     [(lam result_29 result_29)
+                                                  [(lam x_26_int_29
+                                                     [(lam result_28 result_28)
                                                        [(builtin addInteger)
-                                                         x_27_int_30
+                                                         x_26_int_29
                                                          (con integer 1)]])
                                                     [(builtin unIData)
                                                       [(force

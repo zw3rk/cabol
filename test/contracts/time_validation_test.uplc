@@ -4,27 +4,25 @@
      [(lam v3_ctx_fields
         [(lam v3txInfo
            [(lam v3_ctx_tail1
-              [(lam v3redeemer
-                 [(lam v3_ctx_tail2
-                    [(lam v3_scriptInfo
-                       [(lam v3_si_pair
-                          [(lam v3_si_fields
-                             [(lam v3_si_tail
-                                [(lam v3_maybeDatum
-                                   [(lam v3_md_pair
-                                      [(lam v3_md_fields
-                                         [(lam TIME_DATUM
-                                            [(lam ignore_71
-                                               [(lam EXPIRY
-                                                  [(lam ignore_70
-                                                     (con unit ()))
-                                                    [(lam time_ctx_pair
-                                                       [(lam time_ctx_fields
-                                                          [(lam tl_53
-                                                             [(lam tl_54
-                                                                [(lam tl_55
-                                                                   [(lam tl_56
-                                                                    [(lam tl_57
+              [(lam v3_ctx_tail2
+                 [(lam v3_scriptInfo
+                    [(lam v3_si_pair
+                       [(lam v3_si_fields
+                          [(lam v3_si_tail
+                             [(lam v3_maybeDatum
+                                [(lam v3_md_pair
+                                   [(lam v3_md_fields
+                                      [(lam TIME_DATUM
+                                         [(lam ignore_71
+                                            [(lam EXPIRY
+                                               [(lam ignore_70 (con unit ()))
+                                                 [(lam time_ctx_pair
+                                                    [(lam time_ctx_fields
+                                                       [(lam tl_53
+                                                          [(lam tl_54
+                                                             [(lam tl_55
+                                                                [(lam tl_56
+                                                                   [(lam tl_57
                                                                     [(lam tl_58
                                                                     [(lam tl_59
                                                                     [(lam time_vr_data
@@ -95,47 +93,45 @@
                                                                     [(force
                                                                     (builtin tailList))
                                                                     tl_56]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_55]])
                                                                   [(force
                                                                     (builtin tailList))
-                                                                    tl_54]])
+                                                                    tl_55]])
                                                                [(force
                                                                   (builtin tailList))
-                                                                 tl_53]])
+                                                                 tl_54]])
                                                             [(force
                                                                (builtin tailList))
-                                                              time_ctx_fields]])
+                                                              tl_53]])
                                                          [(force
-                                                            (force
-                                                              (builtin sndPair)))
-                                                           time_ctx_pair]])
-                                                      [(builtin unConstrData)
-                                                        v3txInfo]]])
-                                                 [(lam x_34_int_37
-                                                    [(builtin addInteger)
-                                                      x_34_int_37
-                                                      (con integer 31536000)])
-                                                   [(builtin unIData)
-                                                     [(force
-                                                        (builtin headList))
-                                                       [(force
-                                                          (builtin tailList))
-                                                         [(force
-                                                            (force
-                                                              (builtin sndPair)))
-                                                           [(builtin unConstrData)
-                                                             TIME_DATUM]]]]]]])
-                                              [(lam time_ctx_pair
-                                                 [(lam time_ctx_fields
-                                                    [(lam tl_16
-                                                       [(lam tl_17
-                                                          [(lam tl_18
-                                                             [(lam tl_19
-                                                                [(lam tl_20
-                                                                   [(lam tl_21
-                                                                    [(lam tl_22
+                                                            (builtin tailList))
+                                                           time_ctx_fields]])
+                                                      [(force
+                                                         (force
+                                                           (builtin sndPair)))
+                                                        time_ctx_pair]])
+                                                   [(builtin unConstrData)
+                                                     v3txInfo]]])
+                                              [(lam x_34_int_37
+                                                 [(builtin addInteger)
+                                                   x_34_int_37
+                                                   (con integer 31536000)])
+                                                [(builtin unIData)
+                                                  [(force (builtin headList))
+                                                    [(force (builtin tailList))
+                                                      [(force
+                                                         (force
+                                                           (builtin sndPair)))
+                                                        [(builtin unConstrData)
+                                                          TIME_DATUM]]]]]]])
+                                           [(lam time_ctx_pair
+                                              [(lam time_ctx_fields
+                                                 [(lam tl_16
+                                                    [(lam tl_17
+                                                       [(lam tl_18
+                                                          [(lam tl_19
+                                                             [(lam tl_20
+                                                                [(lam tl_21
+                                                                   [(lam tl_22
                                                                     [(lam time_vr_data
                                                                     [(lam time_vr_pair
                                                                     [(lam time_vr_fields
@@ -203,41 +199,38 @@
                                                                     [(force
                                                                     (builtin tailList))
                                                                     tl_21]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_20]])
                                                                   [(force
                                                                     (builtin tailList))
-                                                                    tl_19]])
+                                                                    tl_20]])
                                                                [(force
                                                                   (builtin tailList))
-                                                                 tl_18]])
+                                                                 tl_19]])
                                                             [(force
                                                                (builtin tailList))
-                                                              tl_17]])
+                                                              tl_18]])
                                                          [(force
                                                             (builtin tailList))
-                                                           tl_16]])
+                                                           tl_17]])
                                                       [(force
                                                          (builtin tailList))
-                                                        time_ctx_fields]])
-                                                   [(force
-                                                      (force (builtin sndPair)))
-                                                     time_ctx_pair]])
-                                                [(builtin unConstrData)
-                                                  v3txInfo]]])
-                                           [(force (builtin headList))
-                                             v3_md_fields]])
-                                        [(force (force (builtin sndPair)))
-                                          v3_md_pair]])
-                                     [(builtin unConstrData) v3_maybeDatum]])
-                                  [(force (builtin headList)) v3_si_tail]])
-                               [(force (builtin tailList)) v3_si_fields]])
-                            [(force (force (builtin sndPair))) v3_si_pair]])
-                         [(builtin unConstrData) v3_scriptInfo]])
-                      [(force (builtin headList)) v3_ctx_tail2]])
-                   [(force (builtin tailList)) v3_ctx_tail1]])
-                [(force (builtin headList)) v3_ctx_tail1]])
+                                                        tl_16]])
+                                                   [(force (builtin tailList))
+                                                     time_ctx_fields]])
+                                                [(force
+                                                   (force (builtin sndPair)))
+                                                  time_ctx_pair]])
+                                             [(builtin unConstrData) v3txInfo]]])
+                                        [(force (builtin headList))
+                                          v3_md_fields]])
+                                     [(force (force (builtin sndPair)))
+                                       v3_md_pair]])
+                                  [(builtin unConstrData) v3_maybeDatum]])
+                               [(force (builtin headList)) v3_si_tail]])
+                            [(force (builtin tailList)) v3_si_fields]])
+                         [(force (force (builtin sndPair))) v3_si_pair]])
+                      [(builtin unConstrData) v3_scriptInfo]])
+                   [(force (builtin headList)) v3_ctx_tail2]])
+                [(force (builtin tailList)) v3_ctx_tail1]])
              [(force (builtin tailList)) v3_ctx_fields]])
           [(force (builtin headList)) v3_ctx_fields]])
        [(force (force (builtin sndPair))) v3_ctx_pair]])
