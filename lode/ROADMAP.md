@@ -38,78 +38,33 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
 - **Phase 5.3: LSP warnings** — Re-enabled and fixed all warnings
 - **Phase 5.4: Watch mode** — `cabol watch` via find + entr
 
----
+### Roadmap Completion
 
-## Priority 1 — Remaining Quality Issues
-
-### 1.1 Basic Type Checking (GAP-M1)
-
-Add a type checking pass between parsing and CPS transform:
-- Verify MOVE source/target type compatibility
-- Check arithmetic operand types (numeric only)
-- Validate blockchain type usage
-- Type-check CALL arguments
-
-**Files:** `src/validation/type_checker.ml` (new)
-
-### 1.2 Roundtrip Testing (GAP-L2)
-
-Add parse → pretty-print → reparse tests to validate AST fidelity. Requires ast_pp.ml to produce parseable output.
-
-### 1.3 Property-Based Testing (GAP-L3)
-
-Add randomized testing for parser, CPS transform, and codegen.
+- **Type checker (GAP-M1)** — Basic PIC-type classification, symbol table, MOVE/arithmetic type checks as warnings
+- **Roundtrip testing (GAP-L2)** — 27 roundtrip tests, ~15 fixes to ast_pp.ml for parseable output
+- **Dynamic CALL (GAP-M8)** — Compile-time dispatch via `equalsByteString` comparison chain
+- **cabol run** — Compile + evaluate via pluc with temp file and `--` arg forwarding
+- **Menhir conflicts** — Grammar restructured, 4 remaining conflicts documented as inherent LR(1) limitations
+- **test_replace_directive.cabol** — Rewritten from V2 to V3 syntax, now compiles correctly
 
 ---
 
-## Priority 2 — Language Completeness
+## Remaining Work
 
-### 2.1 Dynamic CALL Support (GAP-M8)
+### Property-Based Testing (GAP-L3)
 
-Design mechanism for CALL with identifier targets. Options:
-- Compile-time resolution (require all targets to be known)
-- Generate a switch statement on identifier value
-- Table of function pointers
+Add randomized testing for parser, CPS transform, and codegen. Requires QCheck dependency (flake.nix change + environment reload).
 
-### 2.2 Desugaring Pass (DEBT-D2)
+### Desugaring Pass (DEBT-D2)
 
 Insert a pass between parsing and CPS that simplifies complex forms:
 - Comparison normalization
 - Complex statement decomposition
-Makes CPS transform simpler and independently testable.
+Makes CPS transform simpler and independently testable. Major refactor — low immediate value.
 
----
+### Optimization (requires pluc stability)
 
-## Priority 3 — Optimization (requires pluc)
-
-### 3.1 Measure Baseline Costs
-
-Establish execution unit baselines for all test contracts using pluc.
-
-### 3.2 Identify Hot Paths
-
-Profile generated UPLC to find costly patterns.
-
-### 3.3 Targeted Optimizations
-
-Based on measurement:
-- Inlining for small functions
-- Constant propagation across let bindings
-- Specialization of generic patterns
-- Size reduction (smaller UPLC = lower fees)
-
----
-
-## Priority 4 — Developer Experience
-
-### 4.1 cabol run Command
-
-When pluc is stable, add a `cabol run` command that compiles and executes UPLC with mock data for testing.
-
-### 4.2 Menhir Conflict Resolution
-
-23 parser conflicts (3 shift/reduce, 20 reduce/reduce) are all benign:
-- Shift/reduce: NOT token ambiguity in ON SIZE ERROR (standard dangling-else)
-- Reduce/reduce: IDENTIFIER ambiguity after IF LPAREN (condition_term vs operand)
-
-These do not affect correctness (Menhir's default resolution is correct for all cases) but could be resolved for cleanliness.
+When pluc is stable enough for reliable cost measurement:
+- Establish execution unit baselines for all test contracts
+- Profile generated UPLC to find costly patterns
+- Targeted optimizations: inlining, constant propagation, specialization, size reduction

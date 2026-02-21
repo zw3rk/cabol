@@ -61,9 +61,9 @@ Fixed in Production Readiness Phase 1.1. Added explicit `value_encoding = Church
 
 ## MEDIUM — Missing Features
 
-### GAP-M1: No Type System
+### ~~GAP-M1: No Type System~~ — RESOLVED
 
-There is no type checking at any compilation stage. Type errors (e.g., MOVE of string to numeric field, arithmetic on PKH values) are not caught until UPLC runtime.
+Basic type checker added in `src/validation/type_checker.ml`. Classifies PIC strings into Numeric/Alphanumeric/Group/Condition, builds symbol table from WORKING-STORAGE and LINKAGE, checks MOVE type compatibility, verifies arithmetic operands are numeric. Reports warnings (does not block compilation).
 
 ### ~~GAP-M2: No Plutus V3 Script Purpose~~ — RESOLVED
 
@@ -89,9 +89,9 @@ Implemented WHEN low THRU high in EVALUATE statements. Generates `low <= expr AN
 
 Fixed in Phase 1.6. Validation integrated into `compile_command` — runs after parsing, before CPS transform.
 
-### GAP-M8: Dynamic CALL Unsupported
+### ~~GAP-M8: Dynamic CALL Unsupported~~ — RESOLVED
 
-CALL with an identifier (variable function name) generates `TError` at compile time. Only CALL with string literals to known builtins works.
+Implemented compile-time dispatch for CALL with identifier targets. Generates a chain of `equalsByteString` comparisons against known builtin names (sha256, blake2b, etc.) with `TError` fallback for unknown functions. UPLC has no function pointers, so this is the correct approach.
 
 ---
 
@@ -101,9 +101,9 @@ CALL with an identifier (variable function name) generates `TError` at compile t
 
 Added negative tests for parser error paths (missing END-IF, invalid PICTURE clause, unterminated string) and compiler error paths (undefined variable references, invalid CPS transforms). Test file: `test/test_errors.ml`.
 
-### GAP-L2: No Roundtrip Testing
+### ~~GAP-L2: No Roundtrip Testing~~ — RESOLVED
 
-No tests verify that parse → pretty-print → reparse produces the same AST.
+Added roundtrip testing in `test/test_roundtrip.ml`. All 27 test contracts are parsed, pretty-printed via `ast_pp.ml`, and reparsed. Required ~15 fixes to `ast_pp.ml` to produce parseable output (comparison operators, statement keywords, section formatting, etc.).
 
 ### GAP-L3: No Property-Based Testing
 

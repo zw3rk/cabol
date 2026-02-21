@@ -49,7 +49,7 @@
 | STRING | DONE | Concatenation with DELIMITED BY |
 | UNSTRING | DONE | Delimiter splitting via byte-level scan with SliceByteString |
 | CALL literal | DONE | Maps to builtins: SHA256, Blake2b, get-current-time |
-| CALL identifier | STUB | Returns TError — dynamic calls unsupported |
+| CALL identifier | DONE | Compile-time dispatch via equalsByteString comparison chain |
 | DISPLAY | DONE | Debug output |
 | ACCEPT | DONE | Transaction acceptance |
 | REJECT | DONE | Transaction rejection |
@@ -126,17 +126,19 @@
 | VSCode extension | DONE | Syntax highlighting, LSP integration |
 | Source map visualizer | DONE | Single consolidated variant |
 | Watch mode | DONE | `cabol watch` via find + entr for auto-recompilation |
+| `cabol run` | DONE | Compile + evaluate via pluc with `--` arg forwarding |
+| Type checker | DONE | PIC-type classification, MOVE/arithmetic type warnings |
 | Makefile | DONE | Self-documenting with build/test/dev targets |
 
 ## Test Coverage
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 26 | .cabol source files |
+| Contract samples | 27 | .cabol source files |
 | Golden UPLC | 27 | Reference output files |
 | Golden source maps | 2 | Reference .uplc.map files |
 | Integration tests | 3 | Compilation pipeline tests |
+| Roundtrip tests | 27 | Parse → pretty-print → reparse |
 | pluc integration tests | 8 | End-to-end UPLC evaluation via pluc |
 | LSP tests | 12 | Server feature tests |
 | Unit tests | 2 | Basic lexer/parser tests |
-| Debug/feature tests | ~15 | Ad-hoc test files at repo root |
