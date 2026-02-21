@@ -146,7 +146,14 @@ module CpsPatterns = struct
         TVar result,
         TPrimApp (op, [ arg ], k) )
 
-  (** Sequential composition of CPS terms *)
+  (** Sequential composition of CPS terms.
+
+      When sequencing [t1; t2; ...], we must extend the scope of bindings
+      in t1 so they are visible in t2 and beyond. The tricky case is
+      TLetCont from binary_op_assign: the mutation binding (TLet inside
+      the continuation body) originally scopes over VUnit — we replace
+      VUnit with the sequenced rest so subsequent statements see the
+      updated variable through lexical scoping. *)
   let rec sequence terms =
     match terms with
     | [] -> mk_value VUnit
@@ -154,6 +161,14 @@ module CpsPatterns = struct
     | t :: rest -> (
         match t with
         | TLet (x, e1, _) -> TLet (x, e1, sequence rest)
+        (* Extend mutation scope for TLetCont with assignment pattern:
+           TLetCont(k, params, TLet(dest, src, VUnit), body)
+           → replace VUnit with sequenced rest *)
+        | TLetCont (k, params, TLet (dest, src, TValue VUnit), primop_body) ->
+            TLetCont (k, params, TLet (dest, src, sequence rest), primop_body)
+        (* Extend scope for TLetCont with bare VUnit continuation body *)
+        | TLetCont (k, params, TValue VUnit, primop_body) ->
+            TLetCont (k, params, sequence rest, primop_body)
         | TError _ -> t (* Error short-circuits *)
         | _ -> TLet (fresh_var "ignore", t, sequence rest))
 
