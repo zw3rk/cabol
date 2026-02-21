@@ -84,3 +84,8 @@
  (name test_validation)
  (libraries cabol_parser cabol_validation ounit2 str)
  (modules test_validation))
+
+(test
+ (name test_negative)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
+ (modules test_negative))
