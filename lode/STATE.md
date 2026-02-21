@@ -129,7 +129,7 @@
 | Category | Count | Type |
 |----------|-------|------|
 | Contract samples | 25 | .cabol source files |
-| Golden UPLC | 24 | Reference output files |
+| Golden UPLC | 26 | Reference output files |
 | Golden source maps | 2 | Reference .uplc.map files |
 | Integration tests | 3 | Compilation pipeline tests |
 | pluc integration tests | 8 | End-to-end UPLC evaluation via pluc |

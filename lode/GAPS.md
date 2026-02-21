@@ -75,9 +75,9 @@ Fixed in Phase 2.2-2.5. Added `SCRIPT-PURPOSE. SPENDING/MINTING.` declaration. V
 
 Fixed in Phase 4.1. Condition-based loops via fix combinator. Parser rule, AST variant, CPS transform, and all pattern-matching sites updated.
 
-### GAP-M4: No Qualified Field Reference
+### ~~GAP-M4: No Qualified Field Reference~~ — RESOLVED
 
-`MOVE x TO field OF record` syntax for disambiguating same-named fields in different records is not implemented.
+Parser already supported `field OF record` and multi-level `field OF group OF record`. CPS transform now resolves LINKAGE qualified fields via Field_resolver and WORKING-STORAGE qualified fields as simple variable lookups (qualifiers are for disambiguation only).
 
 ### GAP-M5: No ON SIZE ERROR
 
