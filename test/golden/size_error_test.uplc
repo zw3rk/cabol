@@ -14,15 +14,18 @@
                                    [(lam v3_md_pair
                                       [(lam v3_md_fields
                                          [(lam v3datum
-                                            [(lam ignore_3
-                                               [(lam ignore_8
+                                            [(lam ignore_14
+                                               [(lam ignore_13
                                                   [(lam WS_RESULT
                                                      (con unit ()))
                                                     [(builtin addInteger)
                                                       (con integer 0)
                                                       (con integer 100)]])
-                                                 [(lam sub_result_5
-                                                    (con unit ()))
+                                                 [(lam sub_result_4
+                                                    [(lam trace_result_6
+                                                       (con unit ()))
+                                                      [(force (builtin trace))
+                                                        sub_result_4]])
                                                    [(builtin subtractInteger)
                                                      (con integer 100)
                                                      (con integer 50)]]])

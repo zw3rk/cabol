@@ -22,7 +22,7 @@
                                                       (lam x
                                                         [f (lam v [x x v])])])
                                                    (lam self
-                                                     (lam I
+                                                     (lam I_v
                                                        (force
                                                          [(force
                                                             (builtin ifThenElse))
@@ -84,7 +84,7 @@
                                                  [(lam x [f (lam v [x x v])])
                                                    (lam x [f (lam v [x x v])])])
                                                 (lam self
-                                                  (lam I
+                                                  (lam I_v
                                                     (force
                                                       [(force
                                                          (builtin ifThenElse))

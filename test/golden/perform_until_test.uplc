@@ -19,7 +19,7 @@
                                                  [(lam x [f (lam v [x x v])])
                                                    (lam x [f (lam v [x x v])])])
                                                 (lam self
-                                                  (lam u_12
+                                                  (lam u_11
                                                     (force
                                                       [(force
                                                          (builtin ifThenElse))
@@ -37,20 +37,18 @@
                                                                   TEST_DATUM]]]]]
                                                         (delay (con unit ()))
                                                         (delay
-                                                          [(lam body_result_13
+                                                          [(lam body_result_12
                                                              [self
                                                                (con unit ())])
-                                                            [(lam ignore_11
+                                                            [(lam add_result_8
                                                                [(lam add_result_10
                                                                   (con unit ()))
                                                                  [(builtin addInteger)
                                                                    (con integer 0)
-                                                                   (con integer 0)]])
-                                                              [(lam add_result_8
-                                                                 (con unit ()))
-                                                                [(builtin addInteger)
-                                                                  (con integer 0)
-                                                                  (con integer 1)]]]])])))]])
+                                                                   add_result_8]])
+                                                              [(builtin addInteger)
+                                                                (con integer 0)
+                                                                (con integer 1)]]])])))]])
                                            [(force (builtin headList))
                                              v3_md_fields]])
                                         [(force (force (builtin sndPair)))

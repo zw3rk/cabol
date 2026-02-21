@@ -19,7 +19,7 @@
                                                 [(force (builtin ifThenElse))
                                                   [(builtin lessThanInteger)
                                                     (con integer 0)
-                                                    MIN_TIME]
+                                                    (con integer 0)]
                                                   (delay
                                                     [(lam trace_result_5
                                                        (con unit ()))

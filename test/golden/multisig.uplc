@@ -20,7 +20,7 @@
                                                    [(force
                                                       (builtin ifThenElse))
                                                      [(builtin lessThanInteger)
-                                                       WS_SIGNATURE_COUNT
+                                                       (con integer 0)
                                                        (con integer 2)]
                                                      (delay (error))
                                                      (delay (con unit ()))])])
@@ -28,7 +28,7 @@
                                                  [(lam x [f (lam v [x x v])])
                                                    (lam x [f (lam v [x x v])])])
                                                 (lam self
-                                                  (lam WS-SIGNER-INDEX
+                                                  (lam WS_SIGNER_INDEX
                                                     (force
                                                       [(force
                                                          (builtin ifThenElse))
@@ -144,7 +144,7 @@
                                                                   [(lam add_result_19
                                                                     (con unit ()))
                                                                     [(builtin addInteger)
-                                                                    WS_SIGNATURE_COUNT
+                                                                    (con integer 0)
                                                                     (con integer 1)]])
                                                                 (delay
                                                                   (con unit ()))])])])))]])

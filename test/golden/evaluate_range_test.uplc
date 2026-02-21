@@ -39,11 +39,23 @@
                                                                  (delay
                                                                    (con unit ()))]))
                                                             [(builtin lessThanEqualsInteger)
-                                                              SCORE
+                                                              [(force
+                                                                 (builtin headList))
+                                                                [(force
+                                                                   (force
+                                                                    (builtin sndPair)))
+                                                                  [(builtin unConstrData)
+                                                                    TEST_DATUM]]]
                                                               (con integer 49)]])
                                                          [(builtin lessThanEqualsInteger)
                                                            (con integer 0)
-                                                           SCORE]])
+                                                           [(force
+                                                              (builtin headList))
+                                                             [(force
+                                                                (force
+                                                                  (builtin sndPair)))
+                                                               [(builtin unConstrData)
+                                                                 TEST_DATUM]]]]])
                                                      (delay
                                                        (force
                                                          [(force
@@ -68,11 +80,23 @@
                                                                     (delay
                                                                     (con unit ()))]))
                                                                   [(builtin lessThanEqualsInteger)
-                                                                    SCORE
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    [(builtin unConstrData)
+                                                                    TEST_DATUM]]]
                                                                     (con integer 79)]])
                                                                [(builtin lessThanEqualsInteger)
                                                                  (con integer 50)
-                                                                 SCORE]])
+                                                                 [(force
+                                                                    (builtin headList))
+                                                                   [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    [(builtin unConstrData)
+                                                                    TEST_DATUM]]]]])
                                                            (delay
                                                              (force
                                                                [(force
@@ -97,14 +121,30 @@
                                                                     (delay
                                                                     (con unit ()))]))
                                                                     [(builtin lessThanEqualsInteger)
-                                                                    SCORE
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    [(builtin unConstrData)
+                                                                    TEST_DATUM]]]
                                                                     (con integer 100)]])
                                                                     [(builtin lessThanEqualsInteger)
                                                                     (con integer 80)
-                                                                    SCORE]])
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    [(builtin unConstrData)
+                                                                    TEST_DATUM]]]]])
                                                                  (delay
                                                                    (con unit ()))]))]))]))
-                                                SCORE]])
+                                                [(force (builtin headList))
+                                                  [(force
+                                                     (force (builtin sndPair)))
+                                                    [(builtin unConstrData)
+                                                      TEST_DATUM]]]]])
                                            [(force (builtin headList))
                                              v3_md_fields]])
                                         [(force (force (builtin sndPair)))
