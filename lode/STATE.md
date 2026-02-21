@@ -40,12 +40,12 @@
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
 | PERFORM VARYING | DONE | Loop with index FROM BY UNTIL |
-| PERFORM UNTIL | MISSING | — |
+| PERFORM UNTIL | DONE | Condition-based loops via fix combinator |
 | SEARCH (basic) | DONE | Sequential search through table |
-| SEARCH ALL | PARTIAL | Simplified to conditional (no binary search) |
+| SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |
 | SET | DONE | Variable assignment, index manipulation |
 | STRING | DONE | Concatenation with DELIMITED BY |
-| UNSTRING | STUB | Copies source to first target only, no delimiter splitting |
+| UNSTRING | DONE | Delimiter splitting via byte-level scan with SliceByteString |
 | CALL literal | DONE | Maps to builtins: SHA256, Blake2b, get-current-time |
 | CALL identifier | STUB | Returns TError — dynamic calls unsupported |
 | DISPLAY | DONE | Debug output |
@@ -56,8 +56,8 @@
 | VALIDATE TIME | DONE | V3 POSIXTimeRange destructuring from txInfo field 7 |
 | ASSERT | DONE | OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE |
 | INSPECT (TALLYING) | DONE | Character counting |
-| INSPECT ALL | STUB | Placeholder with fix-point combinator |
-| INSPECT ANY ASSET | STUB | Hardcoded to return 1 |
+| INSPECT ALL | DONE | Recursive occurrence counting via fix combinator with EqualsData |
+| INSPECT ANY ASSET | DONE | Inspects txInfo.mint (V3 field 4) via recursive list scan |
 
 ## CPS Transformation
 
@@ -128,10 +128,11 @@
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 24 | .cabol source files |
-| Golden UPLC | 27 | Reference output files |
-| Golden source maps | 10 | Reference .uplc.map files |
+| Contract samples | 25 | .cabol source files |
+| Golden UPLC | 24 | Reference output files |
+| Golden source maps | 2 | Reference .uplc.map files |
 | Integration tests | 3 | Compilation pipeline tests |
+| pluc integration tests | 8 | End-to-end UPLC evaluation via pluc |
 | LSP tests | 12 | Server feature tests |
 | Unit tests | 2 | Basic lexer/parser tests |
 | Debug/feature tests | ~15 | Ad-hoc test files at repo root |

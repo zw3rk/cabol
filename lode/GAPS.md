@@ -25,15 +25,9 @@ Fixed in Phase 1.3. Removed PGt/PGte/PNeq from primop type — they are desugare
 
 Fixed in Phase 2.5. V3 single-parameter validators destructure ScriptContext via `UnConstrData`/`SndPair`/`HeadList`/`TailList`. Obsolete primops (PGetDatum etc.) removed.
 
-### GAP-C4: Assertion Primops Crash
+### ~~GAP-C4: Assertion Primops Crash~~ — RESOLVED
 
-**Location:** `codegen_textual.ml` `convert_primop`
-
-`PAssertOutputHasValue`, `PAssertOutputHasDatum`, `PAssertOutputMatches`, and `PAssertMintedValue` all hit `failwith "Assertions require context access"`.
-
-**Impact:** ASSERT statements in CABOL will crash the compiler at the codegen stage.
-
-**Fix:** Implement context access (depends on GAP-C3) then implement assertion logic on top.
+Fixed in Phase 3.1. Assertion primops removed — ASSERT statements are now expanded entirely in CPS transform using V3 txInfo field access (outputs field 2, mint field 4). No codegen primops needed.
 
 ---
 
@@ -47,28 +41,17 @@ Fixed in Phase 1.4. Removed hardcoded fallback, now emits compilation error if f
 
 Fixed in Phase 2.6. Uses NullList-based iteration over signatories extracted from V3 txInfo field 8.
 
-### GAP-H3: SEARCH ALL Not Binary
+### ~~GAP-H3: SEARCH ALL Not Binary~~ — RESOLVED
 
-**Location:** `transform.ml` (SearchAll case)
+Fixed in Phase 4.3. Replaced single-condition stub with iterative list scan via fix combinator using NullList/HeadList/TailList. Linear scan — lists don't support random access.
 
-SEARCH ALL is documented as binary search on a sorted table but is implemented as a simple conditional (TIf on the when-clause condition). It evaluates only the first matching condition, not searching through the table.
+### ~~GAP-H4: UNSTRING Doesn't Split~~ — RESOLVED
 
-**Impact:** SEARCH ALL behaves differently from COBOL specification. May produce incorrect results on unsorted data or when multiple entries could match.
+Fixed in Phase 4.2. Proper byte-level scan using SliceByteString/EqualsByteString with recursive delimiter search via fix combinator. Generates static code for each target variable.
 
-### GAP-H4: UNSTRING Doesn't Split
+### ~~GAP-H5: INSPECT ALL and INSPECT ANY ASSET Are Stubs~~ — RESOLVED
 
-**Location:** `transform.ml` `transform_unstring_stmt`
-
-UNSTRING should split a source string by delimiters into multiple target variables. Current implementation copies the entire source to the first target only. Remaining targets are ignored.
-
-**Impact:** Any CABOL program using UNSTRING with delimiters gets wrong results.
-
-### GAP-H5: INSPECT ALL and INSPECT ANY ASSET Are Stubs
-
-**Location:** `transform.ml` (InspectAll and InspectAnyAsset cases)
-
-- InspectAll uses a placeholder with `VBuiltin "fix"` and `mk_var "placeholder"` — will crash at runtime
-- InspectAnyAsset hardcodes `VInt 1` — always returns 1 regardless of actual assets
+Fixed in Phase 3.2 (INSPECT ANY ASSET — inspects txInfo.mint field) and Phase 4.4 (INSPECT ALL — recursive occurrence counting via EqualsData).
 
 ### GAP-H6: Record vs Data Encoding Ambiguity
 
@@ -88,9 +71,9 @@ There is no type checking at any compilation stage. Type errors (e.g., MOVE of s
 
 Fixed in Phase 2.2-2.5. Added `SCRIPT-PURPOSE. SPENDING/MINTING.` declaration. V3 single-param validators with purpose-specific ScriptInfo destructuring.
 
-### GAP-M3: No PERFORM UNTIL
+### ~~GAP-M3: No PERFORM UNTIL~~ — RESOLVED
 
-Only PERFORM VARYING (counted loops) is implemented. PERFORM UNTIL (condition-based loops) is not.
+Fixed in Phase 4.1. Condition-based loops via fix combinator. Parser rule, AST variant, CPS transform, and all pattern-matching sites updated.
 
 ### GAP-M4: No Qualified Field Reference
 
