@@ -1026,8 +1026,15 @@ let generate_v3_preamble (purpose : script_purpose) linkage_param_names body =
         )
       )
     | Minting ->
-      (* MintingScript = Constr 0 [CurrencySymbol] — no datum extraction *)
-      body
+      (* MintingScript = Constr 0 [CurrencySymbol]
+         Extract the minting script's own currency symbol and bind it
+         to CURRENT-POLICY-ID so contracts can reference it directly. *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_mint_pair" (
+        bind_primop PSndPair [TVar "v3_mint_pair"] "v3_mint_fields" (
+          bind_primop PHeadList [TVar "v3_mint_fields"] "CURRENT-POLICY-ID"
+            body
+        )
+      )
   in
 
   (* Destructure ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)] *)
