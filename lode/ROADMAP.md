@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-02-21
+> Last updated: 2026-02-22
 
 ## Completed Work
 
@@ -64,32 +64,46 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
   arg contains no Error paths. Runs at O1+. always_accept: 31 lines → 1 line
 - **Structural validation ordering** — Moved before UPLC optimization to catch free
   variables before dead binding elimination can mask them
-- Compilation: 27/29 contracts compile (multisig_simple and nft-mint have V3 preamble
-  naming issues); 10 pluc integration tests pass
+
+### V3 Preamble & Loop Correctness
+
+- **V3 preamble positional fallback** — LINKAGE parameter role assignment now uses
+  suffix-based classification first, then assigns unclaimed roles (LDatum, LRedeemer,
+  LContext) to unmatched params in order. Fixes multisig_simple compilation.
+- **Loop accumulator threading** — PERFORM VARYING/UNTIL now threads mutated variables
+  (ADD TO, SUBTRACT FROM, MOVE, COMPUTE targets) through the fix combinator recursive
+  call. Uses `replace_terminal_unit` to place recursion within mutation scope.
+- **EVALUATE WHEN range PlutusData unwrapping** — RangeCond comparisons now apply
+  `UnIData` to LINKAGE field subjects before integer comparison builtins.
+- **Minting CurrencySymbol extraction** — Minting script preamble destructures
+  ScriptInfo = `Constr 0 [CurrencySymbol]` and binds CURRENT-POLICY-ID.
+- Compilation: 28/29 contracts compile (nft-mint still needs MINT-AUTHORITY-UTXO
+  wiring); 10 pluc integration tests pass; 29 golden files pass pluc parse validation
 
 ---
 
 ## Remaining Work
 
-### V3 Preamble Naming Convention (2 contracts)
+### nft-mint MINT-AUTHORITY-UTXO Wiring (1 contract)
 
-multisig_simple and nft-mint fail because their LINKAGE record names don't follow the
-DATUM/REDEEMER/CONTEXT suffix convention used by the V3 preamble generator. Need
-positional fallback for unrecognized names.
+nft-mint still fails: MINT-AUTHORITY-UTXO requires SELECT/UTXO-REFERENCE wiring
+to extract a specific UTxO from the transaction inputs. CURRENT-POLICY-ID is now
+resolved via the Minting preamble.
 
 ### Property-Based Testing (GAP-L3)
 
-Add randomized testing for parser, CPS transform, and codegen. Requires QCheck dependency (flake.nix change + environment reload).
+Add randomized testing for parser, CPS transform, and codegen. Requires QCheck
+dependency (flake.nix change + environment reload).
 
 ### Desugaring Pass (DEBT-D2)
 
 Insert a pass between parsing and CPS that simplifies complex forms:
 - Comparison normalization
 - Complex statement decomposition
-Makes CPS transform simpler and independently testable. Major refactor — low immediate value.
+Makes CPS transform simpler and independently testable. Major refactor — low
+immediate value.
 
 ### Further Optimization
 
-- Investigate EVALUATE/TCase with PlutusData values (type mismatch at runtime)
-- Loop accumulation correctness (ADD TO doesn't thread updated values correctly yet)
 - Cost profiling with pluc for targeted optimizations
+- Investigate further dead binding elimination opportunities
