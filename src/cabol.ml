@@ -86,6 +86,15 @@ let compile_command (opts : Cli_args.compile_options) =
            ) errors;
            if !has_errors then exit 1);
 
+      (* Run type checker — reports warnings only, never blocks compilation *)
+      let type_warnings = Cabol_validation.Type_checker.check_program program in
+      if type_warnings <> [] then
+        List.iter (fun (w : Cabol_validation.Type_checker.warning) ->
+          Printf.eprintf "%s:%d:%d: warning: [%s] %s\n"
+            w.w_loc.filename w.w_loc.line_start w.w_loc.col_start
+            w.w_code w.w_message
+        ) type_warnings;
+
       (* Generate UPLC using regular pipeline *)
       let cps_prog =
         try 
