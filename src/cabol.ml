@@ -126,14 +126,9 @@ let compile_command (opts : Cli_args.compile_options) =
           field_info final_prog.params final_prog.body 
       in
       
-      (* Apply UPLC optimizations based on level *)
-      let optimized_term = 
-        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level uplc_prog.Cabol_uplc.Uplc_ast.term
-      in
-      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
-      
-      (* Structural validation always runs — a free variable in UPLC is
-         always a compiler bug, so this should never be gated. *)
+      (* Structural validation runs BEFORE optimization — free variables in
+         UPLC are always compiler bugs and must be caught before dead binding
+         elimination can mask them by removing the enclosing code. *)
       let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
       if structural_result.errors <> [] then begin
         Printf.eprintf "UPLC structural errors:\n";
@@ -150,6 +145,12 @@ let compile_command (opts : Cli_args.compile_options) =
           Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue warn)
         ) structural_result.warnings
       end;
+
+      (* Apply UPLC optimizations based on level *)
+      let optimized_term =
+        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level uplc_prog.Cabol_uplc.Uplc_ast.term
+      in
+      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
 
       (* Additional semantic validation if requested via --validate *)
       if opts.validate then begin
@@ -332,6 +333,18 @@ let run_command (opts : Cli_args.run_options) =
         Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
           field_info final_prog.params final_prog.body
       in
+
+      (* Structural validation before optimization — catch free variables
+         before dead binding elimination can mask them. *)
+      let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
+      if structural_result.errors <> [] then begin
+        Printf.eprintf "UPLC structural errors:\n";
+        List.iter (fun err ->
+          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
+        ) structural_result.errors;
+        exit 1
+      end;
+
       let optimized_term =
         Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
           uplc_prog.Cabol_uplc.Uplc_ast.term
