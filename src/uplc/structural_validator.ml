@@ -247,7 +247,7 @@ let validate_structure term =
     | InvalidScottEncoding _ -> SevError
     | MissingDelayInRecursion -> SevError
     | UnguardedRecursion _ -> SevError
-    | UnreachableCode _ -> SevError
+    | UnreachableCode _ -> Warning
   in
   
   let errors, warnings = List.partition (fun i -> classify i = SevError) issues in

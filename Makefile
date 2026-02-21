@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration
 
 # Default target
 help: ## Show this help message
@@ -121,12 +121,12 @@ update-golden-sourcemaps: ## Update all sourcemaps after generator fixes
 
 # ─── pluc integration targets ───────────────────────────────────────────────
 
-# pluc: Plutus VM in C — build separately from ~/Projects/zw3rk/pluc-claude-code
-# Set PLUC env var to override, or ensure pluc is in PATH
+# pluc is included in the devShell via flake.nix.
+# Override with PLUC env var if needed.
 PLUC ?= $(shell command -v pluc 2>/dev/null)
 
 test-pluc-parse: ## Validate all golden UPLC files with pluc --parse-only
-	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found in PATH. Build pluc separately:"; echo "    nix build ~/Projects/zw3rk/pluc-claude-code#pluc"; echo "    export PATH=\$$(nix build ~/Projects/zw3rk/pluc-claude-code#pluc --print-out-paths)/bin:\$$PATH"; exit 1; fi
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@echo "Validating golden UPLC files with pluc..."
 	@pass=0; fail=0; \
 	for f in test/golden/*.uplc; do \
@@ -143,14 +143,23 @@ test-pluc-parse: ## Validate all golden UPLC files with pluc --parse-only
 	echo "Results: $$pass passed, $$fail failed"; \
 	if [ $$fail -gt 0 ]; then exit 1; fi
 
-test-pluc-eval: ## Evaluate selected contracts with pluc (basic smoke test)
+test-pluc-eval: ## Evaluate golden UPLC files with pluc (parse + eval smoke test)
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@echo "Evaluating contracts with pluc..."
-	@echo "(Note: validators require ScriptContext argument to run fully)"
-	@for f in test/golden/*.uplc; do \
+	@echo "(Note: validators are lambdas — full evaluation needs ScriptContext args)"
+	@pass=0; fail=0; \
+	for f in test/golden/*.uplc; do \
 		echo -n "  $$f: "; \
-		$(PLUC) --parse-only "$$f" >/dev/null 2>&1 && echo "parses ✓" || echo "parse error ✗"; \
-	done
+		if $(PLUC) "$$f" >/dev/null 2>&1; then \
+			echo "eval ✓"; \
+			pass=$$((pass + 1)); \
+		else \
+			echo "eval ✗"; \
+			fail=$$((fail + 1)); \
+		fi; \
+	done; \
+	echo ""; \
+	echo "Results: $$pass passed, $$fail failed"
 
 test-pluc-costs: ## Measure execution costs for golden UPLC files
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
@@ -158,5 +167,9 @@ test-pluc-costs: ## Measure execution costs for golden UPLC files
 	@echo "(Note: full cost measurement requires ScriptContext arguments)"
 	@for f in test/golden/*.uplc; do \
 		echo "─── $$f ───"; \
-		$(PLUC) --budget "$$f" 2>&1 || true; \
+		$(PLUC) --costs-stdout "$$f" 2>&1 || true; \
 	done
+
+test-pluc-integration: ## End-to-end pluc evaluation with mock ScriptContext
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/test_pluc_integration.sh
