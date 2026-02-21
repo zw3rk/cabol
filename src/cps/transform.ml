@@ -27,6 +27,80 @@ let bind_primop op args result_var body =
   let k = fresh_cont "v3" in
   TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 
+(* {1 Loop accumulator helpers}
+
+   The fix combinator only threads its lambda parameters across iterations.
+   Variables mutated in the loop body (ADD TO, SUBTRACT FROM, etc.) must
+   be threaded as additional parameters, or their updates are lost between
+   iterations. *)
+
+(** Check if a CPS term has a terminal VUnit leaf in continuation position *)
+let rec has_terminal_unit = function
+  | TValue VUnit -> true
+  | TLet (_, _, body) -> has_terminal_unit body
+  | TLetCont (_, _, cont_body, _) -> has_terminal_unit cont_body
+  | TIf (_, then_br, else_br) ->
+      has_terminal_unit then_br || has_terminal_unit else_br
+  | _ -> false
+
+(** Replace all terminal TValue VUnit leaves in a CPS term with a replacement.
+    Only recurses into continuation positions (TLet body, TLetCont cont_body,
+    TIf branches) — never into argument positions. This ensures that mutation
+    bindings (from ADD TO, etc.) scope over the replacement term. *)
+let rec replace_terminal_unit term replacement =
+  match term with
+  | TValue VUnit -> replacement
+  | TLet (x, e, body) ->
+      TLet (x, e, replace_terminal_unit body replacement)
+  | TLetCont (k, params, cont_body, arg) ->
+      TLetCont (k, params, replace_terminal_unit cont_body replacement, arg)
+  | TIf (cond, then_br, else_br) ->
+      TIf (cond,
+        replace_terminal_unit then_br replacement,
+        replace_terminal_unit else_br replacement)
+  | _ -> term
+
+(** Extend a loop body with the recursive call by replacing its terminal VUnit.
+    Falls back to TLet wrapping if no terminal VUnit exists (e.g., body ends
+    with THalt or a paragraph call). *)
+let extend_body_with_recurse body_term recursive_call =
+  if has_terminal_unit body_term then
+    replace_terminal_unit body_term recursive_call
+  else
+    TLet (fresh_var "body_result", body_term, recursive_call)
+
+(** Collect variables mutated in a statement list (AST level).
+    Walks the body and returns unique variable names that are targets
+    of ADD TO, SUBTRACT FROM, MOVE TO, or COMPUTE statements. Only
+    considers direct statements — mutations inside called paragraphs
+    are invisible to the loop's scope. *)
+let collect_body_mutations stmts =
+  let dest_var = function
+    | OpIdentifier id -> Some id
+    | _ -> None
+  in
+  let rec collect acc (stmt : statement node) =
+    match stmt.node with
+    | AddStmt { dest; _ } ->
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | SubtractStmt { dest; _ } ->
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | ComputeStmt { dest; _ } -> dest :: acc
+    | MoveStmt (_, dest) ->
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        let acc = List.fold_left collect acc then_stmts in
+        (match else_stmts with
+         | Some stmts -> List.fold_left collect acc stmts
+         | None -> acc)
+    | PerformStmt (PerformVarying { body; _ }) ->
+        List.fold_left collect acc body
+    | PerformStmt (PerformUntil { body; _ }) ->
+        List.fold_left collect acc body
+    | _ -> acc
+  in
+  List.sort_uniq String.compare (List.fold_left collect [] stmts)
+
 (* {1 Statement transforms}
 
    The mutual recursion group: all functions that directly or indirectly
@@ -719,80 +793,109 @@ and transform_move_corresponding ctx src_record dest_record =
     ) matching_fields in
     Utils.CpsPatterns.sequence moves
 
-(** Transform PERFORM VARYING: counter-based loop *)
+(** Transform PERFORM VARYING: counter-based loop.
+    Identifies variables mutated in the body (ADD TO, SUBTRACT FROM, etc.)
+    and threads them as additional fix combinator parameters alongside the
+    counter, so their updates survive across loop iterations. *)
 and transform_perform_varying ctx varying from by until body =
   let loop_var = fresh_var "loop" in
   let counter_var = lookup_var ctx varying in
   let from_term = Transform_expr.transform_operand ctx from.node in
   let by_term = Transform_expr.transform_operand ctx by.node in
   let until_cond = Transform_expr.transform_condition ctx until in
+
+  (* Collect variables mutated in the body — these must be threaded
+     as additional fix combinator parameters across iterations. *)
+  let mutated = collect_body_mutations body in
+  let accumulators = List.filter (fun v -> v <> counter_var) mutated in
+
   let body_term = transform_stmts ctx body in
 
-  TLet
-    ( loop_var,
-      TApp
-        ( mk_value (VBuiltin "fix"),
-          [
-            TApp
-              ( mk_value (VBuiltin "lambda"),
-                [
-                  mk_var "self";
-                  TApp
-                    ( mk_value (VBuiltin "lambda"),
-                      [
-                        mk_var counter_var;
-                        TIf
-                          ( until_cond,
-                            mk_value VUnit,
-                            TLet
-                              ( fresh_var "body_result",
-                                body_term,
-                                TLet
-                                  ( counter_var,
-                                    TPrimApp
-                                      ( PAdd,
-                                        [ mk_var counter_var; by_term ],
-                                        fresh_cont "inc" ),
-                                    TApp (mk_var "self", [ mk_var counter_var ])
-                                  ) ) );
-                      ] );
-                ] );
-          ] ),
-      TApp (mk_var loop_var, [ from_term ]) )
+  (* Counter increment + recursive call passing all threaded variables *)
+  let recursive_call =
+    TLet (counter_var,
+      TPrimApp (PAdd, [mk_var counter_var; by_term], fresh_cont "inc"),
+      TApp (mk_var "self", mk_var counter_var :: List.map mk_var accumulators))
+  in
+
+  (* Extend body with recursive call — replace_terminal_unit ensures
+     mutation bindings scope over the recursive call so updated values
+     are correctly passed to the next iteration. *)
+  let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+
+  let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+
+  (* Wrap in accumulator lambdas: λself → λcounter → λacc1 → ... → body *)
+  let wrapped_body = List.fold_right (fun acc inner ->
+    TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
+  ) accumulators loop_body in
+
+  TLet (loop_var,
+    TApp (mk_value (VBuiltin "fix"), [
+      TApp (mk_value (VBuiltin "lambda"), [
+        mk_var "self";
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var counter_var;
+          wrapped_body
+        ])
+      ])
+    ]),
+    (* Initial call: loop from_term acc1_init acc2_init ... *)
+    TApp (mk_var loop_var, from_term :: List.map mk_var accumulators))
 
 (** Transform PERFORM UNTIL: condition-based loop (no counter).
-    Generates a recursive function via fix combinator that checks the condition
-    each iteration and executes the body until the condition becomes true. *)
+    Like PERFORM VARYING, threads mutated variables through the fix
+    combinator so updates survive across iterations. When no variables
+    are mutated, uses a unit parameter for the recursive call. *)
 and transform_perform_until ctx until body =
   let loop_var = fresh_var "loop" in
   let until_cond = Transform_expr.transform_condition ctx until in
+
+  let mutated = collect_body_mutations body in
   let body_term = transform_stmts ctx body in
 
-  let unit_var = fresh_var "u" in
-  TLet
-    ( loop_var,
-      TApp
-        ( mk_value (VBuiltin "fix"),
-          [
-            TApp
-              ( mk_value (VBuiltin "lambda"),
-                [
-                  mk_var "self";
-                  TApp
-                    ( mk_value (VBuiltin "lambda"),
-                      [
-                        mk_var unit_var;
-                        TIf
-                          ( until_cond,
-                            mk_value VUnit,
-                            TLet
-                              ( fresh_var "body_result",
-                                body_term,
-                                TApp (mk_var "self", [ mk_value VUnit ]) ) );
-                      ] );
-                ] );
-          ] ),
-      TApp (mk_var loop_var, [ mk_value VUnit ]) )
+  if mutated = [] then begin
+    (* No accumulators — unit parameter for recursive call *)
+    let unit_var = fresh_var "u" in
+    let recursive_call = TApp (mk_var "self", [mk_value VUnit]) in
+    let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+    let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+
+    TLet (loop_var,
+      TApp (mk_value (VBuiltin "fix"), [
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var "self";
+          TApp (mk_value (VBuiltin "lambda"), [
+            mk_var unit_var;
+            loop_body
+          ])
+        ])
+      ]),
+      TApp (mk_var loop_var, [mk_value VUnit]))
+  end else begin
+    (* Thread mutated variables as fix combinator parameters *)
+    let recursive_call = TApp (mk_var "self", List.map mk_var mutated) in
+    let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+    let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+
+    let first_var = List.hd mutated in
+    let rest_vars = List.tl mutated in
+    let wrapped_body = List.fold_right (fun v inner ->
+      TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
+    ) rest_vars loop_body in
+
+    TLet (loop_var,
+      TApp (mk_value (VBuiltin "fix"), [
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var "self";
+          TApp (mk_value (VBuiltin "lambda"), [
+            mk_var first_var;
+            wrapped_body
+          ])
+        ])
+      ]),
+      TApp (mk_var loop_var, List.map mk_var mutated))
+  end
 
 (* {1 Data and program-level transforms} *)
 
