@@ -58,8 +58,11 @@ type primop =
   | PConstrData      (* Integer -> List Data -> Data *)
   | PListData        (* List Data -> Data *)
   | PUnListData      (* Data -> List Data *)
+  | PUnMapData       (* Data -> List (Pair Data Data) *)
   | PIData           (* Integer -> Data *)
   | PBData           (* ByteString -> Data *)
+  | PMapData         (* List (Pair Data Data) -> Data *)
+  | PMkPairData      (* Data -> Data -> Pair Data Data *)
   | PEqualsData      (* Data -> Data -> Bool *)
   (* Error *)
   | PError

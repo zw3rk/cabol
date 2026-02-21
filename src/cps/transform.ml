@@ -1440,11 +1440,125 @@ and transform_inspect ctx target tallying for_what =
                 ( TApp (TVar count_fn, [ mk_var target_var ]),
                   [ mk_value (VInt 0) ] ),
               mk_value VUnit ) )
-  | InspectAnyAsset _id ->
-      (* For ANY ASSET, we just count non-zero entries or similar *)
-      (* This is a simplified implementation - in reality would need to check asset types *)
-      (* For now, just set tally to 1 if the policy ID matches current context *)
-      TLet (tally_var, mk_value (VInt 1), mk_value VUnit)
+  | InspectAnyAsset id ->
+      (* INSPECT target TALLYING counter FOR ANY ASSET OF policy_id:
+         Extract the mint Value from txInfo (field 4), convert to a map via
+         unMapData, iterate entries comparing fstPair against the given policy ID
+         using EqualsData. For each matching policy, count the number of tokens
+         in the inner map (each inner entry = one distinct asset). *)
+      let policy_id_var = lookup_var ctx id in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let mint_data = fresh_var "mint" in
+      let mint_entries = fresh_var "mentries" in
+      let count_fn = fresh_var "count_assets" in
+
+      let self_name = "self" in
+      let entries_param = fresh_var "entries" in
+      let acc_param = fresh_var "acc" in
+
+      (* Recursive body: iterate mint map entries, counting matching policies *)
+      let count_body =
+        let is_empty = fresh_var "empty" in
+        let k_null = fresh_cont "null" in
+        let entry = fresh_var "entry" in
+        let k_head = fresh_cont "head" in
+        let entry_policy = fresh_var "epol" in
+        let k_fst = fresh_cont "fst" in
+        let rest_entries = fresh_var "rest" in
+        let k_tail = fresh_cont "tail" in
+        let is_match = fresh_var "match" in
+        let k_eq = fresh_cont "eq" in
+        (* Count tokens in inner map for matched policy entry *)
+        let inner_map = fresh_var "imap" in
+        let k_snd = fresh_cont "snd" in
+        let inner_entries = fresh_var "ientries" in
+        let k_umap = fresh_cont "umap" in
+        let inner_count_fn = fresh_var "count_inner" in
+        let inner_self = "inner_self" in
+        let inner_list = fresh_var "ilist" in
+        let inner_acc = fresh_var "iacc" in
+        let inner_empty = fresh_var "iempty" in
+        let k_inull = fresh_cont "inull" in
+        let inner_tail = fresh_var "itail" in
+        let k_itail = fresh_cont "itail" in
+        let k_iadd = fresh_cont "iadd" in
+        let new_iacc = fresh_var "niacc" in
+        let new_acc = fresh_var "nacc" in
+
+        (* Inner count: count elements in inner map list *)
+        let inner_count_body =
+          TLetCont (k_inull, [inner_empty],
+            TIf (TVar inner_empty,
+              (* Empty inner list — return accumulated count *)
+              TVar inner_acc,
+              (* Non-empty — increment and recurse on tail *)
+              TLetCont (k_itail, [inner_tail],
+                TLetCont (k_iadd, [new_iacc],
+                  TApp (TApp (TVar inner_count_fn, [TVar inner_tail]),
+                    [TVar new_iacc]),
+                  TPrimApp (PAdd, [TVar inner_acc; mk_value (VInt 1)], k_iadd)),
+                TPrimApp (PTailList, [TVar inner_list], k_itail))),
+            TPrimApp (PNullList, [TVar inner_list], k_inull))
+        in
+
+        (* Check if entry's policy matches *)
+        TLetCont (k_null, [is_empty],
+          TIf (TVar is_empty,
+            (* Empty — return accumulated count *)
+            TVar acc_param,
+            (* Non-empty — check this entry *)
+            TLetCont (k_head, [entry],
+              TLetCont (k_fst, [entry_policy],
+                TLetCont (k_tail, [rest_entries],
+                  TLetCont (k_eq, [is_match],
+                    TIf (TVar is_match,
+                      (* Policy matches — count inner map entries and add *)
+                      TLetCont (k_snd, [inner_map],
+                        TLetCont (k_umap, [inner_entries],
+                          TLet (inner_count_fn,
+                            TApp (mk_value (VBuiltin "fix"), [
+                              TApp (mk_value (VBuiltin "lambda"), [
+                                TVar inner_self;
+                                TApp (mk_value (VBuiltin "lambda"), [
+                                  TVar inner_list;
+                                  TApp (mk_value (VBuiltin "lambda"), [
+                                    TVar inner_acc;
+                                    TLet (inner_count_fn, TVar inner_self,
+                                      inner_count_body)])])])]),
+                            TLet (new_acc,
+                              TApp (TApp (TVar inner_count_fn,
+                                [TVar inner_entries]), [TVar acc_param]),
+                              TApp (TApp (TVar count_fn, [TVar rest_entries]),
+                                [TVar new_acc]))),
+                          TPrimApp (PUnMapData, [TVar inner_map], k_umap)),
+                        TPrimApp (PSndPair, [TVar entry], k_snd)),
+                      (* No match — recurse on rest *)
+                      TApp (TApp (TVar count_fn, [TVar rest_entries]),
+                        [TVar acc_param])),
+                    TPrimApp (PEqualsData,
+                      [TVar entry_policy; mk_var policy_id_var], k_eq)),
+                  TPrimApp (PTailList, [TVar entries_param], k_tail)),
+                TPrimApp (PFstPair, [TVar entry], k_fst)),
+              TPrimApp (PHeadList, [TVar entries_param], k_head))),
+          TPrimApp (PNullList, [TVar entries_param], k_null))
+      in
+
+      (* Extract mint from txInfo and iterate *)
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
+        (bind_primop PUnMapData [TVar mint_data] mint_entries
+          (TLet (count_fn,
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar self_name;
+                TApp (mk_value (VBuiltin "lambda"), [
+                  TVar entries_param;
+                  TApp (mk_value (VBuiltin "lambda"), [
+                    TVar acc_param;
+                    TLet (count_fn, TVar self_name, count_body)])])])]),
+            TLet (tally_var,
+              TApp (TApp (TVar count_fn, [TVar mint_entries]),
+                [mk_value (VInt 0)]),
+              mk_value VUnit))))
   | InspectAll id ->
       (* Count ALL occurrences of id in target - same as InspectIdentifier *)
       let _item_var = lookup_var ctx id in

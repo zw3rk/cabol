@@ -104,8 +104,11 @@ let convert_primop = function
   | PConstrData -> ConstrData
   | PListData -> ListData
   | PUnListData -> UnListData
+  | PUnMapData -> UnMapData
   | PIData -> IData
   | PBData -> BData
+  | PMapData -> MapData
+  | PMkPairData -> MkPairData
   | PEqualsData -> EqualsData
   | PError -> failwith "PError is handled specially"
   | PTrace -> Trace
