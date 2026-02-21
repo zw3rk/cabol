@@ -81,10 +81,6 @@ let convert_primop = function
   | PLte -> LessThanEqualsInteger
   | PConcat -> AppendByteString
   | PLength -> LengthOfByteString
-  | PAssertOutputHasValue -> failwith "Assertions require context access"
-  | PAssertOutputHasDatum -> failwith "Assertions require context access"
-  | PAssertOutputMatches -> failwith "Assertions require context access"
-  | PAssertMintedValue -> failwith "Assertions require context access"
   | PListContains -> failwith "PListContains handled specially in generate_term"
   | PListLength -> failwith "PListLength handled specially in generate_term"
   | PListNth -> failwith "PListNth handled specially in generate_term"

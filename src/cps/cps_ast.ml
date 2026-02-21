@@ -31,11 +31,6 @@ type primop =
   (* String operations *)
   | PConcat
   | PLength
-  (* Assertion operations — will move to CPS-level code generation *)
-  | PAssertOutputHasValue
-  | PAssertOutputHasDatum
-  | PAssertOutputMatches
-  | PAssertMintedValue
   (* List operations *)
   | PListContains
   | PListLength

@@ -90,5 +90,24 @@ module Maybe = struct
   let just_value_idx = 0
 end
 
+(** TxOut = Constr 0 [address, value, datum, referenceScript] *)
+module TxOut = struct
+  let constr_tag = 0
+  let address = 0
+  let value = 1
+  let datum = 2
+  let reference_script = 3
+end
+
+(** OutputDatum = NoOutputDatum (Constr 0 [])
+                | OutputDatumHash (Constr 1 [DatumHash])
+                | OutputDatum (Constr 2 [Datum]) *)
+module OutputDatum = struct
+  let no_datum_tag = 0
+  let datum_hash_tag = 1
+  let inline_datum_tag = 2
+  let datum_value_idx = 0
+end
+
 (** Helper: number of TailList applications to reach field at given index *)
 let field_access_depth idx = idx

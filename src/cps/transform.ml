@@ -77,6 +77,29 @@ let rec access_field_at list_var idx result_var body =
     bind_primop PTailList [TVar list_var] tail_var
       (access_field_at tail_var (idx - 1) result_var body)
 
+(** Find the LINKAGE parameter bound to txInfo Data by the V3 preamble.
+    Falls back to "v3txInfo" (the preamble's default binding name). *)
+let find_txinfo_var linkage_param_names =
+  match List.find_opt (fun name ->
+    classify_linkage_param name = Some LContext
+  ) linkage_param_names with
+  | Some name -> name
+  | None -> "v3txInfo"
+
+(** Generate CPS to extract a field list from a Data value via unConstrData + sndPair.
+    Binds the fields list to [result_var] and continues with [body]. *)
+let unpack_constr_fields data_var result_var body =
+  let pair_var = fresh_var "pair" in
+  bind_primop PUnConstrData [TVar data_var] pair_var
+    (bind_primop PSndPair [TVar pair_var] result_var body)
+
+(** Generate CPS to extract a specific field from txInfo by index.
+    Unpacks txInfo via unConstrData, then navigates to field at [idx]. *)
+let extract_txinfo_field txinfo_var idx result_var body =
+  let fields_var = fresh_var "txfields" in
+  unpack_constr_fields txinfo_var fields_var
+    (access_field_at fields_var idx result_var body)
+
 (** Look up a variable in context *)
 let lookup_var ctx id =
   try List.assoc id ctx.vars
@@ -959,14 +982,7 @@ and transform_validate ctx = function
          NullList/HeadList/TailList using a recursive function via fix combinator. *)
       let pkh_to_check = transform_identifier ctx id in
 
-      (* Find the context LINKAGE param (bound to txInfo Data by V3 preamble).
-         Falls back to the preamble's default "v3txInfo" binding. *)
-      let context_param =
-        match List.find_opt (fun name ->
-          classify_linkage_param name = Some LContext
-        ) ctx.linkage_param_names with
-        | Some name -> name
-        | None -> "v3txInfo"
+      let context_param = find_txinfo_var ctx.linkage_param_names
       in
 
       (* Build the recursive signatory check function:
@@ -1030,13 +1046,7 @@ and transform_validate ctx = function
 
       (* Find context LINKAGE param (bound to txInfo Data by V3 preamble).
          Falls back to the preamble's default "v3txInfo" binding. *)
-      let context_param =
-        match List.find_opt (fun name ->
-          classify_linkage_param name = Some LContext
-        ) ctx.linkage_param_names with
-        | Some name -> name
-        | None -> "v3txInfo"
-      in
+      let context_param = find_txinfo_var ctx.linkage_param_names in
 
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
@@ -1075,13 +1085,7 @@ and transform_validate ctx = function
          Extract the upper bound's Finite time and compare. *)
       let expiry_timestamp = transform_identifier ctx id in
 
-      let context_param =
-        match List.find_opt (fun name ->
-          classify_linkage_param name = Some LContext
-        ) ctx.linkage_param_names with
-        | Some name -> name
-        | None -> "v3txInfo"
-      in
+      let context_param = find_txinfo_var ctx.linkage_param_names in
 
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
@@ -1118,29 +1122,115 @@ and transform_validate ctx = function
                                     TPrimApp (PLt, [TVar "time_range_end"; expiry_timestamp], k))))))))))))))))
 
 
-(** Transform ASSERT statement *)
+(** Transform ASSERT statement.
+
+    Assertions are expanded into CPS code that destructures V3 ScriptContext
+    to validate transaction properties. Each assertion extracts the relevant
+    field from txInfo and compares using EqualsData.
+
+    V3 TxInfo fields used:
+    - outputs (field 2): List of TxOut for output assertions
+    - mint (field 4): Value map for minted value assertions
+
+    V3 TxOut = Constr 0 [address, value, datum, referenceScript] *)
 and transform_assert ctx = function
   | AssertOutputHasValue (n, id) ->
-      let k = fresh_cont "assert" in
-      TPrimApp
-        ( PAssertOutputHasValue,
-          [ mk_value (VInt n); mk_var (lookup_var ctx id) ],
-          k )
+      (* ASSERT OUTPUT n HAS VALUE x:
+         Extract txInfo.outputs[n].value and compare with x using EqualsData.
+         Error if not equal. *)
+      let expected_val = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_var = fresh_var "outputs" in
+      let output_data = fresh_var "txout" in
+      let out_fields = fresh_var "outfields" in
+      let out_value = fresh_var "outvalue" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+
+      (* Extract outputs list from txInfo field 2 *)
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
+        (* Get the nth output from the list *)
+        (access_field_at outputs_var n output_data
+          (* Unpack TxOut to get field list *)
+          (unpack_constr_fields output_data out_fields
+            (* Get value field (index 1) *)
+            (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.value out_value
+              (* Compare output value with expected using EqualsData *)
+              (TLetCont (k_eq, [cmp_result],
+                TIf (TVar cmp_result,
+                  mk_value VUnit,
+                  TError (Printf.sprintf "ASSERT OUTPUT %d HAS VALUE %s failed" n id)),
+                TPrimApp (PEqualsData, [TVar out_value; expected_val], k_eq))))))
+
   | AssertOutputHasDatum (n, id) ->
-      let k = fresh_cont "assert" in
-      TPrimApp
-        ( PAssertOutputHasDatum,
-          [ mk_value (VInt n); mk_var (lookup_var ctx id) ],
-          k )
+      (* ASSERT OUTPUT n HAS DATUM x:
+         Extract txInfo.outputs[n].datum and compare with x using EqualsData.
+         OutputDatum can be NoOutputDatum (0), OutputDatumHash (1), or
+         OutputDatum (2) — we handle OutputDatum (inline datum, tag 2). *)
+      let expected_datum = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_var = fresh_var "outputs" in
+      let output_data = fresh_var "txout" in
+      let out_fields = fresh_var "outfields" in
+      let out_datum_field = fresh_var "outdatum" in
+      let datum_pair = fresh_var "dpair" in
+      let datum_fields = fresh_var "dfields" in
+      let actual_datum = fresh_var "adatum" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+
+      (* Extract outputs list, get nth output, get datum field (index 2) *)
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
+        (access_field_at outputs_var n output_data
+          (unpack_constr_fields output_data out_fields
+            (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.datum out_datum_field
+              (* Unpack OutputDatum to extract the actual datum value *)
+              (bind_primop PUnConstrData [TVar out_datum_field] datum_pair
+                (bind_primop PSndPair [TVar datum_pair] datum_fields
+                  (bind_primop PHeadList [TVar datum_fields] actual_datum
+                    (TLetCont (k_eq, [cmp_result],
+                      TIf (TVar cmp_result,
+                        mk_value VUnit,
+                        TError (Printf.sprintf
+                          "ASSERT OUTPUT %d HAS DATUM %s failed" n id)),
+                      TPrimApp (PEqualsData,
+                        [TVar actual_datum; expected_datum], k_eq)))))))))
+
   | AssertOutputMatches (n, id) ->
-      let k = fresh_cont "assert" in
-      TPrimApp
-        ( PAssertOutputMatches,
-          [ mk_value (VInt n); mk_var (lookup_var ctx id) ],
-          k )
+      (* ASSERT OUTPUT n MATCHES x:
+         Extract txInfo.outputs[n] as Data and compare the entire TxOut
+         with x using EqualsData. *)
+      let expected_output = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_var = fresh_var "outputs" in
+      let output_data = fresh_var "txout" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
+        (access_field_at outputs_var n output_data
+          (TLetCont (k_eq, [cmp_result],
+            TIf (TVar cmp_result,
+              mk_value VUnit,
+              TError (Printf.sprintf "ASSERT OUTPUT %d MATCHES %s failed" n id)),
+            TPrimApp (PEqualsData,
+              [TVar output_data; expected_output], k_eq))))
+
   | AssertMintedValue id ->
-      let k = fresh_cont "assert" in
-      TPrimApp (PAssertMintedValue, [ mk_var (lookup_var ctx id) ], k)
+      (* ASSERT MINTED VALUE IS x:
+         Extract txInfo.mint (field 4) and compare with x using EqualsData. *)
+      let expected_mint = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let mint_data = fresh_var "mint" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
+        (TLetCont (k_eq, [cmp_result],
+          TIf (TVar cmp_result,
+            mk_value VUnit,
+            TError (Printf.sprintf "ASSERT MINTED VALUE %s failed" id)),
+          TPrimApp (PEqualsData, [TVar mint_data; expected_mint], k_eq)))
 
 (** Transform EVALUATE statement *)
 and transform_evaluate ctx expr when_clauses when_other =
