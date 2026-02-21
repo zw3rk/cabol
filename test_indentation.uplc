@@ -1,1 +1,0 @@
-(program 1.0.0 (lam DATUM (lam REDEEMER (lam SCRIPT_CONTEXT (con ? )))))

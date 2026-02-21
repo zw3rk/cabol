@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "./test_indentation.uplc",
-  "sourceRoot": "",
-  "sources": ["./test_indentation.cabol"],
-  "names": ["PROGRAM", "DATUM", "REDEEMER", "SCRIPT_CONTEXT", "?"],
-  "mappings": "AAAOA,e,K,K,C,K,Q,C,K,c,C,Q,C,C,C"
-}
