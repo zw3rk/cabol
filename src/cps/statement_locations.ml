@@ -20,7 +20,7 @@ let fresh_stmt_id kind =
 let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.Ast.node) =
   let loc = stmt.loc in
   match stmt.node with
-  | ComputeStmt (id, _expr) ->
+  | ComputeStmt { dest = id; _ } ->
       let marker = fresh_stmt_id "compute" in
       let _desc = Printf.sprintf "COMPUTE %s" id in
       (marker, loc) :: acc

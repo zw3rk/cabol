@@ -638,8 +638,21 @@ let rec transform_condition ctx cond =
         ( mk_value (VBuiltin "hasCondition"),
           [ field_term; mk_value (VString cond_name) ] )
 
+(** Wrap arithmetic result with ON SIZE ERROR / NOT ON SIZE ERROR handlers.
+    UPLC has unbounded integers, so overflow cannot occur natively. We always
+    execute the main body followed by NOT ON SIZE ERROR (if present). The
+    ON SIZE ERROR branch is compiled but never reached — it exists for forward
+    compatibility with application-level range checking. *)
+and wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
+  match not_on_size_error with
+  | Some stmts ->
+      (* Sequence: execute main body, then NOT ON SIZE ERROR handler *)
+      let handler_body = transform_stmts ctx stmts in
+      Utils.CpsPatterns.sequence [body; handler_body]
+  | None -> body
+
 (** Transform statement *)
-let rec transform_stmt ctx stmt =
+and transform_stmt ctx stmt =
   match stmt.node with
   | IfStmt { condition; then_stmts; else_stmts } ->
       let test = transform_condition ctx condition in
@@ -693,89 +706,85 @@ let rec transform_stmt ctx stmt =
            Error.raise (UnsupportedPattern "Qualified array field assignment in MOVE not yet implemented")
        | _ ->
            Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
-  | AddStmt (src, dest) ->
-      (match dest with
-       | OpIdentifier id ->
-           Utils.CpsPatterns.binary_op_assign PAdd
-             (transform_identifier ctx id)
-             (transform_operand ctx src.node)
-             id "add"
-       | OpArrayAccess (arr, indices) ->
-           (match indices with
-            | [idx] ->
-                (* Single dimension array update with addition *)
-                let arr_term = transform_identifier ctx arr in
-                (* First, get the current value *)
-                let current_val = transform_operand ctx (OpArrayAccess (arr, indices)) in
-                (* Add the source to current value *)
-                let k_add = fresh_cont "add_arr" in
-                let sum = fresh_var "sum" in
-                let src_val = transform_operand ctx src.node in
-                (* First do the addition, then update the array *)
-                let cont_body = 
-                  let idx_term = transform_operand ctx idx in
-                  let updated_list = 
-                    match idx with
-                    | OpInteger n ->
-                        ListUpdate.update_at_index arr_term n (TVar sum)
-                    | _ ->
-                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum)
-                  in
-                  TLet (arr, updated_list, mk_value VUnit)
-                in
-                TLetCont (
-                  k_add,
-                  [sum],
-                  cont_body,
-                  TPrimApp (PAdd, [current_val; src_val], k_add)
-                )
-            | _ ->
-                Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
-       | _ ->
-           Error.raise (UnsupportedPattern "Complex destination in ADD not yet implemented"))
-  | SubtractStmt (src, dest) ->
-      (match dest with
-       | OpIdentifier id ->
-           Utils.CpsPatterns.binary_op_assign PSub
-             (transform_identifier ctx id)
-             (transform_operand ctx src.node)
-             id "sub"
-       | OpArrayAccess (arr, indices) ->
-           (match indices with
-            | [idx] ->
-                (* Single dimension array update with subtraction *)
-                let arr_term = transform_identifier ctx arr in
-                (* First, get the current value *)
-                let current_val = transform_operand ctx (OpArrayAccess (arr, indices)) in
-                (* Subtract the source from current value *)
-                let k_sub = fresh_cont "sub_arr" in
-                let diff = fresh_var "diff" in
-                let src_val = transform_operand ctx src.node in
-                (* First do the subtraction, then update the array *)
-                let cont_body = 
-                  let idx_term = transform_operand ctx idx in
-                  let updated_list = 
-                    match idx with
-                    | OpInteger n ->
-                        ListUpdate.update_at_index arr_term n (TVar diff)
-                    | _ ->
-                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff)
-                  in
-                  TLet (arr, updated_list, mk_value VUnit)
-                in
-                TLetCont (
-                  k_sub,
-                  [diff],
-                  cont_body,
-                  TPrimApp (PSub, [current_val; src_val], k_sub)
-                )
-            | _ ->
-                Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
-       | _ ->
-           Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented"))
-  | ComputeStmt (dest, expr) ->
-      (* COMPUTE statement creates a new binding *)
-      TLet (dest, transform_arith_expr ctx expr, mk_value VUnit)
+  | AddStmt { source = src; dest; on_size_error; not_on_size_error } ->
+      let add_body =
+        match dest with
+        | OpIdentifier id ->
+            Utils.CpsPatterns.binary_op_assign PAdd
+              (transform_identifier ctx id)
+              (transform_operand ctx src.node)
+              id "add"
+        | OpArrayAccess (arr, indices) ->
+            (match indices with
+             | [idx] ->
+                 (* Single dimension array update with addition *)
+                 let arr_term = transform_identifier ctx arr in
+                 let current_val = transform_operand ctx (OpArrayAccess (arr, indices)) in
+                 let k_add = fresh_cont "add_arr" in
+                 let sum = fresh_var "sum" in
+                 let src_val = transform_operand ctx src.node in
+                 let cont_body =
+                   let idx_term = transform_operand ctx idx in
+                   let updated_list =
+                     match idx with
+                     | OpInteger n ->
+                         ListUpdate.update_at_index arr_term n (TVar sum)
+                     | _ ->
+                         ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum)
+                   in
+                   TLet (arr, updated_list, mk_value VUnit)
+                 in
+                 TLetCont (k_add, [sum], cont_body,
+                   TPrimApp (PAdd, [current_val; src_val], k_add))
+             | _ ->
+                 Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
+        | _ ->
+            Error.raise (UnsupportedPattern "Complex destination in ADD not yet implemented")
+      in
+      (* UPLC has unbounded integers — ON SIZE ERROR can never trigger natively.
+         We compile the normal path and the NOT ON SIZE ERROR handler. *)
+      wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
+  | SubtractStmt { source = src; dest; on_size_error; not_on_size_error } ->
+      let sub_body =
+        match dest with
+        | OpIdentifier id ->
+            Utils.CpsPatterns.binary_op_assign PSub
+              (transform_identifier ctx id)
+              (transform_operand ctx src.node)
+              id "sub"
+        | OpArrayAccess (arr, indices) ->
+            (match indices with
+             | [idx] ->
+                 (* Single dimension array update with subtraction *)
+                 let arr_term = transform_identifier ctx arr in
+                 let current_val = transform_operand ctx (OpArrayAccess (arr, indices)) in
+                 let k_sub = fresh_cont "sub_arr" in
+                 let diff = fresh_var "diff" in
+                 let src_val = transform_operand ctx src.node in
+                 let cont_body =
+                   let idx_term = transform_operand ctx idx in
+                   let updated_list =
+                     match idx with
+                     | OpInteger n ->
+                         ListUpdate.update_at_index arr_term n (TVar diff)
+                     | _ ->
+                         ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff)
+                   in
+                   TLet (arr, updated_list, mk_value VUnit)
+                 in
+                 TLetCont (k_sub, [diff], cont_body,
+                   TPrimApp (PSub, [current_val; src_val], k_sub))
+             | _ ->
+                 Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
+        | _ ->
+            Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented")
+      in
+      wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
+  | ComputeStmt { dest; expr; on_size_error; not_on_size_error } ->
+      let compute_body =
+        TLet (dest, transform_arith_expr ctx expr, mk_value VUnit)
+      in
+      wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
   | ValidateStmt vtype -> transform_validate ctx vtype
   | AssertStmt atype -> transform_assert ctx atype
   | RejectStmt reason ->

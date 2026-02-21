@@ -16,7 +16,7 @@ let rec collect_arith_locs acc expr =
 (** Collect locations from statements *)
 let rec collect_stmt_locs acc stmt =
   match stmt.node with
-  | ComputeStmt (id, expr) -> 
+  | ComputeStmt { dest = id; expr; _ } ->
       (* Track the destination variable and the compute operation *)
       let acc' = (id, stmt.loc) :: acc in
       (* Track the arithmetic operation location - using builtin names *)

@@ -110,8 +110,10 @@ let rec validate_statement collector stmt =
              "Cannot MOVE to a literal value"
        | _ -> ())
       
-  | ComputeStmt (_id, expr) ->
+  | ComputeStmt { expr; on_size_error; not_on_size_error; _ } ->
       (* Check for division by zero literals *)
+      Option.iter (List.iter (validate_statement collector)) on_size_error;
+      Option.iter (List.iter (validate_statement collector)) not_on_size_error;
       let rec check_div_zero = function
         | AEBinary (_, Divide, right) ->
             (match right.node with

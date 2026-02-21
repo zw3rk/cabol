@@ -157,9 +157,24 @@ type statement =
     }
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
-  | AddStmt of operand node * operand
-  | SubtractStmt of operand node * operand
-  | ComputeStmt of identifier * arithmetic_expr node
+  | AddStmt of {
+      source : operand node;
+      dest : operand;
+      on_size_error : statement node list option;
+      not_on_size_error : statement node list option;
+    }
+  | SubtractStmt of {
+      source : operand node;
+      dest : operand;
+      on_size_error : statement node list option;
+      not_on_size_error : statement node list option;
+    }
+  | ComputeStmt of {
+      dest : identifier;
+      expr : arithmetic_expr node;
+      on_size_error : statement node list option;
+      not_on_size_error : statement node list option;
+    }
   | InspectStmt of {
       target : identifier;
       tallying : identifier;

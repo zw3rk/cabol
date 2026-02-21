@@ -32,6 +32,7 @@ let opt_value = function
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token SEARCH END_SEARCH AT THRU
+%token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
@@ -455,17 +456,75 @@ move_statement:
 
 add_statement:
   | ADD src = operand TO dest = operand
-    { mk_node (AddStmt (mk_node src $startpos(src) $endpos(src), dest)) 
-              $startpos $endpos }
+    { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
+                          dest;
+                          on_size_error = None;
+                          not_on_size_error = None }) $startpos $endpos }
+  | ADD src = operand TO dest = operand
+    ose = on_size_error_clause
+    nose = option(not_on_size_error_clause)
+    END_ADD
+    { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
+                          dest;
+                          on_size_error = Some ose;
+                          not_on_size_error = nose }) $startpos $endpos }
+  | ADD src = operand TO dest = operand
+    nose = not_on_size_error_clause
+    END_ADD
+    { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
+                          dest;
+                          on_size_error = None;
+                          not_on_size_error = Some nose }) $startpos $endpos }
 
 subtract_statement:
   | SUBTRACT src = operand FROM dest = operand
-    { mk_node (SubtractStmt (mk_node src $startpos(src) $endpos(src), dest)) 
-              $startpos $endpos }
+    { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
+                               dest;
+                               on_size_error = None;
+                               not_on_size_error = None }) $startpos $endpos }
+  | SUBTRACT src = operand FROM dest = operand
+    ose = on_size_error_clause
+    nose = option(not_on_size_error_clause)
+    END_SUBTRACT
+    { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
+                               dest;
+                               on_size_error = Some ose;
+                               not_on_size_error = nose }) $startpos $endpos }
+  | SUBTRACT src = operand FROM dest = operand
+    nose = not_on_size_error_clause
+    END_SUBTRACT
+    { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
+                               dest;
+                               on_size_error = None;
+                               not_on_size_error = Some nose }) $startpos $endpos }
 
 compute_statement:
   | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
-    { mk_node (ComputeStmt (dest, expr)) $startpos $endpos }
+    { mk_node (ComputeStmt { dest; expr;
+                              on_size_error = None;
+                              not_on_size_error = None }) $startpos $endpos }
+  | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
+    ose = on_size_error_clause
+    nose = option(not_on_size_error_clause)
+    END_COMPUTE
+    { mk_node (ComputeStmt { dest; expr;
+                              on_size_error = Some ose;
+                              not_on_size_error = nose }) $startpos $endpos }
+  | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
+    nose = not_on_size_error_clause
+    END_COMPUTE
+    { mk_node (ComputeStmt { dest; expr;
+                              on_size_error = None;
+                              not_on_size_error = Some nose }) $startpos $endpos }
+
+(* ON SIZE ERROR / NOT ON SIZE ERROR clauses *)
+on_size_error_clause:
+  | ON SIZE ERROR stmts = nonempty_list(statement)
+    { stmts }
+
+not_on_size_error_clause:
+  | NOT ON SIZE ERROR stmts = nonempty_list(statement)
+    { stmts }
 
 inspect_statement:
   | INSPECT target = IDENTIFIER

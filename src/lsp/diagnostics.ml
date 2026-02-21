@@ -184,15 +184,21 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
     | Ast.MoveStmt (src, dst) ->
         check_operand src.loc src.node;
         check_operand stmt.Ast.loc dst
-    | Ast.AddStmt (op, dst) ->
-        check_operand op.loc op.node;
-        check_operand stmt.Ast.loc dst
-    | Ast.SubtractStmt (op, dst) ->
-        check_operand op.loc op.node;
-        check_operand stmt.Ast.loc dst
-    | Ast.ComputeStmt (dst, expr) ->
-        check_undefined_ident dst stmt.Ast.loc;
-        check_arith_expr_node expr
+    | Ast.AddStmt { source; dest; on_size_error; not_on_size_error } ->
+        check_operand source.loc source.node;
+        check_operand stmt.Ast.loc dest;
+        Option.iter (List.iter check_statement) on_size_error;
+        Option.iter (List.iter check_statement) not_on_size_error
+    | Ast.SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+        check_operand source.loc source.node;
+        check_operand stmt.Ast.loc dest;
+        Option.iter (List.iter check_statement) on_size_error;
+        Option.iter (List.iter check_statement) not_on_size_error
+    | Ast.ComputeStmt { dest; expr; on_size_error; not_on_size_error } ->
+        check_undefined_ident dest stmt.Ast.loc;
+        check_arith_expr_node expr;
+        Option.iter (List.iter check_statement) on_size_error;
+        Option.iter (List.iter check_statement) not_on_size_error
     | Ast.DisplayStmt op ->
         check_operand stmt.Ast.loc op
     | Ast.AcceptStmt -> ()

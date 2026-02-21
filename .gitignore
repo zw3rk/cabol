@@ -31,3 +31,10 @@ dune-project
 
 # Task management
 .gtd/
+
+# Nix build output symlink
+result
+
+# Generated UPLC from contract compilation (golden files are in test/golden/)
+test/contracts/*.uplc
+test/contracts/*.uplc.map

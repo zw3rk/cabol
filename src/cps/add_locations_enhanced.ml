@@ -58,7 +58,7 @@ let rec collect_arith_locs value_map acc expr =
 (** Collect locations from statements *)
 let rec collect_stmt_locs value_map acc stmt =
   match stmt.node with
-  | ComputeStmt (id, expr) -> 
+  | ComputeStmt { dest = id; expr; _ } ->
       (* Track the destination variable *)
       let acc' = (id, stmt.loc) :: acc in
       (* Track the entire COMPUTE expression *)

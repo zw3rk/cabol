@@ -174,15 +174,21 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | MoveStmt (src, dst) ->
         check_operand src.node;
         check_operand dst
-    | AddStmt (op, dst) ->
-        check_operand op.node;
-        check_operand dst
-    | SubtractStmt (op, dst) ->
-        check_operand op.node;
-        check_operand dst
-    | ComputeStmt (dst, expr) ->
-        check_identifier dst stmt.loc;
-        check_arith_expr_node expr
+    | AddStmt { source; dest; on_size_error; not_on_size_error } ->
+        check_operand source.node;
+        check_operand dest;
+        Option.iter (List.iter check_statement) on_size_error;
+        Option.iter (List.iter check_statement) not_on_size_error
+    | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+        check_operand source.node;
+        check_operand dest;
+        Option.iter (List.iter check_statement) on_size_error;
+        Option.iter (List.iter check_statement) not_on_size_error
+    | ComputeStmt { dest; expr; on_size_error; not_on_size_error } ->
+        check_identifier dest stmt.loc;
+        check_arith_expr_node expr;
+        Option.iter (List.iter check_statement) on_size_error;
+        Option.iter (List.iter check_statement) not_on_size_error
     | DisplayStmt op ->
         check_operand op
     | AcceptStmt -> ()
