@@ -206,8 +206,10 @@ let rec generate_term env = function
       (* Special case for builtin lambda application *)
       match (f, args) with
       | TValue (VBuiltin "lambda"), [ TVar param; body ] ->
-          (* Transform (builtin:lambda param body) into Lambda *)
-          Lambda (Name (param, 0), generate_term (Env.bind_var param env) body)
+          (* Transform (builtin:lambda param body) into Lambda.
+             Sanitize the parameter name consistently with TVar references
+             so the binder and uses agree (e.g., "I" → "I_v" everywhere). *)
+          Lambda (Name (sanitize_name param, 0), generate_term (Env.bind_var param env) body)
       | _ ->
           (* Normal function application *)
           let f_term = generate_term env f in

@@ -552,7 +552,10 @@ and transform_evaluate ctx expr when_clauses when_other =
     in
     build_chain when_clauses
   else
-    let expr_var = lookup_var ctx expr in
+    (* Resolve expr through transform_identifier so LINKAGE subordinate
+       fields (e.g. SCORE OF TEST-DATUM) produce proper TSelect chains
+       instead of unbound bare TVar references. *)
+    let expr_term = Transform_expr.transform_identifier ctx expr in
     let cases =
       List.map
         (fun (value_or_cond, stmts) ->
@@ -582,7 +585,6 @@ and transform_evaluate ctx expr when_clauses when_other =
                     transform_stmts ctx stmts,
                     mk_value VUnit ) )
           | RangeCond (low, high) ->
-              let expr_term = mk_var expr_var in
               let low_term = Transform_expr.transform_operand ctx low in
               let high_term = Transform_expr.transform_operand ctx high in
               let low_var = fresh_var "range_lo" in
@@ -606,7 +608,7 @@ and transform_evaluate ctx expr when_clauses when_other =
         when_clauses
     in
     let default = Option.map (transform_stmts ctx) when_other in
-    TCase (TVar expr_var, cases, default)
+    TCase (expr_term, cases, default)
 
 (** Transform PERFORM statement *)
 and transform_perform_stmt ctx = function
