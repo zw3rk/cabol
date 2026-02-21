@@ -1,6 +1,86 @@
 
-** Conflict (reduce/reduce) in state 319.
-** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET SEARCH RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE ASSERT ADD ACCEPT
+** Conflict (shift/reduce) in state 477.
+** Token involved: NOT
+** This state is reached from program after reading:
+
+identification_division option(environment_division) option(data_division) PROCEDURE DIVISION DOT IDENTIFIER DOT SUBTRACT operand FROM operand ON SIZE ERROR ADD operand TO operand
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division option(environment_division) option(data_division) procedure_division END CONTRACT IDENTIFIER DOT EOF 
+                                                                           PROCEDURE DIVISION DOT list(paragraph) 
+                                                                                                  paragraph list(paragraph) 
+                                                                                                  IDENTIFIER DOT list(sentence) 
+                                                                                                                 sentence list(sentence) 
+                                                                                                                 nonempty_list(statement) DOT 
+                                                                                                                 statement 
+                                                                                                                 subtract_statement 
+                                                                                                                 (?)
+
+** In state 477, looking ahead at NOT, reducing production
+** add_statement -> ADD operand TO operand
+** is permitted because of the following sub-derivation:
+
+SUBTRACT operand FROM operand on_size_error_clause option(not_on_size_error_clause) END_SUBTRACT // lookahead token appears because option(not_on_size_error_clause) can begin with NOT
+                              ON SIZE ERROR nonempty_list(statement) // lookahead token is inherited
+                                            statement // lookahead token is inherited
+                                            add_statement // lookahead token is inherited
+                                            ADD operand TO operand . 
+
+** In state 477, looking ahead at NOT, shifting is permitted
+** because of the following sub-derivation:
+
+SUBTRACT operand FROM operand on_size_error_clause option(not_on_size_error_clause) END_SUBTRACT 
+                              ON SIZE ERROR nonempty_list(statement) 
+                                            statement 
+                                            add_statement 
+                                            ADD operand TO operand not_on_size_error_clause END_ADD 
+                                                                   . NOT ON SIZE ERROR nonempty_list(statement) 
+
+** Conflict (shift/reduce) in state 443.
+** Token involved: NOT
+** This state is reached from program after reading:
+
+identification_division option(environment_division) option(data_division) PROCEDURE DIVISION DOT IDENTIFIER DOT SUBTRACT operand FROM operand ON SIZE ERROR COMPUTE IDENTIFIER EQUAL arithmetic_expression
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division option(environment_division) option(data_division) procedure_division END CONTRACT IDENTIFIER DOT EOF 
+                                                                           PROCEDURE DIVISION DOT list(paragraph) 
+                                                                                                  paragraph list(paragraph) 
+                                                                                                  IDENTIFIER DOT list(sentence) 
+                                                                                                                 sentence list(sentence) 
+                                                                                                                 nonempty_list(statement) DOT 
+                                                                                                                 statement 
+                                                                                                                 subtract_statement 
+                                                                                                                 (?)
+
+** In state 443, looking ahead at NOT, reducing production
+** compute_statement -> COMPUTE IDENTIFIER EQUAL arithmetic_expression
+** is permitted because of the following sub-derivation:
+
+SUBTRACT operand FROM operand on_size_error_clause option(not_on_size_error_clause) END_SUBTRACT // lookahead token appears because option(not_on_size_error_clause) can begin with NOT
+                              ON SIZE ERROR nonempty_list(statement) // lookahead token is inherited
+                                            statement // lookahead token is inherited
+                                            compute_statement // lookahead token is inherited
+                                            COMPUTE IDENTIFIER EQUAL arithmetic_expression . 
+
+** In state 443, looking ahead at NOT, shifting is permitted
+** because of the following sub-derivation:
+
+SUBTRACT operand FROM operand on_size_error_clause option(not_on_size_error_clause) END_SUBTRACT 
+                              ON SIZE ERROR nonempty_list(statement) 
+                                            statement 
+                                            compute_statement 
+                                            COMPUTE IDENTIFIER EQUAL arithmetic_expression not_on_size_error_clause END_COMPUTE 
+                                                                                           . NOT ON SIZE ERROR nonempty_list(statement) 
+
+** Conflict (reduce/reduce) in state 342.
+** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET SEARCH RPAREN REJECT PERFORM MOVE INSPECT IF GOBACK EVALUATE DISPLAY COMPUTE CALL ASSERT ADD ACCEPT
 ** The following explanations concentrate on token RPAREN.
 ** This state is reached from program after reading:
 
@@ -22,7 +102,7 @@ identification_division option(environment_division) option(data_division) proce
                                                                                                                     condition_term 
                                                                                                                     (?)
 
-** In state 319, looking ahead at RPAREN, reducing production
+** In state 342, looking ahead at RPAREN, reducing production
 ** condition_term -> IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
@@ -30,7 +110,7 @@ LPAREN condition RPAREN // lookahead token appears
        condition_term // lookahead token is inherited
        IDENTIFIER . 
 
-** In state 319, looking ahead at RPAREN, reducing production
+** In state 342, looking ahead at RPAREN, reducing production
 ** operand -> IDENTIFIER
 ** is permitted because of the following sub-derivation:
 
@@ -38,3 +118,43 @@ arithmetic_expression comparison_op arithmetic_expression
 LPAREN arithmetic_expression RPAREN // lookahead token appears
        operand // lookahead token is inherited
        IDENTIFIER . 
+
+** Conflict (shift/reduce) in state 296.
+** Token involved: NOT
+** This state is reached from program after reading:
+
+identification_division option(environment_division) option(data_division) PROCEDURE DIVISION DOT IDENTIFIER DOT SUBTRACT operand FROM operand ON SIZE ERROR SUBTRACT operand FROM operand
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division option(environment_division) option(data_division) procedure_division END CONTRACT IDENTIFIER DOT EOF 
+                                                                           PROCEDURE DIVISION DOT list(paragraph) 
+                                                                                                  paragraph list(paragraph) 
+                                                                                                  IDENTIFIER DOT list(sentence) 
+                                                                                                                 sentence list(sentence) 
+                                                                                                                 nonempty_list(statement) DOT 
+                                                                                                                 statement 
+                                                                                                                 subtract_statement 
+                                                                                                                 (?)
+
+** In state 296, looking ahead at NOT, shifting is permitted
+** because of the following sub-derivation:
+
+SUBTRACT operand FROM operand on_size_error_clause option(not_on_size_error_clause) END_SUBTRACT 
+                              ON SIZE ERROR nonempty_list(statement) 
+                                            statement 
+                                            subtract_statement 
+                                            SUBTRACT operand FROM operand not_on_size_error_clause END_SUBTRACT 
+                                                                          . NOT ON SIZE ERROR nonempty_list(statement) 
+
+** In state 296, looking ahead at NOT, reducing production
+** subtract_statement -> SUBTRACT operand FROM operand
+** is permitted because of the following sub-derivation:
+
+SUBTRACT operand FROM operand on_size_error_clause option(not_on_size_error_clause) END_SUBTRACT // lookahead token appears because option(not_on_size_error_clause) can begin with NOT
+                              ON SIZE ERROR nonempty_list(statement) // lookahead token is inherited
+                                            statement // lookahead token is inherited
+                                            subtract_statement // lookahead token is inherited
+                                            SUBTRACT operand FROM operand . 

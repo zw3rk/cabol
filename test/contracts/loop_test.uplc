@@ -15,7 +15,7 @@
                                       [(lam v3_md_fields
                                          [(lam LOOP_DATUM
                                             [(lam loop_1
-                                               [(lam loop_9 (con unit ()))
+                                               [(lam loop_11 (con unit ()))
                                                  [(lam f
                                                     [(lam x
                                                        [f (lam v [x x v])])
@@ -24,21 +24,22 @@
                                                    (lam self
                                                      (lam I
                                                        (force
-                                                         [(builtin ifThenElse)
+                                                         [(force
+                                                            (builtin ifThenElse))
                                                            [(builtin lessThanInteger)
                                                              (con integer 3)
-                                                             I]
+                                                             I_v]
                                                            (delay
                                                              (con unit ()))
                                                            (delay
-                                                             [(lam body_result_22
-                                                                [(lam I
-                                                                   [self I])
+                                                             [(lam body_result_24
+                                                                [(lam I_v
+                                                                   [self I_v])
                                                                   [(builtin addInteger)
-                                                                    I
+                                                                    I_v
                                                                     (con integer 1)]])
-                                                               [(lam loop_13
-                                                                  [loop_13
+                                                               [(lam loop_15
+                                                                  [loop_15
                                                                     (con integer 1)])
                                                                  [(lam f
                                                                     [(lam x
@@ -52,25 +53,30 @@
                                                                    (lam self
                                                                     (lam J
                                                                     (force
-                                                                    [(builtin ifThenElse)
+                                                                    [(force
+                                                                    (builtin ifThenElse))
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 3)
                                                                     J]
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
-                                                                    [(lam body_result_20
+                                                                    [(lam body_result_22
                                                                     [(lam J
                                                                     [self J])
                                                                     [(builtin addInteger)
                                                                     J
                                                                     (con integer 1)]])
-                                                                    [(lam add_result_18
+                                                                    [(lam add_result_20
                                                                     (con unit ()))
                                                                     [(builtin addInteger)
-                                                                    [(builtin headList)
-                                                                    [(builtin tailList)
-                                                                    [(builtin sndPair)
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
                                                                     [(builtin unConstrData)
                                                                     LOOP_DATUM]]]]
                                                                     J]]])])))]]])])))]])
@@ -80,40 +86,54 @@
                                                 (lam self
                                                   (lam I
                                                     (force
-                                                      [(builtin ifThenElse)
-                                                        [(builtin lessThanInteger)
-                                                          [(builtin headList)
-                                                            [(builtin sndPair)
-                                                              [(builtin unConstrData)
-                                                                LOOP_DATUM]]]
-                                                          I]
+                                                      [(force
+                                                         (builtin ifThenElse))
+                                                        [(lam y_3_int_5
+                                                           [(builtin lessThanInteger)
+                                                             y_3_int_5
+                                                             I_v])
+                                                          [(builtin unIData)
+                                                            [(force
+                                                               (builtin headList))
+                                                              [(force
+                                                                 (force
+                                                                   (builtin sndPair)))
+                                                                [(builtin unConstrData)
+                                                                  LOOP_DATUM]]]]]
                                                         (delay (con unit ()))
                                                         (delay
-                                                          [(lam body_result_8
-                                                             [(lam I [self I])
+                                                          [(lam body_result_10
+                                                             [(lam I_v
+                                                                [self I_v])
                                                                [(builtin addInteger)
-                                                                 I
+                                                                 I_v
                                                                  (con integer 1)]])
-                                                            [(lam add_result_6
+                                                            [(lam add_result_8
                                                                (con unit ()))
                                                               [(builtin addInteger)
-                                                                [(builtin headList)
-                                                                  [(builtin tailList)
-                                                                    [(builtin sndPair)
+                                                                [(force
+                                                                   (builtin headList))
+                                                                  [(force
+                                                                    (builtin tailList))
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
                                                                     [(builtin unConstrData)
                                                                     LOOP_DATUM]]]]
-                                                                I]]])])))]])
-                                           [(builtin headList) v3_md_fields]])
-                                        [(builtin sndPair) v3_md_pair]])
+                                                                I_v]]])])))]])
+                                           [(force (builtin headList))
+                                             v3_md_fields]])
+                                        [(force (force (builtin sndPair)))
+                                          v3_md_pair]])
                                      [(builtin unConstrData) v3_maybeDatum]])
-                                  [(builtin headList) v3_si_tail]])
-                               [(builtin tailList) v3_si_fields]])
-                            [(builtin sndPair) v3_si_pair]])
+                                  [(force (builtin headList)) v3_si_tail]])
+                               [(force (builtin tailList)) v3_si_fields]])
+                            [(force (force (builtin sndPair))) v3_si_pair]])
                          [(builtin unConstrData) v3_scriptInfo]])
-                      [(builtin headList) v3_ctx_tail2]])
-                   [(builtin tailList) v3_ctx_tail1]])
-                [(builtin headList) v3_ctx_tail1]])
-             [(builtin tailList) v3_ctx_fields]])
-          [(builtin headList) v3_ctx_fields]])
-       [(builtin sndPair) v3_ctx_pair]])
+                      [(force (builtin headList)) v3_ctx_tail2]])
+                   [(force (builtin tailList)) v3_ctx_tail1]])
+                [(force (builtin headList)) v3_ctx_tail1]])
+             [(force (builtin tailList)) v3_ctx_fields]])
+          [(force (builtin headList)) v3_ctx_fields]])
+       [(force (force (builtin sndPair))) v3_ctx_pair]])
     [(builtin unConstrData) ctx]]))

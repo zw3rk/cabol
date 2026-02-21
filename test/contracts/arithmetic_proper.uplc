@@ -15,49 +15,77 @@
                                       [(lam v3_md_fields
                                          [(lam CALCULATION_DATUM
                                             [(lam TOTAL_PRICE
-                                               [(lam ignore_16 (con unit ()))
+                                               [(lam ignore_24 (con unit ()))
                                                  (force
-                                                   [(builtin ifThenElse)
-                                                     [(builtin lessThanInteger)
-                                                       [(builtin headList)
-                                                         [(builtin sndPair)
-                                                           [(builtin unConstrData)
-                                                             CALCULATION_REDEEMER]]]
-                                                       TOTAL_PRICE]
+                                                   [(force
+                                                      (builtin ifThenElse))
+                                                     [(lam x_19_int_22
+                                                        [(builtin lessThanInteger)
+                                                          x_19_int_22
+                                                          TOTAL_PRICE])
+                                                       [(builtin unIData)
+                                                         [(force
+                                                            (builtin headList))
+                                                           [(force
+                                                              (force
+                                                                (builtin sndPair)))
+                                                             [(builtin unConstrData)
+                                                               CALCULATION_REDEEMER]]]]]
                                                      (delay (error))
                                                      (delay (con unit ()))])])
                                               [(lam y_3
-                                                 [(builtin addInteger)
-                                                   [(builtin headList)
-                                                     [(builtin sndPair)
-                                                       [(builtin unConstrData)
-                                                         CALCULATION_DATUM]]]
-                                                   y_3])
-                                                [(lam x_6
+                                                 [(lam x_2_int_5
+                                                    [(builtin addInteger)
+                                                      x_2_int_5
+                                                      y_3])
+                                                   [(builtin unIData)
+                                                     [(force
+                                                        (builtin headList))
+                                                       [(force
+                                                          (force
+                                                            (builtin sndPair)))
+                                                         [(builtin unConstrData)
+                                                           CALCULATION_DATUM]]]]])
+                                                [(lam x_8
                                                    [(builtin divideInteger)
-                                                     x_6
+                                                     x_8
                                                      (con integer 100)])
-                                                  [(builtin multiplyInteger)
-                                                    [(builtin headList)
-                                                      [(builtin sndPair)
-                                                        [(builtin unConstrData)
-                                                          CALCULATION_DATUM]]]
-                                                    [(builtin headList)
-                                                      [(builtin tailList)
-                                                        [(builtin sndPair)
+                                                  [(lam x_12_int_15
+                                                     [(lam y_13_int_16
+                                                        [(builtin multiplyInteger)
+                                                          x_12_int_15
+                                                          y_13_int_16])
+                                                       [(builtin unIData)
+                                                         [(force
+                                                            (builtin headList))
+                                                           [(force
+                                                              (builtin tailList))
+                                                             [(force
+                                                                (force
+                                                                  (builtin sndPair)))
+                                                               [(builtin unConstrData)
+                                                                 CALCULATION_DATUM]]]]]])
+                                                    [(builtin unIData)
+                                                      [(force
+                                                         (builtin headList))
+                                                        [(force
+                                                           (force
+                                                             (builtin sndPair)))
                                                           [(builtin unConstrData)
                                                             CALCULATION_DATUM]]]]]]]])
-                                           [(builtin headList) v3_md_fields]])
-                                        [(builtin sndPair) v3_md_pair]])
+                                           [(force (builtin headList))
+                                             v3_md_fields]])
+                                        [(force (force (builtin sndPair)))
+                                          v3_md_pair]])
                                      [(builtin unConstrData) v3_maybeDatum]])
-                                  [(builtin headList) v3_si_tail]])
-                               [(builtin tailList) v3_si_fields]])
-                            [(builtin sndPair) v3_si_pair]])
+                                  [(force (builtin headList)) v3_si_tail]])
+                               [(force (builtin tailList)) v3_si_fields]])
+                            [(force (force (builtin sndPair))) v3_si_pair]])
                          [(builtin unConstrData) v3_scriptInfo]])
-                      [(builtin headList) v3_ctx_tail2]])
-                   [(builtin tailList) v3_ctx_tail1]])
-                [(builtin headList) v3_ctx_tail1]])
-             [(builtin tailList) v3_ctx_fields]])
-          [(builtin headList) v3_ctx_fields]])
-       [(builtin sndPair) v3_ctx_pair]])
+                      [(force (builtin headList)) v3_ctx_tail2]])
+                   [(force (builtin tailList)) v3_ctx_tail1]])
+                [(force (builtin headList)) v3_ctx_tail1]])
+             [(force (builtin tailList)) v3_ctx_fields]])
+          [(force (builtin headList)) v3_ctx_fields]])
+       [(force (force (builtin sndPair))) v3_ctx_pair]])
     [(builtin unConstrData) ctx]]))

@@ -14,42 +14,66 @@
                                    [(lam v3_md_pair
                                       [(lam v3_md_fields
                                          [(lam CALCULATION_DATUM
-                                            [(lam ignore_8 (con unit ()))
+                                            [(lam ignore_14 (con unit ()))
                                               (force
-                                                [(builtin ifThenElse)
+                                                [(force (builtin ifThenElse))
                                                   [(lam x_1
-                                                     [(builtin equalsInteger)
-                                                       x_1
-                                                       [(builtin headList)
-                                                         [(builtin tailList)
-                                                           [(builtin tailList)
-                                                             [(builtin sndPair)
-                                                               [(builtin unConstrData)
-                                                                 CALCULATION_DATUM]]]]]])
-                                                    [(lam result_7 result_7)
-                                                      [(builtin addInteger)
-                                                        [(builtin headList)
-                                                          [(builtin sndPair)
+                                                     [(lam y_2_int_4
+                                                        [(builtin equalsInteger)
+                                                          x_1
+                                                          y_2_int_4])
+                                                       [(builtin unIData)
+                                                         [(force
+                                                            (builtin headList))
+                                                           [(force
+                                                              (builtin tailList))
+                                                             [(force
+                                                                (builtin tailList))
+                                                               [(force
+                                                                  (force
+                                                                    (builtin sndPair)))
+                                                                 [(builtin unConstrData)
+                                                                   CALCULATION_DATUM]]]]]]])
+                                                    [(lam x_7_int_10
+                                                       [(lam y_8_int_11
+                                                          [(lam result_9
+                                                             result_9)
+                                                            [(builtin addInteger)
+                                                              x_7_int_10
+                                                              y_8_int_11]])
+                                                         [(builtin unIData)
+                                                           [(force
+                                                              (builtin headList))
+                                                             [(force
+                                                                (builtin tailList))
+                                                               [(force
+                                                                  (force
+                                                                    (builtin sndPair)))
+                                                                 [(builtin unConstrData)
+                                                                   CALCULATION_DATUM]]]]]])
+                                                      [(builtin unIData)
+                                                        [(force
+                                                           (builtin headList))
+                                                          [(force
+                                                             (force
+                                                               (builtin sndPair)))
                                                             [(builtin unConstrData)
-                                                              CALCULATION_DATUM]]]
-                                                        [(builtin headList)
-                                                          [(builtin tailList)
-                                                            [(builtin sndPair)
-                                                              [(builtin unConstrData)
-                                                                CALCULATION_DATUM]]]]]]]
+                                                              CALCULATION_DATUM]]]]]]
                                                   (delay (con unit ()))
                                                   (delay (error))])])
-                                           [(builtin headList) v3_md_fields]])
-                                        [(builtin sndPair) v3_md_pair]])
+                                           [(force (builtin headList))
+                                             v3_md_fields]])
+                                        [(force (force (builtin sndPair)))
+                                          v3_md_pair]])
                                      [(builtin unConstrData) v3_maybeDatum]])
-                                  [(builtin headList) v3_si_tail]])
-                               [(builtin tailList) v3_si_fields]])
-                            [(builtin sndPair) v3_si_pair]])
+                                  [(force (builtin headList)) v3_si_tail]])
+                               [(force (builtin tailList)) v3_si_fields]])
+                            [(force (force (builtin sndPair))) v3_si_pair]])
                          [(builtin unConstrData) v3_scriptInfo]])
-                      [(builtin headList) v3_ctx_tail2]])
-                   [(builtin tailList) v3_ctx_tail1]])
-                [(builtin headList) v3_ctx_tail1]])
-             [(builtin tailList) v3_ctx_fields]])
-          [(builtin headList) v3_ctx_fields]])
-       [(builtin sndPair) v3_ctx_pair]])
+                      [(force (builtin headList)) v3_ctx_tail2]])
+                   [(force (builtin tailList)) v3_ctx_tail1]])
+                [(force (builtin headList)) v3_ctx_tail1]])
+             [(force (builtin tailList)) v3_ctx_fields]])
+          [(force (builtin headList)) v3_ctx_fields]])
+       [(force (force (builtin sndPair))) v3_ctx_pair]])
     [(builtin unConstrData) ctx]]))
