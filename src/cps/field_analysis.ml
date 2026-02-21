@@ -19,6 +19,8 @@ type field_info = {
   linkage_fields : (string * field_entry list) list;
   (* Parameter names in order *)
   linkage_param_names : string list;
+  (* Encoding for each variable — determines field access pattern in codegen *)
+  var_encodings : (string * Cps_ast.value_encoding) list;
 }
 (** Field information for code generation *)
 
@@ -26,6 +28,7 @@ let empty_field_info =
   {
     linkage_fields = [];
     linkage_param_names = [];
+    var_encodings = [];
   }
 
 (** Get numeric level from level type *)
@@ -108,6 +111,7 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
   {
     linkage_fields;
     linkage_param_names;
+    var_encodings = [];
   }
 
 (** Analyze a CPS program to determine which fields are accessed *)
@@ -167,6 +171,7 @@ let filter_used_fields field_info accesses =
   {
     linkage_fields = List.map filter_record field_info.linkage_fields;
     linkage_param_names = field_info.linkage_param_names;
+    var_encodings = field_info.var_encodings;
   }
 
 (** Find a field entry by its hierarchical path *)
@@ -187,6 +192,8 @@ let analyze_program (ast_program : Cabol_common.Ast.program)
     (cps_program : Cps_ast.program) : field_info =
   (* Collect all field declarations *)
   let all_fields = collect_field_info ast_program in
+  (* Attach var_encodings from CPS program *)
+  let all_fields = { all_fields with var_encodings = cps_program.var_encodings } in
   (* Find which fields are actually accessed *)
   let accessed_fields = analyze_field_access cps_program.body in
   (* Return only the fields that are used *)

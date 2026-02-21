@@ -295,11 +295,21 @@ let rec generate_term env = function
           | Some position ->
               (* Generate the record term *)
               let record_term = generate_term env (TVar record_name) in
-              (* Generate field access using position *)
-              (* For Plutus Data structures (all LINKAGE SECTION params), we need to destructure *)
-              (* Check if this is one of the linkage parameters *)
+              (* Generate field access using position.
+                 The access pattern depends on the variable's encoding:
+                 - PlutusData (LINKAGE params): UnConstrData → SndPair → TailList^n → HeadList
+                 - ChurchEncoded (WORKING-STORAGE): FstPair/SndPair on Church pairs *)
+              let encoding =
+                match List.assoc_opt record_name env.field_info.var_encodings with
+                | Some enc -> enc
+                | None ->
+                    (* Fallback: if in linkage_param_names, treat as PlutusData *)
+                    if List.mem record_name env.field_info.linkage_param_names
+                    then Cabol_cps.Cps_ast.PlutusData
+                    else Cabol_cps.Cps_ast.ChurchEncoded
+              in
               if
-                List.mem record_name env.field_info.linkage_param_names
+                encoding = Cabol_cps.Cps_ast.PlutusData
               then
                 (* Assume these are Data values encoded as lists *)
                 (* Apply tailList position times, then headList *)

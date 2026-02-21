@@ -814,8 +814,22 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   let purpose = prog.identification.node.script_purpose in
   let v3_body = generate_v3_preamble purpose ctx.linkage_param_names body_with_ws in
 
+  (* Build encoding map: LINKAGE params → PlutusData, WS vars → ChurchEncoded.
+     The V3 preamble destructures "ctx" into the individual LINKAGE names,
+     so we map each LINKAGE name to PlutusData. *)
+  let var_encodings =
+    let linkage_encodings =
+      List.map (fun name -> (name, PlutusData)) ctx.linkage_param_names
+    in
+    let ws_encodings =
+      List.map (fun (name, _) -> (name, ChurchEncoded)) ws_vars
+    in
+    linkage_encodings @ ws_encodings
+  in
+
   {
     name = prog.identification.node.contract_id;
     params = ["ctx"];
     body = v3_body;
+    var_encodings;
   }

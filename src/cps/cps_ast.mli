@@ -11,6 +11,11 @@ type var = string
 type cont = string
 (** Continuation identifiers *)
 
+(** How a value is encoded at runtime.
+    - [ChurchEncoded]: nested Church-pair encoding (FstPair/SndPair on lambdas)
+    - [PlutusData]: Plutus Data encoding (UnConstrData/SndPair/HeadList/TailList) *)
+type value_encoding = ChurchEncoded | PlutusData
+
 (** Primitive values *)
 type value =
   | VInt of int (* Integer literal *)
@@ -102,6 +107,8 @@ type program = {
   name : string;  (** Contract name *)
   params : var list;  (** Parameters (datum, redeemer, context) *)
   body : term;  (** Main body *)
+  var_encodings : (var * value_encoding) list;
+    (** Encoding for each variable: LINKAGE → PlutusData, WS → ChurchEncoded *)
 }
 (** Top-level CPS program *)
 

@@ -16,6 +16,8 @@ type field_info = {
   linkage_fields : (string * field_entry list) list;
   (* Parameter names in order *)
   linkage_param_names : string list;
+  (* Encoding for each variable — determines field access pattern in codegen *)
+  var_encodings : (string * Cps_ast.value_encoding) list;
 }
 (** Field information for code generation *)
 
