@@ -161,13 +161,25 @@ test-pluc-eval: ## Evaluate golden UPLC files with pluc (parse + eval smoke test
 	echo ""; \
 	echo "Results: $$pass passed, $$fail failed"
 
-test-pluc-costs: ## Measure execution costs for golden UPLC files
+test-pluc-costs: ## 📊 Measure UPLC execution costs with mock ScriptContext
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
-	@echo "Measuring execution costs with pluc..."
-	@echo "(Note: full cost measurement requires ScriptContext arguments)"
-	@for f in test/golden/*.uplc; do \
-		echo "─── $$f ───"; \
-		$(PLUC) --costs-stdout "$$f" 2>&1 || true; \
+	@echo "Measuring UPLC execution costs via pluc..."
+	@echo ""
+	@echo "Lambda evaluation costs (no ScriptContext applied):"
+	@for f in test/golden/always_accept.uplc test/golden/vesting.uplc test/golden/minimal.uplc; do \
+		costs=$$($(PLUC) --costs-stdout "$$f" 2>/dev/null | grep -oE 'cpu: [0-9]+ \| mem: [0-9]+' || echo "N/A"); \
+		printf "  %-40s %s\n" "$$(basename $$f)" "$$costs"; \
+	done
+	@echo ""
+	@echo "Full evaluation costs (with mock ScriptContext):"
+	@TXINFO="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; \
+	CTX="(con data (Constr 0 [$$TXINFO, Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 42]]]]))"; \
+	for contract in always_accept test_simple_accept minimal vesting test_goto_def time_validation_test; do \
+		f="test/golden/$$contract.uplc"; \
+		if [ -f "$$f" ]; then \
+			costs=$$($(PLUC) --costs-stdout "$$f" --arg "$$CTX" 2>/dev/null | grep -oE 'cpu: [0-9]+ \| mem: [0-9]+' || echo "error/timeout"); \
+			printf "  %-40s %s\n" "$$contract" "$$costs"; \
+		fi; \
 	done
 
 test-pluc-integration: ## End-to-end pluc evaluation with mock ScriptContext
