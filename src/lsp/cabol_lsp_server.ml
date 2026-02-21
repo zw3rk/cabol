@@ -1,6 +1,6 @@
 (* CABOL Language Server Protocol implementation *)
 
-open Lsp.Types
+open Lsp.Types [@@warning "-33"]
 open Linol_lwt
 open Cabol_common
 
@@ -34,7 +34,7 @@ class cabol_lsp_server =
                   let uri = match text_document with
                     | `Assoc td -> 
                         (match List.assoc "uri" td with
-                         | `String u -> Obj.magic u  (* Force cast string to DocumentUri.t *)
+                         | `String u -> DocumentUri.t_of_yojson (`String u)
                          | _ -> raise Not_found)
                     | _ -> raise Not_found
                   in
@@ -74,7 +74,7 @@ class cabol_lsp_server =
                   let uri = match text_document with
                     | `Assoc td -> 
                         (match List.assoc "uri" td with
-                         | `String u -> Obj.magic u  (* Force cast string to DocumentUri.t *)
+                         | `String u -> DocumentUri.t_of_yojson (`String u)
                          | _ -> raise Not_found)
                     | _ -> raise Not_found
                   in
@@ -134,7 +134,7 @@ class cabol_lsp_server =
                   let uri = match text_document with
                     | `Assoc td -> 
                         (match List.assoc "uri" td with
-                         | `String u -> Obj.magic u  (* Force cast string to DocumentUri.t *)
+                         | `String u -> DocumentUri.t_of_yojson (`String u)
                          | _ -> raise Not_found)
                     | _ -> raise Not_found
                   in
@@ -227,7 +227,7 @@ class cabol_lsp_server =
       Lsp_logger.log "spawn_query_handler called";
       Lwt.async f
       
-    method on_notif_doc_did_open ~notify_back doc ~content =
+    method on_notif_doc_did_open ~notify_back doc ~content:_ =
       notify_back_ref <- Some notify_back;
       let params = DidOpenTextDocumentParams.create ~textDocument:doc in
       self#on_notification_doc_did_open params
@@ -237,13 +237,13 @@ class cabol_lsp_server =
       let params = DidCloseTextDocumentParams.create ~textDocument:doc in
       self#on_notification_doc_did_close params
       
-    method on_notif_doc_did_change ~notify_back doc changes ~old_content ~new_content =
+    method on_notif_doc_did_change ~notify_back doc changes ~old_content:_ ~new_content:_ =
       notify_back_ref <- Some notify_back;
       let params = DidChangeTextDocumentParams.create ~textDocument:doc ~contentChanges:changes in
       self#on_notification_doc_did_change params
     
     (* Initialize method - try Linol's expected name *)
-    method! on_req_initialize ~notify_back init_params =
+    method! on_req_initialize ~notify_back:_ init_params =
       Lsp_logger.log "on_req_initialize called";
       (* Store client capabilities *)
       state <- Lsp_state.set_client_capabilities state init_params.InitializeParams.capabilities;
@@ -287,7 +287,7 @@ class cabol_lsp_server =
       Lsp_logger.log "on_notification_doc_did_open called";
       match Document_manager.on_document_open state params with
       | Some (uri, diagnostics) ->
-          let params = PublishDiagnosticsParams.create ()
+          let _params = PublishDiagnosticsParams.create ()
             ~uri
             ~diagnostics
           in
@@ -297,7 +297,7 @@ class cabol_lsp_server =
     method on_notification_doc_did_change params =
       match Document_manager.on_document_change state params with
       | Some (uri, diagnostics) ->
-          let params = PublishDiagnosticsParams.create ()
+          let _params = PublishDiagnosticsParams.create ()
             ~uri
             ~diagnostics
           in
@@ -307,7 +307,7 @@ class cabol_lsp_server =
     method on_notification_doc_did_close params =
       match Document_manager.on_document_close state params with
       | Some (uri, diagnostics) ->
-          let params = PublishDiagnosticsParams.create ()
+          let _params = PublishDiagnosticsParams.create ()
             ~uri
             ~diagnostics
           in
@@ -315,7 +315,7 @@ class cabol_lsp_server =
       | None -> Linol_lwt.return ()
     
     (* Hover request - using Linol's interface *)
-    method! on_req_hover ~notify_back ~id ~uri ~pos ~workDoneToken:_ doc_state =
+    method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ doc_state =
       try
         Lsp_logger.log (Printf.sprintf "on_req_hover called for %s at %d:%d" 
           (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
@@ -557,7 +557,7 @@ class cabol_lsp_server =
         Linol_lwt.return None
     
     (* Go to definition *)
-    method! on_req_definition ~notify_back ~id ~uri ~pos ~workDoneToken ~partialResultToken doc_state =
+    method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ ~partialResultToken:_ doc_state =
       Lsp_logger.log (Printf.sprintf "on_req_definition called for %s at %d:%d" 
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
@@ -566,7 +566,7 @@ class cabol_lsp_server =
       | Some doc ->
           match doc.ast with
           | None -> Linol_lwt.return None
-          | Some ast ->
+          | Some _ast ->
               (* Get word at position using doc_state *)
               match self#get_word_at_position doc_state.content pos with
               | None -> 
@@ -585,14 +585,14 @@ class cabol_lsp_server =
     
     
     (* Document symbols *)
-    method! on_req_symbol ~notify_back ~id ~uri ~workDoneToken ~partialResultToken doc_state =
+    method! on_req_symbol ~notify_back:_ ~id:_ ~uri ~workDoneToken:_ ~partialResultToken:_ _doc_state =
       Lsp_logger.log (Printf.sprintf "on_req_symbol called for %s" 
         (DocumentUri.to_path uri));
       let symbols = Document_manager.get_document_symbols state uri in
       Linol_lwt.return (Some (`DocumentSymbol symbols : [ `DocumentSymbol of DocumentSymbol.t list | `SymbolInformation of SymbolInformation.t list ]))
     
     (* Completion *)
-    method! on_req_completion ~notify_back ~id ~uri ~pos ~ctx ~workDoneToken ~partialResultToken doc_state =
+    method! on_req_completion ~notify_back:_ ~id:_ ~uri ~pos ~ctx:_ ~workDoneToken:_ ~partialResultToken:_ doc_state =
       Lsp_logger.log (Printf.sprintf "on_req_completion called for %s at %d:%d" 
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       

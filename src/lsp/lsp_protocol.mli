@@ -14,9 +14,6 @@ val make_server_capabilities : unit -> ServerCapabilities.t
 (** Convert CABOL AST location to LSP range *)
 val ast_loc_to_range : Cabol_common.Ast.loc -> Range.t
 
-(** Convert parser error to LSP diagnostic *)
-val parse_error_to_diagnostic : Cabol_parser.Parse.parse_error -> Diagnostic.t
-
 (** Convert CPS transformation error to diagnostic *)
 val cps_error_to_diagnostic : loc:Cabol_common.Ast.loc -> Cabol_cps.Transform_error.t -> Diagnostic.t
 

@@ -28,13 +28,7 @@ let diagnostic_of_error (error : string) (loc : Cabol_common.Ast.loc) : Diagnost
     ~source:"cabol"
     ~message:error
 
-(* Convert parser error to diagnostic - stub *)
-let parse_error_to_diagnostic _error =
-  (* TODO: Extract location from parse error *)
-  let dummy_loc = Cabol_common.Ast.dummy_loc in
-  diagnostic_of_error "Parse error" dummy_loc
-
-(* Convert CPS error to diagnostic - stub *)
+(* Convert CPS error to diagnostic *)
 let cps_error_to_diagnostic ~loc _error =
   diagnostic_of_error "CPS transformation error" loc
 

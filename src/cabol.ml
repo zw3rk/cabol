@@ -244,13 +244,42 @@ let preprocess_command filename copy_dirs =
 let batch_command (opts : Cli_args.batch_options) =
   Batch_compile.run_batch opts
 
+(** Watch mode: uses `find` + `entr` to re-compile on .cabol file changes.
+
+    Locates all .cabol files in the watch directories and pipes them to
+    `entr -c` which clears the screen and re-runs the batch compile command
+    whenever a source file is modified. Requires `entr` to be on PATH
+    (available in the Nix devShell). *)
 let watch_command (opts : Cli_args.watch_options) =
-  Printf.eprintf "Watch mode not yet implemented\n";
-  Printf.eprintf "Would watch directories: %s\n" 
-    (String.concat ", " opts.Cli_args.watch_dirs);
-  Printf.eprintf "Output to: %s\n" opts.output_dir;
-  (* TODO: Implement file watching using inotify or similar *)
-  exit 1
+  (* Build the batch compile command to re-run on changes *)
+  let batch_args = Buffer.create 128 in
+  Buffer.add_string batch_args "cabol batch";
+  List.iter (fun dir ->
+    Buffer.add_string batch_args " ";
+    Buffer.add_string batch_args (Filename.quote dir)
+  ) opts.Cli_args.watch_dirs;
+  Buffer.add_string batch_args " --output-dir ";
+  Buffer.add_string batch_args (Filename.quote opts.output_dir);
+  if opts.source_map then Buffer.add_string batch_args " --source-map";
+  if opts.validate then Buffer.add_string batch_args " --validate";
+  if opts.verbose then Buffer.add_string batch_args " --verbose";
+  List.iter (fun dir ->
+    Buffer.add_string batch_args " --copy-dir ";
+    Buffer.add_string batch_args (Filename.quote dir)
+  ) opts.copy_dirs;
+  let batch_cmd = Buffer.contents batch_args in
+
+  (* Build the find command to locate .cabol files in watch dirs *)
+  let find_dirs = String.concat " " (List.map Filename.quote opts.watch_dirs) in
+  let find_cmd = Printf.sprintf "find %s -name '*.cabol' -type f" find_dirs in
+
+  Printf.eprintf "Watching %s for .cabol changes...\n%!"
+    (String.concat ", " opts.watch_dirs);
+  Printf.eprintf "Press q to quit.\n%!";
+
+  let cmd = Printf.sprintf "%s | entr -c %s" find_cmd (Filename.quote batch_cmd) in
+  let rc = Sys.command cmd in
+  exit rc
 
 let main () =
   try
