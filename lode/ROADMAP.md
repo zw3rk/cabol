@@ -47,9 +47,35 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
 - **Menhir conflicts** — Grammar restructured, 4 remaining conflicts documented as inherent LR(1) limitations
 - **test_replace_directive.cabol** — Rewritten from V2 to V3 syntax, now compiles correctly
 
+### Correctness Fixes & UPLC Optimization
+
+- **CPS sequence scoping** — Fixed TLetCont mutation scope so ADD TO / SUBTRACT FROM
+  bindings are visible to subsequent statements
+- **Lambda builtin parameters** — Fixed substitute/subst/free_vars to treat TVar param
+  in TApp(VBuiltin "lambda", [TVar param; body]) as a binder, not a reference
+- **UPLC codegen sanitization** — Fixed lambda builtin parameter names to be sanitized
+  consistently with TVar references (e.g., "I" → "I_v")
+- **EVALUATE subject resolution** — Fixed transform_evaluate to use transform_identifier
+  for proper LINKAGE field resolution (was using lookup_var, missing TSelect chains)
+- **WS subordinate initialization** — build_var_init_list now recurses into subordinates
+  so nested fields (level-05, -10, etc.) get TLet bindings
+- **Free variable detection** — Added to structural validator (always-on, SevError)
+- **UPLC dead binding elimination** — Removes unused Apply(Lambda(x, body), arg) when
+  arg contains no Error paths. Runs at O1+. always_accept: 31 lines → 1 line
+- **Structural validation ordering** — Moved before UPLC optimization to catch free
+  variables before dead binding elimination can mask them
+- Compilation: 27/29 contracts compile (multisig_simple and nft-mint have V3 preamble
+  naming issues); 10 pluc integration tests pass
+
 ---
 
 ## Remaining Work
+
+### V3 Preamble Naming Convention (2 contracts)
+
+multisig_simple and nft-mint fail because their LINKAGE record names don't follow the
+DATUM/REDEEMER/CONTEXT suffix convention used by the V3 preamble generator. Need
+positional fallback for unrecognized names.
 
 ### Property-Based Testing (GAP-L3)
 
@@ -62,9 +88,8 @@ Insert a pass between parsing and CPS that simplifies complex forms:
 - Complex statement decomposition
 Makes CPS transform simpler and independently testable. Major refactor — low immediate value.
 
-### Optimization (requires pluc stability)
+### Further Optimization
 
-When pluc is stable enough for reliable cost measurement:
-- Establish execution unit baselines for all test contracts
-- Profile generated UPLC to find costly patterns
-- Targeted optimizations: inlining, constant propagation, specialization, size reduction
+- Investigate EVALUATE/TCase with PlutusData values (type mismatch at runtime)
+- Loop accumulation correctness (ADD TO doesn't thread updated values correctly yet)
+- Cost profiling with pluc for targeted optimizations
