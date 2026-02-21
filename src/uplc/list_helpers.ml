@@ -1,204 +1,117 @@
-(** Helper functions for list operations in UPLC *)
+(** Helper functions for list operations in UPLC.
+
+    These generate self-contained UPLC terms for list operations (contains,
+    nth, length) using Z combinator recursion. Polymorphic builtins are
+    properly Force-wrapped per their type variable count. *)
 
 open Uplc_ast
 
-(** Generate UPLC code for list contains operation
-    Checks if an element is in a list using recursive traversal *)
+(** Force a builtin the appropriate number of times for its polymorphism. *)
+let force n builtin =
+  let rec go k t = if k <= 0 then t else go (k - 1) (Force t) in
+  go n (Builtin builtin)
+
+(** Z combinator: λf.(λx.f(λv.x x v))(λx.f(λv.x x v))
+    Strict fixed-point combinator suitable for UPLC (no Delay/Force). *)
+let z_combinator =
+  let f = Name ("f", 0) and x = Name ("x", 0) and v = Name ("v", 0) in
+  Lambda (f,
+    Apply (
+      Lambda (x, Apply (Var f, Lambda (v, Apply (Apply (Var x, Var x), Var v)))),
+      Lambda (x, Apply (Var f, Lambda (v, Apply (Apply (Var x, Var x), Var v))))))
+
+(** Generate UPLC code for list contains operation.
+    Checks if an element is in a list using recursive traversal with
+    EqualsData comparison. *)
 let generate_list_contains elem_term list_term =
-  (* We'll use the Y combinator for recursion *)
   let rec_var = Name ("contains_rec", 0) in
   let elem_var = Name ("elem", 0) in
   let list_var = Name ("lst", 0) in
-  
-  (* The recursive function: \elem lst -> 
-     if (null lst) 
-       false 
-       (if (equals elem (head lst)) 
-         true 
-         (rec elem (tail lst))) *)
+
+  (* \elem lst ->
+     if (null lst) false
+       (if (equals elem (head lst)) true
+          (self elem (tail lst))) *)
   let rec_body =
-    Apply (
-      Apply (
-        Apply (
-          Force (Builtin IfThenElse),
-          Apply (Force (Builtin NullList), Var list_var)
-        ),
-        Constant (Bool false)  (* null list -> false *)
-      ),
-      Apply (
-        Apply (
-          Apply (
-            Force (Builtin IfThenElse),
-            Apply (
-              Apply (Force (Builtin EqualsData), Var elem_var),
-              Apply (Force (Builtin HeadList), Var list_var)
-            )
-          ),
-          Constant (Bool true)  (* found element -> true *)
-        ),
-        (* Recursive call on tail *)
-        Apply (
-          Apply (Var rec_var, Var elem_var),
-          Apply (Force (Builtin TailList), Var list_var)
-        )
-      )
-    )
+    Force (Apply (Apply (Apply (
+      force 1 IfThenElse,
+      Apply (force 1 NullList, Var list_var)),
+      Delay (Constant (Bool false))),
+      Delay (Force (Apply (Apply (Apply (
+        force 1 IfThenElse,
+        Apply (Apply (Builtin EqualsData, Var elem_var),
+          Apply (force 1 HeadList, Var list_var))),
+        Delay (Constant (Bool true))),
+        Delay (Apply (Apply (Var rec_var,
+          Var elem_var),
+          Apply (force 1 TailList, Var list_var))))))))
   in
-  
-  (* Y combinator for recursion *)
-  let y_combinator =
-    Lambda (Name ("f", 0),
-      Apply (
-        Lambda (Name ("x", 0), Apply (Var (Name ("f", 0)), Apply (Var (Name ("x", 0)), Var (Name ("x", 0))))),
-        Lambda (Name ("x", 0), Apply (Var (Name ("f", 0)), Apply (Var (Name ("x", 0)), Var (Name ("x", 0)))))
-      )
-    )
+
+  let rec_func = Apply (z_combinator,
+    Lambda (rec_var,
+      Lambda (elem_var,
+        Lambda (list_var, rec_body))))
   in
-  
-  (* Apply Y combinator to create recursive function *)
-  let rec_func =
-    Apply (
-      y_combinator,
-      Lambda (rec_var,
-        Lambda (elem_var,
-          Lambda (list_var, rec_body)
-        )
-      )
-    )
-  in
-  
-  (* Apply the recursive function to our arguments *)
   Apply (Apply (rec_func, elem_term), list_term)
 
-(** Generate UPLC code for list nth operation
-    Gets the nth element of a list (0-indexed) *)
+(** Generate UPLC code for list nth operation.
+    Gets the nth element of a list (0-indexed). *)
 let generate_list_nth index_term list_term =
-  (* Similar to contains, we need recursion *)
   let rec_var = Name ("nth_rec", 0) in
   let idx_var = Name ("idx", 0) in
   let list_var = Name ("lst", 0) in
-  
-  (* The recursive function: \idx lst ->
-     if (null lst)
-       error
-       (if (equals idx 0)
-         (head lst)
-         (rec (subtract idx 1) (tail lst))) *)
+
+  (* \idx lst ->
+     if (null lst) error
+       (if (equals idx 0) (head lst)
+          (self (subtract idx 1) (tail lst))) *)
   let rec_body =
-    Apply (
-      Apply (
-        Apply (
-          Force (Builtin IfThenElse),
-          Apply (Force (Builtin NullList), Var list_var)
-        ),
-        Error  (* index out of bounds *)
-      ),
-      Apply (
-        Apply (
-          Apply (
-            Force (Builtin IfThenElse),
-            Apply (
-              Apply (Force (Builtin EqualsInteger), Var idx_var),
-              Constant (Integer Z.zero)
-            )
-          ),
-          Apply (Force (Builtin HeadList), Var list_var)  (* found element *)
-        ),
-        (* Recursive call with decremented index *)
-        Apply (
-          Apply (
-            Var rec_var,
-            Apply (
-              Apply (Force (Builtin SubtractInteger), Var idx_var),
-              Constant (Integer Z.one)
-            )
-          ),
-          Apply (Force (Builtin TailList), Var list_var)
-        )
-      )
-    )
+    Force (Apply (Apply (Apply (
+      force 1 IfThenElse,
+      Apply (force 1 NullList, Var list_var)),
+      Delay Error),
+      Delay (Force (Apply (Apply (Apply (
+        force 1 IfThenElse,
+        Apply (Apply (Builtin EqualsInteger, Var idx_var),
+          Constant (Integer Z.zero))),
+        Delay (Apply (force 1 HeadList, Var list_var))),
+        Delay (Apply (Apply (Var rec_var,
+          Apply (Apply (Builtin SubtractInteger, Var idx_var),
+            Constant (Integer Z.one))),
+          Apply (force 1 TailList, Var list_var))))))))
   in
-  
-  (* Y combinator for recursion *)
-  let y_combinator =
-    Lambda (Name ("f", 0),
-      Apply (
-        Lambda (Name ("x", 0), Apply (Var (Name ("f", 0)), Apply (Var (Name ("x", 0)), Var (Name ("x", 0))))),
-        Lambda (Name ("x", 0), Apply (Var (Name ("f", 0)), Apply (Var (Name ("x", 0)), Var (Name ("x", 0)))))
-      )
-    )
+
+  let rec_func = Apply (z_combinator,
+    Lambda (rec_var,
+      Lambda (idx_var,
+        Lambda (list_var, rec_body))))
   in
-  
-  (* Apply Y combinator to create recursive function *)
-  let rec_func =
-    Apply (
-      y_combinator,
-      Lambda (rec_var,
-        Lambda (idx_var,
-          Lambda (list_var, rec_body)
-        )
-      )
-    )
-  in
-  
-  (* Apply the recursive function to our arguments *)
   Apply (Apply (rec_func, index_term), list_term)
 
-(** Generate UPLC code for list length operation *)
+(** Generate UPLC code for list length operation.
+    Counts elements using tail-recursive accumulator. *)
 let generate_list_length list_term =
-  (* Recursive length calculation *)
   let rec_var = Name ("length_rec", 0) in
   let list_var = Name ("lst", 0) in
   let acc_var = Name ("acc", 0) in
-  
-  (* The recursive function: \lst acc ->
-     if (null lst)
-       acc
-       (rec (tail lst) (add acc 1)) *)
+
+  (* \lst acc ->
+     if (null lst) acc
+       (self (tail lst) (add acc 1)) *)
   let rec_body =
-    Apply (
-      Apply (
-        Apply (
-          Force (Builtin IfThenElse),
-          Apply (Force (Builtin NullList), Var list_var)
-        ),
-        Var acc_var  (* base case: return accumulator *)
-      ),
-      (* Recursive call with incremented accumulator *)
-      Apply (
-        Apply (
-          Var rec_var,
-          Apply (Force (Builtin TailList), Var list_var)
-        ),
-        Apply (
-          Apply (Force (Builtin AddInteger), Var acc_var),
-          Constant (Integer Z.one)
-        )
-      )
-    )
+    Force (Apply (Apply (Apply (
+      force 1 IfThenElse,
+      Apply (force 1 NullList, Var list_var)),
+      Delay (Var acc_var)),
+      Delay (Apply (Apply (Var rec_var,
+        Apply (force 1 TailList, Var list_var)),
+        Apply (Apply (Builtin AddInteger, Var acc_var),
+          Constant (Integer Z.one))))))
   in
-  
-  (* Y combinator for recursion *)
-  let y_combinator =
-    Lambda (Name ("f", 0),
-      Apply (
-        Lambda (Name ("x", 0), Apply (Var (Name ("f", 0)), Apply (Var (Name ("x", 0)), Var (Name ("x", 0))))),
-        Lambda (Name ("x", 0), Apply (Var (Name ("f", 0)), Apply (Var (Name ("x", 0)), Var (Name ("x", 0)))))
-      )
-    )
+
+  let rec_func = Apply (z_combinator,
+    Lambda (rec_var,
+      Lambda (list_var,
+        Lambda (acc_var, rec_body))))
   in
-  
-  (* Apply Y combinator to create recursive function *)
-  let rec_func =
-    Apply (
-      y_combinator,
-      Lambda (rec_var,
-        Lambda (list_var,
-          Lambda (acc_var, rec_body)
-        )
-      )
-    )
-  in
-  
-  (* Apply the recursive function starting with 0 accumulator *)
   Apply (Apply (rec_func, list_term), Constant (Integer Z.zero))

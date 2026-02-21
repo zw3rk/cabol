@@ -38,56 +38,80 @@
                                                                     [(lam time_range_start
                                                                     [(lam time_valid_33
                                                                     (force
-                                                                    [(builtin ifThenElse)
+                                                                    [(force
+                                                                    (builtin ifThenElse))
                                                                     time_valid_33
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
                                                                     (error))]))
                                                                     [(builtin lessThanInteger)
-                                                                    [(builtin headList)
-                                                                    [(builtin tailList)
-                                                                    [(builtin sndPair)
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
                                                                     [(builtin unConstrData)
                                                                     VESTING_DATUM]]]]
                                                                     time_range_start]])
                                                                     [(builtin unIData)
                                                                     time_val_data]])
-                                                                    [(builtin headList)
+                                                                    [(force
+                                                                    (builtin headList))
                                                                     time_ext_fields]])
-                                                                    [(builtin sndPair)
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
                                                                     time_ext_pair]])
                                                                     [(builtin unConstrData)
                                                                     time_ext_data]])
-                                                                    [(builtin headList)
+                                                                    [(force
+                                                                    (builtin headList))
                                                                     time_lb_fields]])
-                                                                    [(builtin sndPair)
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
                                                                     time_lb_pair]])
                                                                     [(builtin unConstrData)
                                                                     time_lb_data]])
-                                                                    [(builtin headList)
+                                                                    [(force
+                                                                    (builtin headList))
                                                                     time_vr_fields]])
-                                                                    [(builtin sndPair)
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
                                                                     time_vr_pair]])
                                                                     [(builtin unConstrData)
                                                                     time_vr_data]])
-                                                                    [(builtin headList)
+                                                                    [(force
+                                                                    (builtin headList))
                                                                     tl_50]])
-                                                                    [(builtin tailList)
+                                                                    [(force
+                                                                    (builtin tailList))
                                                                     tl_49]])
-                                                                    [(builtin tailList)
+                                                                    [(force
+                                                                    (builtin tailList))
                                                                     tl_48]])
-                                                                    [(builtin tailList)
+                                                                    [(force
+                                                                    (builtin tailList))
                                                                     tl_47]])
-                                                                  [(builtin tailList)
+                                                                  [(force
+                                                                    (builtin tailList))
                                                                     tl_46]])
-                                                               [(builtin tailList)
+                                                               [(force
+                                                                  (builtin tailList))
                                                                  tl_45]])
-                                                            [(builtin tailList)
+                                                            [(force
+                                                               (builtin tailList))
                                                               tl_44]])
-                                                         [(builtin tailList)
+                                                         [(force
+                                                            (builtin tailList))
                                                            time_ctx_fields]])
-                                                      [(builtin sndPair)
+                                                      [(force
+                                                         (force
+                                                           (builtin sndPair)))
                                                         time_ctx_pair]])
                                                    [(builtin unConstrData)
                                                      VESTING_CONTEXT]]])
@@ -99,14 +123,16 @@
                                                     (lam pkh_2
                                                       [(lam empty_5
                                                          (force
-                                                           [(builtin ifThenElse)
+                                                           [(force
+                                                              (builtin ifThenElse))
                                                              empty_5
                                                              (delay (error))
                                                              (delay
                                                                [(lam sig_7
                                                                   [(lam match_9
                                                                     (force
-                                                                    [(builtin ifThenElse)
+                                                                    [(force
+                                                                    (builtin ifThenElse))
                                                                     match_9
                                                                     (delay
                                                                     (con unit ()))
@@ -115,26 +141,31 @@
                                                                     [self
                                                                     rest_11
                                                                     pkh_2])
-                                                                    [(builtin tailList)
+                                                                    [(force
+                                                                    (builtin tailList))
                                                                     sigs_1]])]))
                                                                     [(builtin equalsData)
                                                                     sig_7
                                                                     pkh_2]])
-                                                                 [(builtin headList)
+                                                                 [(force
+                                                                    (builtin headList))
                                                                    sigs_1]])]))
-                                                        [(builtin nullList)
+                                                        [(force
+                                                           (builtin nullList))
                                                           sigs_1]])))]])
-                                           [(builtin headList) v3_md_fields]])
-                                        [(builtin sndPair) v3_md_pair]])
+                                           [(force (builtin headList))
+                                             v3_md_fields]])
+                                        [(force (force (builtin sndPair)))
+                                          v3_md_pair]])
                                      [(builtin unConstrData) v3_maybeDatum]])
-                                  [(builtin headList) v3_si_tail]])
-                               [(builtin tailList) v3_si_fields]])
-                            [(builtin sndPair) v3_si_pair]])
+                                  [(force (builtin headList)) v3_si_tail]])
+                               [(force (builtin tailList)) v3_si_fields]])
+                            [(force (force (builtin sndPair))) v3_si_pair]])
                          [(builtin unConstrData) v3_scriptInfo]])
-                      [(builtin headList) v3_ctx_tail2]])
-                   [(builtin tailList) v3_ctx_tail1]])
-                [(builtin headList) v3_ctx_tail1]])
-             [(builtin tailList) v3_ctx_fields]])
-          [(builtin headList) v3_ctx_fields]])
-       [(builtin sndPair) v3_ctx_pair]])
+                      [(force (builtin headList)) v3_ctx_tail2]])
+                   [(force (builtin tailList)) v3_ctx_tail1]])
+                [(force (builtin headList)) v3_ctx_tail1]])
+             [(force (builtin tailList)) v3_ctx_fields]])
+          [(force (builtin headList)) v3_ctx_fields]])
+       [(force (force (builtin sndPair))) v3_ctx_pair]])
     [(builtin unConstrData) ctx]]))

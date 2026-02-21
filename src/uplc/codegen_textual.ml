@@ -70,7 +70,28 @@ module Env = struct
     | None -> failwith (Printf.sprintf "Unbound continuation: %s" k)
 end
 
-(** Convert primitive operations to UPLC built-in functions *)
+(** Number of Force applications needed for polymorphic UPLC builtins.
+    Monomorphic builtins (all types concrete) need 0. Polymorphic builtins
+    need one Force per type variable in their signature. *)
+let builtin_force_count = function
+  (* Polymorphic: ∀a b. ... → 2 forces *)
+  | FstPair | SndPair | ChooseList -> 2
+  (* Polymorphic: ∀a. ... → 1 force *)
+  | HeadList | TailList | NullList | MkCons | IfThenElse
+  | Trace | ChooseData | ChooseUnit -> 1
+  (* Monomorphic → 0 forces *)
+  | _ -> 0
+
+(** Wrap a builtin term in the appropriate number of Force applications. *)
+let force_builtin builtin =
+  let n = builtin_force_count builtin in
+  let base = Builtin builtin in
+  let rec apply_force count term =
+    if count <= 0 then term
+    else apply_force (count - 1) (Force term)
+  in
+  apply_force n base
+
 let convert_primop = function
   | PAdd -> AddInteger
   | PSub -> SubtractInteger
@@ -217,12 +238,13 @@ let rec generate_term env = function
             | _ -> failwith "PListLength expects exactly 1 argument")
         | _ -> (
             let builtin = convert_primop op in
+            let forced = force_builtin builtin in
             let args_terms = List.map (generate_term env) args in
             match args_terms with
-            | [] -> Builtin builtin
-            | [ a ] -> Apply (Builtin builtin, a)
-            | [ a; b ] -> Apply (Apply (Builtin builtin, a), b)
-            | [ a; b; c ] -> Apply (Apply (Apply (Builtin builtin, a), b), c)
+            | [] -> forced
+            | [ a ] -> Apply (forced, a)
+            | [ a; b ] -> Apply (Apply (forced, a), b)
+            | [ a; b; c ] -> Apply (Apply (Apply (forced, a), b), c)
             | _ -> failwith "Too many arguments for primitive")
       in
       (* Try to apply continuation if it exists *)
@@ -233,13 +255,16 @@ let rec generate_term env = function
         (* If continuation not found, just return the result *)
         result)
   | TIf (cond, then_branch, else_branch) ->
-      (* If-then-else using Force/Delay for laziness *)
+      (* If-then-else using Force/Delay for laziness.
+         IfThenElse is polymorphic (∀a.) so needs Force, plus we Force the
+         result to evaluate the chosen Delay branch. *)
       let cond_term = generate_term env cond in
       let then_term = Delay (generate_term env then_branch) in
       let else_term = Delay (generate_term env else_branch) in
       Force
         (Apply
-           (Apply (Apply (Builtin IfThenElse, cond_term), then_term), else_term))
+           (Apply (Apply (force_builtin IfThenElse, cond_term),
+              then_term), else_term))
   | TRecord fields ->
       (* Records are encoded as nested pairs (right-associated) *)
       let field_terms = List.map (fun (_, t) -> generate_term env t) fields in
@@ -279,25 +304,25 @@ let rec generate_term env = function
                 (* Assume these are Data values encoded as lists *)
                 (* Apply tailList position times, then headList *)
                 let rec apply_tail_n n term =
-                  if n <= 0 then Apply (Builtin HeadList, term)
+                  if n <= 0 then Apply (force_builtin HeadList, term)
                   else
-                    let tail_result = Apply (Builtin TailList, term) in
+                    let tail_result = Apply (force_builtin TailList, term) in
                     apply_tail_n (n - 1) tail_result
                 in
                 (* First unConstrData to get the list of fields *)
                 let unconstrd = Apply (Builtin UnConstrData, record_term) in
                 (* Get the second element of the pair (the list of fields) *)
-                let fields_list = Apply (Builtin SndPair, unconstrd) in
+                let fields_list = Apply (force_builtin SndPair, unconstrd) in
                 apply_tail_n position fields_list
               else
                 (* For regular records encoded as nested pairs *)
                 let rec extract_field n term =
                   if n = 0 then
                     (* First field - apply fst *)
-                    Apply (Builtin FstPair, term)
+                    Apply (force_builtin FstPair, term)
                   else
                     (* Apply snd to get rest, then recurse *)
-                    let rest = Apply (Builtin SndPair, term) in
+                    let rest = Apply (force_builtin SndPair, term) in
                     extract_field (n - 1) rest
                 in
                 extract_field position record_term
@@ -362,7 +387,8 @@ let rec generate_term env = function
             Force
               (Apply
                  ( Apply
-                     (Apply (Builtin IfThenElse, match_test), Delay body_term),
+                     (Apply (force_builtin IfThenElse, match_test),
+                        Delay body_term),
                    Delay rest_term ))
       in
 
