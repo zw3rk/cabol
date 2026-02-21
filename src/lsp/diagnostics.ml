@@ -184,6 +184,9 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
             check_condition until;
             List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
+    | Ast.MoveCorresponding (src, dest) ->
+        check_undefined_ident src stmt.Ast.loc;
+        check_undefined_ident dest stmt.Ast.loc
     | Ast.MoveStmt (src, dst) ->
         check_operand src.loc src.node;
         check_operand stmt.Ast.loc dst

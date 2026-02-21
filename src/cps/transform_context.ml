@@ -25,6 +25,8 @@ type context = {
   (** REDEFINES mappings: redefining field -> (base field, extraction info) *)
   paragraph_names : string list;
   (** Paragraph names in declaration order — needed for PERFORM THRU *)
+  working_storage_entries : data_entry node list;
+  (** Raw WORKING-STORAGE data entries — needed for MOVE CORRESPONDING *)
 }
 
 (** Empty context for initialization *)
@@ -38,6 +40,7 @@ let empty_context =
     condition_values = [];
     redefines = [];
     paragraph_names = [];
+    working_storage_entries = [];
   }
 
 (** {2 LINKAGE parameter role classification}

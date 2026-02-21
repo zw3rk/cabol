@@ -88,6 +88,8 @@ and transform_stmt ctx stmt =
            Error.raise (UnsupportedPattern "Qualified array field assignment in MOVE not yet implemented")
        | _ ->
            Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
+  | MoveCorresponding (src_record, dest_record) ->
+      transform_move_corresponding ctx src_record dest_record
   | AddStmt { source = src; dest; on_size_error; not_on_size_error } ->
       let add_body =
         match dest with
@@ -606,6 +608,73 @@ and transform_perform_thru ctx from_para to_para =
       Error.raise (UnsupportedPattern
         (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" to_para))
 
+(** Transform MOVE CORRESPONDING src TO dest: move fields with matching names
+    between two group items. Looks up both records in WORKING-STORAGE and
+    LINKAGE entries, finds subordinate leaf fields with matching names, and
+    generates individual MOVE assignments for each match. *)
+and transform_move_corresponding ctx src_record dest_record =
+  (* Collect leaf field names from a data entry list (group subordinates) *)
+  let rec collect_leaf_names entries =
+    List.concat_map (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
+      match entry.node with
+      | Cabol_common.Ast.DataDescription desc ->
+          if desc.subordinates = [] then [desc.name]
+          else collect_leaf_names desc.subordinates
+      | Cabol_common.Ast.ConditionName _ -> []
+    ) entries
+  in
+  (* Find a group item's subordinates by name in a list of data entries *)
+  let rec find_group_entries name entries =
+    List.find_map (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
+      match entry.node with
+      | Cabol_common.Ast.DataDescription desc ->
+          if String.uppercase_ascii desc.name = String.uppercase_ascii name then
+            Some desc.subordinates
+          else
+            find_group_entries name desc.subordinates
+      | Cabol_common.Ast.ConditionName _ -> None
+    ) entries
+  in
+  (* Search WS entries, then linkage records *)
+  let find_group name =
+    match find_group_entries name ctx.working_storage_entries with
+    | Some subs -> Some subs
+    | None ->
+        List.find_map (fun (_rec_name, _loc, entries) ->
+          find_group_entries name entries
+        ) ctx.linkage_records
+  in
+  let src_subs = match find_group src_record with
+    | Some subs -> subs
+    | None -> Error.raise (UnsupportedPattern
+        (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" src_record))
+  in
+  let dest_subs = match find_group dest_record with
+    | Some subs -> subs
+    | None -> Error.raise (UnsupportedPattern
+        (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" dest_record))
+  in
+  let src_fields = collect_leaf_names src_subs in
+  let dest_fields = collect_leaf_names dest_subs in
+  (* Find matching field names (case-insensitive) *)
+  let dest_upper = List.map (fun n -> (String.uppercase_ascii n, n)) dest_fields in
+  let matching_fields =
+    List.filter_map (fun src_name ->
+      let upper = String.uppercase_ascii src_name in
+      match List.assoc_opt upper dest_upper with
+      | Some dest_name -> Some (src_name, dest_name)
+      | None -> None
+    ) src_fields
+  in
+  if matching_fields = [] then
+    mk_value VUnit  (* No matching fields — MOVE CORRESPONDING is a no-op *)
+  else
+    let moves = List.map (fun (src_name, dest_name) ->
+      let src_term = Transform_expr.transform_identifier ctx src_name in
+      TLet (dest_name, src_term, mk_value VUnit)
+    ) matching_fields in
+    Utils.CpsPatterns.sequence moves
+
 (** Transform PERFORM VARYING: counter-based loop *)
 and transform_perform_varying ctx varying from by until body =
   let loop_var = fresh_var "loop" in
@@ -744,6 +813,7 @@ let transform_data_division data_div =
       linkage_records = data_div.node.linkage_records;
       condition_values;
       redefines;
+      working_storage_entries = data_div.node.working_storage;
     }
   in
 

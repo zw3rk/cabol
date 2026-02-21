@@ -174,6 +174,8 @@ let rec show_statement = function
   | PerformStmt perform -> show_perform_stmt perform
   | MoveStmt (from, to_var) ->
       Printf.sprintf "MOVE %s TO %s" (show_operand from.node) (show_operand to_var)
+  | MoveCorresponding (src, dest) ->
+      Printf.sprintf "MOVE CORRESPONDING %s TO %s" src dest
   | AddStmt { source; dest; _ } ->
       Printf.sprintf "ADD %s TO %s" (show_operand source.node) (show_operand dest)
   | SubtractStmt { source; dest; _ } ->

@@ -102,6 +102,9 @@ let validate_data_entry collector entry =
 (** Validate statement *)
 let rec validate_statement collector stmt =
   match stmt.node with
+  | MoveCorresponding _ ->
+      (* MOVE CORRESPONDING is validated during CPS transform *)
+      ()
   | MoveStmt (_src, dest) ->
       (* Check that we're not moving to a literal *)
       (match dest with
@@ -109,7 +112,7 @@ let rec validate_statement collector stmt =
            ErrorCollector.add_error collector stmt.loc "STMT001"
              "Cannot MOVE to a literal value"
        | _ -> ())
-      
+
   | ComputeStmt { expr; on_size_error; not_on_size_error; _ } ->
       (* Check for division by zero literals *)
       Option.iter (List.iter (validate_statement collector)) on_size_error;

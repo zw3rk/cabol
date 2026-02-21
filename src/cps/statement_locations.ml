@@ -28,8 +28,12 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
       let _desc = Printf.sprintf "COMPUTE %s" id in
       (marker, loc) :: acc
       
+  | MoveCorresponding (src, dest) ->
+      let marker = fresh_stmt_id "move_corr" in
+      let _desc = Printf.sprintf "MOVE CORRESPONDING %s TO %s" src dest in
+      (marker, loc) :: acc
   | MoveStmt (_src, dst) ->
-      let marker = fresh_stmt_id "move" in  
+      let marker = fresh_stmt_id "move" in
       let _desc = Printf.sprintf "MOVE to %s" (Cabol_common.Ast_pp.show_operand dst) in
       (marker, loc) :: acc
       

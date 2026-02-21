@@ -37,7 +37,10 @@ let rec collect_stmt_locs acc stmt =
         | _ -> acc'
       in
       collect_arith_locs acc'' expr
-  | MoveStmt (src, dst) -> 
+  | MoveCorresponding (src, dest) ->
+      (* Track both group identifiers *)
+      (src, stmt.loc) :: (dest, stmt.loc) :: acc
+  | MoveStmt (src, dst) ->
       (* Track the destination if it's a simple identifier *)
       let acc' = match dst with
         | OpIdentifier id -> (id, stmt.loc) :: acc
@@ -45,7 +48,7 @@ let rec collect_stmt_locs acc stmt =
       in
       (* Track constants from MOVE statements *)
       let acc'' = match src.node with
-        | OpInteger n -> 
+        | OpInteger n ->
             (* Map the integer constant to this MOVE statement *)
             (Printf.sprintf "const_%d" n, stmt.loc) :: acc'
         | OpLiteral s ->

@@ -27,7 +27,7 @@ let opt_value = function
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES REDEFINES
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
-%token MOVE ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
+%token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
@@ -452,8 +452,10 @@ perform_statement:
                                             body })) $startpos $endpos }
 
 move_statement:
+  | MOVE CORRESPONDING src = IDENTIFIER TO dest = IDENTIFIER
+    { mk_node (MoveCorresponding (src, dest)) $startpos $endpos }
   | MOVE src = operand TO dest = operand
-    { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest)) 
+    { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }
 
 add_statement:

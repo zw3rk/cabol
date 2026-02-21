@@ -156,6 +156,7 @@ type statement =
     }
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
+  | MoveCorresponding of identifier * identifier (* src_record, dest_record *)
   | AddStmt of {
       source : operand node;
       dest : operand;

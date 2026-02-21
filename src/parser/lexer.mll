@@ -171,6 +171,7 @@ rule token = parse
       | "UNTIL" -> UNTIL
       | "END-PERFORM" -> END_PERFORM
       | "MOVE" -> MOVE
+      | "CORRESPONDING" | "CORR" -> CORRESPONDING
       | "ADD" -> ADD
       | "SUBTRACT" -> SUBTRACT
       | "STRING" -> STRING
@@ -400,6 +401,7 @@ let string_of_token = function
   | Parser.UNTIL -> "UNTIL"
   | Parser.END_PERFORM -> "END-PERFORM"
   | Parser.MOVE -> "MOVE"
+  | Parser.CORRESPONDING -> "CORRESPONDING"
   | Parser.ADD -> "ADD"
   | Parser.SUBTRACT -> "SUBTRACT"
   | Parser.STRING -> "STRING"
