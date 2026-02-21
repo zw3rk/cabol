@@ -15,10 +15,49 @@ let rec string_of_builtin_type = function
   | TyBool -> "bool"
   | TyData -> "data"
   | TyList ty -> Printf.sprintf "(list %s)" (string_of_builtin_type ty)
-  | TyPair (ty1, ty2) -> 
-      Printf.sprintf "(pair %s %s)" 
-        (string_of_builtin_type ty1) 
+  | TyPair (ty1, ty2) ->
+      Printf.sprintf "(pair %s %s)"
+        (string_of_builtin_type ty1)
         (string_of_builtin_type ty2)
+
+(** Serialize Plutus Data to UPLC text format *)
+let rec string_of_data = function
+  | Constr (tag, fields) ->
+      Printf.sprintf "(constr %s [%s])" (Z.to_string tag)
+        (String.concat ", " (List.map string_of_data fields))
+  | Map pairs ->
+      Printf.sprintf "(map [%s])"
+        (String.concat ", "
+           (List.map (fun (k, v) ->
+              Printf.sprintf "(%s, %s)" (string_of_data k) (string_of_data v))
+              pairs))
+  | DataList ds ->
+      Printf.sprintf "(list [%s])"
+        (String.concat ", " (List.map string_of_data ds))
+  | I n -> Printf.sprintf "(i %s)" (Z.to_string n)
+  | B bytes ->
+      Printf.sprintf "(b #%s)" (Bytes.to_string bytes |> String.escaped)
+
+(** Serialize a UPLC constant to text format *)
+let rec string_of_constant = function
+  | Integer n -> Printf.sprintf "(con integer %s)" (Z.to_string n)
+  | String s -> Printf.sprintf "(con string \"%s\")" (String.escaped s)
+  | Unit -> "(con unit ())"
+  | Bool b -> Printf.sprintf "(con bool %s)" (if b then "True" else "False")
+  | ByteString bytes ->
+      Printf.sprintf "(con bytestring #%s)"
+        (Bytes.to_string bytes |> String.escaped)
+  | Data d -> Printf.sprintf "(con data %s)" (string_of_data d)
+  | List (ty, cs) ->
+      Printf.sprintf "(con (list %s) [%s])"
+        (string_of_builtin_type ty)
+        (String.concat ", " (List.map string_of_constant cs))
+  | Pair (ty1, ty2, c1, c2) ->
+      Printf.sprintf "(con (pair %s %s) (%s, %s))"
+        (string_of_builtin_type ty1)
+        (string_of_builtin_type ty2)
+        (string_of_constant c1)
+        (string_of_constant c2)
 
 (* Re-export types from Span_flatten_stack *)
 type enhanced_mapping = mapping_entry
@@ -232,21 +271,26 @@ let rec pp_term ctx term =
              let n = Char.code c land 0x0f in
              Char.chr (n + (if n < 10 then 48 else 87))) bs));
            emit ctx ")"
-       | Data _ ->
-           (* TODO: Implement proper data serialization *)
-           emit ctx "(con data ())"
-       | List (ty, _lst) ->
-           (* TODO: Implement proper list serialization *)
+       | Data d ->
+           emit ctx "(con data ";
+           emit ctx (string_of_data d);
+           emit ctx ")"
+       | List (ty, lst) ->
            emit ctx "(con (list ";
            emit ctx (string_of_builtin_type ty);
-           emit ctx ") [])"
-       | Pair (ty1, ty2, _v1, _v2) ->
-           (* TODO: Implement proper pair serialization *)
+           emit ctx ") [";
+           emit ctx (String.concat ", " (List.map string_of_constant lst));
+           emit ctx "])"
+       | Pair (ty1, ty2, v1, v2) ->
            emit ctx "(con (pair ";
            emit ctx (string_of_builtin_type ty1);
            emit ctx " ";
            emit ctx (string_of_builtin_type ty2);
-           emit ctx ") ())"
+           emit ctx ") (";
+           emit ctx (string_of_constant v1);
+           emit ctx ", ";
+           emit ctx (string_of_constant v2);
+           emit ctx ")"
       );
       
       end_span ctx span;
