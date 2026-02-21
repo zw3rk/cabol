@@ -100,10 +100,10 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
       ) acc' when_clauses in
       Option.fold ~none:acc'' ~some:(List.fold_left collect_stmt_locs acc'') when_other
       
-  | InspectStmt _ ->
+  | InspectStmt _ | InspectReplacingStmt _ ->
       let marker = fresh_stmt_id "inspect" in
       (marker, loc) :: acc
-      
+
   | StringStmt _ ->
       let marker = fresh_stmt_id "string" in
       (marker, loc) :: acc

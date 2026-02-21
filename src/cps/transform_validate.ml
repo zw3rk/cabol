@@ -474,3 +474,179 @@ let transform_inspect ctx target tallying for_what =
           TApp (TApp (TVar count_fn, [mk_var target_var]),
             [mk_value (VInt 0)]),
           mk_value VUnit))
+
+(** Transform INSPECT REPLACING statement into CPS code.
+
+    REPLACING ALL: scan through byte string, at each position check if the
+    search pattern matches. If so, append replacement and skip past pattern;
+    otherwise append current byte and advance by 1. Uses fix combinator for
+    the recursive scan loop.
+
+    REPLACING FIRST: same as ALL but stops replacing after the first match.
+
+    REPLACING LEADING: same as FIRST but only matches at position 0. *)
+let transform_inspect_replacing ctx target replacing search_op replacement_op =
+  let target_var = lookup_var ctx target in
+  let search_term =
+    Transform_expr.transform_operand ctx search_op
+  in
+  let replace_term =
+    Transform_expr.transform_operand ctx replacement_op
+  in
+
+  (* Variable names for the recursive scan *)
+  let replace_fn = fresh_var "replace" in
+  let pos_param = fresh_var "pos" in
+  let result_param = fresh_var "result" in
+  let src_len = fresh_var "src_len" in
+  let pat_len = fresh_var "pat_len" in
+
+  let k_srclen = fresh_cont "srclen" in
+  let k_patlen = fresh_cont "patlen" in
+
+  (* Inner loop body variables *)
+  let remaining = fresh_var "remaining" in
+  let k_remaining = fresh_cont "remaining" in
+  let enough = fresh_var "enough" in
+  let k_enough = fresh_cont "enough" in
+  let window = fresh_var "window" in
+  let k_window = fresh_cont "window" in
+  let is_match = fresh_var "is_match" in
+  let k_match = fresh_cont "match" in
+  let new_result_match = fresh_var "new_result_m" in
+  let k_append_m = fresh_cont "append_m" in
+  let new_pos_match = fresh_var "new_pos_m" in
+  let k_skip = fresh_cont "skip" in
+  let cur_byte = fresh_var "cur_byte" in
+  let k_curbyte = fresh_cont "curbyte" in
+  let new_result_nomatch = fresh_var "new_result_nm" in
+  let k_append_nm = fresh_cont "append_nm" in
+  let new_pos_nomatch = fresh_var "new_pos_nm" in
+  let k_advance = fresh_cont "advance" in
+
+  (* Variables for "not enough bytes" branch *)
+  let rest = fresh_var "rest" in
+  let k_rest = fresh_cont "rest" in
+  let final_result = fresh_var "final" in
+  let k_final = fresh_cont "final" in
+
+  (* Variables for "first/leading stop after match" branch *)
+  let rest2 = fresh_var "rest2" in
+  let k_rest2 = fresh_cont "rest2" in
+  let rem2 = fresh_var "rem2" in
+  let k_rem2 = fresh_cont "rem2" in
+  let done_result = fresh_var "done" in
+  let k_done = fresh_cont "done" in
+
+  (* Build the "after match" action: continue scanning or stop *)
+  let after_match_action =
+    match replacing with
+    | ReplacingAll ->
+        (* Continue scanning after replacement *)
+        TApp (TVar "self",
+          [TVar new_pos_match; TVar new_result_match])
+    | ReplacingFirst | ReplacingLeading ->
+        (* Copy rest of string after first replacement and stop *)
+        TLetCont (k_rem2, [rem2],
+          TLetCont (k_rest2, [rest2],
+            TLetCont (k_done, [done_result],
+              TLet (target_var, TVar done_result, mk_value VUnit),
+              TPrimApp (PAppendByteString,
+                [TVar new_result_match; TVar rest2], k_done)),
+            TPrimApp (PSliceByteString,
+              [TVar new_pos_match; TVar rem2; mk_var target_var], k_rest2)),
+          TPrimApp (PSub,
+            [TVar src_len; TVar new_pos_match], k_rem2))
+  in
+
+  (* "Not enough bytes remaining" — copy tail and finish *)
+  let not_enough_branch =
+    TLetCont (k_rest, [rest],
+      TLetCont (k_final, [final_result],
+        TLet (target_var, TVar final_result, mk_value VUnit),
+        TPrimApp (PAppendByteString, [TVar result_param; TVar rest], k_final)),
+      TPrimApp (PSliceByteString,
+        [TVar pos_param; TVar remaining; mk_var target_var], k_rest))
+  in
+
+  (* "Enough bytes" — compare window and branch on match *)
+  let enough_branch =
+    TLetCont (k_window, [window],
+      TLetCont (k_match, [is_match],
+        TIf (TVar is_match,
+          (* Match: append replacement, skip past pattern *)
+          TLetCont (k_append_m, [new_result_match],
+            TLetCont (k_skip, [new_pos_match],
+              after_match_action,
+              TPrimApp (PAdd, [TVar pos_param; TVar pat_len], k_skip)),
+            TPrimApp (PAppendByteString,
+              [TVar result_param; replace_term], k_append_m)),
+          (* No match: append current byte and advance by 1 *)
+          TLetCont (k_curbyte, [cur_byte],
+            TLetCont (k_append_nm, [new_result_nomatch],
+              TLetCont (k_advance, [new_pos_nomatch],
+                TApp (TVar "self",
+                  [TVar new_pos_nomatch; TVar new_result_nomatch]),
+                TPrimApp (PAdd, [TVar pos_param; mk_value (VInt 1)], k_advance)),
+              TPrimApp (PAppendByteString,
+                [TVar result_param; TVar cur_byte], k_append_nm)),
+            TPrimApp (PSliceByteString,
+              [TVar pos_param; mk_value (VInt 1); mk_var target_var], k_curbyte))),
+        TPrimApp (PEqualsByteString, [TVar window; search_term], k_match)),
+      TPrimApp (PSliceByteString,
+        [TVar pos_param; TVar pat_len; mk_var target_var], k_window))
+  in
+
+  (* Build the loop body: check if pattern matches at current position *)
+  let loop_body =
+    (* remaining = src_len - pos *)
+    TLetCont (k_remaining, [remaining],
+      (* enough = remaining < pat_len (true means NOT enough) *)
+      TLetCont (k_enough, [enough],
+        TIf (TVar enough, not_enough_branch, enough_branch),
+        TPrimApp (PLessThanByteString, [TVar remaining; TVar pat_len], k_enough)),
+      TPrimApp (PSub, [TVar src_len; TVar pos_param], k_remaining))
+  in
+
+  (* For REPLACING LEADING, only match at position 0 — wrap body with pos check *)
+  let guarded_body = match replacing with
+    | ReplacingLeading ->
+        let is_zero = fresh_var "is_zero" in
+        let k_zero = fresh_cont "zero" in
+        let rest3 = fresh_var "rest3" in
+        let k_rest3 = fresh_cont "rest3" in
+        let rem3 = fresh_var "rem3" in
+        let k_rem3 = fresh_cont "rem3" in
+        let final3 = fresh_var "final3" in
+        let k_final3 = fresh_cont "final3" in
+        (* pos == 0: proceed with pattern matching. pos > 0: stop. *)
+        let stop_branch =
+          TLetCont (k_rem3, [rem3],
+            TLetCont (k_rest3, [rest3],
+              TLetCont (k_final3, [final3],
+                TLet (target_var, TVar final3, mk_value VUnit),
+                TPrimApp (PAppendByteString,
+                  [TVar result_param; TVar rest3], k_final3)),
+              TPrimApp (PSliceByteString,
+                [TVar pos_param; TVar rem3; mk_var target_var], k_rest3)),
+            TPrimApp (PSub, [TVar src_len; TVar pos_param], k_rem3))
+        in
+        TLetCont (k_zero, [is_zero],
+          TIf (TVar is_zero, loop_body, stop_branch),
+          TPrimApp (PEq, [TVar pos_param; mk_value (VInt 0)], k_zero))
+    | _ -> loop_body
+  in
+
+  (* Wrap everything: compute lengths, build fix-point loop, call it *)
+  TLetCont (k_srclen, [src_len],
+    TLetCont (k_patlen, [pat_len],
+      TLet (replace_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
+            TApp (mk_value (VBuiltin "lambda"), [mk_var pos_param;
+              TApp (mk_value (VBuiltin "lambda"), [mk_var result_param;
+                guarded_body])])])]),
+        TApp (TVar replace_fn,
+          [mk_value (VInt 0); mk_value (VString "")])),
+      TPrimApp (PLengthOfByteString, [search_term], k_patlen)),
+    TPrimApp (PLengthOfByteString, [mk_var target_var], k_srclen))

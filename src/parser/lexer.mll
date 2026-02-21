@@ -185,6 +185,9 @@ rule token = parse
       | "COMPUTE" -> COMPUTE
       | "INSPECT" -> INSPECT
       | "TALLYING" -> TALLYING
+      | "REPLACING" -> REPLACING
+      | "LEADING" -> LEADING
+      | "FIRST" -> FIRST
       | "FOR" -> FOR
       | "ANY" -> ANY
       | "ASSET" -> ASSET
@@ -415,6 +418,9 @@ let string_of_token = function
   | Parser.COMPUTE -> "COMPUTE"
   | Parser.INSPECT -> "INSPECT"
   | Parser.TALLYING -> "TALLYING"
+  | Parser.REPLACING -> "REPLACING"
+  | Parser.LEADING -> "LEADING"
+  | Parser.FIRST -> "FIRST"
   | Parser.FOR -> "FOR"
   | Parser.ANY -> "ANY"
   | Parser.ASSET -> "ASSET"

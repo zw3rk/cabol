@@ -27,7 +27,7 @@ let opt_value = function
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES REDEFINES
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
-%token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING FOR ANY ASSET OF
+%token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
@@ -536,11 +536,22 @@ inspect_statement:
     FOR what = inspect_for
     { mk_node (InspectStmt { target; tallying = counter; for_what = what })
               $startpos $endpos }
+  | INSPECT target = IDENTIFIER
+    REPLACING mode = inspect_replacing_mode
+    search = operand BY replacement = operand
+    { mk_node (InspectReplacingStmt { target; replacing = mode;
+                                       search; replacement })
+              $startpos $endpos }
 
 inspect_for:
   | id = IDENTIFIER { InspectIdentifier id }
   | ANY ASSET OF id = IDENTIFIER { InspectAnyAsset id }
   | ALL id = IDENTIFIER { InspectAll id }
+
+inspect_replacing_mode:
+  | ALL { ReplacingAll }
+  | FIRST { ReplacingFirst }
+  | LEADING { ReplacingLeading }
 
 validate_statement:
   | VALIDATE SIGNATURE OF id = IDENTIFIER

@@ -211,8 +211,12 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_identifier target stmt.loc;
         check_identifier tallying stmt.loc;
         (match for_what with
-         | InspectIdentifier id | InspectAnyAsset id | InspectAll id -> 
+         | InspectIdentifier id | InspectAnyAsset id | InspectAll id ->
              check_identifier id stmt.loc)
+    | InspectReplacingStmt { target; search; replacement; _ } ->
+        check_identifier target stmt.loc;
+        check_operand search;
+        check_operand replacement
     | RejectStmt _ -> ()
     | GobackStmt opt_op ->
         Option.iter check_operand opt_op

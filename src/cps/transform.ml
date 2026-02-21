@@ -180,6 +180,8 @@ and transform_stmt ctx stmt =
       transform_perform_stmt ctx perform
   | InspectStmt { target; tallying; for_what } ->
       Transform_validate.transform_inspect ctx target tallying for_what
+  | InspectReplacingStmt { target; replacing; search; replacement } ->
+      Transform_validate.transform_inspect_replacing ctx target replacing search replacement
   | GobackStmt ret -> (
       match ret with
       | Some op -> THalt (Transform_expr.transform_operand ctx op)

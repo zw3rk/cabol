@@ -221,8 +221,12 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
         check_undefined_ident target stmt.Ast.loc;
         check_undefined_ident tallying stmt.Ast.loc;
         (match for_what with
-         | Ast.InspectIdentifier id | Ast.InspectAnyAsset id | Ast.InspectAll id -> 
+         | Ast.InspectIdentifier id | Ast.InspectAnyAsset id | Ast.InspectAll id ->
              check_undefined_ident id stmt.Ast.loc)
+    | Ast.InspectReplacingStmt { target; search; replacement; _ } ->
+        check_undefined_ident target stmt.Ast.loc;
+        check_operand stmt.Ast.loc search;
+        check_operand stmt.Ast.loc replacement
     | Ast.RejectStmt _ -> ()
     | Ast.GobackStmt opt_op ->
         Option.iter (fun op -> check_operand stmt.Ast.loc op) opt_op

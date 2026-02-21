@@ -185,6 +185,14 @@ let rec show_statement = function
   | InspectStmt { target; tallying; for_what } ->
       Printf.sprintf "INSPECT %s TALLYING %s FOR %s" target tallying
         (show_inspect_for for_what)
+  | InspectReplacingStmt { target; replacing; search; replacement } ->
+      let mode = match replacing with
+        | ReplacingAll -> "ALL"
+        | ReplacingFirst -> "FIRST"
+        | ReplacingLeading -> "LEADING"
+      in
+      Printf.sprintf "INSPECT %s REPLACING %s %s BY %s" target mode
+        (show_operand search) (show_operand replacement)
   | ValidateStmt vtype ->
       Printf.sprintf "VALIDATE %s" (show_validate_type vtype)
   | AssertStmt atype -> Printf.sprintf "ASSERT %s" (show_assert_type atype)

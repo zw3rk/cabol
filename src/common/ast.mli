@@ -181,6 +181,12 @@ type statement =
       tallying : identifier;
       for_what : inspect_for;
     }
+  | InspectReplacingStmt of {
+      target : identifier;
+      replacing : inspect_replacing;
+      search : operand;
+      replacement : operand;
+    }
   | ValidateStmt of validate_type
   | AssertStmt of assert_type
   | RejectStmt of literal option
@@ -197,6 +203,11 @@ and inspect_for =
   | InspectIdentifier of identifier
   | InspectAnyAsset of identifier
   | InspectAll of identifier
+
+and inspect_replacing =
+  | ReplacingAll
+  | ReplacingFirst
+  | ReplacingLeading
 
 and string_stmt = {
   sources : (operand * string_delimiter option) list;
