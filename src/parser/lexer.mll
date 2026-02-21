@@ -221,6 +221,7 @@ rule token = parse
       | "FALSE" -> FALSE
       | "FUNCTION" -> FUNCTION
       | "ALL" -> ALL
+      | "THRU" | "THROUGH" -> THRU
       | "SEARCH" -> SEARCH
       | "END-SEARCH" -> END_SEARCH
       | "AT" -> AT
@@ -465,6 +466,7 @@ let string_of_token = function
   | Parser.SEARCH -> "SEARCH"
   | Parser.END_SEARCH -> "END-SEARCH"
   | Parser.AT -> "AT"
+  | Parser.THRU -> "THRU"
   | Parser.CALL -> "CALL"
   | Parser.USING -> "USING"
   | Parser.COMMA_DELIM -> ","

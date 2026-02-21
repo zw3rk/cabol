@@ -31,7 +31,7 @@ let opt_value = function
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
-%token SEARCH END_SEARCH AT
+%token SEARCH END_SEARCH AT THRU
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
@@ -424,6 +424,8 @@ when_clause_list:
 
 value_or_condition:
   | op = operand { mk_node (ValueCond op) $startpos $endpos }
+  | low = operand THRU high = operand
+    { mk_node (RangeCond (low, high)) $startpos $endpos }
   | cond = condition { mk_node (Condition cond) $startpos $endpos }
 
 perform_statement:

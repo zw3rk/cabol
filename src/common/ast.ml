@@ -117,7 +117,10 @@ type condition =
   | CondFalse (* FALSE literal *)
 
 (** Value or condition for EVALUATE statements *)
-type value_or_condition = ValueCond of operand | Condition of condition node
+type value_or_condition =
+  | ValueCond of operand
+  | Condition of condition node
+  | RangeCond of operand * operand  (** WHEN low THRU high *)
 
 type data_description = {
   level : level_number;

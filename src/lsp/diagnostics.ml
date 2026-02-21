@@ -160,7 +160,10 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
         List.iter (fun (value_cond, stmts) ->
           (match value_cond.Ast.node with
            | Ast.ValueCond op -> check_operand value_cond.Ast.loc op
-           | Ast.Condition c -> check_condition c);
+           | Ast.Condition c -> check_condition c
+           | Ast.RangeCond (low, high) ->
+               check_operand value_cond.Ast.loc low;
+               check_operand value_cond.Ast.loc high);
           List.iter check_statement stmts
         ) when_clauses;
         Option.iter (List.iter check_statement) when_other

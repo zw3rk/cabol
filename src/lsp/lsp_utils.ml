@@ -152,7 +152,8 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         List.iter (fun (value_cond, stmts) ->
           (match value_cond.node with
            | ValueCond op -> check_operand op
-           | Condition c -> check_condition c);
+           | Condition c -> check_condition c
+           | RangeCond (low, high) -> check_operand low; check_operand high);
           List.iter check_statement stmts
         ) when_clauses;
         Option.iter (List.iter check_statement) when_other

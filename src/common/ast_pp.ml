@@ -112,6 +112,8 @@ let rec show_condition = function
 let show_value_or_condition = function
   | ValueCond op -> show_operand op
   | Condition cond -> show_condition cond.node
+  | RangeCond (low, high) ->
+      Printf.sprintf "%s THRU %s" (show_operand low) (show_operand high)
 
 (** Show inspect for clause *)
 let show_inspect_for = function

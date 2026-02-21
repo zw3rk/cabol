@@ -1461,6 +1461,7 @@ and transform_evaluate ctx expr when_clauses when_other =
     let extract_cond vc = match vc.node with
       | Condition cond -> cond
       | ValueCond _ -> Error.raise InvalidEvaluateTrueValue
+      | RangeCond _ -> Error.raise InvalidEvaluateTrueValue
     in
     let rec build_chain = function
       | [] -> default
@@ -1503,7 +1504,30 @@ and transform_evaluate ctx expr when_clauses when_other =
                 TIf
                   ( transform_condition ctx cond,
                     transform_stmts ctx stmts,
-                    mk_value VUnit ) ))
+                    mk_value VUnit ) )
+          | RangeCond (low, high) ->
+              (* WHEN low THRU high → low <= expr AND expr <= high *)
+              let expr_term = mk_var expr_var in
+              let low_term = transform_operand ctx low in
+              let high_term = transform_operand ctx high in
+              let low_var = fresh_var "range_lo" in
+              let high_var = fresh_var "range_hi" in
+              let ge_var = fresh_var "ge_lo" in
+              let le_var = fresh_var "le_hi" in
+              let k_ge = fresh_cont "range_ge" in
+              let k_le = fresh_cont "range_le" in
+              ( PWildcard,
+                TLet (low_var, low_term,
+                  TLet (high_var, high_term,
+                    TLetCont (k_ge, [ge_var],
+                      TLetCont (k_le, [le_var],
+                        TIf (TVar ge_var,
+                          TIf (TVar le_var,
+                            transform_stmts ctx stmts,
+                            mk_value VUnit),
+                          mk_value VUnit),
+                        TPrimApp (PLte, [expr_term; TVar high_var], k_le)),
+                      TPrimApp (PLte, [TVar low_var; expr_term], k_ge)))) ))
         when_clauses
     in
     let default = Option.map (transform_stmts ctx) when_other in

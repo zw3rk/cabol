@@ -115,6 +115,6 @@ No randomized/property-based tests for parser, CPS transform, or codegen.
 
 `cabol watch` is stubbed with a TODO comment. The `-w` flag exists but the implementation is missing.
 
-### GAP-L5: Scattered Top-Level Test Files
+### ~~GAP-L5: Scattered Top-Level Test Files~~ — RESOLVED
 
-~15 test/debug files at the repository root (test_*.ml, debug_*.ml, trace_*.ml) are not organized into the test/ directory structure.
+Removed 12 ad-hoc test files and 21 stale documentation files from repository root. All test contracts are in `test/contracts/`, documentation in `lode/`.

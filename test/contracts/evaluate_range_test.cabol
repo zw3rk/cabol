@@ -1,0 +1,32 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EvaluateRangeTest.
+       AUTHOR. "Moritz Angermann".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 RESULT PIC S9(18) USAGE IS COMP-5.
+      *
+       LINKAGE SECTION.
+       01 TEST-DATUM.
+          05 SCORE PIC S9(18) USAGE IS COMP-5.
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * Evaluate score in ranges
+           EVALUATE SCORE
+               WHEN 0 THRU 49
+                   MOVE 0 TO RESULT
+               WHEN 50 THRU 79
+                   MOVE 1 TO RESULT
+               WHEN 80 THRU 100
+                   MOVE 2 TO RESULT
+               WHEN OTHER
+                   MOVE 3 TO RESULT
+           END-EVALUATE.
+      *
+           GO-BACK.
+      *
+       END CONTRACT EvaluateRangeTest.
