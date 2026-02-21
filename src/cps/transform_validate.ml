@@ -1,0 +1,476 @@
+(** VALIDATE, ASSERT, and INSPECT statement transforms for CABOL CPS.
+
+    These transforms expand blockchain-specific statements into CPS code
+    that destructures V3 ScriptContext fields. They are non-recursive with
+    respect to statement transforms — they generate CPS terms directly
+    using Data-manipulation primops. *)
+
+open Cabol_common.Ast
+open Cps_ast
+open Transform_context
+
+module Utils = Transform_utils
+
+let fresh_var = Utils.fresh_var
+let fresh_cont = Utils.fresh_cont
+let mk_var = Utils.mk_var
+let mk_value = Utils.mk_value
+
+(** {2 Plutus V3 field access helpers}
+
+    These generate CPS code for navigating the V3 ScriptContext Data
+    structure via UnConstrData/SndPair/HeadList/TailList chains. *)
+
+(** Bind a primop result to a variable via a fresh continuation *)
+let bind_primop op args result_var body =
+  let k = fresh_cont "v3" in
+  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
+
+(** Access the nth element of a Data field list using HeadList/TailList *)
+let rec access_field_at list_var idx result_var body =
+  if idx = 0 then
+    bind_primop PHeadList [TVar list_var] result_var body
+  else
+    let tail_var = fresh_var "tl" in
+    bind_primop PTailList [TVar list_var] tail_var
+      (access_field_at tail_var (idx - 1) result_var body)
+
+(** Find the LINKAGE parameter bound to txInfo Data by the V3 preamble *)
+let find_txinfo_var linkage_param_names =
+  match List.find_opt (fun name ->
+    classify_linkage_param name = Some LContext
+  ) linkage_param_names with
+  | Some name -> name
+  | None -> "v3txInfo"
+
+(** Extract field list from Data via unConstrData + sndPair *)
+let unpack_constr_fields data_var result_var body =
+  let pair_var = fresh_var "pair" in
+  bind_primop PUnConstrData [TVar data_var] pair_var
+    (bind_primop PSndPair [TVar pair_var] result_var body)
+
+(** Extract a specific field from txInfo by index *)
+let extract_txinfo_field txinfo_var idx result_var body =
+  let fields_var = fresh_var "txfields" in
+  unpack_constr_fields txinfo_var fields_var
+    (access_field_at fields_var idx result_var body)
+
+(** {2 VALIDATE statement transforms} *)
+
+(** Transform VALIDATE statement into CPS code *)
+let transform_validate ctx = function
+  | ValidateSignature id ->
+      (* VALIDATE SIGNATURE: check if the given PKH is in transaction signatories.
+         Extracts signatories from txInfo field 8 and iterates with a recursive
+         function via fix combinator using NullList/HeadList/TailList. *)
+      let pkh_to_check = Transform_expr.transform_identifier ctx id in
+      let context_param = find_txinfo_var ctx.linkage_param_names in
+
+      let self_name = "self" in
+      let sigs_param = fresh_var "sigs" in
+      let pkh_param = fresh_var "pkh" in
+      let check_fn = fresh_var "check_sig" in
+
+      let check_body =
+        let k_null = fresh_cont "null" in
+        let is_empty = fresh_var "empty" in
+        let k_head = fresh_cont "head" in
+        let current_sig = fresh_var "sig" in
+        let k_cmp = fresh_cont "cmp" in
+        let is_match = fresh_var "match" in
+        let k_tail = fresh_cont "tail" in
+        let rest_sigs = fresh_var "rest" in
+        TLetCont (k_null, [is_empty],
+          TIf (TVar is_empty,
+            TError "Signature not found",
+            TLetCont (k_head, [current_sig],
+              TLetCont (k_cmp, [is_match],
+                TIf (TVar is_match,
+                  mk_value VUnit,
+                  TLetCont (k_tail, [rest_sigs],
+                    TApp (TVar self_name, [TVar rest_sigs; TVar pkh_param]),
+                    TPrimApp (PTailList, [TVar sigs_param], k_tail))),
+                TPrimApp (PEqualsData, [TVar current_sig; TVar pkh_param], k_cmp)),
+              TPrimApp (PHeadList, [TVar sigs_param], k_head))),
+          TPrimApp (PNullList, [TVar sigs_param], k_null))
+      in
+
+      let sig_idx = Cabol_common.Plutus_v3.TxInfo.signatories in
+      extract_txinfo_field context_param sig_idx "sig_data" (
+        bind_primop PUnListData [TVar "sig_data"] "sig_list" (
+          TLet (check_fn,
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+                TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
+                  TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
+                    check_body])])])]),
+            TApp (mk_var check_fn, [TVar "sig_list"; pkh_to_check]))))
+
+  | ValidateTimeAfter id ->
+      (* VALIDATE TIME-RANGE IS AFTER: check if tx valid range starts after timestamp.
+         Extracts validRange (txInfo field 7) and navigates:
+         Interval → LowerBound → Extended → Finite time value. *)
+      let deadline_timestamp = Transform_expr.transform_identifier ctx id in
+      let context_param = find_txinfo_var ctx.linkage_param_names in
+      let module P = Cabol_common.Plutus_v3 in
+      let vr_idx = P.TxInfo.valid_range in
+
+      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
+        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
+          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
+            bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
+              bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
+                bind_primop PHeadList [TVar "time_vr_fields"] "time_lb_data" (
+                  bind_primop PUnConstrData [TVar "time_lb_data"] "time_lb_pair" (
+                    bind_primop PSndPair [TVar "time_lb_pair"] "time_lb_fields" (
+                      bind_primop PHeadList [TVar "time_lb_fields"] "time_ext_data" (
+                        bind_primop PUnConstrData [TVar "time_ext_data"] "time_ext_pair" (
+                          bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
+                            bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
+                              bind_primop PUnIData [TVar "time_val_data"] "time_range_start" (
+                                let dl_var = fresh_var "deadline" in
+                                let dl_is_data = Field_resolver.find_field_hierarchical
+                                  ctx.linkage_records ctx.linkage_param_names id <> None in
+                                TLet (dl_var, deadline_timestamp,
+                                  Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
+                                    let k = fresh_cont "validate_time" in
+                                    let cond_var = fresh_var "time_valid" in
+                                    TLetCont (k, [cond_var],
+                                      TIf (TVar cond_var,
+                                        mk_value VUnit,
+                                        TError "Transaction not valid yet"),
+                                      TPrimApp (PLt, [TVar dl_ref; TVar "time_range_start"], k)))))))))))))))))
+
+  | ValidateTimeBefore id ->
+      (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
+         Extracts validRange and navigates to UpperBound → Extended → Finite time. *)
+      let expiry_timestamp = Transform_expr.transform_identifier ctx id in
+      let context_param = find_txinfo_var ctx.linkage_param_names in
+      let module P = Cabol_common.Plutus_v3 in
+      let vr_idx = P.TxInfo.valid_range in
+
+      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
+        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
+          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
+            bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
+              bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
+                bind_primop PTailList [TVar "time_vr_fields"] "time_ub_tail" (
+                  bind_primop PHeadList [TVar "time_ub_tail"] "time_ub_data" (
+                    bind_primop PUnConstrData [TVar "time_ub_data"] "time_ub_pair" (
+                      bind_primop PSndPair [TVar "time_ub_pair"] "time_ub_fields" (
+                        bind_primop PHeadList [TVar "time_ub_fields"] "time_ext_data" (
+                          bind_primop PUnConstrData [TVar "time_ext_data"] "time_ext_pair" (
+                            bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
+                              bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
+                                bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
+                                  let exp_var = fresh_var "expiry" in
+                                  let exp_is_data = Field_resolver.find_field_hierarchical
+                                    ctx.linkage_records ctx.linkage_param_names id <> None in
+                                  TLet (exp_var, expiry_timestamp,
+                                    Transform_expr.maybe_unwrap_int exp_is_data exp_var (fun exp_ref ->
+                                      let k = fresh_cont "validate_time" in
+                                      let cond_var = fresh_var "time_valid" in
+                                      TLetCont (k, [cond_var],
+                                        TIf (TVar cond_var,
+                                          mk_value VUnit,
+                                          TError "Transaction expired"),
+                                        TPrimApp (PLt, [TVar "time_range_end"; TVar exp_ref], k))))))))))))))))))
+
+(** {2 ASSERT statement transforms} *)
+
+(** Transform ASSERT statement into CPS code.
+
+    Assertions destructure V3 ScriptContext to validate transaction properties.
+    V3 TxInfo fields used:
+    - outputs (field 2): List of TxOut
+    - mint (field 4): Value map
+    V3 TxOut = Constr 0 [address, value, datum, referenceScript] *)
+let transform_assert ctx = function
+  | AssertOutputHasValue (n, id) ->
+      let expected_val = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_var = fresh_var "outputs" in
+      let output_data = fresh_var "txout" in
+      let out_fields = fresh_var "outfields" in
+      let out_value = fresh_var "outvalue" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
+        (access_field_at outputs_var n output_data
+          (unpack_constr_fields output_data out_fields
+            (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.value out_value
+              (TLetCont (k_eq, [cmp_result],
+                TIf (TVar cmp_result,
+                  mk_value VUnit,
+                  TError (Printf.sprintf "ASSERT OUTPUT %d HAS VALUE %s failed" n id)),
+                TPrimApp (PEqualsData, [TVar out_value; expected_val], k_eq))))))
+
+  | AssertOutputHasDatum (n, id) ->
+      let expected_datum = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_var = fresh_var "outputs" in
+      let output_data = fresh_var "txout" in
+      let out_fields = fresh_var "outfields" in
+      let out_datum_field = fresh_var "outdatum" in
+      let datum_pair = fresh_var "dpair" in
+      let datum_fields = fresh_var "dfields" in
+      let actual_datum = fresh_var "adatum" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
+        (access_field_at outputs_var n output_data
+          (unpack_constr_fields output_data out_fields
+            (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.datum out_datum_field
+              (bind_primop PUnConstrData [TVar out_datum_field] datum_pair
+                (bind_primop PSndPair [TVar datum_pair] datum_fields
+                  (bind_primop PHeadList [TVar datum_fields] actual_datum
+                    (TLetCont (k_eq, [cmp_result],
+                      TIf (TVar cmp_result,
+                        mk_value VUnit,
+                        TError (Printf.sprintf
+                          "ASSERT OUTPUT %d HAS DATUM %s failed" n id)),
+                      TPrimApp (PEqualsData,
+                        [TVar actual_datum; expected_datum], k_eq)))))))))
+
+  | AssertOutputMatches (n, id) ->
+      let expected_output = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_var = fresh_var "outputs" in
+      let output_data = fresh_var "txout" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
+        (access_field_at outputs_var n output_data
+          (TLetCont (k_eq, [cmp_result],
+            TIf (TVar cmp_result,
+              mk_value VUnit,
+              TError (Printf.sprintf "ASSERT OUTPUT %d MATCHES %s failed" n id)),
+            TPrimApp (PEqualsData,
+              [TVar output_data; expected_output], k_eq))))
+
+  | AssertMintedValue id ->
+      let expected_mint = mk_var (lookup_var ctx id) in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let mint_data = fresh_var "mint" in
+      let cmp_result = fresh_var "eq" in
+      let k_eq = fresh_cont "aeq" in
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
+        (TLetCont (k_eq, [cmp_result],
+          TIf (TVar cmp_result,
+            mk_value VUnit,
+            TError (Printf.sprintf "ASSERT MINTED VALUE %s failed" id)),
+          TPrimApp (PEqualsData, [TVar mint_data; expected_mint], k_eq)))
+
+(** {2 INSPECT statement transforms} *)
+
+(** Transform INSPECT statement into CPS code.
+    Generates recursive counting functions via fix combinator. *)
+let transform_inspect ctx target tallying for_what =
+  let target_var = lookup_var ctx target in
+  let tally_var = lookup_var ctx tallying in
+  match for_what with
+  | InspectIdentifier id ->
+      (* Count occurrences of id in target using recursive list traversal *)
+      let item_var = lookup_var ctx id in
+      let count_fn = fresh_var "count_items" in
+      let lst_param = fresh_var "lst" in
+      let acc_param = fresh_var "acc" in
+      let k_null = fresh_cont "null_check" in
+      let k_head = fresh_cont "head_check" in
+      let k_eq = fresh_cont "eq_check" in
+      let k_tail = fresh_cont "tail_check" in
+      let k_inc = fresh_cont "inc_count" in
+      let is_null = fresh_var "is_null" in
+      let head_val = fresh_var "head" in
+      let is_eq = fresh_var "is_eq" in
+      let tail_val = fresh_var "tail" in
+      let new_acc = fresh_var "new_acc" in
+
+      let count_body =
+        TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+          TIf (
+            TLet ("zero", mk_value (VInt 0),
+              TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+            TVar acc_param,
+            TLetCont (k_head, [head_val],
+              TLetCont (k_eq, [is_eq],
+                TLetCont (k_tail, [tail_val],
+                  TIf (TVar is_eq,
+                    TLetCont (k_inc, [new_acc],
+                      TApp (TApp (TVar count_fn, [TVar tail_val]),
+                        [TVar new_acc]),
+                      TPrimApp (PAdd, [TVar acc_param; mk_value (VInt 1)], k_inc)),
+                    TApp (TApp (TVar count_fn, [TVar tail_val]),
+                      [TVar acc_param])),
+                  TPrimApp (PTailList, [TVar lst_param], k_tail)),
+                TPrimApp (PEq, [TVar head_val; mk_var item_var], k_eq)),
+              TPrimApp (PHeadList, [TVar lst_param], k_head))))
+      in
+
+      TLet (count_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [
+            TVar "self";
+            TApp (mk_value (VBuiltin "lambda"), [
+              TVar lst_param;
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar acc_param;
+                TLet (count_fn, TVar "self", count_body)])])])]),
+        TLet (tally_var,
+          TApp (TApp (TVar count_fn, [mk_var target_var]),
+            [mk_value (VInt 0)]),
+          mk_value VUnit))
+
+  | InspectAnyAsset id ->
+      (* INSPECT target TALLYING counter FOR ANY ASSET OF policy_id:
+         Extract mint Value from txInfo (field 4), iterate entries comparing
+         fstPair against policy ID using EqualsData. For matching policies,
+         count inner map entries (each = one distinct asset). *)
+      let policy_id_var = lookup_var ctx id in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let mint_data = fresh_var "mint" in
+      let mint_entries = fresh_var "mentries" in
+      let count_fn = fresh_var "count_assets" in
+      let self_name = "self" in
+      let entries_param = fresh_var "entries" in
+      let acc_param = fresh_var "acc" in
+
+      let count_body =
+        let is_empty = fresh_var "empty" in
+        let k_null = fresh_cont "null" in
+        let entry = fresh_var "entry" in
+        let k_head = fresh_cont "head" in
+        let entry_policy = fresh_var "epol" in
+        let k_fst = fresh_cont "fst" in
+        let rest_entries = fresh_var "rest" in
+        let k_tail = fresh_cont "tail" in
+        let is_match = fresh_var "match" in
+        let k_eq = fresh_cont "eq" in
+        let inner_map = fresh_var "imap" in
+        let k_snd = fresh_cont "snd" in
+        let inner_entries = fresh_var "ientries" in
+        let k_umap = fresh_cont "umap" in
+        let inner_count_fn = fresh_var "count_inner" in
+        let inner_self = "inner_self" in
+        let inner_list = fresh_var "ilist" in
+        let inner_acc = fresh_var "iacc" in
+        let inner_empty = fresh_var "iempty" in
+        let k_inull = fresh_cont "inull" in
+        let inner_tail = fresh_var "itail" in
+        let k_itail = fresh_cont "itail" in
+        let k_iadd = fresh_cont "iadd" in
+        let new_iacc = fresh_var "niacc" in
+        let new_acc = fresh_var "nacc" in
+
+        let inner_count_body =
+          TLetCont (k_inull, [inner_empty],
+            TIf (TVar inner_empty,
+              TVar inner_acc,
+              TLetCont (k_itail, [inner_tail],
+                TLetCont (k_iadd, [new_iacc],
+                  TApp (TApp (TVar inner_count_fn, [TVar inner_tail]),
+                    [TVar new_iacc]),
+                  TPrimApp (PAdd, [TVar inner_acc; mk_value (VInt 1)], k_iadd)),
+                TPrimApp (PTailList, [TVar inner_list], k_itail))),
+            TPrimApp (PNullList, [TVar inner_list], k_inull))
+        in
+
+        TLetCont (k_null, [is_empty],
+          TIf (TVar is_empty,
+            TVar acc_param,
+            TLetCont (k_head, [entry],
+              TLetCont (k_fst, [entry_policy],
+                TLetCont (k_tail, [rest_entries],
+                  TLetCont (k_eq, [is_match],
+                    TIf (TVar is_match,
+                      TLetCont (k_snd, [inner_map],
+                        TLetCont (k_umap, [inner_entries],
+                          TLet (inner_count_fn,
+                            TApp (mk_value (VBuiltin "fix"), [
+                              TApp (mk_value (VBuiltin "lambda"), [
+                                TVar inner_self;
+                                TApp (mk_value (VBuiltin "lambda"), [
+                                  TVar inner_list;
+                                  TApp (mk_value (VBuiltin "lambda"), [
+                                    TVar inner_acc;
+                                    TLet (inner_count_fn, TVar inner_self,
+                                      inner_count_body)])])])]),
+                            TLet (new_acc,
+                              TApp (TApp (TVar inner_count_fn,
+                                [TVar inner_entries]), [TVar acc_param]),
+                              TApp (TApp (TVar count_fn, [TVar rest_entries]),
+                                [TVar new_acc]))),
+                          TPrimApp (PUnMapData, [TVar inner_map], k_umap)),
+                        TPrimApp (PSndPair, [TVar entry], k_snd)),
+                      TApp (TApp (TVar count_fn, [TVar rest_entries]),
+                        [TVar acc_param])),
+                    TPrimApp (PEqualsData,
+                      [TVar entry_policy; mk_var policy_id_var], k_eq)),
+                  TPrimApp (PTailList, [TVar entries_param], k_tail)),
+                TPrimApp (PFstPair, [TVar entry], k_fst)),
+              TPrimApp (PHeadList, [TVar entries_param], k_head))),
+          TPrimApp (PNullList, [TVar entries_param], k_null))
+      in
+
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
+        (bind_primop PUnMapData [TVar mint_data] mint_entries
+          (TLet (count_fn,
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar self_name;
+                TApp (mk_value (VBuiltin "lambda"), [
+                  TVar entries_param;
+                  TApp (mk_value (VBuiltin "lambda"), [
+                    TVar acc_param;
+                    TLet (count_fn, TVar self_name, count_body)])])])]),
+            TLet (tally_var,
+              TApp (TApp (TVar count_fn, [TVar mint_entries]),
+                [mk_value (VInt 0)]),
+              mk_value VUnit))))
+
+  | InspectAll id ->
+      (* Count all occurrences of id in target using recursive list traversal
+         with EqualsData comparison and NullList-based termination. *)
+      let item_var = lookup_var ctx id in
+      let count_fn = fresh_var "count_all" in
+      let lst_param = fresh_var "lst" in
+      let acc_param = fresh_var "acc" in
+      let k_null = fresh_cont "null_check" in
+      let k_head = fresh_cont "head_check" in
+      let k_eq = fresh_cont "eq_check" in
+      let k_tail = fresh_cont "tail_check" in
+      let k_inc = fresh_cont "inc_count" in
+      let is_null = fresh_var "is_null" in
+      let head_val = fresh_var "head" in
+      let is_eq = fresh_var "is_eq" in
+      let tail_val = fresh_var "tail" in
+      let new_acc = fresh_var "new_acc" in
+
+      let count_body =
+        TLetCont (k_null, [is_null],
+          TIf (TVar is_null,
+            TVar acc_param,
+            TLetCont (k_head, [head_val],
+              TLetCont (k_eq, [is_eq],
+                TLetCont (k_tail, [tail_val],
+                  TIf (TVar is_eq,
+                    TLetCont (k_inc, [new_acc],
+                      TApp (TVar "self", [TVar tail_val; TVar new_acc]),
+                      TPrimApp (PAdd, [TVar acc_param; mk_value (VInt 1)], k_inc)),
+                    TApp (TVar "self", [TVar tail_val; TVar acc_param])),
+                  TPrimApp (PTailList, [TVar lst_param], k_tail)),
+                TPrimApp (PEqualsData, [TVar head_val; mk_var item_var], k_eq)),
+              TPrimApp (PHeadList, [TVar lst_param], k_head))),
+          TPrimApp (PNullList, [TVar lst_param], k_null))
+      in
+
+      TLet (count_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
+            TApp (mk_value (VBuiltin "lambda"), [mk_var lst_param;
+              TApp (mk_value (VBuiltin "lambda"), [mk_var acc_param;
+                count_body])])])]),
+        TLet (tally_var,
+          TApp (TApp (TVar count_fn, [mk_var target_var]),
+            [mk_value (VInt 0)]),
+          mk_value VUnit))

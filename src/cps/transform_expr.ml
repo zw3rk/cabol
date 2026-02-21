@@ -1,0 +1,368 @@
+(** Expression and condition transformation for CABOL CPS.
+
+    Transforms CABOL operands, arithmetic expressions, and conditions into
+    CPS terms. These transforms are non-recursive with respect to statement
+    transforms — they only call each other. *)
+
+open Cabol_common.Ast
+open Cps_ast
+open Transform_context
+module Error = Transform_error
+module Utils = Transform_utils
+
+let fresh_var = Utils.fresh_var
+let fresh_cont = Utils.fresh_cont
+let mk_var = Utils.mk_var
+let mk_value = Utils.mk_value
+
+(** Bind a primop result to a variable via a fresh continuation *)
+let bind_primop op args result_var body =
+  let k = fresh_cont "v3" in
+  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
+
+(** Generate extraction function for numeric REDEFINES.
+    Simulates modulo arithmetic to extract specific digit ranges from
+    a composite numeric field (e.g., MONTH from YYYYMMDD). *)
+let rec generate_numeric_extraction base_term offset length =
+  if offset = 0 && length >= 8 then
+    base_term
+  else if offset = 0 then
+    let modulus = int_of_float (10.0 ** float_of_int length) in
+    let k_div = fresh_cont "div_cont" in
+    let k_mul = fresh_cont "mul_cont" in
+    let k_sub = fresh_cont "sub_cont" in
+    let div_result = fresh_var "div_res" in
+    let mul_result = fresh_var "mul_res" in
+    (* n - (n/modulus)*modulus *)
+    TLetCont (
+      k_div, [div_result],
+      TLetCont (
+        k_mul, [mul_result],
+        TLetCont (
+          k_sub, [fresh_var "mod_result"],
+          TVar (fresh_var "mod_result"),
+          TPrimApp (PSub, [base_term; TVar mul_result], k_sub)),
+        TPrimApp (PMul, [TVar div_result; mk_value (VInt modulus)], k_mul)),
+      TPrimApp (PDiv, [base_term; mk_value (VInt modulus)], k_div))
+  else
+    let shift_divisor = int_of_float (10.0 ** float_of_int offset) in
+    let k_shift = fresh_cont "shift_cont" in
+    let shifted = fresh_var "shifted" in
+    TLetCont (
+      k_shift, [shifted],
+      generate_numeric_extraction (TVar shifted) 0 length,
+      TPrimApp (PDiv, [base_term; mk_value (VInt shift_divisor)], k_shift))
+
+(** Transform an identifier that might be a field access or REDEFINES *)
+let rec transform_identifier ctx id =
+  match List.assoc_opt id ctx.redefines with
+  | Some (_base_field, redef_info) ->
+      let base_term = transform_identifier ctx redef_info.base_field in
+      generate_numeric_extraction base_term redef_info.offset redef_info.length
+  | None ->
+      match Field_resolver.find_field_hierarchical ctx.linkage_records ctx.linkage_param_names id with
+      | Some result -> Field_resolver.build_field_access_from_result result
+      | None -> mk_var (lookup_var ctx id)
+
+(** Transform operand to CPS term *)
+and transform_operand ctx = function
+  | OpIdentifier id -> transform_identifier ctx id
+  | OpLiteral s -> mk_value (VString s)
+  | OpInteger n -> mk_value (VInt n)
+  | OpArrayAccess (arr, indices) -> (
+      let arr_term = transform_identifier ctx arr in
+      let generate_list_access list_term idx =
+        match idx with
+        | OpInteger n ->
+            let rec apply_tails n term =
+              if n <= 0 then
+                let k = fresh_cont "head" in
+                let result = fresh_var "elem" in
+                TLetCont (k, [result], TVar result,
+                  TPrimApp (PHeadList, [term], k))
+              else
+                let k = fresh_cont "tail" in
+                let tail_result = fresh_var "tail" in
+                TLetCont (k, [tail_result],
+                  apply_tails (n - 1) (TVar tail_result),
+                  TPrimApp (PTailList, [term], k))
+            in
+            apply_tails n list_term
+        | _ ->
+            let k = fresh_cont "head" in
+            let result = fresh_var "elem" in
+            TLetCont (k, [result], TVar result,
+              TPrimApp (PHeadList, [list_term], k))
+      in
+      match indices with
+      | [idx] -> generate_list_access arr_term idx
+      | _ ->
+          List.fold_left
+            (fun acc_term idx -> generate_list_access acc_term idx)
+            arr_term indices)
+  | OpQualified (field, _record) ->
+      (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [_record] with
+       | Some result -> Field_resolver.build_field_access_from_result result
+       | None -> transform_identifier ctx field)
+  | OpQualifiedMulti (field, records) -> (
+      match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
+      | Some result -> Field_resolver.build_field_access_from_result result
+      | None -> transform_identifier ctx field)
+  | OpQualifiedArray (field, record, indices) -> (
+      let field_term = TSelect (transform_identifier ctx record, field) in
+      match indices with
+      | [idx] ->
+          let k = fresh_cont "array" in
+          let idx_term = transform_operand ctx idx in
+          TPrimApp (PListNth, [field_term; idx_term], k)
+      | _ ->
+          List.fold_left
+            (fun acc_term idx ->
+              let k = fresh_cont "array" in
+              let idx_term = transform_operand ctx idx in
+              TPrimApp (PListNth, [acc_term; idx_term], k))
+            field_term indices)
+  | OpFunctionCall (fname, args) -> (
+      let arg_terms = List.map (transform_operand ctx) args in
+      let k = fresh_cont fname in
+      match fname with
+      | "SHA2-256" | "SHA2_256" -> TPrimApp (PSha256, arg_terms, k)
+      | "SHA3-256" | "SHA3_256" -> TPrimApp (PSha3_256, arg_terms, k)
+      | "BLAKE2B-256" | "BLAKE2B_256" -> TPrimApp (PBlake2b_256, arg_terms, k)
+      | "VERIFY-ED25519" | "VERIFY_ED25519" ->
+          TPrimApp (PVerifyEd25519Signature, arg_terms, k)
+      | "APPEND-BYTESTRING" | "APPEND_BYTESTRING" ->
+          TPrimApp (PAppendByteString, arg_terms, k)
+      | "SLICE-BYTESTRING" | "SLICE_BYTESTRING" ->
+          TPrimApp (PSliceByteString, arg_terms, k)
+      | "LENGTH-BYTESTRING" | "LENGTH_BYTESTRING" ->
+          TPrimApp (PLengthOfByteString, arg_terms, k)
+      | "EQ-BYTESTRING" | "EQ_BYTESTRING" ->
+          TPrimApp (PEqualsByteString, arg_terms, k)
+      | "LT-BYTESTRING" | "LT_BYTESTRING" ->
+          TPrimApp (PLessThanByteString, arg_terms, k)
+      | _ -> TApp (mk_value (VBuiltin fname), arg_terms))
+
+(** Transform arithmetic operator to CPS primop *)
+let transform_arith_op = function
+  | Add -> PAdd
+  | Subtract -> PSub
+  | Multiply -> PMul
+  | Divide -> PDiv
+
+(** Check if an arithmetic expression leaf is a LINKAGE datum field.
+    LINKAGE fields are Data values in V3 — arithmetic builtins need native
+    integers, so we must apply UnIData before using them in COMPUTE/IF. *)
+let is_linkage_field_expr ctx expr =
+  match expr.node with
+  | AEOperand (OpIdentifier id) ->
+      Field_resolver.find_field_hierarchical
+        ctx.linkage_records ctx.linkage_param_names id <> None
+  | AEOperand (OpQualified (field, record)) ->
+      Field_resolver.resolve_qualified_field
+        ctx.linkage_records ctx.linkage_param_names field [record] <> None
+  | _ -> false
+
+(** Optionally wrap a variable with UnIData if it holds a Data value *)
+let maybe_unwrap_int needs_unwrap var_name body =
+  if needs_unwrap then
+    let unwrapped = fresh_var (var_name ^ "_int") in
+    bind_primop PUnIData [TVar var_name] unwrapped (body unwrapped)
+  else
+    body var_name
+
+(** Transform arithmetic expression.
+    LINKAGE datum fields are Data in V3 — automatically applies UnIData
+    when a leaf operand resolves to a LINKAGE field. *)
+let rec transform_arith_expr ctx expr =
+  match expr.node with
+  | AEOperand op -> transform_operand ctx op
+  | AEBinary (left, op, right) ->
+      let k = fresh_cont "arith" in
+      let x = fresh_var "x" in
+      let y = fresh_var "y" in
+      let result_var = fresh_var "result" in
+      let left_is_data = is_linkage_field_expr ctx left in
+      let right_is_data = is_linkage_field_expr ctx right in
+      TLetCont (k, [result_var], TVar result_var,
+        TLet (x, transform_arith_expr ctx left,
+          TLet (y, transform_arith_expr ctx right,
+            maybe_unwrap_int left_is_data x (fun x_ref ->
+              maybe_unwrap_int right_is_data y (fun y_ref ->
+                TPrimApp (transform_arith_op op,
+                  [TVar x_ref; TVar y_ref], k))))))
+
+(** Transform condition.
+    Like transform_arith_expr, automatically applies UnIData to LINKAGE
+    datum field operands used in integer comparisons. *)
+let rec transform_condition ctx cond =
+  match cond.node with
+  | CondCompare (left, op, right) ->
+      let x = fresh_var "x" in
+      let y = fresh_var "y" in
+      let k = fresh_cont "cmp" in
+      let left_is_data = is_linkage_field_expr ctx left in
+      let right_is_data = is_linkage_field_expr ctx right in
+      TLet (x, transform_arith_expr ctx left,
+        TLet (y, transform_arith_expr ctx right,
+          maybe_unwrap_int left_is_data x (fun x_ref ->
+            maybe_unwrap_int right_is_data y (fun y_ref ->
+              let xv = TVar x_ref and yv = TVar y_ref in
+              match op with
+              | Equal -> TPrimApp (PEq, [xv; yv], k)
+              | NotEqual ->
+                  let eq_result = fresh_var "eq_result" in
+                  TLet (eq_result, TPrimApp (PEq, [xv; yv], k),
+                    TIf (TVar eq_result, mk_value (VBool false),
+                      mk_value (VBool true)))
+              | LessThan -> TPrimApp (PLt, [xv; yv], k)
+              | NotLessThan ->
+                  let lt_result = fresh_var "lt_result" in
+                  TLet (lt_result, TPrimApp (PLt, [xv; yv], k),
+                    TIf (TVar lt_result, mk_value (VBool false),
+                      mk_value (VBool true)))
+              | GreaterThan ->
+                  TPrimApp (PLt, [yv; xv], k)
+              | NotGreaterThan ->
+                  let gt_result = fresh_var "gt_result" in
+                  TLet (gt_result, TPrimApp (PLt, [yv; xv], k),
+                    TIf (TVar gt_result, mk_value (VBool false),
+                      mk_value (VBool true)))))))
+  | CondIdentifier (cond_name, var_name) ->
+      let resolved_var_term =
+        if var_name = "" then
+          (try
+             let var, _ = List.find (fun (_v, conds) ->
+               List.exists (fun (c, _) -> c = cond_name) conds
+             ) ctx.condition_values in
+             transform_identifier ctx var
+           with Not_found ->
+             Error.raise (UndefinedCondition ("<unknown>", cond_name)))
+        else
+          transform_identifier ctx var_name
+      in
+      let var_for_conditions =
+        if var_name = "" then
+          (try
+             let var, _ = List.find (fun (_v, conds) ->
+               List.exists (fun (c, _) -> c = cond_name) conds
+             ) ctx.condition_values in
+             var
+           with Not_found ->
+             Error.raise (UndefinedCondition ("<unknown>", cond_name)))
+        else
+          var_name
+      in
+      (try
+         let conditions = List.assoc var_for_conditions ctx.condition_values in
+         let cond_value = List.assoc cond_name conditions in
+         let value_term =
+           try mk_value (VInt (int_of_string cond_value))
+           with Failure _ -> mk_value (VString cond_value)
+         in
+         let k = fresh_cont "cond_check" in
+         TPrimApp (PEq, [resolved_var_term; value_term], k)
+       with Not_found ->
+         Error.raise (UndefinedCondition (var_for_conditions, cond_name)))
+  | CondContains (list_id, item_id) ->
+      let list_var = lookup_var ctx list_id in
+      let item_var = lookup_var ctx item_id in
+      let check_fn = fresh_var "check_contains" in
+      let lst_param = fresh_var "lst" in
+      let k_null = fresh_cont "null_check" in
+      let k_head = fresh_cont "head_check" in
+      let k_eq = fresh_cont "eq_check" in
+      let k_tail = fresh_cont "tail_check" in
+      let is_null = fresh_var "is_null" in
+      let head_val = fresh_var "head" in
+      let is_eq = fresh_var "is_eq" in
+      let tail_val = fresh_var "tail" in
+      let check_body =
+        TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+          TIf (
+            TLet ("zero", mk_value (VInt 0),
+              TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+            mk_value (VBool false),
+            TLetCont (k_head, [head_val],
+              TLetCont (k_eq, [is_eq],
+                TIf (TVar is_eq, mk_value (VBool true),
+                  TLetCont (k_tail, [tail_val],
+                    TApp (TVar check_fn, [TVar tail_val]),
+                    TPrimApp (PTailList, [TVar lst_param], k_tail))),
+                TPrimApp (PEq, [TVar head_val; mk_var item_var], k_eq)),
+              TPrimApp (PHeadList, [TVar lst_param], k_head))))
+      in
+      TLet (check_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [
+            TVar "self";
+            TApp (mk_value (VBuiltin "lambda"), [
+              TVar lst_param;
+              TLet (check_fn, TVar "self", check_body)])])]),
+        TApp (TVar check_fn, [mk_var list_var]))
+  | CondContainsOp (list_id, item_op) ->
+      let list_term = transform_identifier ctx list_id in
+      let item_term = transform_operand ctx item_op in
+      let check_fn = fresh_var "check_contains" in
+      let lst_param = fresh_var "lst" in
+      let item_param = fresh_var "item" in
+      let k_null = fresh_cont "null_check" in
+      let k_head = fresh_cont "head_check" in
+      let k_eq = fresh_cont "eq_check" in
+      let k_tail = fresh_cont "tail_check" in
+      let is_null = fresh_var "is_null" in
+      let head_val = fresh_var "head" in
+      let is_eq = fresh_var "is_eq" in
+      let tail_val = fresh_var "tail" in
+      let check_body =
+        TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+          TIf (
+            TLet ("zero", mk_value (VInt 0),
+              TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+            mk_value (VBool false),
+            TLetCont (k_head, [head_val],
+              TLetCont (k_eq, [is_eq],
+                TIf (TVar is_eq, mk_value (VBool true),
+                  TLetCont (k_tail, [tail_val],
+                    TApp (TVar check_fn, [TVar tail_val; TVar item_param]),
+                    TPrimApp (PTailList, [TVar lst_param], k_tail))),
+                TPrimApp (PEq, [TVar head_val; TVar item_param], k_eq)),
+              TPrimApp (PHeadList, [TVar lst_param], k_head))))
+      in
+      TLet (check_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [
+            TVar "self";
+            TApp (mk_value (VBuiltin "lambda"), [
+              TVar lst_param;
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar item_param;
+                TLet (check_fn, TVar "self", check_body)])])])]),
+        TApp (TApp (TVar check_fn, [list_term]), [item_term]))
+  | CondIn (item_op, arr_id) ->
+      let k = fresh_cont "in" in
+      TPrimApp (PListContains,
+        [transform_identifier ctx arr_id; transform_operand ctx item_op], k)
+  | CondNot cond ->
+      let inner = transform_condition ctx cond in
+      let result = fresh_var "not_result" in
+      TLet (result, inner,
+        TIf (TVar result, mk_value (VBool false), mk_value (VBool true)))
+  | CondAnd (c1, c2) ->
+      let left = transform_condition ctx c1 in
+      let right = transform_condition ctx c2 in
+      let left_result = fresh_var "and_left" in
+      TLet (left_result, left,
+        TIf (TVar left_result, right, mk_value (VBool false)))
+  | CondOr (c1, c2) ->
+      let left = transform_condition ctx c1 in
+      let right = transform_condition ctx c2 in
+      let left_result = fresh_var "or_left" in
+      TLet (left_result, left,
+        TIf (TVar left_result, mk_value (VBool true), right))
+  | CondTrue -> mk_value (VBool true)
+  | CondFalse -> mk_value (VBool false)
+  | CondQualified (cond_name, field, record) ->
+      let field_term = TSelect (transform_identifier ctx record, field) in
+      TApp (mk_value (VBuiltin "hasCondition"),
+        [field_term; mk_value (VString cond_name)])
