@@ -1,6 +1,6 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-02-21
+> Last updated: 2026-02-22
 
 ## Severity Levels
 
@@ -13,106 +13,115 @@
 
 ## CRITICAL — Correctness Issues
 
-### ~~GAP-C1: Boolean Encoding Mismatch~~ — RESOLVED
-
-Fixed in Phase 1.2. Now uses native UPLC `Constant (Bool true/false)`.
-
-### ~~GAP-C2: Comparison Operators Crash in Codegen~~ — RESOLVED
-
-Fixed in Phase 1.3. Removed PGt/PGte/PNeq from primop type — they are desugared in CPS transform.
-
-### ~~GAP-C3: Plutus Context Accessors Are Stubs~~ — RESOLVED
-
-Fixed in Phase 2.5. V3 single-parameter validators destructure ScriptContext via `UnConstrData`/`SndPair`/`HeadList`/`TailList`. Obsolete primops (PGetDatum etc.) removed.
-
-### ~~GAP-C4: Assertion Primops Crash~~ — RESOLVED
-
-Fixed in Phase 3.1. Assertion primops removed — ASSERT statements are now expanded entirely in CPS transform using V3 txInfo field access (outputs field 2, mint field 4). No codegen primops needed.
+All previously identified CRITICAL gaps (C1–C4) are **RESOLVED**.
 
 ---
 
 ## HIGH — Behavioral Issues
 
-### ~~GAP-H1: Hardcoded Field Indices in Codegen Fallback~~ — RESOLVED
+All previously identified HIGH gaps (H1–H6) are **RESOLVED**.
 
-Fixed in Phase 1.4. Removed hardcoded fallback, now emits compilation error if field analysis fails.
+### GAP-H7: LINKAGE Positional Field Mapping for V3 Context
 
-### ~~GAP-H2: VALIDATE SIGNATURE Hardcoded Bounds~~ — RESOLVED
+LINKAGE sub-fields of the V3 context variable (txInfo) map by position within
+the LINKAGE record, not by semantic name. For contracts like nft-mint where
+SCR-INPUTS (position 0) correctly maps to txInfo.inputs (field 0) but
+SCR-MINTED-VALUE (position 1) maps to txInfo.referenceInputs (field 1) instead
+of txInfo.mint (field 4), the generated code accesses wrong fields.
 
-Fixed in Phase 2.6. Uses NullList-based iteration over signatories extracted from V3 txInfo field 8.
+**Impact:** Contracts that declare LINKAGE fields for specific txInfo fields
+(mint, signatories, etc.) at non-matching positions will read wrong data.
 
-### ~~GAP-H3: SEARCH ALL Not Binary~~ — RESOLVED
+**Workaround:** Declare LINKAGE fields in exact txInfo field order, or use
+VALIDATE/INSPECT builtins which access txInfo fields by known index.
 
-Fixed in Phase 4.3. Replaced single-condition stub with iterative list scan via fix combinator using NullList/HeadList/TailList. Linear scan — lists don't support random access.
+### GAP-H8: INSPECT TALLYING Type Mismatch for TxInInfo
 
-### ~~GAP-H4: UNSTRING Doesn't Split~~ — RESOLVED
+INSPECT TALLYING uses `EqualsData` to compare each list element against
+the search identifier. For txInfo.inputs (list of TxInInfo), each element
+is `Constr 0 [TxOutRef, TxOut]`, but a SELECT UTXO-REFERENCE creates a
+standalone TxOutRef. Comparing TxInInfo against TxOutRef always returns false.
 
-Fixed in Phase 4.2. Proper byte-level scan using SliceByteString/EqualsByteString with recursive delimiter search via fix combinator. Generates static code for each target variable.
+**Impact:** nft-mint's authority UTXO check will never find a match at runtime.
 
-### ~~GAP-H5: INSPECT ALL and INSPECT ANY ASSET Are Stubs~~ — RESOLVED
+**Fix needed:** INSPECT should extract sub-fields before comparison, or
+provide a specialized UTXO-lookup primitive.
 
-Fixed in Phase 3.2 (INSPECT ANY ASSET — inspects txInfo.mint field) and Phase 4.4 (INSPECT ALL — recursive occurrence counting via EqualsData).
+### GAP-H9: Array Element Assignment Not Implemented
 
-### ~~GAP-H6: Record vs Data Encoding Ambiguity~~ — RESOLVED
+`MOVE value TO array-item(index)` and similar array element writes compile
+but produce `TError "Array assignment not yet implemented"` at runtime.
 
-Fixed in Production Readiness Phase 1.1. Added explicit `value_encoding = ChurchEncoded | PlutusData` type to CPS AST. Codegen now uses type-safe encoding map instead of string-based `linkage_param_names` heuristic.
+**Impact:** Contracts that write to OCCURS array elements will fail at runtime.
 
 ---
 
 ## MEDIUM — Missing Features
 
-### ~~GAP-M1: No Type System~~ — RESOLVED
+### GAP-M9: Named V3 TxInfo Field Access
 
-Basic type checker added in `src/validation/type_checker.ml`. Classifies PIC strings into Numeric/Alphanumeric/Group/Condition, builds symbol table from WORKING-STORAGE and LINKAGE, checks MOVE type compatibility, verifies arithmetic operands are numeric. Reports warnings (does not block compilation).
+Currently LINKAGE sub-fields of V3 context map by position. A named access
+mechanism (e.g., `txInfo.signatories`, `txInfo.mint`) would allow contracts
+to reference specific txInfo fields without worrying about positional layout.
 
-### ~~GAP-M2: No Plutus V3 Script Purpose~~ — RESOLVED
+### GAP-M10: SELECT SCRIPT-HASH Not Implemented
 
-Fixed in Phase 2.2-2.5. Added `SCRIPT-PURPOSE. SPENDING/MINTING.` declaration. V3 single-param validators with purpose-specific ScriptInfo destructuring.
-
-### ~~GAP-M3: No PERFORM UNTIL~~ — RESOLVED
-
-Fixed in Phase 4.1. Condition-based loops via fix combinator. Parser rule, AST variant, CPS transform, and all pattern-matching sites updated.
-
-### ~~GAP-M4: No Qualified Field Reference~~ — RESOLVED
-
-Parser already supported `field OF record` and multi-level `field OF group OF record`. CPS transform now resolves LINKAGE qualified fields via Field_resolver and WORKING-STORAGE qualified fields as simple variable lookups (qualifiers are for disambiguation only).
-
-### ~~GAP-M5: No ON SIZE ERROR~~ — RESOLVED
-
-Implemented ON SIZE ERROR / NOT ON SIZE ERROR for ADD, SUBTRACT, COMPUTE. Since UPLC has unbounded integers, overflow cannot occur natively — the normal path always executes. Parser supports END-ADD/END-SUBTRACT/END-COMPUTE scope terminators.
-
-### ~~GAP-M6: No EVALUATE WHEN Ranges~~ — RESOLVED
-
-Implemented WHEN low THRU high in EVALUATE statements. Generates `low <= expr AND expr <= high` comparison in CPS.
-
-### ~~GAP-M7: Validation Not in Pipeline~~ — RESOLVED
-
-Fixed in Phase 1.6. Validation integrated into `compile_command` — runs after parsing, before CPS transform.
-
-### ~~GAP-M8: Dynamic CALL Unsupported~~ — RESOLVED
-
-Implemented compile-time dispatch for CALL with identifier targets. Generates a chain of `equalsByteString` comparisons against known builtin names (sha256, blake2b, etc.) with `TError` fallback for unknown functions. UPLC has no function pointers, so this is the correct approach.
+The parser accepts `SELECT name ASSIGN TO SCRIPT-HASH "hash".` but the
+CPS transform silently ignores it. Contracts using reference scripts will
+compile without error but the script hash won't be bound.
 
 ---
 
 ## LOW — Quality Issues
 
-### ~~GAP-L1: No Negative Tests~~ — RESOLVED
-
-Added negative tests for parser error paths (missing END-IF, invalid PICTURE clause, unterminated string) and compiler error paths (undefined variable references, invalid CPS transforms). Test file: `test/test_errors.ml`.
-
-### ~~GAP-L2: No Roundtrip Testing~~ — RESOLVED
-
-Added roundtrip testing in `test/test_roundtrip.ml`. All 27 test contracts are parsed, pretty-printed via `ast_pp.ml`, and reparsed. Required ~15 fixes to `ast_pp.ml` to produce parseable output (comparison operators, statement keywords, section formatting, etc.).
-
 ### GAP-L3: No Property-Based Testing
 
 No randomized/property-based tests for parser, CPS transform, or codegen.
+Requires QCheck dependency (flake.nix change + environment reload).
 
-### ~~GAP-L4: No Watch Mode~~ — RESOLVED
+### GAP-L6: Test Coverage Gaps
 
-Implemented in Production Readiness Phase 5.4. Uses `find | entr -c` pattern to watch directories for `.cabol` file changes and re-run batch compilation.
+13 DONE features lack dedicated contract tests:
+STRING, UNSTRING, SEARCH/SEARCH ALL, CALL (literal/identifier),
+INSPECT (TALLYING/REPLACING/ALL/ANY ASSET), PERFORM THRU,
+MOVE CORRESPONDING, ASSERT.
 
-### ~~GAP-L5: Scattered Top-Level Test Files~~ — RESOLVED
+### GAP-L7: Parser Error Accumulation
 
-Removed 12 ad-hoc test files and 21 stale documentation files from repository root. All test contracts are in `test/contracts/`, documentation in `lode/`.
+`validate_program` in parse.ml only returns the first validation error.
+Should accumulate and report all errors for better developer experience.
+
+### GAP-L8: LSP Analysis Engine Dead Code
+
+`analysis_engine.ml` references non-existent type constructors (TInt, TBool,
+EVar, EInt, SLet, etc.) — remnants of a failed refactoring. The module
+compiles but these code paths are unreachable.
+
+---
+
+## Resolved Gaps (Summary)
+
+| Gap | Resolution |
+|-----|------------|
+| GAP-C1: Boolean encoding | Native UPLC Bool constants |
+| GAP-C2: Comparison operators | Desugared in CPS |
+| GAP-C3: Plutus context stubs | V3 ScriptContext destructuring |
+| GAP-C4: Assertion primops | CPS-expanded via txInfo fields |
+| GAP-H1: Hardcoded field indices | Compilation error on failure |
+| GAP-H2: VALIDATE SIGNATURE bounds | NullList iteration |
+| GAP-H3: SEARCH ALL | Fix combinator iteration |
+| GAP-H4: UNSTRING | Byte-level scan |
+| GAP-H5: INSPECT stubs | Full implementations |
+| GAP-H6: Encoding ambiguity | Type-safe value_encoding |
+| GAP-M1: Type system | Basic PIC-type checker |
+| GAP-M2: No V3 script purpose | Purpose-specific preambles |
+| GAP-M3: No PERFORM UNTIL | Fix combinator loops |
+| GAP-M4: No qualified fields | Field resolver |
+| GAP-M5: No ON SIZE ERROR | Scope terminators |
+| GAP-M6: No EVALUATE ranges | THRU/THROUGH support |
+| GAP-M7: Validation not in pipeline | Post-parse integration |
+| GAP-M8: Dynamic CALL | Compile-time dispatch |
+| GAP-L1: No negative tests | Parser + compiler error tests |
+| GAP-L2: No roundtrip testing | 27 roundtrip tests |
+| GAP-L4: No watch mode | find + entr |
+| GAP-L5: Scattered test files | Consolidated to test/ + lode/ |

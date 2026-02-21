@@ -1,6 +1,6 @@
 # CABOL Architecture
 
-> Last updated: 2026-02-20
+> Last updated: 2026-02-22
 
 ## Compilation Pipeline
 
@@ -23,7 +23,7 @@ CABOL Source (.cabol)
   │   (src/validation/validator.ml)
   │
   ├─ CPS Transform ── Continuation-Passing Style conversion
-  │   (src/cps/transform.ml)
+  │   (src/cps/transform.ml + transform_expr.ml + transform_validate.ml + transform_context.ml)
   │
   ├─ Field Analysis ─ Record field position resolution
   │   (src/cps/field_analysis.ml, field_resolver.ml)
@@ -34,11 +34,11 @@ CABOL Source (.cabol)
   ├─ UPLC Codegen ─── CPS → UPLC term generation
   │   (src/uplc/codegen_textual.ml)
   │
-  ├─ UPLC Optimize ── Peephole optimizations on UPLC
-  │   (src/uplc/optimize.ml)
+  ├─ UPLC Validate ── Free variable detection, structural checks
+  │   (src/uplc/structural_validator.ml — runs BEFORE optimization)
   │
-  ├─ UPLC Validate ── Well-formedness and structural checks
-  │   (src/uplc/validator.ml, structural_validator.ml)
+  ├─ UPLC Optimize ── Dead binding elimination, force-delay, beta reduction
+  │   (src/uplc/optimize.ml)
   │
   └─ Output ──────── .uplc text + .uplc.map source map
       (src/uplc/uplc_pp.ml, source_map_v3.ml, span_final_complete.ml)
@@ -48,12 +48,12 @@ CABOL Source (.cabol)
 
 ### Core Libraries
 
-| Library | Directory | Modules | Purpose |
-|---------|-----------|---------|---------|
-| `cabol.common` | `src/common/` | ast, ast_pp, source_map, type_expansion, optimization_level | Shared types and utilities |
-| `cabol.parser` | `src/parser/` | lexer, parser, parse, hierarchy_builder, error_report, error_report_enhanced, syntax_helper | Frontend parsing |
-| `cabol.cps` | `src/cps/` | cps_ast, cps_pp, transform, transform_utils, transform_perf, transform_error, optimize, field_analysis, field_resolver, loc_wrapper, cps_loc_ast, add_locations, statement_locations, add_locations_enhanced, redefines_types, redefines_utils | CPS transformation |
-| `cabol.uplc` | `src/uplc/` | uplc_ast, uplc_pp, uplc_pp_compact, codegen_textual, list_helpers, position_tracker, named_debruijn, vlq_encoder, source_map_v3, span_final_complete, span_tree_enhanced, span_flatten_stack, optimize, validator, structural_validator | UPLC backend |
+| Library | Directory | Key Modules | Purpose |
+|---------|-----------|-------------|---------|
+| `cabol.common` | `src/common/` | ast, ast_pp, source_map, type_expansion, optimization_level | Shared types and AST |
+| `cabol.parser` | `src/parser/` | lexer, parser, parse, hierarchy_builder, error_report, syntax_helper | Frontend parsing |
+| `cabol.cps` | `src/cps/` | cps_ast, cps_pp, transform, transform_expr, transform_validate, transform_context, transform_utils, optimize, field_analysis, field_resolver, add_locations, statement_locations | CPS transformation |
+| `cabol.uplc` | `src/uplc/` | uplc_ast, uplc_pp, uplc_pp_compact, codegen_textual, structural_validator, optimize, validator, source_map_v3, span_final_complete | UPLC backend |
 | `cabol.validation` | `src/validation/` | validator | Semantic validation |
 | `cabol.preprocessor` | `src/preprocessor/` | preprocessor, preprocessor_cache | COPY/REPLACE preprocessing |
 | `cabol.lsp` | `src/lsp/` | cabol_lsp_server, lsp_utils, analysis_engine, diagnostics, lsp_protocol, lsp_state, lsp_folding, document_manager | Language server |
@@ -62,10 +62,9 @@ CABOL Source (.cabol)
 
 | Name | Entry Point | Purpose |
 |------|-------------|---------|
-| `cabol` | `src/cabol.ml` | Main compiler CLI |
+| `cabol` | `src/cabol.ml` | Main compiler CLI (compile, batch, watch, run, lsp) |
 | `cabol-lsp` | `src/lsp/cabol_lsp_main.ml` | Language server |
 | `cabol-sourcemap-viz` | `src/tools/sourcemap_viz.ml` | Source map visualization |
-| (+ 5 more viz variants) | `src/tools/sourcemap_viz_*.ml` | Alternative viz tools |
 
 ### Build Dependencies
 
@@ -82,20 +81,27 @@ CABOL Source (.cabol)
 
 The source-level AST models COBOL divisions:
 
-- `program` — top-level: identification, data, linkage, procedure divisions
+- `program` — top-level: identification, environment, data, linkage, procedure divisions
+- `environment_division` — SELECT UTXO-REFERENCE and SCRIPT-HASH bindings
 - `data_entry` — hierarchical records with level numbers (01–88)
-- `statement` — MOVE, ADD, SUBTRACT, COMPUTE, IF, EVALUATE, PERFORM, SEARCH, STRING, UNSTRING, CALL, VALIDATE, INSPECT, ACCEPT, REJECT, GOBACK, SET, ASSERT, DISPLAY
+- `statement` — MOVE, ADD, SUBTRACT, COMPUTE, IF, EVALUATE, PERFORM, SEARCH,
+  STRING, UNSTRING, CALL, VALIDATE, INSPECT, ACCEPT, REJECT, GOBACK, SET, ASSERT, DISPLAY
 - `condition` — comparison, combined (AND/OR/NOT), class conditions
 - `pic_type` — COBOL PICTURE clause types (numeric, alphanumeric, etc.)
 - `blockchain_type` — PKH, PolicyId, Lovelace, Timestamp, TxHash, ScriptHash, etc.
+- `select_stmt` — SelectUtxo (TxOutRef binding) and SelectScript (reference script)
 
 ### CPS AST (`src/cps/cps_ast.ml`)
 
 Continuation-passing style IR:
 
 - `term` — TLet, TLetCont, TApp, TContApp, TIf, TSelect, TError, TSwitch, plus values
-- `value` — VInt, VBool, VString, VByteString, VUnit, VLambda, VBuiltin, VList, VData, VPair, VRecord
-- `primop` — arithmetic (PAdd, PSub, PMul, PDiv, PMod), comparison (PEq, PLt, PLte, PNeq, PGt, PGte), string ops, blockchain ops, list ops, crypto ops
+- `value` — VInt, VBool, VString, VByteString (raw bytes), VUnit, VLambda, VBuiltin,
+  VList, VData, VPair, VRecord
+- `primop` — arithmetic (PAdd, PSub, PMul, PDiv, PMod), comparison (PEq, PLt, PLte),
+  string ops, data construction (PConstrData, PIData, PBData, PMkNilData, PMkCons),
+  list ops (PHeadList, PTailList, PNullList, PListData), crypto ops (PSha2_256, PBlake2b_256),
+  blockchain ops (PVerifyEd25519Signature, PEqualsData)
 - `program` — entry point term, field positions map, optimization metadata
 
 ### UPLC AST (`src/uplc/uplc_ast.ml`)
@@ -104,8 +110,32 @@ Target language representation:
 
 - `term` — Var, Lambda, Apply, Force, Delay, Constant, Builtin, Error, Constr, Case
 - `constant` — Integer, ByteString, String, Unit, Bool, List, Pair, Data
-- `builtin` — all Plutus builtins (AddInteger, EqualsInteger, IfThenElse, HeadList, TailList, UnConstrData, etc.)
+- `builtin` — all Plutus builtins (AddInteger, EqualsInteger, IfThenElse, HeadList,
+  TailList, UnConstrData, MkCons, MkNilData, etc.)
 - `name` — Name of (string * int) for de Bruijn-compatible naming
+
+## V3 ScriptContext Handling
+
+### Preamble Generation (`transform_context.ml` + `transform.ml`)
+
+V3 validators receive a single `ctx` parameter containing the full ScriptContext.
+The compiler generates a preamble that destructures it:
+
+1. **Role assignment** — LINKAGE parameter names are classified by suffix
+   (DATUM/REDEEMER/CONTEXT) with positional fallback for non-matching names
+2. **ScriptContext destructuring** — `UnConstrData ctx → (tag, fields)`,
+   extract `txInfo = head fields`, `scriptInfo = head (tail fields)`
+3. **ScriptInfo specialization**:
+   - *Spending* — extract datum, redeemer from ScriptInfo fields
+   - *Minting* — extract CurrencySymbol (bound as CURRENT-POLICY-ID)
+   - *Generic* — pass-through
+
+### Environment Division Processing
+
+`SELECT UTXO-REFERENCE` statements create TxOutRef Data constants:
+- Parse "hash#index" format
+- Construct `Constr 0 [B hash_bytes, I output_index]` via builtins
+- Bind to the declared variable name for use in procedure body
 
 ## CLI Entry Point (`src/cabol.ml`)
 
@@ -113,17 +143,19 @@ The main compiler supports:
 
 - `compile` — single file compilation (.cabol → .uplc + .uplc.map)
 - `batch` — directory batch compilation
-- `watch` — file watching (stubbed)
+- `watch` — file watching via find + entr
+- `run` — compile + evaluate via pluc with `--` arg forwarding
 - `lsp` — start language server
 
-Flags: `-o` output, `--source-map`, `--compact`, `--no-optimize`, `-O0`/`-O1`/`-O2`, `--validate`, `-I` copy dirs, `--stdout`, `--verbose`
+Flags: `-o` output, `--source-map`, `--compact`, `--no-optimize`, `-O0`/`-O1`/`-O2`,
+`--validate`, `-I` copy dirs, `--stdout`, `--verbose`
 
 ## Optimization Levels
 
 | Level | CPS Pass | UPLC Pass |
 |-------|----------|-----------|
 | O0 | None | None |
-| O1 | Dead code elimination, constant folding | Force-Delay reduction |
+| O1 | Dead code elimination, constant folding | Force-Delay reduction, dead binding elimination |
 | O2 | O1 + field access optimization, array optimization | O1 + beta reduction, unused binding removal |
 
 ## Source Map System
@@ -136,9 +168,14 @@ Source maps follow the V3 specification (same as JavaScript):
 
 ## Data Encoding
 
-Two encoding strategies coexist (see GAPS.md for implications):
+Two encoding strategies coexist:
 
 1. **Record encoding** — nested pairs via Church encoding for WORKING-STORAGE records
 2. **Data encoding** — Plutus `Data` (ConstrData/ListData) for LINKAGE SECTION parameters
 
-Field access uses `HeadList`/`TailList` for list-based access and `FstPair`/`SndPair` for pair-based records. The `field_analysis.ml` module resolves field names to positional indices.
+Field access uses `HeadList`/`TailList` for list-based access and `FstPair`/`SndPair`
+for pair-based records. The `field_analysis.ml` module resolves field names to
+positional indices.
+
+LINKAGE sub-fields of V3 txInfo currently map by position within the LINKAGE record,
+not by semantic name. See GAPS.md (GAP-H7) for implications.

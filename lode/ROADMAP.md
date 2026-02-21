@@ -65,7 +65,7 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
 - **Structural validation ordering** — Moved before UPLC optimization to catch free
   variables before dead binding elimination can mask them
 
-### V3 Preamble & Loop Correctness
+### V3 Preamble, Loop, & Environment Division
 
 - **V3 preamble positional fallback** — LINKAGE parameter role assignment now uses
   suffix-based classification first, then assigns unclaimed roles (LDatum, LRedeemer,
@@ -77,33 +77,62 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
   `UnIData` to LINKAGE field subjects before integer comparison builtins.
 - **Minting CurrencySymbol extraction** — Minting script preamble destructures
   ScriptInfo = `Constr 0 [CurrencySymbol]` and binds CURRENT-POLICY-ID.
-- Compilation: 28/29 contracts compile (nft-mint still needs MINT-AUTHORITY-UTXO
-  wiring); 10 pluc integration tests pass; 29 golden files pass pluc parse validation
+- **SELECT UTXO-REFERENCE** — Environment division SELECT statements now processed
+  to create TxOutRef Data constants (Constr 0 [B hash, I index]) via builtins.
+  Added VByteString and PMkCons/PMkNilData to CPS for Data list construction.
+- **Dead parser cleanup** — Removed orphaned parse_enhanced.ml and
+  error_report_enhanced.mli (no implementation, not compiled).
+- Compilation: 29/29 contracts compile; 10 pluc integration tests pass;
+  29 golden files pass pluc parse validation; 52 dune tests pass
 
 ---
 
 ## Remaining Work
 
-### nft-mint MINT-AUTHORITY-UTXO Wiring (1 contract)
+### Priority 1: Test Coverage (13 features untested)
 
-nft-mint still fails: MINT-AUTHORITY-UTXO requires SELECT/UTXO-REFERENCE wiring
-to extract a specific UTxO from the transaction inputs. CURRENT-POLICY-ID is now
-resolved via the Minting preamble.
+The following DONE features lack dedicated contract tests:
+- STRING (concatenation with DELIMITED BY)
+- UNSTRING (delimiter splitting)
+- SEARCH / SEARCH ALL (table lookup)
+- CALL literal / CALL identifier (builtin dispatch)
+- INSPECT TALLYING / REPLACING / ALL / ANY ASSET
+- PERFORM THRU (paragraph range)
+- MOVE CORRESPONDING (group-to-group transfer)
+- ASSERT (OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE)
 
-### Property-Based Testing (GAP-L3)
+Need ~6 new test contracts to cover these features.
 
-Add randomized testing for parser, CPS transform, and codegen. Requires QCheck
-dependency (flake.nix change + environment reload).
+### Priority 2: nft-mint Runtime Correctness
 
-### Desugaring Pass (DEBT-D2)
+nft-mint now compiles (SELECT UTXO-REFERENCE binding works), but runtime
+correctness has known issues:
+- INSPECT TALLYING compares whole TxInInfo against TxOutRef (type mismatch)
+- SCR-MINTED-VALUE at LINKAGE position 1 maps to txInfo.referenceInputs (field 1),
+  not txInfo.mint (field 4) — positional LINKAGE field mapping doesn't match
+  txInfo structure for non-datum/redeemer contexts
+- Array assignment (MOVE TO array element) not implemented — TError at runtime
 
-Insert a pass between parsing and CPS that simplifies complex forms:
-- Comparison normalization
-- Complex statement decomposition
-Makes CPS transform simpler and independently testable. Major refactor — low
-immediate value.
+### Priority 3: Test Infrastructure Cleanup
 
-### Further Optimization
+- ~20 stale debug/test files in test/ (test_lexer_debug.ml, test_parser_debug.ml, etc.)
+- Missing `make test-all` and `make test-lsp` targets
+- Shell test scripts (pluc integration, golden sourcemaps) outside dune
+- Only 10/29 contracts have golden sourcemap references
 
-- Cost profiling with pluc for targeted optimizations
-- Investigate further dead binding elimination opportunities
+### Priority 4: Code Quality
+
+- **Parser**: validate_program only returns first error (should accumulate)
+- **LSP**: analysis_engine.ml references non-existent type constructors (TInt, TBool, etc.)
+  — dead code from a failed refactoring attempt
+- **Syntax helper**: keyword list duplicated in two functions
+- **Array assignment**: transform_utils.ml stubs out with TError at runtime
+
+### Priority 5: Future Features
+
+- **Property-based testing (GAP-L3)** — Requires QCheck (flake.nix + env reload)
+- **Desugaring pass (DEBT-D2)** — Major refactor, low immediate value
+- **Named txInfo field access** — LINKAGE sub-fields of V3 context should map
+  by semantic name (inputs, mint, signatories) rather than position
+- **SELECT SCRIPT-HASH** — Reference script binding not yet implemented
+- **UPLC cost profiling** — pluc-based optimization targeting

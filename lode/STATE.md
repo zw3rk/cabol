@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-02-21
+> Last updated: 2026-02-22
 
 ## Feature Status Legend
 
@@ -13,7 +13,8 @@
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| IDENTIFICATION DIVISION | DONE | Contract name, author |
+| IDENTIFICATION DIVISION | DONE | Contract name, author, script purpose |
+| ENVIRONMENT DIVISION | DONE | SELECT UTXO-REFERENCE, SCRIPT-HASH (parse only) |
 | DATA DIVISION | DONE | WORKING-STORAGE section with level hierarchy |
 | LINKAGE SECTION | DONE | Multiple 01-level records for Plutus parameters |
 | PROCEDURE DIVISION | DONE | Paragraph-based structure |
@@ -40,8 +41,8 @@
 | IF / ELSE | DONE | Nested conditionals |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
-| PERFORM VARYING | DONE | Loop with index FROM BY UNTIL |
-| PERFORM UNTIL | DONE | Condition-based loops via fix combinator |
+| PERFORM VARYING | DONE | Loop with index FROM BY UNTIL, accumulator threading |
+| PERFORM UNTIL | DONE | Condition-based loops via fix combinator, accumulator threading |
 | PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
 | SEARCH (basic) | DONE | Sequential search through table |
 | SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |
@@ -57,10 +58,17 @@
 | VALIDATE SIGNATURE | DONE | NullList-based iteration via EqualsData, V3 txInfo field 8 |
 | VALIDATE TIME | DONE | V3 POSIXTimeRange destructuring from txInfo field 7 |
 | ASSERT | DONE | OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE |
-| INSPECT (TALLYING) | DONE | Character counting |
+| INSPECT (TALLYING) | DONE | Occurrence counting via recursive list traversal |
 | INSPECT REPLACING | DONE | Byte-level replacement via fix combinator (ALL/FIRST/LEADING modes) |
 | INSPECT ALL | DONE | Recursive occurrence counting via fix combinator with EqualsData |
 | INSPECT ANY ASSET | DONE | Inspects txInfo.mint (V3 field 4) via recursive list scan |
+
+## Environment Division
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| SELECT UTXO-REFERENCE | DONE | Creates TxOutRef Data constant (Constr 0 [B hash, I index]) |
+| SELECT SCRIPT-HASH | PARTIAL | Parsed but not transformed (silently ignored) |
 
 ## CPS Transformation
 
@@ -71,6 +79,8 @@
 | REDEFINES support | DONE | Numeric extraction from PIC X |
 | Location tracking | DONE | Via add_locations.ml pipeline |
 | Transform error handling | DONE | Descriptive error messages |
+| Loop accumulator threading | DONE | Mutated vars threaded through fix combinator |
+| Array element assignment | STUB | Returns TError "not yet implemented" at runtime |
 
 ## UPLC Code Generation
 
@@ -78,13 +88,13 @@
 |---------|--------|-------|
 | Integer constants | DONE | Via Zarith |
 | Boolean constants | DONE | Native UPLC Bool constants |
-| String/ByteString constants | DONE | — |
+| String/ByteString constants | DONE | Including VByteString for raw bytes |
 | Arithmetic builtins | DONE | AddInteger, SubtractInteger, MultiplyInteger, DivideInteger, ModInteger |
 | Comparison builtins | DONE | EqualsInteger, LessThanInteger, LessThanEqualsInteger |
 | PNeq / PGt / PGte | DONE | Removed from primop type — desugared in CPS transform |
 | String builtins | DONE | AppendByteString, LengthOfByteString, EqualsByteString |
-| List builtins | DONE | HeadList, TailList, NullList, MkCons |
-| Data builtins | DONE | ConstrData, UnConstrData, FstPair, SndPair, ListData |
+| List builtins | DONE | HeadList, TailList, NullList, MkCons, MkNilData |
+| Data builtins | DONE | ConstrData, UnConstrData, FstPair, SndPair, ListData, IData, BData |
 | Crypto builtins | DONE | Sha2_256, Blake2b_256, VerifyEd25519Signature |
 | IfThenElse | DONE | Force/Delay pattern |
 | Lambda / Apply | DONE | — |
@@ -93,9 +103,9 @@
 | Record field access | DONE | Via HeadList/TailList chains |
 | Linkage data access | DONE | Via UnConstrData + SndPair + positional access |
 | List operations | DONE | Contains, Length, Nth — special-cased in generate_term |
-| V3 ScriptContext destructuring | DONE | Single-param validator with UnConstrData/SndPair/HeadList/TailList |
+| V3 ScriptContext destructuring | DONE | Single-param validator with positional role fallback |
 | Spending validator preamble | DONE | Extracts datum, redeemer, txInfo from V3 ScriptContext |
-| Minting policy preamble | DONE | Extracts currencySymbol from V3 ScriptInfo |
+| Minting policy preamble | DONE | Extracts CurrencySymbol from V3 ScriptInfo |
 
 ## Optimization
 
@@ -134,11 +144,11 @@
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 27 | .cabol source files |
-| Golden UPLC | 27 | Reference output files |
-| Golden source maps | 2 | Reference .uplc.map files |
+| Contract samples | 29 | .cabol source files (all compile) |
+| Golden UPLC | 29 | Reference output files |
+| Golden source maps | 10 | Reference .uplc.map files |
 | Integration tests | 3 | Compilation pipeline tests |
 | Roundtrip tests | 27 | Parse → pretty-print → reparse |
-| pluc integration tests | 8 | End-to-end UPLC evaluation via pluc |
+| pluc integration tests | 10 | End-to-end UPLC evaluation via pluc |
 | LSP tests | 12 | Server feature tests |
-| Unit tests | 2 | Basic lexer/parser tests |
+| Unit tests | 52 | OUnit2 test cases across modules |

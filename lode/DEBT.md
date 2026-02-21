@@ -1,48 +1,49 @@
 # CABOL Technical Debt
 
-> Last updated: 2026-02-20
+> Last updated: 2026-02-22
 
 ## Dead Code
 
-Files that exist in the repository but are not compiled into any executable or library.
+### Stale Test Files
 
-### Abandoned CPS Variants
+4 `.ml` files in `test/` are not referenced by any `dune` file:
 
-| File | Lines | Status | Notes |
-|------|-------|--------|-------|
-| `src/cps/transform_fixed.ml` | 6 | Not in dune | Single helper function, never imported |
-| `src/cps/transform_refactored.ml` | 825 | Not in dune | Complete but abandoned refactoring of transform.ml |
-| `src/cps/transform_loc.ml` | 484 | Not in dune | Location-tracking variant, never finished |
-| `src/cps/cps_ast_loc.ml` | 69 | Not in dune | Only imported by transform_loc.ml (also dead) |
+| File | Lines | Notes |
+|------|-------|-------|
+| `test/debug_parse.ml` | ~50 | Ad-hoc parse debugging script |
+| `test/test_paren_lexer.ml` | ~30 | Parenthesization lexer experiment |
+| `test/test_parser_fix.ml` | ~40 | Parser fix verification |
+| `test/trace_parser.ml` | ~60 | Parser trace output |
 
-**Total dead CPS code: ~1,384 lines**
+Additionally, 6 compiled `(executable)` targets in `test/dune` exist as debug tools
+that never run automatically (`debug_lexer`, `test_lexer_debug`, `test_parser_debug`,
+`test_parser_raw`, `test_with_all_divisions`, `test_level88_debug`). These compile
+but are not `(test)` stanzas — they require manual invocation.
 
-### Sourcemap Visualization Proliferation
+**Recommendation:** Delete the 4 stale files. Convert useful debug executables to
+proper `(test)` stanzas or delete if superseded.
 
-Six separate executables for source map visualization are compiled:
+### LSP Analysis Engine Dead Code
 
-| File | Lines | Public Name |
-|------|-------|-------------|
-| `src/tools/sourcemap_viz.ml` | 676 | `cabol-sourcemap-viz` |
-| `src/tools/sourcemap_viz_spans.ml` | 261 | `cabol-sourcemap-viz-spans` |
-| `src/tools/sourcemap_viz_enhanced.ml` | 274 | `cabol-sourcemap-viz-enhanced` |
-| `src/tools/sourcemap_viz_complete.ml` | 271 | `cabol-sourcemap-viz-complete` |
-| `src/tools/sourcemap_viz_enhanced_final.ml` | 447 | `cabol-sourcemap-viz-enhanced-final` |
-| `src/tools/sourcemap_viz_final.ml` | 371 | `cabol-sourcemap-viz-final` |
+`src/lsp/analysis_engine.ml` (279 lines) references non-existent type constructors
+(TInt, TBool, EVar, EInt, SLet, etc.) — remnants of a failed refactoring. The module
+compiles but these code paths are unreachable. Should be rewritten or deleted.
 
-**Recommendation:** Keep only `sourcemap_viz_enhanced_final.ml` (the most complete version), delete the other 5.
+---
 
-**Total redundant viz code: ~1,853 lines**
+## Resolved Dead Code
 
-### Potentially Redundant Location Modules
+Previously identified dead code has been cleaned up:
 
-`add_locations.ml` and `add_locations_enhanced.ml` appear to be two versions of the same functionality. Both are compiled. Need to verify if both are actually used in the pipeline or if one supersedes the other.
+| Item | Resolution |
+|------|-----------|
+| Abandoned CPS variants (transform_fixed/refactored/loc, cps_ast_loc) ~1,384 lines | Deleted |
+| Sourcemap viz proliferation (6 variants → 1) ~1,853 lines | Consolidated to single `sourcemap_viz.ml` |
+| Parser dead files (parse_enhanced.ml, error_report_enhanced.mli) | Deleted |
 
 ---
 
 ## Global Mutable State
-
-The project guidelines call for functional/state-free style. The following mutable state exists:
 
 ### Counter State (CPS/UPLC Name Generation)
 
@@ -57,138 +58,93 @@ The project guidelines call for functional/state-free style. The following mutab
 | `statement_locations.ml` | `counter` | `ref int` | Location tracking counter |
 | `span_tree_enhanced.ml` | `span_counter` | `ref int` | Span ID generation |
 
-**Impact:** These counters make the compiler non-deterministic across runs if not reset. Multiple compilation passes in the same process accumulate counter values.
+**Status:** All 8 counters are reset at pipeline start (Phase 1.2 fix). Deterministic
+across runs within a single process invocation.
 
-**Fix:** Thread a counter through function parameters, or use a state monad. At minimum, add reset functions called at compilation start.
+**Ideal fix:** Thread a counter through function parameters or use a state monad.
+Current reset approach is acceptable for correctness but fragile if new compilation
+entry points are added without remembering to call reset.
 
-### CLI Arguments (Acceptable)
+### Acceptable Mutable State
 
-`cli_args.ml` uses 16 `ref` variables for command-line argument parsing via OCaml's `Arg` module. This is standard OCaml practice for CLI tools and is acceptable.
-
-### LSP Server State (Acceptable)
-
-LSP state in `cabol_lsp_server.ml` and `lsp_state.ml` uses mutable fields. This is inherent to the LSP protocol's stateful nature and is acceptable.
-
-### Optimization Statistics
-
-`cps/optimize.ml` has a mutable `stats` record tracking optimization counts. Acceptable for diagnostics but should be documented as intentional.
-
-### Source Map Builders
-
-`source_map_v3.ml`, `position_tracker.ml`, `span_final_complete.ml` use mutable state for incremental building of source maps. This is a performance-justified use of mutability but should be documented.
+- **CLI Arguments** (`cli_args.ml`) — 16 `ref` variables, standard OCaml `Arg` pattern
+- **LSP Server State** (`cabol_lsp_server.ml`, `lsp_state.ml`) — inherent to LSP protocol
+- **Optimization Statistics** (`cps/optimize.ml`) — diagnostic counters, intentional
+- **Source Map Builders** (`source_map_v3.ml`, `position_tracker.ml`, `span_final_complete.ml`) —
+  performance-justified incremental building
 
 ---
 
 ## Design Issues
 
-### DEBT-D1: Monolithic CPS Transform
+### DEBT-D1: Monolithic CPS Transform (Partially Addressed)
 
-`transform.ml` is 1,492 lines — the largest file in the codebase. It handles every statement type, expression form, and special construct in a single module. This makes it hard to:
-- Navigate and understand the code
-- Test individual transformations
-- Add new statement types without risk of regressions
+`transform.ml` was 1,492 lines; now 1,174 lines after extracting:
+- `transform_expr.ml` (368 lines) — expression/condition transformations
+- `transform_validate.ml` (650 lines) — VALIDATE/ASSERT/INSPECT transformations
+- `transform_context.ml` (92 lines) — V3 ScriptContext role assignment
 
-**Recommendation:** Split into focused modules:
-- `transform_stmt.ml` — statement transformations
-- `transform_expr.ml` — expression/condition transformations
-- `transform_validate.ml` — VALIDATE/ASSERT transformations
-- `transform_inspect.ml` — INSPECT transformations
-- `transform.ml` — orchestrator that ties them together
+Total CPS transform logic: 2,284 lines across 4 modules. The main module is now
+within the 1,000-line guideline target but still handles many statement types.
+
+**Recommendation:** Further extraction of PERFORM/loop logic and EVALUATE logic
+into dedicated modules would improve navigability.
 
 ### DEBT-D2: Missing Desugaring Stage
 
-There is no explicit desugaring pass between parsing and CPS transformation. The CPS transform directly handles:
-- Comparison operator normalization (PGt → not PLt)
-- VALIDATE SIGNATURE loop expansion
-- SEARCH expansion
-- Complex statement lowering
+No explicit desugaring pass between parsing and CPS transformation. The CPS
+transform directly handles comparison operator normalization, VALIDATE SIGNATURE
+loop expansion, SEARCH expansion, and complex statement lowering.
 
-A separate desugaring pass would:
-- Simplify the CPS transform
-- Make the intermediate representations more uniform
-- Allow validation between stages
-- Reduce the risk of GAP-C2 (primops reaching codegen un-desugared)
+A separate desugaring pass would simplify the CPS transform and allow inter-stage
+validation, but is a major refactor with low immediate value.
 
 ### DEBT-D3: cps_ast.ml Has Mixed Concerns
 
-`cps_ast.ml` contains:
-1. Type definitions (term, value, primop, etc.)
-2. Global mutable counters (fresh_var_counter, loop_counter, fresh_cont_counter)
-3. Smart constructors (mk_value, mk_var, etc.)
-4. Utility functions (fresh_var, fresh_cont, fresh_loop_id)
-
-These should be separated: types in `cps_ast.ml`, name generation in `cps_names.ml`, constructors in `cps_builders.ml`.
+`cps_ast.ml` contains type definitions, global mutable counters, smart constructors,
+and utility functions. Ideally: types in `cps_ast.ml`, name generation in
+`cps_names.ml`, constructors in `cps_builders.ml`.
 
 ### DEBT-D4: Hardcoded TSelect Fallback
 
-The `generate_term` function in `codegen_textual.ml` has a fallback path for TSelect that maps specific field names to hardcoded indices. This was likely added to make specific test contracts work, but creates a maintenance trap where new contracts silently get wrong field indices.
+`generate_term` in `codegen_textual.ml` has a fallback for TSelect that maps
+specific field names to hardcoded indices. Creates a maintenance trap for new
+contracts with different field names.
 
 ### DEBT-D5: No Inter-Stage Validation
 
-There are no assertions or checks between compilation stages:
-- No check that CPS output is well-formed before codegen
-- No check that all primops are desugared
-- No check that field analysis covers all field accesses
-- No check that UPLC is well-typed before output
+No assertions between compilation stages except:
+- Post-parse semantic validation (`validator.ml`) — integrated
+- Structural validation before UPLC optimization (`structural_validator.ml`) — integrated
 
-The `validator.ml` and `structural_validator.ml` modules exist but aren't integrated into the default pipeline.
+Missing: CPS well-formedness check, primop desugaring check, field analysis
+coverage check.
 
-### DEBT-D6: Suppressed OCaml Warnings
+---
 
-The root `dune` file suppresses 5 warnings globally:
+## Resolved Design Issues
 
-```
-(flags (:standard -w -32-27-26-33-36))
-```
-
-| Warning | Meaning | Impact |
-|---------|---------|--------|
-| 32 | Unused value declaration | Hides dead code |
-| 27 | Unused variable binding | Hides unused bindings |
-| 26 | Unused module binding | Hides unused opens |
-| 33 | Unused open | Hides unnecessary opens |
-| 36 | Unused exception | Hides dead exceptions |
-
-**Recommendation:** Re-enable these warnings and fix the code, or suppress them per-module where justified.
-
-### DEBT-D7: Scattered Test Files
-
-~15 test/debug `.ml` files at the repository root are not integrated into the test suite:
-- `test_features.ml`, `test_phase6.ml`, `test_pic_parsing.ml`
-- `test_call_statement.ml`, `test_call_cps.ml`
-- `test_redefines.ml`, `test_search.ml`, `test_validation.ml`
-- `test_error_demo.ml`, `test_error_ranges.ml`
-- `debug_lexer.ml`, `debug_parse.ml`, `trace_parser.ml`
-- etc.
-
-These should either be moved into `test/` or deleted if superseded by integration tests.
+| Issue | Resolution |
+|-------|-----------|
+| DEBT-D6: Suppressed OCaml warnings (-w -32-27-26-33-36) | All warnings re-enabled and fixed |
+| DEBT-D7: Scattered test files | Consolidated to test/ with dune integration |
 
 ---
 
 ## Duplication
 
-### Location Tracking Duplication
+### Location Tracking
 
-Three separate approaches to CPS location tracking exist:
-1. `add_locations.ml` + `cps_loc_ast.ml` — post-hoc location annotation (compiled)
-2. `add_locations_enhanced.ml` — enhanced version (compiled)
-3. `transform_loc.ml` + `cps_ast_loc.ml` — inline location tracking (dead)
-4. `statement_locations.ml` — statement-level tracking (compiled)
+Three compiled approaches coexist:
+1. `add_locations.ml` + `cps_loc_ast.ml` — post-hoc location annotation
+2. `add_locations_enhanced.ml` — enhanced version
+3. `statement_locations.ml` — statement-level tracking
 
-This should be consolidated into a single clear approach.
+`transform_loc.ml` + `cps_ast_loc.ml` (dead inline variant) have been deleted.
+The remaining three should be consolidated into a single approach.
 
-### Error Reporting Duplication
+### Pretty Printer
 
-Two error reporting modules:
-1. `error_report.ml` (103 lines)
-2. `error_report_enhanced.ml` (130 lines)
-
-Both are compiled. Need to verify which is used in the main pipeline.
-
-### Pretty Printer Duplication
-
-Two UPLC pretty printers:
-1. `uplc_pp.ml` (198 lines) — standard format
-2. `uplc_pp_compact.ml` (153 lines) — compact format
-
-Both are needed (controlled by `--compact` flag), but share significant code that could be factored out.
+Two UPLC pretty printers (`uplc_pp.ml` + `uplc_pp_compact.ml`) share significant
+code. Both are needed (controlled by `--compact` flag) but could factor out common
+logic.
