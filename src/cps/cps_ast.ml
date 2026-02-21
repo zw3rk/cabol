@@ -212,7 +212,13 @@ let rec free_vars = function
   | TLetCont (_, params, e1, e2) ->
       let fv1 = List.filter (fun v -> not (List.mem v params)) (free_vars e1) in
       fv1 @ free_vars e2
-  | TApp (f, args) -> free_vars f @ List.concat_map free_vars args
+  | TApp (f, args) ->
+      (* Recognize lambda builtin pattern: TApp(VBuiltin "lambda", [TVar param; body]).
+         TVar param is a binder — param is bound in body, not free. *)
+      (match (f, args) with
+       | TValue (VBuiltin "lambda"), [TVar param; body] ->
+           List.filter (( <> ) param) (free_vars body)
+       | _ -> free_vars f @ List.concat_map free_vars args)
   | TContApp (_, args) -> List.concat_map free_vars args
   | TPrimApp (_, args, _) -> List.concat_map free_vars args
   | TIf (test, t, f) -> free_vars test @ free_vars t @ free_vars f
@@ -250,7 +256,14 @@ let rec subst x s = function
   | TLetCont (k, params, e1, e2) ->
       let e1' = if List.mem x params then e1 else subst x s e1 in
       TLetCont (k, params, e1', subst x s e2)
-  | TApp (f, args) -> TApp (subst x s f, List.map (subst x s) args)
+  | TApp (f, args) ->
+      (* Recognize lambda builtin pattern: TApp(VBuiltin "lambda", [TVar param; body]).
+         TVar param is a binder — don't substitute it, respect shadowing. *)
+      (match (f, args) with
+       | TValue (VBuiltin "lambda"), [TVar param; body] ->
+           if x = param then TApp (f, args)
+           else TApp (f, [TVar param; subst x s body])
+       | _ -> TApp (subst x s f, List.map (subst x s) args))
   | TContApp (k, args) -> TContApp (k, List.map (subst x s) args)
   | TPrimApp (op, args, k) -> TPrimApp (op, List.map (subst x s) args, k)
   | TIf (test, t, f) -> TIf (subst x s test, subst x s t, subst x s f)

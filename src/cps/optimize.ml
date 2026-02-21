@@ -52,7 +52,16 @@ let rec substitute x replacement term =
       in
       TLetCont (k, params, cont_body', substitute x replacement body)
   | TApp (f, args) ->
-      TApp (substitute x replacement f, List.map (substitute x replacement) args)
+      (* Recognize lambda builtin pattern: TApp(VBuiltin "lambda", [TVar param; body]).
+         TVar param is a binder, not a reference — don't substitute it,
+         and respect shadowing (if param = x, don't substitute in body). *)
+      (match (f, args) with
+       | TValue (VBuiltin "lambda"), [TVar param; body] ->
+           if param = x then TApp (f, args)
+           else TApp (f, [TVar param; substitute x replacement body])
+       | _ ->
+           TApp (substitute x replacement f,
+                 List.map (substitute x replacement) args))
   | TContApp (k, args) -> TContApp (k, List.map (substitute x replacement) args)
   | TPrimApp (op, args, k) ->
       TPrimApp (op, List.map (substitute x replacement) args, k)
