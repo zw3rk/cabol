@@ -23,6 +23,8 @@ type context = {
   (** Condition name mappings: variable -> (condition name, value) list *)
   redefines : (string * (string * Redefines_types.redefines_info)) list;
   (** REDEFINES mappings: redefining field -> (base field, extraction info) *)
+  paragraph_names : string list;
+  (** Paragraph names in declaration order — needed for PERFORM THRU *)
 }
 
 (** Empty context for initialization *)
@@ -35,6 +37,7 @@ let empty_context =
     linkage_records = [];
     condition_values = [];
     redefines = [];
+    paragraph_names = [];
   }
 
 (** {2 LINKAGE parameter role classification}

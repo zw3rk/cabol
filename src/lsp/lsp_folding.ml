@@ -105,8 +105,8 @@ let extract_folding_ranges (ast : program) =
          | None -> ())
     | PerformStmt perform -> (
         match perform with
-        | PerformParagraph _ ->
-            (* Simple PERFORM doesn't need folding *)
+        | PerformParagraph _ | PerformThru _ ->
+            (* Simple PERFORM / PERFORM THRU don't need folding *)
             ()
         | PerformVarying { body; _ }
         | PerformUntil { body; _ } ->

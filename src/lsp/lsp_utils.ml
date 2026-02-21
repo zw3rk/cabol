@@ -161,6 +161,9 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         match perform with
         | PerformParagraph para ->
             check_identifier para stmt.loc
+        | PerformThru { from_para; to_para } ->
+            check_identifier from_para stmt.loc;
+            check_identifier to_para stmt.loc
         | PerformVarying { varying; from; by; until; body } ->
             check_identifier varying stmt.loc;
             check_operand from.node;

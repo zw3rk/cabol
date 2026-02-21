@@ -430,6 +430,8 @@ value_or_condition:
   | cond = condition { mk_node (Condition cond) $startpos $endpos }
 
 perform_statement:
+  | PERFORM from_para = IDENTIFIER THRU to_para = IDENTIFIER
+    { mk_node (PerformStmt (PerformThru { from_para; to_para })) $startpos $endpos }
   | PERFORM para = IDENTIFIER
     { mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
   | PERFORM VARYING var = IDENTIFIER

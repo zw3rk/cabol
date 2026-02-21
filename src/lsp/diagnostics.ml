@@ -171,6 +171,9 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
         match perform with
         | Ast.PerformParagraph para ->
             check_undefined_ident para stmt.Ast.loc
+        | Ast.PerformThru { from_para; to_para } ->
+            check_undefined_ident from_para stmt.Ast.loc;
+            check_undefined_ident to_para stmt.Ast.loc
         | Ast.PerformVarying { varying; from; by; until; body } ->
             check_undefined_ident varying stmt.Ast.loc;
             check_operand from.loc from.node;

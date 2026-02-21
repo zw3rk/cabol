@@ -45,6 +45,9 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
       | PerformParagraph para ->
           let _desc = Printf.sprintf "PERFORM %s" para in
           (marker, loc) :: acc
+      | PerformThru { from_para; to_para } ->
+          let _desc = Printf.sprintf "PERFORM %s THRU %s" from_para to_para in
+          (marker, loc) :: acc
       | PerformVarying { varying; body; _ } ->
           let _desc = Printf.sprintf "PERFORM VARYING %s" varying in
           let acc' = (marker, loc) :: acc in

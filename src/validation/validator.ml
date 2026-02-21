@@ -132,6 +132,9 @@ let rec validate_statement collector stmt =
       List.iter (validate_statement collector) then_stmts;
       Option.iter (List.iter (validate_statement collector)) else_stmts
       
+  | PerformStmt (PerformThru _) ->
+      (* PERFORM THRU has no body to recurse into *)
+      ()
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ }) ->
       List.iter (validate_statement collector) body

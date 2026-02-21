@@ -254,6 +254,7 @@ and assert_type =
 
 and perform_stmt =
   | PerformParagraph of identifier
+  | PerformThru of { from_para : identifier; to_para : identifier }
   | PerformVarying of {
       varying : identifier;
       from : operand node;

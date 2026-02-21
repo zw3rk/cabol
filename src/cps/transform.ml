@@ -568,10 +568,43 @@ and transform_evaluate ctx expr when_clauses when_other =
 and transform_perform_stmt ctx = function
   | PerformParagraph para ->
       TApp (mk_var para, [])
+  | PerformThru { from_para; to_para } ->
+      transform_perform_thru ctx from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
       transform_perform_varying ctx varying from by until body
   | PerformUntil { until; body } ->
       transform_perform_until ctx until body
+
+(** Transform PERFORM para1 THRU para2: execute all paragraphs in
+    declaration order from [from_para] through [to_para] inclusive. *)
+and transform_perform_thru ctx from_para to_para =
+  (* Find the range of paragraphs in declaration order *)
+  let names = ctx.paragraph_names in
+  let find_index name =
+    let rec aux i = function
+      | [] -> None
+      | n :: _ when n = name -> Some i
+      | _ :: rest -> aux (i + 1) rest
+    in
+    aux 0 names
+  in
+  match (find_index from_para, find_index to_para) with
+  | Some start_idx, Some end_idx when start_idx <= end_idx ->
+      let range_names =
+        List.filteri (fun i _ -> i >= start_idx && i <= end_idx) names
+      in
+      let calls = List.map (fun name -> TApp (mk_var name, [])) range_names in
+      Utils.CpsPatterns.sequence calls
+  | Some _, Some _ ->
+      Error.raise (UnsupportedPattern
+        (Printf.sprintf "PERFORM %s THRU %s: start paragraph must come before end paragraph"
+           from_para to_para))
+  | None, _ ->
+      Error.raise (UnsupportedPattern
+        (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" from_para))
+  | _, None ->
+      Error.raise (UnsupportedPattern
+        (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" to_para))
 
 (** Transform PERFORM VARYING: counter-based loop *)
 and transform_perform_varying ctx varying from by until body =
@@ -799,6 +832,14 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
 
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars = transform_data_division prog.data in
+
+  (* Collect paragraph names for PERFORM THRU resolution *)
+  let paragraph_names =
+    List.map
+      (fun (p : Cabol_common.Ast.paragraph Cabol_common.Ast.node) -> p.node.name)
+      prog.procedure.node.paragraphs
+  in
+  let ctx = { ctx with paragraph_names } in
 
   (* Transform procedure division *)
   let body = transform_procedure ctx prog.procedure in

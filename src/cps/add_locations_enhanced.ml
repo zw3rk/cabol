@@ -111,6 +111,8 @@ let rec collect_stmt_locs value_map acc stmt =
       match perform with
       | PerformParagraph para ->
           (para, stmt.loc) :: acc
+      | PerformThru { from_para; to_para } ->
+          (from_para, stmt.loc) :: (to_para, stmt.loc) :: acc
       | PerformVarying { varying; until; body; _ } ->
           let acc' = (varying, stmt.loc) :: acc in
           let acc'' = collect_condition_locs value_map acc' until in

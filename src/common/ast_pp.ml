@@ -277,6 +277,8 @@ and show_call_stmt c =
 
 and show_perform_stmt = function
   | PerformParagraph para -> Printf.sprintf "PERFORM %s" para
+  | PerformThru { from_para; to_para } ->
+      Printf.sprintf "PERFORM %s THRU %s" from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
       Printf.sprintf
         "PERFORM VARYING %s FROM %s BY %s UNTIL %s\n        %s\n    END-PERFORM"
