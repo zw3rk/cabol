@@ -133,6 +133,8 @@ let convert_primop = function
   | PMapData -> MapData
   | PMkPairData -> MkPairData
   | PEqualsData -> EqualsData
+  | PMkNilData -> MkNilData
+  | PMkCons -> MkCons
   | PError -> failwith "PError is handled specially"
   | PTrace -> Trace
 
@@ -141,6 +143,7 @@ let generate_value _env = function
   | VInt n -> Constant (Integer (Z.of_int n))
   | VBool b -> Constant (Bool b)
   | VString s -> Constant (String s)
+  | VByteString b -> Constant (ByteString b)
   | VUnit -> Constant Unit
   | VBuiltin name -> (
       (* Map builtin names to UPLC builtins or implementations *)

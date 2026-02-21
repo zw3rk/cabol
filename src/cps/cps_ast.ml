@@ -20,6 +20,7 @@ type value_encoding = ChurchEncoded | PlutusData
 type value =
   | VInt of int (* Integer literal *)
   | VString of string (* String literal *)
+  | VByteString of bytes (* Raw byte string literal *)
   | VBool of bool (* Boolean literal *)
   | VUnit (* Unit value *)
   | VBuiltin of string (* Built-in function name *)
@@ -71,6 +72,9 @@ type primop =
   | PMapData         (* List (Pair Data Data) -> Data *)
   | PMkPairData      (* Data -> Data -> Pair Data Data *)
   | PEqualsData      (* Data -> Data -> Bool *)
+  (* List construction *)
+  | PMkNilData       (* Unit -> List Data *)
+  | PMkCons          (* a -> List a -> List a *)
   (* Error *)
   | PError
   (* Debug/Trace *)

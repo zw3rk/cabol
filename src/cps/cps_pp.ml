@@ -3,10 +3,24 @@
 open Cps_ast
 open Format
 
+(** Convert bytes to hex string for display *)
+let bytes_to_hex b =
+  let len = Bytes.length b in
+  let hex = Bytes.create (len * 2) in
+  for i = 0 to len - 1 do
+    let byte = Char.code (Bytes.get b i) in
+    let hi = byte lsr 4 and lo = byte land 0xf in
+    let hex_char n = if n < 10 then Char.chr (n + Char.code '0') else Char.chr (n - 10 + Char.code 'a') in
+    Bytes.set hex (i * 2) (hex_char hi);
+    Bytes.set hex (i * 2 + 1) (hex_char lo)
+  done;
+  hex
+
 (** Print a value *)
 let pp_value fmt = function
   | VInt n -> fprintf fmt "%d" n
   | VString s -> fprintf fmt "%S" s
+  | VByteString b -> fprintf fmt "#%s" (Bytes.to_string (bytes_to_hex b))
   | VBool b -> fprintf fmt "%b" b
   | VUnit -> fprintf fmt "()"
   | VBuiltin b -> fprintf fmt "builtin:%s" b
@@ -51,6 +65,8 @@ let pp_primop fmt = function
   | PMapData -> fprintf fmt "mapData"
   | PMkPairData -> fprintf fmt "mkPairData"
   | PEqualsData -> fprintf fmt "equalsData"
+  | PMkNilData -> fprintf fmt "mkNilData"
+  | PMkCons -> fprintf fmt "mkCons"
   | PError -> fprintf fmt "error"
   | PTrace -> fprintf fmt "trace"
 

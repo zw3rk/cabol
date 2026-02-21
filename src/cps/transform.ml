@@ -1054,6 +1054,65 @@ let generate_v3_preamble (purpose : script_purpose) linkage_param_names body =
     )
   )
 
+(** Parse hex string to raw bytes.
+    Converts "ab01ff" → Bytes [0xab; 0x01; 0xff]. *)
+let hex_to_bytes hex_str =
+  let len = String.length hex_str in
+  if len mod 2 <> 0 then
+    failwith (Printf.sprintf "Invalid hex string (odd length): %s" hex_str);
+  let result = Bytes.create (len / 2) in
+  for i = 0 to (len / 2) - 1 do
+    let hi = Char.code hex_str.[i * 2] and lo = Char.code hex_str.[i * 2 + 1] in
+    let hex_val c =
+      if c >= Char.code '0' && c <= Char.code '9' then c - Char.code '0'
+      else if c >= Char.code 'a' && c <= Char.code 'f' then c - Char.code 'a' + 10
+      else if c >= Char.code 'A' && c <= Char.code 'F' then c - Char.code 'A' + 10
+      else failwith (Printf.sprintf "Invalid hex character: %c" (Char.chr c))
+    in
+    Bytes.set result i (Char.chr ((hex_val hi lsl 4) lor hex_val lo))
+  done;
+  result
+
+(** Construct a TxOutRef Data constant from a UTXO reference string "hash#index".
+    Generates CPS code: mkNilData () → mkCons (iData idx) nil → mkCons (bData hash) list
+    → constrData 0 fields → var_name.
+
+    Plutus V3 TxOutRef = Constr 0 [B txid_bytes, I output_index] *)
+let bind_utxo_reference var_name utxo_ref_str body =
+  (* Parse "hash#index" format *)
+  let parts = String.split_on_char '#' utxo_ref_str in
+  match parts with
+  | [hash_hex; idx_str] ->
+      let hash_bytes = hex_to_bytes hash_hex in
+      let output_idx = int_of_string idx_str in
+      let nil_var = fresh_var "nil" in
+      let idx_data = fresh_var "idx_d" in
+      let list1 = fresh_var "ref_list" in
+      let hash_data = fresh_var "hash_d" in
+      let list2 = fresh_var "ref_fields" in
+      bind_primop PMkNilData [mk_value VUnit] nil_var (
+        bind_primop PIData [mk_value (VInt output_idx)] idx_data (
+          bind_primop PMkCons [TVar idx_data; TVar nil_var] list1 (
+            bind_primop PBData [mk_value (VByteString hash_bytes)] hash_data (
+              bind_primop PMkCons [TVar hash_data; TVar list1] list2 (
+                bind_primop PConstrData [mk_value (VInt 0); TVar list2] var_name
+                  body)))))
+  | _ ->
+      failwith (Printf.sprintf
+        "Invalid UTXO reference format (expected hash#index): %s" utxo_ref_str)
+
+(** Process SELECT statements from the ENVIRONMENT DIVISION.
+    Wraps the body with TLet bindings for each SELECT UTXO-REFERENCE. *)
+let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
+  List.fold_right (fun stmt acc ->
+    match stmt with
+    | Cabol_common.Ast.SelectUtxo (name, lit) ->
+        bind_utxo_reference name lit acc
+    | Cabol_common.Ast.SelectScript (_name, _hash) ->
+        (* TODO: Reference script binding — not yet implemented *)
+        acc
+  ) select_stmts body
+
 (** Main transformation function *)
 let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   (* Reset fresh name generation *)
@@ -1081,9 +1140,18 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       body ws_vars
   in
 
+  (* Wrap with SELECT UTXO-REFERENCE bindings from ENVIRONMENT DIVISION *)
+  let body_with_selects =
+    let selects =
+      prog.environment.node.reference_inputs @
+      prog.environment.node.reference_scripts
+    in
+    wrap_select_stmts selects body_with_ws
+  in
+
   (* Plutus V3: single "ctx" parameter with ScriptContext destructuring preamble *)
   let purpose = prog.identification.node.script_purpose in
-  let v3_body = generate_v3_preamble purpose ctx.linkage_param_names body_with_ws in
+  let v3_body = generate_v3_preamble purpose ctx.linkage_param_names body_with_selects in
 
   (* Build encoding map: LINKAGE params → PlutusData, WS vars → ChurchEncoded.
      The V3 preamble destructures "ctx" into the individual LINKAGE names,
