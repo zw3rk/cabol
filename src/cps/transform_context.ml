@@ -58,6 +58,34 @@ let classify_linkage_param name =
   else if String.ends_with ~suffix:"CONTEXT" upper then Some LContext
   else None
 
+(** Assign LINKAGE parameters to V3 ScriptContext roles.
+    Phase 1: classify all params by name suffix (DATUM/REDEEMER/CONTEXT).
+    Phase 2: for unmatched params, assign from unclaimed roles in default
+    order [LDatum; LRedeemer; LContext] — matching the CABOL convention
+    of datum-first, redeemer-second, context-third declarations. *)
+let assign_linkage_roles param_names =
+  let classified = List.map (fun name ->
+    (name, classify_linkage_param name)
+  ) param_names in
+  let claimed = List.filter_map snd classified in
+  let default_order = [LDatum; LRedeemer; LContext] in
+  let unclaimed = List.filter (fun r -> not (List.mem r claimed)) default_order in
+  let _remaining, result = List.fold_left (fun (avail, acc) (name, matched) ->
+    match matched with
+    | Some role -> (avail, (name, role) :: acc)
+    | None ->
+      match avail with
+      | role :: rest -> (rest, (name, role) :: acc)
+      | [] -> ([], (name, LDatum) :: acc)
+  ) (unclaimed, []) classified in
+  List.rev result
+
+(** Find the parameter name assigned to a given role, with a default fallback *)
+let find_role_name assignments role default =
+  match List.find_opt (fun (_, r) -> r = role) assignments with
+  | Some (name, _) -> name
+  | None -> default
+
 (** Look up a variable in context, falling back to the original name *)
 let lookup_var ctx id =
   try List.assoc id ctx.vars

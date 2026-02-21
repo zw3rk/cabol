@@ -35,13 +35,11 @@ let rec access_field_at list_var idx result_var body =
     bind_primop PTailList [TVar list_var] tail_var
       (access_field_at tail_var (idx - 1) result_var body)
 
-(** Find the LINKAGE parameter bound to txInfo Data by the V3 preamble *)
+(** Find the LINKAGE parameter bound to txInfo Data by the V3 preamble.
+    Uses assign_linkage_roles for consistent suffix + positional fallback. *)
 let find_txinfo_var linkage_param_names =
-  match List.find_opt (fun name ->
-    classify_linkage_param name = Some LContext
-  ) linkage_param_names with
-  | Some name -> name
-  | None -> "v3txInfo"
+  let assignments = assign_linkage_roles linkage_param_names in
+  find_role_name assignments LContext "v3txInfo"
 
 (** Extract field list from Data via unConstrData + sndPair *)
 let unpack_constr_fields data_var result_var body =

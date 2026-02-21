@@ -888,14 +888,10 @@ let transform_procedure ctx proc_div =
     so that field_info lookups in codegen resolve correctly even after
     CPS optimization passes. *)
 let generate_v3_preamble (purpose : script_purpose) linkage_param_names body =
-  let find_by_role role =
-    List.find_opt (fun name ->
-      classify_linkage_param name = Some role
-    ) linkage_param_names
-  in
-  let ctx_var = Option.value (find_by_role LContext) ~default:"v3txInfo" in
-  let rdr_var = Option.value (find_by_role LRedeemer) ~default:"v3redeemer" in
-  let datum_var = Option.value (find_by_role LDatum) ~default:"v3datum" in
+  let assignments = assign_linkage_roles linkage_param_names in
+  let ctx_var = find_role_name assignments LContext "v3txInfo" in
+  let rdr_var = find_role_name assignments LRedeemer "v3redeemer" in
+  let datum_var = find_role_name assignments LDatum "v3datum" in
 
   (* ScriptInfo destructuring (purpose-specific) *)
   let with_scriptinfo body =
