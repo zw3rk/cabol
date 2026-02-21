@@ -854,17 +854,159 @@ and transform_string_stmt ctx s =
   let result_term = concat_sources s.sources in
   TLet (s.target, result_term, mk_value VUnit)
 
-(** Transform UNSTRING statement *)
+(** Transform UNSTRING statement.
+
+    Splits a source ByteString by the first delimiter and assigns substrings to
+    target variables in order. Uses a recursive delimiter-search function
+    (via fix combinator) that scans byte-by-byte with SliceByteString/EqualsByteString.
+
+    Generated code structure (for N targets, 1 delimiter):
+      let src = <source>
+      let delim = <first delimiter>
+      let src_len = lengthOfByteString(src)
+      let delim_len = lengthOfByteString(delim)
+      let find_delim = fix(λself. λpos.
+          if pos + delim_len > src_len then -1
+          else if equalsByteString(sliceByteString(pos, delim_len, src), delim) then pos
+          else self(pos + 1))
+      let pos0 = 0
+      -- for each target:
+      let dp = find_delim(pos_i)
+      let target_i = if dp < 0 then sliceByteString(pos_i, src_len - pos_i, src)
+                     else sliceByteString(pos_i, dp - pos_i, src)
+      let pos_{i+1} = dp + delim_len
+      ... *)
 and transform_unstring_stmt ctx u =
-  (* UNSTRING splits source by delimiters into target variables *)
-  (* For now, we'll implement a simple split that just copies the source *)
-  (* A full implementation would need string parsing primitives *)
-  (* For simplicity, assign the whole source to the first target *)
   match u.targets with
   | [] -> mk_value VUnit
-  | target :: _ -> 
+  | _ ->
       let source_term = transform_operand ctx u.source in
-      TLet (target, source_term, mk_value VUnit)
+      (* Use the first delimiter (OR-list delimiters not yet supported for multi) *)
+      let delim_term = match u.delimiters with
+        | d :: _ -> transform_operand ctx d
+        | [] -> mk_value (VString ",")  (* default delimiter *)
+      in
+
+      let src_var = fresh_var "unsrc" in
+      let delim_var = fresh_var "undelim" in
+
+      (* Build: let src = source, let delim = delimiter, then split logic *)
+      TLet (src_var, source_term,
+        TLet (delim_var, delim_term,
+          (* Get lengths *)
+          bind_primop PLengthOfByteString [TVar src_var] "unsrc_len" (
+            bind_primop PLengthOfByteString [TVar delim_var] "undelim_len" (
+
+              (* Build the recursive find-delimiter function:
+                 fix(λself. λpos.
+                   let end_pos = pos + delim_len in
+                   if end_pos > src_len then -1
+                   else let substr = sliceByteString(pos, delim_len, src) in
+                        if equalsByteString(substr, delim) then pos
+                        else self(pos + 1)) *)
+              let find_fn = fresh_var "find_delim" in
+              let self_name = "self" in
+              let pos_param = fresh_var "pos" in
+
+              let find_body =
+                let end_pos = fresh_var "end_pos" in
+                let k_add = fresh_cont "fadd" in
+                let past_end = fresh_var "past_end" in
+                let k_gt = fresh_cont "fgt" in
+                let substr = fresh_var "substr" in
+                let k_slice = fresh_cont "fslice" in
+                let matches = fresh_var "matches" in
+                let k_eq = fresh_cont "feq" in
+                let next_pos = fresh_var "next_pos" in
+                let k_inc = fresh_cont "finc" in
+
+                (* end_pos = pos + delim_len *)
+                TLetCont (k_add, [end_pos],
+                  (* past_end = end_pos > src_len (i.e., src_len < end_pos) *)
+                  TLetCont (k_gt, [past_end],
+                    TIf (TVar past_end,
+                      (* Past end of string — delimiter not found, return -1 *)
+                      mk_value (VInt (-1)),
+                      (* Check substring at pos *)
+                      TLetCont (k_slice, [substr],
+                        TLetCont (k_eq, [matches],
+                          TIf (TVar matches,
+                            (* Found delimiter at pos *)
+                            TVar pos_param,
+                            (* Not found — try next position *)
+                            TLetCont (k_inc, [next_pos],
+                              TApp (TVar self_name, [TVar next_pos]),
+                              TPrimApp (PAdd, [TVar pos_param; mk_value (VInt 1)], k_inc))),
+                          TPrimApp (PEqualsByteString, [TVar substr; TVar delim_var], k_eq)),
+                        TPrimApp (PSliceByteString,
+                          [TVar pos_param; TVar "undelim_len"; TVar src_var], k_slice))),
+                    TPrimApp (PLt, [TVar "unsrc_len"; TVar end_pos], k_gt)),
+                  TPrimApp (PAdd, [TVar pos_param; TVar "undelim_len"], k_add))
+              in
+
+              (* Wrap find function in fix combinator *)
+              let find_defn =
+                TApp (mk_value (VBuiltin "fix"), [
+                  TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+                    TApp (mk_value (VBuiltin "lambda"), [mk_var pos_param;
+                      find_body])])])
+              in
+
+              (* Now generate split logic for each target.
+                 For each target, find delimiter position, extract substring. *)
+              let rec gen_splits pos_var targets =
+                match targets with
+                | [] -> mk_value VUnit
+                | [last_target] ->
+                    (* Last target: assign rest of string *)
+                    let rest_len = fresh_var "rest_len" in
+                    let k_sub = fresh_cont "rsub" in
+                    let rest_str = fresh_var "rest_str" in
+                    let k_rslice = fresh_cont "rslice" in
+                    TLetCont (k_sub, [rest_len],
+                      TLetCont (k_rslice, [rest_str],
+                        TLet (last_target, TVar rest_str, mk_value VUnit),
+                        TPrimApp (PSliceByteString,
+                          [TVar pos_var; TVar rest_len; TVar src_var], k_rslice)),
+                      TPrimApp (PSub, [TVar "unsrc_len"; TVar pos_var], k_sub))
+                | target :: rest ->
+                    let dp = fresh_var "dp" in
+                    let dp_neg = fresh_var "dp_neg" in
+                    let k_dp = fresh_cont "fdp" in
+                    let k_neg = fresh_cont "fneg" in
+                    let part_len = fresh_var "plen" in
+                    let k_plen = fresh_cont "fplen" in
+                    let part_str = fresh_var "pstr" in
+                    let k_pslice = fresh_cont "fpslice" in
+                    let next_pos = fresh_var "npos" in
+                    let k_npos = fresh_cont "fnpos" in
+
+                    (* dp = find_delim(pos) *)
+                    TLet (dp, TApp (TVar find_fn, [TVar pos_var]),
+                      (* dp_neg = dp < 0 *)
+                      TLetCont (k_neg, [dp_neg],
+                        TIf (TVar dp_neg,
+                          (* No more delimiters — assign rest to this target *)
+                          gen_splits pos_var [target],
+                          (* Found delimiter — extract substring and continue *)
+                          TLetCont (k_plen, [part_len],
+                            TLetCont (k_pslice, [part_str],
+                              TLet (target, TVar part_str,
+                                TLetCont (k_npos, [next_pos],
+                                  gen_splits next_pos rest,
+                                  TPrimApp (PAdd, [TVar dp; TVar "undelim_len"], k_npos))),
+                              TPrimApp (PSliceByteString,
+                                [TVar pos_var; TVar part_len; TVar src_var], k_pslice)),
+                            TPrimApp (PSub, [TVar dp; TVar pos_var], k_plen))),
+                        TLetCont (k_dp, [dp_neg],
+                          TVar dp_neg,
+                          TPrimApp (PLt, [TVar dp; mk_value (VInt 0)], k_dp))))
+              in
+
+              let pos0 = fresh_var "pos0" in
+              TLet (find_fn, find_defn,
+                TLet (pos0, mk_value (VInt 0),
+                  gen_splits pos0 u.targets))))))
 
 (** Transform SET statement *)
 and transform_set_stmt ctx = function
