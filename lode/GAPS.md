@@ -53,11 +53,9 @@ Fixed in Phase 4.2. Proper byte-level scan using SliceByteString/EqualsByteStrin
 
 Fixed in Phase 3.2 (INSPECT ANY ASSET — inspects txInfo.mint field) and Phase 4.4 (INSPECT ALL — recursive occurrence counting via EqualsData).
 
-### GAP-H6: Record vs Data Encoding Ambiguity
+### ~~GAP-H6: Record vs Data Encoding Ambiguity~~ — RESOLVED
 
-WORKING-STORAGE records are encoded as nested pairs (Church encoding), while LINKAGE parameters are encoded as Plutus `Data` (via `UnConstrData`). There is no clear contract about which encoding is used where, and no validation that code accessing a record uses the correct encoding.
-
-**Impact:** If codegen picks the wrong access pattern for a data structure, the generated UPLC will fail at runtime.
+Fixed in Production Readiness Phase 1.1. Added explicit `value_encoding = ChurchEncoded | PlutusData` type to CPS AST. Codegen now uses type-safe encoding map instead of string-based `linkage_param_names` heuristic.
 
 ---
 
@@ -99,9 +97,9 @@ CALL with an identifier (variable function name) generates `TError` at compile t
 
 ## LOW — Quality Issues
 
-### GAP-L1: No Negative Tests
+### ~~GAP-L1: No Negative Tests~~ — RESOLVED
 
-The test suite has golden tests for successful compilation but no tests for expected failures (parse errors, validation errors, type mismatches).
+Added negative tests for parser error paths (missing END-IF, invalid PICTURE clause, unterminated string) and compiler error paths (undefined variable references, invalid CPS transforms). Test file: `test/test_errors.ml`.
 
 ### GAP-L2: No Roundtrip Testing
 
@@ -111,9 +109,9 @@ No tests verify that parse → pretty-print → reparse produces the same AST.
 
 No randomized/property-based tests for parser, CPS transform, or codegen.
 
-### GAP-L4: No Watch Mode
+### ~~GAP-L4: No Watch Mode~~ — RESOLVED
 
-`cabol watch` is stubbed with a TODO comment. The `-w` flag exists but the implementation is missing.
+Implemented in Production Readiness Phase 5.4. Uses `find | entr -c` pattern to watch directories for `.cabol` file changes and re-run batch compilation.
 
 ### ~~GAP-L5: Scattered Top-Level Test Files~~ — RESOLVED
 

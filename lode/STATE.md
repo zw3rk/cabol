@@ -32,7 +32,8 @@
 
 | Statement | Status | Notes |
 |-----------|--------|-------|
-| MOVE | DONE | Simple, CORRESPONDING pending |
+| MOVE | DONE | Simple and CORRESPONDING |
+| MOVE CORRESPONDING | DONE | Group-to-group field transfer by matching leaf field names |
 | ADD | DONE | TO form, ON SIZE ERROR / NOT ON SIZE ERROR / END-ADD |
 | SUBTRACT | DONE | FROM form, ON SIZE ERROR / NOT ON SIZE ERROR / END-SUBTRACT |
 | COMPUTE | DONE | Arithmetic expressions, ON SIZE ERROR / END-COMPUTE |
@@ -41,6 +42,7 @@
 | PERFORM paragraph | DONE | Simple paragraph invocation |
 | PERFORM VARYING | DONE | Loop with index FROM BY UNTIL |
 | PERFORM UNTIL | DONE | Condition-based loops via fix combinator |
+| PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
 | SEARCH (basic) | DONE | Sequential search through table |
 | SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |
 | SET | DONE | Variable assignment, index manipulation |
@@ -56,6 +58,7 @@
 | VALIDATE TIME | DONE | V3 POSIXTimeRange destructuring from txInfo field 7 |
 | ASSERT | DONE | OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE |
 | INSPECT (TALLYING) | DONE | Character counting |
+| INSPECT REPLACING | DONE | Byte-level replacement via fix combinator (ALL/FIRST/LEADING modes) |
 | INSPECT ALL | DONE | Recursive occurrence counting via fix combinator with EqualsData |
 | INSPECT ANY ASSET | DONE | Inspects txInfo.mint (V3 field 4) via recursive list scan |
 
@@ -122,6 +125,7 @@
 | LSP server | DONE | Diagnostics, folding, hover, symbols |
 | VSCode extension | DONE | Syntax highlighting, LSP integration |
 | Source map visualizer | DONE | Single consolidated variant |
+| Watch mode | DONE | `cabol watch` via find + entr for auto-recompilation |
 | Makefile | DONE | Self-documenting with build/test/dev targets |
 
 ## Test Coverage
