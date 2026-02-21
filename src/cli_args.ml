@@ -37,6 +37,14 @@ type watch_options = {
   verbose : bool;
 }
 
+type run_options = {
+  input_file : string;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  verbose : bool;
+  pluc_args : string list;
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
@@ -44,6 +52,7 @@ type command =
   | Compile of compile_options
   | Batch of batch_options
   | Watch of watch_options
+  | Run of run_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
 
 let parse_args () =
@@ -105,13 +114,14 @@ let parse_args () =
      "DIR Output directory for batch/watch modes");
   ] in
   
-  let usage_msg = 
+  let usage_msg =
     "Usage: cabol <command> [options] <file>\n\
      Commands:\n\
      \ \ parse       Parse and validate a CABOL source file\n\
      \ \ ast         Parse and display the AST\n\
      \ \ cps         Transform to CPS and display\n\
      \ \ compile     Compile to UPLC\n\
+     \ \ run         Compile and evaluate with pluc\n\
      \ \ batch       Compile multiple files matching a pattern\n\
      \ \ watch       Watch directories and compile on changes\n\
      \ \ preprocess  Show preprocessed source (after COPY expansion)\n\
@@ -119,8 +129,14 @@ let parse_args () =
      Options:"
   in
   
+  let pluc_args = ref [] in
+  let collecting_pluc_args = ref false in
   let anon_fun arg =
-    if !command = None then
+    if !collecting_pluc_args then
+      pluc_args := arg :: !pluc_args
+    else if arg = "--" then
+      collecting_pluc_args := true
+    else if !command = None then
       set_command arg
     else if !input_file = "" then
       input_file := arg
@@ -214,4 +230,17 @@ let parse_args () =
         verbose = !verbose;
       } in
       Watch opts
+  | "run" ->
+      let opts = {
+        input_file = !input_file;
+        optimization_level =
+          (match !optimization_level, !no_optimize with
+           | Some level, _ -> level
+           | None, true -> Cabol_common.Optimization_level.O0
+           | None, false -> Cabol_common.Optimization_level.default);
+        copy_dirs = List.rev !copy_dirs;
+        verbose = !verbose;
+        pluc_args = List.rev !pluc_args;
+      } in
+      Run opts
   | _ -> failwith ("Unknown command: " ^ cmd)

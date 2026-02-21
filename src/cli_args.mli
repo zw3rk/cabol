@@ -37,6 +37,14 @@ type watch_options = {
   verbose : bool;
 }
 
+type run_options = {
+  input_file : string;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  verbose : bool;
+  pluc_args : string list;  (** Extra arguments passed to pluc *)
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
@@ -44,6 +52,7 @@ type command =
   | Compile of compile_options
   | Batch of batch_options
   | Watch of watch_options
+  | Run of run_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
 
 val parse_args : unit -> command

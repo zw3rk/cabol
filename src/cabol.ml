@@ -290,6 +290,84 @@ let watch_command (opts : Cli_args.watch_options) =
   let rc = Sys.command cmd in
   exit rc
 
+(** Run command: compile to UPLC, write to a temp file, invoke pluc on it. *)
+let run_command (opts : Cli_args.run_options) =
+  reset_all_counters ();
+  (* Compile the file to UPLC *)
+  match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
+  | Error err ->
+      Parse.print_error err;
+      exit 1
+  | Ok program ->
+      (* Semantic validation *)
+      (match Cabol_validation.Validator.validate_program program with
+       | Cabol_validation.Validator.Valid -> ()
+       | Cabol_validation.Validator.Invalid errors ->
+           let has_errors = ref false in
+           List.iter (fun (err : Cabol_validation.Validator.validation_error) ->
+             let severity_str = match err.severity with
+               | Cabol_validation.Validator.Error -> has_errors := true; "error"
+               | Cabol_validation.Validator.Warning -> "warning"
+               | Cabol_validation.Validator.Info -> "info"
+             in
+             Printf.eprintf "%s: [%s] %s\n" severity_str err.code err.message
+           ) errors;
+           if !has_errors then exit 1);
+
+      (* CPS transform + optimize + codegen *)
+      let cps_prog =
+        try Cabol_cps.Transform.transform_program program
+        with Cabol_cps.Transform_error.Error err ->
+          Printf.eprintf "CPS transformation error: %s\n"
+            (Cabol_cps.Transform_error.to_string err);
+          exit 1
+      in
+      let final_prog =
+        Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
+      in
+      let field_info =
+        Cabol_cps.Field_analysis.analyze_program program final_prog
+      in
+      let uplc_prog =
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+          field_info final_prog.params final_prog.body
+      in
+      let optimized_term =
+        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
+          uplc_prog.Cabol_uplc.Uplc_ast.term
+      in
+      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
+      let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
+
+      (* Write to temp file *)
+      let tmpfile = Filename.temp_file "cabol_run_" ".uplc" in
+      Fun.protect ~finally:(fun () ->
+        if Sys.file_exists tmpfile then Sys.remove tmpfile
+      ) (fun () ->
+        let oc = open_out tmpfile in
+        output_string oc uplc_text;
+        close_out oc;
+
+        if opts.verbose then
+          Printf.eprintf "Compiled %s → %s\n%!" opts.input_file tmpfile;
+
+        (* Invoke pluc *)
+        let pluc_cmd = Buffer.create 64 in
+        Buffer.add_string pluc_cmd "pluc ";
+        Buffer.add_string pluc_cmd (Filename.quote tmpfile);
+        List.iter (fun arg ->
+          Buffer.add_char pluc_cmd ' ';
+          Buffer.add_string pluc_cmd (Filename.quote arg)
+        ) opts.pluc_args;
+        let cmd = Buffer.contents pluc_cmd in
+
+        if opts.verbose then
+          Printf.eprintf "Running: %s\n%!" cmd;
+
+        let rc = Sys.command cmd in
+        exit rc
+      )
+
 let main () =
   try
     match Cli_args.parse_args () with
@@ -299,6 +377,7 @@ let main () =
     | Compile opts -> compile_command opts
     | Batch opts -> batch_command opts
     | Watch opts -> watch_command opts
+    | Run opts -> run_command opts
     | Preprocess (filename, copy_dirs) -> preprocess_command filename copy_dirs
   with
   | Failure msg ->
