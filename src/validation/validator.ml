@@ -89,6 +89,13 @@ let validate_data_entry collector entry =
        | Some base when base = desc.name ->
            ErrorCollector.add_error collector entry.loc "DATA006"
              "Field cannot REDEFINE itself"
+       | _ -> ());
+
+      (* Check FIELD-INDEX range *)
+      (match desc.field_index with
+       | Some idx when idx < 0 || idx > 15 ->
+           ErrorCollector.add_error collector entry.loc "DATA008"
+             (Printf.sprintf "FIELD-INDEX %d out of range (valid: 0-15)" idx)
        | _ -> ())
       
   | ConditionName cond ->

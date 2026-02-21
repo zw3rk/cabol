@@ -36,6 +36,27 @@ module TxInfo = struct
   let treasury_donation = 15
 end
 
+(** Resolve a FIELD-INDEX name to its txInfo field index.
+    Names are COBOL-style uppercase with hyphens. *)
+let txinfo_field_of_name = function
+  | "INPUTS"                  -> Some 0
+  | "REFERENCE-INPUTS"        -> Some 1
+  | "OUTPUTS"                 -> Some 2
+  | "FEE"                     -> Some 3
+  | "MINT"                    -> Some 4
+  | "CERTIFICATES"            -> Some 5
+  | "WITHDRAWALS"             -> Some 6
+  | "VALID-RANGE"             -> Some 7
+  | "SIGNATORIES"             -> Some 8
+  | "REDEEMERS"               -> Some 9
+  | "DATUMS"                  -> Some 10
+  | "TX-ID"                   -> Some 11
+  | "VOTES"                   -> Some 12
+  | "PROPOSAL-PROCEDURES"     -> Some 13
+  | "CURRENT-TREASURY-AMOUNT" -> Some 14
+  | "TREASURY-DONATION"       -> Some 15
+  | _                         -> None
+
 (** ScriptInfo constructor tags *)
 module ScriptInfo = struct
   let minting_tag = 0     (* Constr 0 [CurrencySymbol] *)

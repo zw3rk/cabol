@@ -35,7 +35,7 @@ let opt_value = function
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE
 %token DATA WORKING_STORAGE LINKAGE
-%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES REDEFINES
+%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
@@ -238,12 +238,13 @@ data_description_entry_non_01:
   | level = level_number_non_01
     name = IDENTIFIER
     redefines = option(redefines_clause)
+    field_index = option(field_index_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; subordinates = [] })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; subordinates = [] })
               $startpos $endpos }
 
 level_number_non_01:
@@ -262,12 +263,13 @@ data_description_entry:
   | level = level_number
     name = IDENTIFIER
     redefines = option(redefines_clause)
+    field_index = option(field_index_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
     occurs = option(occurs_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; subordinates = [] })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; subordinates = [] })
               $startpos $endpos }
 
 condition_name_entry:
@@ -354,6 +356,16 @@ value_item:
   | ZERO { OpInteger 0 }
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }
+
+field_index_clause:
+  | FIELD_INDEX n = INTEGER_LITERAL { n }
+  | FIELD_INDEX name = IDENTIFIER {
+      match Cabol_common.Plutus_v3.txinfo_field_of_name
+              (String.uppercase_ascii name) with
+      | Some idx -> idx
+      | None -> failwith (Printf.sprintf
+          "Unknown FIELD-INDEX name: %s" name)
+    }
 
 /* PROCEDURE DIVISION */
 procedure_division:

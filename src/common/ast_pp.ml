@@ -329,14 +329,19 @@ let rec show_data_description dd =
         in
         Printf.sprintf " OCCURS %d TIMES%s" n dep_part
   in
+  let field_index_part =
+    match dd.field_index with
+    | None -> ""
+    | Some idx -> Printf.sprintf " FIELD-INDEX %d" idx
+  in
   let value_part =
     match dd.value with
     | None -> ""
     | Some v -> Printf.sprintf " VALUE %s" (show_operand v)
   in
-  let main_line = Printf.sprintf "%s %s%s%s%s%s%s."
+  let main_line = Printf.sprintf "%s %s%s%s%s%s%s%s."
     (show_level_number dd.level)
-    dd.name redefines_part pic_part usage_part occurs_part value_part
+    dd.name redefines_part field_index_part pic_part usage_part occurs_part value_part
   in
   (* Handle subordinates *)
   match dd.subordinates with

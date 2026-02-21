@@ -78,7 +78,9 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
                 let group_entry = {
                   path = current_path;
                   name = desc.name;
-                  position = position;
+                  position = (match desc.field_index with
+                              | Some idx -> idx
+                              | None -> position);
                   level = current_level;
                 } in
                 let all_fields =

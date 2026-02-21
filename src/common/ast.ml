@@ -130,6 +130,7 @@ type data_description = {
   occurs : (integer * identifier option) option; (* times, indexed by *)
   value : operand option;
   redefines : identifier option; (* REDEFINES clause *)
+  field_index : int option; (* FIELD-INDEX clause: explicit txInfo field position *)
   subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)
