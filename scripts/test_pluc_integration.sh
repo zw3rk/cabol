@@ -159,6 +159,24 @@ TXINFO_TIME=$(build_txinfo "List []" "$VRANGE_MID")
 CTX_TIME=$(build_spending_ctx "$TIME_DATUM" "$TXINFO_TIME")
 run_test "valid: time after deadline and before expiry" "$GOLDEN_DIR/time_validation_test.uplc" "$CTX_TIME" true
 
+# --- Test 6: test_goto_def (previously broken: MIN-TIME free variable) ---
+echo ""
+echo "6. test_goto_def (nested WS subordinate field)"
+# Datum is unused (WS vars default to 0), MIN-TIME=0 so IF MIN-TIME > 0 is false → skip DISPLAY → ACCEPT
+GOTO_DATUM="Constr 0 [I 0]"
+TXINFO_GOTO=$(build_txinfo)
+CTX_GOTO=$(build_spending_ctx "$GOTO_DATUM" "$TXINFO_GOTO")
+run_test "MIN-TIME=0, skip display, accept" "$GOLDEN_DIR/test_goto_def.uplc" "$CTX_GOTO" true
+
+# --- Test 7: loop_test (previously broken: I_v free variable) ---
+echo ""
+echo "7. loop_test (PERFORM VARYING with reserved variable name)"
+# Datum: MAX-COUNT=3, TOTAL=0 → loop iterates without crashing → GO-BACK
+LOOP_DATUM="Constr 0 [I 3, I 0]"
+TXINFO_LOOP=$(build_txinfo)
+CTX_LOOP=$(build_spending_ctx "$LOOP_DATUM" "$TXINFO_LOOP")
+run_test "loop 1..3, accumulate total" "$GOLDEN_DIR/loop_test.uplc" "$CTX_LOOP" true
+
 # --- Summary ---
 echo ""
 echo "================================"
