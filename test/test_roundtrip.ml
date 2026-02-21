@@ -23,10 +23,8 @@ let discover_contracts () =
 (** Test that a single contract roundtrips: parse → pretty-print → reparse. *)
 let test_roundtrip_file filepath _ctx =
   let basename = Filename.basename filepath in
-  (* Skip test_replace_directive — known to use old syntax *)
-  if basename = "test_replace_directive.cabol" then
-    skip_if true "test_replace_directive.cabol uses old syntax"
-  else begin
+  ignore basename;
+  begin
     (* Parse the original file *)
     let program = match Cabol_parser.Parse.parse_file ~copy_dirs:[] filepath with
       | Ok p -> p
