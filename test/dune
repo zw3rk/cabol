@@ -84,3 +84,9 @@
  (name test_negative)
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
  (modules test_negative))
+
+(test
+ (name test_roundtrip)
+ (libraries cabol_parser cabol_common ounit2)
+ (modules test_roundtrip)
+ (deps (glob_files contracts/*.cabol)))

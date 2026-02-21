@@ -48,14 +48,14 @@ let show_arithmetic_op = function
   | Multiply -> "*"
   | Divide -> "/"
 
-(** Show comparison operator *)
+(** Show comparison operator — must match parser's comparison_op rules *)
 let show_comparison_op = function
   | Equal -> "="
-  | NotEqual -> "NOT ="
+  | NotEqual -> "IS NOT EQUAL TO"
   | LessThan -> "<"
-  | NotLessThan -> "NOT <"
+  | NotLessThan -> ">="
   | GreaterThan -> ">"
-  | NotGreaterThan -> "NOT >"
+  | NotGreaterThan -> "<="
 
 (** Show operand *)
 let rec show_operand = function
@@ -115,24 +115,24 @@ let show_value_or_condition = function
   | RangeCond (low, high) ->
       Printf.sprintf "%s THRU %s" (show_operand low) (show_operand high)
 
-(** Show inspect for clause *)
+(** Show inspect for clause — must match parser's inspect_for rules *)
 let show_inspect_for = function
   | InspectIdentifier id -> id
-  | InspectAnyAsset id -> Printf.sprintf "ANY-ASSET IN %s" id
+  | InspectAnyAsset id -> Printf.sprintf "ANY ASSET OF %s" id
   | InspectAll id -> Printf.sprintf "ALL %s" id
 
 (** Show validate type *)
 let show_validate_type = function
-  | ValidateSignature id -> Printf.sprintf "SIGNATURE IN %s" id
-  | ValidateTimeAfter id -> Printf.sprintf "TIME-AFTER %s" id
-  | ValidateTimeBefore id -> Printf.sprintf "TIME-BEFORE %s" id
+  | ValidateSignature id -> Printf.sprintf "SIGNATURE OF %s" id
+  | ValidateTimeAfter id -> Printf.sprintf "TIME-RANGE IS AFTER %s" id
+  | ValidateTimeBefore id -> Printf.sprintf "TIME-RANGE IS BEFORE %s" id
 
 (** Show assert type *)
 let show_assert_type = function
-  | AssertOutputHasValue (n, id) -> Printf.sprintf "OUTPUT %d HAS VALUE %s" n id
-  | AssertOutputHasDatum (n, id) -> Printf.sprintf "OUTPUT %d HAS DATUM %s" n id
+  | AssertOutputHasValue (n, id) -> Printf.sprintf "OUTPUT %d HAS-VALUE %s" n id
+  | AssertOutputHasDatum (n, id) -> Printf.sprintf "OUTPUT %d HAS-DATUM %s" n id
   | AssertOutputMatches (n, id) -> Printf.sprintf "OUTPUT %d MATCHES %s" n id
-  | AssertMintedValue id -> Printf.sprintf "MINTED VALUE %s" id
+  | AssertMintedValue id -> Printf.sprintf "MINTED-VALUE IS %s" id
 
 (** Show statement *)
 let rec show_statement = function
@@ -200,7 +200,7 @@ let rec show_statement = function
       let msg_part =
         match msg with
         | None -> ""
-        | Some m -> Printf.sprintf " WITH MESSAGE \"%s\"" m
+        | Some m -> Printf.sprintf " BECAUSE \"%s\"" m
       in
       Printf.sprintf "REJECT%s" msg_part
   | GobackStmt ret ->
@@ -209,8 +209,8 @@ let rec show_statement = function
         | None -> ""
         | Some op -> Printf.sprintf " RETURNING %s" (show_operand op)
       in
-      Printf.sprintf "GOBACK%s" ret_part
-  | AcceptStmt -> "ACCEPT TRANSACTION"
+      Printf.sprintf "GO-BACK%s" ret_part
+  | AcceptStmt -> "ACCEPT"
   | DisplayStmt op -> Printf.sprintf "DISPLAY %s" (show_operand op)
   | StringStmt s -> show_string_stmt s
   | UnstringStmt u -> show_unstring_stmt u
@@ -358,71 +358,92 @@ let show_data_entry = function
   | DataDescription dd -> show_data_description dd
   | ConditionName cn -> show_condition_name cn
 
-(** Show sentence *)
+(** Show sentence — a sequence of statements terminated by a period *)
 let show_sentence stmts =
-  String.concat ".\n        " (List.map (fun s -> show_statement s.node) stmts)
+  String.concat "\n    " (List.map (fun s -> show_statement s.node) stmts)
   ^ "."
 
 (** Show paragraph *)
 let show_paragraph para =
-  Printf.sprintf "    %s.\n        %s" para.name
-    (String.concat "\n        " (List.map show_sentence para.sentences))
+  match para.sentences with
+  | [] -> Printf.sprintf "%s." para.name
+  | sents ->
+      Printf.sprintf "%s.\n    %s" para.name
+        (String.concat "\n    " (List.map show_sentence sents))
 
-(** Show storage section *)
-let show_storage_section name entries =
-  Printf.sprintf "    %s SECTION.\n        %s" name
-    (String.concat "\n        " (List.map show_data_entry entries))
+(** Show select statement for reference scripts *)
+let show_select_script (name, hash) =
+  Printf.sprintf "SELECT %s ASSIGN TO SCRIPT-HASH \"%s\"." name hash
 
-(** Show select statement *)
+(** Show select statement for reference inputs *)
+let show_select_utxo (name, ref_id) =
+  Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE \"%s\"." name ref_id
+
+(** Expand a select_stmt into the right helper *)
 let show_select_stmt = function
-  | SelectScript (name, hash) ->
-      Printf.sprintf "    SELECT %s ASSIGN TO REFERENCE-SCRIPT \"%s\"." name
-        hash
-  | SelectUtxo (name, ref) ->
-      Printf.sprintf "    SELECT %s ASSIGN TO UTXO \"%s\"." name ref
+  | SelectScript (name, hash) -> show_select_script (name, hash)
+  | SelectUtxo (name, ref_id) -> show_select_utxo (name, ref_id)
 
 (** Show environment division *)
 let show_environment_division ed =
-  match (ed.reference_scripts, ed.reference_inputs) with
-  | [], [] -> ""
-  | scripts, utxos ->
-      let stmts =
-        List.map show_select_stmt scripts @ List.map show_select_stmt utxos
-      in
-      Printf.sprintf
-        "ENVIRONMENT DIVISION.\nINPUT-OUTPUT SECTION.\nFILE-CONTROL.\n%s\n"
-        (String.concat "\n" stmts)
+  let buf = Buffer.create 128 in
+  Buffer.add_string buf "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n";
+  (match (ed.reference_scripts, ed.reference_inputs) with
+   | [], [] -> ()
+   | scripts, utxos ->
+       Buffer.add_string buf "ON-CHAIN-IO SECTION.\n";
+       if scripts <> [] then begin
+         Buffer.add_string buf "REFERENCE-SCRIPT-CONTROL.\n";
+         List.iter (fun s ->
+           Buffer.add_string buf (show_select_stmt s);
+           Buffer.add_char buf '\n'
+         ) scripts
+       end;
+       if utxos <> [] then begin
+         Buffer.add_string buf "REFERENCE-INPUT-CONTROL.\n";
+         List.iter (fun u ->
+           Buffer.add_string buf (show_select_stmt u);
+           Buffer.add_char buf '\n'
+         ) utxos
+       end);
+  Buffer.contents buf
+
+(** Show a linkage record: 01 NAME. followed by its sub-entries *)
+let show_linkage_record (name, _loc, entries) =
+  let header = Printf.sprintf "01 %s." name in
+  match entries with
+  | [] -> header
+  | _ ->
+      let sub_lines = List.map (fun e ->
+        match e.node with
+        | DataDescription dd -> "   " ^ show_data_description dd
+        | ConditionName cn -> "   " ^ show_condition_name cn
+      ) entries in
+      header ^ "\n" ^ String.concat "\n" sub_lines
 
 (** Show data division *)
 let show_data_division dd =
-  let sections = [] in
-  let sections =
-    match dd.working_storage with
-    | [] -> sections
-    | entries ->
-        show_storage_section "WORKING-STORAGE"
-          (List.map (fun e -> e.node) entries)
-        :: sections
-  in
-  (* Add LINKAGE SECTION if there are any linkage records *)
-  let sections =
-    match dd.linkage_records with
-    | [] -> sections
-    | records ->
-        let linkage_sections = List.map (fun (name, _, entries) ->
-          if entries = [] then
-            Printf.sprintf "        01 %s." name
-          else
-            show_storage_section name (List.map (fun e -> e.node) entries)
-        ) records in
-        let linkage_header = "    LINKAGE SECTION." in
-        linkage_header :: (List.rev linkage_sections) @ sections
-  in
-  match sections with
-  | [] -> ""
-  | _ ->
-      Printf.sprintf "DATA DIVISION.\n%s\n"
-        (String.concat "\n" (List.rev sections))
+  let buf = Buffer.create 256 in
+  Buffer.add_string buf "DATA DIVISION.\n";
+  (* Working storage *)
+  (match dd.working_storage with
+   | [] -> ()
+   | entries ->
+       Buffer.add_string buf "WORKING-STORAGE SECTION.\n";
+       List.iter (fun e ->
+         Buffer.add_string buf (show_data_entry e.node);
+         Buffer.add_char buf '\n'
+       ) entries);
+  (* Linkage section *)
+  (match dd.linkage_records with
+   | [] -> ()
+   | records ->
+       Buffer.add_string buf "LINKAGE SECTION.\n";
+       List.iter (fun record ->
+         Buffer.add_string buf (show_linkage_record record);
+         Buffer.add_char buf '\n'
+       ) records);
+  Buffer.contents buf
 
 (** Show procedure division *)
 let show_procedure_division pd =
@@ -430,33 +451,40 @@ let show_procedure_division pd =
     (String.concat "\n\n"
        (List.map (fun p -> show_paragraph p.node) pd.paragraphs))
 
-(** Show identification division *)
+(** Show identification division.
+    Values that the parser expects as STRING_LITERAL are quoted. *)
 let show_identification_division id =
   let sections = [ Printf.sprintf "CONTRACT-ID. %s." id.contract_id ] in
   let sections =
     match id.author with
     | None -> sections
-    | Some a -> Printf.sprintf "AUTHOR. %s." a :: sections
+    | Some a -> Printf.sprintf "AUTHOR. \"%s\"." a :: sections
   in
   let sections =
     match id.date_written with
     | None -> sections
-    | Some d -> Printf.sprintf "DATE-WRITTEN. %s." d :: sections
+    | Some d -> Printf.sprintf "DATE-WRITTEN. \"%s\"." d :: sections
   in
   let sections =
     match id.contract_hash with
     | None -> sections
-    | Some h -> Printf.sprintf "CONTRACT-HASH. %s." h :: sections
+    | Some h -> Printf.sprintf "CONTRACT-HASH IS \"%s\"." h :: sections
   in
   let sections =
     match id.version with
     | None -> sections
-    | Some v -> Printf.sprintf "VERSION. %s." v :: sections
+    | Some v -> Printf.sprintf "VERSION. \"%s\"." v :: sections
   in
   let sections =
     match id.minting_policy with
     | None -> sections
-    | Some p -> Printf.sprintf "MINTING-POLICY. %s." p :: sections
+    | Some p -> Printf.sprintf "MINTING-POLICY-OF \"%s\"." p :: sections
+  in
+  (* Add SCRIPT-PURPOSE if non-default (Minting) *)
+  let sections =
+    match id.script_purpose with
+    | Minting -> Printf.sprintf "SCRIPT-PURPOSE. MINTING." :: sections
+    | Spending -> sections  (* Default — parser assumes Spending if omitted *)
   in
   Printf.sprintf "IDENTIFICATION DIVISION.\n%s"
     (String.concat "\n" (List.rev sections))
@@ -467,7 +495,8 @@ let show_program prog =
   let env_div = show_environment_division prog.environment.node in
   let data_div = show_data_division prog.data.node in
   let proc_div = show_procedure_division prog.procedure.node in
-  Printf.sprintf "%s\n\n%s%s\n%s" id_div env_div data_div proc_div
+  let end_contract = Printf.sprintf "\nEND CONTRACT %s." prog.end_contract_name in
+  Printf.sprintf "%s\n\n%s\n%s\n%s%s" id_div env_div data_div proc_div end_contract
 
 (** Main entry point - show contract (which is just a program) *)
 let show_contract = show_program
