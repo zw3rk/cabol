@@ -18,3 +18,5 @@ MAIN-LOGIC.
         DISPLAY "OK"
     END-IF.
     ACCEPT.
+
+END CONTRACT test-goto.

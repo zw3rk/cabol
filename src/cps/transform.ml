@@ -226,14 +226,16 @@ let rec transform_operand ctx = function
           List.fold_left
             (fun acc_term idx -> generate_list_access acc_term idx)
             arr_term indices)
-  | OpQualified (field, record) ->
+  | OpQualified (field, _record) ->
       (* Transform qualified field access: field OF record *)
-      (* Use hierarchical resolution *)
-      (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
+      (* Use hierarchical resolution for LINKAGE fields *)
+      (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [_record] with
        | Some result -> Field_resolver.build_field_access_from_result result
-       | None -> 
-           (* Not in linkage - might be a local variable *)
-           TSelect (transform_identifier ctx record, field))
+       | None ->
+           (* Not in linkage — WORKING-STORAGE qualified access.
+              The qualifiers are for disambiguation only; resolve the
+              leaf field name as a simple variable. *)
+           transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
       (* Transform nested qualified field access: field OF group OF record *)
       (* For VALID-FROM OF TX-VALID-RANGE OF TX-INFO OF SCRIPT-CTX:
@@ -242,14 +244,10 @@ let rec transform_operand ctx = function
       match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
       | Some result -> Field_resolver.build_field_access_from_result result
       | None ->
-          (* Not in linkage - fall back to old behavior *)
-          let rec build_selects = function
-            | [] -> Error.raise EmptyQualifierList
-            | [base_record] -> TSelect (mk_var (lookup_var ctx base_record), field)
-            | record :: rest ->
-                TSelect (build_selects rest, record)
-          in
-          build_selects records)
+          (* Not in linkage — WORKING-STORAGE qualified access.
+             The qualifiers are for disambiguation only; resolve the
+             leaf field name as a simple variable. *)
+          transform_identifier ctx field)
   | OpQualifiedArray (field, record, indices) -> (
       (* Transform qualified array access: field OF record(idx1, idx2) *)
       let field_term = TSelect (transform_identifier ctx record, field) in

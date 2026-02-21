@@ -72,17 +72,20 @@ let collect_field_info (program : Cabol_common.Ast.program) : field_info =
                   else
                     []
                 in
+                let group_entry = {
+                  path = current_path;
+                  name = desc.name;
+                  position = position;
+                  level = current_level;
+                } in
                 let all_fields =
                   if has_data_children then
-                    acc @ nested_fields  (* Group item — only include its children *)
+                    (* Include both the group item itself (needed for OCCURS
+                       arrays accessed as a whole, e.g. via CONTAINS) and
+                       its children (for individual field access). *)
+                    group_entry :: acc @ nested_fields
                   else
-                    let field_entry = {
-                      path = current_path;
-                      name = desc.name;
-                      position = position;
-                      level = current_level;
-                    } in
-                    field_entry :: acc
+                    group_entry :: acc
                 in
                 collect_fields parent_path (position + 1) all_fields rest
           | ConditionName _ ->

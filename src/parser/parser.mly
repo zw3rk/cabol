@@ -672,6 +672,16 @@ operand:
     { OpFunctionCall (fname, args) }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
+  (* Level tokens that the lexer may emit for integers in the first 20 columns.
+     In PROCEDURE DIVISION, these are just integer literals. *)
+  | LEVEL01 { OpInteger 1 }
+  | LEVEL05 { OpInteger 5 }
+  | LEVEL10 { OpInteger 10 }
+  | LEVEL15 { OpInteger 15 }
+  | LEVEL20 { OpInteger 20 }
+  | LEVEL25 { OpInteger 25 }
+  | LEVEL77 { OpInteger 77 }
+  | LEVEL88 { OpInteger 88 }
   | ZERO { OpInteger 0 }
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }
