@@ -1819,25 +1819,54 @@ and transform_inspect ctx target tallying for_what =
                 [mk_value (VInt 0)]),
               mk_value VUnit))))
   | InspectAll id ->
-      (* Count ALL occurrences of id in target - same as InspectIdentifier *)
-      let _item_var = lookup_var ctx id in
+      (* INSPECT ALL: count all occurrences of id in target list.
+         Identical to InspectIdentifier — iterates through the list with
+         a recursive fix combinator, comparing each element with EqualsData
+         and accumulating matches. *)
+      let item_var = lookup_var ctx id in
       let count_fn = fresh_var "count_all" in
-      let _lst_param = fresh_var "lst" in
-      let _acc_param = fresh_var "acc" in
-      (* Use the same counting logic as InspectIdentifier *)
+      let lst_param = fresh_var "lst" in
+      let acc_param = fresh_var "acc" in
+      let k_null = fresh_cont "null_check" in
+      let k_head = fresh_cont "head_check" in
+      let k_eq = fresh_cont "eq_check" in
+      let k_tail = fresh_cont "tail_check" in
+      let k_inc = fresh_cont "inc_count" in
+      let is_null = fresh_var "is_null" in
+      let head_val = fresh_var "head" in
+      let is_eq = fresh_var "is_eq" in
+      let tail_val = fresh_var "tail" in
+      let new_acc = fresh_var "new_acc" in
+
+      (* Recursive body: if empty return acc, else compare head, recurse on tail *)
       let count_body =
-        (* ... same recursive counting implementation ... *)
-        TApp (mk_value (VBuiltin "fix"), [mk_var "placeholder"]) (* Simplified *)
+        TLetCont (k_null, [is_null],
+          TIf (TVar is_null,
+            TVar acc_param,
+            TLetCont (k_head, [head_val],
+              TLetCont (k_eq, [is_eq],
+                TLetCont (k_tail, [tail_val],
+                  TIf (TVar is_eq,
+                    TLetCont (k_inc, [new_acc],
+                      TApp (TVar "self", [TVar tail_val; TVar new_acc]),
+                      TPrimApp (PAdd, [TVar acc_param; mk_value (VInt 1)], k_inc)),
+                    TApp (TVar "self", [TVar tail_val; TVar acc_param])),
+                  TPrimApp (PTailList, [TVar lst_param], k_tail)),
+                TPrimApp (PEqualsData, [TVar head_val; mk_var item_var], k_eq)),
+              TPrimApp (PHeadList, [TVar lst_param], k_head))),
+          TPrimApp (PNullList, [TVar lst_param], k_null))
       in
-      TLet
-        ( count_fn,
-          count_body,
-          TLet
-            ( tally_var,
-              TApp
-                ( TApp (TVar count_fn, [ mk_var target_var ]),
-                  [ mk_value (VInt 0) ] ),
-              mk_value VUnit ) )
+
+      TLet (count_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
+            TApp (mk_value (VBuiltin "lambda"), [mk_var lst_param;
+              TApp (mk_value (VBuiltin "lambda"), [mk_var acc_param;
+                count_body])])])]),
+        TLet (tally_var,
+          TApp (TApp (TVar count_fn, [mk_var target_var]),
+            [mk_value (VInt 0)]),
+          mk_value VUnit))
 
 (** Transform data division to context and initialization *)
 let transform_data_division data_div =
