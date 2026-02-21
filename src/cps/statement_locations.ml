@@ -45,6 +45,9 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
       | PerformVarying { varying; body; _ } ->
           let _desc = Printf.sprintf "PERFORM VARYING %s" varying in
           let acc' = (marker, loc) :: acc in
+          List.fold_left collect_stmt_locs acc' body
+      | PerformUntil { body; _ } ->
+          let acc' = (marker, loc) :: acc in
           List.fold_left collect_stmt_locs acc' body)
       
   | GobackStmt _ ->

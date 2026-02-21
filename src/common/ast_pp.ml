@@ -282,6 +282,12 @@ and show_perform_stmt = function
         (show_condition until.node)
         (String.concat "\n        "
            (List.map (fun s -> show_statement s.node) body))
+  | PerformUntil { until; body } ->
+      Printf.sprintf
+        "PERFORM UNTIL %s\n        %s\n    END-PERFORM"
+        (show_condition until.node)
+        (String.concat "\n        "
+           (List.map (fun s -> show_statement s.node) body))
 
 (** Show data description *)
 let rec show_data_description dd =

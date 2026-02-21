@@ -69,7 +69,10 @@ let rec collect_stmt_locs acc stmt =
       | PerformVarying { varying; until; body; _ } ->
           let acc' = (varying, stmt.loc) :: acc in
           let acc'' = collect_condition_locs acc' until in
-          List.fold_left collect_stmt_locs acc'' body)
+          List.fold_left collect_stmt_locs acc'' body
+      | PerformUntil { until; body } ->
+          let acc' = collect_condition_locs acc until in
+          List.fold_left collect_stmt_locs acc' body)
   | DisplayStmt _op -> 
       acc  (* Display operands don't have location info *)
   | GobackStmt (Some return_val) ->

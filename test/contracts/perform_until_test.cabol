@@ -1,0 +1,31 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PerformUntilTest.
+       AUTHOR. "Moritz Angermann".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 COUNTER PIC S9(18) USAGE IS COMP-5.
+       01 TOTAL   PIC S9(18) USAGE IS COMP-5.
+      *
+       LINKAGE SECTION.
+       01 TEST-DATUM.
+          05 LIMIT-VALUE PIC S9(18) USAGE IS COMP-5.
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * Initialize counter and accumulator
+           MOVE 0 TO COUNTER.
+           MOVE 0 TO TOTAL.
+      *
+      * Loop until counter reaches limit
+           PERFORM UNTIL COUNTER > LIMIT-VALUE
+               ADD 1 TO COUNTER
+               ADD COUNTER TO TOTAL
+           END-PERFORM.
+      *
+           GO-BACK.
+      *
+       END CONTRACT PerformUntilTest.

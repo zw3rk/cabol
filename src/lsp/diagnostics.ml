@@ -173,6 +173,9 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
             check_operand from.loc from.node;
             check_operand by.loc by.node;
             check_condition until;
+            List.iter check_statement body
+        | Ast.PerformUntil { until; body } ->
+            check_condition until;
             List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
     | Ast.MoveStmt (src, dst) ->

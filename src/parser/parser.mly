@@ -440,6 +440,11 @@ perform_statement:
                                               by = mk_node by_val $startpos(by_val) $endpos(by_val);
                                               until = until_cond;
                                               body })) $startpos $endpos }
+  | PERFORM UNTIL until_cond = condition
+    body = nonempty_list(statement)
+    END_PERFORM
+    { mk_node (PerformStmt (PerformUntil { until = until_cond;
+                                            body })) $startpos $endpos }
 
 move_statement:
   | MOVE src = operand TO dest = operand

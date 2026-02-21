@@ -108,8 +108,9 @@ let extract_folding_ranges (ast : program) =
         | PerformParagraph _ ->
             (* Simple PERFORM doesn't need folding *)
             ()
-        | PerformVarying { body; _ } ->
-            (* Only fold PERFORM with body (inline PERFORM) *)
+        | PerformVarying { body; _ }
+        | PerformUntil { body; _ } ->
+            (* Fold PERFORM blocks with body *)
             if stmt.loc.line_start < stmt.loc.line_end then
               add_range_if_multiline stmt.loc;
             (* Process nested statements in body *)

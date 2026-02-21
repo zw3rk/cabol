@@ -244,6 +244,10 @@ and perform_stmt =
       until : condition node;
       body : statement node list;
     }
+  | PerformUntil of {
+      until : condition node;
+      body : statement node list;
+    }
 
 type sentence = statement node list
 (** Sentence is a list of statements terminated by period *)

@@ -130,7 +130,8 @@ let rec validate_statement collector stmt =
       List.iter (validate_statement collector) then_stmts;
       Option.iter (List.iter (validate_statement collector)) else_stmts
       
-  | PerformStmt (PerformVarying { body; _ }) ->
+  | PerformStmt (PerformVarying { body; _ })
+  | PerformStmt (PerformUntil { body; _ }) ->
       List.iter (validate_statement collector) body
       
   | ValidateStmt _ ->

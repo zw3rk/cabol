@@ -165,6 +165,9 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
             check_operand from.node;
             check_operand by.node;
             check_condition until;
+            List.iter check_statement body
+        | PerformUntil { until; body } ->
+            check_condition until;
             List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
     | MoveStmt (src, dst) ->

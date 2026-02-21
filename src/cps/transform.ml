@@ -1346,6 +1346,8 @@ and transform_perform_stmt ctx = function
       TApp (mk_var para, [])
   | PerformVarying { varying; from; by; until; body } ->
       transform_perform_varying ctx varying from by until body
+  | PerformUntil { until; body } ->
+      transform_perform_until ctx until body
 
 and transform_perform_varying ctx varying from by until body =
   (* Transform to recursive function *)
@@ -1388,6 +1390,44 @@ and transform_perform_varying ctx varying from by until body =
                 ] );
           ] ),
       TApp (mk_var loop_var, [ from_term ]) )
+
+(** Transform PERFORM UNTIL: condition-based loop (no counter).
+    Generates a recursive function via fix combinator that checks the condition
+    each iteration and executes the body until the condition becomes true. *)
+and transform_perform_until ctx until body =
+  let loop_var = fresh_var "loop" in
+  let until_cond = transform_condition ctx until in
+  let body_term = transform_stmts ctx body in
+
+  (* Build: let loop = fix(λself. λ_.
+       if until_cond then unit
+       else let _ = body in self(unit)) in
+     loop(unit) *)
+  let unit_var = fresh_var "u" in
+  TLet
+    ( loop_var,
+      TApp
+        ( mk_value (VBuiltin "fix"),
+          [
+            TApp
+              ( mk_value (VBuiltin "lambda"),
+                [
+                  mk_var "self";
+                  TApp
+                    ( mk_value (VBuiltin "lambda"),
+                      [
+                        mk_var unit_var;
+                        TIf
+                          ( until_cond,
+                            mk_value VUnit,
+                            TLet
+                              ( fresh_var "body_result",
+                                body_term,
+                                TApp (mk_var "self", [ mk_value VUnit ]) ) );
+                      ] );
+                ] );
+          ] ),
+      TApp (mk_var loop_var, [ mk_value VUnit ]) )
 
 (** Transform INSPECT statement *)
 and transform_inspect ctx target tallying for_what =
