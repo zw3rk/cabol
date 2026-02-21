@@ -21,19 +21,22 @@ All previously identified CRITICAL gaps (C1–C4) are **RESOLVED**.
 
 All previously identified HIGH gaps (H1–H6) are **RESOLVED**.
 
-### GAP-H7: LINKAGE Positional Field Mapping for V3 Context
+### GAP-H7: LINKAGE Positional Field Mapping for V3 Context (Partially Resolved)
 
-LINKAGE sub-fields of the V3 context variable (txInfo) map by position within
-the LINKAGE record, not by semantic name. For contracts like nft-mint where
-SCR-INPUTS (position 0) correctly maps to txInfo.inputs (field 0) but
-SCR-MINTED-VALUE (position 1) maps to txInfo.referenceInputs (field 1) instead
-of txInfo.mint (field 4), the generated code accesses wrong fields.
+FIELD-INDEX clause now allows explicit txInfo field position overrides
+(e.g., `FIELD-INDEX MINT` → position 4). The AST, parser, field analysis,
+and validator all support this clause. However, the codegen only uses
+the overridden position for **direct** group field access. Sub-field access
+(e.g., `SCR-MINTED-QUANTITY(1)` within `SCR-MINTED-VALUE FIELD-INDEX MINT`)
+still uses the leaf's position within its immediate parent, not multi-level
+UnConstrData chains through the group's overridden position.
 
-**Impact:** Contracts that declare LINKAGE fields for specific txInfo fields
-(mint, signatories, etc.) at non-matching positions will read wrong data.
+**Remaining:** Codegen needs hierarchical field access — destructure at
+each group level using the group's position, then access the sub-field
+within the destructured result.
 
-**Workaround:** Declare LINKAGE fields in exact txInfo field order, or use
-VALIDATE/INSPECT builtins which access txInfo fields by known index.
+**Impact:** Direct group access uses FIELD-INDEX correctly. Sub-field
+access within groups still reads from wrong txInfo position.
 
 ### GAP-H8: INSPECT TALLYING Type Mismatch for TxInInfo
 
@@ -58,11 +61,11 @@ but produce `TError "Array assignment not yet implemented"` at runtime.
 
 ## MEDIUM — Missing Features
 
-### GAP-M9: Named V3 TxInfo Field Access
+### GAP-M9: Named V3 TxInfo Field Access (Resolved)
 
-Currently LINKAGE sub-fields of V3 context map by position. A named access
-mechanism (e.g., `txInfo.signatories`, `txInfo.mint`) would allow contracts
-to reference specific txInfo fields without worrying about positional layout.
+Resolved by FIELD-INDEX clause. LINKAGE sub-fields can now specify their
+txInfo field position by name (`FIELD-INDEX MINT`) or integer (`FIELD-INDEX 4`).
+Names resolve at parse time via `Plutus_v3.txinfo_field_of_name`.
 
 ### GAP-M10: SELECT SCRIPT-HASH Not Implemented
 

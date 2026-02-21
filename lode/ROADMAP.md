@@ -105,13 +105,13 @@ Need ~6 new test contracts to cover these features.
 
 ### Priority 2: nft-mint Runtime Correctness
 
-nft-mint now compiles (SELECT UTXO-REFERENCE binding works), but runtime
-correctness has known issues:
-- INSPECT TALLYING compares whole TxInInfo against TxOutRef (type mismatch)
-- SCR-MINTED-VALUE at LINKAGE position 1 maps to txInfo.referenceInputs (field 1),
-  not txInfo.mint (field 4) — positional LINKAGE field mapping doesn't match
-  txInfo structure for non-datum/redeemer contexts
-- Array assignment (MOVE TO array element) not implemented — TError at runtime
+nft-mint now compiles with FIELD-INDEX clauses (FIELD-INDEX INPUTS, FIELD-INDEX MINT),
+but runtime correctness has remaining issues:
+- FIELD-INDEX correctly overrides group-level positions in field_analysis, but codegen
+  only uses the override for direct group access — sub-field access
+  (e.g., SCR-MINTED-QUANTITY) needs multi-level codegen (GAP-H7 partial)
+- INSPECT TALLYING compares whole TxInInfo against TxOutRef (type mismatch, GAP-H8)
+- Array assignment (MOVE TO array element) not implemented — TError at runtime (GAP-H9)
 
 ### Priority 3: Test Infrastructure Cleanup
 
@@ -132,7 +132,8 @@ correctness has known issues:
 
 - **Property-based testing (GAP-L3)** — Requires QCheck (flake.nix + env reload)
 - **Desugaring pass (DEBT-D2)** — Major refactor, low immediate value
-- **Named txInfo field access** — LINKAGE sub-fields of V3 context should map
-  by semantic name (inputs, mint, signatories) rather than position
+- **Hierarchical codegen for FIELD-INDEX** — Codegen must do multi-level
+  UnConstrData chains when accessing sub-fields of FIELD-INDEX groups
+- ~~Named txInfo field access~~ — Resolved by FIELD-INDEX clause
 - **SELECT SCRIPT-HASH** — Reference script binding not yet implemented
 - **UPLC cost profiling** — pluc-based optimization targeting

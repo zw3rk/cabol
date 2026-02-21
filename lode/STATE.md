@@ -24,6 +24,7 @@
 | PIC clauses | DONE | Numeric (9, S9, V), alphanumeric (X), display |
 | OCCURS | DONE | Fixed-size arrays with INDEXED BY |
 | REDEFINES | DONE | Alternate interpretation of same storage |
+| FIELD-INDEX | DONE | Explicit txInfo field position override (named or integer) |
 | Blockchain types | DONE | PKH, PolicyId, Lovelace, Timestamp, TxHash, ScriptHash, etc. |
 | COPY directive | DONE | Via preprocessor with -I search paths |
 | REPLACE directive | DONE | Preprocessor text substitution |
