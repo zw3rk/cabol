@@ -621,7 +621,13 @@ condition_term:
   | LPAREN c = condition RPAREN
     { c }
   | id = IDENTIFIER
-    { (* Single identifier - must be a level 88 condition name *)
+    { (* Level 88 condition name used as a boolean condition.
+         Note: This creates 20 benign reduce/reduce conflicts with
+         operand -> IDENTIFIER. Menhir's default resolution (prefer
+         earlier production) correctly picks condition_term in contexts
+         where no comparison operator follows, and operand when a
+         comparison operator follows (since comparison_op is not in the
+         conflict token set). *)
       mk_node (CondIdentifier (id, "")) $startpos $endpos }
 
 comparison_op:
