@@ -79,13 +79,13 @@ Fixed in Phase 4.1. Condition-based loops via fix combinator. Parser rule, AST v
 
 Parser already supported `field OF record` and multi-level `field OF group OF record`. CPS transform now resolves LINKAGE qualified fields via Field_resolver and WORKING-STORAGE qualified fields as simple variable lookups (qualifiers are for disambiguation only).
 
-### GAP-M5: No ON SIZE ERROR
+### ~~GAP-M5: No ON SIZE ERROR~~ — RESOLVED
 
-Arithmetic overflow handling via `ON SIZE ERROR` / `NOT ON SIZE ERROR` is not implemented.
+Implemented ON SIZE ERROR / NOT ON SIZE ERROR for ADD, SUBTRACT, COMPUTE. Since UPLC has unbounded integers, overflow cannot occur natively — the normal path always executes. Parser supports END-ADD/END-SUBTRACT/END-COMPUTE scope terminators.
 
-### GAP-M6: No EVALUATE WHEN Ranges
+### ~~GAP-M6: No EVALUATE WHEN Ranges~~ — RESOLVED
 
-EVALUATE WHEN with ranges (`WHEN 1 THRU 5`) is not implemented.
+Implemented WHEN low THRU high in EVALUATE statements. Generates `low <= expr AND expr <= high` comparison in CPS.
 
 ### ~~GAP-M7: Validation Not in Pipeline~~ — RESOLVED
 

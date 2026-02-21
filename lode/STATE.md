@@ -33,11 +33,11 @@
 | Statement | Status | Notes |
 |-----------|--------|-------|
 | MOVE | DONE | Simple, CORRESPONDING pending |
-| ADD | DONE | TO and GIVING forms |
-| SUBTRACT | DONE | FROM and GIVING forms |
-| COMPUTE | DONE | Arithmetic expressions with standard precedence |
+| ADD | DONE | TO form, ON SIZE ERROR / NOT ON SIZE ERROR / END-ADD |
+| SUBTRACT | DONE | FROM form, ON SIZE ERROR / NOT ON SIZE ERROR / END-SUBTRACT |
+| COMPUTE | DONE | Arithmetic expressions, ON SIZE ERROR / END-COMPUTE |
 | IF / ELSE | DONE | Nested conditionals |
-| EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER |
+| EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
 | PERFORM VARYING | DONE | Loop with index FROM BY UNTIL |
 | PERFORM UNTIL | DONE | Condition-based loops via fix combinator |
@@ -128,8 +128,8 @@
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 25 | .cabol source files |
-| Golden UPLC | 26 | Reference output files |
+| Contract samples | 26 | .cabol source files |
+| Golden UPLC | 27 | Reference output files |
 | Golden source maps | 2 | Reference .uplc.map files |
 | Integration tests | 3 | Compilation pipeline tests |
 | pluc integration tests | 8 | End-to-end UPLC evaluation via pluc |
