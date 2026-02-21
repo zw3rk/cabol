@@ -667,18 +667,28 @@ and transform_evaluate ctx expr when_clauses when_other =
               let le_var = fresh_var "le_hi" in
               let k_ge = fresh_cont "range_ge" in
               let k_le = fresh_cont "range_le" in
+              (* Check if EVALUATE subject is a LINKAGE field needing UnIData.
+                 LINKAGE fields are Data values; PLte requires native integers. *)
+              let expr_needs_unwrap =
+                Field_resolver.find_field_hierarchical
+                  ctx.linkage_records ctx.linkage_param_names expr <> None
+              in
+              let subj_var = fresh_var "eval_subj" in
               ( PWildcard,
-                TLet (low_var, low_term,
-                  TLet (high_var, high_term,
-                    TLetCont (k_ge, [ge_var],
-                      TLetCont (k_le, [le_var],
-                        TIf (TVar ge_var,
-                          TIf (TVar le_var,
-                            transform_stmts ctx stmts,
-                            mk_value VUnit),
-                          mk_value VUnit),
-                        TPrimApp (PLte, [expr_term; TVar high_var], k_le)),
-                      TPrimApp (PLte, [TVar low_var; expr_term], k_ge)))) ))
+                TLet (subj_var, expr_term,
+                  Transform_expr.maybe_unwrap_int expr_needs_unwrap subj_var
+                    (fun subj_ref ->
+                      TLet (low_var, low_term,
+                        TLet (high_var, high_term,
+                          TLetCont (k_ge, [ge_var],
+                            TLetCont (k_le, [le_var],
+                              TIf (TVar ge_var,
+                                TIf (TVar le_var,
+                                  transform_stmts ctx stmts,
+                                  mk_value VUnit),
+                                mk_value VUnit),
+                              TPrimApp (PLte, [TVar subj_ref; TVar high_var], k_le)),
+                            TPrimApp (PLte, [TVar low_var; TVar subj_ref], k_ge)))))) ))
         when_clauses
     in
     let default = Option.map (transform_stmts ctx) when_other in
