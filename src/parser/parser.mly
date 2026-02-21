@@ -19,6 +19,17 @@ let opt_value = function
   | None -> []
 %}
 
+(* Parser conflicts documentation:
+   3 shift/reduce on NOT — bare ADD/SUBTRACT/COMPUTE without END-xxx
+   vs NOT ON SIZE ERROR in scoped form. Shift (default) is correct:
+   NOT always starts NOT ON SIZE ERROR when inside an error handler.
+
+   20 reduce/reduce on IDENTIFIER after IF LPAREN — condition_term vs
+   operand. First production (condition_term) is correct: a standalone
+   IDENTIFIER in condition context is a level 88 boolean condition name.
+   When followed by a comparison operator, the condition_term production
+   wraps it into CondCompare via arithmetic_expression. *)
+
 /* Token declarations */
 %token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF SCRIPT_PURPOSE SPENDING MINTING
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
@@ -458,6 +469,14 @@ move_statement:
     { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }
 
+(* ADD/SUBTRACT/COMPUTE: two forms each.
+   - Bare form: no error handlers, no END-xxx terminator.
+   - Scoped form: at least one error handler, terminated by END-xxx.
+     The size_error_handlers rule requires at least one of ON SIZE ERROR
+     or NOT ON SIZE ERROR, eliminating the shift/reduce conflict on NOT:
+     if NOT follows the operands, it unambiguously starts
+     NOT ON SIZE ERROR. *)
+
 add_statement:
   | ADD src = operand TO dest = operand
     { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
@@ -465,20 +484,13 @@ add_statement:
                           on_size_error = None;
                           not_on_size_error = None }) $startpos $endpos }
   | ADD src = operand TO dest = operand
-    ose = on_size_error_clause
-    nose = option(not_on_size_error_clause)
+    handlers = size_error_handlers
     END_ADD
-    { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
+    { let (ose, nose) = handlers in
+      mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
                           dest;
-                          on_size_error = Some ose;
+                          on_size_error = ose;
                           not_on_size_error = nose }) $startpos $endpos }
-  | ADD src = operand TO dest = operand
-    nose = not_on_size_error_clause
-    END_ADD
-    { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
-                          dest;
-                          on_size_error = None;
-                          not_on_size_error = Some nose }) $startpos $endpos }
 
 subtract_statement:
   | SUBTRACT src = operand FROM dest = operand
@@ -487,20 +499,13 @@ subtract_statement:
                                on_size_error = None;
                                not_on_size_error = None }) $startpos $endpos }
   | SUBTRACT src = operand FROM dest = operand
-    ose = on_size_error_clause
-    nose = option(not_on_size_error_clause)
+    handlers = size_error_handlers
     END_SUBTRACT
-    { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
+    { let (ose, nose) = handlers in
+      mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
                                dest;
-                               on_size_error = Some ose;
+                               on_size_error = ose;
                                not_on_size_error = nose }) $startpos $endpos }
-  | SUBTRACT src = operand FROM dest = operand
-    nose = not_on_size_error_clause
-    END_SUBTRACT
-    { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
-                               dest;
-                               on_size_error = None;
-                               not_on_size_error = Some nose }) $startpos $endpos }
 
 compute_statement:
   | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
@@ -508,20 +513,22 @@ compute_statement:
                               on_size_error = None;
                               not_on_size_error = None }) $startpos $endpos }
   | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
-    ose = on_size_error_clause
-    nose = option(not_on_size_error_clause)
+    handlers = size_error_handlers
     END_COMPUTE
-    { mk_node (ComputeStmt { dest; expr;
-                              on_size_error = Some ose;
+    { let (ose, nose) = handlers in
+      mk_node (ComputeStmt { dest; expr;
+                              on_size_error = ose;
                               not_on_size_error = nose }) $startpos $endpos }
-  | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
-    nose = not_on_size_error_clause
-    END_COMPUTE
-    { mk_node (ComputeStmt { dest; expr;
-                              on_size_error = None;
-                              not_on_size_error = Some nose }) $startpos $endpos }
 
-(* ON SIZE ERROR / NOT ON SIZE ERROR clauses *)
+(* Size error handlers: at least one of ON SIZE ERROR or NOT ON SIZE ERROR
+   must be present. This avoids a shift/reduce conflict between the bare
+   statement form and the scoped form when NOT is the lookahead token. *)
+size_error_handlers:
+  | ose = on_size_error_clause nose = option(not_on_size_error_clause)
+    { (Some ose, nose) }
+  | nose = not_on_size_error_clause
+    { (None, Some nose) }
+
 on_size_error_clause:
   | ON SIZE ERROR stmts = nonempty_list(statement)
     { stmts }
