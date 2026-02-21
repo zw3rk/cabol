@@ -9,8 +9,7 @@
    codegen_textual 
    list_helpers 
    position_tracker 
-   named_debruijn 
-   vlq_encoder 
+   vlq_encoder
    source_map_v3 
    span_final_complete 
    span_tree_enhanced 

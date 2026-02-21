@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "test/set_test.uplc",
-  "sourceRoot": "",
-  "sources": ["test/set_test.cabol"],
-  "names": ["PROGRAM", "ignore_14", "ignore_13", "ignore_12", "ignore_11", "?", "trace_result_10", "trace", "10", "ifThenElse", "equalsInteger", "N", "trace_result_8", "Status is invalid", "Y", "trace_result_5", "Status is valid", "trace_result_2"],
-  "mappings": "AAAAA,e,C,K,S,C,C,K,S,C,C,K,S,C,C,K,S,C,a,C,C,C,K,e,C,a,C,C,C,e,C,gB,C,C,C,C,C,O,C,oB,C,C,uB,C,gB,C,gB,C,C,O,C,K,c,C,a,C,C,C,e,C,gC,C,C,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,uB,C,gB,C,gB,C,C,O,C,K,c,C,a,C,C,C,e,C,8B,C,C,C,C,O,a,C,C,C,C,C,C,C,K,c,C,a,C,C,C,e,C,gB,C,C,C"
-}

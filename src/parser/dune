@@ -8,7 +8,7 @@
  (name cabol_parser)
  (public_name cabol.parser)
  (libraries cabol.common cabol.preprocessor str)
- (modules lexer parser parse error_report error_report_enhanced syntax_helper hierarchy_builder))
+ (modules lexer parser parse error_report syntax_helper hierarchy_builder))
 
 (executable
  (name test_lexer)

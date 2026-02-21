@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "test/simple_set_test.uplc",
-  "sourceRoot": "",
-  "sources": ["test/simple_set_test.cabol"],
-  "names": ["PROGRAM", "?"],
-  "mappings": "AAAAA,e,a"
-}

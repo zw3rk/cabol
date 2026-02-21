@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "./test/test_parser_fix.uplc",
-  "sourceRoot": "",
-  "sources": ["./test/test_parser_fix.cabol"],
-  "names": ["PROGRAM", "?"],
-  "mappings": "AAAAA,e,Q"
-}

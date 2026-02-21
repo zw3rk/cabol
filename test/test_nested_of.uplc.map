@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "test/test_nested_of.uplc",
-  "sourceRoot": "",
-  "sources": ["test/test_nested_of.cabol"],
-  "names": ["PROGRAM", "CONFIG_DATA", "REQUEST_DATA", "TX_INFO", "ignore_18", "ignore_17", "ignore_16", "ifThenElse", "and_left_15", "gt_result_14", "t", "f", "lessThanInteger", "headList", "sndPair", "unConstrData", "lt_result_10", "?", "tailList"],
-  "mappings": "AAAAA,e,K,W,C,K,Y,C,K,O,C,C,K,S,C,C,K,S,C,C,K,S,C,O,C,C,O,C,oB,C,C,K,W,C,O,C,oB,C,W,C,O,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,C,C,kB,C,C,kB,C,W,C,C,C,C,kB,C,C,iB,C,C,sB,C,Y,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,K,Y,C,O,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,Y,C,C,C,C,C,kB,C,C,kB,C,W,C,C,C,C,C,C,O,a,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,kB,C,W,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,Y,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,kB,C,C,kB,C,O,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,W,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
-}

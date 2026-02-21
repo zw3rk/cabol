@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "test/time_validation_example.uplc",
-  "sourceRoot": "",
-  "sources": ["test/time_validation_example.cabol"],
-  "names": ["PROGRAM", "TIME_LOCK_DATUM", "UNLOCK_REDEEMER", "SCRIPT_CONTEXT", "ignore_28", "COMPUTED_EXPIRY", "ignore_27", "ignore_26", "?", "COMPUTE", "ifThenElse", "or_left_21", "t", "f", "equalsInteger", "headList", "sndPair", "unConstrData", "tailList", "or_left_17", "lt_result_25", "lessThanInteger", "+"],
-  "mappings": "AAAAA,e,K,e,C,K,e,C,K,c,C,C,K,S,C,C,K,e,C,C,K,S,C,C,K,S,C,a,C,C,OA2CIS,C,oB,C,C,K,U,C,OAAAA,C,oB,C,U,C,O,K,C,C,K,C,C,C,C,C,C,C,OAAAA,C,uB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,C,C,C,C,C,K,U,C,OAAAA,C,oB,C,U,C,O,K,C,C,K,C,C,C,C,C,C,C,OAAAA,C,uB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,C,C,CAAAA,C,uB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,C,C,C,O,OAAAA,C,oB,C,C,K,Y,C,OAAAA,C,oB,C,Y,C,O,K,C,C,K,C,C,C,C,C,C,C,O,K,C,C,K,C,C,C,C,C,C,C,C,C,CAAAA,C,yB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,C,C,O,a,C,C,O,O,C,C,C,C,C,O,O,C,C,C,C,C,C,OAAAA,C,oB,CAAAA,C,yB,C,e,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,CAAAA,CAAqCa,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,C,kB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,C,C,C,C,OAArCb,C,oB,CAAAA,C,yB,C,C,kB,C,C,iB,C,C,sB,C,c,C,C,C,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,e,C,C,C,C,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C"
-}

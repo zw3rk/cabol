@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "file": "test/test_time_validation.uplc",
-  "sourceRoot": "",
-  "sources": ["test/test_time_validation.cabol"],
-  "names": ["PROGRAM", "MY_DATUM", "MY_REDEEMER", "MY_CONTEXT", "time_valid_2", "?", "lessThanInteger", "headList", "sndPair", "unConstrData"],
-  "mappings": "AAAAA,e,K,Q,C,K,W,C,K,U,C,C,K,Y,C,a,C,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,Q,C,C,C,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,C,C,C,C"
-}

@@ -1,1 +1,0 @@
-(program 1.0.0 [(lam ignore_12 [(lam ignore_11 [(lam ignore_10 [(lam ignore_9 (con unit ())) [(lam trace_result_8 (con unit ())) [(builtin trace) AMOUNT_DISPLAY]]]) [(lam trace_result_6 (con unit ())) [(builtin trace) DAY]]]) [(lam trace_result_4 (con unit ())) [(builtin trace) MONTH]]]) [(lam trace_result_2 (con unit ())) [(builtin trace) YEAR]]])

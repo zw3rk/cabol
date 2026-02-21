@@ -1,1 +1,0 @@
-(program 1.0.0 (lam MY_DATUM (lam MY_REDEEMER (lam MY_CONTEXT [(lam time_valid_2 (con unit ())) [(builtin lessThanInteger) [(builtin headList) [(builtin sndPair) [(builtin unConstrData) MY_DATUM]]] [(builtin headList) [(builtin sndPair) [(builtin unConstrData) MY_CONTEXT]]]]]))))
