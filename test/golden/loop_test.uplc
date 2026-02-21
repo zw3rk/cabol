@@ -15,7 +15,7 @@
                                       [(lam v3_md_fields
                                          [(lam LOOP_DATUM
                                             [(lam loop_1
-                                               [(lam loop_9 (con unit ()))
+                                               [(lam loop_11 (con unit ()))
                                                  [(lam f
                                                     [(lam x
                                                        [f (lam v [x x v])])
@@ -32,14 +32,14 @@
                                                            (delay
                                                              (con unit ()))
                                                            (delay
-                                                             [(lam body_result_22
+                                                             [(lam body_result_24
                                                                 [(lam I_v
                                                                    [self I_v])
                                                                   [(builtin addInteger)
                                                                     I_v
                                                                     (con integer 1)]])
-                                                               [(lam loop_13
-                                                                  [loop_13
+                                                               [(lam loop_15
+                                                                  [loop_15
                                                                     (con integer 1)])
                                                                  [(lam f
                                                                     [(lam x
@@ -61,13 +61,13 @@
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
-                                                                    [(lam body_result_20
+                                                                    [(lam body_result_22
                                                                     [(lam J
                                                                     [self J])
                                                                     [(builtin addInteger)
                                                                     J
                                                                     (con integer 1)]])
-                                                                    [(lam add_result_18
+                                                                    [(lam add_result_20
                                                                     (con unit ()))
                                                                     [(builtin addInteger)
                                                                     [(force
@@ -88,24 +88,27 @@
                                                     (force
                                                       [(force
                                                          (builtin ifThenElse))
-                                                        [(builtin lessThanInteger)
-                                                          [(force
-                                                             (builtin headList))
+                                                        [(lam y_3_int_5
+                                                           [(builtin lessThanInteger)
+                                                             y_3_int_5
+                                                             I_v])
+                                                          [(builtin unIData)
                                                             [(force
-                                                               (force
-                                                                 (builtin sndPair)))
-                                                              [(builtin unConstrData)
-                                                                LOOP_DATUM]]]
-                                                          I_v]
+                                                               (builtin headList))
+                                                              [(force
+                                                                 (force
+                                                                   (builtin sndPair)))
+                                                                [(builtin unConstrData)
+                                                                  LOOP_DATUM]]]]]
                                                         (delay (con unit ()))
                                                         (delay
-                                                          [(lam body_result_8
+                                                          [(lam body_result_10
                                                              [(lam I_v
                                                                 [self I_v])
                                                                [(builtin addInteger)
                                                                  I_v
                                                                  (con integer 1)]])
-                                                            [(lam add_result_6
+                                                            [(lam add_result_8
                                                                (con unit ()))
                                                               [(builtin addInteger)
                                                                 [(force

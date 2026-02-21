@@ -14,17 +14,21 @@
                                    [(lam v3_md_pair
                                       [(lam v3_md_fields
                                          [(lam OPTIMIZE_DATUM
-                                            [(lam ignore_4 (con unit ()))
+                                            [(lam ignore_6 (con unit ()))
                                               (force
                                                 [(force (builtin ifThenElse))
-                                                  [(builtin lessThanInteger)
-                                                    (con integer 1000)
-                                                    [(force (builtin headList))
+                                                  [(lam x_1_int_4
+                                                     [(builtin lessThanInteger)
+                                                       (con integer 1000)
+                                                       x_1_int_4])
+                                                    [(builtin unIData)
                                                       [(force
-                                                         (force
-                                                           (builtin sndPair)))
-                                                        [(builtin unConstrData)
-                                                          OPTIMIZE_DATUM]]]]
+                                                         (builtin headList))
+                                                        [(force
+                                                           (force
+                                                             (builtin sndPair)))
+                                                          [(builtin unConstrData)
+                                                            OPTIMIZE_DATUM]]]]]
                                                   (delay (error))
                                                   (delay (con unit ()))])])
                                            [(force (builtin headList))

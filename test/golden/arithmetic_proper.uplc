@@ -15,44 +15,59 @@
                                       [(lam v3_md_fields
                                          [(lam CALCULATION_DATUM
                                             [(lam TOTAL_PRICE
-                                               [(lam ignore_16 (con unit ()))
+                                               [(lam ignore_24 (con unit ()))
                                                  (force
                                                    [(force
                                                       (builtin ifThenElse))
-                                                     [(builtin lessThanInteger)
-                                                       [(force
-                                                          (builtin headList))
+                                                     [(lam x_19_int_22
+                                                        [(builtin lessThanInteger)
+                                                          x_19_int_22
+                                                          TOTAL_PRICE])
+                                                       [(builtin unIData)
                                                          [(force
-                                                            (force
-                                                              (builtin sndPair)))
-                                                           [(builtin unConstrData)
-                                                             CALCULATION_REDEEMER]]]
-                                                       TOTAL_PRICE]
+                                                            (builtin headList))
+                                                           [(force
+                                                              (force
+                                                                (builtin sndPair)))
+                                                             [(builtin unConstrData)
+                                                               CALCULATION_REDEEMER]]]]]
                                                      (delay (error))
                                                      (delay (con unit ()))])])
                                               [(lam y_3
-                                                 [(builtin addInteger)
-                                                   [(force (builtin headList))
+                                                 [(lam x_2_int_5
+                                                    [(builtin addInteger)
+                                                      x_2_int_5
+                                                      y_3])
+                                                   [(builtin unIData)
                                                      [(force
-                                                        (force
-                                                          (builtin sndPair)))
-                                                       [(builtin unConstrData)
-                                                         CALCULATION_DATUM]]]
-                                                   y_3])
-                                                [(lam x_6
+                                                        (builtin headList))
+                                                       [(force
+                                                          (force
+                                                            (builtin sndPair)))
+                                                         [(builtin unConstrData)
+                                                           CALCULATION_DATUM]]]]])
+                                                [(lam x_8
                                                    [(builtin divideInteger)
-                                                     x_6
+                                                     x_8
                                                      (con integer 100)])
-                                                  [(builtin multiplyInteger)
-                                                    [(force (builtin headList))
+                                                  [(lam x_12_int_15
+                                                     [(lam y_13_int_16
+                                                        [(builtin multiplyInteger)
+                                                          x_12_int_15
+                                                          y_13_int_16])
+                                                       [(builtin unIData)
+                                                         [(force
+                                                            (builtin headList))
+                                                           [(force
+                                                              (builtin tailList))
+                                                             [(force
+                                                                (force
+                                                                  (builtin sndPair)))
+                                                               [(builtin unConstrData)
+                                                                 CALCULATION_DATUM]]]]]])
+                                                    [(builtin unIData)
                                                       [(force
-                                                         (force
-                                                           (builtin sndPair)))
-                                                        [(builtin unConstrData)
-                                                          CALCULATION_DATUM]]]
-                                                    [(force (builtin headList))
-                                                      [(force
-                                                         (builtin tailList))
+                                                         (builtin headList))
                                                         [(force
                                                            (force
                                                              (builtin sndPair)))

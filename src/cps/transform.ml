@@ -297,7 +297,31 @@ let transform_arith_op = function
   | Multiply -> PMul
   | Divide -> PDiv
 
-(** Transform arithmetic expression *)
+(** Check if an arithmetic expression leaf is a LINKAGE datum field.
+    LINKAGE fields are Data values in V3 — arithmetic builtins need native
+    integers, so we must apply UnIData before using them in COMPUTE/IF. *)
+let is_linkage_field_expr ctx expr =
+  match expr.node with
+  | AEOperand (OpIdentifier id) ->
+      Field_resolver.find_field_hierarchical
+        ctx.linkage_records ctx.linkage_param_names id <> None
+  | AEOperand (OpQualified (field, record)) ->
+      Field_resolver.resolve_qualified_field
+        ctx.linkage_records ctx.linkage_param_names field [record] <> None
+  | _ -> false
+
+(** Optionally wrap a variable with UnIData if it holds a Data value.
+    [needs_unwrap] determines whether the unwrap is needed. *)
+let maybe_unwrap_int needs_unwrap var_name body =
+  if needs_unwrap then
+    let unwrapped = fresh_var (var_name ^ "_int") in
+    bind_primop PUnIData [TVar var_name] unwrapped (body unwrapped)
+  else
+    body var_name
+
+(** Transform arithmetic expression.
+    LINKAGE datum fields are Data in V3 — automatically applies UnIData
+    when a leaf operand resolves to a LINKAGE field. *)
 let rec transform_arith_expr ctx expr =
   match expr.node with
   | AEOperand op -> transform_operand ctx op
@@ -306,6 +330,8 @@ let rec transform_arith_expr ctx expr =
       let x = fresh_var "x" in
       let y = fresh_var "y" in
       let result_var = fresh_var "result" in
+      let left_is_data = is_linkage_field_expr ctx left in
+      let right_is_data = is_linkage_field_expr ctx right in
       TLetCont
         ( k,
           [ result_var ],
@@ -316,57 +342,64 @@ let rec transform_arith_expr ctx expr =
               TLet
                 ( y,
                   transform_arith_expr ctx right,
-                  TPrimApp (transform_arith_op op, [ TVar x; TVar y ], k) ) ) )
+                  maybe_unwrap_int left_is_data x (fun x_ref ->
+                    maybe_unwrap_int right_is_data y (fun y_ref ->
+                      TPrimApp (transform_arith_op op,
+                        [ TVar x_ref; TVar y_ref ], k))) ) ) )
 
-(** Transform condition *)
+(** Transform condition.
+    Like transform_arith_expr, automatically applies UnIData to LINKAGE
+    datum field operands used in integer comparisons. *)
 let rec transform_condition ctx cond =
   match cond.node with
   | CondCompare (left, op, right) ->
       let x = fresh_var "x" in
       let y = fresh_var "y" in
       let k = fresh_cont "cmp" in
+      let left_is_data = is_linkage_field_expr ctx left in
+      let right_is_data = is_linkage_field_expr ctx right in
       TLet
         ( x,
           transform_arith_expr ctx left,
           TLet
             ( y,
               transform_arith_expr ctx right,
-              match op with
-              | Equal -> TPrimApp (PEq, [ TVar x; TVar y ], k)
-              | NotEqual ->
-                  (* not equal = not (equal) *)
-                  let eq_result = fresh_var "eq_result" in
-                  TLet
-                    ( eq_result,
-                      TPrimApp (PEq, [ TVar x; TVar y ], k),
-                      TIf
-                        ( TVar eq_result,
-                          mk_value (VBool false),
-                          mk_value (VBool true) ) )
-              | LessThan -> TPrimApp (PLt, [ TVar x; TVar y ], k)
-              | NotLessThan ->
-                  (* not less than = greater or equal = not (less than) *)
-                  let lt_result = fresh_var "lt_result" in
-                  TLet
-                    ( lt_result,
-                      TPrimApp (PLt, [ TVar x; TVar y ], k),
-                      TIf
-                        ( TVar lt_result,
-                          mk_value (VBool false),
-                          mk_value (VBool true) ) )
-              | GreaterThan ->
-                  (* greater than = less than with swapped operands *)
-                  TPrimApp (PLt, [ TVar y; TVar x ], k)
-              | NotGreaterThan ->
-                  (* not greater than = less or equal = not (greater than) *)
-                  let gt_result = fresh_var "gt_result" in
-                  TLet
-                    ( gt_result,
-                      TPrimApp (PLt, [ TVar y; TVar x ], k),
-                      TIf
-                        ( TVar gt_result,
-                          mk_value (VBool false),
-                          mk_value (VBool true) ) ) ) )
+              (* Unwrap LINKAGE fields from Data to integer, then compare *)
+              maybe_unwrap_int left_is_data x (fun x_ref ->
+                maybe_unwrap_int right_is_data y (fun y_ref ->
+                  let xv = TVar x_ref and yv = TVar y_ref in
+                  match op with
+                  | Equal -> TPrimApp (PEq, [ xv; yv ], k)
+                  | NotEqual ->
+                      let eq_result = fresh_var "eq_result" in
+                      TLet
+                        ( eq_result,
+                          TPrimApp (PEq, [ xv; yv ], k),
+                          TIf
+                            ( TVar eq_result,
+                              mk_value (VBool false),
+                              mk_value (VBool true) ) )
+                  | LessThan -> TPrimApp (PLt, [ xv; yv ], k)
+                  | NotLessThan ->
+                      let lt_result = fresh_var "lt_result" in
+                      TLet
+                        ( lt_result,
+                          TPrimApp (PLt, [ xv; yv ], k),
+                          TIf
+                            ( TVar lt_result,
+                              mk_value (VBool false),
+                              mk_value (VBool true) ) )
+                  | GreaterThan ->
+                      TPrimApp (PLt, [ yv; xv ], k)
+                  | NotGreaterThan ->
+                      let gt_result = fresh_var "gt_result" in
+                      TLet
+                        ( gt_result,
+                          TPrimApp (PLt, [ yv; xv ], k),
+                          TIf
+                            ( TVar gt_result,
+                              mk_value (VBool false),
+                              mk_value (VBool true) ) ) )) ) )
   | CondIdentifier (cond_name, var_name) ->
       (* Check if var_name has condition-name cond_name *)
       (* Note: parser gives us (condition_name, variable_name) *)
@@ -1020,21 +1053,20 @@ and transform_validate ctx = function
           TPrimApp (PNullList, [TVar sigs_param], k_null))
       in
 
-      (* Wrap in fix combinator for recursion *)
+      (* Extract signatories from txInfo (V3 field 8), then build the recursive
+         check function and call it. The extraction chain uses bind_primop (TLetCont)
+         as the outermost structure so CpsPatterns.sequence doesn't discard the
+         function call — sequence replaces the body of TLet but wraps TLetCont. *)
       let sig_idx = Cabol_common.Plutus_v3.TxInfo.signatories in
-      TLet (check_fn,
-        TApp (mk_value (VBuiltin "fix"), [
-          TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
-            TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
-              TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
-                check_body])])])]),
-        (* Extract signatories from txInfo (V3 field 8) and call check_fn:
-           unConstrData(context) → sndPair → access field 8 → unListData → call *)
-        bind_primop PUnConstrData [TVar context_param] "sig_ctx_pair" (
-          bind_primop PSndPair [TVar "sig_ctx_pair"] "sig_ctx_fields" (
-            access_field_at "sig_ctx_fields" sig_idx "sig_data" (
-              bind_primop PUnListData [TVar "sig_data"] "sig_list" (
-                TApp (mk_var check_fn, [TVar "sig_list"; pkh_to_check]))))))
+      extract_txinfo_field context_param sig_idx "sig_data" (
+        bind_primop PUnListData [TVar "sig_data"] "sig_list" (
+          TLet (check_fn,
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+                TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
+                  TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
+                    check_body])])])]),
+            TApp (mk_var check_fn, [TVar "sig_list"; pkh_to_check]))))
   | ValidateTimeAfter id ->
       (* VALIDATE TIME-RANGE IS AFTER: check if tx valid range starts after timestamp.
          In Plutus V3, validRange is at txInfo field 7. The POSIXTimeRange is:
@@ -1072,14 +1104,21 @@ and transform_validate ctx = function
                             (* Field 0 of Finite (Constr 1): the time value *)
                             bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
                               bind_primop PUnIData [TVar "time_val_data"] "time_range_start" (
-                                (* Compare: range_start > deadline (i.e., deadline < range_start) *)
-                                let k = fresh_cont "validate_time" in
-                                let cond_var = fresh_var "time_valid" in
-                                TLetCont (k, [cond_var],
-                                  TIf (TVar cond_var,
-                                    mk_value VUnit,
-                                    TError "Transaction not valid yet"),
-                                  TPrimApp (PLt, [deadline_timestamp; TVar "time_range_start"], k)))))))))))))))
+                                (* Bind the deadline value. Apply UnIData only if it's a LINKAGE
+                                   datum field (Data); COMPUTE results are already native int. *)
+                                let dl_var = fresh_var "deadline" in
+                                let dl_is_data = Field_resolver.find_field_hierarchical
+                                  ctx.linkage_records ctx.linkage_param_names id <> None in
+                                TLet (dl_var, deadline_timestamp,
+                                  maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
+                                    (* Compare: range_start > deadline (i.e., deadline < range_start) *)
+                                    let k = fresh_cont "validate_time" in
+                                    let cond_var = fresh_var "time_valid" in
+                                    TLetCont (k, [cond_var],
+                                      TIf (TVar cond_var,
+                                        mk_value VUnit,
+                                        TError "Transaction not valid yet"),
+                                      TPrimApp (PLt, [TVar dl_ref; TVar "time_range_start"], k)))))))))))))))))
   | ValidateTimeBefore id ->
       (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
          Extract the upper bound's Finite time and compare. *)
@@ -1112,14 +1151,21 @@ and transform_validate ctx = function
                               (* Field 0 of Finite (Constr 1): the time value *)
                               bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
                                 bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
-                                  (* Compare: range_end < expiry *)
-                                  let k = fresh_cont "validate_time" in
-                                  let cond_var = fresh_var "time_valid" in
-                                  TLetCont (k, [cond_var],
-                                    TIf (TVar cond_var,
-                                      mk_value VUnit,
-                                      TError "Transaction expired"),
-                                    TPrimApp (PLt, [TVar "time_range_end"; expiry_timestamp], k))))))))))))))))
+                                  (* Bind the expiry value. Apply UnIData only if it's a LINKAGE
+                                     datum field (Data); COMPUTE results are already native int. *)
+                                  let exp_var = fresh_var "expiry" in
+                                  let exp_is_data = Field_resolver.find_field_hierarchical
+                                    ctx.linkage_records ctx.linkage_param_names id <> None in
+                                  TLet (exp_var, expiry_timestamp,
+                                    maybe_unwrap_int exp_is_data exp_var (fun exp_ref ->
+                                      (* Compare: range_end < expiry *)
+                                      let k = fresh_cont "validate_time" in
+                                      let cond_var = fresh_var "time_valid" in
+                                      TLetCont (k, [cond_var],
+                                        TIf (TVar cond_var,
+                                          mk_value VUnit,
+                                          TError "Transaction expired"),
+                                        TPrimApp (PLt, [TVar "time_range_end"; TVar exp_ref], k))))))))))))))))))
 
 
 (** Transform ASSERT statement.
