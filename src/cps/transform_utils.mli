@@ -6,6 +6,7 @@ open Cps_ast
 (** Generate fresh variable names *)
 val fresh_var : string -> var
 val fresh_cont : string -> cont
+val reset_var_counter : unit -> unit
 
 (** Create basic CPS terms *)
 val mk_var : var -> term

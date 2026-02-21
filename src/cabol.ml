@@ -55,7 +55,20 @@ let write_output output_dest content =
       close_out oc;
       Printf.eprintf "Wrote %s\n" filename
 
+(** Reset all global counters to ensure deterministic output.
+    Without this, running multiple compilations in the same process
+    (e.g. batch mode) would produce divergent variable names. *)
+let reset_all_counters () =
+  Cabol_cps.Cps_ast.reset_fresh_vars ();
+  Cabol_cps.Cps_ast.reset_fresh_conts ();
+  Cabol_cps.Transform_utils.reset_var_counter ();
+  Cabol_cps.Statement_locations.reset_statement_counter ();
+  Cabol_uplc.Codegen_textual.reset_codegen_counter ();
+  Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
+  Cabol_uplc.Uplc_ast.reset_names ()
+
 let compile_command (opts : Cli_args.compile_options) =
+  reset_all_counters ();
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
       (* Run semantic validation before compilation *)

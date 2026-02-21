@@ -12,6 +12,9 @@ type stmt_loc = {
 let stmt_marker kind num = Printf.sprintf "@@stmt_%s_%d" kind num
 
 let counter = ref 0
+
+let reset_statement_counter () = counter := 0
+
 let fresh_stmt_id kind =
   incr counter;
   stmt_marker kind !counter

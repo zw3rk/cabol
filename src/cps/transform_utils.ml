@@ -13,6 +13,8 @@ let fresh_var prefix =
   incr var_counter;
   Printf.sprintf "%s_%d" prefix !var_counter
 
+let reset_var_counter () = var_counter := 0
+
 let fresh_cont prefix = fresh_var (prefix ^ "_k")
 
 (** Create basic CPS terms *)

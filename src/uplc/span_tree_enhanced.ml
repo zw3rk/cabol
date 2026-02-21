@@ -28,6 +28,8 @@ type span = {
 (* Global counter for span IDs *)
 let span_counter = ref 0
 
+let reset_span_counter () = span_counter := 0
+
 let create_span ?(source_loc=None) span_type start_pos =
   incr span_counter;
   {

@@ -25,6 +25,9 @@ type span = {
   mutable parent: span option;
 }
 
+(** Reset the span counter for deterministic output *)
+val reset_span_counter : unit -> unit
+
 (** Create a new span with given type and start position *)
 val create_span : ?source_loc:Ast.loc option -> span_type -> position -> span
 

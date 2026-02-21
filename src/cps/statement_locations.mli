@@ -9,6 +9,9 @@ type stmt_loc = {
   desc : string;  (* Human-readable description *)
 }
 
+(** Reset the statement counter for deterministic output *)
+val reset_statement_counter : unit -> unit
+
 (** Build a map of statement locations from AST *)
 val collect_statement_locations : program -> stmt_loc list
 

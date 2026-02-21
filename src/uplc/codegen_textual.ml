@@ -18,16 +18,18 @@ let sanitize_name name =
   else name
 
 (** Generate fresh variable names for UPLC *)
-let fresh_var =
-  let counter = ref 0 in
-  fun prefix ->
-    incr counter;
-    (* Use single letters for internal variables to keep output clean *)
-    match prefix with
-    | "x_0" -> "x"
-    | "y_1" -> "y"
-    | "z_2" -> "z"
-    | _ -> Printf.sprintf "%s%d" prefix !counter
+let codegen_counter = ref 0
+
+let reset_codegen_counter () = codegen_counter := 0
+
+let fresh_var prefix =
+  incr codegen_counter;
+  (* Use single letters for internal variables to keep output clean *)
+  match prefix with
+  | "x_0" -> "x"
+  | "y_1" -> "y"
+  | "z_2" -> "z"
+  | _ -> Printf.sprintf "%s%d" prefix !codegen_counter
 
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =
