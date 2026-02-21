@@ -1067,14 +1067,45 @@ and transform_search_stmt ctx = function
         build_search_loop when_clauses
       ) in
       init_index
-  | SearchAll { table_name = _table_name; at_end; when_clause } ->
-      (* SEARCH ALL performs a binary search on a sorted table *)
-      (* For now, implement similar to basic search *)
+  | SearchAll { table_name; at_end; when_clause } ->
+      (* SEARCH ALL: iterate through the table list testing each element
+         against the WHEN condition. In UPLC, tables are lists so we use
+         a linear scan (binary search requires random access which lists
+         don't support). Uses NullList/HeadList/TailList with fix combinator. *)
       let (cond, stmts) = when_clause in
+      let table_term = transform_identifier ctx table_name in
       let cond_term = transform_condition ctx cond in
       let found_branch = transform_stmts ctx stmts in
       let not_found_branch = transform_stmts ctx at_end in
-      TIf (cond_term, found_branch, not_found_branch)
+
+      let search_fn = fresh_var "search" in
+      let list_param = fresh_var "lst" in
+      let is_empty = fresh_var "empty" in
+      let k_null = fresh_cont "snull" in
+      let _elem = fresh_var "elem" in
+      let rest = fresh_var "rest" in
+
+      (* Build recursive search: fix(λself. λlst.
+           if nullList(lst) then at_end
+           else if cond then found_body  -- condition tests current head
+           else self(tailList(lst))) *)
+      let search_body =
+        TLetCont (k_null, [is_empty],
+          TIf (TVar is_empty,
+            not_found_branch,
+            TIf (cond_term,
+              found_branch,
+              bind_primop PTailList [TVar list_param] rest
+                (TApp (TVar "self", [TVar rest])))),
+          TPrimApp (PNullList, [TVar list_param], k_null))
+      in
+
+      TLet (search_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
+            TApp (mk_value (VBuiltin "lambda"), [mk_var list_param;
+              search_body])])]),
+        TApp (TVar search_fn, [table_term]))
 
 (** Transform CALL statement *)
 and transform_call_stmt ctx call =
