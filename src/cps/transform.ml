@@ -481,7 +481,47 @@ and transform_call_stmt ctx call =
          | _ ->
              TError (Printf.sprintf "Unknown function: %s" name))
     | CallIdentifier id ->
-        TError (Printf.sprintf "Dynamic CALL not yet implemented: %s" id)
+        (* Dynamic CALL: compile-time dispatch via string comparison chain.
+           The identifier variable holds a bytestring at runtime; we compare
+           against each known builtin name and dispatch to the corresponding
+           implementation, falling through to TError for unknown names. *)
+        let id_term = Transform_expr.transform_identifier ctx id in
+        let make_builtin_body name =
+          match String.lowercase_ascii name with
+          | "sha256" ->
+              (match call.using_params, call.returning with
+               | [input], Some result ->
+                   let input_term = Transform_expr.transform_operand ctx input in
+                   let k = fresh_cont "sha256_cont" in
+                   let hash_result = fresh_var "hash_result" in
+                   TLetCont (k, [hash_result],
+                     TLet (result, TVar hash_result, mk_value VUnit),
+                     TPrimApp (PSha256, [input_term], k))
+               | _ -> TError "sha256 requires one input and a return variable")
+          | "blake2b" ->
+              (match call.using_params, call.returning with
+               | [input], Some result ->
+                   let input_term = Transform_expr.transform_operand ctx input in
+                   let k = fresh_cont "blake2b_cont" in
+                   let hash_result = fresh_var "hash_result" in
+                   TLetCont (k, [hash_result],
+                     TLet (result, TVar hash_result, mk_value VUnit),
+                     TPrimApp (PBlake2b_256, [input_term], k))
+               | _ -> TError "blake2b requires one input and a return variable")
+          | _ -> TError (Printf.sprintf "Unknown function: %s" name)
+        in
+        (* Build nested if-chain: compare id against each known builtin *)
+        let builtins = ["sha256"; "blake2b"] in
+        List.fold_right (fun name fallback ->
+          let k_eq = fresh_cont "call_eq" in
+          let eq_result = fresh_var "call_match" in
+          TLetCont (k_eq, [eq_result],
+            TIf (TVar eq_result,
+              make_builtin_body name,
+              fallback),
+            TPrimApp (PEqualsByteString,
+              [id_term; mk_value (VString name)], k_eq))
+        ) builtins (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
   in
   target_term
 
