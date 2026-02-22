@@ -21,22 +21,20 @@ All previously identified CRITICAL gaps (C1–C4) are **RESOLVED**.
 
 All previously identified HIGH gaps (H1–H6) are **RESOLVED**.
 
-### GAP-H7: LINKAGE Positional Field Mapping for V3 Context (Partially Resolved)
+### GAP-H7: LINKAGE Positional Field Mapping for V3 Context (Resolved)
 
-FIELD-INDEX clause now allows explicit txInfo field position overrides
-(e.g., `FIELD-INDEX MINT` → position 4). The AST, parser, field analysis,
-and validator all support this clause. However, the codegen only uses
-the overridden position for **direct** group field access. Sub-field access
-(e.g., `SCR-MINTED-QUANTITY(1)` within `SCR-MINTED-VALUE FIELD-INDEX MINT`)
-still uses the leaf's position within its immediate parent, not multi-level
-UnConstrData chains through the group's overridden position.
+Multi-level hierarchical codegen now chains UnConstrData destructuring
+at each FIELD-INDEX group level. For `SCR-MINTED-QUANTITY(1)` within
+`SCR-MINTED-VALUE FIELD-INDEX MINT`:
+1. Group access: UnConstrData → SndPair → TailList^4 → HeadList (MINT)
+2. Array index: HeadList (COBOL 1-based → 0-based)
+3. Sub-field: UnConstrData → SndPair → TailList^2 → HeadList (QUANTITY)
 
-**Remaining:** Codegen needs hierarchical field access — destructure at
-each group level using the group's position, then access the sub-field
-within the destructured result.
-
-**Impact:** Direct group access uses FIELD-INDEX correctly. Sub-field
-access within groups still reads from wrong txInfo position.
+**Remaining limitation:** Multi-level UnConstrData works for Constr-based
+txInfo fields (INPUTS → TxInInfo, OUTPUTS → TxOut). It does NOT work for
+Map-based fields (MINT → Value = Map CurrencySymbol (Map TokenName Integer)).
+Sub-field access within Map elements requires type-aware codegen with
+UnMapData + FstPair/SndPair patterns. Deferred to future work.
 
 ### GAP-H8: INSPECT TALLYING Type Mismatch for TxInInfo
 
