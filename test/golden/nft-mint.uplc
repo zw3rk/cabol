@@ -3,16 +3,16 @@
   [(lam v3_ctx_pair
      [(lam v3_ctx_fields
         [(lam NFT_CONTEXT
-           [(lam ignore_76
-              [(lam ignore_74
+           [(lam ignore_84
+              [(lam ignore_82
                  [(lam WS_MINTED_ASSET_QTY
-                    [(lam ignore_73 (con unit ()))
+                    [(lam ignore_81 (con unit ()))
                       (force
                         [(force (builtin ifThenElse))
-                          [(lam eq_result_72
+                          [(lam eq_result_80
                              (force
                                [(force (builtin ifThenElse))
-                                 eq_result_72
+                                 eq_result_80
                                  (delay (con bool False))
                                  (delay (con bool True))]))
                             [(builtin equalsInteger)
@@ -20,13 +20,23 @@
                               (con integer 1)]]
                           (delay (error))
                           (delay (con unit ()))])])
-                   [(lam tail_66 [(force (builtin headList)) tail_66])
-                     [(force (builtin tailList))
+                   [(lam elem_66
+                      [(lam epair_67
+                         [(lam efields_68
+                            [(lam tl_70
+                               [(lam tl_71 [(force (builtin headList)) tl_71])
+                                 [(force (builtin tailList)) tl_70]])
+                              [(force (builtin tailList)) efields_68]])
+                           [(force (force (builtin sndPair))) epair_67]])
+                        [(builtin unConstrData) elem_66]])
+                     [(force (builtin headList))
                        [(force (builtin headList))
                          [(force (builtin tailList))
                            [(force (builtin tailList))
-                             [(force (force (builtin sndPair)))
-                               [(builtin unConstrData) NFT_CONTEXT]]]]]]]])
+                             [(force (builtin tailList))
+                               [(force (builtin tailList))
+                                 [(force (force (builtin sndPair)))
+                                   [(builtin unConstrData) NFT_CONTEXT]]]]]]]]]])
                 (force
                   [(force (builtin ifThenElse))
                     [(lam eq_result_64
