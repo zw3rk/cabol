@@ -37,6 +37,10 @@ val find_field_by_path : field_info -> string -> field_path -> field_entry optio
 val get_field_position : field_info -> string -> field_path -> int option
 (** Get field position from a hierarchical path *)
 
+val get_field_position_chain : field_info -> string -> field_path -> int list option
+(** Get position chain for multi-level hierarchical field access.
+    Returns [group_pos; ...; leaf_pos] for chained UnConstrData destructuring. *)
+
 val analyze_program : Cabol_common.Ast.program -> Cps_ast.program -> field_info
 (** Analyze a CABOL program and CPS term to get field information This combines
     field collection from the AST with usage analysis from CPS *)

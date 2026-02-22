@@ -293,61 +293,61 @@ let rec generate_term env = function
         field_terms (Constant Unit)
       (* Empty record is unit *)
   | TSelect (record, field) -> (
-      (* Field selection with proper offset-based extraction *)
-      (* Try to extract the full field path from current TSelect *)
+      (* Field selection with proper offset-based extraction.
+         Tries get_field_position_chain first for multi-level hierarchical access
+         (needed for FIELD-INDEX groups). Falls back to get_field_position for
+         single-level or when intermediate group entries are filtered out. *)
       match extract_field_path (TSelect (record, field)) with
-      | Some (record_name, field_path) -> (
-          (* Look up field position using hierarchical path *)
-          match get_field_position env.field_info record_name field_path with
-          | Some position ->
-              (* Generate the record term *)
-              let record_term = generate_term env (TVar record_name) in
-              (* Generate field access using position.
-                 The access pattern depends on the variable's encoding:
-                 - PlutusData (LINKAGE params): UnConstrData → SndPair → TailList^n → HeadList
-                 - ChurchEncoded (WORKING-STORAGE): FstPair/SndPair on Church pairs *)
-              let encoding =
-                match List.assoc_opt record_name env.field_info.var_encodings with
-                | Some enc -> enc
+      | Some (record_name, field_path) ->
+          (* Resolve position(s) — try chain first, fall back to flat *)
+          let position_chain =
+            match get_field_position_chain env.field_info record_name field_path with
+            | Some chain -> chain
+            | None ->
+                (* Chain failed (intermediate groups filtered out).
+                   Fall back to leaf-only position lookup. *)
+                match get_field_position env.field_info record_name field_path with
+                | Some pos -> [pos]
                 | None ->
-                    (* Fallback: if in linkage_param_names, treat as PlutusData *)
-                    if List.mem record_name env.field_info.linkage_param_names
-                    then Cabol_cps.Cps_ast.PlutusData
-                    else Cabol_cps.Cps_ast.ChurchEncoded
+                    failwith (Printf.sprintf
+                      "Cannot resolve field '%s' in record '%s' — \
+                       check LINKAGE SECTION declaration"
+                      (String.concat "." field_path) record_name)
+          in
+          let record_term = generate_term env (TVar record_name) in
+          let encoding =
+            match List.assoc_opt record_name env.field_info.var_encodings with
+            | Some enc -> enc
+            | None ->
+                if List.mem record_name env.field_info.linkage_param_names
+                then Cabol_cps.Cps_ast.PlutusData
+                else Cabol_cps.Cps_ast.ChurchEncoded
+          in
+          if encoding = Cabol_cps.Cps_ast.PlutusData then
+            (* Chain destructuring at each level of the hierarchy.
+               Each level: UnConstrData → SndPair → TailList^pos → HeadList.
+               For single-level paths (chain = [4]), produces the same as before.
+               For multi-level (chain = [4; 2]), chains two destructuring levels. *)
+            let apply_tail_n n term =
+              let rec go n term =
+                if n <= 0 then Apply (force_builtin HeadList, term)
+                else go (n - 1) (Apply (force_builtin TailList, term))
               in
-              if
-                encoding = Cabol_cps.Cps_ast.PlutusData
-              then
-                (* Assume these are Data values encoded as lists *)
-                (* Apply tailList position times, then headList *)
-                let rec apply_tail_n n term =
-                  if n <= 0 then Apply (force_builtin HeadList, term)
-                  else
-                    let tail_result = Apply (force_builtin TailList, term) in
-                    apply_tail_n (n - 1) tail_result
-                in
-                (* First unConstrData to get the list of fields *)
-                let unconstrd = Apply (Builtin UnConstrData, record_term) in
-                (* Get the second element of the pair (the list of fields) *)
-                let fields_list = Apply (force_builtin SndPair, unconstrd) in
-                apply_tail_n position fields_list
-              else
-                (* For regular records encoded as nested pairs *)
-                let rec extract_field n term =
-                  if n = 0 then
-                    (* First field - apply fst *)
-                    Apply (force_builtin FstPair, term)
-                  else
-                    (* Apply snd to get rest, then recurse *)
-                    let rest = Apply (force_builtin SndPair, term) in
-                    extract_field (n - 1) rest
-                in
-                extract_field position record_term
-          | None ->
-              failwith (Printf.sprintf
-                "Cannot resolve field '%s' in record '%s' — \
-                 check LINKAGE SECTION declaration"
-                (String.concat "." field_path) record_name))
+              go n term
+            in
+            List.fold_left (fun term pos ->
+              let unconstrd = Apply (Builtin UnConstrData, term) in
+              let fields_list = Apply (force_builtin SndPair, unconstrd) in
+              apply_tail_n pos fields_list
+            ) record_term position_chain
+          else
+            (* ChurchEncoded: chain is always length 1, use flat access *)
+            let position = List.hd position_chain in
+            let rec extract_field n term =
+              if n = 0 then Apply (force_builtin FstPair, term)
+              else extract_field (n - 1) (Apply (force_builtin SndPair, term))
+            in
+            extract_field position record_term
       | None ->
           failwith (Printf.sprintf
             "Cannot resolve field '%s' — \

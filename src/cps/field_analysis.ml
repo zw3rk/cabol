@@ -189,6 +189,41 @@ let get_field_position field_info record_name path =
   | None -> None
   | Some entry -> Some entry.position
 
+(** Get position chain for multi-level hierarchical field access.
+    For each intermediate group + the leaf, looks up its position.
+    Returns [group_pos; ...; leaf_pos] for chained UnConstrData destructuring.
+    Single-level paths return a single-element list [pos].
+
+    path does NOT include the record_name — it is the field_path portion
+    from extract_field_path, e.g. ["SCR-MINTED-VALUE"; "SCR-MINTED-QUANTITY"]. *)
+let get_field_position_chain field_info record_name path =
+  match path with
+  | [] -> None
+  | [_] ->
+      (* Single-level: same as get_field_position, wrapped in a list *)
+      (match find_field_by_path field_info record_name path with
+       | Some entry -> Some [entry.position]
+       | None -> None)
+  | _ ->
+      (* Multi-level: build all prefixes and look up each one.
+         For path [A; B; C], produces [[A]; [A;B]; [A;B;C]] *)
+      let rec build_prefixes prefix remaining =
+        match remaining with
+        | [] -> []
+        | [last] -> [prefix @ [last]]
+        | hd :: rest -> (prefix @ [hd]) :: build_prefixes (prefix @ [hd]) rest
+      in
+      let prefixes = build_prefixes [] path in
+      let positions = List.filter_map (fun p ->
+        match find_field_by_path field_info record_name p with
+        | Some entry -> Some entry.position
+        | None -> None
+      ) prefixes in
+      if List.length positions = List.length prefixes then
+        Some positions
+      else
+        None
+
 (** Analyze a CABOL program and CPS term to get field information *)
 let analyze_program (ast_program : Cabol_common.Ast.program)
     (cps_program : Cps_ast.program) : field_info =

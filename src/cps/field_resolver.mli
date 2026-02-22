@@ -27,6 +27,20 @@ val resolve_qualified_field :
   string list ->
   resolution_result option
 
+(** Info about a field that is a direct child of an OCCURS group *)
+type occurs_parent_info = {
+  group_result : resolution_result;  (** Resolution to the OCCURS group *)
+  sub_field_position : int;          (** Leaf's 0-based position within group *)
+}
+
+(** Find if a field is a direct child of an OCCURS group.
+    Returns the group resolution and child's 0-based position within the group. *)
+val find_occurs_parent :
+  (string * loc * data_entry node list) list ->
+  string list ->
+  string ->
+  occurs_parent_info option
+
 (** Convert old-style flat field info to be used with hierarchical resolver *)
 val flatten_linkage_fields :
   (string * loc * data_entry node list) list ->

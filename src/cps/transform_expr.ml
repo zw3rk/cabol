@@ -70,36 +70,112 @@ and transform_operand ctx = function
   | OpLiteral s -> mk_value (VString s)
   | OpInteger n -> mk_value (VInt n)
   | OpArrayAccess (arr, indices) -> (
-      let arr_term = transform_identifier ctx arr in
-      let generate_list_access list_term idx =
-        match idx with
-        | OpInteger n ->
-            let rec apply_tails n term =
-              if n <= 0 then
+      (* Check if arr is a sub-field of an OCCURS group.
+         If so, split access: group → array index → sub-field extraction.
+         Otherwise, use the existing flat array access. *)
+      match Field_resolver.find_occurs_parent
+              ctx.linkage_records ctx.linkage_param_names arr with
+      | Some occurs_info ->
+          (* Sub-field of OCCURS group: split access at group boundary.
+             1. Access the group (single-level TSelect via codegen FIELD-INDEX)
+             2. Index the list (OCCURS array access with COBOL 1-based indexing)
+             3. Destructure element to extract sub-field (UnConstrData chain) *)
+          let group_term =
+            Field_resolver.build_field_access_from_result occurs_info.group_result in
+          let sub_pos = occurs_info.sub_field_position in
+          let generate_indexed_subfield list_term idx =
+            match idx with
+            | OpInteger n ->
+                (* COBOL 1-based → 0-based: subtract 1 *)
+                let cobol_idx = max 0 (n - 1) in
+                let rec apply_tails n term =
+                  if n <= 0 then
+                    let k = fresh_cont "head" in
+                    let elem = fresh_var "elem" in
+                    (* After getting the element, destructure it to access sub-field *)
+                    let pair_var = fresh_var "epair" in
+                    let fields_var = fresh_var "efields" in
+                    let result_var = fresh_var "subfield" in
+                    TLetCont (k, [elem],
+                      bind_primop PUnConstrData [TVar elem] pair_var
+                        (bind_primop PSndPair [TVar pair_var] fields_var
+                          (let rec access_at list_v pos result body =
+                             if pos = 0 then
+                               bind_primop PHeadList [TVar list_v] result body
+                             else
+                               let tl = fresh_var "tl" in
+                               bind_primop PTailList [TVar list_v] tl
+                                 (access_at tl (pos - 1) result body)
+                           in
+                           access_at fields_var sub_pos result_var (TVar result_var))),
+                      TPrimApp (PHeadList, [term], k))
+                  else
+                    let k = fresh_cont "tail" in
+                    let tail_result = fresh_var "tail" in
+                    TLetCont (k, [tail_result],
+                      apply_tails (n - 1) (TVar tail_result),
+                      TPrimApp (PTailList, [term], k))
+                in
+                apply_tails cobol_idx list_term
+            | _ ->
+                (* Dynamic index: just take head, then destructure *)
+                let k = fresh_cont "head" in
+                let elem = fresh_var "elem" in
+                let pair_var = fresh_var "epair" in
+                let fields_var = fresh_var "efields" in
+                let result_var = fresh_var "subfield" in
+                TLetCont (k, [elem],
+                  bind_primop PUnConstrData [TVar elem] pair_var
+                    (bind_primop PSndPair [TVar pair_var] fields_var
+                      (let rec access_at list_v pos result body =
+                         if pos = 0 then
+                           bind_primop PHeadList [TVar list_v] result body
+                         else
+                           let tl = fresh_var "tl" in
+                           bind_primop PTailList [TVar list_v] tl
+                             (access_at tl (pos - 1) result body)
+                       in
+                       access_at fields_var sub_pos result_var (TVar result_var))),
+                  TPrimApp (PHeadList, [list_term], k))
+          in
+          (match indices with
+           | [idx] -> generate_indexed_subfield group_term idx
+           | _ ->
+               List.fold_left
+                 (fun acc_term idx -> generate_indexed_subfield acc_term idx)
+                 group_term indices)
+      | None ->
+          (* Not inside an OCCURS group: existing flat array access *)
+          let arr_term = transform_identifier ctx arr in
+          let generate_list_access list_term idx =
+            match idx with
+            | OpInteger n ->
+                let rec apply_tails n term =
+                  if n <= 0 then
+                    let k = fresh_cont "head" in
+                    let result = fresh_var "elem" in
+                    TLetCont (k, [result], TVar result,
+                      TPrimApp (PHeadList, [term], k))
+                  else
+                    let k = fresh_cont "tail" in
+                    let tail_result = fresh_var "tail" in
+                    TLetCont (k, [tail_result],
+                      apply_tails (n - 1) (TVar tail_result),
+                      TPrimApp (PTailList, [term], k))
+                in
+                apply_tails n list_term
+            | _ ->
                 let k = fresh_cont "head" in
                 let result = fresh_var "elem" in
                 TLetCont (k, [result], TVar result,
-                  TPrimApp (PHeadList, [term], k))
-              else
-                let k = fresh_cont "tail" in
-                let tail_result = fresh_var "tail" in
-                TLetCont (k, [tail_result],
-                  apply_tails (n - 1) (TVar tail_result),
-                  TPrimApp (PTailList, [term], k))
-            in
-            apply_tails n list_term
-        | _ ->
-            let k = fresh_cont "head" in
-            let result = fresh_var "elem" in
-            TLetCont (k, [result], TVar result,
-              TPrimApp (PHeadList, [list_term], k))
-      in
-      match indices with
-      | [idx] -> generate_list_access arr_term idx
-      | _ ->
-          List.fold_left
-            (fun acc_term idx -> generate_list_access acc_term idx)
-            arr_term indices)
+                  TPrimApp (PHeadList, [list_term], k))
+          in
+          match indices with
+          | [idx] -> generate_list_access arr_term idx
+          | _ ->
+              List.fold_left
+                (fun acc_term idx -> generate_list_access acc_term idx)
+                arr_term indices)
   | OpQualified (field, _record) ->
       (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [_record] with
        | Some result -> Field_resolver.build_field_access_from_result result

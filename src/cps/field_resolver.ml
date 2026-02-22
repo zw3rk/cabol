@@ -97,6 +97,62 @@ let resolve_qualified_field linkage_records linkage_param_names field_name quali
           let full_path = List.rev path_rev @ [field_name] in
           Some { param_name; field_path = full_path }
 
+(** Info about a field that is a direct child of an OCCURS group *)
+type occurs_parent_info = {
+  group_result : resolution_result;  (** Resolution to the OCCURS group *)
+  sub_field_position : int;          (** Leaf's 0-based position within group *)
+}
+
+(** Find if a field is a direct child of an OCCURS group.
+    Searches linkage records for a group with occurs <> None that contains
+    field_name as a subordinate. Returns the group resolution and child position. *)
+let find_occurs_parent linkage_records linkage_param_names field_name =
+  let rec search_entries entries parent_path param_name =
+    List.fold_left (fun acc entry ->
+      match acc with
+      | Some _ -> acc
+      | None ->
+        match entry.node with
+        | DataDescription desc ->
+            if desc.occurs <> None then
+              (* Check if field_name is a subordinate of this OCCURS group *)
+              let found = ref None in
+              let pos = ref 0 in
+              List.iter (fun sub ->
+                match sub.node with
+                | DataDescription sub_desc ->
+                    if sub_desc.name = field_name then
+                      found := Some !pos;
+                    incr pos
+                | ConditionName _ -> ()
+              ) desc.subordinates;
+              (match !found with
+               | Some p ->
+                   let group_path = parent_path @ [desc.name] in
+                   Some { group_result = { param_name; field_path = group_path };
+                          sub_field_position = p }
+               | None ->
+                   (* Recurse into subordinates *)
+                   search_entries desc.subordinates
+                     (parent_path @ [desc.name]) param_name)
+            else
+              search_entries desc.subordinates
+                (parent_path @ [desc.name]) param_name
+        | ConditionName _ -> None
+    ) None entries
+  in
+  let rec check_records records params =
+    match records, params with
+    | (_record_name, _, entries) :: rest_records, param_name :: rest_params ->
+        (* Start with empty parent_path — field_analysis.collect_field_info also
+           uses [] as the initial parent_path, so paths must be consistent. *)
+        (match search_entries entries [] param_name with
+         | Some info -> Some info
+         | None -> check_records rest_records rest_params)
+    | _ -> None
+  in
+  check_records linkage_records linkage_param_names
+
 (** Convert old-style flat field info to be used with hierarchical resolver *)
 let flatten_linkage_fields linkage_records =
   let rec flatten_entries acc entries =
