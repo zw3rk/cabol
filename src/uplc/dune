@@ -15,5 +15,6 @@
    span_tree_enhanced 
    span_flatten_stack 
    optimize
+   cse
    validator
    structural_validator))

@@ -320,7 +320,7 @@ let optimize_at_level level term =
       |> constant_fold
       |> eliminate_dead_bindings_fixpoint  (* Re-run after beta reduction *)
   | Cabol_common.Optimization_level.O3 ->
-      (* Maximum: all O2 passes + force/delay, eta, Z sharing, extended fold *)
+      (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE *)
       let rec fixpoint term =
         let term' =
           term
@@ -336,7 +336,9 @@ let optimize_at_level level term =
       in
       term
       |> share_z_combinator   (* Share Z combinator before other passes *)
-      |> fixpoint
+      |> fixpoint              (* Run standard passes to fixpoint *)
+      |> Cse.apply_cse        (* CSE on the fully reduced term *)
+      |> eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
 
 (** Legacy interface for compatibility *)
 let optimize ?(eliminate_identity=true) term =
