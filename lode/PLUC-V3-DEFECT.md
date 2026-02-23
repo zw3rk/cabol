@@ -3,6 +3,8 @@
 **pluc version**: 0.2.0
 **Affects**: UPLC 1.1.0 programs using `case`/`constr` with non-lambda branches
 **Discovered**: 2026-02-23, during CABOL–Aiken equivalence testing
+**Status**: RESOLVED upstream — pluc master now correctly re-enters the CEK
+machine after `case` applies a branch to constructor fields.
 
 ## Summary
 
