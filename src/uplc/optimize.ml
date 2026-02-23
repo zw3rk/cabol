@@ -2,12 +2,7 @@
 
 open Uplc_ast
 
-(** Check if a lambda is an identity function *)
-let is_identity_lambda = function
-  | Lambda (Name (param, _), Var (Name (var, _))) when param = var -> true
-  | _ -> false
-
-(** Optimize away identity applications *)
+(** Optimize away identity applications: (λx.x) arg → arg *)
 let rec optimize_identity_applications = function
   | Apply (Lambda (Name (param, _), Var (Name (var, _))), arg) when param = var ->
       (* Identity application: (λx.x) arg → arg *)
@@ -339,10 +334,3 @@ let optimize_at_level level term =
       |> fixpoint              (* Run standard passes to fixpoint *)
       |> Cse.apply_cse        (* CSE on the fully reduced term *)
       |> eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
-
-(** Legacy interface for compatibility *)
-let optimize ?(eliminate_identity=true) term =
-  if eliminate_identity then
-    optimize_identity_applications term
-  else
-    term
