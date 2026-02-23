@@ -275,14 +275,239 @@ let optimize_program_fixpoint prog =
       stats.field_accesses_optimized stats.array_accesses_optimized;
   optimized
 
+(** Count occurrences of a variable in a term *)
+let rec count_occurrences x = function
+  | TValue _ -> 0
+  | TVar y -> if y = x then 1 else 0
+  | TLet (y, t1, t2) ->
+      count_occurrences x t1 + (if y = x then 0 else count_occurrences x t2)
+  | TLetCont (_, params, t1, t2) ->
+      (if List.mem x params then 0 else count_occurrences x t1) +
+      count_occurrences x t2
+  | TApp (f, args) ->
+      (match (f, args) with
+       | TValue (VBuiltin "lambda"), [TVar param; body] ->
+           if param = x then 0 else count_occurrences x body
+       | _ -> count_occurrences x f + List.fold_left (fun acc a -> acc + count_occurrences x a) 0 args)
+  | TContApp (_, args) ->
+      List.fold_left (fun acc a -> acc + count_occurrences x a) 0 args
+  | TPrimApp (_, args, _) ->
+      List.fold_left (fun acc a -> acc + count_occurrences x a) 0 args
+  | TIf (cond, t, e) ->
+      count_occurrences x cond + count_occurrences x t + count_occurrences x e
+  | TRecord fields ->
+      List.fold_left (fun acc (_, t) -> acc + count_occurrences x t) 0 fields
+  | TSelect (record, _) -> count_occurrences x record
+  | TCase (scrutinee, cases, default) ->
+      count_occurrences x scrutinee +
+      List.fold_left (fun acc (_, t) -> acc + count_occurrences x t) 0 cases +
+      (match default with Some t -> count_occurrences x t | None -> 0)
+  | THalt t -> count_occurrences x t
+  | TError _ -> 0
+
+(** Check if a CPS term contains TError *)
+let rec cps_contains_error = function
+  | TError _ -> true
+  | TValue _ | TVar _ -> false
+  | TLet (_, t1, t2) -> cps_contains_error t1 || cps_contains_error t2
+  | TLetCont (_, _, t1, t2) -> cps_contains_error t1 || cps_contains_error t2
+  | TApp (f, args) -> cps_contains_error f || List.exists cps_contains_error args
+  | TContApp (_, args) -> List.exists cps_contains_error args
+  | TPrimApp (_, args, _) -> List.exists cps_contains_error args
+  | TIf (cond, t, e) -> cps_contains_error cond || cps_contains_error t || cps_contains_error e
+  | TRecord fields -> List.exists (fun (_, t) -> cps_contains_error t) fields
+  | TSelect (record, _) -> cps_contains_error record
+  | TCase (scrutinee, cases, default) ->
+      cps_contains_error scrutinee ||
+      List.exists (fun (_, t) -> cps_contains_error t) cases ||
+      (match default with Some t -> cps_contains_error t | None -> false)
+  | THalt t -> cps_contains_error t
+
+(** Count occurrences of a continuation in TContApp position (directly applied) *)
+let rec count_contapp_uses k = function
+  | TValue _ | TVar _ | TError _ -> 0
+  | TLet (_, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
+  | TLetCont (_, _, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
+  | TApp (_, args) ->
+      List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
+  | TContApp (k', args) ->
+      (if k' = k then 1 else 0) +
+      List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
+  | TPrimApp (_, args, _) ->
+      List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
+  | TIf (cond, t, e) ->
+      count_contapp_uses k cond + count_contapp_uses k t + count_contapp_uses k e
+  | TRecord fields ->
+      List.fold_left (fun acc (_, t) -> acc + count_contapp_uses k t) 0 fields
+  | TSelect (record, _) -> count_contapp_uses k record
+  | TCase (scrutinee, cases, default) ->
+      count_contapp_uses k scrutinee +
+      List.fold_left (fun acc (_, t) -> acc + count_contapp_uses k t) 0 cases +
+      (match default with Some t -> count_contapp_uses k t | None -> 0)
+  | THalt t -> count_contapp_uses k t
+
+(** Count occurrences of a continuation in TPrimApp position (as result cont) *)
+let rec count_primapp_uses k = function
+  | TValue _ | TVar _ | TError _ -> 0
+  | TLet (_, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
+  | TLetCont (_, _, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
+  | TApp (_, args) ->
+      List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
+  | TContApp (_, args) ->
+      List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
+  | TPrimApp (_, args, k') ->
+      (if k' = k then 1 else 0) +
+      List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
+  | TIf (cond, t, e) ->
+      count_primapp_uses k cond + count_primapp_uses k t + count_primapp_uses k e
+  | TRecord fields ->
+      List.fold_left (fun acc (_, t) -> acc + count_primapp_uses k t) 0 fields
+  | TSelect (record, _) -> count_primapp_uses k record
+  | TCase (scrutinee, cases, default) ->
+      count_primapp_uses k scrutinee +
+      List.fold_left (fun acc (_, t) -> acc + count_primapp_uses k t) 0 cases +
+      (match default with Some t -> count_primapp_uses k t | None -> 0)
+  | THalt t -> count_primapp_uses k t
+
+(** O3 CPS shrinking reductions.
+    These target administrative overhead from the CPS transform itself.
+
+    IMPORTANT: Continuations used in TPrimApp position (as the result
+    continuation of a primitive operation) cannot be inlined or removed,
+    because TPrimApp invokes its continuation implicitly — the continuation
+    name is structural, not a value that can be substituted. *)
+let rec shrink_term term =
+  match term with
+  (* 2A: Identity continuation elimination.
+     TLetCont(k, [x], TVar x, body) — continuation that just returns its argument.
+     Replace TContApp(k, [arg]) with arg throughout body, then drop the TLetCont.
+     Only safe when k has NO uses in TPrimApp position. *)
+  | TLetCont (k, [x], TVar y, body) when x = y && count_primapp_uses k body = 0 ->
+      let body' = shrink_term (substitute_cont_app k body) in
+      body'
+  (* 2B: Immediate continuation inlining.
+     TLetCont(k, params, cont_body, body) where k is used exactly once in
+     a TContApp position and NEVER in TPrimApp position. *)
+  | TLetCont (k, params, cont_body, body) ->
+      let contapp_uses = count_contapp_uses k body in
+      let primapp_uses = count_primapp_uses k body in
+      if contapp_uses = 1 && primapp_uses = 0 then
+        (* Inline: replace TContApp(k, args) with cont_body[params:=args] *)
+        let inlined = inline_cont k params cont_body body in
+        shrink_term inlined
+      else
+        TLetCont (k, params, shrink_term cont_body, shrink_term body)
+  (* 2C: Dead code after error/halt.
+     TLet(x, TError msg, rest) — rest is unreachable, truncate. *)
+  | TLet (_, TError msg, _) -> TError msg
+  | TLet (_, THalt t, _) -> THalt (shrink_term t)
+  (* 2D: Single-use let inlining.
+     TLet(x, rhs, body) where x occurs exactly once and rhs has no error. *)
+  | TLet (x, t1, t2) ->
+      let t1' = shrink_term t1 in
+      let t2' = shrink_term t2 in
+      let uses = count_occurrences x t2' in
+      if uses = 0 && not (cps_contains_error t1') then
+        t2'  (* Dead binding, no error — safe to drop *)
+      else if uses = 1 && not (cps_contains_error t1') then (
+        stats.substitutions <- stats.substitutions + 1;
+        shrink_term (substitute x t1' t2')
+      ) else
+        TLet (x, t1', t2')
+  (* Recursive descent for all other forms *)
+  | TApp (f, args) -> TApp (shrink_term f, List.map shrink_term args)
+  | TContApp (k, args) -> TContApp (k, List.map shrink_term args)
+  | TPrimApp (op, args, k) -> TPrimApp (op, List.map shrink_term args, k)
+  | TIf (cond, t, e) -> TIf (shrink_term cond, shrink_term t, shrink_term e)
+  | TRecord fields -> TRecord (List.map (fun (name, t) -> (name, shrink_term t)) fields)
+  | TSelect (record, field) -> TSelect (shrink_term record, field)
+  | TCase (scrutinee, cases, default) ->
+      TCase (shrink_term scrutinee,
+             List.map (fun (pat, t) -> (pat, shrink_term t)) cases,
+             Option.map shrink_term default)
+  | THalt t -> THalt (shrink_term t)
+  | (TValue _ | TVar _ | TError _) as t -> t
+
+(** Replace TContApp(k, [arg]) with arg in term — for identity continuations *)
+and substitute_cont_app k term =
+  match term with
+  | TContApp (k', [arg]) when k' = k -> arg
+  | TContApp (k', args) when k' = k ->
+      (* Multi-arg identity cont — shouldn't happen but handle gracefully *)
+      (match args with [a] -> a | _ -> TContApp (k', args))
+  | TLet (x, t1, t2) -> TLet (x, substitute_cont_app k t1, substitute_cont_app k t2)
+  | TLetCont (k', params, t1, t2) ->
+      TLetCont (k', params, substitute_cont_app k t1, substitute_cont_app k t2)
+  | TApp (f, args) -> TApp (substitute_cont_app k f, List.map (substitute_cont_app k) args)
+  | TContApp (k', args) -> TContApp (k', List.map (substitute_cont_app k) args)
+  | TPrimApp (op, args, k') -> TPrimApp (op, List.map (substitute_cont_app k) args, k')
+  | TIf (cond, t, e) -> TIf (substitute_cont_app k cond, substitute_cont_app k t, substitute_cont_app k e)
+  | TRecord fields -> TRecord (List.map (fun (name, t) -> (name, substitute_cont_app k t)) fields)
+  | TSelect (record, field) -> TSelect (substitute_cont_app k record, field)
+  | TCase (scrutinee, cases, default) ->
+      TCase (substitute_cont_app k scrutinee,
+             List.map (fun (pat, t) -> (pat, substitute_cont_app k t)) cases,
+             Option.map (substitute_cont_app k) default)
+  | THalt t -> THalt (substitute_cont_app k t)
+  | (TValue _ | TVar _ | TError _) as t -> t
+
+(** Inline continuation k(params)=cont_body at its single TContApp use site.
+    Precondition: k has exactly 1 TContApp use and 0 TPrimApp uses. *)
+and inline_cont k params cont_body term =
+  match term with
+  | TContApp (k', args) when k' = k ->
+      (* Found the use site — substitute params with args *)
+      List.fold_left2 (fun body param arg -> substitute param arg body) cont_body params args
+  | TLet (x, t1, t2) -> TLet (x, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
+  | TLetCont (k', ps, t1, t2) ->
+      TLetCont (k', ps, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
+  | TApp (f, args) -> TApp (inline_cont k params cont_body f, List.map (inline_cont k params cont_body) args)
+  | TContApp (k', args) -> TContApp (k', List.map (inline_cont k params cont_body) args)
+  | TPrimApp (op, args, k') ->
+      (* k should never appear here (guarded by primapp_uses = 0 check) *)
+      TPrimApp (op, List.map (inline_cont k params cont_body) args, k')
+  | TIf (cond, t, e) -> TIf (inline_cont k params cont_body cond, inline_cont k params cont_body t, inline_cont k params cont_body e)
+  | TRecord fields -> TRecord (List.map (fun (name, t) -> (name, inline_cont k params cont_body t)) fields)
+  | TSelect (record, field) -> TSelect (inline_cont k params cont_body record, field)
+  | TCase (scrutinee, cases, default) ->
+      TCase (inline_cont k params cont_body scrutinee,
+             List.map (fun (pat, t) -> (pat, inline_cont k params cont_body t)) cases,
+             Option.map (inline_cont k params cont_body) default)
+  | THalt t -> THalt (inline_cont k params cont_body t)
+  | (TValue _ | TVar _ | TError _) as t -> t
+
+(** Run shrinking reductions to fixpoint *)
+let shrink_fixpoint term =
+  let rec go term =
+    let term' = shrink_term term in
+    if term = term' then term else go term'
+  in
+  go term
+
 (** Apply optimizations based on level *)
 let optimize_at_level level prog =
   match level with
   | Cabol_common.Optimization_level.O0 -> prog  (* No CPS optimizations *)
-  | Cabol_common.Optimization_level.O1 -> 
+  | Cabol_common.Optimization_level.O1 ->
       reset_stats ();
       let optimized = { prog with body = optimize_term prog.body } in
       if stats.substitutions > 0 then
         Printf.eprintf "CPS optimizations: %d substitutions\n" stats.substitutions;
       optimized
   | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* All optimizations with fixpoint *)
+  | Cabol_common.Optimization_level.O3 ->
+      (* O3: All O2 passes + shrinking reductions *)
+      reset_stats ();
+      let body =
+        prog.body
+        |> optimize_fixpoint    (* O2 passes first *)
+        |> shrink_fixpoint      (* Then CPS shrinking reductions *)
+        |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
+      in
+      let optimized = { prog with body } in
+      if stats.substitutions > 0 || stats.constants_folded > 0 ||
+         stats.field_accesses_optimized > 0 || stats.array_accesses_optimized > 0 then
+        Printf.eprintf "CPS O3 optimizations: %d substitutions, %d constants folded, %d field accesses, %d array accesses\n"
+          stats.substitutions stats.constants_folded
+          stats.field_accesses_optimized stats.array_accesses_optimized;
+      optimized
