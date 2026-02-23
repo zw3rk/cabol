@@ -22,6 +22,26 @@
 
 open Uplc_ast
 
+(** Free variables in a UPLC term — needed to check that CSE candidates
+    can be safely hoisted to outermost scope without capturing locally-bound
+    variables. *)
+module NameSet = Set.Make(struct
+  type t = name
+  let compare a b = match (a, b) with
+    | Name (s1, _), Name (s2, _) -> String.compare s1 s2
+    | DeBruijn i1, DeBruijn i2 -> Int.compare i1 i2
+    | Name _, DeBruijn _ -> -1
+    | DeBruijn _, Name _ -> 1
+end)
+
+let rec free_vars = function
+  | Var n -> NameSet.singleton n
+  | Lambda (n, body) -> NameSet.remove n (free_vars body)
+  | Apply (f, x) -> NameSet.union (free_vars f) (free_vars x)
+  | Delay t -> free_vars t
+  | Force t -> free_vars t
+  | Constant _ | Error | Builtin _ -> NameSet.empty
+
 (** Structural comparison for UPLC terms — used as Map key.
     Compares names by string only (ignoring unique IDs) for CSE purposes,
     since structurally identical code should be shared regardless of
@@ -167,6 +187,15 @@ let apply_cse term =
       ) candidates
     in
     TermMap.filter (fun norm _ -> not (is_subterm_of_any norm)) candidates
+  in
+  (* Scope-safety: only hoist candidates whose free variables are all free
+     in the whole program. A candidate referencing a locally-bound variable
+     (e.g. VESTING_DATUM) cannot be lifted to the outermost scope. *)
+  let program_fvs = free_vars term in
+  let candidates =
+    TermMap.filter (fun _norm (_count, orig) ->
+      NameSet.subset (free_vars orig) program_fvs
+    ) candidates
   in
   if TermMap.is_empty candidates then
     term

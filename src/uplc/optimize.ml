@@ -251,10 +251,21 @@ let rec free_vars_set = function
   | Force t -> free_vars_set t
   | Constant _ | Error | Builtin _ -> NameSet.empty
 
-(** Eta reduction: Lambda(x, Apply(f, Var x)) → f when x ∉ FV(f).
-    Eliminates redundant wrapper lambdas left over from CPS codegen. *)
+(** Check if a term is a UPLC value (won't diverge when evaluated).
+    In strict UPLC, eta reduction Lambda(x, Apply(f, Var x)) → f is only
+    safe when f is a value. If f is an application like [x x], evaluating
+    it eagerly could diverge (e.g., Y combinator vs Z combinator). *)
+let is_value = function
+  | Var _ | Lambda _ | Constant _ | Builtin _ | Delay _ -> true
+  | Apply _ | Force _ | Error -> false
+
+(** Eta reduction: Lambda(x, Apply(f, Var x)) → f when x ∉ FV(f) and
+    f is a value. The value check is critical for strict UPLC: without it,
+    eta-reducing (lam v [x x v]) → [x x] converts the Z combinator into
+    the divergent Y combinator. *)
 let rec eta_reduce = function
-  | Lambda (x, Apply (f, Var x')) when x = x' && not (NameSet.mem x (free_vars_set f)) ->
+  | Lambda (x, Apply (f, Var x')) when x = x' && is_value f
+      && not (NameSet.mem x (free_vars_set f)) ->
       eta_reduce f
   | Apply (f, x) -> Apply (eta_reduce f, eta_reduce x)
   | Lambda (name, body) -> Lambda (name, eta_reduce body)
@@ -444,7 +455,7 @@ let share_forced_builtins term =
         | Force (Builtin b) -> string_of_builtin b
         | _ -> Printf.sprintf "fb%d" !counter
       in
-      let name = Name (Printf.sprintf "_%s" builtin_str, 0) in
+      let name = Name (Printf.sprintf "f_%s" builtin_str, 0) in
       incr counter;
       name_map := BuiltinMap.add fb_term name !name_map;
       bindings := (name, fb_term) :: !bindings
