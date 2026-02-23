@@ -1,6 +1,7 @@
        IDENTIFICATION DIVISION.
-       CONTRACT-ID. EvaluateRangeTest.
-       AUTHOR. "Moritz Angermann".
+       CONTRACT-ID. EVALUATE-RANGE-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -15,7 +16,7 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      * Evaluate score in ranges
+      *    EVALUATE SCORE IN RANGES.
            EVALUATE SCORE
                WHEN 0 THRU 49
                    MOVE 0 TO RESULT
@@ -29,4 +30,4 @@
       *
            GO-BACK.
       *
-       END CONTRACT EvaluateRangeTest.
+       END CONTRACT EVALUATE-RANGE-TEST.

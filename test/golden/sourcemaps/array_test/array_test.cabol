@@ -1,26 +1,27 @@
-IDENTIFICATION DIVISION.
-CONTRACT-ID. ArrayTest.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-
-DATA DIVISION.
-LINKAGE SECTION.
-01 ARRAY-DATUM.
-   05 VALUES PIC 9(10) OCCURS 5 TIMES.
-   05 INDEX PIC 9(10).
-   05 EXPECTED PIC 9(10).
-
-PROCEDURE DIVISION.
-MAIN-LOGIC.
-    * Test array access
-    IF VALUES(INDEX) = EXPECTED
-        * Accept - values match
-        MOVE 1 TO INDEX
-    ELSE
-        REJECT BECAUSE "Array value mismatch"
-    END-IF.
-    
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ARRAY-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 ARRAY-DATUM.
+          05 VALUES PIC 9(10) OCCURS 5 TIMES.
+          05 INDEX PIC 9(10).
+          05 EXPECTED PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    TEST ARRAY ACCESS.
+           IF VALUES(INDEX) = EXPECTED
+               MOVE 1 TO INDEX
+           ELSE
+               REJECT BECAUSE "Array value mismatch"
+           END-IF.
+      *
            GO-BACK.
 
-END CONTRACT ArrayTest.
+       END CONTRACT ARRAY-TEST.

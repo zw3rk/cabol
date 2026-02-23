@@ -1,6 +1,7 @@
        IDENTIFICATION DIVISION.
-       CONTRACT-ID. PerformUntilTest.
-       AUTHOR. "Moritz Angermann".
+       CONTRACT-ID. PERFORM-UNTIL-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -16,11 +17,11 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      * Initialize counter and accumulator
+      *    INITIALIZE COUNTER AND ACCUMULATOR.
            MOVE 0 TO COUNTER.
            MOVE 0 TO TOTAL.
       *
-      * Loop until counter reaches limit
+      *    LOOP UNTIL COUNTER REACHES LIMIT.
            PERFORM UNTIL COUNTER > LIMIT-VALUE
                ADD 1 TO COUNTER
                ADD COUNTER TO TOTAL
@@ -28,4 +29,4 @@
       *
            GO-BACK.
       *
-       END CONTRACT PerformUntilTest.
+       END CONTRACT PERFORM-UNTIL-TEST.

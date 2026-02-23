@@ -1,30 +1,31 @@
-IDENTIFICATION DIVISION.
-CONTRACT-ID. SimpleLoop.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-
-DATA DIVISION.
-LINKAGE SECTION.
-01 LOOP-DATUM.
-   05 LIMIT PIC 9(10).
-   05 SUM PIC 9(10).
-
-PROCEDURE DIVISION.
-MAIN-LOGIC.
-    * Sum numbers from 1 to LIMIT
-    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
-        ADD I TO SUM
-    END-PERFORM.
-    
-    * Check if sum is correct (n*(n+1)/2)
-    IF SUM = LIMIT * (LIMIT + 1) / 2
-        * Accept
-        MOVE 1 TO SUM
-    ELSE
-        REJECT BECAUSE "Invalid sum"
-    END-IF.
-    
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-LOOP.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 LOOP-DATUM.
+          05 LIMIT PIC 9(10).
+          05 SUM PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    SUM NUMBERS FROM 1 TO LIMIT.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+               ADD I TO SUM
+           END-PERFORM.
+      *
+      *    CHECK IF SUM IS CORRECT (N*(N+1)/2).
+           IF SUM = LIMIT * (LIMIT + 1) / 2
+               MOVE 1 TO SUM
+           ELSE
+               REJECT BECAUSE "Invalid sum"
+           END-IF.
+      *
            GO-BACK.
 
-END CONTRACT SimpleLoop.
+       END CONTRACT SIMPLE-LOOP.

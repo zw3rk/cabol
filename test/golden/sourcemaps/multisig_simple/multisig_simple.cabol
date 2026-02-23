@@ -1,50 +1,56 @@
-IDENTIFICATION DIVISION.
-CONTRACT-ID. SimpleMultisig.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-
-DATA DIVISION.
-LINKAGE SECTION.
-01 SIGNERS.
-   05 SIGNER-1 PIC X(56).
-   05 SIGNER-2 PIC X(56).
-   05 SIGNER-3 PIC X(56).
-   
-01 ACTION.
-   05 FILLER PIC X(1).
-   
-01 CONTEXT.
-   05 TX-SIGNER-1 PIC X(56).
-   05 TX-SIGNER-2 PIC X(56).
-   05 TX-SIGNER-3 PIC X(56).
-
-PROCEDURE DIVISION.
-MAIN-LOGIC.
-    * Count signatures by checking each signer explicitly
-    * This is a workaround until CONTAINS is implemented
-    
-    * Check if at least 2 of the 3 signers have signed
-    * We check all combinations
-    
-    IF SIGNER-1 = TX-SIGNER-1 OR SIGNER-1 = TX-SIGNER-2 OR SIGNER-1 = TX-SIGNER-3
-        IF SIGNER-2 = TX-SIGNER-1 OR SIGNER-2 = TX-SIGNER-2 OR SIGNER-2 = TX-SIGNER-3
-            * At least 2 signers present
-            ACCEPT
-        END-IF
-        IF SIGNER-3 = TX-SIGNER-1 OR SIGNER-3 = TX-SIGNER-2 OR SIGNER-3 = TX-SIGNER-3
-            * At least 2 signers present
-            ACCEPT
-        END-IF
-    END-IF.
-    
-    IF SIGNER-2 = TX-SIGNER-1 OR SIGNER-2 = TX-SIGNER-2 OR SIGNER-2 = TX-SIGNER-3
-        IF SIGNER-3 = TX-SIGNER-1 OR SIGNER-3 = TX-SIGNER-2 OR SIGNER-3 = TX-SIGNER-3
-            * At least 2 signers present
-            ACCEPT
-        END-IF
-    END-IF.
-    
-    REJECT BECAUSE "Need at least 2 signatures".
-    
-END CONTRACT SimpleMultisig.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-MULTISIG.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SIGNERS.
+          05 SIGNER-1 PIC X(56).
+          05 SIGNER-2 PIC X(56).
+          05 SIGNER-3 PIC X(56).
+      *
+       01 ACTION.
+          05 FILLER PIC X(1).
+      *
+       01 CONTEXT.
+          05 TX-SIGNER-1 PIC X(56).
+          05 TX-SIGNER-2 PIC X(56).
+          05 TX-SIGNER-3 PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    COUNT SIGNATURES BY CHECKING EACH SIGNER EXPLICITLY.
+      *    CHECK IF AT LEAST 2 OF THE 3 SIGNERS HAVE SIGNED.
+      *
+           IF SIGNER-1 = TX-SIGNER-1
+               OR SIGNER-1 = TX-SIGNER-2
+               OR SIGNER-1 = TX-SIGNER-3
+               IF SIGNER-2 = TX-SIGNER-1
+                   OR SIGNER-2 = TX-SIGNER-2
+                   OR SIGNER-2 = TX-SIGNER-3
+                   ACCEPT
+               END-IF
+               IF SIGNER-3 = TX-SIGNER-1
+                   OR SIGNER-3 = TX-SIGNER-2
+                   OR SIGNER-3 = TX-SIGNER-3
+                   ACCEPT
+               END-IF
+           END-IF.
+      *
+           IF SIGNER-2 = TX-SIGNER-1
+               OR SIGNER-2 = TX-SIGNER-2
+               OR SIGNER-2 = TX-SIGNER-3
+               IF SIGNER-3 = TX-SIGNER-1
+                   OR SIGNER-3 = TX-SIGNER-2
+                   OR SIGNER-3 = TX-SIGNER-3
+                   ACCEPT
+               END-IF
+           END-IF.
+      *
+           REJECT BECAUSE "NEED AT LEAST 2 SIGNATURES".
+      *
+       END CONTRACT SIMPLE-MULTISIG.
