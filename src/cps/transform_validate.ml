@@ -185,7 +185,7 @@ let transform_validate ctx = function
     V3 TxOut = Constr 0 [address, value, datum, referenceScript] *)
 let transform_assert ctx = function
   | AssertOutputHasValue (n, id) ->
-      let expected_val = mk_var (lookup_var ctx id) in
+      let expected_val = Transform_expr.transform_identifier ctx id in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
       let outputs_var = fresh_var "outputs" in
       let output_data = fresh_var "txout" in
@@ -204,7 +204,7 @@ let transform_assert ctx = function
                 TPrimApp (PEqualsData, [TVar out_value; expected_val], k_eq))))))
 
   | AssertOutputHasDatum (n, id) ->
-      let expected_datum = mk_var (lookup_var ctx id) in
+      let expected_datum = Transform_expr.transform_identifier ctx id in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
       let outputs_var = fresh_var "outputs" in
       let output_data = fresh_var "txout" in
@@ -231,7 +231,7 @@ let transform_assert ctx = function
                         [TVar actual_datum; expected_datum], k_eq)))))))))
 
   | AssertOutputMatches (n, id) ->
-      let expected_output = mk_var (lookup_var ctx id) in
+      let expected_output = Transform_expr.transform_identifier ctx id in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
       let outputs_var = fresh_var "outputs" in
       let output_data = fresh_var "txout" in
@@ -247,7 +247,7 @@ let transform_assert ctx = function
               [TVar output_data; expected_output], k_eq))))
 
   | AssertMintedValue id ->
-      let expected_mint = mk_var (lookup_var ctx id) in
+      let expected_mint = Transform_expr.transform_identifier ctx id in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
       let mint_data = fresh_var "mint" in
       let cmp_result = fresh_var "eq" in

@@ -154,6 +154,8 @@ rule token = parse
       | "ZERO" -> ZERO
       | "ZEROS" -> ZEROS
       | "ZEROES" -> ZEROES
+      | "SPACE" -> SPACES
+      | "SPACES" -> SPACES
       | "REDEFINES" -> REDEFINES
       | "FIELD-INDEX" -> FIELD_INDEX
       
@@ -390,6 +392,7 @@ let string_of_token = function
   | Parser.ZERO -> "ZERO"
   | Parser.ZEROS -> "ZEROS"
   | Parser.ZEROES -> "ZEROES"
+  | Parser.SPACES -> "SPACES"
   | Parser.REDEFINES -> "REDEFINES"
   | Parser.FIELD_INDEX -> "FIELD-INDEX"
   | Parser.PROCEDURE -> "PROCEDURE"
