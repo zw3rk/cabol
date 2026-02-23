@@ -1,0 +1,144 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOKEN-GATED-VOTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+      *
+      * Token-Gated DAO Voting Contract
+      *
+      * Real-world pattern: On-chain governance for DAOs (Liqwid,
+      * SundaeSwap governance, Summon Platform). Manages a proposal
+      * lifecycle with token-weighted voting:
+      *   CREATE - Proposer creates proposal with quorum + deadline
+      *   VOTE   - Token holders cast YES/NO votes (sig required)
+      *   TALLY  - After deadline, count votes and finalize outcome
+      *
+      * Features exercised:
+      *   - PERFORM VARYING with loop body containing IF
+      *   - EVALUATE/WHEN with 3+ actions
+      *   - VALIDATE TIME-RANGE IS BEFORE/AFTER (voting window)
+      *   - COMPUTE for threshold comparison
+      *   - Level 88 for status and vote choice
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-VOTE-VARS.
+          05 WS-VOTE-COUNT       PIC 9(5) VALUE 0.
+          05 WS-SIGNER-IDX      PIC 9(5) VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: Proposal state and configuration.
+       01 PROPOSAL-DATUM.
+          05 PROPOSER-PKH        PIC X(56).
+          05 QUORUM              PIC 9(5).
+          05 VOTING-DEADLINE     PIC S9(18) COMP-5.
+          05 YES-VOTES           PIC 9(5).
+          05 NO-VOTES            PIC 9(5).
+          05 STATUS              PIC X(10).
+             88 PROP-ACTIVE      VALUE "ACTIVE".
+             88 PROP-PASSED      VALUE "PASSED".
+             88 PROP-FAILED      VALUE "FAILED".
+      *
+      * REDEEMER: Action and vote choice.
+       01 VOTE-REDEEMER.
+          05 ACTION              PIC X(10).
+             88 CREATE-PROP      VALUE "CREATE".
+             88 CAST-VOTE        VALUE "VOTE".
+             88 TALLY-VOTES      VALUE "TALLY".
+          05 VOTE-CHOICE         PIC X(10).
+             88 VOTE-YES         VALUE "YES".
+             88 VOTE-NO          VALUE "NO".
+      *
+      * SCRIPT CONTEXT: Signatories and validity range.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10 TIMES.
+                15 SIGNATORY     PIC X(56).
+             10 VALID-RANGE.
+                15 LOWER-BOUND   PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-GOVERNANCE.
+      *
+           EVALUATE TRUE
+              WHEN CREATE-PROP
+      *          Only the proposer can create the proposal.
+                 VALIDATE SIGNATURE OF PROPOSER-PKH
+      *
+      *          The proposal must start in ACTIVE status.
+                 IF NOT PROP-ACTIVE
+                    REJECT BECAUSE "New proposal must be ACTIVE"
+                 END-IF
+      *
+      *          Initial vote counts must be zero.
+                 IF YES-VOTES IS NOT EQUAL TO 0
+                    OR NO-VOTES IS NOT EQUAL TO 0
+                    REJECT BECAUSE "Initial vote counts must be zero"
+                 END-IF
+      *
+              WHEN CAST-VOTE
+      *          Can only vote on an active proposal.
+                 IF NOT PROP-ACTIVE
+                    REJECT BECAUSE "Proposal is not active"
+                 END-IF
+      *
+      *          Voting must happen before the deadline.
+                 VALIDATE TIME-RANGE IS BEFORE VOTING-DEADLINE
+      *
+      *          Count how many signatories are present. This
+      *          verifies the voter signed the transaction.
+                 MOVE 0 TO WS-VOTE-COUNT
+                 PERFORM VARYING WS-SIGNER-IDX FROM 1 BY 1
+                    UNTIL WS-SIGNER-IDX > 10
+                    IF SIGNATORY(WS-SIGNER-IDX) IS NOT EQUAL TO
+                       SPACES
+                       ADD 1 TO WS-VOTE-COUNT
+                    END-IF
+                 END-PERFORM
+      *
+      *          At least one signer is required to cast a vote.
+                 IF WS-VOTE-COUNT < 1
+                    REJECT BECAUSE "Voter must sign the transaction"
+                 END-IF
+      *
+      *          The vote choice must be valid.
+                 IF NOT VOTE-YES AND NOT VOTE-NO
+                    REJECT BECAUSE "Vote must be YES or NO"
+                 END-IF
+      *
+              WHEN TALLY-VOTES
+      *          Tallying can only happen after the deadline.
+                 VALIDATE TIME-RANGE IS AFTER VOTING-DEADLINE
+      *
+      *          The proposal must still be active.
+                 IF NOT PROP-ACTIVE
+                    REJECT BECAUSE "Proposal already finalized"
+                 END-IF
+      *
+      *          Check if quorum was reached (total = YES + NO).
+                 COMPUTE WS-VOTE-COUNT = YES-VOTES + NO-VOTES
+                 IF WS-VOTE-COUNT < QUORUM
+                    REJECT BECAUSE "Quorum not reached"
+                 END-IF
+      *
+      *          Determine outcome: passes if YES > NO.
+                 IF YES-VOTES > NO-VOTES
+                    IF NOT PROP-PASSED
+                       REJECT BECAUSE "Status must be PASSED"
+                    END-IF
+                 ELSE
+                    IF NOT PROP-FAILED
+                       REJECT BECAUSE "Status must be FAILED"
+                    END-IF
+                 END-IF
+      *
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid governance action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT TOKEN-GATED-VOTING.

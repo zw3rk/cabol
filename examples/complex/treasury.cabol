@@ -1,0 +1,120 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MULTI-ASSET-TREASURY.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+      *
+      * Multi-Asset DAO Treasury Contract
+      *
+      * Real-world pattern: Organization treasuries for DAOs
+      * (Project Catalyst, Liqwid treasury). Provides controlled
+      * spending with two modes:
+      *   WITHDRAW - Authorized signer withdraws up to daily limit
+      *   APPROVE  - M-of-N multi-sig for large withdrawals
+      *
+      * Uses SEARCH to verify requester is authorized, PERFORM
+      * VARYING to count approval signatures, and COMPUTE for
+      * threshold/limit arithmetic.
+      *
+      * Features exercised:
+      *   - SEARCH through OCCURS table (first real use)
+      *   - PERFORM VARYING with counter accumulator
+      *   - COMPUTE for threshold and limit checks
+      *   - EVALUATE/WHEN for WITHDRAW vs APPROVE
+      *   - CONTAINS check in loop for multi-sig
+      *   - Level 88 for withdrawal status
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TREASURY-VARS.
+          05 WS-APPROVAL-COUNT   PIC 9(2) VALUE 0.
+          05 WS-SIGNER-IDX      PIC 9(2) VALUE 0.
+          05 WS-AUTHORIZED      PIC X(1) VALUE "N".
+             88 IS-AUTHORIZED   VALUE "Y".
+             88 NOT-AUTHORIZED  VALUE "N".
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: Treasury configuration and state.
+       01 TREASURY-DATUM.
+          05 AUTHORIZED-SIGNERS OCCURS 5 TIMES.
+             10 AUTH-SIGNER-PKH  PIC X(56).
+          05 DAILY-LIMIT         PIC S9(18) COMP-5.
+          05 APPROVAL-THRESHOLD  PIC 9(2).
+          05 PENDING-AMOUNT      PIC S9(18) COMP-5.
+          05 WITHDRAWAL-STATUS   PIC X(10).
+             88 STATUS-PENDING   VALUE "PENDING".
+             88 STATUS-APPROVED  VALUE "APPROVED".
+             88 STATUS-EXECUTED  VALUE "EXECUTED".
+      *
+      * REDEEMER: Action, withdrawal amount, and requester.
+       01 TREASURY-REDEEMER.
+          05 ACTION              PIC X(10).
+             88 WITHDRAW         VALUE "WITHDRAW".
+             88 APPROVE          VALUE "APPROVE".
+          05 AMOUNT              PIC S9(18) COMP-5.
+          05 REQUESTER-PKH       PIC X(56).
+      *
+      * SCRIPT CONTEXT: Signatories.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 SIGNATORIES OCCURS 10 TIMES.
+                15 SIGNATORY     PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-TREASURY.
+      *
+      *    Verify the requester is an authorized signer by
+      *    searching the authorized signers table.
+           SET NOT-AUTHORIZED TO TRUE.
+           SEARCH AUTHORIZED-SIGNERS
+              VARYING WS-SIGNER-IDX
+              AT END
+                 REJECT BECAUSE "Requester is not authorized"
+              WHEN AUTH-SIGNER-PKH(WS-SIGNER-IDX) = REQUESTER-PKH
+                 SET IS-AUTHORIZED TO TRUE
+           END-SEARCH.
+      *
+      *    The requester must have signed the transaction.
+           VALIDATE SIGNATURE OF REQUESTER-PKH.
+      *
+           EVALUATE TRUE
+              WHEN WITHDRAW
+      *          Small withdrawals: single authorized signer.
+      *          Withdrawal amount must be positive.
+                 IF AMOUNT < 1
+                    REJECT BECAUSE "Amount must be positive"
+                 END-IF
+      *
+      *          Must not exceed the daily limit.
+                 IF AMOUNT > DAILY-LIMIT
+                    REJECT BECAUSE "Amount exceeds daily limit"
+                 END-IF
+      *
+              WHEN APPROVE
+      *          Large withdrawals require M-of-N approval.
+      *          Count how many authorized signers signed this tx.
+                 MOVE 0 TO WS-APPROVAL-COUNT
+                 PERFORM VARYING WS-SIGNER-IDX FROM 1 BY 1
+                    UNTIL WS-SIGNER-IDX > 5
+      *             Check if this authorized signer is a signatory.
+                    IF SIGNATORIES CONTAINS
+                       AUTH-SIGNER-PKH(WS-SIGNER-IDX)
+                       ADD 1 TO WS-APPROVAL-COUNT
+                    END-IF
+                 END-PERFORM
+      *
+      *          Verify we have enough approvals.
+                 IF WS-APPROVAL-COUNT < APPROVAL-THRESHOLD
+                    REJECT BECAUSE "Insufficient approvals"
+                 END-IF
+      *
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid treasury action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT MULTI-ASSET-TREASURY.

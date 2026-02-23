@@ -1,0 +1,95 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VESTING-WITH-CLIFF.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+      *
+      * Linear Vesting Schedule with Cliff Period
+      *
+      * Real-world pattern: Token vesting for team allocations
+      * (SundaeSwap team tokens, NMKR vesting schedules). Funds
+      * vest linearly after a cliff period:
+      *   - Before cliff: nothing withdrawable
+      *   - After cliff: proportional unlock based on elapsed time
+      *   - After end: everything withdrawable
+      *
+      * The formula: unlocked = total * (now - cliff) / (end - cliff)
+      * Remaining locked funds must stay at the script address.
+      *
+      * Features exercised:
+      *   - Complex COMPUTE with multi-step arithmetic
+      *   - VALIDATE TIME-RANGE IS AFTER (cliff check)
+      *   - IF/ELSE with compound conditions
+      *   - ASSERT OUTPUT HAS VALUE (continuing UTXO)
+      *   - WORKING-STORAGE for intermediate calculations
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-VESTING-CALC.
+          05 WS-ELAPSED          PIC S9(18) COMP-5 VALUE 0.
+          05 WS-VEST-DURATION    PIC S9(18) COMP-5 VALUE 0.
+          05 WS-UNLOCKED-AMOUNT  PIC S9(18) COMP-5 VALUE 0.
+          05 WS-REMAINING        PIC S9(18) COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: Vesting schedule parameters.
+       01 VESTING-DATUM.
+          05 BENEFICIARY-PKH     PIC X(56).
+          05 TOTAL-AMOUNT        PIC S9(18) COMP-5.
+          05 CLIFF-TIME          PIC S9(18) COMP-5.
+          05 END-TIME            PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Amount the beneficiary wishes to withdraw.
+       01 VESTING-REDEEMER.
+          05 WITHDRAW-AMOUNT     PIC S9(18) COMP-5.
+      *
+      * SCRIPT CONTEXT: Signatories, validity range, and outputs.
+       01 SCRIPT-CONTEXT.
+          05 TX-INFO.
+             10 TX-OUTPUTS OCCURS 5 TIMES.
+                15 OUTPUT-ADDR   PIC X(56).
+                15 OUTPUT-VALUE  PIC S9(18) COMP-5.
+             10 SIGNATORIES OCCURS 10 TIMES.
+                15 SIGNATORY     PIC X(56).
+             10 VALID-RANGE.
+                15 LOWER-BOUND   PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-WITHDRAWAL.
+      *
+      *    Only the beneficiary may withdraw vested funds.
+           VALIDATE SIGNATURE OF BENEFICIARY-PKH.
+      *
+      *    The cliff period must have passed before any withdrawal.
+           VALIDATE TIME-RANGE IS AFTER CLIFF-TIME.
+      *
+      *    Calculate how much has vested. After the end time,
+      *    everything is unlocked. Otherwise, linear interpolation:
+      *    unlocked = total * (now - cliff) / (end - cliff)
+           IF LOWER-BOUND > END-TIME OR LOWER-BOUND = END-TIME
+              MOVE TOTAL-AMOUNT TO WS-UNLOCKED-AMOUNT
+           ELSE
+              COMPUTE WS-ELAPSED = LOWER-BOUND - CLIFF-TIME
+              COMPUTE WS-VEST-DURATION = END-TIME - CLIFF-TIME
+              COMPUTE WS-UNLOCKED-AMOUNT =
+                 TOTAL-AMOUNT * WS-ELAPSED / WS-VEST-DURATION
+           END-IF.
+      *
+      *    Requested withdrawal must not exceed unlocked amount.
+           IF WITHDRAW-AMOUNT > WS-UNLOCKED-AMOUNT
+              REJECT BECAUSE "Withdrawal exceeds vested amount"
+           END-IF.
+      *
+      *    If there are remaining locked funds, they must stay at
+      *    the script address (continuing UTXO output #1).
+           COMPUTE WS-REMAINING = TOTAL-AMOUNT - WITHDRAW-AMOUNT.
+           IF WS-REMAINING > 0
+              ASSERT OUTPUT 1 HAS-VALUE WS-REMAINING
+           END-IF.
+      *
+           ACCEPT.
+      *
+       END CONTRACT VESTING-WITH-CLIFF.
