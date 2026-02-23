@@ -22,6 +22,6 @@
                REJECT BECAUSE "Amount too large"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT SIMPLE-TEST.

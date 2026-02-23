@@ -26,6 +26,6 @@
                REJECT BECAUSE "Insufficient payment"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT ARITHMETIC-PROPER.

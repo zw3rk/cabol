@@ -22,6 +22,6 @@
                REJECT BECAUSE "Array value mismatch"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT SIMPLE-ARRAY.

@@ -30,7 +30,7 @@
       *    AFTER REPLACE, :PREFIX:TEST:SUFFIX: BECOMES WS-TEST-VALUE.
            MOVE 12345 TO WS-TEST-VALUE.
            IF WS-TEST-VALUE = 12345
-               GO-BACK
+               ACCEPT
            ELSE
                REJECT BECAUSE "Replace directive test failed"
            END-IF.

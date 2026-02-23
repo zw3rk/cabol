@@ -19,6 +19,6 @@
            IF OWNER = DELEGATOR
                REJECT BECAUSE "Owner cannot be delegator"
            END-IF.
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT TEST-STAKE-TYPES.

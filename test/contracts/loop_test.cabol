@@ -26,6 +26,6 @@
                END-PERFORM
            END-PERFORM.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT LOOP-TEST.

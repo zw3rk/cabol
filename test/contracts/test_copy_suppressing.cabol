@@ -21,6 +21,6 @@
            MOVE "TEST" TO FIELD1.
            MOVE 100 TO FIELD2.
            MOVE "DATA" TO FIELD3.
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT TEST-COPY-SUPPRESSING.

@@ -27,6 +27,6 @@
                ADD COUNTER TO TOTAL
            END-PERFORM.
       *
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT PERFORM-UNTIL-TEST.

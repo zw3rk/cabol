@@ -22,6 +22,6 @@
                REJECT BECAUSE "Arithmetic check failed"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT ARITHMETIC-CHECK.

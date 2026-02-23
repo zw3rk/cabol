@@ -26,6 +26,6 @@
                REJECT BECAUSE "Invalid sum"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT SIMPLE-LOOP.

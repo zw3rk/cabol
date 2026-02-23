@@ -28,6 +28,6 @@
                    MOVE 3 TO RESULT
            END-EVALUATE.
       *
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT EVALUATE-RANGE-TEST.
