@@ -8,6 +8,12 @@
     independent UnConstrData→SndPair→TailList→HeadList chains. CSE shares
     the common prefixes, yielding significant size savings.
 
+    Alpha-equivalence: subterms that differ only in lambda-bound variable
+    names (but have identical structure and free variables) are recognized
+    as duplicates. This catches duplicate recursive functions like
+    check_sig_3 and check_sig_110 that have identical structure but
+    different internal names.
+
     Constraints:
     - Only pure terms (no Error) are candidates for sharing
     - Trivial terms (Var, Constant, Builtin) are excluded (sharing adds overhead)
@@ -85,38 +91,6 @@ let rec weight = function
     Below this, the let-binding overhead outweighs the sharing benefit. *)
 let min_cse_weight = 4
 
-(** Phase 1: Count subterm occurrences.
-    Walks the entire term tree, counting how many times each non-trivial
-    pure subterm of sufficient weight appears. *)
-let count_occurrences term =
-  let counts = ref TermMap.empty in
-  let rec walk term =
-    (* Count this term if it's a candidate *)
-    if not (is_trivial term) && is_pure term && weight term >= min_cse_weight then begin
-      let cur = match TermMap.find_opt term !counts with
-        | Some n -> n
-        | None -> 0
-      in
-      counts := TermMap.add term (cur + 1) !counts
-    end;
-    (* Recurse into children *)
-    match term with
-    | Apply (f, x) -> walk f; walk x
-    | Lambda (_, body) -> walk body
-    | Delay t -> walk t
-    | Force t -> walk t
-    | Var _ | Constant _ | Builtin _ | Error -> ()
-  in
-  walk term;
-  !counts
-
-(** Phase 2: Select candidates — subterms that appear 2+ times. *)
-let select_candidates counts =
-  TermMap.fold (fun term count acc ->
-    if count >= 2 then TermMap.add term count acc
-    else acc
-  ) counts TermMap.empty
-
 (** Check if [haystack] contains [needle] as a subterm (recursive search). *)
 let rec has_subterm haystack needle =
   if compare_term haystack needle = 0 then true
@@ -127,68 +101,113 @@ let rec has_subterm haystack needle =
   | Force t -> has_subterm t needle
   | Var _ | Constant _ | Builtin _ | Error -> false
 
-(** Check if [haystack] contains [needle] as a PROPER subterm (not itself). *)
-let contains_subterm haystack needle =
-  if compare_term haystack needle = 0 then false
-  else has_subterm haystack needle
-
-(** Remove candidate entries that are subterms of other candidates.
-    When a larger expression is shared, its subterms are automatically
-    shared too, so binding both wastes a let slot.
-
-    For example, if both `SndPair(UnConstrData(ctx))` and
-    `UnConstrData(ctx)` are candidates, we prefer the larger one. *)
-let remove_subsumed candidates =
-  let is_subterm_of_any term =
-    TermMap.exists (fun candidate _count ->
-      candidate <> term && contains_subterm candidate term
-    ) candidates
+(** Normalize a term by renaming all lambda-bound variables to canonical
+    form (_0, _1, ...) in binding order. Two alpha-equivalent terms will
+    produce identical normalized forms. Free variables keep their original
+    names, so only terms with the same free variable structure match. *)
+let normalize_term term =
+  let counter = ref 0 in
+  let rec go env = function
+    | Var (Name (s, _)) ->
+        (match List.assoc_opt s env with
+         | Some canonical -> Var (Name (canonical, 0))
+         | None -> Var (Name (s, 0)))
+    | Var (DeBruijn i) -> Var (DeBruijn i)
+    | Lambda (Name (s, _), body) ->
+        let canonical = Printf.sprintf "_%d" !counter in
+        incr counter;
+        Lambda (Name (canonical, 0), go ((s, canonical) :: env) body)
+    | Lambda (db, body) -> Lambda (db, go env body)
+    | Apply (f, x) -> Apply (go env f, go env x)
+    | Delay t -> Delay (go env t)
+    | Force t -> Force (go env t)
+    | t -> t
   in
-  TermMap.filter (fun term _count ->
-    not (is_subterm_of_any term)
-  ) candidates
+  go [] term
 
-(** Phase 3: Replace shared subterms with variable references and
-    wrap the term in let-bindings for each shared subterm. *)
+(** Replace shared subterms with variable references and wrap in let-bindings.
+
+    Uses alpha-equivalence: subterms that differ only in lambda-bound
+    variable names (but have identical structure and free variables)
+    are recognized as duplicates and shared.
+
+    Count-aware subsumption: a candidate is only removed if ALL its
+    occurrences are within occurrences of a larger candidate. This
+    preserves intermediate TailList positions for field chaining. *)
 let apply_cse term =
-  let counts = count_occurrences term in
-  let candidates = select_candidates counts in
-  let candidates = remove_subsumed candidates in
+  (* Phase 1: Count occurrences using normalized forms as keys.
+     For each normalized key, track (count, first_original_term). *)
+  let norm_counts = ref TermMap.empty in
+  let rec walk term =
+    if not (is_trivial term) && is_pure term && weight term >= min_cse_weight then begin
+      let norm = normalize_term term in
+      let (count, orig) = match TermMap.find_opt norm !norm_counts with
+        | Some (n, orig) -> (n + 1, orig)
+        | None -> (1, term)
+      in
+      norm_counts := TermMap.add norm (count, orig) !norm_counts
+    end;
+    match term with
+    | Apply (f, x) -> walk f; walk x
+    | Lambda (_, body) -> walk body
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk term;
+  (* Phase 2: Select candidates — normalized terms appearing 2+ times *)
+  let candidates = TermMap.filter (fun _ (count, _) -> count >= 2) !norm_counts in
+  (* Remove subsumed candidates: a candidate whose normalized form is a
+     proper subterm of another candidate is redundant — when the larger
+     expression is shared, its subterms are automatically shared too. *)
+  let candidates =
+    let is_subterm_of_any norm =
+      TermMap.exists (fun other_norm _ ->
+        compare_term other_norm norm <> 0 && has_subterm other_norm norm
+      ) candidates
+    in
+    TermMap.filter (fun norm _ -> not (is_subterm_of_any norm)) candidates
+  in
   if TermMap.is_empty candidates then
-    term  (* Nothing to share *)
+    term
   else begin
     (* Assign fresh names to each candidate *)
     let bindings = ref [] in
     let name_map = ref TermMap.empty in
     let counter = ref 0 in
-    TermMap.iter (fun candidate _count ->
+    TermMap.iter (fun norm (_count, orig) ->
       let name = Name (Printf.sprintf "cse_%d" !counter, 0) in
       incr counter;
-      name_map := TermMap.add candidate name !name_map;
-      bindings := (name, candidate) :: !bindings
+      name_map := TermMap.add norm name !name_map;
+      bindings := (name, orig) :: !bindings
     ) candidates;
     let name_map = !name_map in
     let bindings = List.rev !bindings in
 
-    (* Replace all occurrences of candidates with their variable *)
+    (* Replace all occurrences of alpha-equivalent candidates with Var.
+       At each node, normalize and check against the CSE map. *)
     let rec replace term =
-      match TermMap.find_opt term name_map with
-      | Some name -> Var name
-      | None ->
-          match term with
-          | Apply (f, x) -> Apply (replace f, replace x)
-          | Lambda (n, body) -> Lambda (n, replace body)
-          | Delay t -> Delay (replace t)
-          | Force t -> Force (replace t)
-          | t -> t
+      if not (is_trivial term) && weight term >= min_cse_weight then
+        let norm = normalize_term term in
+        match TermMap.find_opt norm name_map with
+        | Some name -> Var name
+        | None -> replace_children term
+      else replace_children term
+    and replace_children = function
+      | Apply (f, x) -> Apply (replace f, replace x)
+      | Lambda (n, body) -> Lambda (n, replace body)
+      | Delay t -> Delay (replace t)
+      | Force t -> Force (replace t)
+      | t -> t
     in
     let body = replace term in
 
-    (* Wrap in let-bindings: Apply(Lambda(name, body), definition) *)
+    (* Wrap in let-bindings: Apply(Lambda(name, body), definition).
+       Use replace_children on definitions to avoid self-referential bindings:
+       we want to replace other CSE candidates within a definition, but NOT
+       replace the definition itself with its own variable. *)
     List.fold_right (fun (name, defn) acc ->
-      (* Also replace candidates within other candidates' definitions,
-         since later candidates may reference earlier ones. *)
-      let defn' = replace defn in
+      let defn' = replace_children defn in
       Apply (Lambda (name, acc), defn')
     ) bindings body
   end
