@@ -48,27 +48,50 @@ let rec count_name_uses name = function
   | Force t -> count_name_uses name t
   | _ -> 0
 
+(** Compute the weight (node count) of a UPLC term.
+    Used by beta_reduce to decide whether inlining multi-use arguments
+    is profitable. *)
+let rec term_weight = function
+  | Var _ | Constant _ | Builtin _ | Error -> 1
+  | Lambda (_, body) -> 1 + term_weight body
+  | Apply (f, x) -> 1 + term_weight f + term_weight x
+  | Delay t -> 1 + term_weight t
+  | Force t -> 1 + term_weight t
+
+(** Check whether inlining an argument of the given weight at the given
+    number of use sites is profitable for code size.
+    The let-binding costs Apply+Lambda (2 nodes) + arg definition (w nodes)
+    + N Var references (N nodes) = 2 + w + N total.
+    Inlining costs N copies of the argument = N * w total.
+    Profitable when 2 + w + N > N * w, i.e., 2 + w > N * (w - 1). *)
+let is_inline_profitable ~weight:w ~uses:n =
+  2 + w > n * (w - 1)
+
 (** Beta reduction for UPLC — single-pass, safe.
-    Only inlines single-use bindings (to avoid code size blowup) and
-    never drops error-containing arguments. Multi-use bindings and
-    unused bindings with Error are left to eliminate_dead_bindings. *)
+    Inlines single-use bindings unconditionally, and multi-use bindings
+    when the argument is small enough that duplication costs less than
+    the let-binding overhead. Never drops error-containing arguments.
+    Unused bindings with Error are left to eliminate_dead_bindings. *)
 let rec beta_reduce = function
   | Apply (Lambda (name, body), arg) ->
       let body' = beta_reduce body in
       let arg' = beta_reduce arg in
       let uses = count_name_uses name body' in
-      if uses = 1 then
-        let var_name = match name with
-          | Name (n, _) -> n
-          | DeBruijn _ -> failwith "Beta reduction not supported for De Bruijn indices"
-        in
-        (* Single use — inline without size increase. Don't recurse into
-           the result to avoid exponential blowup; the fixpoint loop in
-           the optimizer will pick up further reductions. *)
-        uplc_subst var_name arg' body'
+      if uses >= 1 then
+        let w = term_weight arg' in
+        if uses = 1 || is_inline_profitable ~weight:w ~uses then
+          let var_name = match name with
+            | Name (n, _) -> n
+            | DeBruijn _ -> failwith "Beta reduction not supported for De Bruijn indices"
+          in
+          (* Inline: either single use or small enough arg that
+             duplication is cheaper than the let-binding overhead.
+             Don't recurse into the result — the fixpoint loop handles it. *)
+          uplc_subst var_name arg' body'
+        else
+          Apply (Lambda (name, body'), arg')
       else
-        (* 0 uses or 2+ uses — don't inline (let dead binding elimination
-           handle 0 uses with its error check; keep multi-use as-is). *)
+        (* 0 uses — let dead binding elimination handle it *)
         Apply (Lambda (name, body'), arg')
   | Apply (f, arg) ->
       Apply (beta_reduce f, beta_reduce arg)
@@ -296,6 +319,144 @@ let share_z_combinator term =
     let body' = replace_z_combinator z_name term in
     Apply (Lambda (z_name, body'), z_def)
 
+(** Let-floating inward: move let-bindings closer to their use sites.
+    When a binding's variable is only used in one branch of an if-then-else,
+    float the binding into that branch. This reduces the live range of the
+    binding and may enable dead binding elimination when the other branch
+    is taken at runtime.
+
+    Pattern: Apply(Lambda(x, Force(Apply(Apply(Apply(Force(IfThenElse), cond),
+                   Delay(then_br)), Delay(else_br)))), arg)
+    where x is used only in then_br or only in else_br.
+    Float the Apply(Lambda(x, ...), arg) into the relevant Delay branch. *)
+let rec float_lets_inward = function
+  | Apply (Lambda (name, body), arg) ->
+      let body' = float_lets_inward body in
+      let arg' = float_lets_inward arg in
+      (* Check if the body is an if-then-else and x is used in only one branch *)
+      (match body' with
+       | Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
+                              Delay then_br), Delay else_br)) ->
+           let then_uses = count_name_uses name then_br in
+           let else_uses = count_name_uses name else_br in
+           let cond_uses = count_name_uses name cond in
+           if cond_uses = 0 && then_uses > 0 && else_uses = 0 then
+             (* Used only in then-branch: float binding into Delay *)
+             Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
+                                  Delay (Apply (Lambda (name, then_br), arg'))),
+                           Delay else_br))
+           else if cond_uses = 0 && then_uses = 0 && else_uses > 0 then
+             (* Used only in else-branch: float binding into Delay *)
+             Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
+                                  Delay then_br),
+                           Delay (Apply (Lambda (name, else_br), arg'))))
+           else
+             Apply (Lambda (name, body'), arg')
+       | _ -> Apply (Lambda (name, body'), arg'))
+  | Apply (f, x) -> Apply (float_lets_inward f, float_lets_inward x)
+  | Lambda (name, body) -> Lambda (name, float_lets_inward body)
+  | Delay t -> Delay (float_lets_inward t)
+  | Force t -> Force (float_lets_inward t)
+  | term -> term
+
+(** Run let-floating to fixpoint *)
+let float_lets_inward_fixpoint term =
+  let rec go term =
+    let term' = float_lets_inward term in
+    if term = term' then term else go term'
+  in
+  go term
+
+(** Forced builtin prelude: share polymorphic builtins that need Force.
+    Builtins like headList, tailList, sndPair require Force (or Force Force)
+    to instantiate their type parameters. When the same forced builtin
+    appears 2+ times, the overhead of repeating Force(Builtin X) is wasteful.
+    This pass binds each once at the outermost scope and references via Var.
+
+    Approach inspired by Aiken's "forced builtin pre-application" prelude. *)
+module BuiltinMap = Map.Make(struct
+  type t = term
+  let compare = Cse.compare_term
+end)
+
+(** Collect forced-builtin subterms and their occurrence counts.
+    Matches Force(Builtin X) and Force(Force(Builtin X)). *)
+let collect_forced_builtins term =
+  let counts = ref BuiltinMap.empty in
+  let bump t =
+    let cur = match BuiltinMap.find_opt t !counts with
+      | Some n -> n | None -> 0
+    in
+    counts := BuiltinMap.add t (cur + 1) !counts
+  in
+  let rec walk = function
+    | Force (Force (Builtin _)) as t -> bump t
+    | Force (Builtin _) as t -> bump t
+    | Apply (f, x) -> walk f; walk x
+    | Lambda (_, body) -> walk body
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Var _ | Constant _ | Error | Builtin _ -> ()
+  in
+  walk term;
+  !counts
+
+(** Replace forced-builtin patterns with variable references *)
+let rec replace_forced_builtins name_map = function
+  | (Force (Force (Builtin _)) as t) ->
+      (match BuiltinMap.find_opt t name_map with
+       | Some name -> Var name | None -> t)
+  | (Force (Builtin _) as t) ->
+      (match BuiltinMap.find_opt t name_map with
+       | Some name -> Var name | None -> t)
+  | Apply (f, x) ->
+      Apply (replace_forced_builtins name_map f,
+             replace_forced_builtins name_map x)
+  | Lambda (n, body) -> Lambda (n, replace_forced_builtins name_map body)
+  | Delay t -> Delay (replace_forced_builtins name_map t)
+  | Force t -> Force (replace_forced_builtins name_map t)
+  | t -> t
+
+(** Build the forced builtin prelude: wrap the body in let-bindings for
+    each multiply-occurring forced builtin.
+    Profitability check (node count):
+    - Replacing N copies of weight-w term with N Var refs + 1 binding
+      saves N*w - N*1 - (2 + w) = (N-1)*(w-1) - 3 nodes.
+    - Profitable when (N-1)*(w-1) > 3.
+    - Force(Builtin X)       w=2: need N > 4, i.e., 5+ occurrences
+    - Force(Force(Builtin X)) w=3: need N > 2.5, i.e., 3+ occurrences *)
+let share_forced_builtins term =
+  let counts = collect_forced_builtins term in
+  let candidates = BuiltinMap.filter (fun fb_term count ->
+    let w = term_weight fb_term in
+    (* (count-1)*(w-1) > 3 — the Apply+Lambda+defn overhead is 2+w nodes,
+       each of the count-1 additional references saves w-1 nodes *)
+    (count - 1) * (w - 1) > 2 + w
+  ) counts in
+  if BuiltinMap.is_empty candidates then term
+  else begin
+    let name_map = ref BuiltinMap.empty in
+    let bindings = ref [] in
+    let counter = ref 0 in
+    BuiltinMap.iter (fun fb_term _count ->
+      let builtin_str = match fb_term with
+        | Force (Force (Builtin b)) -> string_of_builtin b
+        | Force (Builtin b) -> string_of_builtin b
+        | _ -> Printf.sprintf "fb%d" !counter
+      in
+      let name = Name (Printf.sprintf "_%s" builtin_str, 0) in
+      incr counter;
+      name_map := BuiltinMap.add fb_term name !name_map;
+      bindings := (name, fb_term) :: !bindings
+    ) candidates;
+    let body' = replace_forced_builtins !name_map term in
+    (* Wrap in let-bindings (innermost first, so later bindings can
+       reference earlier ones — though forced builtins are independent) *)
+    List.fold_left (fun acc (name, defn) ->
+      Apply (Lambda (name, acc), defn)
+    ) body' !bindings
+  end
+
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
   match level with
@@ -325,12 +486,15 @@ let optimize_at_level level term =
           |> beta_reduce
           |> constant_fold
           |> eta_reduce_fixpoint
+          |> float_lets_inward_fixpoint
           |> eliminate_dead_bindings_fixpoint
         in
         if term = term' then term else fixpoint term'
       in
       term
-      |> share_z_combinator   (* Share Z combinator before other passes *)
-      |> fixpoint              (* Run standard passes to fixpoint *)
-      |> Cse.apply_cse        (* CSE on the fully reduced term *)
+      |> share_z_combinator      (* Share Z combinator before other passes *)
+      |> fixpoint                 (* Run standard passes to fixpoint *)
+      |> Cse.apply_cse           (* CSE on the fully reduced term *)
       |> eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
+      |> share_forced_builtins   (* Hoist forced builtins last — must be *)
+                                  (* outermost to avoid scope issues with CSE *)
