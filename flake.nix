@@ -46,6 +46,8 @@
             
             # Testing libraries
             ocamlPackages.ounit2
+            ocamlPackages.qcheck
+            ocamlPackages.qcheck-ounit
             
             # Plutus VM (for testing UPLC output)
             pluc.packages.${system}.pluc

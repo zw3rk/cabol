@@ -1,0 +1,15 @@
+name = "zw3rk/cabol-references"
+version = "0.0.0"
+plutus = "v3"
+license = "Apache-2.0"
+description = "Reference validators for CABOL equivalence testing"
+
+[repository]
+user = "zw3rk"
+project = "cabol-references"
+platform = "github"
+
+[[dependencies]]
+name = "aiken-lang/stdlib"
+version = "v2"
+source = "github"

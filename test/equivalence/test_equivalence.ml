@@ -1,0 +1,347 @@
+(* Cross-language property-based equivalence tests: CABOL vs Aiken.
+ *
+ * Generates random ScriptContext inputs, evaluates both CABOL-compiled
+ * and Aiken-compiled UPLC, and verifies identical accept/reject behavior.
+ * An oracle function provides independent ground-truth validation.
+ *
+ * Evaluators:
+ *   - CABOL contracts: pluc (V1-style UPLC)
+ *   - Aiken contracts: aiken uplc eval (V3-style UPLC with case/constr)
+ *
+ * Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+ * Licensed under Apache 2.0 *)
+
+open OUnit2
+open QCheck
+
+(* ── File path resolution ──────────────────────────────────────────── *)
+
+(* Locate the project root by searching upward for flake.nix *)
+let find_project_root () =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "flake.nix") then dir
+    else
+      let parent = Filename.dirname dir in
+      if parent = dir then failwith "Cannot find project root (no flake.nix)"
+      else search parent
+  in
+  search (Sys.getcwd ())
+
+let project_root = find_project_root ()
+
+let cabol_golden_dir = Filename.concat project_root "test/golden"
+let aiken_compiled_dir = Filename.concat project_root "comparison/compiled"
+
+(* ── Evaluator result type ─────────────────────────────────────────── *)
+
+type eval_result =
+  | Accept  (* validator returned (con unit ()) *)
+  | Reject  (* validator errored / crashed *)
+  | Error of string  (* evaluator itself failed *)
+
+let string_of_result = function
+  | Accept -> "Accept"
+  | Reject -> "Reject"
+  | Error s -> Printf.sprintf "Error(%s)" s
+
+let result_eq a b = match a, b with
+  | Accept, Accept | Reject, Reject -> true
+  | Error _, Error _ -> true  (* both errored *)
+  | _ -> false
+
+(* ── Shell helpers ─────────────────────────────────────────────────── *)
+
+(* Run a command and return (exit_code, stdout, stderr) *)
+let run_command cmd =
+  let stdout_file = Filename.temp_file "equiv_stdout" ".txt" in
+  let stderr_file = Filename.temp_file "equiv_stderr" ".txt" in
+  let full_cmd = Printf.sprintf "%s >%s 2>%s"
+    cmd (Filename.quote stdout_file) (Filename.quote stderr_file) in
+  let exit_code = Sys.command full_cmd in
+  let read_file f =
+    let ic = open_in f in
+    let n = in_channel_length ic in
+    let s = Bytes.create n in
+    really_input ic s 0 n;
+    close_in ic;
+    Bytes.to_string s
+  in
+  let stdout_s = read_file stdout_file in
+  let stderr_s = read_file stderr_file in
+  Sys.remove stdout_file;
+  Sys.remove stderr_file;
+  (exit_code, stdout_s, stderr_s)
+
+(* ── pluc evaluator (for CABOL contracts) ──────────────────────────── *)
+
+(* Evaluate a UPLC file with pluc, passing a ScriptContext Data argument. *)
+let eval_pluc uplc_file ctx_arg =
+  if not (Sys.file_exists uplc_file) then
+    Error (Printf.sprintf "File not found: %s" uplc_file)
+  else
+    let cmd = Printf.sprintf "pluc %s --arg %s"
+      (Filename.quote uplc_file) (Filename.quote ctx_arg) in
+    let (exit_code, stdout_s, stderr_s) = run_command cmd in
+    if exit_code = 0 then begin
+      (* pluc returns 0 on successful evaluation *)
+      if String.length stdout_s >= 12 &&
+         let trimmed = String.trim stdout_s in
+         (* Check if output contains (con unit ()) *)
+         try let _ = Str.search_forward
+               (Str.regexp_string "(con unit ())") trimmed 0 in true
+         with Not_found -> false
+      then Accept
+      else
+        (* Exit 0 but no (con unit ()) — might be a partial application *)
+        Error (Printf.sprintf "pluc returned 0 but unexpected output: %s"
+          (String.trim stdout_s))
+    end else
+      (* Non-zero exit = validator rejected / errored *)
+      if String.length stderr_s > 0 &&
+         (try let _ = Str.search_forward
+                (Str.regexp_string "Evaluation error") stderr_s 0 in true
+          with Not_found -> false)
+      then Reject
+      else if exit_code <> 0 then Reject
+      else Error (Printf.sprintf "pluc error: %s" (String.trim stderr_s))
+
+(* ── aiken uplc eval evaluator (for Aiken contracts) ───────────────── *)
+
+(* Evaluate a UPLC file with aiken uplc eval, passing ScriptContext.
+ * aiken uplc eval outputs JSON on success: {"result": "...", "cpu": N, "mem": N}
+ * On failure: exits with code 1 and error on stderr. *)
+let eval_aiken uplc_file ctx_arg =
+  if not (Sys.file_exists uplc_file) then
+    Error (Printf.sprintf "File not found: %s" uplc_file)
+  else
+    let cmd = Printf.sprintf "nix run nixpkgs#aiken -- uplc eval %s %s"
+      (Filename.quote uplc_file) (Filename.quote ctx_arg) in
+    let (exit_code, stdout_s, _stderr_s) = run_command cmd in
+    if exit_code = 0 then begin
+      (* Parse JSON output for result field *)
+      let trimmed = String.trim stdout_s in
+      if try let _ = Str.search_forward
+               (Str.regexp_string "(con unit ())") trimmed 0 in true
+         with Not_found -> false
+      then Accept
+      else if try let _ = Str.search_forward
+                     (Str.regexp_string "(con bool True)") trimmed 0 in true
+              with Not_found -> false
+      then Accept
+      else
+        Error (Printf.sprintf "aiken returned 0 but unexpected output: %s"
+          (String.sub trimmed 0 (min 100 (String.length trimmed))))
+    end else
+      (* Non-zero exit = validator crashed / rejected *)
+      Reject
+
+(* ── ScriptContext Data builders ───────────────────────────────────── *)
+
+(* Encode a byte array as hex string for Data format: B #aabbccdd *)
+let hex_of_bytes bytes =
+  let buf = Buffer.create (List.length bytes * 2) in
+  List.iter (fun b -> Buffer.add_string buf (Printf.sprintf "%02x" b)) bytes;
+  Buffer.contents buf
+
+(* Build a V3 TxInfo Data value.
+ * V3 TxInfo fields (16 total):
+ *   0: inputs, 1: ref_inputs, 2: outputs, 3: fee,
+ *   4: mint, 5: certs, 6: withdrawals, 7: validity_range,
+ *   8: signatories, 9: redeemers, 10: datums, 11: id,
+ *   12: votes, 13: proposals, 14: treasury, 15: donation *)
+let build_txinfo ~signatories ~validity_range =
+  let sigs_str = match signatories with
+    | [] -> "List []"
+    | sigs ->
+      let items = List.map (fun s -> Printf.sprintf "B #%s" s) sigs in
+      Printf.sprintf "List [%s]" (String.concat ", " items)
+  in
+  Printf.sprintf
+    "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], %s, %s, \
+     Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+    validity_range sigs_str
+
+(* Build a V3 ValidityRange Data value.
+ * ValidityRange = Constr 0 [LowerBound, UpperBound]
+ * Bound = Constr 0 [BoundType, IsInclusive]
+ * BoundType: Finite(n) = Constr 1 [I n], NegInf = Constr 0 [], PosInf = Constr 2 [] *)
+let build_validity_range ~lower =
+  let lower_bound = Printf.sprintf
+    "Constr 0 [Constr 1 [I %d], B #01]" lower in
+  let upper_bound = "Constr 0 [Constr 2 [], B #01]" in
+  Printf.sprintf "Constr 0 [%s, %s]" lower_bound upper_bound
+
+(* Build a Spending ScriptContext Data value.
+ * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+ * ScriptInfo(Spending) = Constr 1 [OutputReference, Option<Datum>]
+ * OutputReference = Constr 0 [TxId, Index]
+ * Option<Datum> = Constr 0 [datum] (Some) *)
+let build_spending_ctx ~datum ~txinfo =
+  let script_info = Printf.sprintf
+    "Constr 1 [Constr 0 [B #00, I 0], Constr 0 [%s]]" datum in
+  Printf.sprintf "(con data (Constr 0 [%s, Constr 0 [], %s]))"
+    txinfo script_info
+
+(* ── Vesting contract test ─────────────────────────────────────────── *)
+
+(* Scenario for the vesting contract *)
+type vesting_scenario = {
+  beneficiary_pkh : string;   (* hex-encoded PKH *)
+  deadline : int;             (* deadline timestamp *)
+  range_start : int;          (* validity range lower bound *)
+  signatories : string list;  (* hex-encoded PKHs of signers *)
+}
+
+(* Oracle: predict vesting contract result from scenario.
+ * Accept iff: beneficiary is in signatories AND deadline < range_start *)
+let vesting_oracle scenario =
+  let signed = List.exists
+    (fun s -> s = scenario.beneficiary_pkh)
+    scenario.signatories in
+  let time_ok = scenario.deadline < scenario.range_start in
+  if signed && time_ok then Accept else Reject
+
+(* Build ScriptContext Data string from vesting scenario *)
+let vesting_to_ctx scenario =
+  let datum = Printf.sprintf "Constr 0 [B #%s, I %d]"
+    scenario.beneficiary_pkh scenario.deadline in
+  let vrange = build_validity_range ~lower:scenario.range_start in
+  let txinfo = build_txinfo
+    ~signatories:scenario.signatories ~validity_range:vrange in
+  build_spending_ctx ~datum ~txinfo
+
+(* Pretty-print a vesting scenario for error reporting *)
+let string_of_vesting_scenario s =
+  Printf.sprintf
+    "{beneficiary=%s, deadline=%d, range_start=%d, signers=[%s]}"
+    s.beneficiary_pkh s.deadline s.range_start
+    (String.concat "," s.signatories)
+
+(* QCheck generator for vesting scenarios.
+ * Biased to exercise both accept and reject paths:
+ *   - 50% chance beneficiary is included in signatories
+ *   - Deadline and range_start drawn from overlapping ranges *)
+let gen_vesting_scenario : vesting_scenario Gen.t =
+  let open Gen in
+  (* Generate a 4-byte PKH as hex string *)
+  let gen_pkh =
+    let+ bytes = list_repeat 4 (int_range 0 255) in
+    hex_of_bytes bytes
+  in
+  let* beneficiary_pkh = gen_pkh in
+  let* deadline = int_range 0 10000 in
+  let* range_start = int_range 0 10000 in
+  let* include_beneficiary = bool in
+  let* extra_count = int_range 0 3 in
+  let* extra_sigs = list_repeat extra_count gen_pkh in
+  let signatories =
+    if include_beneficiary then beneficiary_pkh :: extra_sigs
+    else extra_sigs
+  in
+  return { beneficiary_pkh; deadline; range_start; signatories }
+
+let arb_vesting_scenario : vesting_scenario arbitrary =
+  make ~print:string_of_vesting_scenario gen_vesting_scenario
+
+(* ── Test runner ───────────────────────────────────────────────────── *)
+
+(* Evaluate a CABOL contract with pluc *)
+let eval_cabol_contract name ctx =
+  let uplc_file = Filename.concat cabol_golden_dir
+    (Printf.sprintf "%s.uplc" name) in
+  eval_pluc uplc_file ctx
+
+(* Evaluate an Aiken contract with aiken uplc eval *)
+let eval_aiken_contract name ctx =
+  let uplc_file = Filename.concat aiken_compiled_dir
+    (Printf.sprintf "%s_aiken.uplc" name) in
+  eval_aiken uplc_file ctx
+
+(* ── Individual test cases ─────────────────────────────────────────── *)
+
+(* Test always_accept: both CABOL and Aiken should accept any context *)
+let test_always_accept _ctx =
+  let dummy_ctx =
+    let vrange = build_validity_range ~lower:0 in
+    let txinfo = build_txinfo ~signatories:[] ~validity_range:vrange in
+    build_spending_ctx ~datum:"Constr 0 [I 42]" ~txinfo
+  in
+  let cabol_result = eval_cabol_contract "always_accept" dummy_ctx in
+  let aiken_result = eval_aiken_contract "always_accept" dummy_ctx in
+  assert_equal ~printer:string_of_result Accept cabol_result
+    ~msg:"CABOL always_accept should accept";
+  assert_equal ~printer:string_of_result Accept aiken_result
+    ~msg:"Aiken always_accept should accept";
+  assert_equal ~printer:string_of_result cabol_result aiken_result
+    ~msg:"CABOL and Aiken always_accept should agree"
+
+(* Test always_reject: both CABOL and Aiken should reject any context *)
+let test_always_reject _ctx =
+  let dummy_ctx =
+    let vrange = build_validity_range ~lower:0 in
+    let txinfo = build_txinfo ~signatories:[] ~validity_range:vrange in
+    build_spending_ctx ~datum:"Constr 0 [I 42]" ~txinfo
+  in
+  let cabol_result = eval_cabol_contract "minimal" dummy_ctx in
+  let aiken_result = eval_aiken_contract "always_reject" dummy_ctx in
+  assert_equal ~printer:string_of_result Reject cabol_result
+    ~msg:"CABOL minimal should reject";
+  assert_equal ~printer:string_of_result Reject aiken_result
+    ~msg:"Aiken always_reject should reject";
+  assert_equal ~printer:string_of_result cabol_result aiken_result
+    ~msg:"CABOL and Aiken reject should agree"
+
+(* Property test: vesting contract equivalence *)
+let test_vesting_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:100 ~name:"vesting_equivalence" arb_vesting_scenario
+      (fun scenario ->
+        let ctx = vesting_to_ctx scenario in
+        let oracle_result = vesting_oracle scenario in
+        let cabol_result = eval_cabol_contract "vesting" ctx in
+        let aiken_result = eval_aiken_contract "vesting" ctx in
+        (* Three-way comparison: CABOL == Aiken == Oracle *)
+        let cabol_ok = result_eq cabol_result oracle_result in
+        let aiken_ok = result_eq aiken_result oracle_result in
+        let cross_ok = result_eq cabol_result aiken_result in
+        if not (cabol_ok && aiken_ok && cross_ok) then begin
+          Printf.eprintf "\n=== EQUIVALENCE FAILURE ===\n";
+          Printf.eprintf "Scenario: %s\n" (string_of_vesting_scenario scenario);
+          Printf.eprintf "Oracle:   %s\n" (string_of_result oracle_result);
+          Printf.eprintf "CABOL:    %s\n" (string_of_result cabol_result);
+          Printf.eprintf "Aiken:    %s\n" (string_of_result aiken_result);
+          Printf.eprintf "===========================\n%!"
+        end;
+        cabol_ok && aiken_ok && cross_ok))
+
+(* ── Check prerequisites ──────────────────────────────────────────── *)
+
+let check_prerequisites _ctx =
+  (* Verify required files exist *)
+  let required_files = [
+    Filename.concat cabol_golden_dir "always_accept.uplc", "CABOL always_accept";
+    Filename.concat cabol_golden_dir "minimal.uplc", "CABOL minimal (always_reject)";
+    Filename.concat cabol_golden_dir "vesting.uplc", "CABOL vesting";
+    Filename.concat aiken_compiled_dir "always_accept_aiken.uplc", "Aiken always_accept";
+    Filename.concat aiken_compiled_dir "always_reject_aiken.uplc", "Aiken always_reject";
+    Filename.concat aiken_compiled_dir "vesting_aiken.uplc", "Aiken vesting";
+  ] in
+  List.iter (fun (path, desc) ->
+    if not (Sys.file_exists path) then
+      assert_failure (Printf.sprintf "Missing prerequisite: %s (%s)" desc path)
+  ) required_files;
+  (* Verify pluc is available *)
+  let (exit_code, _, _) = run_command "pluc --version" in
+  if exit_code <> 0 then
+    assert_failure "pluc not found in PATH (enter nix develop shell)"
+
+(* ── Test suite ────────────────────────────────────────────────────── *)
+
+let suite = "Equivalence Tests" >::: [
+  "prerequisites"   >:: check_prerequisites;
+  "always_accept"   >:: test_always_accept;
+  "always_reject"   >:: test_always_reject;
+  test_vesting_equivalence;
+]
+
+let () = run_test_tt_main suite

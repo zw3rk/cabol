@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration compile-aiken-refs test-equivalence
 
 # Default target
 help: ## Show this help message
@@ -185,3 +185,12 @@ test-pluc-costs: ## 📊 Measure UPLC execution costs with mock ScriptContext
 test-pluc-integration: ## End-to-end pluc evaluation with mock ScriptContext
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_pluc_integration.sh
+
+# ─── Cross-language equivalence targets ────────────────────────────────
+
+compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
+	@./scripts/compile_aiken_references.sh
+
+test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
+	@echo "Running cross-language equivalence tests..."
+	@dune exec test/equivalence/test_equivalence.exe
