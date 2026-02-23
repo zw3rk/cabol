@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# O3 optimization correctness tests.
+#
+# Compiles integration-tested contracts at O3, then runs the same pluc
+# integration test suite against the O3 output. If every test that passes
+# at O1 also passes at O3, the optimizations are semantics-preserving.
+#
+# Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+# Licensed under Apache 2.0
+
+set -euo pipefail
+
+# Contracts that have integration test scenarios in test_pluc_integration.sh
+CONTRACTS=(
+  always_accept
+  test_simple_accept
+  minimal
+  vesting
+  time_validation_test
+  test_goto_def
+  loop_test
+)
+
+TMPDIR=$(mktemp -d)
+trap 'rm -rf "$TMPDIR"' EXIT
+
+echo "Compiling contracts at O3..."
+FAIL=0
+for name in "${CONTRACTS[@]}"; do
+  src="test/contracts/${name}.cabol"
+  if [ ! -f "$src" ]; then
+    echo "  SKIP $name (source not found)"
+    continue
+  fi
+  if dune exec cabol -- compile --stdout -O 3 "$src" > "$TMPDIR/${name}.uplc" 2>/dev/null; then
+    echo "  compiled $name"
+  else
+    echo "  FAIL  $name (compilation error)"
+    FAIL=$((FAIL + 1))
+  fi
+done
+
+if [ "$FAIL" -gt 0 ]; then
+  echo ""
+  echo "O3 compilation failed for $FAIL contract(s) — aborting."
+  exit 1
+fi
+
+echo ""
+echo "Running integration tests against O3 output..."
+echo ""
+
+export GOLDEN_DIR="$TMPDIR"
+exec "$(dirname "$0")/test_pluc_integration.sh"

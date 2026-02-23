@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration compile-aiken-refs test-equivalence
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness compile-aiken-refs test-equivalence
 
 # Default target
 help: ## Show this help message
@@ -185,6 +185,10 @@ test-pluc-costs: ## 📊 Measure UPLC execution costs with mock ScriptContext
 test-pluc-integration: ## End-to-end pluc evaluation with mock ScriptContext
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_pluc_integration.sh
+
+test-o3-correctness: ## Verify O3 optimizations preserve accept/reject behavior
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/test_o3_correctness.sh
 
 # ─── Cross-language equivalence targets ────────────────────────────────
 

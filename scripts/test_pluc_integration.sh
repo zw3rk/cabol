@@ -10,7 +10,7 @@
 set -euo pipefail
 
 PLUC="${PLUC:-pluc}"
-GOLDEN_DIR="test/golden"
+GOLDEN_DIR="${GOLDEN_DIR:-test/golden}"
 PASS=0
 FAIL=0
 SKIP=0
