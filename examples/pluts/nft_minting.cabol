@@ -71,6 +71,6 @@ VALIDATE-CONTRACT.
                  REJECT BECAUSE "Invalid action"
            END-EVALUATE.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT PLUTS-NFT-MINTING.

@@ -37,6 +37,6 @@
       * Check owner signature
            VALIDATE SIGNATURE OF OWNER-PKH.
            
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT HELLO-VALIDATOR.

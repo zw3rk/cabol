@@ -58,6 +58,6 @@
               REJECT BECAUSE "Required UTXO not spent"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT NFT-MINTING.

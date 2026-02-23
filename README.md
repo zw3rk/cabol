@@ -141,7 +141,7 @@ MAIN.
     ELSE
         REJECT TRANSACTION
     END-IF.
-    GO-BACK.
+    ACCEPT.
 
 END CONTRACT MyContract.
 ```

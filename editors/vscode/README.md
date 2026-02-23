@@ -164,7 +164,7 @@ LINKAGE SECTION.
 PROCEDURE DIVISION.
 MAIN.
     -- Your contract logic here
-    GO-BACK.
+    ACCEPT.
 
 END CONTRACT MyContract.
 ```

@@ -53,9 +53,9 @@
 | CALL literal | DONE | Maps to builtins: SHA256, Blake2b, get-current-time |
 | CALL identifier | DONE | Compile-time dispatch via equalsByteString comparison chain |
 | DISPLAY | DONE | Debug output |
-| ACCEPT | DONE | Transaction acceptance |
+| ACCEPT | DONE | Transaction acceptance (preferred idiom for validator success) |
 | REJECT | DONE | Transaction rejection |
-| GOBACK | DONE | With RETURNING clause |
+| GOBACK | DONE | Return to caller; supports RETURNING clause for explicit values |
 | VALIDATE SIGNATURE | DONE | NullList-based iteration via EqualsData, V3 txInfo field 8 |
 | VALIDATE TIME | DONE | V3 POSIXTimeRange destructuring from txInfo field 7 |
 | ASSERT | DONE | OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE |

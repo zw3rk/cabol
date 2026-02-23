@@ -40,6 +40,6 @@
               REJECT BECAUSE "Deadline not reached"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT PLUTS-VESTING.

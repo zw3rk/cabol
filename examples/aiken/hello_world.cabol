@@ -37,6 +37,6 @@
       * Check owner has signed
            VALIDATE SIGNATURE OF OWNER.
            
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT HELLO-WORLD.

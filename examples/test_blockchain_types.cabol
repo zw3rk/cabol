@@ -64,6 +64,6 @@
            END-IF.
       *
       * Additional validation would check outputs, minting, etc.
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT TOKEN-SALE-CONTRACT.

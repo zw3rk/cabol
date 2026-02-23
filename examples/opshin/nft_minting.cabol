@@ -58,6 +58,6 @@
               REJECT BECAUSE "Must mint exactly one token"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT OPSHIN-NFT-MINTING.

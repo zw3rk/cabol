@@ -43,6 +43,6 @@
               REJECT BECAUSE "vesting conditions not met"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT PLUTARCH-VESTING.

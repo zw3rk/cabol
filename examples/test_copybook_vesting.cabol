@@ -54,6 +54,6 @@
                END-IF
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
       *
        END CONTRACT VESTING-WITH-COPYBOOKS.

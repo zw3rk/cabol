@@ -38,6 +38,6 @@
       * Check deadline has been reached
            VALIDATE TIME-RANGE IS AFTER DEADLINE.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT VESTING.

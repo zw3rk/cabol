@@ -70,6 +70,6 @@
               REJECT BECAUSE "invalid NFT mint"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT PLUTARCH-NFT-MINTING.

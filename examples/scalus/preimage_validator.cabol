@@ -50,6 +50,6 @@
               REJECT BECAUSE "Requires exactly one signature"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT PREIMAGE-VALIDATOR.

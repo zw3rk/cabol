@@ -162,7 +162,7 @@ PROCEDURE DIVISION.
         * In CABOL, bitwise operations would be exposed through
         * COMPUTE statements or special functions
         * (exact syntax to be determined in future phases)
-        GO-BACK.
+        ACCEPT.
 
 END CONTRACT bitwise-example.
 ```
@@ -184,7 +184,7 @@ PROCEDURE DIVISION.
         * BLS operations would be exposed through special
         * CABOL functions for pairing-based cryptography
         * (exact syntax to be determined in future phases)
-        GO-BACK.
+        ACCEPT.
 
 END CONTRACT zk-verify.
 ```

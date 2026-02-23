@@ -38,6 +38,6 @@
       * Check owner signed
            VALIDATE SIGNATURE OF OWNER.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT HELLO-PLUTS.

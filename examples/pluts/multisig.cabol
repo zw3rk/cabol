@@ -56,6 +56,6 @@
               REJECT BECAUSE "Threshold not met"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT PLUTS-MULTISIG.

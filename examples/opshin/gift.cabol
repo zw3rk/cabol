@@ -32,6 +32,6 @@
       * Beneficiary must sign the transaction
            VALIDATE SIGNATURE OF BENEFICIARY.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT GIFT.

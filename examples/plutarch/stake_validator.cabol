@@ -48,6 +48,6 @@
               REJECT BECAUSE "invalid stake validation"
            END-IF.
       *
-           GO-BACK.
+           ACCEPT.
 
        END CONTRACT STAKE-VALIDATOR.

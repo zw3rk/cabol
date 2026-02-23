@@ -355,9 +355,9 @@ class cabol_lsp_server =
                       ("UNTIL", "Loop condition");
                       ("END-PERFORM", "End of PERFORM");
                       ("DISPLAY", "Display output");
-                      ("ACCEPT", "Accept transaction");
+                      ("ACCEPT", "Accept transaction (preferred for validator success)");
                       ("REJECT", "Reject transaction");
-                      ("GOBACK", "Return from contract");
+                      ("GOBACK", "Return from contract (use ACCEPT for simple acceptance)");
                       ("VALIDATE", "Validate transaction data");
                       ("ASSERT", "Assert condition");
                       ("PIC", "Picture clause - defines data format");
@@ -767,8 +767,8 @@ class cabol_lsp_server =
                 ("UNTIL", "Loop condition");
                 ("END-PERFORM", "End perform loop");
                 ("DISPLAY", "Display value");
-                ("ACCEPT", "Accept transaction");
-                ("GOBACK", "Return from contract");
+                ("ACCEPT", "Accept transaction (preferred for validator success)");
+                ("GOBACK", "Return from contract (use ACCEPT for simple acceptance)");
                 ("RETURNING", "Return value");
                 ("REJECT", "Reject transaction");
                 ("TRANSACTION", "Transaction keyword");

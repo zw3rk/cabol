@@ -122,7 +122,7 @@ PROCEDURE DIVISION.
 MAIN-LOGIC.
     VALIDATE SIGNATURE OF BENEFICIARY-PKH.
     VALIDATE TIME-RANGE IS AFTER DEADLINE-TIMESTAMP.
-    GO-BACK.
+    ACCEPT.
 ```
 
 Two validation checks:
@@ -132,7 +132,7 @@ Two validation checks:
 2. **Time check**: the transaction's validity range lower bound must be
    after `DEADLINE-TIMESTAMP`.
 
-If both pass, `GO-BACK` returns unit (success). If either fails, the
+If both pass, `ACCEPT` returns unit (success). If either fails, the
 compiled UPLC halts with an error (script failure = funds stay locked).
 
 ---
@@ -612,7 +612,7 @@ MAIN-LOGIC.
     IF WS-MINTED-ASSET-QTY IS NOT EQUAL TO 1
        REJECT BECAUSE "NFT QUANTITY MUST BE 1"
     END-IF.
-    GO-BACK.
+    ACCEPT.
 ```
 
 ### 7b. Compilation and Serialization
