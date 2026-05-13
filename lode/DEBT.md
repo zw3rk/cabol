@@ -1,6 +1,11 @@
 # CABOL Technical Debt
 
-> Last updated: 2026-02-22
+> Last updated: 2026-05-13
+
+**2026-05 cleanup:** `src/lsp/analysis_engine.ml` and four stale test
+files (`debug_parse.ml`, `trace_parser.ml`, `test_paren_lexer.ml`,
+`test_parser_fix.ml`) were deleted. The dead-code section below
+reflects the pre-cleanup state for historical context.
 
 ## Dead Code
 

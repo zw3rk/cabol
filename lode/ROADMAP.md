@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-02-22
+> Last updated: 2026-05-13
 
 ## Completed Work
 
@@ -82,57 +82,87 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
   Added VByteString and PMkCons/PMkNilData to CPS for Data list construction.
 - **Dead parser cleanup** — Removed orphaned parse_enhanced.ml and
   error_report_enhanced.mli (no implementation, not compiled).
-- Compilation: 29/29 contracts compile; 10 pluc integration tests pass;
-  29 golden files pass pluc parse validation; 52 dune tests pass
+- Compilation: 29/29 contracts compile; 13 pluc integration tests pass
+  at both O1 and O3; 31 golden files pass pluc parse validation; 64
+  dune tests pass.
+
+### 2026-05 Correctness Round
+
+- **GAP-H8 INSPECT TALLYING** — `InspectIdentifier` now compares with
+  `PEqualsData` (was `PEq`), projects TxOutRef out of TxInInfo when
+  `for_what` is bound by SELECT UTXO-REFERENCE, and resolves
+  FIELD-INDEX targets via `with_iter_list`. 3 new pluc reject scenarios.
+- **Sequence preservation** — `CpsPatterns.sequence` no longer drops
+  nested `TLet` bodies; threads `rest` to the terminal `VUnit` via the
+  general `has_terminal_unit` / `replace_terminal_unit` helpers.
+- **Loop accumulator threading** — LINKAGE-bound accumulators are now
+  read once from the outer context for the initial loop call, then
+  shadowed inside the body via `local_overrides` so `ADD I TO TOTAL`
+  re-binds the threaded lambda parameter.
+- **GAP-M10 SELECT SCRIPT-HASH** — Binds the named identifier to a
+  Data ByteString (`B hash_bytes`) via `PBData`.
+- **GAP-H9 array assignment (static index)** — `ListUpdate.update_at_index`
+  builds the fresh list via `headList` / `tailList` / `mkCons` chains.
+  Continuation-style API; all three call sites (MOVE / ADD / SUBTRACT)
+  updated.
+- **Bytestring hex rendering** — `uplc_pp.ml` and `uplc_pp_compact.ml`
+  use raw hex (was decimal `\NNN` escapes; pluc-incompatible).
+- **GAP-L8 LSP dead code** — `analysis_engine.ml` deleted; four stale
+  test files removed.
+- **CI** — `.github/workflows/ci.yml` runs build, dune tests,
+  pluc-parse, pluc integration, O3 correctness on every push/PR.
 
 ---
 
 ## Remaining Work
 
-### Priority 1: Test Coverage (13 features untested)
+### Priority 1: nft-mint Runtime Acceptance (Map-Field Navigation)
+
+`SCR-MINTED-VALUE FIELD-INDEX MINT` typed as `Map CurrencySymbol (Map
+TokenName Integer)`. Multi-level codegen currently emits
+`UnConstrData → SndPair → HeadList` for every group level, but Map
+fields require `UnMapData` + `FstPair` / `SndPair`. nft-mint's
+`SCR-MINTED-QUANTITY(1)` blows up at runtime with a type-mismatch
+without this. (GAP-N1.)
+
+### Priority 2: WS-OCCURS Initialization
+
+`01 G. 05 NUMS PIC 9(5) OCCURS 3 TIMES VALUE ZERO.` currently binds
+`NUMS` to the integer `0` rather than a Plutus list. Affects both
+READ and WRITE; pre-existing. (GAP-N2.)
+
+### Priority 3: Test Coverage (13 features untested)
 
 The following DONE features lack dedicated contract tests:
 - STRING (concatenation with DELIMITED BY)
 - UNSTRING (delimiter splitting)
 - SEARCH / SEARCH ALL (table lookup)
 - CALL literal / CALL identifier (builtin dispatch)
-- INSPECT TALLYING / REPLACING / ALL / ANY ASSET
+- INSPECT REPLACING / ALL / ANY ASSET
 - PERFORM THRU (paragraph range)
 - MOVE CORRESPONDING (group-to-group transfer)
 - ASSERT (OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE)
 
-Need ~6 new test contracts to cover these features.
+INSPECT TALLYING is now covered by the nft-mint reject scenarios.
 
-### Priority 2: nft-mint Runtime Correctness
+### Priority 4: Dynamic-Index Array Update
 
-nft-mint compiles with FIELD-INDEX clauses and multi-level hierarchical codegen
-is now implemented (GAP-H7 resolved). Remaining runtime issues:
-- INSPECT TALLYING compares whole TxInInfo against TxOutRef (type mismatch, GAP-H8)
-- Array assignment (MOVE TO array element) not implemented — TError at runtime (GAP-H9)
-- Map-based fields (MINT value): sub-field access requires UnMapData + FstPair/SndPair
-  instead of UnConstrData (type-aware codegen, deferred)
+`ListUpdate.update_at_dynamic_index` still emits a runtime `TError`.
+Implementation needs a recursive `fix` traversal carrying the target
+index alongside a partial list builder.
 
-### Priority 3: Test Infrastructure Cleanup
+### Priority 5: Code Quality
 
-- ~20 stale debug/test files in test/ (test_lexer_debug.ml, test_parser_debug.ml, etc.)
-- Missing `make test-all` and `make test-lsp` targets
-- Shell test scripts (pluc integration, golden sourcemaps) outside dune
-- Only 10/29 contracts have golden sourcemap references
+- **Parser**: validate_program only returns first error (GAP-L7).
+- **Syntax helper**: keyword list duplicated in two functions.
+- **COBOL 1-indexing**: the flat-array read & write paths use the
+  index `n` directly; only the OCCURS-subfield read path subtracts 1.
+  Read/write are mutually consistent but the convention is wrong
+  (GAP-N3).
 
-### Priority 4: Code Quality
+### Priority 6: Future Features
 
-- **Parser**: validate_program only returns first error (should accumulate)
-- **LSP**: analysis_engine.ml references non-existent type constructors (TInt, TBool, etc.)
-  — dead code from a failed refactoring attempt
-- **Syntax helper**: keyword list duplicated in two functions
-- **Array assignment**: transform_utils.ml stubs out with TError at runtime
-
-### Priority 5: Future Features
-
-- **Property-based testing (GAP-L3)** — Requires QCheck (flake.nix + env reload)
-- **Desugaring pass (DEBT-D2)** — Major refactor, low immediate value
-- ~~Hierarchical codegen for FIELD-INDEX~~ — Resolved: multi-level UnConstrData chains
-  for Constr-based fields; Map-based fields deferred
-- ~~Named txInfo field access~~ — Resolved by FIELD-INDEX clause
-- **SELECT SCRIPT-HASH** — Reference script binding not yet implemented
-- **UPLC cost profiling** — pluc-based optimization targeting
+- **Property-based testing (GAP-L3)** — Requires QCheck (flake.nix +
+  env reload).
+- **Desugaring pass (DEBT-D2)** — Major refactor, low immediate value.
+- **UPLC cost profiling** — pluc-based optimization targeting.

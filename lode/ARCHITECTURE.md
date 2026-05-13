@@ -1,6 +1,6 @@
 # CABOL Architecture
 
-> Last updated: 2026-02-22
+> Last updated: 2026-05-13
 
 ## Compilation Pipeline
 

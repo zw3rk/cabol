@@ -1,6 +1,15 @@
 # CABOL Implementation State
 
-> Last updated: 2026-02-22
+> Last updated: 2026-05-13
+
+**Snapshot:** 29 `.cabol` test contracts (+2 added this session:
+`select_script_hash`, `array_assign_test`), 31 golden UPLC references.
+All compile; all 29 outputs pluc-parse. 13/13 pluc integration tests
+pass at both O1 and O3. Recent work (2026-05): GAP-H8 INSPECT TALLYING
+TxInInfo projection + 3 surfaced bugs (sequence preservation, loop
+accumulator threading for LINKAGE-bound mutables, bytestring hex
+rendering); GAP-M10 SELECT SCRIPT-HASH binding; GAP-H9 static-index
+array assignment; LSP dead-code cleanup; GitHub Actions CI.
 
 ## Feature Status Legend
 

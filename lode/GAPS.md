@@ -1,6 +1,6 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-02-22
+> Last updated: 2026-05-13
 
 ## Severity Levels
 
@@ -19,7 +19,7 @@ All previously identified CRITICAL gaps (C1–C4) are **RESOLVED**.
 
 ## HIGH — Behavioral Issues
 
-All previously identified HIGH gaps (H1–H6) are **RESOLVED**.
+All previously identified HIGH gaps (H1–H9) are **RESOLVED** as of 2026-05-13.
 
 ### GAP-H7: LINKAGE Positional Field Mapping for V3 Context (Resolved)
 
@@ -36,24 +36,39 @@ Map-based fields (MINT → Value = Map CurrencySymbol (Map TokenName Integer)).
 Sub-field access within Map elements requires type-aware codegen with
 UnMapData + FstPair/SndPair patterns. Deferred to future work.
 
-### GAP-H8: INSPECT TALLYING Type Mismatch for TxInInfo
+### GAP-H8: INSPECT TALLYING Type Mismatch for TxInInfo (Resolved)
 
-INSPECT TALLYING uses `EqualsData` to compare each list element against
-the search identifier. For txInfo.inputs (list of TxInInfo), each element
-is `Constr 0 [TxOutRef, TxOut]`, but a SELECT UTXO-REFERENCE creates a
-standalone TxOutRef. Comparing TxInInfo against TxOutRef always returns false.
+`InspectIdentifier` now uses `PEqualsData` (not the integer-only `PEq`),
+projects field 0 of each `TxInInfo` head when `for_what` is a SELECT
+UTXO-REFERENCE binding (`Constr 0 [TxOutRef, TxOut]` → `TxOutRef`), and
+extracts the iterated list via `with_iter_list` when the target carries
+a `FIELD-INDEX` clause (`SCR-INPUTS` → `txInfo.inputs` via
+`unListData(headList(sndPair(unConstrData txinfo)))`).
 
-**Impact:** nft-mint's authority UTXO check will never find a match at runtime.
+Fixing this exposed and required fixing three pre-existing latent bugs:
+the `sequence` combinator silently dropped nested `TLet` bodies (so
+INSPECT's tally binding was lost); `PERFORM VARYING / UNTIL` passed
+LINKAGE-bound accumulators as bare `TVar`, surfacing as free variables
+once the loop actually ran; bytestring textual rendering emitted
+`\NNN` decimal escapes that the pluc parser rejects.
 
-**Fix needed:** INSPECT should extract sub-fields before comparison, or
-provide a specialized UTXO-lookup primitive.
+Three new pluc integration scenarios cover the reject paths (authority
+not spent / two assets minted / wrong quantity). The happy-path
+acceptance is blocked by Map-field navigation, tracked separately.
 
-### GAP-H9: Array Element Assignment Not Implemented
+### GAP-H9: Array Element Assignment (Resolved for static indices)
 
-`MOVE value TO array-item(index)` and similar array element writes compile
-but produce `TError "Array assignment not yet implemented"` at runtime.
+`ListUpdate.update_at_index` now builds a fresh list via
+`headList` / `tailList` / `mkCons` chains and binds it to the array's
+name, allowing `MOVE value TO arr(N)` and the same pattern for ADD /
+SUBTRACT into array elements. Dynamic-index updates remain stubbed
+(runtime `TError`) — they need a recursive `fix`-based traversal.
 
-**Impact:** Contracts that write to OCCURS array elements will fail at runtime.
+A WS-OCCURS initialization issue is left open: `01 G. 05 NUMS PIC 9(5)
+OCCURS 3 TIMES VALUE ZERO.` binds `NUMS` to the integer `0` instead of
+a Plutus list, so end-to-end runtime acceptance of a fully-WS array
+contract is still blocked. The same bug exists for WS-array READ paths
+and predates GAP-H9.
 
 ---
 
@@ -65,11 +80,13 @@ Resolved by FIELD-INDEX clause. LINKAGE sub-fields can now specify their
 txInfo field position by name (`FIELD-INDEX MINT`) or integer (`FIELD-INDEX 4`).
 Names resolve at parse time via `Plutus_v3.txinfo_field_of_name`.
 
-### GAP-M10: SELECT SCRIPT-HASH Not Implemented
+### GAP-M10: SELECT SCRIPT-HASH (Resolved)
 
-The parser accepts `SELECT name ASSIGN TO SCRIPT-HASH "hash".` but the
-CPS transform silently ignores it. Contracts using reference scripts will
-compile without error but the script hash won't be bound.
+`SelectScript` now binds the named identifier to a Data ByteString
+(`B hash_bytes`) via `PBData`, mirroring the existing `SelectUtxo`
+path. The bound value is directly comparable via `PEqualsData` against
+script hashes pulled from `TxInInfo.outputs` / reference scripts /
+etc. Tested via `test/contracts/select_script_hash.cabol`.
 
 ---
 
@@ -92,11 +109,37 @@ MOVE CORRESPONDING, ASSERT.
 `validate_program` in parse.ml only returns the first validation error.
 Should accumulate and report all errors for better developer experience.
 
-### GAP-L8: LSP Analysis Engine Dead Code
+### GAP-L8: LSP Analysis Engine Dead Code (Resolved)
 
-`analysis_engine.ml` references non-existent type constructors (TInt, TBool,
-EVar, EInt, SLet, etc.) — remnants of a failed refactoring. The module
-compiles but these code paths are unreachable.
+`src/lsp/analysis_engine.ml` was deleted (no dune target referenced it
+and it referenced non-existent AST type constructors). Four stale test
+files (`debug_parse.ml`, `trace_parser.ml`, `test_paren_lexer.ml`,
+`test_parser_fix.ml`) flagged in DEBT.md were also removed.
+
+### GAP-N1: New — Map-Field Navigation for FIELD-INDEX
+
+`SCR-MINTED-VALUE FIELD-INDEX MINT` types as `Map CurrencySymbol (Map
+TokenName Integer)`, but our hierarchical codegen treats every group
+field as a Constr (`UnConstrData → SndPair → HeadList` chain). Reading
+`SCR-MINTED-QUANTITY(1)` from such a Map blows up at runtime with a
+type-mismatch (head of an integer). Needed for nft-mint happy-path
+acceptance. Implementation: when the FIELD-INDEX role is a Map field,
+emit `UnMapData → headList → FstPair/SndPair` instead.
+
+### GAP-N2: New — WS-OCCURS Initialization
+
+`01 G. 05 NUMS PIC 9(5) OCCURS 3 TIMES VALUE ZERO.` binds `NUMS` to the
+integer `0` rather than a 3-element Plutus list, so any READ or WRITE
+to a WS array fails at runtime. Doesn't affect LINKAGE arrays, which
+come pre-formed.
+
+### GAP-N3: New — COBOL 1-based Indexing in Flat-Array Path
+
+The OCCURS-subfield read path subtracts 1 from `n` for 1-based COBOL
+semantics, but the flat-array read path (and now the write path that
+matches it) does not. `arr(1)` resolves to UPLC list index 1, not 0.
+Cosmetic for now since read and write agree, but inconsistent with
+COBOL.
 
 ---
 
