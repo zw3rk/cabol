@@ -23,6 +23,7 @@ CONTRACTS=(
   array_assign_test
   array_assign_dynamic_test
   perform_thru_test
+  move_corresponding_test
 )
 
 TMPDIR=$(mktemp -d)

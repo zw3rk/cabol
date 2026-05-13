@@ -80,19 +80,47 @@ let default_value_of_desc (desc : Cabol_common.Ast.data_description) =
   | Some (n, _idx) when n > 0 -> build_data_list_init n scalar
   | _ -> scalar
 
+(** Construct an internal qualified name for a WS subordinate
+    [<record>_q_<field>]. The literal [_q_] separator survives the
+    UPLC codegen name sanitiser (hyphen → underscore) and avoids
+    collision with regular CABOL identifiers — programmers never write
+    [_q_] in source. *)
+let qualified_field_name record field = record ^ "_q_" ^ field
+
 (** Build variable initialization list, recursing into subordinates so
     that nested WS fields (e.g. level-10 items under level-05 groups)
-    also get TLet bindings. Without this recursion, references to
-    subordinate fields produce unbound variables in the generated UPLC. *)
+    also get TLet bindings.
+
+    For level-01 group subordinates, the recursive walk also emits a
+    qualified binding [<group>_q_<field>] alongside the bare one. This
+    lets two records share a subordinate name (e.g. WS-SRC.ALPHA and
+    WS-DST.ALPHA) without one shadowing the other — [OpQualified]
+    references resolve to the qualified name, while bare references
+    pick up whichever was last bound (shadowing semantics, used by
+    contracts where a name is unique). *)
 let build_var_init_list entries =
-  let rec collect acc entries =
+  let rec collect ?qualifier acc entries =
     List.fold_left
       (fun acc entry ->
         match entry.Cabol_common.Ast.node with
         | Cabol_common.Ast.DataDescription desc ->
             let acc = (desc.name, default_value_of_desc desc) :: acc in
-            (* Recurse into subordinates to initialize nested fields *)
-            collect acc desc.subordinates
+            let acc =
+              match qualifier with
+              | Some q -> (qualified_field_name q desc.name,
+                           default_value_of_desc desc) :: acc
+              | None -> acc
+            in
+            (* Use this entry's own name as the qualifier for its
+               subordinates. If we're already inside a level-01 group,
+               keep the outermost qualifier so nested level-10 fields
+               qualify against the level-01 record name. *)
+            let sub_qualifier =
+              match qualifier with
+              | Some q -> q
+              | None -> desc.name
+            in
+            collect ~qualifier:sub_qualifier acc desc.subordinates
         | Cabol_common.Ast.ConditionName _ -> acc)
       acc entries
   in

@@ -822,8 +822,14 @@ and transform_move_corresponding ctx src_record dest_record =
     mk_value VUnit  (* No matching fields — MOVE CORRESPONDING is a no-op *)
   else
     let moves = List.map (fun (src_name, dest_name) ->
-      let src_term = Transform_expr.transform_identifier ctx src_name in
-      TLet (dest_name, src_term, mk_value VUnit)
+      (* Read source via its qualified WS binding so we don't
+         accidentally pick up the destination's same-named field
+         (which would have shadowed the source under bare-name
+         resolution). Write to the destination's qualified binding
+         for the symmetrical reason. *)
+      let qsrc = Transform_perf.qualified_field_name src_record src_name in
+      let qdst = Transform_perf.qualified_field_name dest_record dest_name in
+      TLet (qdst, mk_var qsrc, mk_value VUnit)
     ) matching_fields in
     Utils.CpsPatterns.sequence moves
 

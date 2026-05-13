@@ -339,10 +339,32 @@ and transform_operand ctx = function
               List.fold_left
                 (fun acc_term idx -> generate_list_access acc_term idx)
                 arr_term indices)
-  | OpQualified (field, _record) ->
-      (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [_record] with
+  | OpQualified (field, record) ->
+      (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
        | Some result -> Field_resolver.build_field_access_from_result result
-       | None -> transform_identifier ctx field)
+       | None ->
+           (* Not a LINKAGE field. Check whether [record] is a WS
+              level-01 group whose subordinates include [field]; if so,
+              resolve via the qualified binding emitted by
+              [Transform_perf.build_var_init_list], which distinguishes
+              same-named subordinates across distinct groups. Otherwise
+              fall back to the bare identifier. *)
+           let record_has_field =
+             List.exists (fun (entry : data_entry node) ->
+               match entry.node with
+               | DataDescription d when d.name = record ->
+                   List.exists (fun (sub : data_entry node) ->
+                     match sub.node with
+                     | DataDescription s -> s.name = field
+                     | ConditionName _ -> false
+                   ) d.subordinates
+               | _ -> false
+             ) ctx.working_storage_entries
+           in
+           if record_has_field then
+             mk_var (Transform_perf.qualified_field_name record field)
+           else
+             transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
       match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
       | Some result -> Field_resolver.build_field_access_from_result result

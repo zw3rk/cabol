@@ -247,6 +247,11 @@ echo ""
 echo "11. perform_thru_test (paragraph binding via inline splice)"
 run_test "PERFORM STEP-1 THRU STEP-3 sums to 6" "$GOLDEN_DIR/perform_thru_test.uplc" "$ARR_CTX" true
 
+# --- Test 12: move_corresponding_test (qualified WS field access) ---
+echo ""
+echo "12. move_corresponding_test (qualified WS bindings)"
+run_test "MOVE CORRESPONDING copies ALPHA + BETA" "$GOLDEN_DIR/move_corresponding_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"
