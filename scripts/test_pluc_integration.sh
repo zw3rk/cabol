@@ -177,6 +177,59 @@ TXINFO_LOOP=$(build_txinfo)
 CTX_LOOP=$(build_spending_ctx "$LOOP_DATUM" "$TXINFO_LOOP")
 run_test "loop 1..3, accumulate total" "$GOLDEN_DIR/loop_test.uplc" "$CTX_LOOP" true
 
+# --- Test 8: nft-mint (INSPECT TALLYING over INPUTS + MINT) ---
+# nft-mint requires: (a) the SELECT'd UTXO ref is spent, (b) exactly one
+# distinct asset is minted under CURRENT-POLICY-ID, (c) that asset's
+# quantity is 1. Hardcoded MINT-AUTHORITY-UTXO is hash#0 where hash =
+# #b4a3c2d1e5f6789012345678901234567890123456789012345678901234.
+echo ""
+echo "8. nft-mint (oneshot NFT minting policy)"
+AUTH_HASH="#b4a3c2d1e5f6789012345678901234567890123456789012345678901234"
+AUTH_REF="Constr 0 [B $AUTH_HASH, I 0]"
+# Placeholder TxOut: Constr 0 [Address, Value, Datum, RefScript]
+DUMMY_OUT="Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [], Constr 0 [], Constr 1 []]"
+AUTH_INPUT="Constr 0 [$AUTH_REF, $DUMMY_OUT]"
+WRONG_REF="Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0]"
+WRONG_INPUT="Constr 0 [$WRONG_REF, $DUMMY_OUT]"
+POLICY_ID="#cafebabecafebabecafebabecafebabecafebabecafebabecafebabe"
+ASSET_NAME="#deadbeef"
+# Mint Value: Map currency → (Map token → qty) with exactly one asset of qty 1
+MINT_OK="Map [(B $POLICY_ID, Map [(B $ASSET_NAME, I 1)])]"
+MINT_TWO_ASSETS="Map [(B $POLICY_ID, Map [(B $ASSET_NAME, I 1), (B #beef, I 1)])]"
+MINT_WRONG_QTY="Map [(B $POLICY_ID, Map [(B $ASSET_NAME, I 5)])]"
+
+build_minting_ctx_v3() {
+  local txinfo="$1"
+  local cs="$2"
+  echo "(con data (Constr 0 [$txinfo, Constr 0 [], Constr 0 [$cs]]))"
+}
+
+# NOTE: happy-path acceptance is blocked by GAP-H7 — reading
+# SCR-MINTED-QUANTITY(1) needs Map-field navigation (UnMapData + FstPair
+# / SndPair), but FIELD-INDEX codegen currently does flat UnConstrData
+# chains. Once GAP-H7 lands, add a "valid" case with MINT_OK + AUTH_INPUT
+# expecting accept. For now the three reject scenarios are sufficient to
+# exercise the GAP-H8 fix (INSPECT TALLYING actually counts).
+unused_MINT_OK="$MINT_OK"
+
+# Reject: authority UTXO not in inputs
+TXINFO_NFT_NOAUTH=$(build_txinfo "List []" "" "" "$MINT_OK")
+TXINFO_NFT_NOAUTH_INPUTS="${TXINFO_NFT_NOAUTH/List \[\], List \[\]/List [$WRONG_INPUT], List []}"
+CTX_NFT_NOAUTH=$(build_minting_ctx_v3 "$TXINFO_NFT_NOAUTH_INPUTS" "B $POLICY_ID")
+run_test "invalid: authority UTXO not spent" "$GOLDEN_DIR/nft-mint.uplc" "$CTX_NFT_NOAUTH" false
+
+# Reject: two distinct assets minted under current policy
+TXINFO_NFT_TWO=$(build_txinfo "List []" "" "" "$MINT_TWO_ASSETS")
+TXINFO_NFT_TWO_INPUTS="${TXINFO_NFT_TWO/List \[\], List \[\]/List [$AUTH_INPUT], List []}"
+CTX_NFT_TWO=$(build_minting_ctx_v3 "$TXINFO_NFT_TWO_INPUTS" "B $POLICY_ID")
+run_test "invalid: two assets minted" "$GOLDEN_DIR/nft-mint.uplc" "$CTX_NFT_TWO" false
+
+# Reject: quantity > 1
+TXINFO_NFT_QTY=$(build_txinfo "List []" "" "" "$MINT_WRONG_QTY")
+TXINFO_NFT_QTY_INPUTS="${TXINFO_NFT_QTY/List \[\], List \[\]/List [$AUTH_INPUT], List []}"
+CTX_NFT_QTY=$(build_minting_ctx_v3 "$TXINFO_NFT_QTY_INPUTS" "B $POLICY_ID")
+run_test "invalid: quantity is 5" "$GOLDEN_DIR/nft-mint.uplc" "$CTX_NFT_QTY" false
+
 # --- Summary ---
 echo ""
 echo "================================"
