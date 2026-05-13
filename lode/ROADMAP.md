@@ -82,8 +82,8 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
   Added VByteString and PMkCons/PMkNilData to CPS for Data list construction.
 - **Dead parser cleanup** — Removed orphaned parse_enhanced.ml and
   error_report_enhanced.mli (no implementation, not compiled).
-- Compilation: 34/34 contracts compile; 18 pluc integration tests pass
-  at both O1 and O3; 36 golden files pass pluc parse validation; 64
+- Compilation: 41/41 contracts compile; 22 pluc integration tests pass
+  at both O1 and O3; 44 golden files pass pluc parse validation; 64
   dune tests pass.
 
 ### 2026-05 Correctness Round
@@ -122,32 +122,48 @@ update via fix-combinator (and matching READ — GAP-N6), GAP-L7
 parser error accumulation, GAP-N4 PERFORM ... THRU via inline
 body splice over `ctx.paragraph_bodies`, GAP-N5 qualified WS field
 access via `<record>_q_<field>` bindings emitted alongside bare
-names. Five new feature-coverage contracts added.
+names.
+
+### 2026-05 Correctness Round III
+
+- VString → VByteString flip for CABOL alphanumeric literals
+  (eliminated a class of "Expected bytestring constant" runtime
+  errors in PConcat / sliceByteString / equalsByteString paths).
+- Feature coverage: CALL, INSPECT REPLACING, INSPECT ALL (with a
+  PIData-wrap fix for integer needles), ASSERT.
+- GAP-N7 SEARCH / SEARCH ALL — static unroll over the OCCURS count,
+  index variable bound to a literal per position via local_overrides.
+  Mutations propagate through the surrounding sequence combinator;
+  no fix-combinator accumulator threading required.
+- GAP-N8 UNSTRING result terminator — removed a stray k_dp
+  continuation that left the bool from the internal PLt as the
+  contract's tail value; ACCEPT now properly reaches the leaf.
 
 ---
 
 ## Remaining Work
 
-### Priority 1: Untested CABOL features
+### Priority 1: GAP-N9 Bytestring equality
 
-Still without dedicated contracts: SEARCH / SEARCH ALL (table
-lookup), CALL literal / CALL identifier (builtin dispatch),
-INSPECT REPLACING / ALL, ASSERT (OUTPUT HAS_VALUE / HAS_DATUM /
-MATCHES / MINTED VALUE). Each likely surfaces latent gaps in the
-codegen — the most recent test-coverage pass found three (GAP-N4,
-N5, N6) that have since been resolved.
+`transform_condition` lowers `Equal` to `PEq` unconditionally, but
+CABOL alphanumeric literals are bytestrings. Comparing two
+bytestrings via PEq fails with "Expected integer constant". Fix
+needs operand-type detection and dispatch to `PEqualsByteString` /
+`PLessThanByteString` / etc. Unlocks string equality in IF
+conditions for STRING-using contracts.
 
-### Priority 2: STRING / UNSTRING runtime semantics
+### Priority 2: Runtime scenarios for ASSERT / CALL / INSPECT REPLACING
 
-`string_unstring_test.cabol` compiles and pluc-parses but fails at
-runtime with a string/bytestring type mismatch. Needs an audit of
-the lowering for STRING DELIMITED BY SIZE and UNSTRING DELIMITED BY.
+These compile + pluc-parse but lack hand-crafted ScriptContext
+inputs that exercise the on-chain semantics. Adding scenarios
+likely surfaces more latent gaps the way the previous coverage
+sweeps did.
 
 ### Priority 3: Code Quality
 
 - **Syntax helper**: keyword list duplicated in two functions.
 - **Sourcemap golden tests**: 10 contracts have `.golden` sourcemap
-  references; 24 don't. Either expand or retire the suite.
+  references; 31 don't. Either expand or retire the suite.
 - **Forward references between paragraphs**: PERFORM N → M with
   M < N (a later paragraph calling an earlier one) is not handled
   by the current REVERSE-source-order pre-transform. No contract

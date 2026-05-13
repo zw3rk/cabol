@@ -2,8 +2,8 @@
 
 > Last updated: 2026-05-13
 
-**Snapshot:** 34 `.cabol` test contracts, 36 golden UPLC references.
-All compile; all outputs pluc-parse. 18/18 pluc integration tests
+**Snapshot:** 41 `.cabol` test contracts, 44 golden UPLC references.
+All compile; all outputs pluc-parse. 22/22 pluc integration tests
 pass at both O1 and O3.
 
 **2026-05 correctness rounds resolved (in order):**
@@ -14,7 +14,13 @@ GAP-N1 (Map-field navigation — nft-mint accepts end-to-end),
 GAP-N2 (WS-OCCURS init as Plutus Data list), GAP-N3 (COBOL 1-based
 flat-array indexing), GAP-N4 (PERFORM ... THRU paragraph binding),
 GAP-N5 (qualified WS field access for MOVE CORRESPONDING),
-GAP-N6 (dynamic-index array READ).
+GAP-N6 (dynamic-index array READ), GAP-N7 (SEARCH / SEARCH ALL via
+static unroll), GAP-N8 (UNSTRING result terminator).
+
+**Outstanding latent gaps:** GAP-N9 (bytestring equality lowers to
+PEq), feature-coverage parse-only tests (ASSERT, CALL,
+INSPECT REPLACING) that exercise the codegen path but lack runtime
+scenarios.
 
 ## Feature Status Legend
 
