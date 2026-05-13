@@ -27,6 +27,17 @@ type context = {
   (** Paragraph names in declaration order — needed for PERFORM THRU *)
   working_storage_entries : data_entry node list;
   (** Raw WORKING-STORAGE data entries — needed for MOVE CORRESPONDING *)
+  select_utxo_names : string list;
+  (** Identifiers bound by SELECT ... ASSIGN TO UTXO-REFERENCE.
+      Values bound to these names are TxOutRef Data constants —
+      INSPECT TALLYING uses this to project field 0 of TxInInfo
+      list elements before comparing via equalsData. *)
+  local_overrides : (identifier * var) list;
+  (** Highest-priority name bindings, checked BEFORE LINKAGE field
+      resolution. Used by PERFORM VARYING / UNTIL to shadow a
+      LINKAGE-bound accumulator with the loop's lambda parameter, so
+      [ADD I TO TOTAL] inside the body reads/writes the threaded local
+      rather than the immutable LINKAGE field. *)
 }
 
 (** Empty context for initialization *)
@@ -41,6 +52,8 @@ let empty_context =
     redefines = [];
     paragraph_names = [];
     working_storage_entries = [];
+    select_utxo_names = [];
+    local_overrides = [];
   }
 
 (** {2 LINKAGE parameter role classification}

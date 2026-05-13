@@ -12,32 +12,30 @@
                              [(lam v3_md_pair
                                 [(lam v3_md_fields
                                    [(lam CONTRACT_DATUM
-                                      [(lam ignore_8 (con unit ()))
-                                        (force
-                                          [(force (builtin ifThenElse))
-                                            [(lam x_1_int_4
-                                               [(lam y_2_int_5
-                                                  [(builtin equalsInteger)
-                                                    x_1_int_4
-                                                    y_2_int_5])
-                                                 [(builtin unIData)
-                                                   [(force (builtin headList))
-                                                     [(force
-                                                        (force
-                                                          (builtin sndPair)))
-                                                       [(builtin unConstrData)
-                                                         CONTRACT_DATUM]]]]])
-                                              [(builtin unIData)
-                                                [(force (builtin headList))
+                                      (force
+                                        [(force (builtin ifThenElse))
+                                          [(lam x_1_int_4
+                                             [(lam y_2_int_5
+                                                [(builtin equalsInteger)
+                                                  x_1_int_4
+                                                  y_2_int_5])
+                                               [(builtin unIData)
+                                                 [(force (builtin headList))
+                                                   [(force
+                                                      (force (builtin sndPair)))
+                                                     [(builtin unConstrData)
+                                                       CONTRACT_DATUM]]]]])
+                                            [(builtin unIData)
+                                              [(force (builtin headList))
+                                                [(force (builtin tailList))
                                                   [(force (builtin tailList))
-                                                    [(force (builtin tailList))
-                                                      [(force
-                                                         (force
-                                                           (builtin sndPair)))
-                                                        [(builtin unConstrData)
-                                                          CONTRACT_DATUM]]]]]]]
-                                            (delay (error))
-                                            (delay (con unit ()))])])
+                                                    [(force
+                                                       (force
+                                                         (builtin sndPair)))
+                                                      [(builtin unConstrData)
+                                                        CONTRACT_DATUM]]]]]]]
+                                          (delay (error))
+                                          (delay (con unit ()))]))
                                      [(force (builtin headList)) v3_md_fields]])
                                   [(force (force (builtin sndPair)))
                                     v3_md_pair]])

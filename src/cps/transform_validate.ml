@@ -53,6 +53,42 @@ let extract_txinfo_field txinfo_var idx result_var body =
   unpack_constr_fields txinfo_var fields_var
     (access_field_at fields_var idx result_var body)
 
+(** Look up the FIELD-INDEX (txInfo field position) declared for a top-level
+    subordinate name across all LINKAGE records. Returns [None] when the
+    identifier is not a FIELD-INDEX subordinate — callers fall back to
+    [lookup_var] in that case. *)
+let find_field_index linkage_records name =
+  let target_upper = String.uppercase_ascii name in
+  let same n = String.uppercase_ascii n = target_upper in
+  let rec scan_entries entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name && d.field_index <> None ->
+          d.field_index
+      | DataDescription d ->
+          scan_entries d.subordinates
+      | ConditionName _ -> None)
+      entries
+  in
+  List.find_map (fun (_, _, entries) -> scan_entries entries) linkage_records
+
+(** Bind a term that evaluates to the actual UPLC list iterated by an
+    INSPECT statement on [target]. When [target] is a FIELD-INDEX
+    subordinate (e.g. SCR-INPUTS over txInfo.inputs), we extract the
+    field's Data and unwrap it via UnListData before iterating. For an
+    ordinary identifier — already a list value in scope — we just emit
+    its variable reference. The continuation [k] receives the list var. *)
+let with_iter_list ctx target k =
+  match find_field_index ctx.linkage_records target with
+  | Some idx ->
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let field_data = fresh_var "fld" in
+      let list_var = fresh_var "fld_list" in
+      extract_txinfo_field txinfo idx field_data
+        (bind_primop PUnListData [TVar field_data] list_var (k list_var))
+  | None ->
+      k (lookup_var ctx target)
+
 (** {2 VALIDATE statement transforms} *)
 
 (** Transform VALIDATE statement into CPS code *)
@@ -264,12 +300,24 @@ let transform_assert ctx = function
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
-  let target_var = lookup_var ctx target in
   let tally_var = lookup_var ctx tallying in
   match for_what with
   | InspectIdentifier id ->
-      (* Count occurrences of id in target using recursive list traversal *)
+      (* Count occurrences of [id] inside [target] using a recursive list
+         traversal with NullList-based termination and EqualsData
+         comparison (works for Constr Data values such as TxOutRef and
+         arbitrary byte/Plutus Data — PEq alone only handles integers).
+
+         Type-aware projection: when [id] resolves to a TxOutRef Data
+         constant bound via SELECT ... ASSIGN TO UTXO-REFERENCE and the
+         iterated list is a FIELD-INDEX INPUTS list of TxInInfo
+         (Constr 0 [TxOutRef, TxOut]), we project field 0 of each head
+         element before comparing. Without this, the equality compares
+         Constr 0 [...] against Constr 0 [bytes, idx] and is always
+         false at runtime — the COBOL programmer wrote "find this UTXO
+         among the spent inputs" and expects the obvious semantics. *)
       let item_var = lookup_var ctx id in
+      let project_input_ref = List.mem id ctx.select_utxo_names in
       let count_fn = fresh_var "count_items" in
       let lst_param = fresh_var "lst" in
       let acc_param = fresh_var "acc" in
@@ -284,11 +332,30 @@ let transform_inspect ctx target tallying for_what =
       let tail_val = fresh_var "tail" in
       let new_acc = fresh_var "new_acc" in
 
+      (* Compute the Data value used for equality against [item_var].
+         For an INPUTS list element [head_val : TxInInfo Data], project
+         the [TxOutRef] in field position 0 via UnConstrData → SndPair →
+         HeadList. For all other lists, compare the element directly. *)
+      let with_compare_term k =
+        if project_input_ref then
+          let pair_var = fresh_var "ii_pair" in
+          let fields_var = fresh_var "ii_fields" in
+          let ref_var = fresh_var "ii_ref" in
+          bind_primop PUnConstrData [TVar head_val] pair_var
+            (bind_primop PSndPair [TVar pair_var] fields_var
+              (bind_primop PHeadList [TVar fields_var] ref_var (k ref_var)))
+        else
+          k head_val
+      in
+
+      let eq_step =
+        with_compare_term (fun cmp_var ->
+          TPrimApp (PEqualsData, [TVar cmp_var; mk_var item_var], k_eq))
+      in
+
       let count_body =
-        TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
-          TIf (
-            TLet ("zero", mk_value (VInt 0),
-              TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+        TLetCont (k_null, [is_null],
+          TIf (TVar is_null,
             TVar acc_param,
             TLetCont (k_head, [head_val],
               TLetCont (k_eq, [is_eq],
@@ -301,8 +368,9 @@ let transform_inspect ctx target tallying for_what =
                     TApp (TApp (TVar count_fn, [TVar tail_val]),
                       [TVar acc_param])),
                   TPrimApp (PTailList, [TVar lst_param], k_tail)),
-                TPrimApp (PEq, [TVar head_val; mk_var item_var], k_eq)),
-              TPrimApp (PHeadList, [TVar lst_param], k_head))))
+                eq_step),
+              TPrimApp (PHeadList, [TVar lst_param], k_head))),
+          TPrimApp (PNullList, [TVar lst_param], k_null))
       in
 
       TLet (count_fn,
@@ -314,10 +382,11 @@ let transform_inspect ctx target tallying for_what =
               TApp (mk_value (VBuiltin "lambda"), [
                 TVar acc_param;
                 TLet (count_fn, TVar "self", count_body)])])])]),
-        TLet (tally_var,
-          TApp (TApp (TVar count_fn, [mk_var target_var]),
-            [mk_value (VInt 0)]),
-          mk_value VUnit))
+        with_iter_list ctx target (fun list_var ->
+          TLet (tally_var,
+            TApp (TApp (TVar count_fn, [TVar list_var]),
+              [mk_value (VInt 0)]),
+            mk_value VUnit)))
 
   | InspectAnyAsset id ->
       (* INSPECT target TALLYING counter FOR ANY ASSET OF policy_id:
@@ -468,10 +537,11 @@ let transform_inspect ctx target tallying for_what =
             TApp (mk_value (VBuiltin "lambda"), [mk_var lst_param;
               TApp (mk_value (VBuiltin "lambda"), [mk_var acc_param;
                 count_body])])])]),
-        TLet (tally_var,
-          TApp (TApp (TVar count_fn, [mk_var target_var]),
-            [mk_value (VInt 0)]),
-          mk_value VUnit))
+        with_iter_list ctx target (fun list_var ->
+          TLet (tally_var,
+            TApp (TApp (TVar count_fn, [TVar list_var]),
+              [mk_value (VInt 0)]),
+            mk_value VUnit)))
 
 (** Transform INSPECT REPLACING statement into CPS code.
 

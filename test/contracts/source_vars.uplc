@@ -13,14 +13,13 @@
                                 [(lam v3_md_fields
                                    [(lam CONTRACT_DATUM
                                       [(lam add_result_2
-                                         [(lam ignore_6 (con unit ()))
-                                           (force
-                                             [(force (builtin ifThenElse))
-                                               [(builtin lessThanInteger)
-                                                 (con integer 1000)
-                                                 add_result_2]
-                                               (delay (error))
-                                               (delay (con unit ()))])])
+                                         (force
+                                           [(force (builtin ifThenElse))
+                                             [(builtin lessThanInteger)
+                                               (con integer 1000)
+                                               add_result_2]
+                                             (delay (error))
+                                             (delay (con unit ()))]))
                                         [(builtin addInteger)
                                           [(force (builtin headList))
                                             [(force (builtin tailList))

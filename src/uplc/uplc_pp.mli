@@ -2,6 +2,10 @@
 
 open Uplc_ast
 
+val hex_of_bytes : bytes -> string
+(** Encode a byte buffer as a lowercase hex string for use after a [#]
+    prefix in UPLC textual byte literals. *)
+
 val pp_name : Format.formatter -> name -> unit
 (** Pretty-print a name *)
 

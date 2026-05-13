@@ -12,37 +12,35 @@
                              [(lam v3_md_pair
                                 [(lam v3_md_fields
                                    [(lam CONTRACT_DATUM
-                                      [(lam ignore_31 (con unit ()))
-                                        (force
-                                          [(force (builtin ifThenElse))
-                                            [(lam x_7_int_10
-                                               [(builtin lessThanInteger)
-                                                 (con integer 10)
-                                                 x_7_int_10])
-                                              [(builtin unIData)
-                                                [(force (builtin headList))
-                                                  [(force
-                                                     (force (builtin sndPair)))
-                                                    [(builtin unConstrData)
-                                                      CONTRACT_DATUM]]]]]
-                                            (delay
-                                              (force
-                                                [(force (builtin ifThenElse))
-                                                  [(lam x_20_int_23
-                                                     [(builtin lessThanInteger)
-                                                       (con integer 20)
-                                                       x_20_int_23])
-                                                    [(builtin unIData)
+                                      (force
+                                        [(force (builtin ifThenElse))
+                                          [(lam x_7_int_10
+                                             [(builtin lessThanInteger)
+                                               (con integer 10)
+                                               x_7_int_10])
+                                            [(builtin unIData)
+                                              [(force (builtin headList))
+                                                [(force
+                                                   (force (builtin sndPair)))
+                                                  [(builtin unConstrData)
+                                                    CONTRACT_DATUM]]]]]
+                                          (delay
+                                            (force
+                                              [(force (builtin ifThenElse))
+                                                [(lam x_20_int_23
+                                                   [(builtin lessThanInteger)
+                                                     (con integer 20)
+                                                     x_20_int_23])
+                                                  [(builtin unIData)
+                                                    [(force (builtin headList))
                                                       [(force
-                                                         (builtin headList))
-                                                        [(force
-                                                           (force
-                                                             (builtin sndPair)))
-                                                          [(builtin unConstrData)
-                                                            CONTRACT_DATUM]]]]]
-                                                  (delay (error))
-                                                  (delay (con unit ()))]))
-                                            (delay (con unit ()))])])
+                                                         (force
+                                                           (builtin sndPair)))
+                                                        [(builtin unConstrData)
+                                                          CONTRACT_DATUM]]]]]
+                                                (delay (error))
+                                                (delay (con unit ()))]))
+                                          (delay (con unit ()))]))
                                      [(force (builtin headList)) v3_md_fields]])
                                   [(force (force (builtin sndPair)))
                                     v3_md_pair]])

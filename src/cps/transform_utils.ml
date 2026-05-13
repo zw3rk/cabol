@@ -21,6 +21,35 @@ let fresh_cont prefix = fresh_var (prefix ^ "_k")
 let mk_var v = TVar v
 let mk_value v = TValue v
 
+(** True iff [term] reaches a [TValue VUnit] leaf along some continuation
+    path. Only walks continuation positions (TLet body, TLetCont cont_body,
+    TIf branches) — never argument positions. *)
+let rec has_terminal_unit term =
+  match term with
+  | TValue VUnit -> true
+  | TLet (_, _, body) -> has_terminal_unit body
+  | TLetCont (_, _, cont_body, _) -> has_terminal_unit cont_body
+  | TIf (_, then_br, else_br) ->
+      has_terminal_unit then_br || has_terminal_unit else_br
+  | _ -> false
+
+(** Replace every [TValue VUnit] leaf reachable along continuation paths
+    with [replacement]. Mirrors has_terminal_unit's traversal — leaves
+    THalt/TError/TVar/TPrimApp/TApp untouched so error/halt short-circuits
+    are preserved. *)
+let rec replace_terminal_unit term replacement =
+  match term with
+  | TValue VUnit -> replacement
+  | TLet (x, e, body) ->
+      TLet (x, e, replace_terminal_unit body replacement)
+  | TLetCont (k, params, cont_body, arg) ->
+      TLetCont (k, params, replace_terminal_unit cont_body replacement, arg)
+  | TIf (cond, then_br, else_br) ->
+      TIf (cond,
+        replace_terminal_unit then_br replacement,
+        replace_terminal_unit else_br replacement)
+  | _ -> term
+
 (** Field resolution utilities *)
 module FieldResolver = struct
   type field_info = {
@@ -148,29 +177,24 @@ module CpsPatterns = struct
 
   (** Sequential composition of CPS terms.
 
-      When sequencing [t1; t2; ...], we must extend the scope of bindings
-      in t1 so they are visible in t2 and beyond. The tricky case is
-      TLetCont from binary_op_assign: the mutation binding (TLet inside
-      the continuation body) originally scopes over VUnit — we replace
-      VUnit with the sequenced rest so subsequent statements see the
-      updated variable through lexical scoping. *)
+      Statements terminate with [TValue VUnit] at the bottom of their
+      continuation chain (after any nested TLet / TLetCont / TIf
+      bindings introduced by the transform). We replace that terminal
+      leaf with the sequenced rest so any bindings introduced along the
+      way — tally counters, mutation re-bindings, local fix functions —
+      stay in scope. Errors short-circuit; tail terms with no VUnit
+      leaf (loop calls, halts) get evaluated and discarded via a fresh
+      ignore binding. *)
   let rec sequence terms =
     match terms with
     | [] -> mk_value VUnit
     | [ t ] -> t
-    | t :: rest -> (
+    | t :: rest ->
+        let rest_term = sequence rest in
         match t with
-        | TLet (x, e1, _) -> TLet (x, e1, sequence rest)
-        (* Extend mutation scope for TLetCont with assignment pattern:
-           TLetCont(k, params, TLet(dest, src, VUnit), body)
-           → replace VUnit with sequenced rest *)
-        | TLetCont (k, params, TLet (dest, src, TValue VUnit), primop_body) ->
-            TLetCont (k, params, TLet (dest, src, sequence rest), primop_body)
-        (* Extend scope for TLetCont with bare VUnit continuation body *)
-        | TLetCont (k, params, TValue VUnit, primop_body) ->
-            TLetCont (k, params, sequence rest, primop_body)
-        | TError _ -> t (* Error short-circuits *)
-        | _ -> TLet (fresh_var "ignore", t, sequence rest))
+        | TError _ -> t
+        | _ when has_terminal_unit t -> replace_terminal_unit t rest_term
+        | _ -> TLet (fresh_var "ignore", t, rest_term)
 
   (** Build if-then-else chain from conditions *)
   let rec build_if_chain build_test build_body clauses default =

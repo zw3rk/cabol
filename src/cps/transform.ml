@@ -34,31 +34,11 @@ let bind_primop op args result_var body =
    be threaded as additional parameters, or their updates are lost between
    iterations. *)
 
-(** Check if a CPS term has a terminal VUnit leaf in continuation position *)
-let rec has_terminal_unit = function
-  | TValue VUnit -> true
-  | TLet (_, _, body) -> has_terminal_unit body
-  | TLetCont (_, _, cont_body, _) -> has_terminal_unit cont_body
-  | TIf (_, then_br, else_br) ->
-      has_terminal_unit then_br || has_terminal_unit else_br
-  | _ -> false
-
-(** Replace all terminal TValue VUnit leaves in a CPS term with a replacement.
-    Only recurses into continuation positions (TLet body, TLetCont cont_body,
-    TIf branches) — never into argument positions. This ensures that mutation
-    bindings (from ADD TO, etc.) scope over the replacement term. *)
-let rec replace_terminal_unit term replacement =
-  match term with
-  | TValue VUnit -> replacement
-  | TLet (x, e, body) ->
-      TLet (x, e, replace_terminal_unit body replacement)
-  | TLetCont (k, params, cont_body, arg) ->
-      TLetCont (k, params, replace_terminal_unit cont_body replacement, arg)
-  | TIf (cond, then_br, else_br) ->
-      TIf (cond,
-        replace_terminal_unit then_br replacement,
-        replace_terminal_unit else_br replacement)
-  | _ -> term
+(** Re-export terminal-VUnit helpers from Transform_utils so the loop
+    accumulator threading and the [sequence] combinator agree on the
+    notion of "terminal VUnit". *)
+let has_terminal_unit = Transform_utils.has_terminal_unit
+let replace_terminal_unit = Transform_utils.replace_terminal_unit
 
 (** Extend a loop body with the recursive call by replacing its terminal VUnit.
     Falls back to TLet wrapping if no terminal VUnit exists (e.g., body ends
@@ -812,27 +792,37 @@ and transform_perform_varying ctx varying from by until body =
   let counter_var = lookup_var ctx varying in
   let from_term = Transform_expr.transform_operand ctx from.node in
   let by_term = Transform_expr.transform_operand ctx by.node in
-  let until_cond = Transform_expr.transform_condition ctx until in
 
-  (* Collect variables mutated in the body — these must be threaded
-     as additional fix combinator parameters across iterations. *)
+  (* Collect variables mutated in the body — these must be threaded as
+     additional fix combinator parameters across iterations. We resolve
+     each accumulator against the OUTER context to compute its initial
+     value (LINKAGE field unwrap if applicable), then enter the body
+     with [local_overrides] mapping each name to itself, which shadows
+     LINKAGE field resolution so the lambda binder is read instead. *)
   let mutated = collect_body_mutations body in
   let accumulators = List.filter (fun v -> v <> counter_var) mutated in
 
-  let body_term = transform_stmts ctx body in
+  let accumulator_inits =
+    List.map (fun acc -> Transform_expr.transform_identifier ctx acc) accumulators
+  in
+  let inner_overrides =
+    List.map (fun acc -> (acc, acc)) accumulators @ ctx.local_overrides
+  in
+  let body_ctx = { ctx with local_overrides = inner_overrides } in
+  let until_cond = Transform_expr.transform_condition body_ctx until in
+  let body_term = transform_stmts body_ctx body in
 
-  (* Counter increment + recursive call passing all threaded variables *)
+  (* Counter increment + recursive call passing all threaded variables.
+     Accumulator names are bound by the surrounding lambdas; ADD/MOVE
+     inside the body re-binds them via TLet shadow, so the final shadow
+     is what flows into the tail call. *)
   let recursive_call =
     TLet (counter_var,
       TPrimApp (PAdd, [mk_var counter_var; by_term], fresh_cont "inc"),
       TApp (mk_var "self", mk_var counter_var :: List.map mk_var accumulators))
   in
 
-  (* Extend body with recursive call — replace_terminal_unit ensures
-     mutation bindings scope over the recursive call so updated values
-     are correctly passed to the next iteration. *)
   let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-
   let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
 
   (* Wrap in accumulator lambdas: λself → λcounter → λacc1 → ... → body *)
@@ -851,7 +841,7 @@ and transform_perform_varying ctx varying from by until body =
       ])
     ]),
     (* Initial call: loop from_term acc1_init acc2_init ... *)
-    TApp (mk_var loop_var, from_term :: List.map mk_var accumulators))
+    TApp (mk_var loop_var, from_term :: accumulator_inits))
 
 (** Transform PERFORM UNTIL: condition-based loop (no counter).
     Like PERFORM VARYING, threads mutated variables through the fix
@@ -859,10 +849,17 @@ and transform_perform_varying ctx varying from by until body =
     are mutated, uses a unit parameter for the recursive call. *)
 and transform_perform_until ctx until body =
   let loop_var = fresh_var "loop" in
-  let until_cond = Transform_expr.transform_condition ctx until in
 
   let mutated = collect_body_mutations body in
-  let body_term = transform_stmts ctx body in
+  let accumulator_inits =
+    List.map (fun acc -> Transform_expr.transform_identifier ctx acc) mutated
+  in
+  let inner_overrides =
+    List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
+  in
+  let body_ctx = { ctx with local_overrides = inner_overrides } in
+  let until_cond = Transform_expr.transform_condition body_ctx until in
+  let body_term = transform_stmts body_ctx body in
 
   if mutated = [] then begin
     (* No accumulators — unit parameter for recursive call *)
@@ -904,7 +901,7 @@ and transform_perform_until ctx until body =
           ])
         ])
       ]),
-      TApp (mk_var loop_var, List.map mk_var mutated))
+      TApp (mk_var loop_var, accumulator_inits))
   end
 
 (* {1 Data and program-level transforms} *)
@@ -1128,7 +1125,17 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       (fun (p : Cabol_common.Ast.paragraph Cabol_common.Ast.node) -> p.node.name)
       prog.procedure.node.paragraphs
   in
-  let ctx = { ctx with paragraph_names } in
+  (* Collect identifiers bound by SELECT ... ASSIGN TO UTXO-REFERENCE.
+     INSPECT TALLYING uses this set to know when its [for_what] operand is
+     a TxOutRef Data constant, so list elements of FIELD-INDEX INPUTS
+     (TxInInfo Constr) must be projected to field 0 before equality. *)
+  let select_utxo_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectUtxo (name, _) -> Some name
+      | _ -> None)
+      prog.environment.node.reference_inputs
+  in
+  let ctx = { ctx with paragraph_names; select_utxo_names } in
 
   (* Transform procedure division *)
   let body = transform_procedure ctx prog.procedure in

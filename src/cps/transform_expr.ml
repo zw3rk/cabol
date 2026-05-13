@@ -53,8 +53,19 @@ let rec generate_numeric_extraction base_term offset length =
       generate_numeric_extraction (TVar shifted) 0 length,
       TPrimApp (PDiv, [base_term; mk_value (VInt shift_divisor)], k_shift))
 
-(** Transform an identifier that might be a field access or REDEFINES *)
+(** Transform an identifier that might be a field access or REDEFINES.
+
+    Resolution order:
+    1. {!Transform_context.context.local_overrides} — loop accumulators
+       and other transform-local bindings that must shadow LINKAGE
+       fields with the same COBOL name.
+    2. REDEFINES — generate a substring/extraction over the base field.
+    3. LINKAGE hierarchical field resolution.
+    4. [ctx.vars] / raw identifier fallback. *)
 let rec transform_identifier ctx id =
+  match List.assoc_opt id ctx.local_overrides with
+  | Some local -> mk_var local
+  | None ->
   match List.assoc_opt id ctx.redefines with
   | Some (_base_field, redef_info) ->
       let base_term = transform_identifier ctx redef_info.base_field in

@@ -12,6 +12,16 @@ val reset_var_counter : unit -> unit
 val mk_var : var -> term
 val mk_value : value -> term
 
+(** True iff [term] reaches a [TValue VUnit] leaf along some continuation
+    path. Walks only continuation positions — never argument positions. *)
+val has_terminal_unit : term -> bool
+
+(** Replace every [TValue VUnit] leaf reachable along continuation paths
+    with [replacement]. Mirrors {!has_terminal_unit}'s traversal so loop
+    accumulator threading and the [sequence] combinator agree on the
+    notion of "terminal VUnit". *)
+val replace_terminal_unit : term -> term -> term
+
 (** Field resolution utilities *)
 module FieldResolver : sig
   type field_info = {

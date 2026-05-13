@@ -56,7 +56,7 @@ let rec pp_data_compact buf = function
       Buffer.add_string buf ")"
   | B bytes ->
       Buffer.add_string buf "(b #";
-      Buffer.add_string buf (Bytes.to_string bytes |> String.escaped);
+      Buffer.add_string buf (Uplc_pp.hex_of_bytes bytes);
       Buffer.add_string buf ")"
 
 (** Pretty-print a constant in compact form *)
@@ -67,7 +67,7 @@ let rec pp_constant_compact buf = function
       Buffer.add_string buf ")"
   | ByteString bytes ->
       Buffer.add_string buf "(con bytestring #";
-      Buffer.add_string buf (Bytes.to_string bytes |> String.escaped);
+      Buffer.add_string buf (Uplc_pp.hex_of_bytes bytes);
       Buffer.add_string buf ")"
   | String s ->
       Buffer.add_string buf "(con string \"";

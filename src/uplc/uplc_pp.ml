@@ -3,6 +3,16 @@
 open Uplc_ast
 open Format
 
+(** Encode a byte buffer as a lowercase hex string. UPLC textual syntax
+    requires byte literals to follow the [#] prefix as raw hex
+    (e.g. [#b4a3c2d1]); using OCaml's [String.escaped] would emit
+    [\NNN] decimal escapes for non-printable bytes, which the pluc
+    parser rejects. *)
+let hex_of_bytes bytes =
+  let buf = Buffer.create (Bytes.length bytes * 2) in
+  Bytes.iter (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c))) bytes;
+  Buffer.contents buf
+
 (** Pretty-print a name *)
 let pp_name ppf = function
   | DeBruijn i -> fprintf ppf "!%d" i
@@ -39,14 +49,13 @@ let rec pp_data ppf = function
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_data)
         ds
   | I n -> fprintf ppf "(i %s)" (Z.to_string n)
-  | B bytes -> fprintf ppf "(b #%s)" (Bytes.to_string bytes |> String.escaped)
+  | B bytes -> fprintf ppf "(b #%s)" (hex_of_bytes bytes)
 
 (** Pretty-print a constant *)
 let rec pp_constant ppf = function
   | Integer n -> fprintf ppf "(con integer %s)" (Z.to_string n)
   | ByteString bytes ->
-      fprintf ppf "(con bytestring #%s)"
-        (Bytes.to_string bytes |> String.escaped)
+      fprintf ppf "(con bytestring #%s)" (hex_of_bytes bytes)
   | String s -> fprintf ppf "(con string \"%s\")" (String.escaped s)
   | Unit -> fprintf ppf "(con unit ())"
   | Bool b -> fprintf ppf "(con bool %s)" (if b then "True" else "False")
