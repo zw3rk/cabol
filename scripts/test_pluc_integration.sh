@@ -204,13 +204,11 @@ build_minting_ctx_v3() {
   echo "(con data (Constr 0 [$txinfo, Constr 0 [], Constr 0 [$cs]]))"
 }
 
-# NOTE: happy-path acceptance is blocked by GAP-H7 — reading
-# SCR-MINTED-QUANTITY(1) needs Map-field navigation (UnMapData + FstPair
-# / SndPair), but FIELD-INDEX codegen currently does flat UnConstrData
-# chains. Once GAP-H7 lands, add a "valid" case with MINT_OK + AUTH_INPUT
-# expecting accept. For now the three reject scenarios are sufficient to
-# exercise the GAP-H8 fix (INSPECT TALLYING actually counts).
-unused_MINT_OK="$MINT_OK"
+# Happy path: authority UTXO spent, exactly one asset minted, qty 1.
+TXINFO_NFT_OK=$(build_txinfo "List []" "" "" "$MINT_OK")
+TXINFO_NFT_OK_INPUTS="${TXINFO_NFT_OK/List \[\], List \[\]/List [$AUTH_INPUT], List []}"
+CTX_NFT_OK=$(build_minting_ctx_v3 "$TXINFO_NFT_OK_INPUTS" "B $POLICY_ID")
+run_test "valid: auth UTXO spent, one NFT minted" "$GOLDEN_DIR/nft-mint.uplc" "$CTX_NFT_OK" true
 
 # Reject: authority UTXO not in inputs
 TXINFO_NFT_NOAUTH=$(build_txinfo "List []" "" "" "$MINT_OK")

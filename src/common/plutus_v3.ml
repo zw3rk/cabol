@@ -132,3 +132,28 @@ end
 
 (** Helper: number of TailList applications to reach field at given index *)
 let field_access_depth idx = idx
+
+(** True iff the TxInfo field at [idx] is Plutus [Map]-typed (not a
+    Constr / List). Map fields require UnMapData + FstPair/SndPair to
+    destructure entries, instead of the UnConstrData + SndPair +
+    HeadList chain used for Constr fields and ordinary Lists.
+
+    Plutus V3 TxInfo Map fields:
+      4 mint        — Value = Map CurrencySymbol (Map TokenName Integer)
+      6 wdrl        — Map StakingCredential Lovelace
+      9 redeemers   — Map ScriptPurpose Redeemer
+      10 datums     — Map DatumHash Datum
+      12 votes      — Map Voter (Map GovernanceActionId Vote) *)
+let txinfo_field_is_map = function
+  | 4 | 6 | 9 | 10 | 12 -> true
+  | _ -> false
+
+(** True iff the TxInfo field at [idx] is a nested Map — its values are
+    themselves Maps requiring a second level of UnMapData destructuring.
+    Used to disambiguate Value (mint) and votes from flat Maps like
+    redeemers / datums. *)
+let txinfo_field_is_nested_map = function
+  | 4   (* mint   :: Map CurrencySymbol (Map TokenName Integer) *)
+  | 12  (* votes  :: Map Voter (Map GovernanceActionId Vote)    *)
+    -> true
+  | _ -> false

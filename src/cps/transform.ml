@@ -113,10 +113,36 @@ and transform_stmt ctx stmt =
       TIf (test, then_branch, else_branch)
   | MoveStmt (src, dest) ->
       let src_term = Transform_expr.transform_operand ctx src.node in
+      (* If the source is a Plutus Data integer (array element / LINKAGE
+         field) and the destination is an ordinary WS scalar, unwrap via
+         [unIData] so the destination holds a native integer. Otherwise
+         subsequent arithmetic / comparisons on the WS scalar would have
+         to introduce the unwrap dynamically, which we don't yet do. *)
+      let src_needs_unwrap =
+        match src.node with
+        | OpArrayAccess _ -> true
+        | OpIdentifier id ->
+            Field_resolver.find_field_hierarchical
+              ctx.linkage_records ctx.linkage_param_names id <> None
+        | OpQualified (field, record) ->
+            Field_resolver.resolve_qualified_field
+              ctx.linkage_records ctx.linkage_param_names field [record] <> None
+        | _ -> false
+      in
+      let bind_scalar id =
+        if src_needs_unwrap then
+          let unwrapped = Utils.fresh_var (id ^ "_int") in
+          let k = Utils.fresh_cont (id ^ "_unwrap") in
+          TLetCont (k, [unwrapped],
+            TLet (id, TVar unwrapped, mk_value VUnit),
+            TPrimApp (PUnIData, [src_term], k))
+        else
+          TLet (id, src_term, mk_value VUnit)
+      in
       (* Handle different destination types *)
       (match dest with
        | OpIdentifier id ->
-           TLet (id, src_term, mk_value VUnit)
+           bind_scalar id
        | OpArrayAccess (arr, indices) ->
            (match indices with
             | [idx] ->

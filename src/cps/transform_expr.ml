@@ -20,6 +20,40 @@ let bind_primop op args result_var body =
   let k = fresh_cont "v3" in
   TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 
+(** Classification for an OCCURS group's underlying Plutus representation. *)
+type occurs_shape =
+  | OccursList     (** Constr / List of Constr — UnConstrData + HeadList chain *)
+  | OccursMap      (** Map K V        — UnMapData + FstPair / SndPair *)
+  | OccursMap2     (** Map K (Map K' V) — nested 2-level Map (Value, votes) *)
+
+(** Inspect the linkage records for the data-description of [group_name].
+    If the group carries a FIELD-INDEX clause resolving to a Plutus V3
+    TxInfo field, classify it as Map-typed when appropriate so the
+    OCCURS-subfield destructuring uses [UnMapData] instead of the
+    Constr-list chain. *)
+let classify_occurs_group ctx group_name =
+  let upper = String.uppercase_ascii in
+  let rec scan entries =
+    List.find_map (fun entry ->
+      match entry.node with
+      | DataDescription d when upper d.name = upper group_name ->
+          (match d.field_index with
+           | Some idx when Cabol_common.Plutus_v3.txinfo_field_is_nested_map idx ->
+               Some OccursMap2
+           | Some idx when Cabol_common.Plutus_v3.txinfo_field_is_map idx ->
+               Some OccursMap
+           | _ -> Some OccursList)
+      | DataDescription d -> scan d.subordinates
+      | ConditionName _ -> None)
+      entries
+  in
+  let from_records =
+    List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
+  in
+  match from_records with
+  | Some shape -> shape
+  | None -> OccursList
+
 (** Generate extraction function for numeric REDEFINES.
     Simulates modulo arithmetic to extract specific digit ranges from
     a composite numeric field (e.g., MONTH from YYYYMMDD). *)
@@ -90,64 +124,125 @@ and transform_operand ctx = function
           (* Sub-field of OCCURS group: split access at group boundary.
              1. Access the group (single-level TSelect via codegen FIELD-INDEX)
              2. Index the list (OCCURS array access with COBOL 1-based indexing)
-             3. Destructure element to extract sub-field (UnConstrData chain) *)
+             3. Destructure element to extract sub-field (UnConstrData chain,
+                or UnMapData for Map-typed groups like MINT). *)
           let group_term =
             Field_resolver.build_field_access_from_result occurs_info.group_result in
           let sub_pos = occurs_info.sub_field_position in
-          let generate_indexed_subfield list_term idx =
-            match idx with
-            | OpInteger n ->
-                (* COBOL 1-based → 0-based: subtract 1 *)
-                let cobol_idx = max 0 (n - 1) in
-                let rec apply_tails n term =
-                  if n <= 0 then
-                    let k = fresh_cont "head" in
-                    let elem = fresh_var "elem" in
-                    (* After getting the element, destructure it to access sub-field *)
-                    let pair_var = fresh_var "epair" in
-                    let fields_var = fresh_var "efields" in
-                    let result_var = fresh_var "subfield" in
-                    TLetCont (k, [elem],
-                      bind_primop PUnConstrData [TVar elem] pair_var
-                        (bind_primop PSndPair [TVar pair_var] fields_var
-                          (let rec access_at list_v pos result body =
-                             if pos = 0 then
-                               bind_primop PHeadList [TVar list_v] result body
-                             else
-                               let tl = fresh_var "tl" in
-                               bind_primop PTailList [TVar list_v] tl
-                                 (access_at tl (pos - 1) result body)
-                           in
-                           access_at fields_var sub_pos result_var (TVar result_var))),
-                      TPrimApp (PHeadList, [term], k))
-                  else
-                    let k = fresh_cont "tail" in
-                    let tail_result = fresh_var "tail" in
-                    TLetCont (k, [tail_result],
-                      apply_tails (n - 1) (TVar tail_result),
-                      TPrimApp (PTailList, [term], k))
-                in
-                apply_tails cobol_idx list_term
-            | _ ->
-                (* Dynamic index: just take head, then destructure *)
+          (* The group's COBOL name lives at the end of field_path. *)
+          let group_name =
+            let path = occurs_info.group_result.field_path in
+            match List.rev path with
+            | last :: _ -> last
+            | [] -> arr
+          in
+          let shape = classify_occurs_group ctx group_name in
+          (* Walk through [cobol_idx] tail-list applications, then yield
+             the head element to the [on_head] continuation. *)
+          let walk_to_head cobol_idx list_term on_head =
+            let rec apply_tails n term =
+              if n <= 0 then
                 let k = fresh_cont "head" in
                 let elem = fresh_var "elem" in
-                let pair_var = fresh_var "epair" in
-                let fields_var = fresh_var "efields" in
-                let result_var = fresh_var "subfield" in
-                TLetCont (k, [elem],
-                  bind_primop PUnConstrData [TVar elem] pair_var
-                    (bind_primop PSndPair [TVar pair_var] fields_var
-                      (let rec access_at list_v pos result body =
-                         if pos = 0 then
-                           bind_primop PHeadList [TVar list_v] result body
-                         else
-                           let tl = fresh_var "tl" in
-                           bind_primop PTailList [TVar list_v] tl
-                             (access_at tl (pos - 1) result body)
-                       in
-                       access_at fields_var sub_pos result_var (TVar result_var))),
-                  TPrimApp (PHeadList, [list_term], k))
+                TLetCont (k, [elem], on_head elem,
+                  TPrimApp (PHeadList, [term], k))
+              else
+                let k = fresh_cont "tail" in
+                let tail_result = fresh_var "tail" in
+                TLetCont (k, [tail_result],
+                  apply_tails (n - 1) (TVar tail_result),
+                  TPrimApp (PTailList, [term], k))
+            in
+            apply_tails cobol_idx list_term
+          in
+          (* Destructure an OCCURS-list element via UnConstrData →
+             SndPair → access at [sub_pos]. *)
+          let constr_subfield elem =
+            let pair_var = fresh_var "epair" in
+            let fields_var = fresh_var "efields" in
+            let result_var = fresh_var "subfield" in
+            bind_primop PUnConstrData [TVar elem] pair_var
+              (bind_primop PSndPair [TVar pair_var] fields_var
+                (let rec access_at list_v pos result body =
+                   if pos = 0 then
+                     bind_primop PHeadList [TVar list_v] result body
+                   else
+                     let tl = fresh_var "tl" in
+                     bind_primop PTailList [TVar list_v] tl
+                       (access_at tl (pos - 1) result body)
+                 in
+                 access_at fields_var sub_pos result_var (TVar result_var)))
+          in
+          (* Flat Map K V destructuring. The OCCURS element is a
+             Pair Data Data:
+               sub_pos 0 = key   = fstPair
+               sub_pos 1 = value = sndPair
+             For now we only support these two positions. *)
+          let map_subfield entry =
+            let result_var = fresh_var "mapsub" in
+            if sub_pos = 0 then
+              bind_primop PFstPair [TVar entry] result_var (TVar result_var)
+            else
+              bind_primop PSndPair [TVar entry] result_var (TVar result_var)
+          in
+          (* Nested Map K (Map K' V): the OCCURS group is a 2-level
+             flattened (outer_key, inner_key, inner_value) view, e.g.
+             MINT = Value = Map CurrencySymbol (Map TokenName Integer):
+               sub_pos 0 = outer key (POLICY-ID)
+                         = fstPair entry
+               sub_pos 1 = inner key (ASSET-NAME)
+                         = fstPair (headList (unMapData (sndPair entry)))
+               sub_pos 2 = inner value (QUANTITY)
+                         = sndPair (headList (unMapData (sndPair entry)))
+             Higher [sub_pos] is unsupported and falls through to
+             [constr_subfield] for diagnostics. *)
+          let nested_map_subfield entry =
+            let res = fresh_var "nmapsub" in
+            if sub_pos = 0 then
+              bind_primop PFstPair [TVar entry] res (TVar res)
+            else
+              let inner_data = fresh_var "inner_map" in
+              let inner_entries = fresh_var "inner_entries" in
+              let inner_head = fresh_var "inner_head" in
+              bind_primop PSndPair [TVar entry] inner_data
+                (bind_primop PUnMapData [TVar inner_data] inner_entries
+                  (bind_primop PHeadList [TVar inner_entries] inner_head
+                    (let pick =
+                       if sub_pos = 1 then PFstPair
+                       else PSndPair
+                     in
+                     bind_primop pick [TVar inner_head] res (TVar res))))
+          in
+          (* Pick the per-element destructuring strategy based on the
+             group's shape. *)
+          let destructure_element elem =
+            match shape with
+            | OccursList -> constr_subfield elem
+            | OccursMap -> map_subfield elem
+            | OccursMap2 -> nested_map_subfield elem
+          in
+          (* For Map groups the outer list to index over is the entries
+             of [unMapData group]; for Constr-list groups it's the
+             group term itself. Wrap [list_term] so the apply_tails
+             walk reaches the right element source. *)
+          let wrap_list_source list_term k =
+            match shape with
+            | OccursList -> k list_term
+            | OccursMap | OccursMap2 ->
+                let entries = fresh_var "mentries" in
+                bind_primop PUnMapData [list_term] entries (k (TVar entries))
+          in
+          let generate_indexed_subfield list_term idx =
+            wrap_list_source list_term (fun source ->
+              match idx with
+              | OpInteger n ->
+                  (* COBOL 1-based → 0-based: subtract 1 *)
+                  let cobol_idx = max 0 (n - 1) in
+                  walk_to_head cobol_idx source destructure_element
+              | _ ->
+                  (* Dynamic index falls back to the head element for now —
+                     COBOL 1-based runtime indexing is a separate gap. *)
+                  walk_to_head 0 source destructure_element)
           in
           (match indices with
            | [idx] -> generate_indexed_subfield group_term idx

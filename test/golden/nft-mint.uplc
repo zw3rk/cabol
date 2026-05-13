@@ -9,11 +9,11 @@
                     [(lam v3_mint_pair
                        [(lam v3_mint_fields
                           [(lam CURRENT_POLICY_ID
-                             [(lam nil_95
-                                [(lam idx_d_96
-                                   [(lam ref_list_97
-                                      [(lam hash_d_98
-                                         [(lam ref_fields_99
+                             [(lam nil_97
+                                [(lam idx_d_98
+                                   [(lam ref_list_99
+                                      [(lam hash_d_100
+                                         [(lam ref_fields_101
                                             [(lam MINT_AUTHORITY_UTXO
                                                [(lam count_items_1
                                                   [(lam pair_25
@@ -67,50 +67,51 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam WS_MINTED_ASSET_QTY
+                                                                    [(lam WS_MINTED_ASSET_QTY_int_91
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [(lam eq_result_94
+                                                                    [(lam eq_result_96
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    eq_result_94
+                                                                    eq_result_96
                                                                     (delay
                                                                     (con bool False))
                                                                     (delay
                                                                     (con bool True))]))
                                                                     [(builtin equalsInteger)
-                                                                    WS_MINTED_ASSET_QTY
+                                                                    WS_MINTED_ASSET_QTY_int_91
                                                                     (con integer 1)]]
                                                                     (delay
                                                                     (error))
                                                                     (delay
                                                                     (con unit ()))]))
-                                                                    [(lam elem_80
-                                                                    [(lam epair_81
-                                                                    [(lam efields_82
-                                                                    [(lam tl_84
-                                                                    [(lam tl_85
-                                                                    [(lam subfield_83
-                                                                    subfield_83)
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    tl_85]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    tl_84]])
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    efields_82]])
+                                                                    [(builtin unIData)
+                                                                    [(lam mentries_79
+                                                                    [(lam elem_81
+                                                                    [(lam inner_map_83
+                                                                    [(lam inner_entries_84
+                                                                    [(lam inner_head_85
+                                                                    [(lam nmapsub_82
+                                                                    nmapsub_82)
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    epair_81]])
-                                                                    [(builtin unConstrData)
-                                                                    elem_80]])
+                                                                    inner_head_85]])
                                                                     [(force
                                                                     (builtin headList))
+                                                                    inner_entries_84]])
+                                                                    [(builtin unMapData)
+                                                                    inner_map_83]])
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    elem_81]])
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    mentries_79]])
+                                                                    [(builtin unMapData)
                                                                     [(force
                                                                     (builtin headList))
                                                                     [(force
@@ -125,7 +126,7 @@
                                                                     (force
                                                                     (builtin sndPair)))
                                                                     [(builtin unConstrData)
-                                                                    NFT_CONTEXT]]]]]]]]]])]))
+                                                                    NFT_CONTEXT]]]]]]]]]]])]))
                                                                     [count_assets_34
                                                                     mentries_33
                                                                     (con integer 0)]])
@@ -325,13 +326,13 @@
                                                              lst_2]])))]])
                                               [(builtin constrData)
                                                 (con integer 0)
-                                                ref_fields_99]])
+                                                ref_fields_101]])
                                            [(force (builtin mkCons))
-                                             hash_d_98
-                                             ref_list_97]])
+                                             hash_d_100
+                                             ref_list_99]])
                                         [(builtin bData)
                                           (con bytestring #b4a3c2d1e5f6789012345678901234567890123456789012345678901234)]])
-                                     [(force (builtin mkCons)) idx_d_96 nil_95]])
+                                     [(force (builtin mkCons)) idx_d_98 nil_97]])
                                   [(builtin iData) (con integer 0)]])
                                [(builtin mkNilData) (con unit ())]])
                             [(force (builtin headList)) v3_mint_fields]])
