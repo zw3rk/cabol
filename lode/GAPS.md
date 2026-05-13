@@ -56,19 +56,17 @@ Three new pluc integration scenarios cover the reject paths (authority
 not spent / two assets minted / wrong quantity). The happy-path
 acceptance is blocked by Map-field navigation, tracked separately.
 
-### GAP-H9: Array Element Assignment (Resolved for static indices)
+### GAP-H9: Array Element Assignment (Resolved)
 
-`ListUpdate.update_at_index` now builds a fresh list via
+`ListUpdate.update_at_index` builds a fresh list via
 `headList` / `tailList` / `mkCons` chains and binds it to the array's
-name, allowing `MOVE value TO arr(N)` and the same pattern for ADD /
-SUBTRACT into array elements. Dynamic-index updates remain stubbed
-(runtime `TError`) — they need a recursive `fix`-based traversal.
-
-A WS-OCCURS initialization issue is left open: `01 G. 05 NUMS PIC 9(5)
-OCCURS 3 TIMES VALUE ZERO.` binds `NUMS` to the integer `0` instead of
-a Plutus list, so end-to-end runtime acceptance of a fully-WS array
-contract is still blocked. The same bug exists for WS-array READ paths
-and predates GAP-H9.
+name for `MOVE value TO arr(N)` plus the corresponding ADD / SUBTRACT
+forms. The dynamic-index counterpart now emits a fix-combinator
+walking the list with a counter, swapping the target element when the
+counter reaches zero. WS-OCCURS init (GAP-N2) lifts the scalar
+default into a Plutus list of N copies, unblocking the WS-array
+runtime test. Both static (`NUMS(1)`) and dynamic (`NUMS(WS-IDX)`)
+writes round-trip end-to-end at O1 and O3.
 
 ---
 
@@ -116,22 +114,23 @@ and it referenced non-existent AST type constructors). Four stale test
 files (`debug_parse.ml`, `trace_parser.ml`, `test_paren_lexer.ml`,
 `test_parser_fix.ml`) flagged in DEBT.md were also removed.
 
-### GAP-N1: New — Map-Field Navigation for FIELD-INDEX
+### GAP-N1: Map-Field Navigation (Resolved)
 
-`SCR-MINTED-VALUE FIELD-INDEX MINT` types as `Map CurrencySymbol (Map
-TokenName Integer)`, but our hierarchical codegen treats every group
-field as a Constr (`UnConstrData → SndPair → HeadList` chain). Reading
-`SCR-MINTED-QUANTITY(1)` from such a Map blows up at runtime with a
-type-mismatch (head of an integer). Needed for nft-mint happy-path
-acceptance. Implementation: when the FIELD-INDEX role is a Map field,
-emit `UnMapData → headList → FstPair/SndPair` instead.
+`Plutus_v3.txinfo_field_is_map` / `txinfo_field_is_nested_map`
+classify TxInfo field positions; `Transform_expr.classify_occurs_group`
+threads that into the OpArrayAccess OCCURS-subfield path, which now
+selects between three destructuring strategies (Constr list, flat
+Map, nested Map for Value / votes). nft-mint accepts end-to-end at
+both O1 and O3.
 
-### GAP-N2: New — WS-OCCURS Initialization
+### GAP-N2: WS-OCCURS Initialization (Resolved)
 
-`01 G. 05 NUMS PIC 9(5) OCCURS 3 TIMES VALUE ZERO.` binds `NUMS` to the
-integer `0` rather than a 3-element Plutus list, so any READ or WRITE
-to a WS array fails at runtime. Doesn't affect LINKAGE arrays, which
-come pre-formed.
+`Transform_perf.build_data_list_init` emits a Plutus Data list of N
+copies of the scalar default via `PMkNilData + PIData + PMkCons`
+chain. `default_value_of_desc` routes OCCURS descriptors through it.
+The companion changes (`PIData` wrap inside `ListUpdate`, and
+`is_linkage_field_expr` reporting `OpArrayAccess` as Data-encoded)
+make WS-array reads / writes / comparisons round-trip end-to-end.
 
 ### GAP-N4: New — PERFORM ... THRU paragraph references
 
@@ -153,13 +152,19 @@ binding) and `ALPHA OF WS-DST` falls through to the same flat
 `ALPHA`. Fix needs qualified WS bindings (e.g. compound names like
 `WS_DST.ALPHA`) or proper structured WS records.
 
-### GAP-N3: New — COBOL 1-based Indexing in Flat-Array Path
+### GAP-N3: COBOL 1-based Indexing in Flat-Array Path (Resolved)
 
-The OCCURS-subfield read path subtracts 1 from `n` for 1-based COBOL
-semantics, but the flat-array read path (and now the write path that
-matches it) does not. `arr(1)` resolves to UPLC list index 1, not 0.
-Cosmetic for now since read and write agree, but inconsistent with
-COBOL.
+Both flat-array READ and `ListUpdate.update_at_index` now apply
+`cobol_idx = max 0 (n - 1)`, aligning with the OCCURS-subfield path
+and COBOL's 1-based convention. `arr(1)` resolves to UPLC list index
+0 throughout.
+
+### GAP-N6: New — Dynamic-index Array READ ignores its index
+
+The flat-array READ path's non-OpInteger case always emits
+`PHeadList list_term` — it doesn't walk to the dynamic index.
+Symmetric to the now-resolved dynamic WRITE: implement via a
+fix-combinator walking the list with a counter.
 
 ---
 

@@ -237,6 +237,11 @@ echo "9. array_assign_test (MOVE TO array element, WS-OCCURS init)"
 ARR_CTX="(con data (Constr 0 [Constr 0 [], Constr 0 [], Constr 0 []]))"
 run_test "WS-array write/read round-trip" "$GOLDEN_DIR/array_assign_test.uplc" "$ARR_CTX" true
 
+# --- Test 10: array_assign_dynamic_test (dynamic-index write via fix combinator) ---
+echo ""
+echo "10. array_assign_dynamic_test (dynamic-index MOVE)"
+run_test "WS-array dynamic write, static read-back" "$GOLDEN_DIR/array_assign_dynamic_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"

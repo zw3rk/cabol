@@ -291,12 +291,78 @@ module ListUpdate = struct
   let update_at_index list_term static_idx new_value dest_name body =
     build_update list_term static_idx new_value dest_name body
 
-  (** Dynamic-index update is not yet implemented — it requires a
-      recursive [fix] traversal carrying the target index alongside a
-      partial list builder. Returns [TError] at runtime; the structural
-      validator does NOT flag this because the term is well-typed. *)
-  let update_at_dynamic_index _list_term _index_term _new_value dest_name body =
-    TLet (dest_name,
-      TError "Dynamic array index assignment not yet implemented",
-      body)
+  (** Update at a runtime (non-literal) COBOL 1-based index.
+
+      Emits a fix-combinator that walks the list, decrementing a counter
+      copy of the (already 0-based) index. When the counter reaches 0 it
+      conses [iData new_value] onto the current tail; otherwise it
+      conses the current head and recurses on the tail with counter-1.
+
+      The 1-based-to-0-based conversion is done once outside the loop
+      (via [PSub] on [idx_term]) so the recursive body only deals with
+      0-based indexing.
+
+      If the index runs off the end of the list the [PHeadList] /
+      [PTailList] calls on an empty list will fault at runtime — same
+      contract as the existing array READ path. *)
+  let update_at_dynamic_index list_term idx_term new_value dest_name body =
+    let update_fn = fresh_var "upd_at" in
+    let self = "self" in
+    let lst_param = fresh_var "upd_lst" in
+    let idx_param = fresh_var "upd_idx" in
+    let new_data = fresh_var "upd_newd" in
+    (* Lift new_value to Data once, outside the loop. *)
+    bind_primop PIData [new_value] new_data
+      (let zero_check = fresh_var "upd_iz" in
+       let head_var = fresh_var "upd_h" in
+       let tail_var = fresh_var "upd_t" in
+       let zero_branch =
+         (* Index hit: result = mkCons new_data (tailList lst). *)
+         let r = fresh_var "upd_r0" in
+         bind_primop PTailList [TVar lst_param] tail_var
+           (bind_primop PMkCons [TVar new_data; TVar tail_var] r (TVar r))
+       in
+       let recurse_branch =
+         (* Skip current head, recurse with idx-1, cons head onto result. *)
+         let dec = fresh_var "upd_dec" in
+         let sub_one = fresh_var "upd_one" in
+         let recursed = fresh_var "upd_rec" in
+         let r = fresh_var "upd_re" in
+         bind_primop PHeadList [TVar lst_param] head_var
+           (bind_primop PTailList [TVar lst_param] tail_var
+             (TLet (sub_one, mk_value (VInt 1),
+               bind_primop PSub [TVar idx_param; TVar sub_one] dec
+                 (TLet (recursed,
+                    TApp (TApp (TVar self, [TVar tail_var]), [TVar dec]),
+                    bind_primop PMkCons [TVar head_var; TVar recursed] r
+                      (TVar r))))))
+       in
+       let body_term =
+         TLet ("zero", mk_value (VInt 0),
+           let k_eq = fresh_cont "upd_iz" in
+           TLetCont (k_eq, [zero_check],
+             TIf (TVar zero_check, zero_branch, recurse_branch),
+             TPrimApp (PEq, [TVar idx_param; TVar "zero"], k_eq)))
+       in
+       (* Build the fix-combinator: λself. λlst. λidx. body *)
+       let zero_based_idx = fresh_var "upd_zi" in
+       let cobol_one = fresh_var "upd_cobol_one" in
+       TLet (update_fn,
+         TApp (mk_value (VBuiltin "fix"), [
+           TApp (mk_value (VBuiltin "lambda"), [
+             TVar self;
+             TApp (mk_value (VBuiltin "lambda"), [
+               TVar lst_param;
+               TApp (mk_value (VBuiltin "lambda"), [
+                 TVar idx_param;
+                 body_term])])])]),
+         (* Caller passes the COBOL 1-based idx_term; we subtract 1
+            before invoking the fix-combinator. *)
+         TLet (cobol_one, mk_value (VInt 1),
+           let k_sub = fresh_cont "upd_zi" in
+           TLetCont (k_sub, [zero_based_idx],
+             TLet (dest_name,
+               TApp (TApp (TVar update_fn, [list_term]), [TVar zero_based_idx]),
+               body),
+             TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub)))))
 end
