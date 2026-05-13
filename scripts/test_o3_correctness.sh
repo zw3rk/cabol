@@ -25,6 +25,8 @@ CONTRACTS=(
   perform_thru_test
   move_corresponding_test
   inspect_all_test
+  search_test
+  search_all_test
 )
 
 TMPDIR=$(mktemp -d)

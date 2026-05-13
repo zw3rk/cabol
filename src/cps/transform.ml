@@ -455,55 +455,77 @@ and transform_set_stmt ctx = function
 (** Transform SEARCH statement *)
 and transform_search_stmt ctx = function
   | SearchBasic { table_name; varying; at_end; when_clauses } ->
-      let index_var = match varying with
-        | Some v -> v
-        | None -> table_name ^ "_idx"
-      in
-      let init_index = TLet (index_var, mk_value (VInt 1),
-        let rec build_search_loop clauses =
-          match clauses with
-          | [] ->
-              transform_stmts ctx at_end
-          | (cond, stmts) :: rest ->
-              let cond_term = Transform_expr.transform_condition ctx cond in
-              let then_branch = transform_stmts ctx stmts in
-              let else_branch = build_search_loop rest in
-              TIf (cond_term, then_branch, else_branch)
-        in
-        build_search_loop when_clauses
-      ) in
-      init_index
+      transform_search_unrolled ctx table_name varying when_clauses at_end
   | SearchAll { table_name; at_end; when_clause } ->
-      let (cond, stmts) = when_clause in
-      let table_term = Transform_expr.transform_identifier ctx table_name in
-      let cond_term = Transform_expr.transform_condition ctx cond in
-      let found_branch = transform_stmts ctx stmts in
-      let not_found_branch = transform_stmts ctx at_end in
+      (* Linear scan — the CABOL grammar carries no sort key so binary
+         search isn't safe. Treat as a single-WHEN SearchBasic. *)
+      transform_search_unrolled ctx table_name None [when_clause] at_end
 
-      let search_fn = fresh_var "search" in
-      let list_param = fresh_var "lst" in
-      let is_empty = fresh_var "empty" in
-      let k_null = fresh_cont "snull" in
-      let _elem = fresh_var "elem" in
-      let rest = fresh_var "rest" in
+(** SEARCH compiles into an unrolled TIf chain over the static OCCURS
+    count of [table_name]. At each index position the WHEN conditions
+    are tested in order with the index variable bound to the current
+    integer literal via [local_overrides]. A match runs its stmts and
+    short-circuits (subsequent positions aren't tested); a full scan
+    with no match falls through to [at_end].
 
-      let search_body =
-        TLetCont (k_null, [is_empty],
-          TIf (TVar is_empty,
-            not_found_branch,
-            TIf (cond_term,
-              found_branch,
-              bind_primop PTailList [TVar list_param] rest
-                (TApp (TVar "self", [TVar rest])))),
-          TPrimApp (PNullList, [TVar list_param], k_null))
+    Unrolling keeps SEARCH a pure sequence of statements — mutations
+    (MOVE / ADD / etc.) flow forward through the surrounding sequence
+    combinator's terminal-VUnit threading without needing fix-
+    combinator accumulator plumbing. *)
+and transform_search_unrolled ctx table_name varying when_clauses at_end =
+  let index_var = match varying with
+    | Some v -> v
+    | None -> table_name ^ "_IDX"
+  in
+  let occurs_count = find_occurs_count ctx table_name in
+  let inner_ctx =
+    { ctx with
+      local_overrides = (index_var, index_var) :: ctx.local_overrides }
+  in
+  let not_found_branch = transform_stmts inner_ctx at_end in
+  let test_at index continue =
+    (* Bind the index variable to a literal integer for this position
+       and build a TIf-chain over the WHEN clauses, falling through
+       to [continue] when nothing matches. *)
+    let body_ctx = inner_ctx in
+    let rec test_clauses = function
+      | [] -> continue
+      | (cond, stmts) :: rest ->
+          let cond_term = Transform_expr.transform_condition body_ctx cond in
+          let then_branch = transform_stmts body_ctx stmts in
+          TIf (cond_term, then_branch, test_clauses rest)
+    in
+    TLet (index_var, mk_value (VInt index), test_clauses when_clauses)
+  in
+  let rec build i =
+    if i > occurs_count then not_found_branch
+    else test_at i (build (i + 1))
+  in
+  build 1
+
+(** Look up the OCCURS count for a table identifier — first in
+    working_storage_entries, then in linkage_records. Defaults to 0
+    when not found (the caller will then emit only the at_end
+    branch, which preserves the legacy "SEARCH compiles but does
+    nothing for unknown tables" behaviour). *)
+and find_occurs_count ctx table_name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii table_name in
+  let rec scan entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name ->
+          (match d.occurs with Some (n, _) -> Some n | None -> Some 0)
+      | DataDescription d -> scan d.subordinates
+      | ConditionName _ -> None
+    ) entries
+  in
+  match scan ctx.working_storage_entries with
+  | Some n when n > 0 -> n
+  | _ ->
+      let from_linkage =
+        List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
       in
-
-      TLet (search_fn,
-        TApp (mk_value (VBuiltin "fix"), [
-          TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
-            TApp (mk_value (VBuiltin "lambda"), [mk_var list_param;
-              search_body])])]),
-        TApp (TVar search_fn, [table_term]))
+      Option.value from_linkage ~default:0
 
 (** Transform CALL statement — map CALL targets to UPLC operations *)
 and transform_call_stmt ctx call =

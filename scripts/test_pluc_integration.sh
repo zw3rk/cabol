@@ -257,6 +257,16 @@ echo ""
 echo "13. inspect_all_test (INSPECT TALLYING FOR ALL on WS-OCCURS array)"
 run_test "Count 3 sevens in [7,11,7,5,7]" "$GOLDEN_DIR/inspect_all_test.uplc" "$ARR_CTX" true
 
+# --- Test 14: search_test (SEARCH walks the table) ---
+echo ""
+echo "14. search_test (SEARCH WHEN over OCCURS array)"
+run_test "Find 13 in [7,11,13,17]" "$GOLDEN_DIR/search_test.uplc" "$ARR_CTX" true
+
+# --- Test 15: search_all_test (SEARCH ALL falls back to linear scan) ---
+echo ""
+echo "15. search_all_test (SEARCH ALL WHEN over OCCURS array)"
+run_test "Find 15 in [5,10,15,20]" "$GOLDEN_DIR/search_all_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"
