@@ -242,6 +242,11 @@ echo ""
 echo "10. array_assign_dynamic_test (dynamic-index MOVE + READ)"
 run_test "WS-array dynamic write+read round-trip" "$GOLDEN_DIR/array_assign_dynamic_test.uplc" "$ARR_CTX" true
 
+# --- Test 11: perform_thru_test (multi-paragraph PERFORM ... THRU) ---
+echo ""
+echo "11. perform_thru_test (paragraph binding via inline splice)"
+run_test "PERFORM STEP-1 THRU STEP-3 sums to 6" "$GOLDEN_DIR/perform_thru_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"

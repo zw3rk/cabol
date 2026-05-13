@@ -700,7 +700,15 @@ and transform_evaluate ctx expr when_clauses when_other =
 (** Transform PERFORM statement *)
 and transform_perform_stmt ctx = function
   | PerformParagraph para ->
-      TApp (mk_var para, [])
+      (* Paragraphs are pre-transformed into ctx.paragraph_bodies by
+         transform_procedure; splice the body inline so any TLet
+         shadows it creates (ADD / MOVE etc.) scope over whatever
+         follows in the surrounding sequence. *)
+      (match List.assoc_opt para ctx.paragraph_bodies with
+       | Some body -> body
+       | None ->
+           Error.raise (UnsupportedPattern
+             (Printf.sprintf "PERFORM: paragraph '%s' not found" para)))
   | PerformThru { from_para; to_para } ->
       transform_perform_thru ctx from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
@@ -726,8 +734,21 @@ and transform_perform_thru ctx from_para to_para =
       let range_names =
         List.filteri (fun i _ -> i >= start_idx && i <= end_idx) names
       in
-      let calls = List.map (fun name -> TApp (mk_var name, [])) range_names in
-      Utils.CpsPatterns.sequence calls
+      (* Splice each paragraph's pre-transformed body inline. The
+         sequence combinator threads mutation bindings (TLet shadows
+         from ADD / MOVE / etc.) from one body to the next, matching
+         COBOL's imperative fall-through-within-PERFORM-range
+         semantics. *)
+      let bodies =
+        List.map (fun name ->
+          match List.assoc_opt name ctx.paragraph_bodies with
+          | Some body -> body
+          | None ->
+              Error.raise (UnsupportedPattern
+                (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" name))
+        ) range_names
+      in
+      Utils.CpsPatterns.sequence bodies
   | Some _, Some _ ->
       Error.raise (UnsupportedPattern
         (Printf.sprintf "PERFORM %s THRU %s: start paragraph must come before end paragraph"
@@ -996,13 +1017,38 @@ let transform_data_division data_div =
 
   (ctx, ws_vars)
 
-(** Transform procedure division *)
+(** Transform procedure division.
+
+    The first paragraph (typically [MAIN-LOGIC]) is the entry point —
+    its statements become the contract body. Every subsequent
+    paragraph is pre-transformed and stashed in [ctx.paragraph_bodies];
+    [transform_perform_stmt] / [transform_perform_thru] splice those
+    bodies inline at the call site rather than emitting function
+    applications. The inline strategy is necessary because COBOL
+    paragraphs are imperative labels that mutate shared state via
+    re-binding — encoding them as UPLC lambdas would require
+    returning every mutated variable, which we don't yet thread.
+
+    Paragraphs are transformed in REVERSE source order so each can
+    reference paragraphs declared later in the source (the natural
+    forward-reference direction in COBOL). Backward references —
+    paragraph N calling paragraph M with M < N — would require a
+    second pass and aren't supported. *)
 let transform_procedure ctx proc_div =
   let paragraphs = proc_div.node.paragraphs in
-  let all_stmts =
-    List.concat_map (fun para -> List.concat para.node.sentences) paragraphs
-  in
-  transform_stmts ctx all_stmts
+  match paragraphs with
+  | [] -> Utils.mk_value VUnit
+  | first :: rest ->
+      let ctx_with_paras =
+        List.fold_left (fun acc_ctx (para : paragraph node) ->
+          let stmts = List.concat para.node.sentences in
+          let body = transform_stmts acc_ctx stmts in
+          { acc_ctx with paragraph_bodies =
+              (para.node.name, body) :: acc_ctx.paragraph_bodies }
+        ) ctx (List.rev rest)
+      in
+      let entry_stmts = List.concat first.node.sentences in
+      transform_stmts ctx_with_paras entry_stmts
 
 (** {2 Plutus V3 ScriptContext destructuring}
 

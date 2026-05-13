@@ -38,6 +38,12 @@ type context = {
       LINKAGE-bound accumulator with the loop's lambda parameter, so
       [ADD I TO TOTAL] inside the body reads/writes the threaded local
       rather than the immutable LINKAGE field. *)
+  paragraph_bodies : (identifier * Cps_ast.term) list;
+  (** Pre-transformed CPS bodies of named paragraphs, indexed by name.
+      [PERFORM] and [PERFORM ... THRU] retrieve these and splice them
+      inline at the call site so that ADD / MOVE / etc. mutations
+      threaded through TLet shadows survive across the PERFORM into
+      subsequent statements. *)
 }
 
 (** Empty context for initialization *)
@@ -54,6 +60,7 @@ let empty_context =
     working_storage_entries = [];
     select_utxo_names = [];
     local_overrides = [];
+    paragraph_bodies = [];
   }
 
 (** {2 LINKAGE parameter role classification}

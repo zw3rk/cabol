@@ -22,6 +22,7 @@ CONTRACTS=(
   nft-mint
   array_assign_test
   array_assign_dynamic_test
+  perform_thru_test
 )
 
 TMPDIR=$(mktemp -d)
