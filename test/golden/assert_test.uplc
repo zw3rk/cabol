@@ -27,7 +27,7 @@
                                                             (delay (error))]))
                                                        [(builtin equalsData)
                                                          adatum_7
-                                                         (con string "")]])
+                                                         (con bytestring #)]])
                                                     [(force (builtin headList))
                                                       dfields_6]])
                                                  [(force

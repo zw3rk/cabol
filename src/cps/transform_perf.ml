@@ -61,18 +61,22 @@ let build_data_list_init n init_term =
     ([PHeadList] / [PTailList] on [PlutusData] values) requires this
     encoding regardless of [value_encoding] tagging. *)
 let scalar_default (desc : Cabol_common.Ast.data_description) =
+  let empty_bs () = Transform_utils.mk_value (Cps_ast.VByteString Bytes.empty) in
+  let bs_of_string s =
+    Transform_utils.mk_value (Cps_ast.VByteString (Bytes.of_string s))
+  in
   match desc.usage with
-  | Some Cabol_common.Ast.Binary -> Transform_utils.mk_value (Cps_ast.VString "")
+  | Some Cabol_common.Ast.Binary -> empty_bs ()
   | _ -> (
       match desc.value with
       | Some (Cabol_common.Ast.OpInteger n) -> Transform_utils.mk_value (Cps_ast.VInt n)
-      | Some (Cabol_common.Ast.OpLiteral s) -> Transform_utils.mk_value (Cps_ast.VString s)
+      | Some (Cabol_common.Ast.OpLiteral s) -> bs_of_string s
       | Some _ -> Transform_utils.mk_value (Cps_ast.VInt 0)
       | None -> (
           match desc.picture with
           | Some pic when String.contains pic '9' ->
               Transform_utils.mk_value (Cps_ast.VInt 0)
-          | _ -> Transform_utils.mk_value (Cps_ast.VString "")))
+          | _ -> empty_bs ()))
 
 let default_value_of_desc (desc : Cabol_common.Ast.data_description) =
   let scalar = scalar_default desc in

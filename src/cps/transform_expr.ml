@@ -112,7 +112,13 @@ let rec transform_identifier ctx id =
 (** Transform operand to CPS term *)
 and transform_operand ctx = function
   | OpIdentifier id -> transform_identifier ctx id
-  | OpLiteral s -> mk_value (VString s)
+  | OpLiteral s ->
+      (* CABOL alphanumeric literals ("hello", etc.) map to UPLC
+         bytestrings. STRING / UNSTRING and other byte-oriented
+         operations expect a bytestring on the operand side, and the
+         legacy VString path was the source of "Expected bytestring
+         constant" type mismatches at runtime. *)
+      mk_value (VByteString (Bytes.of_string s))
   | OpInteger n -> mk_value (VInt n)
   | OpArrayAccess (arr, indices) -> (
       (* Check if arr is a sub-field of an OCCURS group.

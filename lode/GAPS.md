@@ -162,6 +162,21 @@ binding) and `ALPHA OF WS-DST` falls through to the same flat
 `ALPHA`. Fix needs qualified WS bindings (e.g. compound names like
 `WS_DST.ALPHA`) or proper structured WS records.
 
+### GAP-N8: New — UNSTRING result handling
+
+After the VString → VByteString flip resolved the "Expected bytestring
+constant" type mismatch, UNSTRING evaluation still misbehaves for
+contracts whose targets are unused downstream: optimizer DCE
+collapses the chain and the contract returns the boolean result of
+the internal "delimiter past end of source" check (`PLt`) rather than
+the intended `(con unit ())` from ACCEPT. At O0, evaluating the
+unused chain fails with `tailList: empty list` on a different code
+path. Two issues compound:
+  - The UNSTRING transform doesn't terminate its split chain at a
+    THalt / VUnit that survives DCE when targets go unused.
+  - The find-delimiter fix combinator's empty-list edge case isn't
+    guarded for tailList-of-empty.
+
 ### GAP-N7: New — SEARCH / SEARCH ALL stub implementations
 
 `transform_search_stmt` for `SearchBasic` initialises the index

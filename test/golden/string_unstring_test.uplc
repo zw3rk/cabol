@@ -30,15 +30,17 @@
                                                (con integer 1)]])]))
                                     [(builtin equalsByteString)
                                       substr_13
-                                      (con string "|")]])
+                                      (con bytestring #7c)]])
                                  [(builtin sliceByteString)
                                    pos_8
                                    undelim_len
                                    WS_JOINED]])]))
                         [(builtin lessThanInteger) unsrc_len end_pos_9]])
                      [(builtin addInteger) pos_8 undelim_len]]))]])
-          [(builtin lengthOfByteString) (con string "|")]])
+          [(builtin lengthOfByteString) (con bytestring #7c)]])
        [(builtin lengthOfByteString) WS_JOINED]])
     [(builtin appendByteString)
-      [(builtin appendByteString) (con string "abc") (con string "|")]
-      (con string "xyz")]]))
+      [(builtin appendByteString)
+        (con bytestring #616263)
+        (con bytestring #7c)]
+      (con bytestring #78797a)]]))

@@ -1,28 +1,28 @@
 (program 1.0.0
 (lam ctx
   [(lam NUMS
-     [(lam lu_suffix_12
-        [(lam lu_newd_13
-           [(lam lu_acc_14
+     [(lam lu_suffix_22
+        [(lam lu_newd_23
+           [(lam lu_acc_24
               (force
                 [(force (builtin ifThenElse))
-                  [(lam x_18
-                     [(lam x_18_int_21
-                        [(lam eq_result_22
+                  [(lam x_28
+                     [(lam x_28_int_31
+                        [(lam eq_result_32
                            (force
                              [(force (builtin ifThenElse))
-                               eq_result_22
+                               eq_result_32
                                (delay (con bool False))
                                (delay (con bool True))]))
                           [(builtin equalsInteger)
-                            x_18_int_21
+                            x_28_int_31
                             (con integer 42)]])
-                       [(builtin unIData) x_18]])
-                    [(lam elem_25 elem_25)
-                      [(force (builtin headList)) lu_acc_14]]]
+                       [(builtin unIData) x_28]])
+                    [(lam elem_35 elem_35)
+                      [(force (builtin headList)) lu_acc_24]]]
                   (delay (error))
                   (delay (con unit ()))]))
-             [(force (builtin mkCons)) lu_newd_13 lu_suffix_12]])
+             [(force (builtin mkCons)) lu_newd_23 lu_suffix_22]])
           [(builtin iData) (con integer 42)]])
        [(force (builtin tailList)) NUMS]])
     [(lam wsl_nil_1
