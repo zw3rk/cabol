@@ -70,8 +70,20 @@ module CpsPatterns : sig
     ('a -> term) -> ('b -> term) -> ('a * 'b) list -> term -> term
 end
 
-(** List update utilities *)
+(** List update utilities.
+
+    Update operations are continuation-style: each takes a [dest_name]
+    to bind the rebuilt list to and a [body] term to run afterwards. *)
 module ListUpdate : sig
-  val update_at_index : term -> int -> term -> term
-  val update_at_dynamic_index : term -> term -> term -> term
+  val update_at_index :
+    term -> int -> term -> identifier -> term -> term
+  (** [update_at_index list_term n new_value dest body] produces a CPS
+      term that constructs [list_term] with element at static index [n]
+      replaced by [new_value], binds the result to [dest], and runs
+      [body] in the resulting scope. *)
+
+  val update_at_dynamic_index :
+    term -> term -> term -> identifier -> term -> term
+  (** Dynamic-index variant. Currently emits a [TError] at runtime — a
+      proper implementation needs a recursive [fix] traversal. *)
 end

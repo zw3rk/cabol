@@ -122,14 +122,13 @@ and transform_stmt ctx stmt =
             | [idx] ->
                 let arr_term = Transform_expr.transform_identifier ctx arr in
                 let idx_term = Transform_expr.transform_operand ctx idx in
-                let updated_list =
-                  match idx with
-                  | OpInteger n ->
-                      ListUpdate.update_at_index arr_term n src_term
-                  | _ ->
-                      ListUpdate.update_at_dynamic_index arr_term idx_term src_term
-                in
-                TLet (arr, updated_list, mk_value VUnit)
+                (match idx with
+                 | OpInteger n ->
+                     ListUpdate.update_at_index arr_term n src_term arr
+                       (mk_value VUnit)
+                 | _ ->
+                     ListUpdate.update_at_dynamic_index arr_term idx_term src_term arr
+                       (mk_value VUnit))
             | _ ->
                 Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
        | OpQualified (field, record) ->
@@ -162,14 +161,13 @@ and transform_stmt ctx stmt =
                  let src_val = Transform_expr.transform_operand ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
-                   let updated_list =
-                     match idx with
-                     | OpInteger n ->
-                         ListUpdate.update_at_index arr_term n (TVar sum)
-                     | _ ->
-                         ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum)
-                   in
-                   TLet (arr, updated_list, mk_value VUnit)
+                   match idx with
+                   | OpInteger n ->
+                       ListUpdate.update_at_index arr_term n (TVar sum) arr
+                         (mk_value VUnit)
+                   | _ ->
+                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum) arr
+                         (mk_value VUnit)
                  in
                  TLetCont (k_add, [sum], cont_body,
                    TPrimApp (PAdd, [current_val; src_val], k_add))
@@ -199,14 +197,13 @@ and transform_stmt ctx stmt =
                  let src_val = Transform_expr.transform_operand ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
-                   let updated_list =
-                     match idx with
-                     | OpInteger n ->
-                         ListUpdate.update_at_index arr_term n (TVar diff)
-                     | _ ->
-                         ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff)
-                   in
-                   TLet (arr, updated_list, mk_value VUnit)
+                   match idx with
+                   | OpInteger n ->
+                       ListUpdate.update_at_index arr_term n (TVar diff) arr
+                         (mk_value VUnit)
+                   | _ ->
+                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff) arr
+                         (mk_value VUnit)
                  in
                  TLetCont (k_sub, [diff], cont_body,
                    TPrimApp (PSub, [current_val; src_val], k_sub))

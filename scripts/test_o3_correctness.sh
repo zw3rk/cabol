@@ -19,6 +19,7 @@ CONTRACTS=(
   time_validation_test
   test_goto_def
   loop_test
+  nft-mint
 )
 
 TMPDIR=$(mktemp -d)

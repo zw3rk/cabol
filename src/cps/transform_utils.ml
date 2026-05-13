@@ -208,12 +208,86 @@ module CpsPatterns = struct
         )
 end
 
-(** List update utilities *)
-module ListUpdate = struct
-  (* Simplified approach: for now, just fail with error *)
-  let update_at_index _list_term _index _new_value =
-    TError "Array assignment not yet implemented in UPLC backend"
+(** List update utilities.
 
-  let update_at_dynamic_index _list_term _index_term _new_value =
-    TError "Array assignment not yet implemented in UPLC backend"
+    Plutus Data lists are immutable; "updating" element at position n
+    means constructing a fresh list
+
+      [h_0; h_1; ...; h_{n-1}; new_value; h_{n+1}; ...]
+
+    via a chain of [PHeadList] / [PTailList] / [PMkCons] primops. *)
+module ListUpdate = struct
+  (** Generic [bind_primop] inlined to avoid a dependency cycle with
+      Transform_validate, which is the canonical home of bind_primop. *)
+  let bind_primop op args result_var body =
+    let k = fresh_cont "lu" in
+    TLetCont (k, [result_var], body, TPrimApp (op, args, k))
+
+  (** Update at a static integer index. The resulting CPS term wraps
+      [body] so that [dest_name] is bound to the updated list before
+      [body] runs. Matches the existing flat-array READ indexing
+      ([n=0] → element 0, [n=1] → element 1, etc.), which preserves
+      read/write symmetry even though it doesn't follow COBOL's
+      1-based convention. *)
+  let build_update list_term static_idx new_value dest_name body =
+    if static_idx < 0 then
+      TError (Printf.sprintf "Array index %d is negative" static_idx)
+    else
+      (* Bind the source list to a fresh name so we can take heads of
+         increasingly-tailed copies without re-evaluating list_term. *)
+      let list_var = fresh_var "lst" in
+      let bind_list inner = TLet (list_var, list_term, inner) in
+      (* Walk forwards collecting [h_0, h_1, ..., h_{n-1}] and the
+         suffix [drop (n+1) list]. We carry [current_list_var] = name
+         of the variable currently bound to the tail being examined. *)
+      let rec collect current_list_var i heads_acc k_suffix =
+        if i = static_idx then
+          (* Drop one more — suffix = tail of current. *)
+          let suffix_var = fresh_var "lu_suffix" in
+          bind_primop PTailList [TVar current_list_var] suffix_var
+            (k_suffix suffix_var heads_acc)
+        else
+          let head_var = fresh_var "lu_head" in
+          let tail_var = fresh_var "lu_tail" in
+          bind_primop PHeadList [TVar current_list_var] head_var
+            (bind_primop PTailList [TVar current_list_var] tail_var
+              (collect tail_var (i + 1) (head_var :: heads_acc) k_suffix))
+      in
+      let build_result_with_new_at_position suffix_var heads_acc =
+        (* heads_acc holds h_{n-1}, h_{n-2}, ..., h_0 (reverse order).
+           Build cons chain from right to left:
+             acc_0 = mkCons new_value suffix
+             acc_{k+1} = mkCons h_k acc_k     for k = n-1, n-2, ..., 0
+           Final = acc_n is bound to [dest_name]. *)
+        let cons_new = fresh_var "lu_acc" in
+        bind_primop PMkCons [new_value; TVar suffix_var] cons_new
+          (let rec prepend_heads heads carry_var =
+             match heads with
+             | [] ->
+                 (* carry_var holds the fully-rebuilt list; rebind to
+                    dest_name for the caller. *)
+                 TLet (dest_name, TVar carry_var, body)
+             | h :: rest ->
+                 let next = fresh_var "lu_acc" in
+                 bind_primop PMkCons [TVar h; TVar carry_var] next
+                   (prepend_heads rest next)
+           in
+           prepend_heads heads_acc cons_new)
+      in
+      bind_list
+        (collect list_var 0 [] build_result_with_new_at_position)
+
+  (** Continuation-style array update: produces a CPS term that binds
+      [dest_name] to the updated list, then runs [body]. *)
+  let update_at_index list_term static_idx new_value dest_name body =
+    build_update list_term static_idx new_value dest_name body
+
+  (** Dynamic-index update is not yet implemented — it requires a
+      recursive [fix] traversal carrying the target index alongside a
+      partial list builder. Returns [TError] at runtime; the structural
+      validator does NOT flag this because the term is well-typed. *)
+  let update_at_dynamic_index _list_term _index_term _new_value dest_name body =
+    TLet (dest_name,
+      TError "Dynamic array index assignment not yet implemented",
+      body)
 end
