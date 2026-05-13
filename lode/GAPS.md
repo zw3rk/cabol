@@ -95,17 +95,27 @@ etc. Tested via `test/contracts/select_script_hash.cabol`.
 No randomized/property-based tests for parser, CPS transform, or codegen.
 Requires QCheck dependency (flake.nix change + environment reload).
 
-### GAP-L6: Test Coverage Gaps
+### GAP-L6: Test Coverage Gaps (Partially Resolved)
 
-13 DONE features lack dedicated contract tests:
-STRING, UNSTRING, SEARCH/SEARCH ALL, CALL (literal/identifier),
-INSPECT (TALLYING/REPLACING/ALL/ANY ASSET), PERFORM THRU,
-MOVE CORRESPONDING, ASSERT.
+Added since 2026-05-13:
+- `string_unstring_test.cabol` — STRING DELIMITED BY SIZE + UNSTRING
+  DELIMITED BY (compile + pluc-parse only; runtime semantics need
+  follow-up).
+- `perform_thru_test.cabol` — PERFORM ... THRU with shared accumulator.
+- `move_corresponding_test.cabol` — MOVE CORRESPONDING across WS
+  groups with overlapping subordinate names.
+- `array_assign_test.cabol`, `array_assign_dynamic_test.cabol` —
+  static and dynamic-index array writes + reads.
 
-### GAP-L7: Parser Error Accumulation
+Still untested: SEARCH / SEARCH ALL, CALL (literal/identifier),
+INSPECT REPLACING / ALL, ASSERT (OUTPUT HAS_VALUE / HAS_DATUM /
+MATCHES / MINTED VALUE).
 
-`validate_program` in parse.ml only returns the first validation error.
-Should accumulate and report all errors for better developer experience.
+### GAP-L7: Parser Error Accumulation (Resolved)
+
+`Parse.validate_program_all` returns every diagnostic without
+short-circuiting; the parse_result wrapper prints the trailing errors
+via `Parse.print_errors` before surfacing the first.
 
 ### GAP-L8: LSP Analysis Engine Dead Code (Resolved)
 
@@ -159,12 +169,34 @@ Both flat-array READ and `ListUpdate.update_at_index` now apply
 and COBOL's 1-based convention. `arr(1)` resolves to UPLC list index
 0 throughout.
 
-### GAP-N6: New — Dynamic-index Array READ ignores its index
+### GAP-N6: Dynamic-index Array READ (Resolved)
 
-The flat-array READ path's non-OpInteger case always emits
-`PHeadList list_term` — it doesn't walk to the dynamic index.
-Symmetric to the now-resolved dynamic WRITE: implement via a
-fix-combinator walking the list with a counter.
+The flat-array READ path's non-OpInteger branch now emits a
+fix-combinator mirroring the WRITE side: walk the list while
+decrementing a 0-based counter, return `headList lst` when zero,
+recurse on `tailList` otherwise. COBOL 1-based-to-0-based conversion
+happens once outside the loop.
+
+### GAP-N4: PERFORM ... THRU paragraph binding (Resolved)
+
+`transform_procedure` now pre-transforms non-entry paragraphs in
+reverse source order and stashes their CPS bodies in
+`ctx.paragraph_bodies`. `transform_perform_stmt` (PerformParagraph)
+and `transform_perform_thru` splice those bodies inline at the call
+site — not via lambda application — so TLet shadows from ADD / MOVE
+flow forward through the sequence combinator's terminal-VUnit
+threading. `perform_thru_test.cabol` exercises a 3-step accumulator.
+
+### GAP-N5: Qualified WS field access (Resolved)
+
+`Transform_perf.build_var_init_list` now emits a qualified
+`<record>_q_<field>` binding alongside the bare one for every
+level-01 subordinate. `OpQualified` resolution falls through to the
+qualified WS binding when the LINKAGE path doesn't match, and
+`transform_move_corresponding` reads / writes via the qualified
+forms. Same-named subordinates across distinct WS groups (e.g.
+WS-SRC.ALPHA and WS-DST.ALPHA) no longer shadow each other.
+Tested by `move_corresponding_test.cabol`.
 
 ---
 

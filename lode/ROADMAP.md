@@ -82,8 +82,8 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
   Added VByteString and PMkCons/PMkNilData to CPS for Data list construction.
 - **Dead parser cleanup** — Removed orphaned parse_enhanced.ml and
   error_report_enhanced.mli (no implementation, not compiled).
-- Compilation: 29/29 contracts compile; 13 pluc integration tests pass
-  at both O1 and O3; 31 golden files pass pluc parse validation; 64
+- Compilation: 34/34 contracts compile; 18 pluc integration tests pass
+  at both O1 and O3; 36 golden files pass pluc parse validation; 64
   dune tests pass.
 
 ### 2026-05 Correctness Round
@@ -112,55 +112,48 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
 - **CI** — `.github/workflows/ci.yml` runs build, dune tests,
   pluc-parse, pluc integration, O3 correctness on every push/PR.
 
+### 2026-05 Correctness Round II
+
+Resolved across the second pass: GAP-N1 Map-field navigation
+(nft-mint accepts end-to-end at O1 + O3), GAP-N2 WS-OCCURS
+initialisation as Plutus Data list, GAP-N3 COBOL 1-based indexing
+aligned across flat-array READ + WRITE, GAP-H9 dynamic-index array
+update via fix-combinator (and matching READ — GAP-N6), GAP-L7
+parser error accumulation, GAP-N4 PERFORM ... THRU via inline
+body splice over `ctx.paragraph_bodies`, GAP-N5 qualified WS field
+access via `<record>_q_<field>` bindings emitted alongside bare
+names. Five new feature-coverage contracts added.
+
 ---
 
 ## Remaining Work
 
-### Priority 1: nft-mint Runtime Acceptance (Map-Field Navigation)
+### Priority 1: Untested CABOL features
 
-`SCR-MINTED-VALUE FIELD-INDEX MINT` typed as `Map CurrencySymbol (Map
-TokenName Integer)`. Multi-level codegen currently emits
-`UnConstrData → SndPair → HeadList` for every group level, but Map
-fields require `UnMapData` + `FstPair` / `SndPair`. nft-mint's
-`SCR-MINTED-QUANTITY(1)` blows up at runtime with a type-mismatch
-without this. (GAP-N1.)
+Still without dedicated contracts: SEARCH / SEARCH ALL (table
+lookup), CALL literal / CALL identifier (builtin dispatch),
+INSPECT REPLACING / ALL, ASSERT (OUTPUT HAS_VALUE / HAS_DATUM /
+MATCHES / MINTED VALUE). Each likely surfaces latent gaps in the
+codegen — the most recent test-coverage pass found three (GAP-N4,
+N5, N6) that have since been resolved.
 
-### Priority 2: WS-OCCURS Initialization
+### Priority 2: STRING / UNSTRING runtime semantics
 
-`01 G. 05 NUMS PIC 9(5) OCCURS 3 TIMES VALUE ZERO.` currently binds
-`NUMS` to the integer `0` rather than a Plutus list. Affects both
-READ and WRITE; pre-existing. (GAP-N2.)
+`string_unstring_test.cabol` compiles and pluc-parses but fails at
+runtime with a string/bytestring type mismatch. Needs an audit of
+the lowering for STRING DELIMITED BY SIZE and UNSTRING DELIMITED BY.
 
-### Priority 3: Test Coverage (13 features untested)
+### Priority 3: Code Quality
 
-The following DONE features lack dedicated contract tests:
-- STRING (concatenation with DELIMITED BY)
-- UNSTRING (delimiter splitting)
-- SEARCH / SEARCH ALL (table lookup)
-- CALL literal / CALL identifier (builtin dispatch)
-- INSPECT REPLACING / ALL / ANY ASSET
-- PERFORM THRU (paragraph range)
-- MOVE CORRESPONDING (group-to-group transfer)
-- ASSERT (OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE)
-
-INSPECT TALLYING is now covered by the nft-mint reject scenarios.
-
-### Priority 4: Dynamic-Index Array Update
-
-`ListUpdate.update_at_dynamic_index` still emits a runtime `TError`.
-Implementation needs a recursive `fix` traversal carrying the target
-index alongside a partial list builder.
-
-### Priority 5: Code Quality
-
-- **Parser**: validate_program only returns first error (GAP-L7).
 - **Syntax helper**: keyword list duplicated in two functions.
-- **COBOL 1-indexing**: the flat-array read & write paths use the
-  index `n` directly; only the OCCURS-subfield read path subtracts 1.
-  Read/write are mutually consistent but the convention is wrong
-  (GAP-N3).
+- **Sourcemap golden tests**: 10 contracts have `.golden` sourcemap
+  references; 24 don't. Either expand or retire the suite.
+- **Forward references between paragraphs**: PERFORM N → M with
+  M < N (a later paragraph calling an earlier one) is not handled
+  by the current REVERSE-source-order pre-transform. No contract
+  needs this yet; document and revisit if/when one does.
 
-### Priority 6: Future Features
+### Priority 4: Future Features
 
 - **Property-based testing (GAP-L3)** — Requires QCheck (flake.nix +
   env reload).
