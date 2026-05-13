@@ -230,6 +230,15 @@ TXINFO_NFT_QTY_INPUTS="${TXINFO_NFT_QTY/List \[\], List \[\]/List [$AUTH_INPUT],
 CTX_NFT_QTY=$(build_minting_ctx_v3 "$TXINFO_NFT_QTY_INPUTS" "B $POLICY_ID")
 run_test "invalid: quantity is 5" "$GOLDEN_DIR/nft-mint.uplc" "$CTX_NFT_QTY" false
 
+# --- Test 9: array_assign_test (WS-OCCURS init + static array write) ---
+# Initialises NUMS = [0,0,0] in working storage, writes 42 to NUMS(1),
+# reads it back, compares against EXPECTED. The ctx datum is unused;
+# we pass a minimal placeholder.
+echo ""
+echo "9. array_assign_test (MOVE TO array element, WS-OCCURS init)"
+ARR_CTX="(con data (Constr 0 [Constr 0 [], Constr 0 [], Constr 0 []]))"
+run_test "WS-array write/read round-trip" "$GOLDEN_DIR/array_assign_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"

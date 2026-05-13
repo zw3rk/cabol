@@ -237,9 +237,16 @@ let transform_arith_op = function
   | Multiply -> PMul
   | Divide -> PDiv
 
-(** Check if an arithmetic expression leaf is a LINKAGE datum field.
-    LINKAGE fields are Data values in V3 — arithmetic builtins need native
-    integers, so we must apply UnIData before using them in COMPUTE/IF. *)
+(** Check if an arithmetic expression leaf carries a Plutus [Data]
+    representation, requiring [UnIData] unwrap before use in integer
+    builtins.
+
+    - LINKAGE identifiers and qualified fields resolve through V3
+      ScriptContext and arrive as [Data].
+    - Array element reads via [OpArrayAccess] produce [Data] values
+      regardless of LINKAGE / WS origin: LINKAGE OCCURS lists are
+      already [List Data], and WS OCCURS arrays are initialized as
+      [List Data] by [build_data_list_init]. *)
 let is_linkage_field_expr ctx expr =
   match expr.node with
   | AEOperand (OpIdentifier id) ->
@@ -248,6 +255,7 @@ let is_linkage_field_expr ctx expr =
   | AEOperand (OpQualified (field, record)) ->
       Field_resolver.resolve_qualified_field
         ctx.linkage_records ctx.linkage_param_names field [record] <> None
+  | AEOperand (OpArrayAccess (_, _)) -> true
   | _ -> false
 
 (** Optionally wrap a variable with UnIData if it holds a Data value *)

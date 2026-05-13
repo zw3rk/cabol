@@ -20,6 +20,7 @@ CONTRACTS=(
   test_goto_def
   loop_test
   nft-mint
+  array_assign_test
 )
 
 TMPDIR=$(mktemp -d)

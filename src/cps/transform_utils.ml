@@ -256,23 +256,32 @@ module ListUpdate = struct
       let build_result_with_new_at_position suffix_var heads_acc =
         (* heads_acc holds h_{n-1}, h_{n-2}, ..., h_0 (reverse order).
            Build cons chain from right to left:
-             acc_0 = mkCons new_value suffix
+             acc_0 = mkCons (iData new_value) suffix
              acc_{k+1} = mkCons h_k acc_k     for k = n-1, n-2, ..., 0
-           Final = acc_n is bound to [dest_name]. *)
+           Final = acc_n is bound to [dest_name].
+
+           The list elements are Plutus [Data] values (list reads use
+           [PHeadList] / [PTailList] which require [List Data]). The
+           caller passes [new_value] as a raw scalar (e.g. integer 42
+           from a MOVE, or the result of a PAdd), so we wrap it via
+           [PIData] before cons-ing. Element types other than integers
+           are not yet supported through array writes. *)
+        let new_data = fresh_var "lu_newd" in
         let cons_new = fresh_var "lu_acc" in
-        bind_primop PMkCons [new_value; TVar suffix_var] cons_new
-          (let rec prepend_heads heads carry_var =
-             match heads with
-             | [] ->
-                 (* carry_var holds the fully-rebuilt list; rebind to
-                    dest_name for the caller. *)
-                 TLet (dest_name, TVar carry_var, body)
-             | h :: rest ->
-                 let next = fresh_var "lu_acc" in
-                 bind_primop PMkCons [TVar h; TVar carry_var] next
-                   (prepend_heads rest next)
-           in
-           prepend_heads heads_acc cons_new)
+        bind_primop PIData [new_value] new_data
+          (bind_primop PMkCons [TVar new_data; TVar suffix_var] cons_new
+            (let rec prepend_heads heads carry_var =
+               match heads with
+               | [] ->
+                   (* carry_var holds the fully-rebuilt list; rebind to
+                      dest_name for the caller. *)
+                   TLet (dest_name, TVar carry_var, body)
+               | h :: rest ->
+                   let next = fresh_var "lu_acc" in
+                   bind_primop PMkCons [TVar h; TVar carry_var] next
+                     (prepend_heads rest next)
+             in
+             prepend_heads heads_acc cons_new))
       in
       bind_list
         (collect list_var 0 [] build_result_with_new_at_position)

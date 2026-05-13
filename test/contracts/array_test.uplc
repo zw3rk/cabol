@@ -15,21 +15,24 @@
                                       (force
                                         [(force (builtin ifThenElse))
                                           [(lam x_1
-                                             [(lam y_2_int_4
-                                                [(builtin equalsInteger)
-                                                  x_1
-                                                  y_2_int_4])
-                                               [(builtin unIData)
-                                                 [(force (builtin headList))
-                                                   [(force (builtin tailList))
-                                                     [(force
-                                                        (builtin tailList))
-                                                       [(force
-                                                          (force
-                                                            (builtin sndPair)))
-                                                         [(builtin unConstrData)
-                                                           ARRAY_DATUM]]]]]]])
-                                            [(lam elem_7 elem_7)
+                                             [(lam x_1_int_4
+                                                [(lam y_2_int_5
+                                                   [(builtin equalsInteger)
+                                                     x_1_int_4
+                                                     y_2_int_5])
+                                                  [(builtin unIData)
+                                                    [(force (builtin headList))
+                                                      [(force
+                                                         (builtin tailList))
+                                                        [(force
+                                                           (builtin tailList))
+                                                          [(force
+                                                             (force
+                                                               (builtin sndPair)))
+                                                            [(builtin unConstrData)
+                                                              ARRAY_DATUM]]]]]]])
+                                               [(builtin unIData) x_1]])
+                                            [(lam elem_9 elem_9)
                                               [(force (builtin headList))
                                                 [(force (builtin headList))
                                                   [(force

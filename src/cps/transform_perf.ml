@@ -17,9 +17,50 @@ let merge_condition_lists lists =
   in
   StringMap.bindings map
 
+(** Bind a primop result to a fresh continuation. Inlined here to keep
+    transform_perf independent of transform_validate. *)
+let bind_primop op args result_var body =
+  let k = Transform_utils.fresh_cont "wsi" in
+  Cps_ast.TLetCont (k, [result_var], body, Cps_ast.TPrimApp (op, args, k))
+
+(** Wrap a scalar term as a Plutus [Data] value via the appropriate
+    constructor (integer → [iData], otherwise → [bData] over the empty
+    bytestring placeholder). Returns a CPS chain that binds the result
+    to [result_var] before running [body]. *)
+let wrap_as_data scalar_term result_var body =
+  bind_primop Cps_ast.PIData [scalar_term] result_var body
+
+(** Build a Plutus [Data] list of [n] copies of [init_term] (wrapped as
+    [Data] via [PIData]). Returns a CPS chain whose value is the
+    constructed list — usable directly as the RHS of a [TLet]. Used
+    for WORKING-STORAGE entries with [OCCURS n TIMES]: array reads via
+    [PHeadList] / [PTailList] expect a [List Data], so a scalar VALUE
+    ZERO must be lifted into a homogenous list of [n] [I 0] elements. *)
+let build_data_list_init n init_term =
+  let nil_var = Transform_utils.fresh_var "wsl_nil" in
+  let elem_data = Transform_utils.fresh_var "wsl_elem" in
+  bind_primop Cps_ast.PMkNilData [Transform_utils.mk_value Cps_ast.VUnit] nil_var
+    (wrap_as_data init_term elem_data
+      (let rec cons_n remaining last_var =
+         if remaining = 0 then Cps_ast.TVar last_var
+         else
+           let next = Transform_utils.fresh_var "wsl_cons" in
+           bind_primop Cps_ast.PMkCons
+             [Cps_ast.TVar elem_data; Cps_ast.TVar last_var] next
+             (cons_n (remaining - 1) next)
+       in
+       cons_n n nil_var))
+
 (** Compute the default initial value for a data description based on
-    its USAGE, VALUE, and PIC clauses. *)
-let default_value_of_desc (desc : Cabol_common.Ast.data_description) =
+    its USAGE, VALUE, and PIC clauses. Returns a CPS term suitable as
+    the RHS of a TLet binding for the variable.
+
+    OCCURS handling: when [desc.occurs] is set, the scalar default is
+    lifted into a Plutus [Data] list of N copies via
+    [build_data_list_init]. The shape of array reads downstream
+    ([PHeadList] / [PTailList] on [PlutusData] values) requires this
+    encoding regardless of [value_encoding] tagging. *)
+let scalar_default (desc : Cabol_common.Ast.data_description) =
   match desc.usage with
   | Some Cabol_common.Ast.Binary -> Transform_utils.mk_value (Cps_ast.VString "")
   | _ -> (
@@ -32,6 +73,12 @@ let default_value_of_desc (desc : Cabol_common.Ast.data_description) =
           | Some pic when String.contains pic '9' ->
               Transform_utils.mk_value (Cps_ast.VInt 0)
           | _ -> Transform_utils.mk_value (Cps_ast.VString "")))
+
+let default_value_of_desc (desc : Cabol_common.Ast.data_description) =
+  let scalar = scalar_default desc in
+  match desc.occurs with
+  | Some (n, _idx) when n > 0 -> build_data_list_init n scalar
+  | _ -> scalar
 
 (** Build variable initialization list, recursing into subordinates so
     that nested WS fields (e.g. level-10 items under level-05 groups)
