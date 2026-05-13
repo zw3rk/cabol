@@ -133,6 +133,26 @@ integer `0` rather than a 3-element Plutus list, so any READ or WRITE
 to a WS array fails at runtime. Doesn't affect LINKAGE arrays, which
 come pre-formed.
 
+### GAP-N4: New — PERFORM ... THRU paragraph references
+
+`transform_perform_thru` emits `TApp (mk_var paragraph_name, [])` for
+each paragraph in the range, but `transform_procedure` flattens all
+paragraph sentences into one stream and never binds the names. Any
+real-world PERFORM THRU produces `Free variable: STEP_N_0` from the
+structural validator. Fix needs paragraphs compiled as named lambdas
+(or inlined for THRU expansion).
+
+### GAP-N5: New — MOVE CORRESPONDING + qualified WS field access
+
+WS group fields are recursively flattened by `build_var_init_list`,
+so `01 WS-SRC. 05 ALPHA.` and `01 WS-DST. 05 ALPHA.` both create
+bindings for the same flat name `ALPHA` — the later one shadows the
+earlier. Consequently MOVE CORRESPONDING emits
+`TLet (ALPHA, transform_identifier ctx ALPHA, ...)` (a no-op self-
+binding) and `ALPHA OF WS-DST` falls through to the same flat
+`ALPHA`. Fix needs qualified WS bindings (e.g. compound names like
+`WS_DST.ALPHA`) or proper structured WS records.
+
 ### GAP-N3: New — COBOL 1-based Indexing in Flat-Array Path
 
 The OCCURS-subfield read path subtracts 1 from `n` for 1-based COBOL
