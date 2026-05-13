@@ -1,0 +1,31 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CALL-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-13".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MSG  PIC X(5) VALUE "hello".
+       01 WS-HASH PIC X(32) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    CALL the sha256 builtin via literal dispatch; the result
+      *    bytestring is bound to WS-HASH. The contract just exercises
+      *    the call path — we don't check the hash value.
+           CALL "sha256" USING WS-MSG RETURNING WS-HASH.
+           ACCEPT.
+
+       END CONTRACT CALL-TEST.

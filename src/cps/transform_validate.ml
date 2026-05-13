@@ -496,9 +496,22 @@ let transform_inspect ctx target tallying for_what =
               mk_value VUnit))))
 
   | InspectAll id ->
-      (* Count all occurrences of id in target using recursive list traversal
-         with EqualsData comparison and NullList-based termination. *)
+      (* Count all occurrences of [id] in [target] using a recursive
+         list traversal with EqualsData comparison and NullList-based
+         termination. The list elements are always [Data] (LINKAGE
+         lists come as [List Data], WS-OCCURS arrays are emitted as
+         [List Data] by [build_data_list_init]). [id] may be a WS
+         scalar (raw integer) — in that case we wrap it via [PIData]
+         once outside the loop so the per-iteration EqualsData
+         comparison sees two [Data] operands. LINKAGE fields and
+         SELECT UTXO bindings are already [Data] and don't need
+         wrapping. *)
       let item_var = lookup_var ctx id in
+      let id_is_already_data =
+        List.mem id ctx.select_utxo_names
+        || Field_resolver.find_field_hierarchical
+             ctx.linkage_records ctx.linkage_param_names id <> None
+      in
       let count_fn = fresh_var "count_all" in
       let lst_param = fresh_var "lst" in
       let acc_param = fresh_var "acc" in
@@ -512,8 +525,9 @@ let transform_inspect ctx target tallying for_what =
       let is_eq = fresh_var "is_eq" in
       let tail_val = fresh_var "tail" in
       let new_acc = fresh_var "new_acc" in
+      let needle_data = fresh_var "needle" in
 
-      let count_body =
+      let count_body needle_term =
         TLetCont (k_null, [is_null],
           TIf (TVar is_null,
             TVar acc_param,
@@ -526,22 +540,29 @@ let transform_inspect ctx target tallying for_what =
                       TPrimApp (PAdd, [TVar acc_param; mk_value (VInt 1)], k_inc)),
                     TApp (TVar "self", [TVar tail_val; TVar acc_param])),
                   TPrimApp (PTailList, [TVar lst_param], k_tail)),
-                TPrimApp (PEqualsData, [TVar head_val; mk_var item_var], k_eq)),
+                TPrimApp (PEqualsData, [TVar head_val; needle_term], k_eq)),
               TPrimApp (PHeadList, [TVar lst_param], k_head))),
           TPrimApp (PNullList, [TVar lst_param], k_null))
       in
 
-      TLet (count_fn,
-        TApp (mk_value (VBuiltin "fix"), [
-          TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
-            TApp (mk_value (VBuiltin "lambda"), [mk_var lst_param;
-              TApp (mk_value (VBuiltin "lambda"), [mk_var acc_param;
-                count_body])])])]),
-        with_iter_list ctx target (fun list_var ->
-          TLet (tally_var,
-            TApp (TApp (TVar count_fn, [TVar list_var]),
-              [mk_value (VInt 0)]),
-            mk_value VUnit)))
+      let build_fix needle_term =
+        TLet (count_fn,
+          TApp (mk_value (VBuiltin "fix"), [
+            TApp (mk_value (VBuiltin "lambda"), [mk_var "self";
+              TApp (mk_value (VBuiltin "lambda"), [mk_var lst_param;
+                TApp (mk_value (VBuiltin "lambda"), [mk_var acc_param;
+                  count_body needle_term])])])]),
+          with_iter_list ctx target (fun list_var ->
+            TLet (tally_var,
+              TApp (TApp (TVar count_fn, [TVar list_var]),
+                [mk_value (VInt 0)]),
+              mk_value VUnit)))
+      in
+      if id_is_already_data then
+        build_fix (mk_var item_var)
+      else
+        bind_primop PIData [mk_var item_var] needle_data
+          (build_fix (TVar needle_data))
 
 (** Transform INSPECT REPLACING statement into CPS code.
 

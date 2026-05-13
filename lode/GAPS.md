@@ -162,6 +162,18 @@ binding) and `ALPHA OF WS-DST` falls through to the same flat
 `ALPHA`. Fix needs qualified WS bindings (e.g. compound names like
 `WS_DST.ALPHA`) or proper structured WS records.
 
+### GAP-N7: New — SEARCH / SEARCH ALL stub implementations
+
+`transform_search_stmt` for `SearchBasic` initialises the index
+variable to 1 and emits a TIf chain over the WHEN clauses — it never
+walks the table. `SearchAll` does walk via a fix-combinator but
+re-uses the condition term computed once at the top of the loop, so
+the per-iteration head element isn't re-evaluated against the WHEN
+predicate. Both are essentially "test the condition once at the
+initial index" stubs. Implementation needs a fix-combinator threading
+the index through each iteration, with the WHEN cond re-evaluated
+under a `local_overrides` binding for the index variable.
+
 ### GAP-N3: COBOL 1-based Indexing in Flat-Array Path (Resolved)
 
 Both flat-array READ and `ListUpdate.update_at_index` now apply

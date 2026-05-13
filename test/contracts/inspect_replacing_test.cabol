@@ -1,0 +1,29 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. INSPECT-REPLACING-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-13".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MSG  PIC X(10) VALUE "ABCABCABCA".
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    Exercise INSPECT REPLACING ALL — replace all "A" with "X".
+      *    Just verifies the codegen path; we don't check the result.
+           INSPECT WS-MSG REPLACING ALL "A" BY "X".
+           ACCEPT.
+
+       END CONTRACT INSPECT-REPLACING-TEST.

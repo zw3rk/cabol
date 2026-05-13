@@ -252,6 +252,11 @@ echo ""
 echo "12. move_corresponding_test (qualified WS bindings)"
 run_test "MOVE CORRESPONDING copies ALPHA + BETA" "$GOLDEN_DIR/move_corresponding_test.uplc" "$ARR_CTX" true
 
+# --- Test 13: inspect_all_test (INSPECT TALLYING ALL on WS array) ---
+echo ""
+echo "13. inspect_all_test (INSPECT TALLYING FOR ALL on WS-OCCURS array)"
+run_test "Count 3 sevens in [7,11,7,5,7]" "$GOLDEN_DIR/inspect_all_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"
