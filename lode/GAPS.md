@@ -162,20 +162,25 @@ binding) and `ALPHA OF WS-DST` falls through to the same flat
 `ALPHA`. Fix needs qualified WS bindings (e.g. compound names like
 `WS_DST.ALPHA`) or proper structured WS records.
 
-### GAP-N8: New — UNSTRING result handling
+### GAP-N9: New — Bytestring equality lowers to PEq
 
-After the VString → VByteString flip resolved the "Expected bytestring
-constant" type mismatch, UNSTRING evaluation still misbehaves for
-contracts whose targets are unused downstream: optimizer DCE
-collapses the chain and the contract returns the boolean result of
-the internal "delimiter past end of source" check (`PLt`) rather than
-the intended `(con unit ())` from ACCEPT. At O0, evaluating the
-unused chain fails with `tailList: empty list` on a different code
-path. Two issues compound:
-  - The UNSTRING transform doesn't terminate its split chain at a
-    THalt / VUnit that survives DCE when targets go unused.
-  - The find-delimiter fix combinator's empty-list edge case isn't
-    guarded for tailList-of-empty.
+`transform_condition`'s `Equal` arm emits `PEq` (UPLC `equalsInteger`)
+unconditionally, but CABOL alphanumeric literals are now
+`VByteString`. Comparing two bytestrings via PEq fails at runtime
+with `Type mismatch: Expected integer constant`. Fix: detect
+bytestring operands (PIC X, VByteString literals, etc.) and emit
+`PEqualsByteString` instead. Similarly for `<`, `<=`, `>`, `>=`
+where `lessThanByteString` would be appropriate.
+
+### GAP-N8: UNSTRING split-chain terminator (Resolved)
+
+UNSTRING used to leave the whole result chain dangling on a stray
+inner continuation (`k_dp`) whose body was just `TVar dp_neg` — that
+continuation never chained back to `k_neg`, so the entire UNSTRING
+reduced to the bool from the internal PLt check and the trailing
+ACCEPT got dropped. Fix: target `k_neg` directly from the PLt primop
+and drop the redundant `k_dp` middleman. `string_unstring_test` now
+evaluates to `(con unit ())` end-to-end.
 
 ### GAP-N7: New — SEARCH / SEARCH ALL stub implementations
 

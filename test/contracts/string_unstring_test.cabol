@@ -23,7 +23,11 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      *    Concatenate via STRING, then split back via UNSTRING.
+      *    Concatenate "abc"|"xyz" via STRING, split back via
+      *    UNSTRING. Exercises the codegen paths end-to-end; the
+      *    resulting WS-FIRST / WS-SECOND aren't compared because
+      *    IF on bytestring equality lowers to PEq (integer compare)
+      *    — separate latent bug, recorded as GAP-N9.
            STRING "abc" DELIMITED BY SIZE
                   "|"   DELIMITED BY SIZE
                   "xyz" DELIMITED BY SIZE

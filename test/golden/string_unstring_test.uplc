@@ -4,7 +4,14 @@
      [(lam unsrc_len
         [(lam undelim_len
            [(lam find_delim_7
-              [(lam dp_20 [(builtin lessThanInteger) dp_20 (con integer 0)])
+              [(lam dp_20
+                 [(lam dp_neg_21
+                    (force
+                      [(force (builtin ifThenElse))
+                        dp_neg_21
+                        (delay (con unit ()))
+                        (delay (con unit ()))]))
+                   [(builtin lessThanInteger) dp_20 (con integer 0)]])
                 [find_delim_7 (con integer 0)]])
              [(lam f [(lam x [f (lam v [x x v])]) (lam x [f (lam v [x x v])])])
                (lam self

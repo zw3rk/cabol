@@ -267,6 +267,11 @@ echo ""
 echo "15. search_all_test (SEARCH ALL WHEN over OCCURS array)"
 run_test "Find 15 in [5,10,15,20]" "$GOLDEN_DIR/search_all_test.uplc" "$ARR_CTX" true
 
+# --- Test 16: string_unstring_test (STRING concat + UNSTRING split) ---
+echo ""
+echo "16. string_unstring_test (STRING + UNSTRING round-trip)"
+run_test "Concat 'abc|xyz' then split on '|'" "$GOLDEN_DIR/string_unstring_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"

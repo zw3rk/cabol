@@ -395,9 +395,14 @@ and transform_unstring_stmt ctx u =
                           [TVar pos_var; TVar rest_len; TVar src_var], k_rslice)),
                       TPrimApp (PSub, [TVar "unsrc_len"; TVar pos_var], k_sub))
                 | target :: rest ->
+                    (* Compute the delimiter position and dispatch on
+                       whether it ran off the end. Targeting k_neg
+                       directly from the PLt primop avoids a stray
+                       middleman continuation whose cont-body never
+                       chained back, which was leaving the bool
+                       hanging as the outer result. *)
                     let dp = fresh_var "dp" in
                     let dp_neg = fresh_var "dp_neg" in
-                    let k_dp = fresh_cont "fdp" in
                     let k_neg = fresh_cont "fneg" in
                     let part_len = fresh_var "plen" in
                     let k_plen = fresh_cont "fplen" in
@@ -419,9 +424,7 @@ and transform_unstring_stmt ctx u =
                               TPrimApp (PSliceByteString,
                                 [TVar pos_var; TVar part_len; TVar src_var], k_pslice)),
                             TPrimApp (PSub, [TVar dp; TVar pos_var], k_plen))),
-                        TLetCont (k_dp, [dp_neg],
-                          TVar dp_neg,
-                          TPrimApp (PLt, [TVar dp; mk_value (VInt 0)], k_dp))))
+                        TPrimApp (PLt, [TVar dp; mk_value (VInt 0)], k_neg)))
               in
 
               let pos0 = fresh_var "pos0" in
