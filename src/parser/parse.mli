@@ -63,13 +63,22 @@ val print_error : parse_error -> unit
 (** Print error to stderr.
     @param err the parse error to print *)
 
+val print_errors : parse_error list -> unit
+(** Print every error in the list to stderr in declaration order. *)
+
 (** {1 Validation} *)
 
+val validate_program_all : Ast.program -> parse_error list
+(** Run all post-parse validation checks without short-circuiting.
+    Returns the empty list when the program is well-formed. *)
+
 val validate_program : Ast.program -> parse_result
-(** Validate a parsed program for basic correctness. Checks that contract names
-    match and other basic requirements.
+(** Validate a parsed program for basic correctness. Accumulates all
+    diagnostics, prints the trailing errors on stderr, and surfaces the
+    first via the [parse_result] convention so existing call sites
+    continue to handle a single error.
     @param program the parsed program to validate
-    @return Ok with program or Error with validation error *)
+    @return Ok with program or Error with first validation error *)
 
 val parse_and_validate_file : ?copy_dirs:string list -> string -> parse_result
 (** Parse and validate a file.

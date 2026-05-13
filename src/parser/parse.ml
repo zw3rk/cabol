@@ -160,6 +160,13 @@ let print_error (err : parse_error) : unit =
   in
   Error_report.print_error_enhanced error_info
 
+(** Print all errors in a list. Useful when validation accumulates
+    multiple diagnostics — the caller still receives a single
+    [parse_error] for type-compatibility, but the user sees the full
+    set on stderr. *)
+let print_errors (errs : parse_error list) : unit =
+  List.iter print_error errs
+
 (** Pretty-print a program (basic version) *)
 let pp_program fmt program =
   Format.fprintf fmt "Contract: %s@."
@@ -187,8 +194,11 @@ let collect_identifiers program =
   (* Return unique identifiers *)
   List.sort_uniq String.compare !ids
 
-(** Validate a parsed program (basic validation) *)
-let validate_program program =
+(** Collect all validation errors for [program] without short-circuiting.
+    Returns the empty list when the program is well-formed. Callers that
+    need the [parse_result] shape should wrap this and pick the first
+    error after printing the full list. *)
+let validate_program_all program =
   let open Ast in
   let errors = ref [] in
 
@@ -207,8 +217,20 @@ let validate_program program =
         "PROCEDURE DIVISION must contain at least one paragraph"
       :: !errors;
 
-  match !errors with [] -> Ok program | errs -> Error (List.hd errs)
-(* Return first error for now *)
+  List.rev !errors
+
+(** Validate a parsed program. Accumulates all diagnostics, prints them
+    on stderr, and surfaces the first as the conventional [parse_result]
+    error so existing callers continue to work without code changes. *)
+let validate_program program =
+  match validate_program_all program with
+  | [] -> Ok program
+  | first :: rest ->
+      (* Print the trailing errors so the user gets the full picture;
+         the first is returned via parse_result and printed by the
+         normal Parse.print_error path at the call site. *)
+      print_errors rest;
+      Error first
 
 (** Parse and validate a file *)
 let parse_and_validate_file ?(copy_dirs = []) filename =
