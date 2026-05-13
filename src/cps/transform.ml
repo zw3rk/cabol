@@ -1098,16 +1098,33 @@ let bind_utxo_reference var_name utxo_ref_str body =
       failwith (Printf.sprintf
         "Invalid UTXO reference format (expected hash#index): %s" utxo_ref_str)
 
+(** Bind a script hash as a Data ByteString constant.
+
+    The hash literal is parsed as 28-byte Plutus script hash and wrapped
+    via PBData so the bound name carries a [Data] value usable directly
+    in PEqualsData comparisons against script hashes pulled out of
+    TxInInfo outputs / reference scripts / etc.
+
+    Plutus uses Data-encoded ByteStrings (B bytes) for script hashes in
+    on-chain contexts, so the Data wrapping matches the form CABOL
+    contracts will compare against. *)
+let bind_script_hash var_name hash_hex body =
+  let hash_bytes = hex_to_bytes hash_hex in
+  bind_primop PBData [mk_value (VByteString hash_bytes)] var_name body
+
 (** Process SELECT statements from the ENVIRONMENT DIVISION.
-    Wraps the body with TLet bindings for each SELECT UTXO-REFERENCE. *)
+
+    Wraps the body with bindings for each SELECT clause:
+    * UTXO-REFERENCE → TxOutRef Data constant
+      ([Constr 0 [B hash, I idx]])
+    * SCRIPT-HASH → Data ByteString constant ([B hash]) *)
 let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
   List.fold_right (fun stmt acc ->
     match stmt with
     | Cabol_common.Ast.SelectUtxo (name, lit) ->
         bind_utxo_reference name lit acc
-    | Cabol_common.Ast.SelectScript (_name, _hash) ->
-        (* TODO: Reference script binding — not yet implemented *)
-        acc
+    | Cabol_common.Ast.SelectScript (name, hash) ->
+        bind_script_hash name hash acc
   ) select_stmts body
 
 (** Main transformation function *)
