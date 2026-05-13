@@ -278,10 +278,60 @@ and transform_operand ctx = function
                 in
                 apply_tails cobol_idx list_term
             | _ ->
-                let k = fresh_cont "head" in
-                let result = fresh_var "elem" in
-                TLetCont (k, [result], TVar result,
-                  TPrimApp (PHeadList, [list_term], k))
+                (* Dynamic (non-literal) COBOL 1-based index. Mirrors
+                   ListUpdate.update_at_dynamic_index: emit a fix that
+                   walks the list while decrementing a 0-based counter,
+                   returning [headList lst] when the counter reaches 0,
+                   otherwise recursing on [tailList lst].
+
+                   The COBOL 1-based → 0-based conversion happens once
+                   outside the loop; the recursive body is purely
+                   0-indexed. *)
+                let idx_term = transform_operand ctx idx in
+                let find_fn = fresh_var "idx_find" in
+                let self = "self" in
+                let lst_param = fresh_var "fnd_lst" in
+                let idx_param = fresh_var "fnd_idx" in
+                let zero_check = fresh_var "fnd_iz" in
+                let tail_var = fresh_var "fnd_t" in
+                let dec_var = fresh_var "fnd_dec" in
+                let one_var = fresh_var "fnd_one" in
+                let head_var = fresh_var "fnd_h" in
+                let zero_branch =
+                  bind_primop PHeadList [TVar lst_param] head_var
+                    (TVar head_var)
+                in
+                let recurse_branch =
+                  bind_primop PTailList [TVar lst_param] tail_var
+                    (TLet (one_var, mk_value (VInt 1),
+                      bind_primop PSub [TVar idx_param; TVar one_var] dec_var
+                        (TApp (TApp (TVar self, [TVar tail_var]),
+                          [TVar dec_var]))))
+                in
+                let body_term =
+                  TLet ("zero", mk_value (VInt 0),
+                    let k_eq = fresh_cont "fnd_iz" in
+                    TLetCont (k_eq, [zero_check],
+                      TIf (TVar zero_check, zero_branch, recurse_branch),
+                      TPrimApp (PEq, [TVar idx_param; TVar "zero"], k_eq)))
+                in
+                let zero_based_idx = fresh_var "fnd_zi" in
+                let cobol_one = fresh_var "fnd_cobol_one" in
+                TLet (find_fn,
+                  TApp (mk_value (VBuiltin "fix"), [
+                    TApp (mk_value (VBuiltin "lambda"), [
+                      TVar self;
+                      TApp (mk_value (VBuiltin "lambda"), [
+                        TVar lst_param;
+                        TApp (mk_value (VBuiltin "lambda"), [
+                          TVar idx_param;
+                          body_term])])])]),
+                  TLet (cobol_one, mk_value (VInt 1),
+                    let k_sub = fresh_cont "fnd_zi" in
+                    TLetCont (k_sub, [zero_based_idx],
+                      TApp (TApp (TVar find_fn, [list_term]),
+                        [TVar zero_based_idx]),
+                      TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub))))
           in
           match indices with
           | [idx] -> generate_list_access arr_term idx

@@ -239,8 +239,8 @@ run_test "WS-array write/read round-trip" "$GOLDEN_DIR/array_assign_test.uplc" "
 
 # --- Test 10: array_assign_dynamic_test (dynamic-index write via fix combinator) ---
 echo ""
-echo "10. array_assign_dynamic_test (dynamic-index MOVE)"
-run_test "WS-array dynamic write, static read-back" "$GOLDEN_DIR/array_assign_dynamic_test.uplc" "$ARR_CTX" true
+echo "10. array_assign_dynamic_test (dynamic-index MOVE + READ)"
+run_test "WS-array dynamic write+read round-trip" "$GOLDEN_DIR/array_assign_dynamic_test.uplc" "$ARR_CTX" true
 
 # --- Summary ---
 echo ""

@@ -24,12 +24,11 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      *    Dynamic-index write via runtime WS-IDX (value 2 → NUMS slot 2),
-      *    then read back with a static index for the comparison. The
-      *    dynamic READ path itself doesn't yet honour its index — tracked
-      *    separately — so we can only end-to-end test the WRITE here.
+      *    Dynamic-index round-trip: write 99 at NUMS(WS-IDX) and read
+      *    back at NUMS(WS-IDX). Both the read and write walk the list
+      *    with a fix-combinator parameterised by the runtime index.
            MOVE 99 TO NUMS(WS-IDX).
-           IF NUMS(2) IS NOT EQUAL TO WS-EXPECTED
+           IF NUMS(WS-IDX) IS NOT EQUAL TO WS-EXPECTED
                REJECT BECAUSE "dynamic index round-trip mismatch"
            END-IF.
            ACCEPT.

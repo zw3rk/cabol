@@ -19,10 +19,37 @@
                                x_34_int_37
                                (con integer 99)]])
                           [(builtin unIData) x_34]])
-                       [(lam tail_41
-                          [(lam elem_43 elem_43)
-                            [(force (builtin headList)) tail_41]])
-                         [(force (builtin tailList)) NUMS]]]
+                       [(lam idx_find_40
+                          [(lam fnd_zi_52 [idx_find_40 NUMS fnd_zi_52])
+                            [(builtin subtractInteger)
+                              (con integer 2)
+                              (con integer 1)]])
+                         [(lam f
+                            [(lam x [f (lam v [x x v])])
+                              (lam x [f (lam v [x x v])])])
+                           (lam self
+                             (lam fnd_lst_41
+                               (lam fnd_idx_42
+                                 [(lam fnd_iz_43
+                                    (force
+                                      [(force (builtin ifThenElse))
+                                        fnd_iz_43
+                                        (delay
+                                          [(lam fnd_h_47 fnd_h_47)
+                                            [(force (builtin headList))
+                                              fnd_lst_41]])
+                                        (delay
+                                          [(lam fnd_t_44
+                                             [(lam fnd_dec_45
+                                                [self fnd_t_44 fnd_dec_45])
+                                               [(builtin subtractInteger)
+                                                 fnd_idx_42
+                                                 (con integer 1)]])
+                                            [(force (builtin tailList))
+                                              fnd_lst_41]])]))
+                                   [(builtin equalsInteger)
+                                     fnd_idx_42
+                                     (con integer 0)]])))]]]
                      (delay (error))
                      (delay (con unit ()))]))
                 [upd_at_11 NUMS upd_zi_30]])
