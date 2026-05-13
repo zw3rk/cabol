@@ -223,15 +223,15 @@ module ListUpdate = struct
     let k = fresh_cont "lu" in
     TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 
-  (** Update at a static integer index. The resulting CPS term wraps
-      [body] so that [dest_name] is bound to the updated list before
-      [body] runs. Matches the existing flat-array READ indexing
-      ([n=0] → element 0, [n=1] → element 1, etc.), which preserves
-      read/write symmetry even though it doesn't follow COBOL's
-      1-based convention. *)
-  let build_update list_term static_idx new_value dest_name body =
-    if static_idx < 0 then
-      TError (Printf.sprintf "Array index %d is negative" static_idx)
+  (** Update at a static COBOL 1-based index. Returns a CPS term that
+      wraps [body] so [dest_name] is bound to the updated list before
+      [body] runs. The flat-array READ path was switched to COBOL
+      1-based indexing in the same pass; both ends now agree that
+      [arr(N)] refers to UPLC list index [N-1]. *)
+  let build_update list_term cobol_idx new_value dest_name body =
+    let static_idx = max 0 (cobol_idx - 1) in
+    if cobol_idx < 1 then
+      TError (Printf.sprintf "Array index %d is not 1-based" cobol_idx)
     else
       (* Bind the source list to a fresh name so we can take heads of
          increasingly-tailed copies without re-evaluating list_term. *)

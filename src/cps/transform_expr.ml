@@ -251,11 +251,18 @@ and transform_operand ctx = function
                  (fun acc_term idx -> generate_indexed_subfield acc_term idx)
                  group_term indices)
       | None ->
-          (* Not inside an OCCURS group: existing flat array access *)
+          (* Not inside an OCCURS group: flat-array element access.
+             COBOL arr(N) is 1-based, mapping to UPLC list index N-1.
+             The OCCURS-subfield path already does this conversion; the
+             flat path used to apply N tail-list calls directly, which
+             made arr(1) resolve to UPLC index 1. The corresponding
+             ListUpdate write path consumes the same N, so this fix
+             realigns both read and write to the COBOL convention. *)
           let arr_term = transform_identifier ctx arr in
           let generate_list_access list_term idx =
             match idx with
             | OpInteger n ->
+                let cobol_idx = max 0 (n - 1) in
                 let rec apply_tails n term =
                   if n <= 0 then
                     let k = fresh_cont "head" in
@@ -269,7 +276,7 @@ and transform_operand ctx = function
                       apply_tails (n - 1) (TVar tail_result),
                       TPrimApp (PTailList, [term], k))
                 in
-                apply_tails n list_term
+                apply_tails cobol_idx list_term
             | _ ->
                 let k = fresh_cont "head" in
                 let result = fresh_var "elem" in
