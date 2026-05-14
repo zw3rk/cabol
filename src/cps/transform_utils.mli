@@ -8,6 +8,23 @@ val fresh_var : string -> var
 val fresh_cont : string -> cont
 val reset_var_counter : unit -> unit
 
+(** Source location of the CABOL statement currently being
+    transformed. [fresh_var] reads this to record an entry in
+    [fresh_var_locs] for every synthetic name it mints. *)
+val current_stmt_loc : Cabol_common.Ast.loc option ref
+
+(** Side-table built up during CPS transformation: maps synthetic
+    fresh names to the source location of the statement that produced
+    them. Consumed by the sourcemap layer to give structural CPS
+    terms (lambdas, applications, fix combinators, etc.) a sensible
+    source position. *)
+val fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t
+
+(** Run [body ()] with [current_stmt_loc] temporarily set to [loc].
+    Restores the previous value (even on exception) so nested
+    statement transforms compose correctly. *)
+val with_stmt_loc : Cabol_common.Ast.loc -> (unit -> 'a) -> 'a
+
 (** Create basic CPS terms *)
 val mk_var : var -> term
 val mk_value : value -> term

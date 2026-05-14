@@ -99,8 +99,18 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
       Utils.CpsPatterns.sequence [body; handler_body]
   | None -> body
 
-(** Transform statement *)
+(** Transform statement.
+
+    Wrapped with [Utils.with_stmt_loc] so every fresh variable /
+    continuation minted while transforming [stmt] is tagged with
+    [stmt.loc] in [Utils.fresh_var_locs]. The sourcemap layer reads
+    that side table to give structural CPS terms (the lambdas and
+    fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
+    the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
+  Utils.with_stmt_loc stmt.loc (fun () -> transform_stmt_body ctx stmt)
+
+and transform_stmt_body ctx stmt =
   match stmt.node with
   | IfStmt { condition; then_stmts; else_stmts } ->
       let test = Transform_expr.transform_condition ctx condition in

@@ -9,11 +9,46 @@ open Cps_ast
 (** Generate fresh variable names *)
 let var_counter = ref 0
 
+(** Source location currently being transformed. Set by
+    [transform_stmt] before descending into a CABOL statement,
+    restored afterwards. [fresh_var] records this against the freshly
+    minted name so the sourcemap layer can map structural CPS terms
+    back to the statement that produced them. *)
+let current_stmt_loc : Cabol_common.Ast.loc option ref = ref None
+
+(** [name -> loc] side-table populated by [fresh_var]. Read by
+    [cabol.ml] to enrich the AST-derived loc_map with locations for
+    synthetic names that don't exist in the AST.
+
+    Reset alongside [reset_var_counter] between compilations. *)
+let fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t =
+  Hashtbl.create 256
+
 let fresh_var prefix =
   incr var_counter;
-  Printf.sprintf "%s_%d" prefix !var_counter
+  let name = Printf.sprintf "%s_%d" prefix !var_counter in
+  (match !current_stmt_loc with
+   | Some loc -> Hashtbl.replace fresh_var_locs name loc
+   | None -> ());
+  name
 
-let reset_var_counter () = var_counter := 0
+let reset_var_counter () =
+  var_counter := 0;
+  Hashtbl.clear fresh_var_locs;
+  current_stmt_loc := None
+
+(** Run [body ()] with [current_stmt_loc] temporarily set to [loc].
+    Used by [transform_stmt] to mark the statement context for all
+    fresh names produced inside its sub-transforms. *)
+let with_stmt_loc loc body =
+  let saved = !current_stmt_loc in
+  current_stmt_loc := Some loc;
+  let result =
+    try body ()
+    with e -> current_stmt_loc := saved; raise e
+  in
+  current_stmt_loc := saved;
+  result
 
 let fresh_cont prefix = fresh_var (prefix ^ "_k")
 

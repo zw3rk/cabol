@@ -169,11 +169,25 @@ let compile_command (opts : Cli_args.compile_options) =
       
       (* Generate source map if requested *)
       if opts.source_map then begin
-        (* Build enhanced location map from AST *)
-        let loc_map = Cabol_cps.Add_locations_enhanced.build_enhanced_loc_map program in
-        
+        (* Build the enhanced location map. Two complementary inputs:
+           - AST-derived: program name, LINKAGE / WS identifiers,
+             paragraph names, statement-target variables.
+           - Transform-derived: synthetic CPS names minted by
+             [Transform_utils.fresh_var] are tagged with the
+             statement they originated in via the [fresh_var_locs]
+             side-table. Merging the two gives [span_final_complete]
+             a source position for every structural span the printer
+             can attach, instead of falling back to the program loc. *)
+        let ast_loc_map =
+          Cabol_cps.Add_locations_enhanced.build_enhanced_loc_map program in
+        let synthetic_loc_map =
+          Hashtbl.fold (fun k v acc -> (k, v) :: acc)
+            Cabol_cps.Transform_utils.fresh_var_locs []
+        in
+        let loc_map = ast_loc_map @ synthetic_loc_map in
+
         (* Pretty print UPLC with enhanced span-based location tracking *)
-        let uplc_text, enhanced_mappings = 
+        let uplc_text, enhanced_mappings =
           Cabol_uplc.Span_final_complete.generate_complete ~loc_map
             uplc_prog.Cabol_uplc.Uplc_ast.term
         in
