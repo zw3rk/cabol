@@ -221,6 +221,17 @@ subsequent `PEqualsData` failed with a type mismatch. New helper
 and SELECT UTXO bindings pass through unwrapped (they're already
 Data). All four ASSERT branches route through the helper.
 
+### GAP-N12: ASSERT outputs iteration as Data (Resolved)
+
+The three `AssertOutput*` branches indexed into `txinfo.outputs`
+directly with `PHeadList` / `PTailList`, but `outputs` is a *Data*
+value (list-typed Data) extracted from the TxInfo Constr — not a
+native `(list a)`. PHeadList on a Data value fails with "Expected
+list constant". Inserted `PUnListData` between the field extraction
+and the index walk so the access proceeds against a real list of
+TxOut Data values. `assert_test.cabol` now runtime-passes
+(OUTPUT 0 HAS-DATUM accept vs reject scenarios both green).
+
 ### GAP-N10: INSPECT REPLACING mutation escape (Resolved)
 
 INSPECT REPLACING bound `target_var` inside the fix-combinator body,

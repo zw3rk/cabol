@@ -31,6 +31,7 @@ CONTRACTS=(
   bytestring_eq_test
   call_test
   inspect_replacing_test
+  assert_test
 )
 
 TMPDIR=$(mktemp -d)

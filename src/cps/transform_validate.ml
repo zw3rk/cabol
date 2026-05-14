@@ -244,27 +244,30 @@ let transform_assert ctx = function
   | AssertOutputHasValue (n, id) ->
       let expected_val_var = fresh_var "aexpval" in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
-      let outputs_var = fresh_var "outputs" in
+      let outputs_data = fresh_var "outputs_d" in
+      let outputs_list = fresh_var "outputs_l" in
       let output_data = fresh_var "txout" in
       let out_fields = fresh_var "outfields" in
       let out_value = fresh_var "outvalue" in
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
       lift_identifier_to_data ctx id expected_val_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
-          (access_field_at outputs_var n output_data
-            (unpack_constr_fields output_data out_fields
-              (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.value out_value
-                (TLetCont (k_eq, [cmp_result],
-                  TIf (TVar cmp_result,
-                    mk_value VUnit,
-                    TError (Printf.sprintf "ASSERT OUTPUT %d HAS VALUE %s failed" n id)),
-                  TPrimApp (PEqualsData, [TVar out_value; TVar expected_val_var], k_eq)))))))
+        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+          (bind_primop PUnListData [TVar outputs_data] outputs_list
+            (access_field_at outputs_list n output_data
+              (unpack_constr_fields output_data out_fields
+                (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.value out_value
+                  (TLetCont (k_eq, [cmp_result],
+                    TIf (TVar cmp_result,
+                      mk_value VUnit,
+                      TError (Printf.sprintf "ASSERT OUTPUT %d HAS VALUE %s failed" n id)),
+                    TPrimApp (PEqualsData, [TVar out_value; TVar expected_val_var], k_eq))))))))
 
   | AssertOutputHasDatum (n, id) ->
       let expected_datum_var = fresh_var "aexpdat" in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
-      let outputs_var = fresh_var "outputs" in
+      let outputs_data = fresh_var "outputs_d" in
+      let outputs_list = fresh_var "outputs_l" in
       let output_data = fresh_var "txout" in
       let out_fields = fresh_var "outfields" in
       let out_datum_field = fresh_var "outdatum" in
@@ -274,37 +277,40 @@ let transform_assert ctx = function
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
       lift_identifier_to_data ctx id expected_datum_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
-          (access_field_at outputs_var n output_data
-            (unpack_constr_fields output_data out_fields
-              (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.datum out_datum_field
-                (bind_primop PUnConstrData [TVar out_datum_field] datum_pair
-                  (bind_primop PSndPair [TVar datum_pair] datum_fields
-                    (bind_primop PHeadList [TVar datum_fields] actual_datum
-                      (TLetCont (k_eq, [cmp_result],
-                        TIf (TVar cmp_result,
-                          mk_value VUnit,
-                          TError (Printf.sprintf
-                            "ASSERT OUTPUT %d HAS DATUM %s failed" n id)),
-                        TPrimApp (PEqualsData,
-                          [TVar actual_datum; TVar expected_datum_var], k_eq))))))))))
+        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+          (bind_primop PUnListData [TVar outputs_data] outputs_list
+            (access_field_at outputs_list n output_data
+              (unpack_constr_fields output_data out_fields
+                (access_field_at out_fields Cabol_common.Plutus_v3.TxOut.datum out_datum_field
+                  (bind_primop PUnConstrData [TVar out_datum_field] datum_pair
+                    (bind_primop PSndPair [TVar datum_pair] datum_fields
+                      (bind_primop PHeadList [TVar datum_fields] actual_datum
+                        (TLetCont (k_eq, [cmp_result],
+                          TIf (TVar cmp_result,
+                            mk_value VUnit,
+                            TError (Printf.sprintf
+                              "ASSERT OUTPUT %d HAS DATUM %s failed" n id)),
+                          TPrimApp (PEqualsData,
+                            [TVar actual_datum; TVar expected_datum_var], k_eq)))))))))))
 
   | AssertOutputMatches (n, id) ->
       let expected_output_var = fresh_var "aexpout" in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
-      let outputs_var = fresh_var "outputs" in
+      let outputs_data = fresh_var "outputs_d" in
+      let outputs_list = fresh_var "outputs_l" in
       let output_data = fresh_var "txout" in
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
       lift_identifier_to_data ctx id expected_output_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_var
-          (access_field_at outputs_var n output_data
-            (TLetCont (k_eq, [cmp_result],
-              TIf (TVar cmp_result,
-                mk_value VUnit,
-                TError (Printf.sprintf "ASSERT OUTPUT %d MATCHES %s failed" n id)),
-              TPrimApp (PEqualsData,
-                [TVar output_data; TVar expected_output_var], k_eq)))))
+        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+          (bind_primop PUnListData [TVar outputs_data] outputs_list
+            (access_field_at outputs_list n output_data
+              (TLetCont (k_eq, [cmp_result],
+                TIf (TVar cmp_result,
+                  mk_value VUnit,
+                  TError (Printf.sprintf "ASSERT OUTPUT %d MATCHES %s failed" n id)),
+                TPrimApp (PEqualsData,
+                  [TVar output_data; TVar expected_output_var], k_eq))))))
 
   | AssertMintedValue id ->
       let expected_mint_var = fresh_var "aexpmint" in

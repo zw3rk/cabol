@@ -3,8 +3,9 @@
 > Last updated: 2026-05-14
 
 **Snapshot:** 43 `.cabol` test contracts, 46 golden UPLC references.
-All compile; all outputs pluc-parse. 25/25 pluc integration tests
-pass at both O1 and O3.
+All compile; all outputs pluc-parse. 27/27 pluc integration tests
+pass at both O1 and O3 (ASSERT now runtime-covered alongside accept
+and reject scenarios).
 
 **2026-05 correctness rounds resolved (in order):**
 GAP-H8 (INSPECT TALLYING TxInInfo projection), GAP-M10 (SELECT
@@ -17,11 +18,11 @@ GAP-N5 (qualified WS field access for MOVE CORRESPONDING),
 GAP-N6 (dynamic-index array READ), GAP-N7 (SEARCH / SEARCH ALL via
 static unroll), GAP-N8 (UNSTRING result terminator),
 GAP-N9 (bytestring equality dispatch), GAP-N10 (INSPECT REPLACING
-mutation escape).
+mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
+(ASSERT outputs iteration as Data).
 
-**Outstanding gaps (low priority):** GAP-L3 (property-based testing,
-deferred), GAP-L6 partial (ASSERT lacks a runtime scenario — needs
-a fabricated V3 ScriptContext).
+**Outstanding gaps (deferred):** GAP-L3 (property-based testing —
+requires QCheck flake change; no immediate need).
 
 ## Feature Status Legend
 

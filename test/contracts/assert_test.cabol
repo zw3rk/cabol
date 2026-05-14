@@ -9,7 +9,7 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-EXPECTED-DATUM PIC X(56).
+       01 WS-EXPECTED-DATUM PIC X(2) VALUE "ok".
       *
        LINKAGE SECTION.
        01 D-DATUM.

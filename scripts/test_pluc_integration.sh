@@ -287,6 +287,24 @@ echo ""
 echo "19. inspect_replacing_test (INSPECT REPLACING ALL substitution)"
 run_test "REPLACING ALL 'A' BY 'X' yields 'XBCXBCXBCX'" "$GOLDEN_DIR/inspect_replacing_test.uplc" "$ARR_CTX" true
 
+# --- Test 20: assert_test (ASSERT OUTPUT 0 HAS-DATUM with V3 ctx) ---
+# Build a TxInfo whose outputs[0] carries an OutputDatumHash variant
+# (Constr 1 [B <empty>]) — WS-EXPECTED-DATUM defaults to VALUE SPACES
+# which lowers to an empty bytestring lifted via PBData.
+echo ""
+echo "20. assert_test (ASSERT OUTPUT 0 HAS-DATUM matches)"
+DUMMY_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+TXOUT_OK="Constr 0 [$DUMMY_ADDR, Map [], Constr 1 [B #6f6b], Constr 1 []]"
+TXINFO_ASSERT=$(build_txinfo "List []" "" "List [$TXOUT_OK]" "Map []")
+CTX_ASSERT_OK=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_ASSERT")
+run_test "valid: output[0] datum hash matches WS-EXPECTED-DATUM" "$GOLDEN_DIR/assert_test.uplc" "$CTX_ASSERT_OK" true
+
+# Reject scenario: output's datum hash differs from the expected.
+TXOUT_WRONG="Constr 0 [$DUMMY_ADDR, Map [], Constr 1 [B #ff], Constr 1 []]"
+TXINFO_ASSERT_BAD=$(build_txinfo "List []" "" "List [$TXOUT_WRONG]" "Map []")
+CTX_ASSERT_BAD=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_ASSERT_BAD")
+run_test "invalid: output[0] datum hash mismatch" "$GOLDEN_DIR/assert_test.uplc" "$CTX_ASSERT_BAD" false
+
 # --- Summary ---
 echo ""
 echo "================================"

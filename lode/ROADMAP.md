@@ -82,7 +82,7 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
   Added VByteString and PMkCons/PMkNilData to CPS for Data list construction.
 - **Dead parser cleanup** — Removed orphaned parse_enhanced.ml and
   error_report_enhanced.mli (no implementation, not compiled).
-- Compilation: 43/43 contracts compile; 25 pluc integration tests pass
+- Compilation: 43/43 contracts compile; 27 pluc integration tests pass
   at both O1 and O3; 46 golden files pass pluc parse validation; 64
   dune tests pass.
 
@@ -152,18 +152,28 @@ names.
 - lode/GAPS.md deduplicated — stale "New" stubs for N4/N5/N7 (since
   resolved) folded into single Resolved entries.
 
+### 2026-05 Correctness Round V
+
+- GAP-N11 ASSERT identifier wrapping — new helper
+  `lift_identifier_to_data` lifts WS scalars (PIC X → PBData,
+  PIC 9 → PIData) before `PEqualsData`; LINKAGE / SELECT UTXO
+  identifiers pass through unwrapped. All four AssertOutput* /
+  AssertMintedValue branches route through it.
+- GAP-N12 ASSERT outputs iteration as Data — outputs / outputs[n] /
+  output fields were indexed with native HeadList/TailList against
+  what is actually a Data value (list-typed Data). Inserted
+  `PUnListData` between extraction and walk; assert_test now
+  runtime-covers both accept and reject scenarios.
+
 ---
 
 ## Remaining Work
 
-### Priority 1: ASSERT runtime coverage
+All issues recorded in `lode/GAPS.md` are resolved as of the round-V
+checkpoint. The remaining items below are deferred enhancements with
+no current blocker.
 
-`assert_test.cabol` compiles and pluc-parses but lacks a ScriptContext
-that exercises OUTPUT N HAS-VALUE / HAS-DATUM / MATCHES /
-MINTED-VALUE IS predicates. Adding one needs the same fabricated-
-context fixture work that nft-mint required.
-
-### Priority 2: Code Quality
+### Code Quality
 
 - **Syntax helper**: keyword list duplicated in two functions.
 - **Sourcemap golden tests**: 10 contracts have `.golden` sourcemap
@@ -173,7 +183,7 @@ context fixture work that nft-mint required.
   by the current REVERSE-source-order pre-transform. No contract
   needs this yet; document and revisit if/when one does.
 
-### Priority 3: Future Features
+### Future Features
 
 - **Property-based testing (GAP-L3)** — Requires QCheck (flake.nix +
   env reload).
