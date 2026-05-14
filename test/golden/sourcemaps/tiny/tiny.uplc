@@ -1,1 +1,1 @@
-(program 1.0.0 (error))
+(program 1.0.0 (lam ctx (error)))

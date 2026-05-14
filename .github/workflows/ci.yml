@@ -30,3 +30,6 @@ jobs:
 
       - name: O3 correctness (optimizations are semantics-preserving)
         run: nix develop -c make test-o3-correctness
+
+      - name: Source-map golden tests
+        run: nix develop -c make test-golden-sourcemaps

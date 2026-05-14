@@ -19,7 +19,7 @@ type span = {
   id: int;                           (* Unique identifier for debugging *)
   mutable start_pos: position;
   mutable end_pos: position;
-  source_loc: Ast.loc option;
+  mutable source_loc: Ast.loc option;
   span_type: span_type;
   mutable children: span list;
   mutable parent: span option;
@@ -48,6 +48,12 @@ val find_span_at_position : span -> position -> span option
 
 (** Collect all spans in depth-first order *)
 val collect_all_spans : span -> span list
+
+(** Patch missing [source_loc]s on structural spans by inheritance:
+    each unlocated span first adopts the loc of its leftmost located
+    descendant; any spans still unlocated then inherit from the
+    nearest located ancestor. Mutates spans in place. *)
+val propagate_locations : span -> unit
 
 (** Debug printing utilities *)
 val debug_print : string -> unit

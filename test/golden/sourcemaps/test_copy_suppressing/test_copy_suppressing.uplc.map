@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.cabol"],
-  "names": ["PROGRAM", "CONTRACT_DATUM", "?"],
-  "mappings": "AAAAA,e,K,c,C,a,C"
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAAC,a,C"
 }

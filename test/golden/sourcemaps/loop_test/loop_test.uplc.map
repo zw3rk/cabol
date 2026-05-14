@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/loop_test/loop_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/loop_test/loop_test.cabol"],
-  "names": ["PROGRAM", "LOOP_DATUM", "loop_1", "loop_9", "?", "f", "x", "self", "I", "ifThenElse", "lessThanInteger", "3", "body_result_22", "+", "1", "loop_13", "J", "body_result_20", "add_result_18", "headList", "tailList", "sndPair", "unConstrData", "body_result_8", "add_result_6"],
-  "mappings": "AAAAA,e,K,U,C,C,K,M,C,C,K,M,C,a,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KAoBwCQ,C,C,O,C,oB,C,C,yB,CACQG,e,CADRH,C,C,C,O,a,C,C,O,C,K,c,C,C,KAAAA,C,C,C,I,CAAAA,C,C,C,C,C,oB,CAAAA,C,C,e,C,C,C,C,C,K,O,C,C,O,C,e,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KACIQ,C,C,O,C,oB,C,C,yB,CAAIL,e,CAAJK,C,C,C,O,a,C,C,O,C,K,c,C,C,KAAAA,C,C,C,I,CAAAA,C,C,C,C,C,oB,CAAAA,C,C,e,C,C,C,C,C,K,a,C,a,C,C,C,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,CAAAA,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,C,K,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,K,C,C,C,C,C,O,C,C,C,C,C,C,C,C,C,C,C,K,I,C,KADJR,C,C,O,C,oB,C,C,yB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,CAAAA,C,C,C,O,a,C,C,O,C,K,a,C,C,KAAAA,C,C,C,I,CAAAA,C,C,C,C,C,oB,CAAAA,C,C,e,C,C,C,C,C,K,Y,C,a,C,C,C,oB,C,C,kB,C,C,kB,C,C,iB,C,C,sB,C,U,C,C,C,C,CAAAA,C,C,C,C,C,C,C,C,C,C,C,C"
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAAC,a,C"
 }

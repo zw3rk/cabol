@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/set_test/set_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/set_test/set_test.cabol"],
-  "names": ["PROGRAM", "ignore_14", "ignore_13", "ignore_12", "ignore_11", "?", "trace_result_10", "trace", "10", "ifThenElse", "equalsInteger", "N", "trace_result_8", "Status is invalid", "Y", "trace_result_5", "Status is valid", "trace_result_2"],
-  "mappings": "AAAAA,e,C,K,S,C,C,K,S,C,C,K,S,C,C,K,S,C,a,C,C,C,K,e,C,a,C,C,C,e,C,gB,C,C,C,C,C,O,C,oB,C,C,uB,C,gB,C,gB,C,C,O,C,K,c,C,a,C,C,C,e,C,gC,C,C,C,C,O,a,C,C,C,C,C,C,O,C,oB,C,C,uB,C,gB,C,gB,C,C,O,C,K,c,C,a,C,C,C,e,C,8B,C,C,C,C,O,a,C,C,C,C,C,C,C,K,c,C,a,C,C,C,e,C,gB,C,C,C"
+  "names": ["PROGRAM", "ctx", "ifThenElse", "equalsInteger", "Y", "N", "?"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAAC,uB,CAAAC,gB,CAAAA,gB,C,CAAA,OAAA,OAAA,CAAA,OAAAF,oB,C,CAAA,CAAAC,uB,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,CAAA,OAAA,OAAA,CAAA,OAAAJ,oB,C,CAAA,CAAAC,uB,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,C,C,C"
 }

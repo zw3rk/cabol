@@ -322,9 +322,24 @@ let rec pp_term ctx term =
       end_span ctx span;
       span
 
-(** Find location helper *)
+(** Find location helper.
+
+    The UPLC pretty-printer emits sanitised identifiers (hyphens →
+    underscores), but the location map keys come from the CABOL AST
+    where identifiers carry their original hyphens. Look up the name
+    as-is first; if that fails, try the un-sanitised form
+    (underscore → hyphen). Without this, every LINKAGE / WS
+    identifier looks unlocated in the span tree and the propagated
+    mappings degenerate to the program-level loc. *)
 and find_loc ctx name =
-  List.assoc_opt name ctx.loc_map
+  match List.assoc_opt name ctx.loc_map with
+  | Some _ as l -> l
+  | None when String.contains name '_' ->
+      let unsanitised =
+        String.map (function '_' -> '-' | c -> c) name
+      in
+      List.assoc_opt unsanitised ctx.loc_map
+  | None -> None
 
 (** Check if GOBACK return *)
 and is_goback_return ctx name =
@@ -353,10 +368,17 @@ let generate_complete ~loc_map term =
   end_span ctx root_span;
   
   let code = Buffer.contents ctx.buffer in
-  
+
+  (* Fill in missing source locations on structural spans by
+     inheriting from descendants (then ancestors). Without this the
+     [Lambda] / [Apply] spans the printer creates have no [source_loc]
+     and the flattener falls back to [Ast.dummy_loc], collapsing the
+     mappings to a useless column-only segment. *)
+  propagate_locations root_span;
+
   (* Debug print the span tree *)
   debug_span_tree root_span;
-  
+
   (* Flatten the span tree using stack-based algorithm *)
   (* Get source filename from location map or use a default *)
   let source_file = 

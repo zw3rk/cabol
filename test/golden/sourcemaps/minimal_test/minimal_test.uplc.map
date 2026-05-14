@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/minimal_test/minimal_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/minimal_test/minimal_test.cabol"],
-  "names": ["PROGRAM", "?"],
-  "mappings": "AAAAA,e,a"
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAAC,a,C"
 }

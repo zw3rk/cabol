@@ -31,20 +31,37 @@ let flatten_with_stack ~source_file:_ root =
     mappings := entry :: !mappings
   in
   
+  (* Walk the active stack to find the nearest ancestor with a
+     known source location. Used as a last-resort fallback when
+     neither the span itself nor any of its descendants carried a
+     loc through [propagate_locations]. *)
+  let rec ancestor_loc = function
+    | [] -> None
+    | entry :: rest ->
+        (match entry.span.source_loc with
+         | Some _ as l -> l
+         | None -> ancestor_loc rest)
+  in
   (* Enter a span *)
   let enter_span span pos =
-    debug_print (Printf.sprintf "Entering span #%d at %s" 
+    debug_print (Printf.sprintf "Entering span #%d at %s"
       span.id (position_to_string pos));
-    
+
     (* Add source mapping if not a bracket *)
     (match span.span_type with
      | Bracket _ -> ()  (* Don't create mappings for brackets *)
      | _ ->
          let loc = match span.source_loc with
            | Some loc -> loc
-           | None -> 
-               (* No-loc spans should be dummy locations for column-only mappings *)
-               Ast.dummy_loc
+           | None ->
+               (* Final fallback: borrow from an enclosing span. If
+                  even the root has no loc, fall back to dummy — this
+                  produces a column-only mapping that the encoder
+                  treats as a continuation of the surrounding
+                  segment, which is harmless. *)
+               (match ancestor_loc !stack with
+                | Some loc -> loc
+                | None -> Ast.dummy_loc)
          in
          let name = match span.span_type with
            | Variable n -> Some n

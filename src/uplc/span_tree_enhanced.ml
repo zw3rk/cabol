@@ -19,7 +19,12 @@ type span = {
   id: int;                           (* Unique identifier for debugging *)
   mutable start_pos: position;
   mutable end_pos: position;
-  source_loc: Ast.loc option;
+  mutable source_loc: Ast.loc option;
+  (* Mutable so [propagate_locations] can fill structural / synthetic
+     spans (Expression "lambda", "application", ...) by inheriting
+     from located descendants. The printer in [span_final_complete]
+     attaches locations to named [Variable] / [Operator] spans only;
+     the inheritance pass closes the gap. *)
   span_type: span_type;
   mutable children: span list;
   mutable parent: span option;
@@ -102,6 +107,56 @@ let collect_all_spans root =
     List.fold_left collect acc' span.children
   in
   List.rev (collect [] root)
+
+(** Fill in missing [source_loc]s by inheritance.
+
+    Walks the span tree in two passes:
+
+    1. Bottom-up: for each unlocated span, adopt the first located
+       descendant's loc — i.e. the leftmost statement that lives
+       inside it. This makes a structural [Expression "application"]
+       span point to the source position of its head function or
+       first argument, which is the most useful default for an
+       editor that wants to jump from a UPLC token to "the line of
+       CABOL that produced this code".
+
+    2. Top-down: for any span still unlocated after step 1, inherit
+       from the nearest located ancestor. Covers spans whose
+       descendants are entirely synthetic (e.g. a Lambda wrapping
+       only [Var ctx] and structural applications).
+
+    Spans that remain unlocated after both passes are genuinely
+    free-floating — the encoder will skip them rather than emit a
+    dummy [0:0] segment that pollutes the mappings. *)
+let propagate_locations root =
+  (* Pass 1: bottom-up. Returns the best loc for the subtree rooted
+     at [span] after the walk, having patched [span.source_loc]
+     in-place if it was None and a child had a loc. *)
+  let rec up span =
+    let child_locs = List.filter_map up span.children in
+    (match span.source_loc with
+     | Some _ -> ()
+     | None ->
+         (match child_locs with
+          | first :: _ -> span.source_loc <- Some first
+          | [] -> ()));
+    span.source_loc
+  in
+  let _ = up root in
+  (* Pass 2: top-down. Carry an inherited loc down the tree; any
+     span still unlocated picks it up. *)
+  let rec down inherited span =
+    let here =
+      match span.source_loc with
+      | Some _ as l -> l
+      | None ->
+          (match inherited with
+           | Some _ as l -> span.source_loc <- l; l
+           | None -> None)
+    in
+    List.iter (down here) span.children
+  in
+  down root.source_loc root
 
 (* Debug output if CABOL_DEBUG_SOURCEMAP is set *)
 let debug_print msg =

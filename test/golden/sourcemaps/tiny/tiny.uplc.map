@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/tiny/tiny.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
-  "names": ["PROGRAM"],
-  "mappings": "AAAAA,e,O"
+  "names": ["PROGRAM", "ctx"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAA,O,C"
 }

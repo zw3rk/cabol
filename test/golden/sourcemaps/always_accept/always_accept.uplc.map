@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/always_accept/always_accept.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/always_accept/always_accept.cabol"],
-  "names": ["PROGRAM", "CONTRACT_DATUM", "CONTRACT_REDEEMER", "CONTRACT_CONTEXT", "?"],
-  "mappings": "AAAAA,e,K,c,C,K,iB,C,K,gB,C,a,C,C,C"
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAAC,a,C"
 }
