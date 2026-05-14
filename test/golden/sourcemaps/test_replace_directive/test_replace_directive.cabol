@@ -1,0 +1,38 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TEST-REPLACE-DIRECTIVE.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+       REPLACE ==:PREFIX:== BY ==WS-==
+               ==:SUFFIX:== BY ==-VALUE==.
+      *
+       01 WS-REPLACE-TEST.
+           05 :PREFIX:TEST:SUFFIX: PIC 9(10).
+      *
+       REPLACE OFF.
+      *
+       LINKAGE SECTION.
+       01 CONTRACT-DATUM.
+           05 DUMMY-FIELD PIC X(1).
+       01 REDEEMER-ACTION.
+           05 ACTION-CODE PIC X(1).
+       01 SCRIPT-CONTEXT.
+           05 CONTEXT-DATA PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    AFTER REPLACE, :PREFIX:TEST:SUFFIX: BECOMES WS-TEST-VALUE.
+           MOVE 12345 TO WS-TEST-VALUE.
+           IF WS-TEST-VALUE = 12345
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "Replace directive test failed"
+           END-IF.
+
+       END CONTRACT TEST-REPLACE-DIRECTIVE.

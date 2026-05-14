@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/assert_test/assert_test.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/assert_test/assert_test.cabol"],
+  "names": ["PROGRAM", "ctx", "v3_ctx_pair", "v3_ctx_fields", "D_CONTEXT", "aexpdat_1", "pair_31", "txfields_25", "tl_26", "tl_27", "outputs_d_2", "outputs_l_3", "txout_4", "pair_20", "outfields_5", "tl_15", "tl_16", "outdatum_6", "dpair_7", "dfields_8", "adatum_9", "eq_10", "ifThenElse", "?", "equalsData", "headList", "sndPair", "unConstrData", "tailList", "unListData", "bData"],
+  "mappings": "AAAOA,eAkBA,KAAAC,G,CAAA,CAAA,KAAAC,W,CAAA,CAAA,KAAAC,a,CAAA,CAAA,KAAAC,S,CASI,CAAA,KAAAC,S,CAAA,CAAA,KAAAC,O,CAAA,CAAA,KAAAC,W,CAAA,CAAA,KAAAC,K,CAAA,CAAA,KAAAC,K,CAAA,CAAA,KAAAC,W,CAAA,CAAA,KAAAC,W,CAAA,CAAA,KAAAC,O,CAAA,CAAA,KAAAC,O,CAAA,CAAA,KAAAC,W,CAAA,CAAA,KAAAC,K,CAAA,CAAA,KAAAC,K,CAAA,CAAA,KAAAC,U,CAAA,CAAA,KAAAC,O,CAAA,CAAA,KAAAC,S,CAAA,CAAA,KAAAC,Q,CAAA,CAAA,KAAAC,K,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAAD,K,CAAA,OAAAE,a,C,CAAA,OAAA,O,C,C,C,C,CAAA,CAAAC,oB,CAAAJ,Q,CAAAf,S,C,C,C,CAAA,CAAA,OAAAoB,kB,C,CAAAN,S,C,C,C,CAAA,CAAA,OAAA,OAAAO,iB,C,C,CAAAR,O,C,C,C,CAAA,CAAAS,sB,CAAAV,U,C,C,C,CAAA,CAAA,OAAAQ,kB,C,CAAAT,K,C,C,C,CAAA,CAAA,OAAAY,kB,C,CAAAb,K,C,C,C,CAAA,CAAA,OAAAa,kB,C,CAAAd,W,C,C,C,CAAA,CAAA,OAAA,OAAAY,iB,C,C,CAAAb,O,C,C,C,CAAA,CAAAc,sB,CAAAf,O,C,C,C,CAAA,CAAA,OAAAa,kB,C,CAAAd,W,C,C,C,CAAA,CAAAkB,oB,CAAAnB,W,C,C,C,CAAA,CAAA,OAAAe,kB,C,CAAAhB,K,C,C,C,CAAA,CAAA,OAAAmB,kB,C,CAAApB,K,C,C,C,CAAA,CAAA,OAAAoB,kB,C,CAAArB,W,C,C,C,CAAA,CAAA,OAAA,OAAAmB,iB,C,C,CAAApB,O,C,C,C,CATJ,CAAAqB,sB,CAAAvB,S,C,C,C,CASI,CAAA0B,e,CAAAP,sB,C,C,C,CATJ,CAAA,OAAAE,kB,C,CAAAtB,a,C,C,C,CAAA,CAAA,OAAA,OAAAuB,iB,C,C,CAAAxB,W,C,C,C,CAAA,CAAAyB,sB,CAAA1B,G,C,C,C"
+}

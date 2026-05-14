@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/test_stake_types/test_stake_types.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/test_stake_types/test_stake_types.cabol"],
+  "names": ["PROGRAM", "ctx", "v3_ctx_pair", "v3_ctx_fields", "v3_ctx_tail1", "v3_ctx_tail2", "v3_scriptInfo", "v3_si_pair", "v3_si_fields", "v3_si_tail", "v3_maybeDatum", "v3_md_pair", "v3_md_fields", "CONTRACT_DATUM", "ifThenElse", "equalsByteString", "headList", "tailList", "sndPair", "unConstrData", "?"],
+  "mappings": "AAAOA,eAUA,KAAAC,G,CAAA,CAAA,KAAAC,W,CAAA,CAAA,KAAAC,a,CAAA,CAAA,KAAAC,Y,CAAA,CAAA,KAAAC,Y,CAAA,CAAA,KAAAC,a,CAAA,CAAA,KAAAC,U,CAAA,CAAA,KAAAC,Y,CAAA,CAAA,KAAAC,U,CAAA,CAAA,KAAAC,a,CAAA,CAAA,KAAAC,U,CAAA,CAAA,KAAAC,Y,CAAA,CAAA,KAAAC,c,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAAC,0B,CAAA,CAAA,OAAAC,kB,C,CAAA,CAAA,OAAAC,kB,C,CAAA,CAAA,OAAAA,kB,C,CAAA,CAAA,OAAA,OAAAC,iB,C,C,CAAA,CAAAC,sB,CAAAN,c,C,C,C,C,C,CAAA,CAAA,OAAAG,kB,C,CAAA,CAAA,OAAA,OAAAE,iB,C,C,CAAA,CAAAC,sB,CAAAN,c,C,C,C,C,CAAA,OAAA,O,C,CAAA,OAAAO,a,C,C,C,C,CAAA,CAAA,OAAAJ,kB,C,CAAAJ,Y,C,C,C,CAAA,CAAA,OAAA,OAAAM,iB,C,C,CAAAP,U,C,C,C,CAAA,CAAAQ,sB,CAAAT,a,C,C,C,CAAA,CAAA,OAAAM,kB,C,CAAAP,U,C,C,C,CAAA,CAAA,OAAAQ,kB,C,CAAAT,Y,C,C,C,CAAA,CAAA,OAAA,OAAAU,iB,C,C,CAAAX,U,C,C,C,CAAA,CAAAY,sB,CAAAb,a,C,C,C,CAAA,CAAA,OAAAU,kB,C,CAAAX,Y,C,C,C,CAAA,CAAA,OAAAY,kB,C,CAAAb,Y,C,C,C,CAAA,CAAA,OAAAa,kB,C,CAAAd,a,C,C,C,CAAA,CAAA,OAAA,OAAAe,iB,C,C,CAAAhB,W,C,C,C,CAAA,CAAAiB,sB,CAAAlB,G,C,C,C"
+}

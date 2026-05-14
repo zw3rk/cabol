@@ -1,0 +1,30 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. NAME-CLASH-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 CONTRACT-DATUM.
+          05 X PIC 9(10).
+          05 Y PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    THIS SHOULD CREATE MULTIPLE VARIABLES NAMED 'X'.
+           COMPUTE X = X + 1.
+      *
+           IF X > 10
+               COMPUTE X = X + Y
+               IF X > 20
+                   COMPUTE X = X * 2
+                   REJECT
+               END-IF
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT NAME-CLASH-TEST.

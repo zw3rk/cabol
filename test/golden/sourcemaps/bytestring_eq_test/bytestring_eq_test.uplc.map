@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/bytestring_eq_test/bytestring_eq_test.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/bytestring_eq_test/bytestring_eq_test.cabol"],
+  "names": ["PROGRAM", "ctx", "ifThenElse", "eq_result_4", "?", "equalsByteString"],
+  "mappings": "AAAOA,eAyBI,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAA,KAAAC,W,CAAA,OAAA,CAAA,OAAAD,oB,C,CAAAC,W,CAAA,OAAAC,gB,C,CAAA,OAAAA,e,C,C,C,C,CAAA,CAAAC,0B,CAAAD,4B,CAAAA,4B,C,C,CAAA,OAAA,O,C,CAAA,OAAA,OAAA,CAAA,OAAAF,oB,C,CAAA,CAAAG,0B,CAAAD,4B,CAAAA,4B,C,CAAA,OAAA,O,C,CAAA,OAAAA,a,C,C,C,C,C,C,C"
+}

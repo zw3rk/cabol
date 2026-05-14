@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/size_error_test/size_error_test.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/size_error_test/size_error_test.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAAC,a,C"
+}

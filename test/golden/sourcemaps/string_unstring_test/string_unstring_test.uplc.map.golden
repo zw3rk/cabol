@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/string_unstring_test/string_unstring_test.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/string_unstring_test/string_unstring_test.cabol"],
+  "names": ["PROGRAM", "ctx", "WS_JOINED", "unsrc_len", "undelim_len", "find_delim_7", "dp_20", "dp_neg_21", "ifThenElse", "?", "lessThanInteger", "0", "f", "x", "v", "self", "pos_8", "end_pos_9", "past_end_11", "-1", "substr_13", "matches_15", "next_pos_17", "+", "1", "equalsByteString", "sliceByteString", "lengthOfByteString", "appendByteString"],
+  "mappings": "AAAOA,eAWA,KAAAC,G,CAAA,CAAA,KAAAC,S,CAwBI,CAAA,KAAAC,S,CAAA,CAAA,KAAAC,W,CAAA,CAAA,KAAAC,Y,CAAA,CAAA,KAAAC,K,CAAA,CAAA,KAAAC,S,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAAD,S,CAAA,OAAAE,a,C,CAAA,OAAAA,a,C,C,C,C,CAAA,CAAAC,yB,CAAAJ,K,CAAAK,e,C,C,C,CAAA,CAAAN,Y,CAAAM,e,C,C,C,CAAA,CAAA,KAAAC,C,CAAA,CAAA,KAAAC,C,CAAA,CAAAD,C,CAAA,KAAAE,C,CAAA,CAAAD,C,CAAAA,C,CAAAC,C,C,C,C,C,CAAA,KAAAD,C,CAAA,CAAAD,C,CAAA,KAAAE,C,CAAA,CAAAD,C,CAAAA,C,CAAAC,C,C,C,C,C,C,C,CAAA,KAAAC,I,CAAA,KAAAC,K,CAAA,CAAA,KAAAC,S,CAAA,CAAA,KAAAC,W,CAAA,OAAA,CAAA,OAAAV,oB,C,CAAAU,W,CAAA,OAAAC,gB,C,CAAA,OAAA,CAAA,KAAAC,S,CAAA,CAAA,KAAAC,U,CAAA,OAAA,CAAA,OAAAb,oB,C,CAAAa,U,CAAA,OAAAL,K,C,CAAA,OAAA,CAAA,KAAAM,W,CAAA,CAAAP,I,CAAAO,W,C,C,CAAA,CAAAC,oB,CAAAP,K,CAAAQ,e,C,C,C,C,C,C,CAAA,CAAAC,0B,CAAAL,S,CAAAX,oB,C,C,C,CAAA,CAAAiB,yB,CAAAV,K,CAAAZ,W,CAxBJF,S,C,C,C,C,C,C,CAwBI,CAAAQ,yB,CAAAP,S,CAAAc,S,C,C,C,CAAA,CAAAM,oB,CAAAP,K,CAAAZ,W,C,C,C,C,C,C,C,CAAA,CAAAuB,4B,CAAAlB,oB,C,C,C,CAxBJ,CAAAkB,4B,CAAAzB,S,C,C,C,CAAA,CAAA0B,0B,CAAA,CAAAA,0B,CAAAnB,wB,CAAAA,oB,C,CAAAA,wB,C,C,C"
+}

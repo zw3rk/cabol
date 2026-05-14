@@ -1,0 +1,34 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MANY-VARS.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 CONTRACT-DATUM.
+          05 FIELD1 PIC 9(10).
+          05 FIELD2 PIC 9(10).
+          05 FIELD3 PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    CREATE MANY TEMPORARY VARIABLES TO TEST NAMING.
+           COMPUTE FIELD1 = FIELD1 + 1.
+           COMPUTE FIELD2 = FIELD2 + 2.
+           COMPUTE FIELD3 = FIELD3 + 3.
+           COMPUTE FIELD1 = FIELD1 + FIELD2.
+           COMPUTE FIELD2 = FIELD2 + FIELD3.
+           COMPUTE FIELD3 = FIELD3 + FIELD1.
+      *
+           IF FIELD1 > FIELD2
+               IF FIELD2 > FIELD3
+                   REJECT
+               END-IF
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT MANY-VARS.

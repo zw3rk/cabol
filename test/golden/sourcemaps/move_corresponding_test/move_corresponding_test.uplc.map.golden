@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/move_corresponding_test/move_corresponding_test.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/move_corresponding_test/move_corresponding_test.cabol"],
+  "names": ["PROGRAM", "ctx", "ifThenElse", "eq_result_4", "?", "equalsInteger", "7", "eq_result_8", "11"],
+  "mappings": "AAAOA,eAkCI,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAA,KAAAC,W,CAAA,OAAA,CAAA,OAAAD,oB,C,CAAAC,W,CAAA,OAAAC,gB,C,CAAA,OAAAA,e,C,C,C,C,CAAmC,CAAAC,uB,CAAAC,e,CAAAA,e,C,C,CAAnC,OAAA,O,C,CAGA,OAAA,OAAA,CAAA,OAAAJ,oB,C,CAAA,CAAA,KAAAK,W,CAAA,OAAA,CAAA,OAAAL,oB,C,CAAAK,W,CAAA,OAAAH,gB,C,CAAA,OAAAA,e,C,C,C,C,CAAkC,CAAAC,uB,CAAAG,gB,CAAAA,gB,C,C,CAAlC,OAAA,O,C,CAAA,OAAAJ,a,C,C,C,C,C,C,C"
+}

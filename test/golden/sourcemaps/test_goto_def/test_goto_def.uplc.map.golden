@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/test_goto_def/test_goto_def.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/test_goto_def/test_goto_def.cabol"],
+  "names": ["PROGRAM", "ctx", "ifThenElse", "lessThanInteger", "0", "?"],
+  "mappings": "AAAOA,eAkBgD,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAAC,yB,CAAAC,e,CAAAA,e,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C"
+}
