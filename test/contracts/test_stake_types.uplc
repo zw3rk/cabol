@@ -14,26 +14,19 @@
                                    [(lam CONTRACT_DATUM
                                       (force
                                         [(force (builtin ifThenElse))
-                                          [(lam x_1_int_4
-                                             [(lam y_2_int_5
-                                                [(builtin equalsInteger)
-                                                  x_1_int_4
-                                                  y_2_int_5])
-                                               [(builtin unIData)
-                                                 [(force (builtin headList))
-                                                   [(force
-                                                      (force (builtin sndPair)))
-                                                     [(builtin unConstrData)
-                                                       CONTRACT_DATUM]]]]])
-                                            [(builtin unIData)
-                                              [(force (builtin headList))
+                                          [(builtin equalsByteString)
+                                            [(force (builtin headList))
+                                              [(force (builtin tailList))
                                                 [(force (builtin tailList))
-                                                  [(force (builtin tailList))
-                                                    [(force
-                                                       (force
-                                                         (builtin sndPair)))
-                                                      [(builtin unConstrData)
-                                                        CONTRACT_DATUM]]]]]]]
+                                                  [(force
+                                                     (force (builtin sndPair)))
+                                                    [(builtin unConstrData)
+                                                      CONTRACT_DATUM]]]]]
+                                            [(force (builtin headList))
+                                              [(force
+                                                 (force (builtin sndPair)))
+                                                [(builtin unConstrData)
+                                                  CONTRACT_DATUM]]]]
                                           (delay (error))
                                           (delay (con unit ()))]))
                                      [(force (builtin headList)) v3_md_fields]])

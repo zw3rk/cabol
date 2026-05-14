@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-05-13
+> Last updated: 2026-05-14
 
 ## Completed Work
 
@@ -82,8 +82,8 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
   Added VByteString and PMkCons/PMkNilData to CPS for Data list construction.
 - **Dead parser cleanup** — Removed orphaned parse_enhanced.ml and
   error_report_enhanced.mli (no implementation, not compiled).
-- Compilation: 41/41 contracts compile; 22 pluc integration tests pass
-  at both O1 and O3; 44 golden files pass pluc parse validation; 64
+- Compilation: 43/43 contracts compile; 25 pluc integration tests pass
+  at both O1 and O3; 46 golden files pass pluc parse validation; 64
   dune tests pass.
 
 ### 2026-05 Correctness Round
@@ -133,45 +133,50 @@ names.
   PIData-wrap fix for integer needles), ASSERT.
 - GAP-N7 SEARCH / SEARCH ALL — static unroll over the OCCURS count,
   index variable bound to a literal per position via local_overrides.
-  Mutations propagate through the surrounding sequence combinator;
-  no fix-combinator accumulator threading required.
 - GAP-N8 UNSTRING result terminator — removed a stray k_dp
-  continuation that left the bool from the internal PLt as the
-  contract's tail value; ACCEPT now properly reaches the leaf.
+  continuation that swallowed the ACCEPT tail.
+
+### 2026-05 Correctness Round IV
+
+- GAP-N9 bytestring equality dispatch — operand-type detection in
+  `transform_condition`; PIC X identifiers and `OpLiteral` literals
+  steer Equal / LessThan / etc. onto `PEqualsByteString` /
+  `PLessThanByteString` (and operand-flipped > / >=).
+- GAP-N10 INSPECT REPLACING mutation escape — fix-combinator now
+  RETURNS the rebuilt bytestring; outer caller binds it into
+  target_var so the rebind escapes the loop scope. Also fixed a
+  pre-existing typo (`PLessThanByteString` on integer length values
+  → `PLt`).
+- Strengthened call_test / inspect_replacing_test from parse-only
+  to runtime-passing scenarios.
+- lode/GAPS.md deduplicated — stale "New" stubs for N4/N5/N7 (since
+  resolved) folded into single Resolved entries.
 
 ---
 
 ## Remaining Work
 
-### Priority 1: GAP-N9 Bytestring equality
+### Priority 1: ASSERT runtime coverage
 
-`transform_condition` lowers `Equal` to `PEq` unconditionally, but
-CABOL alphanumeric literals are bytestrings. Comparing two
-bytestrings via PEq fails with "Expected integer constant". Fix
-needs operand-type detection and dispatch to `PEqualsByteString` /
-`PLessThanByteString` / etc. Unlocks string equality in IF
-conditions for STRING-using contracts.
+`assert_test.cabol` compiles and pluc-parses but lacks a ScriptContext
+that exercises OUTPUT N HAS-VALUE / HAS-DATUM / MATCHES /
+MINTED-VALUE IS predicates. Adding one needs the same fabricated-
+context fixture work that nft-mint required.
 
-### Priority 2: Runtime scenarios for ASSERT / CALL / INSPECT REPLACING
-
-These compile + pluc-parse but lack hand-crafted ScriptContext
-inputs that exercise the on-chain semantics. Adding scenarios
-likely surfaces more latent gaps the way the previous coverage
-sweeps did.
-
-### Priority 3: Code Quality
+### Priority 2: Code Quality
 
 - **Syntax helper**: keyword list duplicated in two functions.
 - **Sourcemap golden tests**: 10 contracts have `.golden` sourcemap
-  references; 31 don't. Either expand or retire the suite.
+  references; 33 don't. Either expand or retire the suite.
 - **Forward references between paragraphs**: PERFORM N → M with
   M < N (a later paragraph calling an earlier one) is not handled
   by the current REVERSE-source-order pre-transform. No contract
   needs this yet; document and revisit if/when one does.
 
-### Priority 4: Future Features
+### Priority 3: Future Features
 
 - **Property-based testing (GAP-L3)** — Requires QCheck (flake.nix +
   env reload).
 - **Desugaring pass (DEBT-D2)** — Major refactor, low immediate value.
-- **UPLC cost profiling** — pluc-based optimization targeting.
+- **UPLC cost profiling** — pluc-based optimization targeting once
+  pluc 0.2.x evaluates V3 Aiken outputs reliably.
