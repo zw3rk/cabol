@@ -28,6 +28,7 @@ CONTRACTS=(
   search_test
   search_all_test
   string_unstring_test
+  bytestring_eq_test
 )
 
 TMPDIR=$(mktemp -d)

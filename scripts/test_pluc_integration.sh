@@ -272,6 +272,11 @@ echo ""
 echo "16. string_unstring_test (STRING + UNSTRING round-trip)"
 run_test "Concat 'abc|xyz' then split on '|'" "$GOLDEN_DIR/string_unstring_test.uplc" "$ARR_CTX" true
 
+# --- Test 17: bytestring_eq_test (PEqualsByteString dispatch in IF) ---
+echo ""
+echo "17. bytestring_eq_test (bytestring equality in conditions)"
+run_test "WS-NAME = 'alice', != WS-OTHER" "$GOLDEN_DIR/bytestring_eq_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"

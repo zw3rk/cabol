@@ -438,6 +438,43 @@ let is_linkage_field_expr ctx expr =
   | AEOperand (OpArrayAccess (_, _)) -> true
   | _ -> false
 
+(** Look up the PIC string for a top-level identifier across the
+    WORKING-STORAGE and LINKAGE entries. Returns [None] when the
+    identifier is a group with no PIC clause or not found at all. *)
+let find_pic ctx name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
+  let rec scan entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name -> d.picture
+      | DataDescription d -> scan d.subordinates
+      | ConditionName _ -> None
+    ) entries
+  in
+  match scan ctx.working_storage_entries with
+  | Some _ as p -> p
+  | None ->
+      List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
+
+(** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
+    literal). Used by [transform_condition] to dispatch [Equal] / [LessThan]
+    onto the bytestring relops instead of the integer ones. *)
+let is_bytestring_expr ctx expr =
+  let pic_is_alphanumeric pic =
+    String.contains pic 'X' || String.contains pic 'A'
+  in
+  match expr.node with
+  | AEOperand (OpLiteral _) -> true
+  | AEOperand (OpIdentifier id) ->
+      (match find_pic ctx id with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpQualified (field, _)) ->
+      (match find_pic ctx field with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | _ -> false
+
 (** Optionally wrap a variable with UnIData if it holds a Data value *)
 let maybe_unwrap_int needs_unwrap var_name body =
   if needs_unwrap then
@@ -468,41 +505,59 @@ let rec transform_arith_expr ctx expr =
                   [TVar x_ref; TVar y_ref], k))))))
 
 (** Transform condition.
-    Like transform_arith_expr, automatically applies UnIData to LINKAGE
-    datum field operands used in integer comparisons. *)
+
+    Operand-type dispatch:
+    - Bytestring vs bytestring → PEqualsByteString / PLessThanByteString.
+    - LINKAGE Data operand → wrap with PUnIData before integer compare,
+      so an int-typed LINKAGE field can still be compared against a
+      WS scalar.
+    - Default integer comparison via PEq / PLt.
+
+    The dispatch happens BEFORE the UnIData wrapper so we don't
+    accidentally unwrap a bytestring as if it were Data-encoded. *)
 let rec transform_condition ctx cond =
   match cond.node with
   | CondCompare (left, op, right) ->
       let x = fresh_var "x" in
       let y = fresh_var "y" in
       let k = fresh_cont "cmp" in
+      let either_bs = is_bytestring_expr ctx left || is_bytestring_expr ctx right in
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
-      TLet (x, transform_arith_expr ctx left,
-        TLet (y, transform_arith_expr ctx right,
+      let wrap_operands body_fn =
+        if either_bs then
+          body_fn x y
+        else
           maybe_unwrap_int left_is_data x (fun x_ref ->
             maybe_unwrap_int right_is_data y (fun y_ref ->
-              let xv = TVar x_ref and yv = TVar y_ref in
-              match op with
-              | Equal -> TPrimApp (PEq, [xv; yv], k)
-              | NotEqual ->
-                  let eq_result = fresh_var "eq_result" in
-                  TLet (eq_result, TPrimApp (PEq, [xv; yv], k),
-                    TIf (TVar eq_result, mk_value (VBool false),
-                      mk_value (VBool true)))
-              | LessThan -> TPrimApp (PLt, [xv; yv], k)
-              | NotLessThan ->
-                  let lt_result = fresh_var "lt_result" in
-                  TLet (lt_result, TPrimApp (PLt, [xv; yv], k),
-                    TIf (TVar lt_result, mk_value (VBool false),
-                      mk_value (VBool true)))
-              | GreaterThan ->
-                  TPrimApp (PLt, [yv; xv], k)
-              | NotGreaterThan ->
-                  let gt_result = fresh_var "gt_result" in
-                  TLet (gt_result, TPrimApp (PLt, [yv; xv], k),
-                    TIf (TVar gt_result, mk_value (VBool false),
-                      mk_value (VBool true)))))))
+              body_fn x_ref y_ref))
+      in
+      let eq_op = if either_bs then PEqualsByteString else PEq in
+      let lt_op = if either_bs then PLessThanByteString else PLt in
+      TLet (x, transform_arith_expr ctx left,
+        TLet (y, transform_arith_expr ctx right,
+          wrap_operands (fun x_ref y_ref ->
+            let xv = TVar x_ref and yv = TVar y_ref in
+            match op with
+            | Equal -> TPrimApp (eq_op, [xv; yv], k)
+            | NotEqual ->
+                let eq_result = fresh_var "eq_result" in
+                TLet (eq_result, TPrimApp (eq_op, [xv; yv], k),
+                  TIf (TVar eq_result, mk_value (VBool false),
+                    mk_value (VBool true)))
+            | LessThan -> TPrimApp (lt_op, [xv; yv], k)
+            | NotLessThan ->
+                let lt_result = fresh_var "lt_result" in
+                TLet (lt_result, TPrimApp (lt_op, [xv; yv], k),
+                  TIf (TVar lt_result, mk_value (VBool false),
+                    mk_value (VBool true)))
+            | GreaterThan ->
+                TPrimApp (lt_op, [yv; xv], k)
+            | NotGreaterThan ->
+                let gt_result = fresh_var "gt_result" in
+                TLet (gt_result, TPrimApp (lt_op, [yv; xv], k),
+                  TIf (TVar gt_result, mk_value (VBool false),
+                    mk_value (VBool true))))))
   | CondIdentifier (cond_name, var_name) ->
       let resolved_var_term =
         if var_name = "" then
