@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/perform_thru_test/perform_thru_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/perform_thru_test/perform_thru_test.cabol"],
-  "names": ["PROGRAM", "ctx", "add_result_6", "add_result_4", "add_result_2", "ifThenElse", "eq_result_10", "?", "equalsInteger", "6", "+", "3", "2", "WS-TOTAL", "1"],
+  "names": ["PROGRAM", "ctx", "add_result_2", "add_result_4", "add_result_6", "ifThenElse", "eq_result_12", "?", "equalsInteger", "6", "+", "3", "2", "WS-TOTAL", "1"],
   "mappings": "AAAOA,eA8BI,KAAAC,G,CAAA,CAAA,KAAAC,Y,CAGA,CAAA,KAAAC,Y,CAGA,CAAA,KAAAC,Y,CAZA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAA,KAAAC,Y,CAAA,OAAA,CAAA,OAAAD,oB,C,CAAAC,Y,CAAA,OAAAC,gB,C,CAAA,OAAAA,e,C,C,C,C,CAYA,CAAAC,uB,CAAAJ,Y,CAZ4BK,e,C,C,CAA5B,OAAA,O,C,CAAA,OAAAF,a,C,C,C,C,CASA,CAAAG,oB,CAAAP,Y,CAAAQ,e,C,C,C,CAHA,CAAAD,oB,CAAAR,Y,CAAAU,e,C,C,C,CAnBJ,CAAAF,oB,CAAAG,e,CAAAC,e,C,C,C"
 }

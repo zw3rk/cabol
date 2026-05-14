@@ -305,6 +305,11 @@ TXINFO_ASSERT_BAD=$(build_txinfo "List []" "" "List [$TXOUT_WRONG]" "Map []")
 CTX_ASSERT_BAD=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_ASSERT_BAD")
 run_test "invalid: output[0] datum hash mismatch" "$GOLDEN_DIR/assert_test.uplc" "$CTX_ASSERT_BAD" false
 
+# --- Test 21: perform_backward_test (mixed forward + backward paragraph refs) ---
+echo ""
+echo "21. perform_backward_test (PERFORM refs in both directions)"
+run_test "INIT + 2 USE-BUMP rounds sum to 4" "$GOLDEN_DIR/perform_backward_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"

@@ -49,6 +49,120 @@ let extend_body_with_recurse body_term recursive_call =
   else
     TLet (fresh_var "body_result", body_term, recursive_call)
 
+(** {2 Paragraph reference markers}
+
+    [PerformParagraph] and [PerformThru] emit sentinel terms that
+    [transform_procedure] later replaces with the actual paragraph
+    bodies once every paragraph has been transformed. The two-stage
+    encoding (emit-then-substitute) is what lets paragraphs reference
+    each other in either direction — a paragraph N can [PERFORM] a
+    paragraph M whether M comes earlier or later in the source.
+
+    The marker is [TVar "__cabol_perform_<name>"]. The
+    double-underscore prefix is not a valid COBOL identifier so it
+    can't collide with user names. *)
+
+let perform_marker_prefix = "__cabol_perform_"
+
+let perform_marker name = TVar (perform_marker_prefix ^ name)
+
+(** True iff [v] is a paragraph-call sentinel; returns the paragraph
+    name when so. *)
+let perform_marker_name (v : string) =
+  let p = perform_marker_prefix in
+  let pl = String.length p in
+  if String.length v > pl && String.sub v 0 pl = p
+  then Some (String.sub v pl (String.length v - pl))
+  else None
+
+(** Walk a CPS term and replace [perform_marker name] occurrences with
+    the corresponding entry in [bodies].
+
+    Crucial detail: when a marker appears as the RHS of a
+    [TLet (ignore, TVar marker, rest)] (which is how [sequence]
+    wraps it when a paragraph PERFORM appears in the middle of a
+    statement list), naively substituting [body] into the RHS slot
+    confines the paragraph's TLet shadowings (ADD / MOVE etc.) to
+    the RHS — they don't scope over [rest]. So mutations made by
+    the paragraph don't survive the call.
+
+    The fix: when we substitute in that position, splice the body
+    via [replace_terminal_unit] so its terminal [VUnit] becomes
+    [rest]. That puts the paragraph's TLet chain in the outer
+    binding scope where it shadows over everything that follows —
+    matching the inline-splice semantics the original (forward-only)
+    transformation relied on.
+
+    Returns [(term', changed)] — [changed] tracks whether at least
+    one substitution actually happened, so the outer fixed-point
+    loop can detect convergence without physical-equality on the
+    rebuilt tree.
+
+    Markers whose target isn't in [bodies] are left alone — the
+    structural validator catches the resulting free variable as a
+    compiler bug, which matches the legacy behaviour. *)
+let substitute_paragraph_markers bodies term =
+  let changed = ref false in
+  let resolve_marker name =
+    match List.assoc_opt name bodies with
+    | Some body -> changed := true; Some body
+    | None -> None
+  in
+  let is_ignore_binding x =
+    String.length x >= 7 && String.sub x 0 7 = "ignore_"
+  in
+  let rec sub t =
+    match t with
+    (* Marker in sequence position: splice the body so its mutations
+       scope over [rest]. *)
+    | TLet (x, TVar v, rest) when perform_marker_name v <> None ->
+        let name = Option.get (perform_marker_name v) in
+        (match resolve_marker name with
+         | Some body ->
+             Transform_utils.replace_terminal_unit (sub body) (sub rest)
+         | None -> TLet (x, TVar v, sub rest))
+    | TVar v ->
+        (match perform_marker_name v with
+         | Some name ->
+             (match resolve_marker name with
+              | Some body -> body
+              | None -> t)
+         | None -> t)
+    | TValue _ -> t
+    | TLet (x, e, body) ->
+        let e' = sub e in
+        let body' = sub body in
+        (* If [e] resolves to a unit-terminated paragraph chain (the
+           outer sequence wrap from [transform_stmts] for a PERFORM
+           statement whose markers we've just expanded) and [x] is a
+           sequence-introduced ignore name, splice instead of binding.
+           Without this, mutations the paragraph performs (TLet
+           shadows of WS variables) stay trapped inside [e'] and the
+           IF / ACCEPT statements in [body'] see the OUTER (pre-call)
+           values. *)
+        if is_ignore_binding x
+           && Transform_utils.has_terminal_unit e' then begin
+          changed := true;
+          Transform_utils.replace_terminal_unit e' body'
+        end else
+          TLet (x, e', body')
+    | TLetCont (k, params, cont_body, arg) ->
+        TLetCont (k, params, sub cont_body, sub arg)
+    | TApp (f, args) -> TApp (sub f, List.map sub args)
+    | TContApp (k, args) -> TContApp (k, List.map sub args)
+    | TPrimApp (op, args, k) -> TPrimApp (op, List.map sub args, k)
+    | TIf (c, th, el) -> TIf (sub c, sub th, sub el)
+    | TRecord fields -> TRecord (List.map (fun (n, x) -> (n, sub x)) fields)
+    | TSelect (rec_, f) -> TSelect (sub rec_, f)
+    | TCase (s, cases, dflt) ->
+        TCase (sub s, List.map (fun (p, x) -> (p, sub x)) cases,
+          Option.map sub dflt)
+    | THalt x -> THalt (sub x)
+    | TError _ -> t
+  in
+  let result = sub term in
+  (result, !changed)
+
 (** Collect variables mutated in a statement list (AST level).
     Walks the body and returns unique variable names that are targets
     of ADD TO, SUBTRACT FROM, MOVE TO, or COMPUTE statements. Only
@@ -735,15 +849,14 @@ and transform_evaluate ctx expr when_clauses when_other =
 (** Transform PERFORM statement *)
 and transform_perform_stmt ctx = function
   | PerformParagraph para ->
-      (* Paragraphs are pre-transformed into ctx.paragraph_bodies by
-         transform_procedure; splice the body inline so any TLet
-         shadows it creates (ADD / MOVE etc.) scope over whatever
-         follows in the surrounding sequence. *)
-      (match List.assoc_opt para ctx.paragraph_bodies with
-       | Some body -> body
-       | None ->
-           Error.raise (UnsupportedPattern
-             (Printf.sprintf "PERFORM: paragraph '%s' not found" para)))
+      (* Emit a sentinel that [transform_procedure] will substitute
+         with the paragraph's body after every paragraph has been
+         transformed. Doing the substitution at the end (rather than
+         splicing at transformation time as the original
+         reverse-source-order pass did) lets paragraphs reference
+         each other in either direction — forward refs to later
+         paragraphs and backward refs to earlier ones both work. *)
+      perform_marker para
   | PerformThru { from_para; to_para } ->
       transform_perform_thru ctx from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
@@ -769,21 +882,10 @@ and transform_perform_thru ctx from_para to_para =
       let range_names =
         List.filteri (fun i _ -> i >= start_idx && i <= end_idx) names
       in
-      (* Splice each paragraph's pre-transformed body inline. The
-         sequence combinator threads mutation bindings (TLet shadows
-         from ADD / MOVE / etc.) from one body to the next, matching
-         COBOL's imperative fall-through-within-PERFORM-range
-         semantics. *)
-      let bodies =
-        List.map (fun name ->
-          match List.assoc_opt name ctx.paragraph_bodies with
-          | Some body -> body
-          | None ->
-              Error.raise (UnsupportedPattern
-                (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" name))
-        ) range_names
-      in
-      Utils.CpsPatterns.sequence bodies
+      (* Emit a sentinel marker for each paragraph in the range.
+         transform_procedure substitutes them with actual bodies in
+         a final fixed-point pass. *)
+      Utils.CpsPatterns.sequence (List.map perform_marker range_names)
   | Some _, Some _ ->
       Error.raise (UnsupportedPattern
         (Printf.sprintf "PERFORM %s THRU %s: start paragraph must come before end paragraph"
@@ -1060,36 +1162,68 @@ let transform_data_division data_div =
 
 (** Transform procedure division.
 
-    The first paragraph (typically [MAIN-LOGIC]) is the entry point —
-    its statements become the contract body. Every subsequent
-    paragraph is pre-transformed and stashed in [ctx.paragraph_bodies];
-    [transform_perform_stmt] / [transform_perform_thru] splice those
-    bodies inline at the call site rather than emitting function
-    applications. The inline strategy is necessary because COBOL
-    paragraphs are imperative labels that mutate shared state via
-    re-binding — encoding them as UPLC lambdas would require
-    returning every mutated variable, which we don't yet thread.
+    The first paragraph (typically [MAIN-LOGIC]) is the entry point;
+    its statements become the contract body. Every other paragraph
+    has its body transformed into CPS once. PERFORM / PERFORM-THRU
+    inside those bodies emit sentinel markers
+    ([perform_marker name]) rather than splicing inline at that
+    point — that lets paragraphs reference each other in any
+    direction, including backward references that the previous
+    REVERSE-source-order approach couldn't handle.
 
-    Paragraphs are transformed in REVERSE source order so each can
-    reference paragraphs declared later in the source (the natural
-    forward-reference direction in COBOL). Backward references —
-    paragraph N calling paragraph M with M < N — would require a
-    second pass and aren't supported. *)
+    Once all bodies are in hand a substitution pass replaces every
+    marker with the actual body. Transitive references resolve in a
+    single pass because each body in the map has itself already had
+    its markers substituted.
+
+    Inline splicing (not lambda application) is still necessary
+    because COBOL paragraphs are imperative labels mutating shared
+    state via TLet shadowing — encoding them as UPLC lambdas would
+    require returning every mutated variable, which we don't yet
+    thread. *)
 let transform_procedure ctx proc_div =
   let paragraphs = proc_div.node.paragraphs in
   match paragraphs with
   | [] -> Utils.mk_value VUnit
   | first :: rest ->
-      let ctx_with_paras =
-        List.fold_left (fun acc_ctx (para : paragraph node) ->
+      (* Stage 1: transform every non-entry paragraph body in
+         source order. Each body may contain unresolved
+         [perform_marker name] sentinels. *)
+      let raw_bodies =
+        List.map (fun (para : paragraph node) ->
           let stmts = List.concat para.node.sentences in
-          let body = transform_stmts acc_ctx stmts in
-          { acc_ctx with paragraph_bodies =
-              (para.node.name, body) :: acc_ctx.paragraph_bodies }
-        ) ctx (List.rev rest)
+          (para.node.name, transform_stmts ctx stmts)
+        ) rest
       in
+      (* Stage 2: resolve markers within each paragraph body using
+         the rest of the map. Iterate until no body changes — chains
+         of backward references converge after at most N iterations
+         where N is the number of paragraphs. Detects cycles via
+         iteration cap. *)
+      let max_iters = max 4 (4 * List.length raw_bodies) in
+      let rec resolve_fixpoint iter bodies =
+        if iter <= 0 then
+          Error.raise (UnsupportedPattern
+            "PERFORM paragraph reference does not converge \
+             (possible cycle between paragraph definitions)")
+        else
+          let progressed = ref false in
+          let next =
+            List.map (fun (n, b) ->
+              let b', ch = substitute_paragraph_markers bodies b in
+              if ch then progressed := true;
+              (n, b')
+            ) bodies
+          in
+          if !progressed then resolve_fixpoint (iter - 1) next else next
+      in
+      let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
+      (* Stage 3: transform the entry paragraph and substitute its
+         markers using the fully-resolved body map. *)
       let entry_stmts = List.concat first.node.sentences in
-      transform_stmts ctx_with_paras entry_stmts
+      let entry_body = transform_stmts ctx entry_stmts in
+      let final_body, _ = substitute_paragraph_markers resolved_bodies entry_body in
+      final_body
 
 (** {2 Plutus V3 ScriptContext destructuring}
 

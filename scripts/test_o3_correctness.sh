@@ -32,6 +32,7 @@ CONTRACTS=(
   call_test
   inspect_replacing_test
   assert_test
+  perform_backward_test
 )
 
 TMPDIR=$(mktemp -d)
