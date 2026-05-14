@@ -9,8 +9,9 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-MSG  PIC X(5) VALUE "hello".
-       01 WS-HASH PIC X(32) VALUE SPACES.
+       01 WS-MSG    PIC X(5)  VALUE "hello".
+       01 WS-HASH-1 PIC X(32) VALUE SPACES.
+       01 WS-HASH-2 PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
        01 D-DATUM.
@@ -22,10 +23,14 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      *    CALL the sha256 builtin via literal dispatch; the result
-      *    bytestring is bound to WS-HASH. The contract just exercises
-      *    the call path — we don't check the hash value.
-           CALL "sha256" USING WS-MSG RETURNING WS-HASH.
+      *    CALL the sha256 builtin twice on the same input. sha256 is
+      *    deterministic so both hashes must be equal; the bytestring
+      *    equality check forces both invocations to actually run.
+           CALL "sha256" USING WS-MSG RETURNING WS-HASH-1.
+           CALL "sha256" USING WS-MSG RETURNING WS-HASH-2.
+           IF WS-HASH-1 IS NOT EQUAL TO WS-HASH-2
+               REJECT BECAUSE "sha256 not deterministic"
+           END-IF.
            ACCEPT.
 
        END CONTRACT CALL-TEST.

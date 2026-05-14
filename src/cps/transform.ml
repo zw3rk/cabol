@@ -289,7 +289,7 @@ and transform_stmt ctx stmt =
 and transform_string_stmt ctx s =
   let concat_sources sources =
     match sources with
-    | [] -> mk_value (VString "")
+    | [] -> mk_value (VByteString Bytes.empty)
     | [(op, _delim)] ->
         Transform_expr.transform_operand ctx op
     | (first_op, _) :: rest ->
@@ -319,7 +319,7 @@ and transform_unstring_stmt ctx u =
       let source_term = Transform_expr.transform_operand ctx u.source in
       let delim_term = match u.delimiters with
         | d :: _ -> Transform_expr.transform_operand ctx d
-        | [] -> mk_value (VString ",")
+        | [] -> mk_value (VByteString (Bytes.of_string ","))
       in
 
       let src_var = fresh_var "unsrc" in

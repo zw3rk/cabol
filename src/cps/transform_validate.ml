@@ -635,11 +635,12 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
         TApp (TVar "self",
           [TVar new_pos_match; TVar new_result_match])
     | ReplacingFirst | ReplacingLeading ->
-        (* Copy rest of string after first replacement and stop *)
+        (* Copy rest of source after the first replacement and return
+           it (the caller binds the result into target_var). *)
         TLetCont (k_rem2, [rem2],
           TLetCont (k_rest2, [rest2],
             TLetCont (k_done, [done_result],
-              TLet (target_var, TVar done_result, mk_value VUnit),
+              TVar done_result,
               TPrimApp (PAppendByteString,
                 [TVar new_result_match; TVar rest2], k_done)),
             TPrimApp (PSliceByteString,
@@ -648,11 +649,12 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
             [TVar src_len; TVar new_pos_match], k_rem2))
   in
 
-  (* "Not enough bytes remaining" — copy tail and finish *)
+  (* "Not enough bytes remaining" — copy tail and return the
+     concatenated result (caller binds into target_var). *)
   let not_enough_branch =
     TLetCont (k_rest, [rest],
       TLetCont (k_final, [final_result],
-        TLet (target_var, TVar final_result, mk_value VUnit),
+        TVar final_result,
         TPrimApp (PAppendByteString, [TVar result_param; TVar rest], k_final)),
       TPrimApp (PSliceByteString,
         [TVar pos_param; TVar remaining; mk_var target_var], k_rest))
@@ -690,10 +692,12 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
   let loop_body =
     (* remaining = src_len - pos *)
     TLetCont (k_remaining, [remaining],
-      (* enough = remaining < pat_len (true means NOT enough) *)
+      (* enough = remaining < pat_len (true means NOT enough).
+         These are integer lengths — must use PLt, not the byte
+         relational op. *)
       TLetCont (k_enough, [enough],
         TIf (TVar enough, not_enough_branch, enough_branch),
-        TPrimApp (PLessThanByteString, [TVar remaining; TVar pat_len], k_enough)),
+        TPrimApp (PLt, [TVar remaining; TVar pat_len], k_enough)),
       TPrimApp (PSub, [TVar src_len; TVar pos_param], k_remaining))
   in
 
@@ -713,7 +717,7 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
           TLetCont (k_rem3, [rem3],
             TLetCont (k_rest3, [rest3],
               TLetCont (k_final3, [final3],
-                TLet (target_var, TVar final3, mk_value VUnit),
+                TVar final3,
                 TPrimApp (PAppendByteString,
                   [TVar result_param; TVar rest3], k_final3)),
               TPrimApp (PSliceByteString,
@@ -726,7 +730,12 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
     | _ -> loop_body
   in
 
-  (* Wrap everything: compute lengths, build fix-point loop, call it *)
+  (* Wrap everything: compute lengths, build fix-point loop, invoke
+     it, and rebind [target_var] to the returned bytestring so the
+     mutation propagates through the surrounding sequence combinator's
+     terminal-VUnit threading. Binding inside the fix-combinator body
+     (the original shape) trapped the new value in the loop's scope
+     and never escaped to the caller. *)
   TLetCont (k_srclen, [src_len],
     TLetCont (k_patlen, [pat_len],
       TLet (replace_fn,
@@ -735,7 +744,13 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
             TApp (mk_value (VBuiltin "lambda"), [mk_var pos_param;
               TApp (mk_value (VBuiltin "lambda"), [mk_var result_param;
                 guarded_body])])])]),
-        TApp (TVar replace_fn,
-          [mk_value (VInt 0); mk_value (VString "")])),
+        TLet (target_var,
+          TApp (TVar replace_fn,
+            (* The accumulator starts as an empty bytestring (NOT
+               VString) so PAppendByteString on the first matched
+               pattern doesn't hit a type mismatch — CABOL alphanumeric
+               literals are now VByteString everywhere. *)
+            [mk_value (VInt 0); mk_value (VByteString Bytes.empty)]),
+          mk_value VUnit)),
       TPrimApp (PLengthOfByteString, [search_term], k_patlen)),
     TPrimApp (PLengthOfByteString, [mk_var target_var], k_srclen))

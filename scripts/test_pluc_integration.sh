@@ -277,6 +277,16 @@ echo ""
 echo "17. bytestring_eq_test (bytestring equality in conditions)"
 run_test "WS-NAME = 'alice', != WS-OTHER" "$GOLDEN_DIR/bytestring_eq_test.uplc" "$ARR_CTX" true
 
+# --- Test 18: call_test (CALL sha256 deterministic check) ---
+echo ""
+echo "18. call_test (CALL sha256 twice, results must agree)"
+run_test "sha256('hello') equals itself" "$GOLDEN_DIR/call_test.uplc" "$ARR_CTX" true
+
+# --- Test 19: inspect_replacing_test (INSPECT REPLACING ALL) ---
+echo ""
+echo "19. inspect_replacing_test (INSPECT REPLACING ALL substitution)"
+run_test "REPLACING ALL 'A' BY 'X' yields 'XBCXBCXBCX'" "$GOLDEN_DIR/inspect_replacing_test.uplc" "$ARR_CTX" true
+
 # --- Summary ---
 echo ""
 echo "================================"

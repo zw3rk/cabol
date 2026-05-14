@@ -21,9 +21,12 @@
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-      *    Exercise INSPECT REPLACING ALL — replace all "A" with "X".
-      *    Just verifies the codegen path; we don't check the result.
+      *    Replace all "A" with "X" in "ABCABCABCA". Expected result
+      *    is "XBCXBCXBCX"; verify via bytestring equality.
            INSPECT WS-MSG REPLACING ALL "A" BY "X".
+           IF WS-MSG IS NOT EQUAL TO "XBCXBCXBCX"
+               REJECT BECAUSE "REPLACING produced unexpected value"
+           END-IF.
            ACCEPT.
 
        END CONTRACT INSPECT-REPLACING-TEST.
