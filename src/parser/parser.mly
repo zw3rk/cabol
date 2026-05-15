@@ -205,25 +205,27 @@ linkage_section:
 linkage_record:
   | LEVEL01 name = record_name DOT
     entries = list(data_entry_non_01)
-    { let loc = {
-        filename = $startpos.Lexing.pos_fname;
-        line_start = $startpos.Lexing.pos_lnum;
+    { let np = $startpos(name) in
+      let loc = {
+        filename = np.Lexing.pos_fname;
+        line_start = np.Lexing.pos_lnum;
         line_end = $endpos.Lexing.pos_lnum;
-        col_start = $startpos.Lexing.pos_cnum - $startpos.Lexing.pos_bol;
+        col_start = np.Lexing.pos_cnum - np.Lexing.pos_bol;
         col_end = $endpos.Lexing.pos_cnum - $endpos.Lexing.pos_bol;
       } in
       (name, loc, entries) }
   | n = INTEGER_LITERAL name = record_name DOT
     entries = list(data_entry_non_01)
-    { if n = 1 then 
+    { if n = 1 then
+        let np = $startpos(name) in
         let loc = {
-          filename = $startpos.Lexing.pos_fname;
-          line_start = $startpos.Lexing.pos_lnum;
+          filename = np.Lexing.pos_fname;
+          line_start = np.Lexing.pos_lnum;
           line_end = $endpos.Lexing.pos_lnum;
-          col_start = $startpos.Lexing.pos_cnum - $startpos.Lexing.pos_bol;
+          col_start = np.Lexing.pos_cnum - np.Lexing.pos_bol;
           col_end = $endpos.Lexing.pos_cnum - $endpos.Lexing.pos_bol;
         } in
-        (name, loc, entries) 
+        (name, loc, entries)
       else failwith "Expected 01 level" }
 
 record_name:
@@ -245,7 +247,7 @@ data_description_entry_non_01:
     value = option(value_clause)
     DOT
     { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; subordinates = [] })
-              $startpos $endpos }
+              $startpos(name) $endpos }
 
 level_number_non_01:
   | LEVEL77 { Level77 }
@@ -270,7 +272,7 @@ data_description_entry:
     value = option(value_clause)
     DOT
     { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; subordinates = [] })
-              $startpos $endpos }
+              $startpos(name) $endpos }
 
 condition_name_entry:
   | LEVEL88 name = IDENTIFIER VALUE IS lit = STRING_LITERAL DOT

@@ -1,2 +1,1 @@
-(program 1.0.0
-(lam ctx (con unit ())))
+(program 1.0.0 (lam ctx (con unit ())))

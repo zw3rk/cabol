@@ -3,6 +3,6 @@
   "file": "test/contracts/minimal.uplc",
   "sourceRoot": "",
   "sources": ["test/contracts/minimal.cabol"],
-  "names": ["PROGRAM", "CONTRACT_DATUM", "CONTRACT_REDEEMER", "CONTRACT_CONTEXT"],
-  "mappings": "AAAAA,e,K,c,C,K,iB,C,K,gB,C,O,C,C,C"
+  "names": ["PROGRAM", "ctx"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAA,O,C"
 }
