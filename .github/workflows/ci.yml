@@ -33,3 +33,6 @@ jobs:
 
       - name: Source-map golden tests
         run: nix develop -c make test-golden-sourcemaps
+
+      - name: CIP-57 Plutus blueprint generation
+        run: nix develop -c make test-blueprints

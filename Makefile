@@ -190,6 +190,10 @@ test-o3-correctness: ## Verify O3 optimizations preserve accept/reject behavior
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_o3_correctness.sh
 
+test-blueprints: ## Generate + parse-validate CIP-57 blueprints for every contract
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/test_blueprints.sh
+
 # ─── Cross-language equivalence targets ────────────────────────────────
 
 compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC

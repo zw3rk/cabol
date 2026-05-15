@@ -45,6 +45,15 @@ type run_options = {
   pluc_args : string list;  (** Extra arguments passed to pluc *)
 }
 
+(** Options for the [blueprint] subcommand. *)
+type blueprint_options = {
+  input_file : string;
+  output : output_dest;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  verbose : bool;
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
@@ -54,5 +63,7 @@ type command =
   | Watch of watch_options
   | Run of run_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
+  | Blueprint of blueprint_options
+    (** Emit a CIP-57 Plutus blueprint JSON. *)
 
 val parse_args : unit -> command

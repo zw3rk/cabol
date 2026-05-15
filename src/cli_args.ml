@@ -45,6 +45,14 @@ type run_options = {
   pluc_args : string list;
 }
 
+type blueprint_options = {
+  input_file : string;
+  output : output_dest;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  verbose : bool;
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
@@ -54,6 +62,7 @@ type command =
   | Watch of watch_options
   | Run of run_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
+  | Blueprint of blueprint_options
 
 let parse_args () =
   let command = ref None in
@@ -125,6 +134,7 @@ let parse_args () =
      \ \ batch       Compile multiple files matching a pattern\n\
      \ \ watch       Watch directories and compile on changes\n\
      \ \ preprocess  Show preprocessed source (after COPY expansion)\n\
+     \ \ blueprint   Emit a CIP-57 Plutus blueprint JSON\n\
      \n\
      Options:"
   in
@@ -174,6 +184,19 @@ let parse_args () =
   | "ast" -> Ast (!input_file, List.rev !copy_dirs)
   | "cps" -> Cps (!input_file, List.rev !copy_dirs)
   | "preprocess" -> Preprocess (!input_file, List.rev !copy_dirs)
+  | "blueprint" ->
+      let opts = {
+        input_file = !input_file;
+        output = output_dest;
+        optimization_level =
+          (match !optimization_level, !no_optimize with
+           | Some level, _ -> level
+           | None, true -> Cabol_common.Optimization_level.O0
+           | None, false -> Cabol_common.Optimization_level.default);
+        copy_dirs = List.rev !copy_dirs;
+        verbose = !verbose;
+      } in
+      Blueprint opts
   | "compile" ->
       let opts = {
         input_file = !input_file;

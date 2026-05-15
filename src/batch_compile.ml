@@ -3,8 +3,8 @@
 open Cli_args
 
 (** Compile a single file, returning true on success *)
-let compile_file_to compile_opts file output_file =
-  let opts = { compile_opts with 
+let compile_file_to (compile_opts : compile_options) file output_file =
+  let opts : compile_options = { compile_opts with
     input_file = file;
     output = File output_file;
   } in

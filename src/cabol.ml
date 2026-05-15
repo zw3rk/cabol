@@ -395,6 +395,90 @@ let run_command (opts : Cli_args.run_options) =
         exit rc
       )
 
+(** Run [pluc --echo --output-format flat] on the given textual UPLC
+    string and return the resulting flat-encoded bytes. We use a
+    temporary file rather than a pipe because pluc reads its input
+    file by name; the textual UPLC is usually small (<100kb) so the
+    round-trip overhead is negligible.
+
+    Raises [Failure] if [pluc] isn't on PATH or the conversion
+    fails — the CIP-57 blueprint can't be completed without the
+    flat encoding, so we don't silently degrade. *)
+let pluc_flat_encode uplc_text =
+  let tmp_in = Filename.temp_file "cabol_bp_" ".uplc" in
+  let tmp_out = Filename.temp_file "cabol_bp_" ".flat" in
+  let oc = open_out tmp_in in
+  output_string oc uplc_text;
+  close_out oc;
+  let cmd =
+    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
+      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  in
+  let rc = Sys.command cmd in
+  let bytes =
+    if rc = 0 && Sys.file_exists tmp_out then begin
+      let ic = open_in_bin tmp_out in
+      let n = in_channel_length ic in
+      let b = Bytes.create n in
+      really_input ic b 0 n;
+      close_in ic;
+      b
+    end else
+      Bytes.empty
+  in
+  (try Sys.remove tmp_in with _ -> ());
+  (try Sys.remove tmp_out with _ -> ());
+  if rc <> 0 then
+    failwith (Printf.sprintf
+      "pluc --output-format flat failed (exit %d). \
+       Ensure pluc is on PATH (e.g. via `nix develop`)." rc);
+  bytes
+
+let blueprint_command (opts : Cli_args.blueprint_options) =
+  reset_all_counters ();
+  match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
+  | Error err -> Parse.print_error err; exit 1
+  | Ok program ->
+      (* Reuse the compile pipeline at the requested optimisation
+         level. Errors abort with a clear message; warnings only
+         when --verbose since the blueprint usually runs from CI. *)
+      let cps_prog =
+        try Cabol_cps.Transform.transform_program program
+        with Cabol_cps.Transform_error.Error err ->
+          Printf.eprintf "CPS transformation error: %s\n"
+            (Cabol_cps.Transform_error.to_string err);
+          exit 1
+      in
+      let final_prog =
+        Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
+      in
+      let field_info = Cabol_cps.Field_analysis.analyze_program program final_prog in
+      let uplc_prog =
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+          field_info final_prog.params final_prog.body
+      in
+      let optimized_term =
+        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
+          uplc_prog.Cabol_uplc.Uplc_ast.term
+      in
+      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
+      let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
+      (* Round-trip through pluc to get flat bytes, then CBOR-wrap. *)
+      let flat = pluc_flat_encode uplc_text in
+      let compiled_code_hex = Cabol_common.Cip57.double_cbor_wrap_hex flat in
+      (* Hash field is intentionally omitted — blake2b-224 isn't in
+         OCaml's stdlib and pulling in a dependency for one helper
+         isn't worth it. Off-chain tools (cardano-cli, blockfrost)
+         and most blueprint consumers can derive the hash from
+         [compiledCode] themselves. *)
+      let blueprint =
+        Cabol_common.Cip57.build_blueprint
+          ~program
+          ~compiled_code_hex
+          ~hash_hex:None
+      in
+      write_output opts.output (Cabol_common.Cip57.to_string blueprint ^ "\n")
+
 let main () =
   try
     match Cli_args.parse_args () with
@@ -406,6 +490,7 @@ let main () =
     | Watch opts -> watch_command opts
     | Run opts -> run_command opts
     | Preprocess (filename, copy_dirs) -> preprocess_command filename copy_dirs
+    | Blueprint opts -> blueprint_command opts
   with
   | Failure msg ->
       Printf.eprintf "Error: %s\n" msg;
