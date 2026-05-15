@@ -36,3 +36,7 @@ jobs:
 
       - name: CIP-57 Plutus blueprint generation
         run: nix develop -c make test-blueprints
+
+      - name: UPLC execution-cost regression check (non-blocking)
+        continue-on-error: true
+        run: nix develop -c make bench-check
