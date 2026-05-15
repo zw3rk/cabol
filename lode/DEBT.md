@@ -82,18 +82,24 @@ entry points are added without remembering to call reset.
 
 ## Design Issues
 
-### DEBT-D1: Monolithic CPS Transform (Partially Addressed)
+### DEBT-D1: Monolithic CPS Transform (Mostly Addressed)
 
-`transform.ml` was 1,492 lines; now 1,174 lines after extracting:
-- `transform_expr.ml` (368 lines) — expression/condition transformations
-- `transform_validate.ml` (650 lines) — VALIDATE/ASSERT/INSPECT transformations
-- `transform_context.ml` (92 lines) — V3 ScriptContext role assignment
+`transform.ml` was 1,492 lines; trimmed in steps to:
+- `transform_expr.ml` (698 lines) — expression/condition transformations
+- `transform_validate.ml` (787 lines) — VALIDATE/ASSERT/INSPECT transformations
+- `transform_context.ml` (112 lines) — V3 ScriptContext role assignment
+- `transform_perform.ml` (333 lines, 2026-05-15) — PERFORM stmt + paragraph
+  markers + loop accumulator helpers. Takes `transform_stmts` as a callback so
+  it lives outside the main mutual recursion group.
+- `transform_evaluate.ml` (120 lines, 2026-05-15) — EVALUATE / WHEN dispatch.
+  Same callback approach.
 
-Total CPS transform logic: 2,284 lines across 4 modules. The main module is now
-within the 1,000-line guideline target but still handles many statement types.
-
-**Recommendation:** Further extraction of PERFORM/loop logic and EVALUATE logic
-into dedicated modules would improve navigability.
+`transform.ml` itself is now 1,025 lines — at the boundary of the
+1,000-line guideline. Remaining responsibilities: STRING / UNSTRING,
+SET, SEARCH, CALL, MOVE CORRESPONDING, ON SIZE ERROR wrapping,
+DATA / PROCEDURE / V3 preamble assembly. Further extraction
+(SEARCH, V3 preamble) is feasible but each carries its own callback
+plumbing.
 
 ### DEBT-D2: Missing Desugaring Stage
 

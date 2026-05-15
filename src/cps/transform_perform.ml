@@ -1,0 +1,333 @@
+(** PERFORM-statement CPS transforms.
+
+    Extracted from {!Transform} so the main module stays under the
+    1000-line guideline. Every function in this module takes a
+    [transform_stmts] callback rather than calling into [Transform]
+    directly — that's how we break the mutual recursion that used to
+    pin all PERFORM logic to the [let rec ... and ...] group in
+    [transform.ml].
+
+    The callback signature is fixed by [transform_stmts_fn] below. *)
+
+open Cabol_common.Ast
+open Cps_ast
+open Transform_context
+
+module Utils = Transform_utils
+module Error = Transform_error
+
+let fresh_var = Utils.fresh_var
+let fresh_cont = Utils.fresh_cont
+let mk_var = Utils.mk_var
+let mk_value = Utils.mk_value
+
+type transform_stmts_fn = context -> statement node list -> term
+
+(* {1 Loop accumulator helpers}
+
+   The fix combinator only threads its lambda parameters across
+   iterations. Variables mutated in the loop body (ADD TO, SUBTRACT
+   FROM, etc.) must be threaded as additional parameters, or their
+   updates are lost between iterations. *)
+
+let has_terminal_unit = Utils.has_terminal_unit
+let replace_terminal_unit = Utils.replace_terminal_unit
+
+(** Extend a loop body with the recursive call by replacing its
+    terminal VUnit. Falls back to TLet wrapping if no terminal VUnit
+    exists (e.g., body ends with THalt or a paragraph call). *)
+let extend_body_with_recurse body_term recursive_call =
+  if has_terminal_unit body_term then
+    replace_terminal_unit body_term recursive_call
+  else
+    TLet (fresh_var "body_result", body_term, recursive_call)
+
+(** {2 Paragraph reference markers}
+
+    [PerformParagraph] and [PerformThru] emit sentinel terms that
+    [Transform.transform_procedure] later replaces with the actual
+    paragraph bodies once every paragraph has been transformed. The
+    two-stage encoding (emit-then-substitute) is what lets paragraphs
+    reference each other in either direction — a paragraph N can
+    [PERFORM] a paragraph M whether M comes earlier or later in the
+    source.
+
+    The marker is [TVar "__cabol_perform_<name>"]. The double-
+    underscore prefix is not a valid COBOL identifier so it can't
+    collide with user names. *)
+
+let perform_marker_prefix = "__cabol_perform_"
+
+let perform_marker name = TVar (perform_marker_prefix ^ name)
+
+(** True iff [v] is a paragraph-call sentinel; returns the paragraph
+    name when so. *)
+let perform_marker_name (v : string) =
+  let p = perform_marker_prefix in
+  let pl = String.length p in
+  if String.length v > pl && String.sub v 0 pl = p
+  then Some (String.sub v pl (String.length v - pl))
+  else None
+
+(** Walk a CPS term and replace [perform_marker name] occurrences with
+    the corresponding entry in [bodies].
+
+    Crucial detail: when a marker appears as the RHS of a
+    [TLet (ignore, TVar marker, rest)] (which is how [sequence] wraps
+    it when a paragraph PERFORM appears in the middle of a statement
+    list), naively substituting [body] into the RHS slot confines the
+    paragraph's TLet shadowings (ADD / MOVE etc.) to the RHS — they
+    don't scope over [rest]. So mutations made by the paragraph don't
+    survive the call.
+
+    The fix: when we substitute in that position, splice the body via
+    [replace_terminal_unit] so its terminal [VUnit] becomes [rest].
+    That puts the paragraph's TLet chain in the outer binding scope
+    where it shadows over everything that follows — matching the
+    inline-splice semantics the original (forward-only) transformation
+    relied on.
+
+    Returns [(term', changed)] — [changed] tracks whether at least
+    one substitution actually happened, so the outer fixed-point loop
+    can detect convergence without physical-equality on the rebuilt
+    tree.
+
+    Markers whose target isn't in [bodies] are left alone — the
+    structural validator catches the resulting free variable as a
+    compiler bug, which matches the legacy behaviour. *)
+let substitute_paragraph_markers bodies term =
+  let changed = ref false in
+  let resolve_marker name =
+    match List.assoc_opt name bodies with
+    | Some body -> changed := true; Some body
+    | None -> None
+  in
+  let is_ignore_binding x =
+    String.length x >= 7 && String.sub x 0 7 = "ignore_"
+  in
+  let rec sub t =
+    match t with
+    | TLet (x, TVar v, rest) when perform_marker_name v <> None ->
+        let name = Option.get (perform_marker_name v) in
+        (match resolve_marker name with
+         | Some body ->
+             Utils.replace_terminal_unit (sub body) (sub rest)
+         | None -> TLet (x, TVar v, sub rest))
+    | TVar v ->
+        (match perform_marker_name v with
+         | Some name ->
+             (match resolve_marker name with
+              | Some body -> body
+              | None -> t)
+         | None -> t)
+    | TValue _ -> t
+    | TLet (x, e, body) ->
+        let e' = sub e in
+        let body' = sub body in
+        if is_ignore_binding x
+           && Utils.has_terminal_unit e' then begin
+          changed := true;
+          Utils.replace_terminal_unit e' body'
+        end else
+          TLet (x, e', body')
+    | TLetCont (k, params, cont_body, arg) ->
+        TLetCont (k, params, sub cont_body, sub arg)
+    | TApp (f, args) -> TApp (sub f, List.map sub args)
+    | TContApp (k, args) -> TContApp (k, List.map sub args)
+    | TPrimApp (op, args, k) -> TPrimApp (op, List.map sub args, k)
+    | TIf (c, th, el) -> TIf (sub c, sub th, sub el)
+    | TRecord fields -> TRecord (List.map (fun (n, x) -> (n, sub x)) fields)
+    | TSelect (rec_, f) -> TSelect (sub rec_, f)
+    | TCase (s, cases, dflt) ->
+        TCase (sub s, List.map (fun (p, x) -> (p, sub x)) cases,
+          Option.map sub dflt)
+    | THalt x -> THalt (sub x)
+    | TError _ -> t
+  in
+  let result = sub term in
+  (result, !changed)
+
+(** Collect variables mutated in a statement list (AST level).
+    Walks the body and returns unique variable names that are targets
+    of ADD TO, SUBTRACT FROM, MOVE TO, or COMPUTE statements. Only
+    considers direct statements — mutations inside called paragraphs
+    are invisible to the loop's scope. *)
+let collect_body_mutations stmts =
+  let dest_var = function
+    | OpIdentifier id -> Some id
+    | _ -> None
+  in
+  let rec collect acc (stmt : statement node) =
+    match stmt.node with
+    | AddStmt { dest; _ } ->
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | SubtractStmt { dest; _ } ->
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | ComputeStmt { dest; _ } -> dest :: acc
+    | MoveStmt (_, dest) ->
+        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        let acc = List.fold_left collect acc then_stmts in
+        (match else_stmts with
+         | Some stmts -> List.fold_left collect acc stmts
+         | None -> acc)
+    | PerformStmt (PerformVarying { body; _ }) ->
+        List.fold_left collect acc body
+    | PerformStmt (PerformUntil { body; _ }) ->
+        List.fold_left collect acc body
+    | _ -> acc
+  in
+  List.sort_uniq String.compare (List.fold_left collect [] stmts)
+
+(* {1 PERFORM transforms} *)
+
+(** Transform PERFORM para1 THRU para2: execute all paragraphs in
+    declaration order from [from_para] through [to_para] inclusive. *)
+let transform_perform_thru ctx from_para to_para =
+  let names = ctx.paragraph_names in
+  let find_index name =
+    let rec aux i = function
+      | [] -> None
+      | n :: _ when n = name -> Some i
+      | _ :: rest -> aux (i + 1) rest
+    in
+    aux 0 names
+  in
+  match (find_index from_para, find_index to_para) with
+  | Some start_idx, Some end_idx when start_idx <= end_idx ->
+      let range_names =
+        List.filteri (fun i _ -> i >= start_idx && i <= end_idx) names
+      in
+      Utils.CpsPatterns.sequence (List.map perform_marker range_names)
+  | Some _, Some _ ->
+      Error.raise (UnsupportedPattern
+        (Printf.sprintf "PERFORM %s THRU %s: start paragraph must come before end paragraph"
+           from_para to_para))
+  | None, _ ->
+      Error.raise (UnsupportedPattern
+        (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" from_para))
+  | _, None ->
+      Error.raise (UnsupportedPattern
+        (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" to_para))
+
+(** Transform PERFORM VARYING: counter-based loop.
+    Identifies variables mutated in the body (ADD TO, SUBTRACT FROM,
+    etc.) and threads them as additional fix combinator parameters
+    alongside the counter, so their updates survive across loop
+    iterations. *)
+let transform_perform_varying (transform_stmts : transform_stmts_fn)
+    ctx varying from by until body =
+  let loop_var = fresh_var "loop" in
+  let counter_var = lookup_var ctx varying in
+  let from_term = Transform_expr.transform_operand ctx from.node in
+  let by_term = Transform_expr.transform_operand ctx by.node in
+
+  let mutated = collect_body_mutations body in
+  let accumulators = List.filter (fun v -> v <> counter_var) mutated in
+
+  let accumulator_inits =
+    List.map (fun acc -> Transform_expr.transform_identifier ctx acc) accumulators
+  in
+  let inner_overrides =
+    List.map (fun acc -> (acc, acc)) accumulators @ ctx.local_overrides
+  in
+  let body_ctx = { ctx with local_overrides = inner_overrides } in
+  let until_cond = Transform_expr.transform_condition body_ctx until in
+  let body_term = transform_stmts body_ctx body in
+
+  let recursive_call =
+    TLet (counter_var,
+      TPrimApp (PAdd, [mk_var counter_var; by_term], fresh_cont "inc"),
+      TApp (mk_var "self", mk_var counter_var :: List.map mk_var accumulators))
+  in
+
+  let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+  let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+
+  let wrapped_body = List.fold_right (fun acc inner ->
+    TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
+  ) accumulators loop_body in
+
+  TLet (loop_var,
+    TApp (mk_value (VBuiltin "fix"), [
+      TApp (mk_value (VBuiltin "lambda"), [
+        mk_var "self";
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var counter_var;
+          wrapped_body
+        ])
+      ])
+    ]),
+    TApp (mk_var loop_var, from_term :: accumulator_inits))
+
+(** Transform PERFORM UNTIL: condition-based loop (no counter).
+    Like PERFORM VARYING, threads mutated variables through the fix
+    combinator so updates survive across iterations. When no variables
+    are mutated, uses a unit parameter for the recursive call. *)
+let transform_perform_until (transform_stmts : transform_stmts_fn)
+    ctx until body =
+  let loop_var = fresh_var "loop" in
+
+  let mutated = collect_body_mutations body in
+  let accumulator_inits =
+    List.map (fun acc -> Transform_expr.transform_identifier ctx acc) mutated
+  in
+  let inner_overrides =
+    List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
+  in
+  let body_ctx = { ctx with local_overrides = inner_overrides } in
+  let until_cond = Transform_expr.transform_condition body_ctx until in
+  let body_term = transform_stmts body_ctx body in
+
+  if mutated = [] then begin
+    let unit_var = fresh_var "u" in
+    let recursive_call = TApp (mk_var "self", [mk_value VUnit]) in
+    let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+    let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+
+    TLet (loop_var,
+      TApp (mk_value (VBuiltin "fix"), [
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var "self";
+          TApp (mk_value (VBuiltin "lambda"), [
+            mk_var unit_var;
+            loop_body
+          ])
+        ])
+      ]),
+      TApp (mk_var loop_var, [mk_value VUnit]))
+  end else begin
+    let recursive_call = TApp (mk_var "self", List.map mk_var mutated) in
+    let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+    let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+
+    let first_var = List.hd mutated in
+    let rest_vars = List.tl mutated in
+    let wrapped_body = List.fold_right (fun v inner ->
+      TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
+    ) rest_vars loop_body in
+
+    TLet (loop_var,
+      TApp (mk_value (VBuiltin "fix"), [
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var "self";
+          TApp (mk_value (VBuiltin "lambda"), [
+            mk_var first_var;
+            wrapped_body
+          ])
+        ])
+      ]),
+      TApp (mk_var loop_var, accumulator_inits))
+  end
+
+(** Top-level PERFORM dispatcher. *)
+let transform_perform_stmt (transform_stmts : transform_stmts_fn)
+    ctx = function
+  | PerformParagraph para ->
+      perform_marker para
+  | PerformThru { from_para; to_para } ->
+      transform_perform_thru ctx from_para to_para
+  | PerformVarying { varying; from; by; until; body } ->
+      transform_perform_varying transform_stmts ctx varying from by until body
+  | PerformUntil { until; body } ->
+      transform_perform_until transform_stmts ctx until body
