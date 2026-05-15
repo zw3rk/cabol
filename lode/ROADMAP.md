@@ -176,12 +176,21 @@ no current blocker.
 ### Code Quality
 
 - **Syntax helper**: keyword list duplicated in two functions.
-- **Sourcemap golden tests**: 10 contracts have `.golden` sourcemap
-  references; 33 don't. Either expand or retire the suite.
+- **Sourcemap golden tests**: all 43 contracts now have golden
+  sourcemaps (2026-05 expansion); preserved by `make test-golden-sourcemaps`.
 - **Forward references between paragraphs**: PERFORM N → M with
-  M < N (a later paragraph calling an earlier one) is not handled
-  by the current REVERSE-source-order pre-transform. No contract
-  needs this yet; document and revisit if/when one does.
+  M < N — resolved 2026-05-15 via deferred substitution. See
+  `transform_perform_*` markers in `transform.ml`.
+- **GAP-L10 use-site source-map precision** — Every UPLC variable
+  reference today maps to its DECLARATION line, not the using
+  statement. Documented in `lode/GAPS.md` with a fix sketch
+  (attach loc to CPS terms, drop name-keyed find_loc). Medium
+  effort; pluc integration unaffected.
+- **GAP-L9 unsupported example contracts** — 13 of 46 example
+  contracts under `examples/` fail to compile. Documented in
+  `lode/GAPS.md`. Three grammar gaps (`EXIT PERFORM`, `CONTINUE`,
+  level-20 leaves under nested OCCURS) plus four V3-preamble
+  free-variable issues. None are in the test suite.
 
 ### Future Features
 

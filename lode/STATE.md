@@ -1,11 +1,14 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-14
+> Last updated: 2026-05-15
 
-**Snapshot:** 43 `.cabol` test contracts, 46 golden UPLC references.
-All compile; all outputs pluc-parse. 27/27 pluc integration tests
-pass at both O1 and O3 (ASSERT now runtime-covered alongside accept
-and reject scenarios).
+**Snapshot:** 41 `.cabol` test contracts in `test/contracts/`, 43
+golden UPLC references in `test/golden/`, 43 sourcemap goldens in
+`test/golden/sourcemaps/`, plus 46 example contracts in `examples/`
+(13 of which currently fail to parse — see GAP-L9). All test
+contracts compile; all `test/golden/*.uplc` outputs pluc-parse.
+28/28 pluc integration tests pass at both O1 and O3 (ASSERT now
+runtime-covered alongside accept and reject scenarios).
 
 **2026-05 correctness rounds resolved (in order):**
 GAP-H8 (INSPECT TALLYING TxInInfo projection), GAP-M10 (SELECT
@@ -103,7 +106,7 @@ requires QCheck flake change; no immediate need).
 | Location tracking | DONE | Via add_locations.ml pipeline |
 | Transform error handling | DONE | Descriptive error messages |
 | Loop accumulator threading | DONE | Mutated vars threaded through fix combinator |
-| Array element assignment | STUB | Returns TError "not yet implemented" at runtime |
+| Array element assignment | DONE | Static + dynamic index via ListUpdate / fix combinator (GAP-H9) |
 
 ## UPLC Code Generation
 
@@ -149,7 +152,8 @@ requires QCheck flake change; no immediate need).
 | V3 format generation | DONE | VLQ encoded |
 | Span tracking | DONE | Via span_final_complete.ml |
 | Position tracking | DONE | Line/column for UPLC output |
-| Golden tests | DONE | 10 test cases with reference maps |
+| Golden tests | DONE | 43 test cases with reference maps |
+| Use-site precision | PARTIAL | `find_loc` resolves Var x → x's declaration site; per-use line/col not yet tracked (see ROADMAP) |
 
 ## Tooling
 
@@ -167,11 +171,14 @@ requires QCheck flake change; no immediate need).
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 29 | .cabol source files (all compile) |
-| Golden UPLC | 29 | Reference output files |
-| Golden source maps | 10 | Reference .uplc.map files |
+| Contract samples | 41 | .cabol source files in test/contracts/ (all compile) |
+| Golden UPLC | 43 | Reference output files in test/golden/ |
+| Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Integration tests | 3 | Compilation pipeline tests |
 | Roundtrip tests | 27 | Parse → pretty-print → reparse |
-| pluc integration tests | 10 | End-to-end UPLC evaluation via pluc |
+| pluc integration tests | 28 | End-to-end UPLC evaluation via pluc |
+| O3 correctness tests | 5 | Optimized contracts accept/reject parity |
+| CIP-57 blueprint tests | 41 | Blueprint generation + CBOR round-trip per contract |
+| Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 12 | Server feature tests |
 | Unit tests | 52 | OUnit2 test cases across modules |

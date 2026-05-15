@@ -105,6 +105,107 @@ runtime scenarios need hand-crafted V3 ScriptContexts (output
 arrays, datum hashes, minted value maps) — same fixture work as
 nft-mint required.
 
+### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Open)
+
+Today `span_final_complete.pp_term` resolves the source location of
+a UPLC `Var (Name s)` by looking `s` up in `ctx.loc_map` — a
+flat `(string * loc) list` indexed by name. The entry for every
+ordinary identifier comes from its DECLARATION (data-description
+entry or paragraph header). Consequence: every occurrence of
+`FORTUNA-REDEEMER` in the procedure division — and there can be
+many — maps to the same line/col, namely the level-01 declaration.
+"Jump to source" from any UPLC token lands on the declaration, not
+the using statement.
+
+The 2026-05-15 fix moved the column from 7 (start of `01`) to the
+start of the IDENTIFIER, which is the most useful single point if
+you only have one location per name. But the underlying limitation
+— one location per name, not per occurrence — remains.
+
+**Target behavior.** Every CPS reference site (`TVar`, `TPrimApp`
+operand, paragraph call, etc.) carries the source location of the
+*using* statement, threaded into the UPLC term so codegen attaches
+that loc to the corresponding `Var` / `Apply` span rather than
+looking up by name.
+
+**Fix sketch.** Two layers:
+
+1. **CPS-side**: `add_locations_enhanced.ml` collects use-site locs
+   in `collect_stmt_locs` (e.g. `(id, stmt.loc) :: acc`), but those
+   entries duplicate the same key with different values — and the
+   downstream `find_loc` is `List.assoc_opt` which returns the
+   first match. So the use-site locs are *present* in the loc_map
+   but masked by declaration locs that get prepended later.
+   Either (a) attach loc directly to CPS variable nodes
+   (`TVar of name * loc`) so codegen reads from the term, not a
+   name table, or (b) change `find_loc` semantics so use-sites
+   are looked up by `(name, occurrence_index)` not by `name`.
+
+2. **UPLC-side**: `span_final_complete.pp_term` for `Var` reads
+   from the term's attached loc (option a) or from a richer index
+   (option b). Today it always calls `find_loc ctx s`.
+
+Option (a) is the cleaner refactor — locs become first-class on
+CPS terms — but touches every CPS construction site. Option (b)
+is smaller but feels like patching around the real issue.
+
+**Cost.** Medium. Maybe 1–2 days of focused work plus a sourcemap
+golden refresh (which will be churn-heavy — every contract's map
+will gain genuine use-site lines). Pluc integration unaffected.
+
+### GAP-L9: Example Contracts Fail To Compile (Open)
+
+Of the 46 `.cabol` files under `examples/`, 13 do not compile cleanly
+with the current toolchain. The failures split into two buckets:
+
+**Parser gaps (9 contracts).** Each hits a Syntax error on a single
+line and never reaches CPS:
+
+| File | Line | Construct |
+|------|-----:|-----------|
+| `examples/aiken/multisig.cabol` | 49 | `EXIT PERFORM` |
+| `examples/opshin/oracle.cabol` | 41 | level-20 leaf under nested OCCURS |
+| `examples/plutarch/multi_validator.cabol` | 29 | `88 SPENDING VALUE "SPEND"` (condition-name with string VALUE) |
+| `examples/plutarch/nft_minting.cabol` | 38 | level-20 leaf under nested OCCURS |
+| `examples/plutarch/vesting.cabol` | 31 | level-20 leaf with `COMP-5` usage |
+| `examples/pluts/multisig.cabol` | 49 | `EXIT PERFORM` |
+| `examples/pluts/nft_minting.cabol` | 68 | `CONTINUE` |
+| `examples/pluts/oracle.cabol` | 41 | level-20 leaf under nested OCCURS |
+| `examples/plutustx/oracle.cabol` | 56 | `CONTINUE` |
+
+Three independent grammar holes:
+1. `EXIT PERFORM` — no rule for early loop termination.
+2. `CONTINUE` — no-op statement not in `statement:`.
+3. Level-20 (and deeper) entries under an OCCURS parent — `data_entry_non_01`
+   accepts levels 05/10/15/20/25, but the parser appears to reject
+   the level-20 form in this specific OCCURS-child context. Needs
+   investigation; may be lookahead-related given the existing
+   reduce/reduce conflicts.
+
+**Structural validation failures (4 contracts).** These parse and
+CPS-transform but trip the always-on free-variable check:
+
+| File | Symptom |
+|------|---------|
+| `examples/plutarch/stake_validator.cabol` | `Free variable: INPUT_REF_0` |
+| `examples/plutustx/auction.cabol` | `Free variable: ...` |
+| `examples/scalus/htlc_contract.cabol` | `Free variable: ...` |
+| `examples/scalus/preimage_validator.cabol` | `Free variable: ...` |
+
+Likely cause: each contract references a LINKAGE/role binding the
+codegen didn't synthesize — probably a parameter naming or role-
+assignment edge case in the V3 preamble (similar in shape to the
+multisig_simple fix that introduced positional fallback). One should
+be enough to characterize the class; the rest will likely fall to
+the same fix.
+
+**Why this matters but isn't urgent:** none of these contracts are
+covered by `test/contracts/`, the pluc integration suite, or the
+golden source-map set — so the 41-contract green-bar in `STATE.md`
+isn't compromised. They're cross-language reference contracts in
+`examples/` and represent real-world idioms we'd want to support
+before declaring "any CABOL contract from the literature compiles."
+
 ### GAP-L7: Parser Error Accumulation (Resolved)
 
 `Parse.validate_program_all` returns every diagnostic without
