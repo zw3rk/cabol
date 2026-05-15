@@ -14,6 +14,10 @@ GOLDEN_DIR="${GOLDEN_DIR:-test/golden}"
 PASS=0
 FAIL=0
 SKIP=0
+# When set to "1", each [run_test] also emits a cost line of the form
+# "BENCH name cpu mem" on stdout. The bench script consumes those
+# lines to build a regression table.
+RECORD_COST="${RECORD_COST:-0}"
 
 # Colors
 RED='\033[0;31m'
@@ -68,9 +72,16 @@ run_test() {
   fi
 
   local result
-  if result=$($PLUC "$uplc_file" --arg "$arg" 2>&1); then
+  local pluc_args=("$uplc_file" --arg "$arg")
+  # When recording costs we ask pluc to print the cost summary on
+  # stdout. It interleaves with the program result, which we still
+  # detect via the `(con unit ())` marker.
+  if [ "$RECORD_COST" = "1" ]; then
+    pluc_args+=("--costs-stdout")
+  fi
+
+  if result=$("$PLUC" "${pluc_args[@]}" 2>&1); then
     if [ "$expect_success" = "true" ]; then
-      # Check if result contains (con unit ())
       if echo "$result" | grep -q '(con unit ())'; then
         echo -e "  ${GREEN}PASS${NC} $name"
         PASS=$((PASS + 1))
@@ -90,6 +101,24 @@ run_test() {
       echo -e "  ${RED}FAIL${NC} $name — $result"
       FAIL=$((FAIL + 1))
     fi
+  fi
+
+  # Emit a machine-readable cost line for the bench consumer.
+  # Format: BENCH <slug> <cpu> <mem>. Pluc prints something like
+  # "cpu: 12345 | mem: 678" or "({cpu: 12345 | mem: 678})" — both
+  # cases match the same regex.
+  #
+  # Each helper is suffixed with `|| true` so that an unmatched grep
+  # / sed exit status (which is 1, not 0) doesn't trip `set -e` on
+  # the [run_test] caller. Without the guards, a contract whose
+  # pluc output doesn't carry cost info aborts the whole bench
+  # suite mid-stream.
+  if [ "$RECORD_COST" = "1" ]; then
+    local cpu mem slug
+    cpu=$(echo "$result" | grep -oE 'cpu: [0-9]+' | head -1 | awk '{print $2}' || true)
+    mem=$(echo "$result" | grep -oE 'mem: [0-9]+' | head -1 | awk '{print $2}' || true)
+    slug=$(echo "$name" | tr -c 'A-Za-z0-9' '_' | sed 's/__*/_/g; s/^_//; s/_$//' || true)
+    printf "BENCH %s %s %s\n" "${slug:-unknown}" "${cpu:-0}" "${mem:-0}"
   fi
 }
 

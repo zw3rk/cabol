@@ -194,6 +194,18 @@ test-blueprints: ## Generate + parse-validate CIP-57 blueprints for every contra
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_blueprints.sh
 
+bench: ## 📊 Run pluc integration scenarios + print a cost table (with baseline diff)
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/bench.sh
+
+bench-save: ## Re-record the baseline from current runs (bench/baseline.txt)
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/bench.sh --save
+
+bench-check: ## Fail if any scenario regressed > BENCH_THRESHOLD_PCT (default 5%)
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/bench.sh --check
+
 # ─── Cross-language equivalence targets ────────────────────────────────
 
 compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
