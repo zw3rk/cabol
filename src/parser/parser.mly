@@ -275,14 +275,23 @@ data_description_entry:
               $startpos(name) $endpos }
 
 condition_name_entry:
-  | LEVEL88 name = IDENTIFIER VALUE IS lit = STRING_LITERAL DOT
+  | LEVEL88 name = condition_name VALUE IS lit = STRING_LITERAL DOT
     { mk_node (ConditionName { cn_name = name; cn_value = lit }) $startpos $endpos }
-  | LEVEL88 name = IDENTIFIER VALUE lit = STRING_LITERAL DOT
+  | LEVEL88 name = condition_name VALUE lit = STRING_LITERAL DOT
     { mk_node (ConditionName { cn_name = name; cn_value = lit }) $startpos $endpos }
-  | LEVEL88 name = IDENTIFIER VALUE IS n = INTEGER_LITERAL DOT
+  | LEVEL88 name = condition_name VALUE IS n = INTEGER_LITERAL DOT
     { mk_node (ConditionName { cn_name = name; cn_value = Printf.sprintf "%02d" n }) $startpos $endpos }
-  | LEVEL88 name = IDENTIFIER VALUE n = INTEGER_LITERAL DOT
+  | LEVEL88 name = condition_name VALUE n = INTEGER_LITERAL DOT
     { mk_node (ConditionName { cn_name = name; cn_value = Printf.sprintf "%02d" n }) $startpos $endpos }
+
+(* Condition-name slot: accepts a regular IDENTIFIER or CONTINUE.
+   CONTINUE is reserved as a statement keyword but is harmless when
+   used as a condition-name (88-level) identifier — common in
+   legacy COBOL where CONTINUE describes an enum value rather than
+   the no-op statement. *)
+condition_name:
+  | name = IDENTIFIER { name }
+  | CONTINUE { "CONTINUE" }
 
 level_number:
   | LEVEL77 { Level77 }

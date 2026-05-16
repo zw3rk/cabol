@@ -186,11 +186,37 @@ Three independent grammar holes:
    parse past CONTINUE but trip on a pre-existing
    `Free variable: case_scrut1_0` structural error in TCase
    codegen — folded into the free-variable bucket below.
-3. Level-20 (and deeper) entries under an OCCURS parent — `data_entry_non_01`
-   accepts levels 05/10/15/20/25, but the parser appears to reject
-   the level-20 form in this specific OCCURS-child context. Needs
-   investigation; may be lookahead-related given the existing
-   reduce/reduce conflicts.
+3. Level-20 (and deeper) entries under an OCCURS parent —
+   **Resolved 2026-05-16.** Not a grammar bug after all: the lexer
+   was measuring the level number's END position (`lex_curr_p`)
+   instead of its START position (`lex_start_p`) when deciding
+   between LEVEL20 and INTEGER_LITERAL 20. A 2-char "20" at column
+   19 (0-indexed) — exactly what doubly-nested OCCURS groups need
+   for indentation — ended at column 21, failed the `< 20` cut-off,
+   and fell through to INTEGER_LITERAL, leaving the parser
+   complaining a few tokens later. Switched all level-number rules
+   to `lex_start_p`. Same threshold (`< 20`), same intent.
+   Side-effect: condition-name slot (88-level) now also accepts
+   `CONTINUE` as a name, since the previous commit reserved it as
+   a keyword and `opshin/oracle.cabol` uses it as a condition-name.
+
+   Net result on the GAP-L9 nested-OCCURS bucket:
+   - `plutarch/nft_minting.cabol` — now compiles.
+   - `plutarch/vesting.cabol` — now compiles.
+   - `pluts/oracle.cabol` — now parses + CPS-transforms; trips on
+     the pre-existing `case_scrut1_0` TCase free-variable bug.
+   - `opshin/oracle.cabol` — now parses past level-20 but hits a
+     different issue: the contract uses `ASSET` as a record-field
+     name, which is reserved for `INSPECT ANY ASSET`. Either
+     rename in the example (one-line fix) or make `ASSET` a
+     contextual keyword. Tracked separately below.
+
+**Reserved-keyword collisions (1 contract).**
+
+- `examples/opshin/oracle.cabol` — uses `ASSET` as a record-field
+  name. `ASSET` is reserved in CABOL for the `INSPECT ANY ASSET`
+  construct. Fix would either be a one-line rename in the example
+  or making `ASSET` a contextual keyword (only after `ANY`).
 
 **Structural validation failures (6 contracts).** These parse and
 CPS-transform but trip the always-on free-variable check:

@@ -60,23 +60,30 @@ rule token = parse
       if col < 20 then comment lexbuf else MULTIPLY 
     }
   
-  (* Level numbers - only recognize at beginning of line (first 20 columns) *)
-  (* This allows COBOL-style indentation while avoiding false positives *)
-  | "77"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  (* Level numbers — recognized only when they START before column 20
+     of their source line. We measure [lex_start_p] (the position WHERE
+     the lexeme begins) rather than [lex_curr_p] (the position AFTER
+     the match): with the latter, a deeply-nested level number at
+     indent 19 ends at column 21, fails the [< 20] check, and falls
+     through to INTEGER_LITERAL — silently breaking grammar that
+     expected LEVEL20. Starting-position semantics let nested OCCURS
+     groups indent to col 19 (one tab past col 15) without losing the
+     level token. *)
+  | "77"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL77 else INTEGER_LITERAL 77 }
-  | "01"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  | "01"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL01 else INTEGER_LITERAL 1 }
-  | "05"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  | "05"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL05 else INTEGER_LITERAL 5 }
-  | "10"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  | "10"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL10 else INTEGER_LITERAL 10 }
-  | "15"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  | "15"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL15 else INTEGER_LITERAL 15 }
-  | "20"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  | "20"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL20 else INTEGER_LITERAL 20 }
-  | "25"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  | "25"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL25 else INTEGER_LITERAL 25 }
-  | "88"          { if lexbuf.lex_curr_p.pos_cnum - lexbuf.lex_curr_p.pos_bol < 20 
+  | "88"          { if lexbuf.lex_start_p.pos_cnum - lexbuf.lex_start_p.pos_bol < 20
                     then LEVEL88 else INTEGER_LITERAL 88 }
   
   (* Operators and delimiters *)
