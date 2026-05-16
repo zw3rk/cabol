@@ -124,6 +124,14 @@ let rec collect_stmt_locs acc (stmt : Cabol_common.Ast.statement Cabol_common.As
       let marker = fresh_stmt_id "call" in
       (marker, loc) :: acc
 
+  | ExitPerformStmt ->
+      let marker = fresh_stmt_id "exit_perform" in
+      (marker, loc) :: acc
+
+  | ContinueStmt ->
+      let marker = fresh_stmt_id "continue" in
+      (marker, loc) :: acc
+
 let collect_statement_locations program =
   counter := 0;  (* Reset counter *)
   let proc = program.procedure.node in

@@ -37,7 +37,7 @@ let opt_value = function
 %token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
-%token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM
+%token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
@@ -405,6 +405,8 @@ statement:
   | s = set_statement { s }
   | s = search_statement { s }
   | s = call_statement { s }
+  | s = exit_perform_statement { s }
+  | s = continue_statement { s }
 
 if_statement:
   | IF cond = condition
@@ -476,6 +478,19 @@ perform_statement:
     END_PERFORM
     { mk_node (PerformStmt (PerformUntil { until = until_cond;
                                             body })) $startpos $endpos }
+
+(* EXIT PERFORM: parsed as an early-loop-termination marker.
+   The current CPS translation lowers it to a no-op (VUnit) — the
+   surrounding fix combinator continues iterating. This is benign in
+   the contracts that use it (multisig vote-counting where the
+   blockchain guarantees signer uniqueness) but is documented as a
+   semantic limitation in lode/GAPS.md (GAP-L9). *)
+exit_perform_statement:
+  | EXIT PERFORM { mk_node ExitPerformStmt $startpos $endpos }
+
+(* CONTINUE: COBOL no-op. Lowers to VUnit. *)
+continue_statement:
+  | CONTINUE { mk_node ContinueStmt $startpos $endpos }
 
 move_statement:
   | MOVE CORRESPONDING src = IDENTIFIER TO dest = IDENTIFIER

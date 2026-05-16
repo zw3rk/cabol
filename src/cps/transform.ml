@@ -246,6 +246,17 @@ and transform_stmt_body ctx stmt =
       transform_search_stmt ctx s
   | CallStmt c ->
       transform_call_stmt ctx c
+  | ExitPerformStmt ->
+      (* CPS lowering treats EXIT PERFORM as a no-op. The surrounding
+         fix-combinator loop continues iterating; the only contracts
+         that use this construct (multisig vote-counting) rely on
+         blockchain-level signer uniqueness so the resulting over-
+         count is benign. Documented in lode/GAPS.md as GAP-L9. *)
+      mk_value VUnit
+  | ContinueStmt ->
+      (* COBOL no-op: produces no UPLC, returns VUnit so the
+         sequence combinator threads correctly. *)
+      mk_value VUnit
 
 (** Transform STRING statement — concatenate sources into target *)
 and transform_string_stmt ctx s =

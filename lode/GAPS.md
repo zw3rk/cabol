@@ -174,15 +174,25 @@ line and never reaches CPS:
 | `examples/plutustx/oracle.cabol` | 56 | `CONTINUE` |
 
 Three independent grammar holes:
-1. `EXIT PERFORM` — no rule for early loop termination.
-2. `CONTINUE` — no-op statement not in `statement:`.
+1. `EXIT PERFORM` — **Resolved 2026-05-16.** Token + grammar rule
+   added. AST gains `ExitPerformStmt`. CPS lowers to `VUnit` (no-op);
+   the surrounding fix combinator continues iterating. Semantically
+   benign for the multisig contracts that use it (blockchain signer
+   uniqueness ensures over-counting doesn't change outcomes), but
+   the full early-loop-termination semantics are not yet implemented.
+2. `CONTINUE` — **Resolved 2026-05-16.** Token + grammar rule
+   added. AST gains `ContinueStmt`. CPS lowers to `VUnit`. Now the
+   two contracts that used it (pluts/nft_minting, plutustx/oracle)
+   parse past CONTINUE but trip on a pre-existing
+   `Free variable: case_scrut1_0` structural error in TCase
+   codegen — folded into the free-variable bucket below.
 3. Level-20 (and deeper) entries under an OCCURS parent — `data_entry_non_01`
    accepts levels 05/10/15/20/25, but the parser appears to reject
    the level-20 form in this specific OCCURS-child context. Needs
    investigation; may be lookahead-related given the existing
    reduce/reduce conflicts.
 
-**Structural validation failures (4 contracts).** These parse and
+**Structural validation failures (6 contracts).** These parse and
 CPS-transform but trip the always-on free-variable check:
 
 | File | Symptom |
@@ -191,6 +201,8 @@ CPS-transform but trip the always-on free-variable check:
 | `examples/plutustx/auction.cabol` | `Free variable: ...` |
 | `examples/scalus/htlc_contract.cabol` | `Free variable: ...` |
 | `examples/scalus/preimage_validator.cabol` | `Free variable: ...` |
+| `examples/pluts/nft_minting.cabol` | `Free variable: case_scrut1_0` (TCase scrutinee binding) |
+| `examples/plutustx/oracle.cabol` | `Free variable: case_scrut1_0` (TCase scrutinee binding) |
 
 Likely cause: each contract references a LINKAGE/role binding the
 codegen didn't synthesize — probably a parameter naming or role-

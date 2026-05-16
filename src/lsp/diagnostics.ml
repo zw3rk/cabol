@@ -259,6 +259,7 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
          | Ast.CallLiteral _ -> ());
         List.iter (check_operand stmt.Ast.loc) c.using_params;
         Option.iter (fun id -> check_undefined_ident id stmt.Ast.loc) c.returning
+    | Ast.ExitPerformStmt | Ast.ContinueStmt -> ()
   in
   
   (* Check all paragraphs *)

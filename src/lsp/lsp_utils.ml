@@ -248,8 +248,9 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | CallLiteral _ -> ());
         List.iter check_operand c.using_params;
         Option.iter (fun id -> check_identifier id stmt.loc) c.returning
+    | ExitPerformStmt | ContinueStmt -> ()
   in
-  
+
   (* Check all paragraphs *)
   List.iter (fun para ->
     List.iter (fun sentence ->

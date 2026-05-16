@@ -173,6 +173,8 @@ rule token = parse
       | "FROM" -> FROM
       | "UNTIL" -> UNTIL
       | "END-PERFORM" -> END_PERFORM
+      | "EXIT" -> EXIT
+      | "CONTINUE" -> CONTINUE
       | "MOVE" -> MOVE
       | "CORRESPONDING" | "CORR" -> CORRESPONDING
       | "ADD" -> ADD
@@ -408,6 +410,8 @@ let string_of_token = function
   | Parser.FROM -> "FROM"
   | Parser.UNTIL -> "UNTIL"
   | Parser.END_PERFORM -> "END-PERFORM"
+  | Parser.EXIT -> "EXIT"
+  | Parser.CONTINUE -> "CONTINUE"
   | Parser.MOVE -> "MOVE"
   | Parser.CORRESPONDING -> "CORRESPONDING"
   | Parser.ADD -> "ADD"

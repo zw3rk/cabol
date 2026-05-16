@@ -217,6 +217,8 @@ let rec show_statement = function
   | SetStmt s -> show_set_stmt s
   | SearchStmt s -> show_search_stmt s
   | CallStmt c -> show_call_stmt c
+  | ExitPerformStmt -> "EXIT PERFORM"
+  | ContinueStmt -> "CONTINUE"
 
 and show_string_stmt s =
   let show_source (op, delim) =

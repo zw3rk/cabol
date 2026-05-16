@@ -198,6 +198,12 @@ type statement =
   | SetStmt of set_stmt
   | SearchStmt of search_stmt
   | CallStmt of call_stmt
+  | ExitPerformStmt
+    (** EXIT PERFORM — terminate the innermost enclosing PERFORM
+        loop. Currently lowered to a no-op at CPS level; see
+        lode/GAPS.md GAP-L9 for the semantic limitation. *)
+  | ContinueStmt
+    (** CONTINUE — COBOL no-op statement. *)
 
 and inspect_for =
   | InspectIdentifier of identifier

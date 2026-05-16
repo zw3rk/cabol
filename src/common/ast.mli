@@ -199,6 +199,8 @@ type statement =
   | SetStmt of set_stmt
   | SearchStmt of search_stmt
   | CallStmt of call_stmt
+  | ExitPerformStmt
+  | ContinueStmt
 
 and inspect_for =
   | InspectIdentifier of identifier
