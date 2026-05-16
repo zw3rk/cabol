@@ -409,11 +409,18 @@ let rec generate_term env = function
                    Delay rest_term ))
       in
 
-      (* Bind scrutinee to a variable to avoid re-evaluation *)
-      let scrutinee_var = Var (Name (fresh_var "case_scrut", 0)) in
+      (* Bind scrutinee to a variable to avoid re-evaluation.
+         Both the Lambda BINDER and the inner Var REFERENCE must
+         share the same fresh name — calling [fresh_var] twice
+         produced [case_scrut2_0] for the binder and
+         [case_scrut1_0] for the use, leaving the latter
+         unbound (caught downstream as a free-variable structural
+         error). *)
+      let scrutinee_name = fresh_var "case_scrut" in
+      let scrutinee_var = Var (Name (scrutinee_name, 0)) in
       Apply
         ( Lambda
-            (Name (fresh_var "case_scrut", 0), build_cases scrutinee_var cases),
+            (Name (scrutinee_name, 0), build_cases scrutinee_var cases),
           scrutinee_term )
   | THalt t ->
       (* Halt just returns the value *)

@@ -218,7 +218,7 @@ Three independent grammar holes:
   construct. Fix would either be a one-line rename in the example
   or making `ASSET` a contextual keyword (only after `ANY`).
 
-**Structural validation failures (6 contracts).** These parse and
+**Structural validation failures (4 contracts).** These parse and
 CPS-transform but trip the always-on free-variable check:
 
 | File | Symptom |
@@ -227,8 +227,14 @@ CPS-transform but trip the always-on free-variable check:
 | `examples/plutustx/auction.cabol` | `Free variable: ...` |
 | `examples/scalus/htlc_contract.cabol` | `Free variable: ...` |
 | `examples/scalus/preimage_validator.cabol` | `Free variable: ...` |
-| `examples/pluts/nft_minting.cabol` | `Free variable: case_scrut1_0` (TCase scrutinee binding) |
-| `examples/plutustx/oracle.cabol` | `Free variable: case_scrut1_0` (TCase scrutinee binding) |
+
+The TCase `case_scrut1_0` cohort (`pluts/nft_minting`,
+`pluts/oracle`, `plutustx/oracle`) was **Resolved 2026-05-16**: the
+codegen for `TCase` in `src/uplc/codegen_textual.ml` was calling
+`fresh_var "case_scrut"` twice — once for the binder, once for the
+inner reference — so the lambda binds `case_scrutN_0` while the
+body references `case_scrut(N-1)_0`. Single shared
+`fresh_var` call now bridges both sites.
 
 Likely cause: each contract references a LINKAGE/role binding the
 codegen didn't synthesize — probably a parameter naming or role-
