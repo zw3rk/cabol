@@ -211,6 +211,15 @@ Three independent grammar holes:
      rename in the example (one-line fix) or make `ASSET` a
      contextual keyword. Tracked separately below.
 
+**Missing semantic — INSPECT TALLYING list-iteration count.**
+
+`plutarch/stake_validator.cabol` and `scalus/preimage_validator.cabol`
+both want to count iterations of an OCCURS list via
+`INSPECT <ctx> TALLYING <counter> FOR ALL <leaf-field>`. COBOL's
+TALLYING semantic compares against a scalar value; counting list
+length needs a CABOL extension. Until that lands, both contracts
+fail at CPS time with the diagnostic above.
+
 **Reserved-keyword collisions (1 contract).**
 
 - `examples/opshin/oracle.cabol` — uses `ASSET` as a record-field
@@ -218,23 +227,34 @@ Three independent grammar holes:
   construct. Fix would either be a one-line rename in the example
   or making `ASSET` a contextual keyword (only after `ANY`).
 
-**Structural validation failures (4 contracts).** These parse and
-CPS-transform but trip the always-on free-variable check:
+**Free-variable cohort — Resolved 2026-05-16.** Six contracts were
+parsing but tripping the structural validator with opaque
+"compiler bug: free variable" errors:
 
-| File | Symptom |
-|------|---------|
-| `examples/plutarch/stake_validator.cabol` | `Free variable: INPUT_REF_0` |
-| `examples/plutustx/auction.cabol` | `Free variable: ...` |
-| `examples/scalus/htlc_contract.cabol` | `Free variable: ...` |
-| `examples/scalus/preimage_validator.cabol` | `Free variable: ...` |
-
-The TCase `case_scrut1_0` cohort (`pluts/nft_minting`,
-`pluts/oracle`, `plutustx/oracle`) was **Resolved 2026-05-16**: the
-codegen for `TCase` in `src/uplc/codegen_textual.ml` was calling
-`fresh_var "case_scrut"` twice — once for the binder, once for the
-inner reference — so the lambda binds `case_scrutN_0` while the
-body references `case_scrut(N-1)_0`. Single shared
-`fresh_var` call now bridges both sites.
+- `examples/pluts/nft_minting.cabol`, `examples/pluts/oracle.cabol`,
+  `examples/plutustx/oracle.cabol` — `case_scrut1_0`. Fixed: the
+  TCase codegen in `src/uplc/codegen_textual.ml` was calling
+  `fresh_var "case_scrut"` twice (once for the binder, once for
+  the inner reference); single shared `fresh_var` now bridges
+  both sites. All three contracts compile end-to-end.
+- `examples/plutustx/auction.cabol`,
+  `examples/scalus/htlc_contract.cabol` — were unblocked as a
+  side-effect of the level-20 + TCase fixes. Both compile.
+- `examples/plutarch/stake_validator.cabol` (`INPUT_REF_0`) and
+  `examples/scalus/preimage_validator.cabol` (`SIGNATORY_0`) — use
+  `INSPECT SCRIPT-CONTEXT TALLYING <counter> FOR ALL <sub-field>`
+  where the sub-field is a leaf inside an OCCURS group. COBOL's
+  TALLYING expects a scalar comparison value; a leaf-of-OCCURS
+  field has no scalar runtime binding, so the codegen silently
+  emitted a free TVar. The `InspectIdentifier` and `InspectAll`
+  branches in `transform_validate.ml` now check whether `id`
+  resolves to a WS variable, a SELECT UTXO binding, or a LINKAGE
+  sub-field whose path does **not** cross an OCCURS group; if
+  none, they raise `UnsupportedPattern` with a message explaining
+  the missing scalar and pointing at the unimplemented "count
+  list iterations" CABOL extension. The two contracts now fail
+  fast with an actionable diagnostic instead of an opaque
+  "compiler bug".
 
 Likely cause: each contract references a LINKAGE/role binding the
 codegen didn't synthesize — probably a parameter naming or role-

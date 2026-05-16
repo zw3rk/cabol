@@ -10,6 +10,7 @@ open Cps_ast
 open Transform_context
 
 module Utils = Transform_utils
+module Error = Transform_error
 
 let fresh_var = Utils.fresh_var
 let fresh_cont = Utils.fresh_cont
@@ -347,6 +348,55 @@ let transform_inspect ctx target tallying for_what =
          Constr 0 [...] against Constr 0 [bytes, idx] and is always
          false at runtime — the COBOL programmer wrote "find this UTXO
          among the spent inputs" and expects the obvious semantics. *)
+      (* Guard: TALLYING FOR ALL needs a known value (WS scalar,
+         LINKAGE level-01 binding, or SELECT UTXO-REFERENCE). If [id]
+         is none of those — typically the case when authors write
+         [TALLYING counter FOR ALL <sub-field-of-OCCURS>] expecting
+         "count list iterations" — we'd silently emit an unbound
+         TVar that the structural validator catches as a free
+         variable. Fail early with a useful message instead. *)
+      let id_field_path =
+        Field_resolver.find_field_hierarchical
+          ctx.linkage_records ctx.linkage_param_names id
+      in
+      let id_path_crosses_occurs =
+        Field_resolver.find_occurs_parent
+          ctx.linkage_records ctx.linkage_param_names id <> None
+      in
+      let is_ws_name n =
+        (* Walk the WS hierarchy without going through
+           [build_var_init_list] — that helper generates fresh
+           [wsl_*] / [wsi_*] vars for list initialisers, and calling
+           it just for a membership check advances global counters
+           and perturbs downstream fresh-var numbering (and golden
+           sourcemap diffs). We only need names. *)
+        let rec walk entries =
+          List.exists (fun entry ->
+            match entry.Cabol_common.Ast.node with
+            | Cabol_common.Ast.DataDescription desc ->
+                desc.name = n || walk desc.subordinates
+            | Cabol_common.Ast.ConditionName _ -> false
+          ) entries
+        in
+        walk ctx.working_storage_entries
+      in
+      let id_is_known =
+        is_ws_name id
+        || List.mem id ctx.select_utxo_names
+        || (id_field_path <> None && not id_path_crosses_occurs)
+      in
+      if not id_is_known then
+        Error.raise (UnsupportedPattern
+          (Printf.sprintf
+             "INSPECT %s TALLYING ... FOR %s — '%s' is not a \
+              scalar value. TALLYING expects a scalar identifier \
+              (WS variable, LINKAGE level-01 binding, SELECT \
+              UTXO-REFERENCE, or a LINKAGE sub-field reachable by \
+              non-OCCURS path). If the intent was to count list \
+              iterations of an OCCURS group, that CABOL extension \
+              isn't yet implemented — see lode/GAPS.md."
+             target id id))
+      else
       let item_var = lookup_var ctx id in
       let project_input_ref = List.mem id ctx.select_utxo_names in
       let count_fn = fresh_var "count_items" in
@@ -537,11 +587,60 @@ let transform_inspect ctx target tallying for_what =
          comparison sees two [Data] operands. LINKAGE fields and
          SELECT UTXO bindings are already [Data] and don't need
          wrapping. *)
+      (* Guard: [id] must resolve to a scalar runtime binding. The
+         field resolver happily reports a path for OCCURS-leaf
+         fields (e.g. INPUT-REF inside INPUTS OCCURS), but those
+         aren't scalar values — they're per-iteration leaves that
+         require list traversal to extract. The downstream codegen
+         doesn't synthesize that traversal and would silently emit a
+         free TVar. Reject before that happens with a useful
+         message. *)
+      let id_field_path =
+        Field_resolver.find_field_hierarchical
+          ctx.linkage_records ctx.linkage_param_names id
+      in
+      let id_path_crosses_occurs =
+        Field_resolver.find_occurs_parent
+          ctx.linkage_records ctx.linkage_param_names id <> None
+      in
+      let is_ws_name n =
+        (* Walk the WS hierarchy without going through
+           [build_var_init_list] — that helper generates fresh
+           [wsl_*] / [wsi_*] vars for list initialisers, and calling
+           it just for a membership check advances global counters
+           and perturbs downstream fresh-var numbering (and golden
+           sourcemap diffs). We only need names. *)
+        let rec walk entries =
+          List.exists (fun entry ->
+            match entry.Cabol_common.Ast.node with
+            | Cabol_common.Ast.DataDescription desc ->
+                desc.name = n || walk desc.subordinates
+            | Cabol_common.Ast.ConditionName _ -> false
+          ) entries
+        in
+        walk ctx.working_storage_entries
+      in
+      let id_is_known =
+        is_ws_name id
+        || List.mem id ctx.select_utxo_names
+        || (id_field_path <> None && not id_path_crosses_occurs)
+      in
+      if not id_is_known then
+        Error.raise (UnsupportedPattern
+          (Printf.sprintf
+             "INSPECT %s TALLYING ... FOR ALL %s — '%s' is not a \
+              scalar value. TALLYING expects a scalar identifier \
+              (WS variable, LINKAGE level-01 binding, SELECT \
+              UTXO-REFERENCE, or a LINKAGE sub-field reachable by \
+              non-OCCURS path). If the intent was to count list \
+              iterations of an OCCURS group, that CABOL extension \
+              isn't yet implemented — see lode/GAPS.md."
+             target id id))
+      else
       let item_var = lookup_var ctx id in
       let id_is_already_data =
         List.mem id ctx.select_utxo_names
-        || Field_resolver.find_field_hierarchical
-             ctx.linkage_records ctx.linkage_param_names id <> None
+        || (id_field_path <> None && not id_path_crosses_occurs)
       in
       let count_fn = fresh_var "count_all" in
       let lst_param = fresh_var "lst" in
