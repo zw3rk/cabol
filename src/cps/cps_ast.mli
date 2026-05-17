@@ -126,31 +126,7 @@ val mk_if : term -> term -> term -> term
 val mk_halt : term -> term
 val mk_error : string -> term
 
-(** {1 Fresh Name Generation} *)
-
-val fresh_var : string -> var
-(** Generate a fresh variable name with given prefix *)
-
-val fresh_cont : string -> cont
-(** Generate a fresh continuation name with given prefix *)
-
-val reset_fresh_vars : unit -> unit
-(** Reset fresh name counters (useful for testing) *)
-
-val reset_fresh_conts : unit -> unit
-
-(** {1 Analysis Functions} *)
-
-val is_value : term -> bool
-(** Check if a term is a value (doesn't need evaluation) *)
-
-val free_vars : term -> var list
-(** Get free variables in a term *)
-
-val bound_vars_pattern : pattern -> var list
-(** Get variables bound by a pattern *)
-
-(** {1 Transformation Functions} *)
-
-val subst : var -> term -> term -> term
-(** Substitute a term for a variable [subst x s t] replaces x with s in t *)
+(* Fresh-name generation and analysis helpers used to live here
+   (fresh_var, fresh_cont, is_value, free_vars, subst, etc.). All
+   were dead — fresh names are produced by [Transform_utils.fresh_var]
+   and the analysis helpers had no callers. Removed 2026-05-18. *)

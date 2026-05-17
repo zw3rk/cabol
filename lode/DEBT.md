@@ -110,11 +110,28 @@ loop expansion, SEARCH expansion, and complex statement lowering.
 A separate desugaring pass would simplify the CPS transform and allow inter-stage
 validation, but is a major refactor with low immediate value.
 
-### DEBT-D3: cps_ast.ml Has Mixed Concerns
+### DEBT-D3: cps_ast.ml Mixed Concerns (Resolved 2026-05-18)
 
-`cps_ast.ml` contains type definitions, global mutable counters, smart constructors,
-and utility functions. Ideally: types in `cps_ast.ml`, name generation in
-`cps_names.ml`, constructors in `cps_builders.ml`.
+The original concern was "types + counters + constructors +
+utilities all in one module". The audit revealed the
+non-types content was largely DEAD:
+
+- `fresh_var` / `fresh_cont` + counters + `var_names` /
+  `loop_var_names` pools — never called externally (every fresh
+  name in the pipeline flows through `Transform_utils.fresh_var`).
+- `is_value`, `free_vars`, `bound_vars_pattern`, `subst` — zero
+  callers anywhere in the source tree.
+- `reset_fresh_vars` / `reset_fresh_conts` — called by
+  `cabol.ml`'s `reset_all_counters` and `transform.ml`'s
+  `transform_program`, but reset counters that were never
+  incremented (the dead fresh-name pool).
+
+Removed ~140 lines of dead code from `cps_ast.ml` and the
+corresponding declarations from the `.mli`. `cps_ast.ml` now
+holds only types and smart constructors — its intended
+responsibility. No new modules created; the "split into
+cps_names.ml / cps_builders.ml" recommendation became moot
+once the dead-code chain was removed.
 
 ### DEBT-D5: No Inter-Stage Validation
 

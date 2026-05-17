@@ -59,8 +59,6 @@ let write_output output_dest content =
     Without this, running multiple compilations in the same process
     (e.g. batch mode) would produce divergent variable names. *)
 let reset_all_counters () =
-  Cabol_cps.Cps_ast.reset_fresh_vars ();
-  Cabol_cps.Cps_ast.reset_fresh_conts ();
   Cabol_cps.Transform_utils.reset_var_counter ();
   Cabol_uplc.Codegen_textual.reset_codegen_counter ();
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();

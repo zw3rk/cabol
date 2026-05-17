@@ -967,9 +967,10 @@ let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
 
 (** Main transformation function *)
 let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
-  (* Reset fresh name generation *)
-  reset_fresh_vars ();
-  reset_fresh_conts ();
+  (* Reset fresh name generation. Counters live in Transform_utils;
+     the old Cps_ast.{fresh_var,fresh_cont} pool was dead and got
+     removed alongside its reset hooks. *)
+  Utils.reset_var_counter ();
 
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars = transform_data_division prog.data in
