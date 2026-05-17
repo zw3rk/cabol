@@ -116,12 +116,6 @@ validation, but is a major refactor with low immediate value.
 and utility functions. Ideally: types in `cps_ast.ml`, name generation in
 `cps_names.ml`, constructors in `cps_builders.ml`.
 
-### DEBT-D4: Hardcoded TSelect Fallback
-
-`generate_term` in `codegen_textual.ml` has a fallback for TSelect that maps
-specific field names to hardcoded indices. Creates a maintenance trap for new
-contracts with different field names.
-
 ### DEBT-D5: No Inter-Stage Validation
 
 No assertions between compilation stages except:
@@ -137,6 +131,7 @@ coverage check.
 
 | Issue | Resolution |
 |-------|-----------|
+| DEBT-D4: Hardcoded TSelect fallback (specific field-name → index) | Replaced with a compilation error when field analysis can't resolve a path; commit `a0aa34d` (2026-02). DEBT.md tracker was stale; cleaned up 2026-05-17. |
 | DEBT-D6: Suppressed OCaml warnings (-w -32-27-26-33-36) | All warnings re-enabled and fixed |
 | DEBT-D7: Scattered test files | Consolidated to test/ with dune integration |
 
