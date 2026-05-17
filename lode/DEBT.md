@@ -139,15 +139,31 @@ coverage check.
 
 ## Duplication
 
-### Location Tracking
+### Location Tracking (Resolved 2026-05-17)
 
-Three compiled approaches coexist:
-1. `add_locations.ml` + `cps_loc_ast.ml` — post-hoc location annotation
-2. `add_locations_enhanced.ml` — enhanced version
-3. `statement_locations.ml` — statement-level tracking
+Five modules used to coexist for location tracking. An audit showed
+the chain was dead end-to-end except for the live
+`Add_locations_enhanced` consumer used by `cabol.ml`,
+`batch_compile.ml`, and `span_final_complete.ml`:
 
-`transform_loc.ml` + `cps_ast_loc.ml` (dead inline variant) have been deleted.
-The remaining three should be consolidated into a single approach.
+- `loc_wrapper.ml` (17 lines) — only referenced by `cps_loc_ast.ml`.
+- `cps_loc_ast.ml` + `.mli` (103 lines) — only referenced by
+  `add_locations.ml`.
+- `add_locations.ml` + `.mli` (203 lines) — only referenced by
+  `statement_locations.ml`.
+- `statement_locations.ml` + `.mli` (186 lines) — neither
+  `collect_statement_locations` nor `collect_all_locations` had
+  external callers; the only external touchpoint was
+  `Statement_locations.reset_statement_counter ()` in
+  `cabol.ml`'s `reset_all_counters`, which reset a counter
+  consumed only by the dead `fresh_stmt_id`.
+
+Net: ~509 lines of dead OCaml deleted, plus 4 module entries
+removed from `src/cps/dune` and one stale counter-reset call
+removed from `cabol.ml`. `Add_locations_enhanced` is now the
+sole location-tracking module, with `build_enhanced_loc_map`
+and `build_split_loc_map` covering both legacy callers and the
+GAP-L10 use-site/decl split.
 
 ### Pretty Printer
 

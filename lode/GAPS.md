@@ -105,7 +105,31 @@ runtime scenarios need hand-crafted V3 ScriptContexts (output
 arrays, datum hashes, minted value maps) — same fixture work as
 nft-mint required.
 
-### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Open)
+### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Mostly Resolved)
+
+**Resolved 2026-05-17 for source-level identifiers referenced
+inside procedure-division statements.** The fix added a
+provenance tag (`loc_kind = LocDecl | LocUseSite | LocStructural`)
+to every span, populated from a split decl/use loc map and the
+`fresh_var_locs` side-table. `propagate_locations` now promotes a
+`LocUseSite` descendant over a `LocDecl` ancestor — turning
+"every use of `TOTAL-PRICE` points at the level-05 decl" into
+"the use in `IF PAYMENT IS LESS THAN TOTAL-PRICE` points at line
+25 col 35". For `test/contracts/arithmetic_proper.cabol`, 189
+segments shifted from declaration lines to actual use sites
+across the regenerated golden.
+
+**Still falls back to declaration site** for identifiers that the
+V3 preamble extracts from `SCRIPT-CONTEXT` but the source-level
+procedure never references directly (e.g. `FORTUNA-DATUM`,
+`FORTUNA-REDEEMER` in the fortuna contract). Those bindings only
+exist in the synthetic preamble; the AST collector has nothing to
+attach a use-site loc to, so they keep the level-01 declaration
+position. Closing this completely would require recording
+use-site locs at preamble-synthesis time in `Transform.generate_v3_preamble`
+— deferred.
+
+(Original analysis — kept for context.)
 
 Today `span_final_complete.pp_term` resolves the source location of
 a UPLC `Var (Name s)` by looking `s` up in `ctx.loc_map` — a
