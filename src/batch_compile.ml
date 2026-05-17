@@ -87,7 +87,7 @@ let compile_file_to (compile_opts : compile_options) file output_file =
             text
           else
             if opts.compact then
-              Cabol_uplc.Uplc_pp_compact.string_of_program uplc_prog
+              Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
             else
               Cabol_uplc.Uplc_pp.string_of_program uplc_prog
         in

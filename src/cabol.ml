@@ -240,7 +240,7 @@ let compile_command (opts : Cli_args.compile_options) =
         (* Write normal output without source maps *)
         let uplc_content = 
           if opts.compact then
-            Cabol_uplc.Uplc_pp_compact.string_of_program uplc_prog
+            Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
           else
             Cabol_uplc.Uplc_pp.string_of_program uplc_prog
         in

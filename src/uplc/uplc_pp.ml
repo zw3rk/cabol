@@ -197,11 +197,29 @@ let pp_program ppf prog =
 (** Convert term to string *)
 let string_of_term t = asprintf "%a" pp_term t
 
-(** Convert program to string *)
+(** Convert program to string with the default 80-column wrap. *)
 let string_of_program p =
   let buf = Buffer.create 256 in
   let ppf = Format.formatter_of_buffer buf in
   Format.pp_set_margin ppf 80;
+  pp_program ppf p;
+  Format.pp_print_flush ppf ();
+  Buffer.contents buf
+
+(** Convert program to compact (one-line term) string.
+
+    Reuses {!pp_program} with an effectively-infinite margin so the
+    [@[<hv 2>] boxes stay horizontal — Format never inserts a
+    line break inside the term body. A single newline appears
+    between [(program N.N.N] and the term to keep the textual
+    output compatible with what {!Uplc_pp_compact} used to emit. *)
+let string_of_program_compact p =
+  let buf = Buffer.create 1024 in
+  let ppf = Format.formatter_of_buffer buf in
+  (* max-margin keeps every horizontal-or-vertical box in horizontal
+     mode regardless of nesting depth. *)
+  Format.pp_set_margin ppf 1_000_000_000;
+  Format.pp_set_max_indent ppf 1_000_000_000;
   pp_program ppf p;
   Format.pp_print_flush ppf ();
   Buffer.contents buf

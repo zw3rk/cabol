@@ -182,8 +182,22 @@ sole location-tracking module, with `build_enhanced_loc_map`
 and `build_split_loc_map` covering both legacy callers and the
 GAP-L10 use-site/decl split.
 
-### Pretty Printer
+### Pretty Printer (Resolved 2026-05-18)
 
-Two UPLC pretty printers (`uplc_pp.ml` + `uplc_pp_compact.ml`) share significant
-code. Both are needed (controlled by `--compact` flag) but could factor out common
-logic.
+`uplc_pp_compact.ml` reimplemented the entire builtin-type / data /
+constant / term / program walk on a [Buffer]-only path to avoid the
+[Format] machinery's wrap behaviour. Replaced with a single
+`Uplc_pp.string_of_program_compact` entry point that reuses the
+existing [Format]-based printer with margin and max_indent both
+pegged to ~10^9 — every `@[<hv N>]` box stays horizontal regardless
+of nesting depth.
+
+Output differs slightly from the old form (multi-arg `[f x y z]`
+applications instead of binary `[[[f x] y] z]` nesting), which is
+equivalent in UPLC semantics and accepted by pluc; net byte count
+is marginally smaller. All integration / O3 / sourcemap-golden /
+blueprint / bench-check tests pass unchanged.
+
+Deleted `src/uplc/uplc_pp_compact.ml` (154 lines) and its `dune`
+entry. Net: ~154 lines removed; no `.mli` to drop (none ever
+existed).

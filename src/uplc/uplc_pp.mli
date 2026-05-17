@@ -31,4 +31,10 @@ val string_of_term : term -> string
 (** Convert term to string *)
 
 val string_of_program : program -> string
-(** Convert program to string *)
+(** Convert program to string at the default 80-column wrap. *)
+
+val string_of_program_compact : program -> string
+(** Convert program to a compact one-line term form. Output has the
+    shape [(program N.N.N\n<flat term>)] — same machinery as
+    {!string_of_program} but with an effectively-infinite margin so
+    the [@[<hv 2>] boxes never break onto multiple lines. *)

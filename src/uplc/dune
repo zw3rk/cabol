@@ -2,11 +2,10 @@
  (name cabol_uplc)
  (public_name cabol.uplc)
  (libraries zarith cabol.cps cabol.common)
- (modules 
-   uplc_ast 
-   uplc_pp 
-   uplc_pp_compact 
-   codegen_textual 
+ (modules
+   uplc_ast
+   uplc_pp
+   codegen_textual
    list_helpers 
    position_tracker 
    vlq_encoder
