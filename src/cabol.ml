@@ -178,17 +178,35 @@ let compile_command (opts : Cli_args.compile_options) =
              side-table. Merging the two gives [span_final_complete]
              a source position for every structural span the printer
              can attach, instead of falling back to the program loc. *)
-        let ast_loc_map =
-          Cabol_cps.Add_locations_enhanced.build_enhanced_loc_map program in
+        let decl_locs, use_locs =
+          Cabol_cps.Add_locations_enhanced.build_split_loc_map program in
         let synthetic_loc_map =
           Hashtbl.fold (fun k v acc -> (k, v) :: acc)
             Cabol_cps.Transform_utils.fresh_var_locs []
         in
-        let loc_map = ast_loc_map @ synthetic_loc_map in
+        (* Loc-map order matters: List.assoc returns the FIRST
+           match, and we want use-site locs to win over decl locs
+           for identifiers that appear in both. Put use-site
+           entries (procedure references + CPS-minted fresh vars)
+           ahead of declaration entries. *)
+        let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
+        (* Use-site name set: every name that has an entry in
+           use_locs OR fresh_var_locs is a use-site reference.
+           span_final_complete uses this to tag the corresponding
+           Var span as LocUseSite so propagate_locations can
+           promote it over LocDecl ancestors. *)
+        let synthetic_names =
+          let tbl = Hashtbl.create 256 in
+          List.iter (fun (k, _) -> Hashtbl.replace tbl k ()) use_locs;
+          Hashtbl.iter (fun k _ -> Hashtbl.replace tbl k ())
+            Cabol_cps.Transform_utils.fresh_var_locs;
+          tbl
+        in
 
         (* Pretty print UPLC with enhanced span-based location tracking *)
         let uplc_text, enhanced_mappings =
-          Cabol_uplc.Span_final_complete.generate_complete ~loc_map
+          Cabol_uplc.Span_final_complete.generate_complete
+            ~loc_map ~synthetic_names
             uplc_prog.Cabol_uplc.Uplc_ast.term
         in
         let mappings = Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced_mappings in

@@ -153,7 +153,7 @@ requires QCheck flake change; no immediate need).
 | Span tracking | DONE | Via span_final_complete.ml |
 | Position tracking | DONE | Line/column for UPLC output |
 | Golden tests | DONE | 43 test cases with reference maps |
-| Use-site precision | PARTIAL | `find_loc` resolves Var x → x's declaration site; per-use line/col not yet tracked (see ROADMAP) |
+| Use-site precision | PARTIAL | Procedure-level identifier uses now resolve to use-site (GAP-L10, 2026-05-17). V3-preamble-only LINKAGE bindings still fall back to declaration. |
 
 ## Tooling
 

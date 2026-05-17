@@ -15,11 +15,25 @@ type span_type =
   | Operator of string    (* Operator/builtin name *)
   | Bracket of string     (* "[" or "]" *)
 
+(** Classification of [source_loc]:
+
+    - [LocDecl]: the loc came from looking up a source-level name's
+      DECLARATION line (e.g. [Var "FORTUNA-REDEEMER"] mapped to the
+      level-01 declaration). It's a sensible fallback when nothing
+      better is around, but a sibling use-site loc should override it.
+    - [LocUseSite]: the loc came from a CPS-minted synthetic name
+      whose [fresh_var_locs] entry records the USE site of the
+      generating statement. Always prefer these.
+    - [LocStructural]: the loc was filled in by [propagate_locations]
+      from a descendant or ancestor. Propagation can still override. *)
+type loc_kind = LocDecl | LocUseSite | LocStructural
+
 type span = {
   id: int;                           (* Unique identifier for debugging *)
   mutable start_pos: position;
   mutable end_pos: position;
   mutable source_loc: Ast.loc option;
+  mutable loc_kind: loc_kind;
   (* Mutable so [propagate_locations] can fill structural / synthetic
      spans (Expression "lambda", "application", ...) by inheriting
      from located descendants. The printer in [span_final_complete]
@@ -35,13 +49,14 @@ let span_counter = ref 0
 
 let reset_span_counter () = span_counter := 0
 
-let create_span ?(source_loc=None) span_type start_pos =
+let create_span ?(source_loc=None) ?(loc_kind=LocStructural) span_type start_pos =
   incr span_counter;
   {
     id = !span_counter;
     start_pos;
     end_pos = start_pos;  (* Will be updated when span ends *)
     source_loc;
+    loc_kind;
     span_type;
     children = [];
     parent = None;
@@ -129,18 +144,47 @@ let collect_all_spans root =
     free-floating — the encoder will skip them rather than emit a
     dummy [0:0] segment that pollutes the mappings. *)
 let propagate_locations root =
-  (* Pass 1: bottom-up. Returns the best loc for the subtree rooted
-     at [span] after the walk, having patched [span.source_loc]
-     in-place if it was None and a child had a loc. *)
+  (* Pass 1: bottom-up.
+
+     Returns the BEST loc available for the subtree, where
+     "best" prefers [LocUseSite] over anything else. For each
+     unlocated span, adopt the first located descendant. For each
+     [LocDecl]-tagged span (a source-level identifier like
+     FORTUNA-REDEEMER pinned to its declaration line), OVERRIDE
+     with a use-site descendant if one is available — that turns
+     "every use of FORTUNA-REDEEMER points at its 01-decl" into
+     "the use points at the surrounding statement". *)
   let rec up span =
-    let child_locs = List.filter_map up span.children in
-    (match span.source_loc with
-     | Some _ -> ()
-     | None ->
-         (match child_locs with
-          | first :: _ -> span.source_loc <- Some first
-          | [] -> ()));
-    span.source_loc
+    let child_results = List.map up span.children in
+    let child_use_locs =
+      List.filter_map (fun (loc, kind) ->
+        if kind = Some LocUseSite then loc else None
+      ) child_results
+    in
+    let child_any_locs =
+      List.filter_map (fun (loc, _) -> loc) child_results
+    in
+    (match span.source_loc, span.loc_kind with
+     | None, _ ->
+         (* Unlocated: take the first child loc, preserving its
+            kind so the override pass doesn't promote/demote it. *)
+         (match child_use_locs with
+          | first :: _ ->
+              span.source_loc <- Some first;
+              span.loc_kind <- LocUseSite
+          | [] ->
+              match child_any_locs with
+              | first :: _ -> span.source_loc <- Some first
+              | [] -> ())
+     | Some _, LocDecl ->
+         (* Source-level decl loc: prefer any use-site descendant. *)
+         (match child_use_locs with
+          | first :: _ ->
+              span.source_loc <- Some first;
+              span.loc_kind <- LocUseSite
+          | [] -> ())
+     | Some _, _ -> ());
+    (span.source_loc, Some span.loc_kind)
   in
   let _ = up root in
   (* Pass 2: top-down. Carry an inherited loc down the tree; any

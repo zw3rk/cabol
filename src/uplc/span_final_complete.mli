@@ -11,10 +11,23 @@ open Uplc_ast
 (** Enhanced mapping with context information *)
 type enhanced_mapping = Span_flatten_stack.mapping_entry
 
-(** Generate UPLC with complete mappings *)
-val generate_complete : 
-  loc_map:(string * Cabol_common.Ast.loc) list -> 
-  term -> 
+(** Generate UPLC with complete mappings.
+
+    [synthetic_names] is the set of CPS-minted fresh names whose
+    [loc_map] entries point at their USE site (populated via
+    [Transform_utils.fresh_var_locs]). The printer uses this set
+    to tag each [Var] / [Lambda] parameter span as either
+    [LocUseSite] (synthetic name; loc is the using statement) or
+    [LocDecl] (source-level name; loc is the declaration line).
+
+    The propagation pass in [Span_tree_enhanced] then prefers a
+    [LocUseSite] sibling over a [LocDecl] parent — promoting the
+    most precise loc up the tree instead of pinning every reference
+    to its declaration. *)
+val generate_complete :
+  loc_map:(string * Cabol_common.Ast.loc) list ->
+  synthetic_names:(string, unit) Hashtbl.t ->
+  term ->
   string * enhanced_mapping list
 
 (** Convert enhanced mappings to source map format *)

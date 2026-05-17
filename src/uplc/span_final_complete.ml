@@ -67,17 +67,28 @@ type context = {
   mutable position: position;
   mutable span_stack: span list;
   loc_map: (string * Ast.loc) list;
+  synthetic_names: (string, unit) Hashtbl.t;
   mutable root_span: span option;
 }
 
 (** Create a new context *)
-let create_context loc_map = {
+let create_context loc_map synthetic_names = {
   buffer = Buffer.create 1024;
   position = { line = 1; column = 0 };
   span_stack = [];
   loc_map;
+  synthetic_names;
   root_span = None;
 }
+
+(** Classify a name's [find_loc] result. Names registered in
+    [synthetic_names] come from [Transform_utils.fresh_var] and
+    carry the USE site of the generating statement; anything else
+    (source-level CABOL identifier, COBOL keyword, builtin) is
+    treated as a declaration / structural loc. *)
+let loc_kind_for ctx name =
+  if Hashtbl.mem ctx.synthetic_names name then LocUseSite
+  else LocDecl
 
 (** Advance position *)
 let advance_position ctx str =
@@ -100,14 +111,14 @@ let current_span ctx =
   | span :: _ -> Some span
 
 (** Start a new span *)
-let start_span ctx ?source_loc span_type =
-  let span = create_span ?source_loc span_type ctx.position in
-  
+let start_span ctx ?source_loc ?loc_kind span_type =
+  let span = create_span ?source_loc ?loc_kind span_type ctx.position in
+
   (* Add to parent if exists *)
   (match current_span ctx with
    | Some parent -> add_child ~parent ~child:span
    | None -> ());
-  
+
   (* Push to stack *)
   ctx.span_stack <- span :: ctx.span_stack;
   span
@@ -130,18 +141,22 @@ let rec pp_term ctx term =
   match term with
   | Var (Name (s, _)) ->
       let loc = find_loc ctx s in
-      let span = start_span ctx ~source_loc:loc (Variable s) in
+      let kind = loc_kind_for ctx s in
+      let span = start_span ctx ~source_loc:loc ~loc_kind:kind (Variable s) in
       emit ctx s;
       end_span ctx span;
       span
-      
+
   | Lambda (Name (s, _), body) ->
       let span = start_span ctx (Expression "lambda") in
       emit ctx "(lam ";
-      
-      (* Parameter *)
+
+      (* Parameter — tag with the same loc-kind classification as Var. *)
       let param_loc = find_loc ctx s in
-      let param_span = start_span ctx ~source_loc:param_loc (Variable s) in
+      let param_kind = loc_kind_for ctx s in
+      let param_span =
+        start_span ctx ~source_loc:param_loc ~loc_kind:param_kind (Variable s)
+      in
       emit ctx s;
       end_span ctx param_span;
       
@@ -346,7 +361,7 @@ and is_goback_return ctx name =
   find_loc ctx (goback_return_marker name) <> None
 
 (** Generate UPLC with complete mappings *)
-let generate_complete ~loc_map term =
+let generate_complete ~loc_map ~synthetic_names term =
   (* Debug: Print location map *)
   if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
     Printf.eprintf "\n=== Location Map ===\n";
@@ -355,8 +370,8 @@ let generate_complete ~loc_map term =
     ) loc_map;
     Printf.eprintf "\n";
   end;
-  
-  let ctx = create_context loc_map in
+
+  let ctx = create_context loc_map synthetic_names in
   
   (* Root span with program location *)
   let program_loc = find_loc ctx "_program" in

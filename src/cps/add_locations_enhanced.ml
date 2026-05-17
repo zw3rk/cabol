@@ -208,5 +208,40 @@ let build_enhanced_loc_map program =
       List.fold_left (collect_stmt_locs value_map) acc' stmts
     ) acc para.node.sentences
   ) [] proc.paragraphs in
-  
+
   program_locs @ data_locs @ proc_locs
+
+(** Split version: returns (decl_locs, use_locs).
+    decl_locs covers program-level + data-division entries (the
+    binder/declaration site of every named identifier).
+    use_locs covers procedure-division references (the
+    actual use site of each identifier in code).
+    The source-map layer can then prefer use_locs over decl_locs
+    when both exist for the same name. *)
+let build_split_loc_map program =
+  let program_locs = [
+    (program.identification.node.contract_id, program.identification.loc);
+    ("_program", program.identification.loc);
+  ] in
+  let dd = program.data.node in
+  let value_map = List.fold_left (fun acc entry ->
+    match entry.node with
+    | DataDescription { name; value = Some (OpInteger n); _ } ->
+        (name, n) :: acc
+    | _ -> acc
+  ) [] dd.working_storage in
+  let data_locs =
+    let ws_locs = List.fold_left collect_data_entry_locs [] dd.working_storage in
+    let linkage_locs = List.fold_left (fun acc (name, loc, entries) ->
+      let acc' = (name, loc) :: acc in
+      List.fold_left collect_data_entry_locs acc' entries
+    ) [] dd.linkage_records in
+    ws_locs @ linkage_locs
+  in
+  let proc = program.procedure.node in
+  let proc_locs = List.fold_left (fun acc para ->
+    List.fold_left (fun acc' stmts ->
+      List.fold_left (collect_stmt_locs value_map) acc' stmts
+    ) acc para.node.sentences
+  ) [] proc.paragraphs in
+  (program_locs @ data_locs, proc_locs)

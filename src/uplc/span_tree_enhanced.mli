@@ -15,11 +15,19 @@ type span_type =
   | Operator of string    (* Operator/builtin name *)
   | Bracket of string     (* "[" or "]" *)
 
+(** Provenance classification of a span's [source_loc]:
+    - [LocDecl] — name resolved to its declaration line.
+    - [LocUseSite] — name minted by [Transform_utils.fresh_var]; loc
+      is the using statement.
+    - [LocStructural] — filled in by [propagate_locations]. *)
+type loc_kind = LocDecl | LocUseSite | LocStructural
+
 type span = {
   id: int;                           (* Unique identifier for debugging *)
   mutable start_pos: position;
   mutable end_pos: position;
   mutable source_loc: Ast.loc option;
+  mutable loc_kind: loc_kind;
   span_type: span_type;
   mutable children: span list;
   mutable parent: span option;
@@ -29,7 +37,12 @@ type span = {
 val reset_span_counter : unit -> unit
 
 (** Create a new span with given type and start position *)
-val create_span : ?source_loc:Ast.loc option -> span_type -> position -> span
+val create_span :
+  ?source_loc:Ast.loc option ->
+  ?loc_kind:loc_kind ->
+  span_type ->
+  position ->
+  span
 
 (** Add a child span to a parent *)
 val add_child : parent:span -> child:span -> unit
