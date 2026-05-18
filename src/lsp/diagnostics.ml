@@ -271,21 +271,28 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
   
   (* Add contract-specific validations *)
   
-  (* Check that END CONTRACT name matches *)
+  (* Check that END CONTRACT name matches CONTRACT-ID. We don't yet
+     carry a dedicated location for END CONTRACT in the AST, so
+     attribute the diagnostic to the CONTRACT-ID line — that's
+     where the user named the contract and is the easiest place to
+     reconcile. Better than the previous [Ast.dummy_loc] which
+     pointed at 0:0. *)
   if prog.end_contract_name <> prog.identification.Ast.node.contract_id then
-    add_diagnostic DiagnosticSeverity.Error Ast.dummy_loc
+    add_diagnostic DiagnosticSeverity.Error prog.identification.Ast.loc
       (Printf.sprintf "END CONTRACT name '%s' does not match CONTRACT-ID '%s'"
         prog.end_contract_name prog.identification.Ast.node.contract_id);
   
-  (* Check for required MAIN paragraph *)
-  let has_main = List.exists (fun (para : Ast.paragraph Ast.node) -> 
-    para.Ast.node.name = "MAIN"
-  ) prog.procedure.Ast.node.paragraphs in
-  
-  if not has_main then
+  (* Check that the procedure division has at least one paragraph.
+     We do NOT require the entry paragraph to be named "MAIN" — the
+     CPS transform treats the FIRST paragraph as the entry point
+     regardless of name, and contracts in this repo use MAIN-LOGIC,
+     VALIDATE-MINING, etc. The earlier "MAIN literal required"
+     check produced a false-positive on every well-formed
+     contract. *)
+  if prog.procedure.Ast.node.paragraphs = [] then
     add_diagnostic DiagnosticSeverity.Error prog.procedure.Ast.loc
-      "Missing required MAIN paragraph in PROCEDURE DIVISION";
-  
+      "PROCEDURE DIVISION must contain at least one paragraph";
+
   List.rev !diagnostics
 
 (* Create all diagnostics for a document *)

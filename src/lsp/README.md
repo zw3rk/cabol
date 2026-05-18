@@ -1,70 +1,64 @@
-# CABOL Language Server Protocol (LSP) Implementation
+# CABOL Language Server (LSP)
 
-This directory contains the Language Server Protocol implementation for CABOL, providing IDE support for the CABOL programming language.
+Language Server Protocol implementation for CABOL. Communicates over
+stdio per the LSP spec.
 
-## Features
+## Capabilities
 
-The CABOL LSP server provides the following language features:
+Advertised by `initialize` and verified live:
 
-### Core Features
-- **Syntax Diagnostics**: Real-time syntax error reporting as you type
-- **Semantic Analysis**: Type checking and undefined variable detection
-- **Go to Definition**: Jump to where symbols are defined
-- **Find References**: Find all usages of a symbol
-- **Hover Information**: Type information and documentation on hover
-- **Document Symbols**: Outline view of document structure
-- **Auto-completion**: Context-aware code completion (basic implementation)
+| Capability | Status | Notes |
+|------------|--------|-------|
+| Document sync (open/close/change) | DONE | Full-content sync, no incremental yet |
+| Diagnostics | PARTIAL | Parse errors + a small semantic check. Does NOT yet match the full validator chain `cabol compile` runs (see GAP entries) |
+| Go to definition | DONE | Variables, paragraphs, condition-names |
+| Find references | DONE | Same scope; handled in `on_unknown_request` |
+| Hover | DONE | Symbol kind + PIC clause example |
+| Document symbols | DONE | Hierarchical (level-01 → subordinates) |
+| Folding range | DONE | Division, section, paragraph blocks |
+| Completion | DONE | Context-aware (after PERFORM → paragraphs; after MOVE → vars; after IF → condition names; after PIC → common clauses) |
+| Document formatting | DONE | Whole-document only |
+| Rename | NOT IMPLEMENTED | Tracked as a separate task; do not advertise as a capability |
+| Code actions | NOT IMPLEMENTED | Planned |
+| Inlay hints | NOT IMPLEMENTED | Planned |
+| Semantic tokens | NOT IMPLEMENTED | Static TextMate grammar still used by the VSCode extension |
 
-### CABOL-Specific Features (Planned)
-- Contract validation
-- UPLC preview
-- Gas estimation hints
-- Blockchain-aware diagnostics
+## Modules
 
-## Architecture
+- `cabol_lsp_main.ml` — executable entry point
+- `cabol_lsp_server.ml` — `class cabol_lsp_server` with the `on_req_*` / `on_notif_*` overrides
+- `lsp_protocol.ml` / `.mli` — Linol protocol glue
+- `lsp_state.ml` / `.mli` — per-server state (open documents, symbol tables, diagnostics)
+- `lsp_utils.ml` / `.mli` — AST traversal, `extract_symbols` / `find_references` / `find_definition` / `build_document_symbols`
+- `diagnostics.ml` — parse-error and semantic diagnostics
+- `document_manager.ml` — document open/change/close bookkeeping
+- `lsp_folding.ml` / `.mli` — folding ranges
+- `lsp_logger.ml` — file logging
+- `lsp_types.ml` / `.mli` — small shared types
 
-The LSP server is built using the `linol` library, which provides a convenient wrapper around OCaml's LSP libraries. The architecture consists of:
-
-1. **Document Manager** (`document_manager.ml`): Manages open documents, tracking versions and content
-2. **Analysis Engine** (`analysis_engine.ml`): Performs semantic analysis, builds symbol tables, and tracks references
-3. **Diagnostics** (`diagnostics.ml`): Handles error and warning generation
-4. **LSP Server** (`cabol_lsp.ml`): Main server implementation using Linol
-
-## Building
-
-To build the LSP server:
-
-```bash
-make build-lsp
-```
-
-## Running
-
-To run the LSP server:
+## Building & running
 
 ```bash
-make lsp
-# or directly:
-dune exec cabol-lsp
+make build-lsp          # dune build src/lsp/cabol_lsp_main.exe
+make lsp                # dune exec cabol-lsp
 ```
 
-The server communicates over stdio, as per the LSP specification.
-
-## Editor Integration
+## Editor integration
 
 ### Visual Studio Code
 
-A VSCode extension is provided in `editors/vscode/`. To use it:
+Extension lives in `editors/vscode/`. Build:
 
-1. Build the LSP server first
-2. Navigate to `editors/vscode/`
-3. Run `npm install`
-4. Run `npm run compile`
-5. Open the folder in VSCode and press F5 to launch a new VSCode instance with the extension
+```bash
+cd editors/vscode
+npm install
+npm run compile
+```
 
-### Emacs
+Either install the prebuilt `cabol-vscode-0.1.0.vsix` or press F5 in
+VSCode to launch a dev instance.
 
-For Emacs users with `lsp-mode`:
+### Emacs (lsp-mode)
 
 ```elisp
 (lsp-register-client
@@ -73,9 +67,7 @@ For Emacs users with `lsp-mode`:
                   :server-id 'cabol-lsp))
 ```
 
-### Vim/Neovim
-
-For Neovim with built-in LSP:
+### Neovim
 
 ```lua
 vim.lsp.start({
@@ -86,35 +78,23 @@ vim.lsp.start({
 })
 ```
 
-## Development
+## Logging
 
-### Adding New Features
+The server logs to `~/.cabol-lsp.log` (see `lsp_logger.ml`). Set
+`CABOL_LSP_LOG=debug` for verbose output.
 
-1. **Request Handlers**: Override methods in `cabol_lsp.ml` (e.g., `on_req_hover`)
-2. **Notifications**: Override notification methods (e.g., `on_notif_doc_did_change`)
-3. **Analysis**: Extend `analysis_engine.ml` for new semantic features
-4. **Diagnostics**: Add new diagnostic types in `diagnostics.ml`
+## Roadmap
 
-### Testing
+Tracked separately in the project task list. Current priorities (top-down):
 
-The LSP server can be tested using:
-- LSP protocol test suites
-- Integration tests with actual editors
-- Unit tests for individual components
-
-### Debugging
-
-Enable logging by setting the log level:
-- The server logs to stderr by default
-- Use `CABOL_LSP_LOG=debug` environment variable for verbose logging
-
-## Future Enhancements
-
-1. **Incremental Parsing**: Implement tree-sitter or custom incremental parser
-2. **Type Inference**: Integrate with type checker for better hover info
-3. **Code Actions**: Quick fixes and refactoring support
-4. **Formatting**: Integration with code formatter
-5. **Rename Refactoring**: Safe symbol renaming across files
-6. **Workspace Symbols**: Project-wide symbol search
-7. **Code Lens**: Inline annotations (e.g., gas costs)
-8. **Semantic Tokens**: Enhanced syntax highlighting
+1. **Diagnostic parity** — make LSP diagnostics match `cabol compile`
+   by running the full validator chain (`Cabol_validation.Validator`,
+   `Cabol_validation.Type_checker`, `Cabol_cps.Cps_validator`,
+   `Cabol_uplc.Structural_validator`).
+2. **Source-map-backed UPLC preview** — leverages the GAP-L10 source
+   map we just landed.
+3. **Inlay hints** — PIC type, FIELD-INDEX position, encoding
+   (PlutusData / ChurchEncoded).
+4. **Rename refactoring**.
+5. **Semantic tokens** — replaces the static TextMate highlighting.
+6. **Code actions / quick fixes**.
