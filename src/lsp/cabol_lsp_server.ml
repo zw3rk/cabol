@@ -680,42 +680,50 @@ class cabol_lsp_server =
     
     (* Go to definition *)
     method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ ~partialResultToken:_ doc_state =
-      Lsp_logger.log (Printf.sprintf "on_req_definition called for %s at %d:%d" 
-        (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
-      
-      match Lsp_state.get_document state uri with
-      | None -> Linol_lwt.return None
-      | Some doc ->
-          match doc.ast with
-          | None -> Linol_lwt.return None
-          | Some _ast ->
-              (* Get word at position using doc_state *)
-              match self#get_word_at_position doc_state.content pos with
-              | None -> 
-                  Lsp_logger.log "No word found at position";
-                  Linol_lwt.return None
-              | Some word ->
-                  Lsp_logger.log (Printf.sprintf "Found word '%s' at position" word);
-                  (* Find definition *)
-                  match Lsp_state.find_definition state uri word with
-                  | None -> 
-                      Lsp_logger.log (Printf.sprintf "No definition found for '%s'" word);
-                      Linol_lwt.return None
-                  | Some location ->
-                      Lsp_logger.log (Printf.sprintf "Found definition for '%s'" word);
-                      Linol_lwt.return (Some (`Location [location]))
+      try
+        Lsp_logger.log (Printf.sprintf "on_req_definition called for %s at %d:%d"
+          (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
+        match Lsp_state.get_document state uri with
+        | None -> Linol_lwt.return None
+        | Some doc ->
+            match doc.ast with
+            | None -> Linol_lwt.return None
+            | Some _ast ->
+                match self#get_word_at_position doc_state.content pos with
+                | None ->
+                    Lsp_logger.log "No word found at position";
+                    Linol_lwt.return None
+                | Some word ->
+                    Lsp_logger.log (Printf.sprintf "Found word '%s' at position" word);
+                    match Lsp_state.find_definition state uri word with
+                    | None ->
+                        Lsp_logger.log (Printf.sprintf "No definition found for '%s'" word);
+                        Linol_lwt.return None
+                    | Some location ->
+                        Lsp_logger.log (Printf.sprintf "Found definition for '%s'" word);
+                        Linol_lwt.return (Some (`Location [location]))
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_definition: %s"
+          (Printexc.to_string e));
+        Linol_lwt.return None
     
     
     (* Document symbols *)
     method! on_req_symbol ~notify_back:_ ~id:_ ~uri ~workDoneToken:_ ~partialResultToken:_ _doc_state =
-      Lsp_logger.log (Printf.sprintf "on_req_symbol called for %s" 
-        (DocumentUri.to_path uri));
-      let symbols = Document_manager.get_document_symbols state uri in
-      Linol_lwt.return (Some (`DocumentSymbol symbols : [ `DocumentSymbol of DocumentSymbol.t list | `SymbolInformation of SymbolInformation.t list ]))
+      try
+        Lsp_logger.log (Printf.sprintf "on_req_symbol called for %s"
+          (DocumentUri.to_path uri));
+        let symbols = Document_manager.get_document_symbols state uri in
+        Linol_lwt.return (Some (`DocumentSymbol symbols : [ `DocumentSymbol of DocumentSymbol.t list | `SymbolInformation of SymbolInformation.t list ]))
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_symbol: %s"
+          (Printexc.to_string e));
+        Linol_lwt.return None
     
     (* Completion *)
     method! on_req_completion ~notify_back:_ ~id:_ ~uri ~pos ~ctx:_ ~workDoneToken:_ ~partialResultToken:_ doc_state =
-      Lsp_logger.log (Printf.sprintf "on_req_completion called for %s at %d:%d" 
+      try
+      Lsp_logger.log (Printf.sprintf "on_req_completion called for %s at %d:%d"
         (DocumentUri.to_path uri) pos.Position.line pos.Position.character);
       
       (* Get document context *)
@@ -945,6 +953,10 @@ class cabol_lsp_server =
             ~items:sorted_items
           in
           Linol_lwt.return (Some (`CompletionList result))
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_completion: %s"
+          (Printexc.to_string e));
+        Linol_lwt.return None
 
     (* Code lens: one lens at the top of each paragraph that, when
        invoked, runs the [cabol.compileToUplc] command. Lets editors
@@ -952,31 +964,36 @@ class cabol_lsp_server =
        custom UI in every extension. *)
     method! on_req_code_lens ~notify_back:_ ~id:_ ~uri ~workDoneToken:_
         ~partialResultToken:_ _doc_state =
-      Lsp_logger.log (Printf.sprintf "on_req_code_lens called for %s"
-        (DocumentUri.to_path uri));
-      let settings = Lsp_state.settings state in
-      let lenses =
-        if not settings.Lsp_settings.codelens_uplc then []
-        else
-        match Lsp_state.get_document state uri with
-        | None -> []
-        | Some doc ->
-          match doc.ast with
+      try
+        Lsp_logger.log (Printf.sprintf "on_req_code_lens called for %s"
+          (DocumentUri.to_path uri));
+        let settings = Lsp_state.settings state in
+        let lenses =
+          if not settings.Lsp_settings.codelens_uplc then []
+          else
+          match Lsp_state.get_document state uri with
           | None -> []
-          | Some ast ->
-            List.map (fun (para : Ast.paragraph Ast.node) ->
-              let range = Lsp_protocol.ast_loc_to_range para.Ast.loc in
-              let cmd =
-                Command.create
-                  ~title:"$(zap) Show generated UPLC"
-                  ~command:"cabol.compileToUplc"
-                  ~arguments:[`String (DocumentUri.to_string uri)]
-                  ()
-              in
-              CodeLens.create ~range ~command:cmd ()
-            ) ast.procedure.Ast.node.paragraphs
-      in
-      Linol_lwt.return lenses
+          | Some doc ->
+            match doc.ast with
+            | None -> []
+            | Some ast ->
+              List.map (fun (para : Ast.paragraph Ast.node) ->
+                let range = Lsp_protocol.ast_loc_to_range para.Ast.loc in
+                let cmd =
+                  Command.create
+                    ~title:"$(zap) Show generated UPLC"
+                    ~command:"cabol.compileToUplc"
+                    ~arguments:[`String (DocumentUri.to_string uri)]
+                    ()
+                in
+                CodeLens.create ~range ~command:cmd ()
+              ) ast.procedure.Ast.node.paragraphs
+        in
+        Linol_lwt.return lenses
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_code_lens: %s"
+          (Printexc.to_string e));
+        Linol_lwt.return []
 
     (* Execute command handler for cabol.compileToUplc. Takes a URI,
        compiles the current document in-memory, and returns
@@ -985,80 +1002,95 @@ class cabol_lsp_server =
        view. *)
     method! on_req_execute_command ~notify_back:_ ~id:_ ~workDoneToken:_
         command args =
-      Lsp_logger.log (Printf.sprintf "on_req_execute_command: %s" command);
-      match command, args with
-      | "cabol.compileToUplc", Some (`String uri :: _) ->
-        let doc_uri = DocumentUri.t_of_yojson (`String uri) in
-        let filename = DocumentUri.to_path doc_uri in
-        let content =
-          match Lsp_state.get_document state doc_uri with
-          | Some doc -> doc.content
-          | None ->
-            (* Fall back to disk. *)
-            try In_channel.with_open_text filename In_channel.input_all
-            with _ -> ""
-        in
-        let json : Yojson.Safe.t =
-          match Compile_helper.compile_to_uplc ~filename content with
-          | Ok { uplc; sourcemap } ->
-            `Assoc [
-              "uplc", `String uplc;
-              "sourcemap", `String sourcemap;
-              "errors", `List [];
-            ]
-          | Error err ->
-            let kind, msg = match err with
-              | Compile_helper.Parse_error pe ->
-                "parse",
-                Printf.sprintf "%s:%d:%d %s" pe.filename pe.line pe.column
-                  pe.message
-              | Compile_helper.Cps_error m -> "cps", m
-              | Compile_helper.Codegen_error m -> "codegen", m
-            in
-            `Assoc [
-              "uplc", `String "";
-              "sourcemap", `String "";
-              "errors", `List [`Assoc [
-                "stage", `String kind;
-                "message", `String msg;
-              ]];
-            ]
-        in
-        Linol_lwt.return json
-      | _, _ ->
-        Lsp_logger.log
-          (Printf.sprintf "Unknown executeCommand: %s" command);
+      try
+        Lsp_logger.log (Printf.sprintf "on_req_execute_command: %s" command);
+        match command, args with
+        | "cabol.compileToUplc", Some (`String uri :: _) ->
+          let doc_uri = DocumentUri.t_of_yojson (`String uri) in
+          let filename = DocumentUri.to_path doc_uri in
+          let content =
+            match Lsp_state.get_document state doc_uri with
+            | Some doc -> doc.content
+            | None ->
+              (* Fall back to disk. *)
+              try In_channel.with_open_text filename In_channel.input_all
+              with _ -> ""
+          in
+          let json : Yojson.Safe.t =
+            match Compile_helper.compile_to_uplc ~filename content with
+            | Ok { uplc; sourcemap } ->
+              `Assoc [
+                "uplc", `String uplc;
+                "sourcemap", `String sourcemap;
+                "errors", `List [];
+              ]
+            | Error err ->
+              let kind, msg = match err with
+                | Compile_helper.Parse_error pe ->
+                  "parse",
+                  Printf.sprintf "%s:%d:%d %s" pe.filename pe.line pe.column
+                    pe.message
+                | Compile_helper.Cps_error m -> "cps", m
+                | Compile_helper.Codegen_error m -> "codegen", m
+              in
+              `Assoc [
+                "uplc", `String "";
+                "sourcemap", `String "";
+                "errors", `List [`Assoc [
+                  "stage", `String kind;
+                  "message", `String msg;
+                ]];
+              ]
+          in
+          Linol_lwt.return json
+        | _, _ ->
+          Lsp_logger.log
+            (Printf.sprintf "Unknown executeCommand: %s" command);
+          Linol_lwt.return `Null
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_execute_command: %s"
+          (Printexc.to_string e));
         Linol_lwt.return `Null
 
     (* Code actions: P6 — quick fixes tied to live diagnostics.
        First iteration only offers END-CONTRACT-name alignment;
        grows as we identify more one-line fixes. *)
     method! on_req_code_action ~notify_back:_ ~id:_ (c : CodeActionParams.t) =
-      Lsp_logger.log (Printf.sprintf "on_req_code_action called for %s"
-        (DocumentUri.to_path c.textDocument.uri));
-      let uri = c.textDocument.uri in
-      match Lsp_state.get_document state uri with
-      | None -> Linol_lwt.return None
-      | Some doc ->
-        Linol_lwt.return
-          (Lsp_code_actions.actions_for_document
-             ~uri ~text:doc.content ~range:c.range
-             ~diagnostics:c.context.diagnostics doc.ast)
+      try
+        Lsp_logger.log (Printf.sprintf "on_req_code_action called for %s"
+          (DocumentUri.to_path c.textDocument.uri));
+        let uri = c.textDocument.uri in
+        match Lsp_state.get_document state uri with
+        | None -> Linol_lwt.return None
+        | Some doc ->
+          Linol_lwt.return
+            (Lsp_code_actions.actions_for_document
+               ~uri ~text:doc.content ~range:c.range
+               ~diagnostics:c.context.diagnostics doc.ast)
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_code_action: %s"
+          (Printexc.to_string e));
+        Linol_lwt.return None
 
     (* Inlay hints: PIC clause + encoding + FIELD-INDEX. Each
        hint class is toggleable via initializationOptions; see
        Lsp_settings. *)
     method! on_req_inlay_hint ~notify_back:_ ~id:_ ~uri ~range () =
-      Lsp_logger.log (Printf.sprintf "on_req_inlay_hint called for %s"
-        (DocumentUri.to_path uri));
-      match Lsp_state.get_document state uri with
-      | None -> Linol_lwt.return None
-      | Some doc ->
-        match doc.ast with
+      try
+        Lsp_logger.log (Printf.sprintf "on_req_inlay_hint called for %s"
+          (DocumentUri.to_path uri));
+        match Lsp_state.get_document state uri with
         | None -> Linol_lwt.return None
-        | Some prog ->
-          let settings = Lsp_state.settings state in
-          Linol_lwt.return
-            (Some (Lsp_inlay.hints_for_range ~settings prog range))
+        | Some doc ->
+          match doc.ast with
+          | None -> Linol_lwt.return None
+          | Some prog ->
+            let settings = Lsp_state.settings state in
+            Linol_lwt.return
+              (Some (Lsp_inlay.hints_for_range ~settings prog range))
+      with e ->
+        Lsp_logger.log (Printf.sprintf "Exception in on_req_inlay_hint: %s"
+          (Printexc.to_string e));
+        Linol_lwt.return None
 
   end
