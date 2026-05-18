@@ -354,6 +354,10 @@ class cabol_lsp_server =
           | None -> init_params.rootPath |> Option.join
       in
       Lsp_state.set_workspace_root state root;
+      (* Parse settings from initializationOptions. Defaults to
+         everything-on when the client omits the payload. *)
+      Lsp_state.set_settings state
+        (Lsp_settings.of_init_options init_params.initializationOptions);
       
       (* Return server capabilities *)
       let capabilities = ServerCapabilities.create ()
@@ -950,7 +954,10 @@ class cabol_lsp_server =
         ~partialResultToken:_ _doc_state =
       Lsp_logger.log (Printf.sprintf "on_req_code_lens called for %s"
         (DocumentUri.to_path uri));
+      let settings = Lsp_state.settings state in
       let lenses =
+        if not settings.Lsp_settings.codelens_uplc then []
+        else
         match Lsp_state.get_document state uri with
         | None -> []
         | Some doc ->
@@ -1038,10 +1045,9 @@ class cabol_lsp_server =
              ~uri ~text:doc.content ~range:c.range
              ~diagnostics:c.context.diagnostics doc.ast)
 
-    (* Inlay hints: P3 — annotate identifier uses with their PIC
-       clause. Restricts to top-level [OpIdentifier] operands for
-       now (qualified / array forms don't carry per-sub-identifier
-       locs in the AST). *)
+    (* Inlay hints: PIC clause + encoding + FIELD-INDEX. Each
+       hint class is toggleable via initializationOptions; see
+       Lsp_settings. *)
     method! on_req_inlay_hint ~notify_back:_ ~id:_ ~uri ~range () =
       Lsp_logger.log (Printf.sprintf "on_req_inlay_hint called for %s"
         (DocumentUri.to_path uri));
@@ -1051,6 +1057,8 @@ class cabol_lsp_server =
         match doc.ast with
         | None -> Linol_lwt.return None
         | Some prog ->
-          Linol_lwt.return (Some (Lsp_inlay.hints_for_range prog range))
+          let settings = Lsp_state.settings state in
+          Linol_lwt.return
+            (Some (Lsp_inlay.hints_for_range ~settings prog range))
 
   end

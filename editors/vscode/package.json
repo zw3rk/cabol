@@ -82,6 +82,26 @@
           "type": "boolean",
           "default": false,
           "description": "When a UPLC side-view is open, moving the cursor in the CABOL source reveals the first UPLC token that maps back to that source line."
+        },
+        "cabol.inlayHints.pic": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show PIC clause annotations next to identifier uses (MOVE/ADD/IF/etc.). Requires LSP restart."
+        },
+        "cabol.inlayHints.encoding": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show [PlutusData] / [ChurchEncoded] annotation at each level-01 binding. Requires LSP restart."
+        },
+        "cabol.inlayHints.fieldIndex": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show positional FIELD-INDEX annotations next to LINKAGE sub-fields. Requires LSP restart."
+        },
+        "cabol.codeLens.showGeneratedUplc": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the 'Show generated UPLC' code lens at the top of each procedure paragraph. Requires LSP restart."
         }
       }
     }

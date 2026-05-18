@@ -13,6 +13,9 @@ type t = {
     (* Captured from [initialize.rootUri]; used by the
        workspace/symbol provider to know where to look for
        *.cabol files. *)
+  mutable settings : Lsp_settings.t;
+    (* Parsed from initializationOptions at startup. Updated by
+       workspace/didChangeConfiguration if/when we wire that. *)
 }
 
 (* Create initial state *)
@@ -22,12 +25,16 @@ let create () = {
   client_capabilities = None;
   initialization_options = None;
   workspace_root = None;
+  settings = Lsp_settings.defaults;
 }
 
 let set_workspace_root state path =
   state.workspace_root <- path
 
 let workspace_root state = state.workspace_root
+
+let set_settings state s = state.settings <- s
+let settings state = state.settings
 
 (* Update client capabilities *)
 let set_client_capabilities state caps =

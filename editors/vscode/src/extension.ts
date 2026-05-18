@@ -72,6 +72,22 @@ export async function activate(context: vscode.ExtensionContext) {
         }
     };
     
+    // Forward the user's CABOL settings to the server. The server
+    // reads these once at initialize; on changes we prompt for a
+    // window reload (a lightweight LSP restart isn't exposed by
+    // vscode-languageclient pre-v9).
+    const cfg = vscode.workspace.getConfiguration('cabol');
+    const initializationOptions = {
+        inlayHints: {
+            pic: cfg.get<boolean>('inlayHints.pic', true),
+            encoding: cfg.get<boolean>('inlayHints.encoding', true),
+            fieldIndex: cfg.get<boolean>('inlayHints.fieldIndex', true),
+        },
+        codeLens: {
+            showGeneratedUplc: cfg.get<boolean>('codeLens.showGeneratedUplc', true),
+        },
+    };
+
     // Client options
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: 'file', language: 'cabol' }],
@@ -79,8 +95,28 @@ export async function activate(context: vscode.ExtensionContext) {
         traceOutputChannel: outputChannel,
         synchronize: {
             fileEvents: vscode.workspace.createFileSystemWatcher('**/*.cabol')
-        }
+        },
+        initializationOptions,
     };
+
+    // When the user changes any of our knobs, prompt to reload.
+    context.subscriptions.push(
+        vscode.workspace.onDidChangeConfiguration((e) => {
+            if (
+                e.affectsConfiguration('cabol.inlayHints') ||
+                e.affectsConfiguration('cabol.codeLens')
+            ) {
+                vscode.window.showInformationMessage(
+                    'CABOL: reload window to apply LSP setting changes.',
+                    'Reload',
+                ).then((choice) => {
+                    if (choice === 'Reload') {
+                        vscode.commands.executeCommand('workbench.action.reloadWindow');
+                    }
+                });
+            }
+        }),
+    );
     
     // Create and start the language client
     outputChannel.appendLine(`Starting LSP client with server: ${serverPath}`);

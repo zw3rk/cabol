@@ -22,6 +22,12 @@ val set_workspace_root : t -> string option -> unit
 (** Retrieve the workspace root if known. *)
 val workspace_root : t -> string option
 
+(** Replace the server-wide settings (parsed from initializationOptions). *)
+val set_settings : t -> Lsp_settings.t -> unit
+
+(** Retrieve the current settings. *)
+val settings : t -> Lsp_settings.t
+
 (** Get document information *)
 val get_document : t -> DocumentUri.t -> document_info option
 

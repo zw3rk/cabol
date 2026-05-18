@@ -304,29 +304,36 @@ let encoding_hints (prog : Ast.program) range =
   in
   ws_hints @ linkage_hints
 
-(** Build inlay hints for the requested [range] of [prog]. *)
-let hints_for_range prog range =
+(** Build inlay hints for the requested [range] of [prog].
+    [settings] turns each hint class on or off independently. *)
+let hints_for_range ?(settings=Lsp_settings.defaults) prog range =
   let pic_lookup = build_pic_lookup prog in
   let uses = collect_operand_uses prog in
   let use_hints =
-    List.filter_map (fun (id, loc) ->
-      if not (in_range range loc) then None
-      else
-        match Hashtbl.find_opt pic_lookup id with
-        | None -> None
-        | Some pic ->
-          let pos =
-            Position.create
-              ~line:(loc.Ast.line_end - 1)
-              ~character:loc.Ast.col_end
-          in
-          Some (InlayHint.create
-                  ~position:pos
-                  ~label:(`String (": " ^ pic))
-                  ~paddingLeft:true
-                  ~kind:InlayHintKind.Type ())
-    ) uses
+    if not settings.Lsp_settings.inlay_pic then []
+    else
+      List.filter_map (fun (id, loc) ->
+        if not (in_range range loc) then None
+        else
+          match Hashtbl.find_opt pic_lookup id with
+          | None -> None
+          | Some pic ->
+            let pos =
+              Position.create
+                ~line:(loc.Ast.line_end - 1)
+                ~character:loc.Ast.col_end
+            in
+            Some (InlayHint.create
+                    ~position:pos
+                    ~label:(`String (": " ^ pic))
+                    ~paddingLeft:true
+                    ~kind:InlayHintKind.Type ())
+      ) uses
   in
-  let enc_hints = encoding_hints prog range in
-  let idx_hints = field_index_hints prog range in
+  let enc_hints =
+    if settings.inlay_encoding then encoding_hints prog range else []
+  in
+  let idx_hints =
+    if settings.inlay_field_index then field_index_hints prog range else []
+  in
   use_hints @ enc_hints @ idx_hints
