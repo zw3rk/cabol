@@ -1,57 +1,59 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. VESTING-WITH-COPYBOOKS.
-       AUTHOR. "CABOL-TEST".
-       DATE-WRITTEN. "2025-06-28".
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+      *
+      * Vesting validator: beneficiary may claim once the deadline
+      * has passed; owner may cancel any time before. Demonstrates
+      * IF/ELSE branching plus VALIDATE SIGNATURE OF <pkh>.
+      *
+      * Historical note: this contract was originally written around
+      * the COPY ... REPLACING ==X== BY ==Y== directive. That family
+      * of macros is not currently supported in CABOL; the contract
+      * has been rewritten to inline the structures it needed. Plain
+      * COPY (without REPLACING) does work — see USAGE.md.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 CURRENT-TIME             USAGE IS TIMESTAMP.
-       01 MIN-LOVELACE            USAGE IS LOVELACE VALUE 2000000.
-       01 BENEFICIARY              USAGE IS PKH.
-       01 OWNER                    USAGE IS PKH.
+       01 WS-FLAGS.
+          05 WS-CURRENT-SLOT   PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
-      * Use copybook for datum structure
-       COPY common/plutus_datum
-            REPLACING ==CONTRACT-PREFIX== BY ==VESTING==.
       *
-      * Simple redeemer
+      * DATUM: vesting parameters.
+       01 VESTING-DATUM.
+          05 BENEFICIARY-PKH   PIC X(28).
+          05 OWNER-PKH         PIC X(28).
+          05 DEADLINE          PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: CLAIM / CANCEL discriminator.
        01 VESTING-REDEEMER.
-          05 ACTION                PIC X(10).
-             88 CLAIM-ACTION       VALUE "CLAIM".
-             88 CANCEL-ACTION      VALUE "CANCEL".
+          05 ACTION            PIC X(6).
+             88 CLAIM-ACTION   VALUE "CLAIM".
+             88 CANCEL-ACTION  VALUE "CANCEL".
       *
-      * Use copybook for script context
        01 VESTING-CONTEXT.
-          COPY common/script_context
-               REPLACING ==MAX-INPUTS== BY ==10==
-                         ==MAX-OUTPUTS== BY ==10==
-                         ==MAX-SIGNERS== BY ==5==.
+          05 TX-INFO.
+             10 CURRENT-SLOT   PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
       *
-      * Retrieve current time from validity range
-           MOVE VALID-FROM OF TX-VALID-RANGE OF TX-INFO 
-                OF VESTING-CONTEXT TO CURRENT-TIME.
-      * Get beneficiary and owner from datum
-           MOVE BENEFICIARY-PKH OF VESTING-DATUM TO BENEFICIARY.
-           MOVE OWNER-PKH OF VESTING-DATUM TO OWNER.
+           MOVE CURRENT-SLOT TO WS-CURRENT-SLOT.
       *
-      * Check if vesting period has passed
-           IF CURRENT-TIME >= DEADLINE OF VESTING-DATUM
-      * After deadline, only beneficiary can claim
-               VALIDATE SIGNATURE OF BENEFICIARY
+      *    After deadline: only the beneficiary's claim is allowed.
+      *    Before deadline: only the owner's cancel is allowed.
+           IF WS-CURRENT-SLOT >= DEADLINE
+              VALIDATE SIGNATURE OF BENEFICIARY-PKH
            ELSE
-      * Before deadline, only owner can cancel
-               IF CANCEL-ACTION OF VESTING-REDEEMER
-                   VALIDATE SIGNATURE OF OWNER
-               ELSE
-                   REJECT BECAUSE "Cannot claim before deadline"
-               END-IF
+              IF CANCEL-ACTION
+                 VALIDATE SIGNATURE OF OWNER-PKH
+              ELSE
+                 REJECT BECAUSE "Cannot claim before deadline"
+              END-IF
            END-IF.
       *
            ACCEPT.

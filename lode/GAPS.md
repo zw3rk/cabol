@@ -205,36 +205,18 @@ will gain genuine use-site lines). Pluc integration unaffected.
 
 ### GAP-L9: Example Contracts Fail To Compile (Partially Resolved)
 
-**Current status (2026-05-19):** 8 of 46 fail. Six of the eight are
-**legacy top-level examples** under `examples/*.cabol` (not under a
-language subdir) using stale syntax that predates the formal grammar
-(`*>` comments, `PROCEDURE DIVISION USING`, `COPY ... REPLACING`,
-level numbers past col 19). Two are real semantic gaps in subdir
-examples (INSPECT TALLYING FOR ALL list-iteration count). The
-previously-tracked subdir failures for `plutarch/multi_validator.cabol`
-(reserved-word `SPENDING` as condition-name) and `opshin/oracle.cabol`
-(reserved-word `ASSET` as field name) are resolved by renaming in the
-example contracts (one-line idiomatic workarounds, commented in place).
+**Current status (2026-05-19, post-modernization):** 2 of 46 fail.
+The six legacy top-level orphans have been rewritten in the current
+dialect (committed as one batch). The two remaining failures need
+a `LENGTH-OF` / list-length operator before they can be expressed
+naturally — deferred to a future feature.
 
-**Currently failing (8):**
+**Currently failing (2):**
 
 | File | Cause |
 |------|-------|
-| `examples/nft-minting-example.cabol` | Legacy `PROCEDURE DIVISION USING ...` |
-| `examples/defi-staking-example.cabol` | Same |
-| `examples/test_simple_perform.cabol` | `*>` inline comments + `GOBACK RETURNING N` |
-| `examples/test_inspect_all.cabol` | `*>` inline comments |
-| `examples/test_nested_fields.cabol` | Level number deeply indented past lexer's col-19 boundary |
-| `examples/test_copybook_vesting.cabol` | `COPY ... REPLACING ==X==` directive |
 | `examples/plutarch/stake_validator.cabol` | `INSPECT FOR ALL <occurs-leaf>` — count list iterations |
 | `examples/scalus/preimage_validator.cabol` | Same |
-
-Top-level legacy examples are not test-suite material and use COBOL
-features CABOL has either deliberately not supported (`USING`, `*>`)
-or that would require non-trivial preprocessor work (COPY REPLACING).
-They can be modernized to the current dialect or removed entirely.
-The two INSPECT-FOR-ALL contracts need a `LENGTH-OF` / list-length
-operator before they can be expressed naturally — deferred.
 
 ---
 

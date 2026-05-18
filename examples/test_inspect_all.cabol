@@ -1,30 +1,31 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. INSPECT-ALL-TEST.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+      *
+      * Demonstrates INSPECT TALLYING ... FOR ALL <needle>.
+      * Counts the number of occurrences of WS-NEEDLE inside the
+      * WS bytestring TEXT-DATA.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 TEXT-DATA PIC X(50) VALUE "HELLO WORLD HELLO CABOL HELLO TEST".
+       01 TEXT-DATA  PIC X(50)
+              VALUE "HELLO WORLD HELLO CABOL HELLO TEST".
        01 CHAR-COUNT PIC 9(5) VALUE 0.
-       01 WORD-COUNT PIC 9(5) VALUE 0.
+       01 WS-NEEDLE  PIC X(1) VALUE "L".
       *
        LINKAGE SECTION.
-       01 INPUT-DATA.
-          05 SEARCH-CHAR PIC X(1).
+       01 D-DATUM.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.
-           DISPLAY "Testing INSPECT with ALL"
-           
-           *> Count all occurrences of a character
-           INSPECT TEXT-DATA TALLYING CHAR-COUNT FOR ALL SEARCH-CHAR
-           
-           *> Count specific identifier
-           INSPECT TEXT-DATA TALLYING WORD-COUNT FOR SEARCH-CHAR
-           
-           DISPLAY "Character count complete"
-           GOBACK RETURNING 0.
+      *    Count every occurrence of WS-NEEDLE in TEXT-DATA.
+           INSPECT TEXT-DATA TALLYING CHAR-COUNT FOR ALL WS-NEEDLE.
+      *
+           ACCEPT.
       *
        END CONTRACT INSPECT-ALL-TEST.

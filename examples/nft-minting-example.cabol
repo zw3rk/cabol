@@ -1,127 +1,89 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. NFT-MINTING-EXAMPLE.
        AUTHOR. "CABOL-EXAMPLES".
-       VERSION. "1.0.0".
-      *****************************************************************
-      * Example NFT minting contract using token copybooks
-      *****************************************************************
-       
+       DATE-WRITTEN. "2026-05-19".
+      *
+      * Multi-action NFT-style validator demonstrating EVALUATE on a
+      * REDEEMER discriminator field. Three branches: MINT (require
+      * exactly one token), BURN (allow any positive count), and
+      * UPDATE (require the specified UTXO is being spent).
+      *
+      * For minimum-viable NFT minting, see examples/aiken/nft_minting.
+      * That contract is the tested reference; this one elaborates the
+      * EVALUATE-with-redeemer-action idiom that real-world contracts
+      * use to multiplex multiple endpoints behind one policy.
+      *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
-       
+      *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      * Include token management structures
-       COPY domain/tokens/minting-policy
-            REPLACING ==PREFIX== BY ==NFT-==
-                      ==MAX-MINTS== BY ==10==.
-       
-       COPY domain/tokens/token-metadata
-            REPLACING ==PREFIX== BY ==NFT-==.
-       
-       COPY domain/tokens/nft-validation
-            REPLACING ==PREFIX== BY ==NFT-==.
-       
-      * Include signature validation for minting authority
-       COPY common/signature-validation
-            REPLACING ==PREFIX== BY ==AUTH-==
-                      ==MAX-SIGNERS== BY ==3==
-                      ==MIN-REQUIRED== BY ==2==.
-       
-       01 WS-VALIDATION.
-          05 WS-TOKEN-EXISTS        PIC X VALUE 'N'.
-          05 WS-METADATA-HASH       USAGE IS DATUM-HASH.
-       
+       01 WS-FLAGS.
+          05 WS-UTXO-FOUND     PIC X VALUE 'N'.
+             88 UTXO-FOUND     VALUE 'Y'.
+          05 WS-IDX            PIC 9(2).
+      *
        LINKAGE SECTION.
+      *
+      * DATUM: unused for a minting policy.
        01 MINTING-DATUM.
-          05 MINT-REQUEST.
-             10 TOKEN-TO-MINT     USAGE IS ASSET-NAME.
-             10 MINT-QUANTITY     USAGE IS TOKEN-AMOUNT.
-             10 RECIPIENT         PIC X(118).
-          05 METADATA.
-             10 NFT-NAME          PIC X(64).
-             10 NFT-IMAGE-URL     PIC X(128).
-             10 NFT-ATTRIBUTES    PIC X(500).
-       
-       01 MINTING-REDEEMER.
-          05 ACTION                PIC X(10).
-             88 MINT-NFT           VALUE "MINT".
-             88 BURN-NFT           VALUE "BURN".
-             88 UPDATE-METADATA    VALUE "UPDATE".
-       
+          05 FILLER            PIC X(1).
+      *
+      * REDEEMER: action discriminator + UTXO reference.
+       01 MINT-REDEEMER.
+          05 ACTION            PIC X(6).
+             88 MINT-ACTION    VALUE "MINT".
+             88 BURN-ACTION    VALUE "BURN".
+             88 UPDATE-ACTION  VALUE "UPDATE".
+          05 UTXO-TX-HASH      PIC X(64).
+          05 UTXO-INDEX        PIC 9(5).
+      *
        01 SCRIPT-CONTEXT.
-          COPY common/script_context
-               REPLACING ==MAX-INPUTS== BY ==3==
-                         ==MAX-OUTPUTS== BY ==3==
-                         ==MAX-SIGNERS== BY ==3==.
-       
-       PROCEDURE DIVISION USING MINTING-DATUM MINTING-REDEEMER SCRIPT-CONTEXT.
-       
+          05 TX-INFO.
+             10 INPUTS OCCURS 10 TIMES.
+                15 INPUT-TX-HASH PIC X(64).
+                15 INPUT-INDEX   PIC 9(5).
+             10 MINT-AMOUNT     PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
        MAIN-VALIDATION.
-      * Initialize NFT validation data
-           MOVE TOKEN-TO-MINT OF MINT-REQUEST TO NFT-NFT-NAME.
-           MOVE MINT-QUANTITY OF MINT-REQUEST TO NFT-NEW-TOTAL-SUPPLY.
-           
-      * Route based on action
+      *
            EVALUATE TRUE
-               WHEN MINT-NFT
-                   PERFORM VALIDATE-MINTING
-               WHEN BURN-NFT
-                   PERFORM VALIDATE-BURNING
-               WHEN UPDATE-METADATA
-                   EXIT PROGRAM RETURNING FALSE
-               WHEN OTHER
-                   EXIT PROGRAM RETURNING FALSE
+              WHEN MINT-ACTION
+                 PERFORM VALIDATE-MINTING
+              WHEN BURN-ACTION
+                 PERFORM VALIDATE-BURNING
+              WHEN UPDATE-ACTION
+                 REJECT BECAUSE "Update endpoint not yet authorized"
+              WHEN OTHER
+                 REJECT BECAUSE "Unknown action"
            END-EVALUATE.
-           
-           EXIT PROGRAM RETURNING TRUE.
-       
+           ACCEPT.
+      *
        VALIDATE-MINTING.
-      * Check if this is a one-time mint
-           IF NFT-ONE-TIME-MINT AND MINT-QUANTITY > 1
-               EXIT PROGRAM RETURNING FALSE
+      *    NFT semantics: exactly one token minted.
+           IF NOT MINT-AMOUNT = 1
+              REJECT BECAUSE "Must mint exactly one NFT"
            END-IF.
-           
-      * Verify minting authority (multi-sig)
-           MOVE 0 TO AUTH-SIGNATURES-PROVIDED.
-           PERFORM VARYING AUTH-SIGNER-INDEX FROM 1 BY 1 
-                   UNTIL AUTH-SIGNER-INDEX > AUTH-TOTAL-SIGNERS
-               IF SIGNATORY-PKH OF TX-SIGNATORIES(AUTH-SIGNER-INDEX) 
-                  = AUTH-SIGNER-PKH OF AUTH-SIGNER(AUTH-SIGNER-INDEX)
-                   ADD 1 TO AUTH-SIGNATURES-PROVIDED
-               END-IF
+      *
+      *    The redeemer-named UTXO must be among the spent inputs —
+      *    ensures the policy is one-shot relative to that output.
+           MOVE 'N' TO WS-UTXO-FOUND.
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 10 OR UTXO-FOUND
+              IF INPUT-TX-HASH(WS-IDX) = UTXO-TX-HASH
+                 AND INPUT-INDEX(WS-IDX) = UTXO-INDEX
+                 MOVE 'Y' TO WS-UTXO-FOUND
+              END-IF
            END-PERFORM.
-           
-      * Check if we have enough signatures
-           IF AUTH-SIGNATURES-PROVIDED < AUTH-REQUIRED-SIGNATURES
-               EXIT PROGRAM RETURNING FALSE
+           IF NOT UTXO-FOUND
+              REJECT BECAUSE "Required UTXO not spent"
            END-IF.
-           
-      * Validate metadata
-           MOVE NFT-NAME OF METADATA TO NFT-TOKEN-NAME.
-           MOVE NFT-IMAGE-URL OF METADATA TO NFT-TOKEN-IMAGE.
-           SET NFT-METADATA-OK TO TRUE.
-       
+      *
        VALIDATE-BURNING.
-      * Only the current owner can burn
-           SET NFT-OP-BURN TO TRUE.
-           
-      * Check if burning is allowed
-           IF NOT NFT-BURNING-ALLOWED
-               EXIT PROGRAM RETURNING FALSE
+      *    Burning permitted only when MINT-AMOUNT is negative.
+           IF MINT-AMOUNT >= 0
+              REJECT BECAUSE "Burn requires negative mint amount"
            END-IF.
-           
-      * Verify the NFT exists in inputs
-           SET NFT-NFT-NOT-FOUND TO TRUE.
-           PERFORM VARYING WS-INDEX FROM 1 BY 1
-                   UNTIL WS-INDEX > 3 OR NFT-NFT-EXISTS
-               IF INPUT-TX-HASH OF TX-INPUTS(WS-INDEX) NOT = SPACES
-                   SET NFT-NFT-EXISTS TO TRUE
-               END-IF
-           END-PERFORM.
-           
-           IF NFT-NFT-NOT-FOUND
-               EXIT PROGRAM RETURNING FALSE
-           END-IF.
-       
+      *
        END CONTRACT NFT-MINTING-EXAMPLE.
