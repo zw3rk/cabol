@@ -20,17 +20,20 @@ let diagnostics_from_parse_error (error : Cabol_parser.Parse.parse_error) : Diag
     ~source:"cabol"
     ~message:error.message
 
-(* Create diagnostics from parsing result *)
-let create_diagnostics ~filename content =
+(* Parse once and return both the diagnostics (parse-error or
+   generic-exception, if any) AND the parsed program (if it
+   succeeded). The previous split-into-two-helpers shape parsed
+   the source TWICE per keystroke. *)
+let parse_with_diagnostics ~filename content
+    : Ast.program option * Diagnostic.t list =
   try
     match Cabol_parser.Parse.parse_string ~filename content with
-    | Ok _prog -> []  (* No parse errors *)
-    | Error err -> [diagnostics_from_parse_error err]
+    | Ok prog -> (Some prog, [])
+    | Error err -> (None, [diagnostics_from_parse_error err])
   with
   | Cabol_parser.Parse.ParseError err ->
-      [diagnostics_from_parse_error err]
+      (None, [diagnostics_from_parse_error err])
   | e ->
-      (* Generic error *)
       let loc = {
         Ast.filename = filename;
         line_start = 1;
@@ -39,11 +42,19 @@ let create_diagnostics ~filename content =
         col_end = 1;
       } in
       let range = Lsp_protocol.ast_loc_to_range loc in
-      [Diagnostic.create ()
+      let diag = Diagnostic.create ()
         ~range
         ~severity:DiagnosticSeverity.Error
         ~source:"cabol"
-        ~message:(Printexc.to_string e)]
+        ~message:(Printexc.to_string e)
+      in
+      (None, [diag])
+
+(* Compatibility shim: some callers (and the original public
+   signature) only want diagnostics. *)
+let create_diagnostics ~filename content =
+  let _, diags = parse_with_diagnostics ~filename content in
+  diags
 
 (* Document-level checks that AREN'T covered by Cabol_validation.Validator
    or Cabol_validation.Type_checker, plus a couple of CABOL-specific
@@ -138,20 +149,23 @@ let document_diagnostic ~severity ~source message =
     ~message
 
 (* Run the same validator chain that cabol.ml runs at compile time.
+   Single parse — the result is reused for every downstream stage.
    Stages are wrapped in [try] so a failure at stage N doesn't hide
    diagnostics from earlier stages. *)
 let analyze_document ~filename content =
-  let parse_diagnostics = create_diagnostics ~filename content in
-  match parse_diagnostics with
-  | _ :: _ ->
-      (* Parse errors present, skip downstream stages — they need a
-         well-formed AST. *)
-      (None, parse_diagnostics)
-  | [] ->
+  match parse_with_diagnostics ~filename content with
+  | None, parse_diags ->
+      (* Parse failed; downstream stages need a well-formed AST. *)
+      (None, parse_diags)
+  | Some _, (_ :: _ as parse_diags) ->
+      (* Parse surfaced diagnostics but still returned an AST.
+         The current parser never does this, but be defensive — if
+         it ever starts emitting warning-level parse diags, surface
+         them without running downstream stages that may misbehave
+         on a partial AST. *)
+      (None, parse_diags)
+  | Some prog, [] ->
       (try
-        match Cabol_parser.Parse.parse_string ~filename content with
-        | Error _ -> (None, [])
-        | Ok prog ->
           let basic = validate_semantics prog in
           (* Semantic validation (same call cabol.ml makes). *)
           let validator_diags =
