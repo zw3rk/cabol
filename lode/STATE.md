@@ -103,7 +103,8 @@ requires QCheck flake change; no immediate need).
 | Core transform | DONE | All DONE statements above transform correctly |
 | Field position tracking | DONE | Via field_analysis.ml |
 | REDEFINES support | DONE | Numeric extraction from PIC X |
-| Location tracking | DONE | Via add_locations.ml pipeline |
+| Location tracking | DONE | Via `add_locations_enhanced.ml`. `build_split_loc_map` returns (decl, use) maps so the source-map layer can prefer use-site positions over declarations (GAP-L10, 2026-05-17/18) |
+| CPS well-formedness validator | DONE | `cps_validator.ml` runs between optimize and codegen; catches free TVars with the original CABOL identifier still in scope. Free-continuation check exists but not invoked (codegen has a deliberate fallback) |
 | Transform error handling | DONE | Descriptive error messages |
 | Loop accumulator threading | DONE | Mutated vars threaded through fix combinator |
 | Array element assignment | DONE | Static + dynamic index via ListUpdate / fix combinator (GAP-H9) |

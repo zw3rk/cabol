@@ -52,19 +52,29 @@ Previously identified dead code has been cleaned up:
 
 ### Counter State (CPS/UPLC Name Generation)
 
+Currently LIVE in the compiled library set (per `src/cps/dune` and `src/uplc/dune`):
+
 | Location | Variable | Type | Purpose |
 |----------|----------|------|---------|
-| `cps_ast.ml` | `fresh_var_counter` | `ref int` | Generate unique CPS variable names |
-| `cps_ast.ml` | `loop_counter` | `ref int` | Generate unique loop identifiers |
-| `cps_ast.ml` | `fresh_cont_counter` | `ref int` | Generate unique continuation names |
-| `uplc_ast.ml` | `name_counter` | `ref int` | Generate unique UPLC names |
-| `codegen_textual.ml` | `counter` | `ref int` | Local counter for codegen |
-| `transform_utils.ml` | `var_counter` | `ref int` | Transform utility counter |
-| `statement_locations.ml` | `counter` | `ref int` | Location tracking counter |
-| `span_tree_enhanced.ml` | `span_counter` | `ref int` | Span ID generation |
+| `transform_utils.ml` | `var_counter` | `ref int` | Source of every fresh CPS variable / continuation name; consumed by `fresh_var` and `fresh_cont` |
+| `transform_utils.ml` | `current_stmt_loc` | `loc option ref` | Holds the loc of the statement currently being transformed so freshly-minted names can be associated with it in `fresh_var_locs` |
+| `transform_utils.ml` | `fresh_var_locs` | `(string, loc) Hashtbl.t` | Per-name table of synthesized-name → use-site loc, consumed by the source-map layer |
+| `codegen_textual.ml` | `codegen_counter` | `ref int` | UPLC codegen unique-name source |
+| `span_tree_enhanced.ml` | `span_counter` | `ref int` | Span ID generation for the source-map layer |
+| `uplc_ast.ml` | (name counter via `reset_names`) | internal | UPLC name interning |
 
-**Status:** All 8 counters are reset at pipeline start (Phase 1.2 fix). Deterministic
-across runs within a single process invocation.
+**Reset surface:** `Cabol.reset_all_counters` (CLI compile / LSP-server initialize)
+and `Compile_helper.compile_to_uplc` (LSP `cabol.compileToUplc`) both call into
+`Transform_utils.reset_var_counter` (clears `var_counter`, `current_stmt_loc`,
+`fresh_var_locs`), `Codegen_textual.reset_codegen_counter`,
+`Span_tree_enhanced.reset_span_counter`, and `Uplc_ast.reset_names`. Two reset call
+sites must stay in sync — adding a new compile entry point needs the same reset
+sequence.
+
+Historic counters in `cps_ast.ml` (`fresh_var_counter`, `loop_counter`,
+`fresh_cont_counter`) and `statement_locations.ml` were removed when those modules
+were retired during the 2026-05-17/18 dead-code sweep — see the
+"Location Tracking (Resolved)" and DEBT-D3 sections below.
 
 **Ideal fix:** Thread a counter through function parameters or use a state monad.
 Current reset approach is acceptable for correctness but fragile if new compilation

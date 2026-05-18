@@ -50,13 +50,13 @@ CABOL Source (.cabol)
 
 | Library | Directory | Key Modules | Purpose |
 |---------|-----------|-------------|---------|
-| `cabol.common` | `src/common/` | ast, ast_pp, source_map, type_expansion, optimization_level | Shared types and AST |
+| `cabol.common` | `src/common/` | ast, ast_pp, source_map, type_expansion, optimization_level, cip57 | Shared types and AST |
 | `cabol.parser` | `src/parser/` | lexer, parser, parse, hierarchy_builder, error_report, syntax_helper | Frontend parsing |
-| `cabol.cps` | `src/cps/` | cps_ast, cps_pp, transform, transform_expr, transform_validate, transform_context, transform_utils, optimize, field_analysis, field_resolver, add_locations, statement_locations | CPS transformation |
-| `cabol.uplc` | `src/uplc/` | uplc_ast, uplc_pp, uplc_pp_compact, codegen_textual, structural_validator, optimize, validator, source_map_v3, span_final_complete | UPLC backend |
-| `cabol.validation` | `src/validation/` | validator | Semantic validation |
+| `cabol.cps` | `src/cps/` | cps_ast, cps_pp, transform, transform_expr, transform_validate, transform_perform, transform_evaluate, transform_context, transform_utils, transform_perf, transform_error, cps_validator, optimize, field_analysis, field_resolver, add_locations_enhanced, redefines_types, redefines_utils | CPS transformation |
+| `cabol.uplc` | `src/uplc/` | uplc_ast, uplc_pp, codegen_textual, structural_validator, optimize, cse, validator, source_map_v3, span_final_complete, span_tree_enhanced, span_flatten_stack, position_tracker, vlq_encoder, list_helpers | UPLC backend |
+| `cabol.validation` | `src/validation/` | validator, type_checker | Semantic validation |
 | `cabol.preprocessor` | `src/preprocessor/` | preprocessor, preprocessor_cache | COPY/REPLACE preprocessing |
-| `cabol.lsp` | `src/lsp/` | cabol_lsp_server, lsp_utils, analysis_engine, diagnostics, lsp_protocol, lsp_state, lsp_folding, document_manager | Language server |
+| `cabol.lsp` | `src/lsp/` | cabol_lsp_server, lsp_utils, diagnostics, lsp_protocol, lsp_state, lsp_folding, document_manager, compile_helper, lsp_inlay, lsp_rename, lsp_semantic_tokens, lsp_code_actions, lsp_workspace, lsp_settings, lsp_types, lsp_logger | Language server |
 
 ### Executables
 
