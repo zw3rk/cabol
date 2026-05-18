@@ -345,6 +345,7 @@ class cabol_lsp_server =
           (SemanticTokensOptions.create
              ~legend:Lsp_semantic_tokens.legend
              ~full:(`Bool true) ()))
+        ~codeActionProvider:(`Bool true)
       in
       
       let result = InitializeResult.create ()
@@ -986,6 +987,23 @@ class cabol_lsp_server =
         Lsp_logger.log
           (Printf.sprintf "Unknown executeCommand: %s" command);
         Linol_lwt.return `Null
+
+    (* Code actions: P6 — quick fixes tied to live diagnostics.
+       First iteration only offers END-CONTRACT-name alignment;
+       grows as we identify more one-line fixes. *)
+    method! on_req_code_action ~notify_back:_ ~id:_ (c : CodeActionParams.t) =
+      Lsp_logger.log (Printf.sprintf "on_req_code_action called for %s"
+        (DocumentUri.to_path c.textDocument.uri));
+      let uri = c.textDocument.uri in
+      match Lsp_state.get_document state uri with
+      | None -> Linol_lwt.return None
+      | Some doc ->
+        match doc.ast with
+        | None -> Linol_lwt.return None
+        | Some prog ->
+          Linol_lwt.return
+            (Lsp_code_actions.actions_for_document
+               ~uri ~text:doc.content ~range:c.range prog)
 
     (* Inlay hints: P3 — annotate identifier uses with their PIC
        clause. Restricts to top-level [OpIdentifier] operands for

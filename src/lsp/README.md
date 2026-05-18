@@ -18,10 +18,12 @@ Advertised by `initialize` and verified live:
 | Folding range | DONE | Division, section, paragraph blocks |
 | Completion | DONE | Context-aware (after PERFORM → paragraphs; after MOVE → vars; after IF → condition names; after PIC → common clauses) |
 | Document formatting | DONE | Whole-document only |
-| Rename | NOT IMPLEMENTED | Tracked as a separate task; do not advertise as a capability |
-| Code actions | NOT IMPLEMENTED | Planned |
-| Inlay hints | NOT IMPLEMENTED | Planned |
-| Semantic tokens | NOT IMPLEMENTED | Static TextMate grammar still used by the VSCode extension |
+| Rename | DONE | Textual word-boundary scan; renames in-buffer (P4) |
+| Code actions | DONE | One quick fix today — END-CONTRACT name alignment. More to come (P6) |
+| Inlay hints | DONE | PIC clause next to MOVE/ADD/SUBTRACT operands (P3). Qualified/array refs deferred |
+| Semantic tokens | DONE | AST-classified: paragraph→function, level-01→parameter, WS→variable, 88-level→enumMember (P5) |
+| `cabol.compileToUplc` executeCommand | DONE | Returns `{uplc, sourcemap, errors}` for an open URI (P2) |
+| Code lens "Show generated UPLC" | DONE | One lens per paragraph (P2) |
 
 ## Modules
 
@@ -85,16 +87,17 @@ The server logs to `~/.cabol-lsp.log` (see `lsp_logger.ml`). Set
 
 ## Roadmap
 
-Tracked separately in the project task list. Current priorities (top-down):
+P0–P6 from the 2026-05-18 LSP overhaul have all landed (diagnostic
+parity, executeCommand + CodeLens, inlay hints, rename, semantic
+tokens, code actions). Follow-up work — none currently tracked,
+but candidates:
 
-1. **Diagnostic parity** — make LSP diagnostics match `cabol compile`
-   by running the full validator chain (`Cabol_validation.Validator`,
-   `Cabol_validation.Type_checker`, `Cabol_cps.Cps_validator`,
-   `Cabol_uplc.Structural_validator`).
-2. **Source-map-backed UPLC preview** — leverages the GAP-L10 source
-   map we just landed.
-3. **Inlay hints** — PIC type, FIELD-INDEX position, encoding
-   (PlutusData / ChurchEncoded).
-4. **Rename refactoring**.
-5. **Semantic tokens** — replaces the static TextMate highlighting.
-6. **Code actions / quick fixes**.
+- Broaden inlay hints to walk IF / EVALUATE conditions and
+  qualified / array operands (would need richer AST loc info).
+- More code actions: rename-on-reserved-keyword-collision, insert
+  missing END-IF / END-PERFORM tied to specific parse errors.
+- Workspace symbols / workspace-wide rename.
+- Incremental document sync (currently full-content).
+- VSCode-side wiring of `cabol.compileToUplc` to a side-by-side
+  view that consumes the returned source map for click-through
+  navigation.
