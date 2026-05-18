@@ -207,6 +207,51 @@ let in_range (range : Range.t) (loc : Ast.loc) =
   in
   after_start && before_end
 
+(* ── FIELD-INDEX hints at LINKAGE sub-fields ─────────────────────── *)
+
+(** Each direct subordinate of a LINKAGE level-01 maps to a
+    positional index in the parent Constr (the V3 codegen emits
+    UnConstrData → SndPair → TailList^N → HeadList for it). When
+    the source carries an explicit [FIELD-INDEX N] clause, that
+    overrides the positional default. We surface BOTH cases:
+
+      05 BLOCK-NUMBER         PIC 9(10).        [idx 0]
+      05 CURRENT-DIFFICULTY   PIC 9(2).         [idx 1]
+      05 MINT FIELD-INDEX 4   ...                [FIELD-INDEX 4]
+
+    Helps the reader correlate source layout with the codegen
+    chain visible in the UPLC view. *)
+let field_index_hints (prog : Ast.program) range =
+  let acc = ref [] in
+  List.iter (fun (_name, _loc, entries) ->
+    let pos = ref 0 in
+    List.iter (fun (entry : Ast.data_entry Ast.node) ->
+      match entry.node with
+      | Ast.DataDescription d ->
+        if in_range range entry.loc then begin
+          let label =
+            match d.field_index with
+            | Some n -> Printf.sprintf " [FIELD-INDEX %d]" n
+            | None -> Printf.sprintf " [idx %d]" !pos
+          in
+          let p =
+            Position.create
+              ~line:(entry.loc.line_start - 1)
+              ~character:(entry.loc.col_start + String.length d.name)
+          in
+          acc := InlayHint.create
+                   ~position:p
+                   ~label:(`String label)
+                   ~paddingLeft:true
+                   ~kind:InlayHintKind.Parameter ()
+                 :: !acc
+        end;
+        incr pos
+      | Ast.ConditionName _ -> ()
+    ) entries
+  ) prog.data.node.linkage_records;
+  List.rev !acc
+
 (* ── Encoding hints at level-01 binders ─────────────────────────── *)
 
 (** The CPS pipeline classifies every top-level identifier as
@@ -283,4 +328,5 @@ let hints_for_range prog range =
     ) uses
   in
   let enc_hints = encoding_hints prog range in
-  use_hints @ enc_hints
+  let idx_hints = field_index_hints prog range in
+  use_hints @ enc_hints @ idx_hints
