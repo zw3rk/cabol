@@ -3,7 +3,7 @@
  (public_name cabol.lsp)
  (ocamlopt_flags (:standard))
  (ocamlc_flags (:standard))
- (modules lsp_types lsp_protocol lsp_state lsp_utils diagnostics document_manager cabol_lsp_server lsp_logger lsp_folding compile_helper lsp_inlay lsp_rename)
+ (modules lsp_types lsp_protocol lsp_state lsp_utils diagnostics document_manager cabol_lsp_server lsp_logger lsp_folding compile_helper lsp_inlay lsp_rename lsp_semantic_tokens)
  (libraries
    cabol.parser
    cabol.common

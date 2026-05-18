@@ -158,6 +158,36 @@ class cabol_lsp_server =
             (Yojson.Safe.to_string result));
           Linol_lwt.return result
           
+      | "textDocument/semanticTokens/full" ->
+          Lsp_logger.log "Handling semanticTokens/full request";
+          let result =
+            try
+              match params with
+              | Some (`Assoc p) ->
+                let uri =
+                  match List.assoc "textDocument" p with
+                  | `Assoc td ->
+                    (match List.assoc "uri" td with
+                     | `String u -> DocumentUri.t_of_yojson (`String u)
+                     | _ -> raise Not_found)
+                  | _ -> raise Not_found
+                in
+                (match Lsp_state.get_document state uri with
+                 | None -> `Null
+                 | Some doc ->
+                   match doc.ast with
+                   | None -> `Null
+                   | Some prog ->
+                     let tokens =
+                       Lsp_semantic_tokens.tokens_for_document
+                         prog doc.content
+                     in
+                     SemanticTokens.yojson_of_t tokens)
+              | _ -> `Null
+            with _ -> `Null
+          in
+          Linol_lwt.return result
+
       | "textDocument/rename" ->
           Lsp_logger.log "Handling rename request";
           let result =
@@ -311,6 +341,10 @@ class cabol_lsp_server =
           ~commands:["cabol.compileToUplc"] ())
         ~inlayHintProvider:(`Bool true)
         ~renameProvider:(`Bool true)
+        ~semanticTokensProvider:(`SemanticTokensOptions
+          (SemanticTokensOptions.create
+             ~legend:Lsp_semantic_tokens.legend
+             ~full:(`Bool true) ()))
       in
       
       let result = InitializeResult.create ()
