@@ -203,6 +203,47 @@ export function registerUplcView(
     ),
   );
 
+  /* Free cached artifacts when the underlying CABOL source closes.
+     Without this the Map grows for every opened-then-closed file
+     across the lifetime of the extension host. We also close any
+     cabol-uplc editor backed by the artifact so the side view
+     doesn't linger as a "stale" buffer. */
+  context.subscriptions.push(
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      if (doc.languageId !== 'cabol') return;
+      const sourceKey = doc.uri.toString();
+      if (!artifacts.has(sourceKey)) return;
+      artifacts.delete(sourceKey);
+      const uplcUri = makeUplcUri(doc.uri).toString();
+      vscode.window.visibleTextEditors
+        .filter((ed) => ed.document.uri.toString() === uplcUri)
+        .forEach((ed) => {
+          // Best-effort close: VSCode doesn't expose an editor-level
+          // close API, but hiding the editor frees the doc when no
+          // other view holds it.
+          vscode.window
+            .showTextDocument(ed.document, { preview: false })
+            .then(() =>
+              vscode.commands.executeCommand(
+                'workbench.action.closeActiveEditor',
+              ),
+            );
+        });
+    }),
+  );
+
+  /* Same when a CABOL file is renamed / moved — the URI key
+     becomes stale. Drop the entry; the next showGeneratedUplc
+     will rebuild it under the new URI. */
+  context.subscriptions.push(
+    vscode.workspace.onDidRenameFiles((e) => {
+      for (const file of e.files) {
+        const oldKey = file.oldUri.toString();
+        if (artifacts.has(oldKey)) artifacts.delete(oldKey);
+      }
+    }),
+  );
+
   /* Compile + open in side panel. */
   context.subscriptions.push(
     vscode.commands.registerCommand('cabol.showGeneratedUplc', async () => {
