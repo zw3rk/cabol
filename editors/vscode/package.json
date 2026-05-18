@@ -42,8 +42,28 @@
       {
         "command": "cabol.showOutput",
         "title": "CABOL: Show Language Server Output"
+      },
+      {
+        "command": "cabol.showGeneratedUplc",
+        "title": "CABOL: Show Generated UPLC",
+        "icon": "$(zap)"
       }
     ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "cabol.showGeneratedUplc",
+          "when": "editorLangId == cabol",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "cabol.showGeneratedUplc",
+          "when": "editorLangId == cabol"
+        }
+      ]
+    },
     "configuration": {
       "title": "CABOL",
       "properties": {

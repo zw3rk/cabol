@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { 
+import {
     LanguageClient,
     LanguageClientOptions,
     ServerOptions,
-    TransportKind 
+    TransportKind
 } from 'vscode-languageclient/node';
+import { registerUplcView } from './uplcView';
 
 let client: LanguageClient;
 let statusBarItem: vscode.StatusBarItem;
@@ -95,6 +96,11 @@ export async function activate(context: vscode.ExtensionContext) {
         outputChannel.appendLine('CABOL Language Server started successfully');
         statusBarItem.text = '$(check) CABOL LSP: Ready';
         statusBarItem.tooltip = `LSP running: ${serverPath}`;
+        // Wire the "Show Generated UPLC" command + virtual-document
+        // provider + selection sync. Registration is gated on a
+        // successful LSP start because all of it relies on the
+        // workspace/executeCommand round-trip.
+        registerUplcView(context, client, outputChannel);
     } catch (error) {
         outputChannel.appendLine(`Failed to start CABOL Language Server: ${error}`);
         statusBarItem.text = '$(error) CABOL LSP: Failed';
