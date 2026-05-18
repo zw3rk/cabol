@@ -158,6 +158,49 @@ class cabol_lsp_server =
             (Yojson.Safe.to_string result));
           Linol_lwt.return result
           
+      | "textDocument/rename" ->
+          Lsp_logger.log "Handling rename request";
+          let result =
+            try
+              match params with
+              | Some (`Assoc p) ->
+                let uri =
+                  match List.assoc "textDocument" p with
+                  | `Assoc td ->
+                    (match List.assoc "uri" td with
+                     | `String u -> DocumentUri.t_of_yojson (`String u)
+                     | _ -> raise Not_found)
+                  | _ -> raise Not_found
+                in
+                let position =
+                  match List.assoc "position" p with
+                  | `Assoc pp ->
+                    let line = match List.assoc "line" pp with
+                      | `Int l -> l | _ -> raise Not_found in
+                    let character = match List.assoc "character" pp with
+                      | `Int c -> c | _ -> raise Not_found in
+                    Position.create ~line ~character
+                  | _ -> raise Not_found
+                in
+                let new_name = match List.assoc "newName" p with
+                  | `String s -> s
+                  | _ -> raise Not_found
+                in
+                (match Lsp_state.get_document state uri with
+                 | None -> `Null
+                 | Some doc ->
+                   match self#get_word_at_position doc.content position with
+                   | None -> `Null
+                   | Some old_name ->
+                     match Lsp_rename.workspace_edit
+                             ~uri ~text:doc.content ~old_name ~new_name with
+                     | None -> `Null
+                     | Some edit -> WorkspaceEdit.yojson_of_t edit)
+              | _ -> `Null
+            with _ -> `Null
+          in
+          Linol_lwt.return result
+
       | _ ->
           super#on_unknown_request ~notify_back ~server_request ~id method_ params
     
@@ -267,6 +310,7 @@ class cabol_lsp_server =
         ~executeCommandProvider:(ExecuteCommandOptions.create
           ~commands:["cabol.compileToUplc"] ())
         ~inlayHintProvider:(`Bool true)
+        ~renameProvider:(`Bool true)
       in
       
       let result = InitializeResult.create ()
