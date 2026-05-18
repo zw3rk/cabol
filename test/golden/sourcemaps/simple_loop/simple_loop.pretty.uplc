@@ -11,24 +11,18 @@
                     [(lam v3_md_pair
                       [(lam v3_md_fields
                         [(lam LOOP_DATUM
-                          (force [(force (builtin ifThenElse)) [(lam y_11
-                              [(lam x_10_int_13
-                                [(builtin equalsInteger) x_10_int_13 y_11])
+                          (force [(force (builtin ifThenElse)) [(lam y_13
+                              [(lam x_12_int_16
+                                [(builtin equalsInteger) x_12_int_16 y_13])
                                 [(builtin unIData) [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) LOOP_DATUM]]]]]])
-                              [(lam x_16
-                                [(lam result_18
-                                  result_18)
-                                  [(builtin divideInteger) x_16 (con integer 2)]])
-                                [(lam y_21
-                                  [(lam x_20_int_23
-                                    [(lam result_22
-                                      result_22)
-                                      [(builtin multiplyInteger) x_20_int_23 y_21]])
+                              [(lam x_19
+                                [(builtin divideInteger) x_19 (con integer 2)])
+                                [(lam y_24
+                                  [(lam x_23_int_26
+                                    [(builtin multiplyInteger) x_23_int_26 y_24])
                                     [(builtin unIData) [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) LOOP_DATUM]]]]])
-                                  [(lam x_26_int_29
-                                    [(lam result_28
-                                      result_28)
-                                      [(builtin addInteger) x_26_int_29 (con integer 1)]])
+                                  [(lam x_29_int_32
+                                    [(builtin addInteger) x_29_int_32 (con integer 1)])
                                     [(builtin unIData) [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) LOOP_DATUM]]]]]]]] (delay (con unit ())) (delay (error))]))
                           [(force (builtin headList)) v3_md_fields]])
                         [(force (force (builtin sndPair))) v3_md_pair]])

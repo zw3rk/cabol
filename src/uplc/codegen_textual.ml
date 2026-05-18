@@ -254,13 +254,14 @@ let rec generate_term env = function
             | [ a; b; c ] -> Apply (Apply (Apply (forced, a), b), c)
             | _ -> failwith "Too many arguments for primitive")
       in
-      (* Try to apply continuation if it exists *)
-      try
-        let cont_term = Env.lookup_cont k env in
-        Apply (cont_term, result)
-      with Failure _ ->
-        (* If continuation not found, just return the result *)
-        result)
+      (* The CPS well-formedness check ([cps_validator.ml]) guarantees
+         every [TPrimApp ... k] reference is bound by an enclosing
+         [TLetCont]. If we land here without a binding, it's a
+         compiler bug we want loud — silent fallback would hide
+         a stage-N regression behind a runtime "always returns
+         unit" symptom. *)
+      let cont_term = Env.lookup_cont k env in
+      Apply (cont_term, result))
   | TIf (cond, then_branch, else_branch) ->
       (* If-then-else using Force/Delay for laziness.
          IfThenElse is polymorphic (∀a.) so needs Force, plus we Force the

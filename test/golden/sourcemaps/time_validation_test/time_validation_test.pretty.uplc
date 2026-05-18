@@ -81,9 +81,7 @@
                                                                                 [(force (force (builtin sndPair))) time_ctx_pair]])
                                                                               [(builtin unConstrData) v3txInfo]])
                                                                             [(lam x_34_int_37
-                                                                              [(lam result_36
-                                                                                result_36)
-                                                                                [(builtin addInteger) x_34_int_37 (con integer 31536000)]])
+                                                                              [(builtin addInteger) x_34_int_37 (con integer 31536000)])
                                                                               [(builtin unIData) [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) TIME_DATUM]]]]]]]) (delay (error))]))
                                                                         [(builtin lessThanInteger) deadline_1_int_2 time_range_start]])
                                                                       [(builtin unIData) [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) TIME_DATUM]]]]])

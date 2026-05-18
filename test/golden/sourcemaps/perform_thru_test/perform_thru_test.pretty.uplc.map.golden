@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/perform_thru_test/perform_thru_test.pretty.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/perform_thru_test/perform_thru_test.cabol"],
-  "names": ["PROGRAM", "ctx", "add_result_2", "add_result_4", "add_result_6", "ifThenElse", "eq_result_12", "?", "equalsInteger", "6", "+", "3", "2", "WS-TOTAL", "1"],
+  "names": ["PROGRAM", "ctx", "add_result_2", "add_result_4", "add_result_6", "ifThenElse", "eq_result_13", "?", "equalsInteger", "6", "+", "3", "2", "WS-TOTAL", "1"],
   "mappings": "uB,HA8BWC,LAAA,fA9BJD;oB,ZA8BIE,LAAA,DAAA;sB,ZAGAC,LAAA,DAAA;wB,ZAGAC,LAAA,DAAA;+D,ZAZAE,LAAA,DAAA,D,D,pBAAAD,PAAA,DAAA,PAAA;iH,D,D,D,D,fAAAE,PAAA,D,D,hBAAAA,PAAA,D,ZAAAD,D,D,pBAAAD,PAAA,DAAA,PAAA;4G,D,D,D,D,bAAAE,PAAA,D,D,PAAA,PAAA,D,D,D,fAA4BE,D,ZAY5BL,D,vBAAAI,DAAA;6D,D,D,D,fAHAG,D,ZAAAR,D,pBAAAO,DAAA;2D,D,D,D,fAHAE,D,ZAAAV,D,pBAAAQ,DAAA;IANG,CAAAA,oB,CAAAG,e,CAAAC,e,C,C,C"
 }

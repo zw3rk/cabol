@@ -12,14 +12,14 @@
                       [(lam v3_md_fields
                         [(lam ARRAY_DATUM
                           (force [(force (builtin ifThenElse)) [(lam x_1
-                              [(lam x_1_int_4
-                                [(lam y_2_int_5
-                                  [(builtin equalsInteger) x_1_int_4 y_2_int_5])
+                              [(lam x_1_int_5
+                                [(lam y_2_int_6
+                                  [(builtin equalsInteger) x_1_int_5 y_2_int_6])
                                   [(builtin unIData) [(force (builtin headList)) [(force (builtin tailList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ARRAY_DATUM]]]]]]])
                                 [(builtin unIData) x_1]])
-                              [(lam idx_find_8
-                                [(lam fnd_zi_20
-                                  [idx_find_8 [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ARRAY_DATUM]]] fnd_zi_20])
+                              [(lam idx_find_9
+                                [(lam fnd_zi_21
+                                  [idx_find_9 [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ARRAY_DATUM]]] fnd_zi_21])
                                   [(builtin subtractInteger) [(force (builtin headList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) ARRAY_DATUM]]]] (con integer 1)]])
                                 [(lam f
                                   [(lam x
@@ -29,17 +29,15 @@
                                       [f (lam v
                                           [x x v])])])
                                   (lam self
-                                    (lam fnd_lst_9
-                                      (lam fnd_idx_10
-                                        [(lam fnd_iz_11
-                                          (force [(force (builtin ifThenElse)) fnd_iz_11 (delay [(lam fnd_h_15
-                                              fnd_h_15)
-                                              [(force (builtin headList)) fnd_lst_9]]) (delay [(lam fnd_t_12
-                                              [(lam fnd_dec_13
-                                                [self fnd_t_12 fnd_dec_13])
-                                                [(builtin subtractInteger) fnd_idx_10 (con integer 1)]])
-                                              [(force (builtin tailList)) fnd_lst_9]])]))
-                                          [(builtin equalsInteger) fnd_idx_10 (con integer 0)]])))]]] (delay (con unit ())) (delay (error))]))
+                                    (lam fnd_lst_10
+                                      (lam fnd_idx_11
+                                        [(lam fnd_iz_12
+                                          (force [(force (builtin ifThenElse)) fnd_iz_12 (delay [(force (builtin headList)) fnd_lst_10]) (delay [(lam fnd_t_13
+                                              [(lam fnd_dec_14
+                                                [self fnd_t_13 fnd_dec_14])
+                                                [(builtin subtractInteger) fnd_idx_11 (con integer 1)]])
+                                              [(force (builtin tailList)) fnd_lst_10]])]))
+                                          [(builtin equalsInteger) fnd_idx_11 (con integer 0)]])))]]] (delay (con unit ())) (delay (error))]))
                           [(force (builtin headList)) v3_md_fields]])
                         [(force (force (builtin sndPair))) v3_md_pair]])
                       [(builtin unConstrData) v3_maybeDatum]])

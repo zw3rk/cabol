@@ -3,8 +3,8 @@
     [(lam pat_len_5
       [(lam replace_1
         [(lam WS_MSG
-          (force [(force (builtin ifThenElse)) [(lam eq_result_39
-              (force [(force (builtin ifThenElse)) eq_result_39 (delay (con bool False)) (delay (con bool True))]))
+          (force [(force (builtin ifThenElse)) [(lam eq_result_40
+              (force [(force (builtin ifThenElse)) eq_result_40 (delay (con bool False)) (delay (con bool True))]))
               [(builtin equalsByteString) WS_MSG (con bytestring #54454454458238238238)]] (delay (error)) (delay (con unit ()))]))
           [replace_1 (con integer 0) (con bytestring #)]])
         [(lam f
@@ -20,9 +20,7 @@
                 [(lam remaining_8
                   [(lam enough_10
                     (force [(force (builtin ifThenElse)) enough_10 (delay [(lam rest_26
-                        [(lam final_28
-                          final_28)
-                          [(builtin appendByteString) result_3 rest_26]])
+                        [(builtin appendByteString) result_3 rest_26])
                         [(builtin sliceByteString) pos_2 remaining_8 (con bytestring #44444444441231231231)]]) (delay [(lam window_12
                         [(lam is_match_14
                           (force [(force (builtin ifThenElse)) is_match_14 (delay [(lam new_result_m_16

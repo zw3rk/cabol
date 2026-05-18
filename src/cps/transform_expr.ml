@@ -521,6 +521,7 @@ let rec transform_condition ctx cond =
       let x = fresh_var "x" in
       let y = fresh_var "y" in
       let k = fresh_cont "cmp" in
+      let cmp_result = fresh_var "cmp_result" in
       let either_bs = is_bytestring_expr ctx left || is_bytestring_expr ctx right in
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
@@ -534,30 +535,35 @@ let rec transform_condition ctx cond =
       in
       let eq_op = if either_bs then PEqualsByteString else PEq in
       let lt_op = if either_bs then PLessThanByteString else PLt in
-      TLet (x, transform_arith_expr ctx left,
-        TLet (y, transform_arith_expr ctx right,
-          wrap_operands (fun x_ref y_ref ->
-            let xv = TVar x_ref and yv = TVar y_ref in
-            match op with
-            | Equal -> TPrimApp (eq_op, [xv; yv], k)
-            | NotEqual ->
-                let eq_result = fresh_var "eq_result" in
-                TLet (eq_result, TPrimApp (eq_op, [xv; yv], k),
-                  TIf (TVar eq_result, mk_value (VBool false),
-                    mk_value (VBool true)))
-            | LessThan -> TPrimApp (lt_op, [xv; yv], k)
-            | NotLessThan ->
-                let lt_result = fresh_var "lt_result" in
-                TLet (lt_result, TPrimApp (lt_op, [xv; yv], k),
-                  TIf (TVar lt_result, mk_value (VBool false),
-                    mk_value (VBool true)))
-            | GreaterThan ->
-                TPrimApp (lt_op, [yv; xv], k)
-            | NotGreaterThan ->
-                let gt_result = fresh_var "gt_result" in
-                TLet (gt_result, TPrimApp (lt_op, [yv; xv], k),
-                  TIf (TVar gt_result, mk_value (VBool false),
-                    mk_value (VBool true))))))
+      (* Bind [k] as the identity continuation so the resulting CPS
+         term is closed under the "every cont reference is bound"
+         rule. Identical idiom to [transform_arith_expr] above. The
+         identity Lambda inlines away at O1+ via UPLC beta_reduce. *)
+      TLetCont (k, [cmp_result], TVar cmp_result,
+        TLet (x, transform_arith_expr ctx left,
+          TLet (y, transform_arith_expr ctx right,
+            wrap_operands (fun x_ref y_ref ->
+              let xv = TVar x_ref and yv = TVar y_ref in
+              match op with
+              | Equal -> TPrimApp (eq_op, [xv; yv], k)
+              | NotEqual ->
+                  let eq_result = fresh_var "eq_result" in
+                  TLet (eq_result, TPrimApp (eq_op, [xv; yv], k),
+                    TIf (TVar eq_result, mk_value (VBool false),
+                      mk_value (VBool true)))
+              | LessThan -> TPrimApp (lt_op, [xv; yv], k)
+              | NotLessThan ->
+                  let lt_result = fresh_var "lt_result" in
+                  TLet (lt_result, TPrimApp (lt_op, [xv; yv], k),
+                    TIf (TVar lt_result, mk_value (VBool false),
+                      mk_value (VBool true)))
+              | GreaterThan ->
+                  TPrimApp (lt_op, [yv; xv], k)
+              | NotGreaterThan ->
+                  let gt_result = fresh_var "gt_result" in
+                  TLet (gt_result, TPrimApp (lt_op, [yv; xv], k),
+                    TIf (TVar gt_result, mk_value (VBool false),
+                      mk_value (VBool true)))))))
   | CondIdentifier (cond_name, var_name) ->
       let resolved_var_term =
         if var_name = "" then
@@ -591,7 +597,11 @@ let rec transform_condition ctx cond =
            with Failure _ -> mk_value (VString cond_value)
          in
          let k = fresh_cont "cond_check" in
-         TPrimApp (PEq, [resolved_var_term; value_term], k)
+         let cc_result = fresh_var "cond_check_result" in
+         (* Identity-cont wrap so the emitted CPS is closed under
+            the cont-binding invariant. *)
+         TLetCont (k, [cc_result], TVar cc_result,
+           TPrimApp (PEq, [resolved_var_term; value_term], k))
        with Not_found ->
          Error.raise (UndefinedCondition (var_for_conditions, cond_name)))
   | CondContains (list_id, item_id) ->
@@ -600,6 +610,7 @@ let rec transform_condition ctx cond =
       let check_fn = fresh_var "check_contains" in
       let lst_param = fresh_var "lst" in
       let k_null = fresh_cont "null_check" in
+      let null_result = fresh_var "null_result" in
       let k_head = fresh_cont "head_check" in
       let k_eq = fresh_cont "eq_check" in
       let k_tail = fresh_cont "tail_check" in
@@ -607,20 +618,24 @@ let rec transform_condition ctx cond =
       let head_val = fresh_var "head" in
       let is_eq = fresh_var "is_eq" in
       let tail_val = fresh_var "tail" in
+      (* k_null is used by TWO primops in this body (PListLength and
+         the inner PEq), so we wrap once with an identity continuation
+         that's in scope for both. *)
       let check_body =
-        TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
-          TIf (
-            TLet ("zero", mk_value (VInt 0),
-              TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
-            mk_value (VBool false),
-            TLetCont (k_head, [head_val],
-              TLetCont (k_eq, [is_eq],
-                TIf (TVar is_eq, mk_value (VBool true),
-                  TLetCont (k_tail, [tail_val],
-                    TApp (TVar check_fn, [TVar tail_val]),
-                    TPrimApp (PTailList, [TVar lst_param], k_tail))),
-                TPrimApp (PEq, [TVar head_val; mk_var item_var], k_eq)),
-              TPrimApp (PHeadList, [TVar lst_param], k_head))))
+        TLetCont (k_null, [null_result], TVar null_result,
+          TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+            TIf (
+              TLet ("zero", mk_value (VInt 0),
+                TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+              mk_value (VBool false),
+              TLetCont (k_head, [head_val],
+                TLetCont (k_eq, [is_eq],
+                  TIf (TVar is_eq, mk_value (VBool true),
+                    TLetCont (k_tail, [tail_val],
+                      TApp (TVar check_fn, [TVar tail_val]),
+                      TPrimApp (PTailList, [TVar lst_param], k_tail))),
+                  TPrimApp (PEq, [TVar head_val; mk_var item_var], k_eq)),
+                TPrimApp (PHeadList, [TVar lst_param], k_head)))))
       in
       TLet (check_fn,
         TApp (mk_value (VBuiltin "fix"), [
@@ -637,6 +652,7 @@ let rec transform_condition ctx cond =
       let lst_param = fresh_var "lst" in
       let item_param = fresh_var "item" in
       let k_null = fresh_cont "null_check" in
+      let null_result = fresh_var "null_result" in
       let k_head = fresh_cont "head_check" in
       let k_eq = fresh_cont "eq_check" in
       let k_tail = fresh_cont "tail_check" in
@@ -644,20 +660,22 @@ let rec transform_condition ctx cond =
       let head_val = fresh_var "head" in
       let is_eq = fresh_var "is_eq" in
       let tail_val = fresh_var "tail" in
+      (* See CondContains for the rationale on wrapping k_null. *)
       let check_body =
-        TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
-          TIf (
-            TLet ("zero", mk_value (VInt 0),
-              TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
-            mk_value (VBool false),
-            TLetCont (k_head, [head_val],
-              TLetCont (k_eq, [is_eq],
-                TIf (TVar is_eq, mk_value (VBool true),
-                  TLetCont (k_tail, [tail_val],
-                    TApp (TVar check_fn, [TVar tail_val; TVar item_param]),
-                    TPrimApp (PTailList, [TVar lst_param], k_tail))),
-                TPrimApp (PEq, [TVar head_val; TVar item_param], k_eq)),
-              TPrimApp (PHeadList, [TVar lst_param], k_head))))
+        TLetCont (k_null, [null_result], TVar null_result,
+          TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+            TIf (
+              TLet ("zero", mk_value (VInt 0),
+                TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+              mk_value (VBool false),
+              TLetCont (k_head, [head_val],
+                TLetCont (k_eq, [is_eq],
+                  TIf (TVar is_eq, mk_value (VBool true),
+                    TLetCont (k_tail, [tail_val],
+                      TApp (TVar check_fn, [TVar tail_val; TVar item_param]),
+                      TPrimApp (PTailList, [TVar lst_param], k_tail))),
+                  TPrimApp (PEq, [TVar head_val; TVar item_param], k_eq)),
+                TPrimApp (PHeadList, [TVar lst_param], k_head)))))
       in
       TLet (check_fn,
         TApp (mk_value (VBuiltin "fix"), [
@@ -671,8 +689,10 @@ let rec transform_condition ctx cond =
         TApp (TApp (TVar check_fn, [list_term]), [item_term]))
   | CondIn (item_op, arr_id) ->
       let k = fresh_cont "in" in
-      TPrimApp (PListContains,
-        [transform_identifier ctx arr_id; transform_operand ctx item_op], k)
+      let in_result = fresh_var "in_result" in
+      TLetCont (k, [in_result], TVar in_result,
+        TPrimApp (PListContains,
+          [transform_identifier ctx arr_id; transform_operand ctx item_op], k))
   | CondNot cond ->
       let inner = transform_condition ctx cond in
       let result = fresh_var "not_result" in

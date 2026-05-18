@@ -236,8 +236,11 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let body_term = transform_stmts body_ctx body in
 
   let recursive_call =
+    let k_inc = fresh_cont "inc" in
+    let inc_result = fresh_var "inc_result" in
     TLet (counter_var,
-      TPrimApp (PAdd, [mk_var counter_var; by_term], fresh_cont "inc"),
+      TLetCont (k_inc, [inc_result], TVar inc_result,
+        TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
       TApp (mk_var "self", mk_var counter_var :: List.map mk_var accumulators))
   in
 

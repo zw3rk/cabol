@@ -2,7 +2,14 @@
 
 open Uplc_ast
 
-(** Optimize away identity applications: (λx.x) arg → arg *)
+(** Optimize away identity applications: (λx.x) arg → arg.
+
+    The previous implementation fell through on Delay/Force, leaving
+    identity wrappers inside if-then-else thunks unoptimized. Since
+    CPS lowers comparisons (and other primops with identity-continuation
+    wrappers) inside such thunks, the missed recursion meant the
+    wrappers persisted into the final UPLC. Adding Delay/Force
+    recursion lets the rewrite reach those positions. *)
 let rec optimize_identity_applications = function
   | Apply (Lambda (Name (param, _), Var (Name (var, _))), arg) when param = var ->
       (* Identity application: (λx.x) arg → arg *)
@@ -11,6 +18,8 @@ let rec optimize_identity_applications = function
       Apply (optimize_identity_applications f, optimize_identity_applications arg)
   | Lambda (name, body) ->
       Lambda (name, optimize_identity_applications body)
+  | Delay t -> Delay (optimize_identity_applications t)
+  | Force t -> Force (optimize_identity_applications t)
   | term -> term
 
 (** Check if a name is used (free) in a UPLC term. *)

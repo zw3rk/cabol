@@ -13,8 +13,8 @@
                         [(lam v3_md_fields
                           [(lam CALCULATION_DATUM
                             [(lam TOTAL_PRICE
-                              (force [(force (builtin ifThenElse)) [(lam x_19_int_22
-                                  [(builtin lessThanInteger) x_19_int_22 TOTAL_PRICE])
+                              (force [(force (builtin ifThenElse)) [(lam x_19_int_23
+                                  [(builtin lessThanInteger) x_19_int_23 TOTAL_PRICE])
                                   [(builtin unIData) [(force (builtin headList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CALCULATION_REDEEMER]]]]] (delay (error)) (delay (con unit ()))]))
                               [(lam y_3
                                 [(lam x_2_int_5
