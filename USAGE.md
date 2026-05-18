@@ -28,11 +28,51 @@ cabol compile -o - contract.cabol
 ```bash
 cabol compile --source-map contract.cabol
 # Creates: contract.uplc and contract.uplc.map
+# Default: single-line UPLC with full V3 source-map alongside.
+```
+
+### Pretty-print UPLC output
+```bash
+cabol compile --source-map --pretty contract.cabol
+# Creates: contract.uplc (multi-line, indented) and contract.uplc.map
+# The same V3 mappings, just with line/column positions referring
+# to the pretty layout. Used by the LSP's side-by-side UPLC view.
 ```
 
 ### Disable optimizations
 ```bash
 cabol compile --no-optimize contract.cabol
+```
+
+## Subcommands
+
+### Compile + evaluate with pluc
+```bash
+cabol run contract.cabol -- '(con data (Constr 0 []))'
+# Compiles and immediately runs pluc with the given argument.
+# Args after -- are forwarded as the ScriptContext.
+```
+
+### Generate a CIP-57 Plutus blueprint
+```bash
+cabol blueprint contract.cabol -o contract.plutus.json
+# Emits a JSON blueprint with preamble, validator definitions,
+# CBOR-wrapped compiledCode, and field schemas. Consumed by
+# cardano-cli, blueprint-validator, blockfrost, wallet tooling.
+```
+
+### Watch mode (auto-recompile on save)
+```bash
+cabol watch --watch src/contracts/ --output-dir out/
+# Reruns compile + diagnostics whenever a .cabol file under
+# src/contracts/ changes. Useful during iterative development.
+```
+
+### Batch compile a directory
+```bash
+cabol batch --output-dir out/ test/contracts/
+# Compiles every *.cabol under the input path into out/.
+# --parallel enables concurrent compilation.
 ```
 
 ## Other Commands
@@ -72,9 +112,10 @@ Options:
   --stdout                 Output to stdout
   --source-map             Generate source map file
   --source-map-file FILE   Write source map to FILE
-  -O LEVEL                 Set optimization level (0, 1, 2)
+  -O LEVEL                 Set optimization level (0, 1, 2, 3)
   --no-optimize            Disable optimizations (same as -O0)
   --compact                Use compact output format (no indentation)
+  --pretty                 Multi-line UPLC with indentation (works with --source-map)
   -I DIR                   Add DIR to copybook search path
   --copy-path DIR          Add DIR to copybook search path
   --validate               Run validation checks on the contract
@@ -147,5 +188,5 @@ scripts/test_pluc_integration.sh
 - The compiler writes to files by default (like gcc, rustc, etc.)
 - Use `--stdout` or `-o -` for stdout output
 - Parent directories are created automatically if needed
-- Source maps are a work in progress and currently contain minimal information
+- Source maps follow the Source Map V3 spec with per-token line/col precision; the GAP-L10 fix landed use-site loc preference over declaration sites (2026-05-17/18)
 - See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for on-chain deployment
