@@ -266,6 +266,7 @@ class cabol_lsp_server =
         ~codeLensProvider:(CodeLensOptions.create ~resolveProvider:false ())
         ~executeCommandProvider:(ExecuteCommandOptions.create
           ~commands:["cabol.compileToUplc"] ())
+        ~inlayHintProvider:(`Bool true)
       in
       
       let result = InitializeResult.create ()
@@ -907,5 +908,20 @@ class cabol_lsp_server =
         Lsp_logger.log
           (Printf.sprintf "Unknown executeCommand: %s" command);
         Linol_lwt.return `Null
+
+    (* Inlay hints: P3 — annotate identifier uses with their PIC
+       clause. Restricts to top-level [OpIdentifier] operands for
+       now (qualified / array forms don't carry per-sub-identifier
+       locs in the AST). *)
+    method! on_req_inlay_hint ~notify_back:_ ~id:_ ~uri ~range () =
+      Lsp_logger.log (Printf.sprintf "on_req_inlay_hint called for %s"
+        (DocumentUri.to_path uri));
+      match Lsp_state.get_document state uri with
+      | None -> Linol_lwt.return None
+      | Some doc ->
+        match doc.ast with
+        | None -> Linol_lwt.return None
+        | Some prog ->
+          Linol_lwt.return (Some (Lsp_inlay.hints_for_range prog range))
 
   end
