@@ -7,11 +7,14 @@ let () =
     Printf.printf "=== %s (%s) ===\n" name path;
     match Cabol_lsp.Compile_helper.compile_to_uplc ~filename:path content with
     | Ok { uplc; sourcemap } ->
-      Printf.printf "  uplc: %d bytes (preview: %s%s)\n"
-        (String.length uplc)
-        (String.sub uplc 0 (min 60 (String.length uplc)))
-        (if String.length uplc > 60 then "..." else "");
-      Printf.printf "  sourcemap: %d bytes\n" (String.length sourcemap)
+      let lines = List.length (String.split_on_char '\n' uplc) in
+      Printf.printf "  uplc: %d bytes, %d line(s)\n"
+        (String.length uplc) lines;
+      Printf.printf "  sourcemap: %d bytes\n" (String.length sourcemap);
+      Printf.printf "  preview (first 6 lines):\n";
+      String.split_on_char '\n' uplc
+      |> List.filteri (fun i _ -> i < 6)
+      |> List.iter (fun l -> Printf.printf "    %s\n" l)
     | Error err ->
       let stage, msg = match err with
         | Cabol_lsp.Compile_helper.Parse_error pe ->

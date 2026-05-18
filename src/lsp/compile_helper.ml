@@ -73,9 +73,13 @@ let compile_to_uplc ~filename content : (ok, error) result =
           Cabol_cps.Transform_utils.fresh_var_locs;
         tbl
       in
+      (* Pretty-print enabled: the LSP shows this UPLC in a
+         side-by-side editor, where readability beats wire-size.
+         The source map updates positions automatically through
+         [advance_position]. *)
       let uplc_text, enhanced_mappings =
         Cabol_uplc.Span_final_complete.generate_complete
-          ~loc_map ~synthetic_names
+          ~pretty:true ~loc_map ~synthetic_names
           uplc_prog.Cabol_uplc.Uplc_ast.term
       in
       let mappings =

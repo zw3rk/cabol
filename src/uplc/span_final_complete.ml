@@ -68,16 +68,25 @@ type context = {
   mutable span_stack: span list;
   loc_map: (string * Ast.loc) list;
   synthetic_names: (string, unit) Hashtbl.t;
+  pretty: bool;
+  mutable indent: int;
   mutable root_span: span option;
 }
 
-(** Create a new context *)
-let create_context loc_map synthetic_names = {
+(** Create a new context. [pretty] enables structural newline +
+    indentation insertion at lambda boundaries and around
+    Lambda-headed applications, which makes the generated UPLC
+    human-readable (used by the LSP's cabol.compileToUplc side
+    view). When false the printer emits a single line — that's
+    what the source-map golden tests expect. *)
+let create_context ?(pretty=false) loc_map synthetic_names = {
   buffer = Buffer.create 1024;
   position = { line = 1; column = 0 };
   span_stack = [];
   loc_map;
   synthetic_names;
+  pretty;
+  indent = 0;
   root_span = None;
 }
 
@@ -89,6 +98,26 @@ let create_context loc_map synthetic_names = {
 let loc_kind_for ctx name =
   if Hashtbl.mem ctx.synthetic_names name then LocUseSite
   else LocDecl
+
+(** Emit a newline followed by [ctx.indent] two-space units. No-op
+    when [ctx.pretty] is false (single-line mode). [advance_position]
+    already understands [\n], so the position tracker — and therefore
+    the source-map mappings — stay correct without further changes. *)
+let newline_indent ctx =
+  if ctx.pretty then begin
+    Buffer.add_char ctx.buffer '\n';
+    let pad = String.make (ctx.indent * 2) ' ' in
+    Buffer.add_string ctx.buffer pad;
+    ctx.position <- { line = ctx.position.line + 1; column = ctx.indent * 2 }
+  end
+
+let with_indent ctx f =
+  if ctx.pretty then begin
+    ctx.indent <- ctx.indent + 1;
+    let r = f () in
+    ctx.indent <- ctx.indent - 1;
+    r
+  end else f ()
 
 (** Advance position *)
 let advance_position ctx str =
@@ -159,23 +188,43 @@ let rec pp_term ctx term =
       in
       emit ctx s;
       end_span ctx param_span;
-      
-      emit ctx " ";
-      
-      (* Body - check for GOBACK pattern *)
-      (match body with
-       | Var (Name (s2, _)) when s = s2 ->
-           if is_goback_return ctx s2 then
-             (* Use GOBACK RETURNING as the span name *)
-             let goback_loc = find_loc ctx "GOBACK RETURNING" in
-             let goback_span = start_span ctx ~source_loc:goback_loc (Expression "GOBACK RETURNING") in
-             emit ctx s2;
-             end_span ctx goback_span
-           else
-             let _ = pp_term ctx body in ()
-       | _ ->
-           let _ = pp_term ctx body in ());
-      
+
+      (* Pretty mode: drop the body onto a new indented line. Flat
+         mode keeps the original single-space separator. *)
+      if ctx.pretty then
+        with_indent ctx (fun () ->
+          newline_indent ctx;
+          (* Body - check for GOBACK pattern *)
+          (match body with
+           | Var (Name (s2, _)) when s = s2 ->
+               if is_goback_return ctx s2 then
+                 let goback_loc = find_loc ctx "GOBACK RETURNING" in
+                 let goback_span =
+                   start_span ctx ~source_loc:goback_loc
+                     (Expression "GOBACK RETURNING")
+                 in
+                 emit ctx s2;
+                 end_span ctx goback_span
+               else
+                 let _ = pp_term ctx body in ()
+           | _ -> let _ = pp_term ctx body in ()))
+      else begin
+        emit ctx " ";
+        (match body with
+         | Var (Name (s2, _)) when s = s2 ->
+             if is_goback_return ctx s2 then
+               let goback_loc = find_loc ctx "GOBACK RETURNING" in
+               let goback_span =
+                 start_span ctx ~source_loc:goback_loc
+                   (Expression "GOBACK RETURNING")
+               in
+               emit ctx s2;
+               end_span ctx goback_span
+             else
+               let _ = pp_term ctx body in ()
+         | _ -> let _ = pp_term ctx body in ())
+      end;
+
       emit ctx ")";
       end_span ctx span;
       span
@@ -208,19 +257,26 @@ let rec pp_term ctx term =
       
       (* Opening bracket - no separate span *)
       emit ctx "[";
-      
-      (* Head function/builtin *)
+
+      (* In pretty mode, an Apply with a Lambda head is the CABOL
+         "TLet" pattern — we break the args onto new lines so the
+         bound name + body chain reads top-down. Other applications
+         stay flat. *)
+      let break_args =
+        ctx.pretty
+        && (match head with Lambda _ -> true | _ -> false)
+      in
       let _ = pp_term ctx head in
-      
-      (* All arguments *)
-      List.iter (fun arg ->
-        emit ctx " ";
-        let _ = pp_term ctx arg in ()
-      ) args;
-      
+      with_indent ctx (fun () ->
+        List.iter (fun arg ->
+          if break_args then newline_indent ctx
+          else emit ctx " ";
+          let _ = pp_term ctx arg in ()
+        ) args);
+
       (* Closing bracket - no separate span *)
       emit ctx "]";
-      
+
       end_span ctx span;
       span
       
@@ -361,7 +417,7 @@ and is_goback_return ctx name =
   find_loc ctx (goback_return_marker name) <> None
 
 (** Generate UPLC with complete mappings *)
-let generate_complete ~loc_map ~synthetic_names term =
+let generate_complete ?(pretty=false) ~loc_map ~synthetic_names term =
   (* Debug: Print location map *)
   if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
     Printf.eprintf "\n=== Location Map ===\n";
@@ -371,7 +427,7 @@ let generate_complete ~loc_map ~synthetic_names term =
     Printf.eprintf "\n";
   end;
 
-  let ctx = create_context loc_map synthetic_names in
+  let ctx = create_context ~pretty loc_map synthetic_names in
   
   (* Root span with program location *)
   let program_loc = find_loc ctx "_program" in

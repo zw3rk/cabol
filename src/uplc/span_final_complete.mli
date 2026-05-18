@@ -25,10 +25,16 @@ type enhanced_mapping = Span_flatten_stack.mapping_entry
     most precise loc up the tree instead of pinning every reference
     to its declaration. *)
 val generate_complete :
+  ?pretty:bool ->
   loc_map:(string * Cabol_common.Ast.loc) list ->
   synthetic_names:(string, unit) Hashtbl.t ->
   term ->
   string * enhanced_mapping list
+(** When [pretty=true], the emitted UPLC has newlines + 2-space
+    indentation inserted at lambda boundaries and around
+    Lambda-headed applications. Default is [false] so existing
+    callers (the CLI compile, the sourcemap goldens) keep their
+    single-line output. *)
 
 (** Convert enhanced mappings to source map format *)
 val enhanced_to_source_map : 
