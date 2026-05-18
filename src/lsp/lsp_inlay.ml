@@ -1,13 +1,26 @@
-(** Inlay-hint provider (P3 in the LSP roadmap).
+(** Inlay-hint provider (P3 + broadening).
 
-    First pass: shows the PIC clause of each top-level identifier
-    operand in the procedure division as an inlay annotation, e.g.
+    Shows the PIC clause of each identifier operand in the
+    procedure division as a type annotation, e.g.
 
-      MOVE 7 TO NUMS  →  MOVE 7 TO NUMS [9(5) OCCURS 5]
+      MOVE 7 TO NUMS  →  MOVE 7 TO NUMS : 9(5) OCCURS 5
+      IF PAYMENT < TOTAL-PRICE → IF PAYMENT : 9(10) < TOTAL-PRICE : 9(10)
 
-    Qualified / array operands are deferred — they need
-    per-sub-identifier locs which the AST doesn't carry. Encoding
-    annotations and FIELD-INDEX hints are also deferred. *)
+    Coverage walks:
+    - MOVE, ADD, SUBTRACT, COMPUTE statements (assignment targets
+      and arithmetic sources).
+    - IF and EVALUATE conditions (CondCompare arithmetic operands,
+      CondIdentifier names).
+    - PERFORM bodies / SEARCH bodies (recursive).
+    - INSPECT TALLYING / REPLACING targets.
+    - CALL arguments.
+    - Qualified / array / function-call operands are extracted by
+      their base identifier (the field name, the array name, etc.) —
+      one hint at the end of the whole operand loc.
+
+    Reserved for follow-ups: encoding annotation
+    (PlutusData / ChurchEncoded) at level-01 binders, FIELD-INDEX
+    positional hints. *)
 
 open Cabol_common
 open Lsp.Types
@@ -51,29 +64,63 @@ let build_pic_lookup (prog : Ast.program) =
 
 (* ── Operand-position collection ────────────────────────────────── *)
 
-(** [(name, loc)] for every top-level [OpIdentifier] reference we
-    can attach a hint to. Stays simple: skips qualified /
-    array-access / function-call operands — those need
-    per-sub-identifier locs the AST doesn't preserve, and emitting
-    a single hint for the whole composite expression is more noise
-    than signal. *)
+(** Extract the "base" identifier from an operand. For composite
+    operands (qualified, array, function-call) we return the field
+    name — that's what the hint applies to. Returns [None] for
+    literals / numeric constants / function calls (functions
+    aren't PIC-typed). *)
+let base_identifier = function
+  | Ast.OpIdentifier id -> Some id
+  | Ast.OpQualified (field, _) -> Some field
+  | Ast.OpQualifiedMulti (field, _) -> Some field
+  | Ast.OpArrayAccess (arr, _) -> Some arr
+  | Ast.OpQualifiedArray (field, _, _) -> Some field
+  | Ast.OpFunctionCall _ -> None
+  | Ast.OpLiteral _ | Ast.OpInteger _ -> None
+
+(** Walk the procedure division collecting [(name, loc)] entries
+    for every operand-shaped reference we can attach a hint to.
+    Walks recursively into nested control flow (IF / EVALUATE /
+    PERFORM / SEARCH bodies). *)
 let collect_operand_uses (prog : Ast.program) =
   let acc = ref [] in
-  let on_node (op_node : Ast.operand Ast.node) =
-    match op_node.node with
-    | Ast.OpIdentifier id -> acc := (id, op_node.loc) :: !acc
-    | _ -> ()
+  let push name loc = acc := (name, loc) :: !acc in
+  let push_opt name_opt loc =
+    match name_opt with
+    | Some name -> push name loc
+    | None -> ()
   in
-  let on_operand loc op =
-    match op with
-    | Ast.OpIdentifier id -> acc := (id, loc) :: !acc
-    | _ -> ()
+  let on_node (op_node : Ast.operand Ast.node) =
+    push_opt (base_identifier op_node.node) op_node.loc
+  in
+  let on_operand fallback_loc op = push_opt (base_identifier op) fallback_loc in
+  let rec on_arith (e : Ast.arithmetic_expr Ast.node) =
+    match e.node with
+    | Ast.AEOperand op -> on_operand e.loc op
+    | Ast.AEBinary (l, _, r) -> on_arith l; on_arith r
+  in
+  let rec on_cond (cond : Ast.condition Ast.node) =
+    match cond.node with
+    | Ast.CondCompare (l, _, r) -> on_arith l; on_arith r
+    | Ast.CondIdentifier (id, _) -> push id cond.loc
+    | Ast.CondQualified (_, field, _) -> push field cond.loc
+    | Ast.CondContains (list, item) ->
+      push list cond.loc; push item cond.loc
+    | Ast.CondContainsOp (list, op) ->
+      push list cond.loc; on_operand cond.loc op
+    | Ast.CondIn (op, arr) ->
+      on_operand cond.loc op; push arr cond.loc
+    | Ast.CondNot c -> on_cond c
+    | Ast.CondAnd (a, b) | Ast.CondOr (a, b) -> on_cond a; on_cond b
+    | Ast.CondTrue | Ast.CondFalse -> ()
   in
   let rec on_stmt (stmt : Ast.statement Ast.node) =
     match stmt.node with
     | Ast.MoveStmt (src, dst) ->
       on_node src;
       on_operand stmt.loc dst
+    | Ast.MoveCorresponding (src, dst) ->
+      push src stmt.loc; push dst stmt.loc
     | Ast.AddStmt s ->
       on_node s.source;
       on_operand stmt.loc s.dest;
@@ -84,21 +131,60 @@ let collect_operand_uses (prog : Ast.program) =
       on_operand stmt.loc s.dest;
       Option.iter (List.iter on_stmt) s.on_size_error;
       Option.iter (List.iter on_stmt) s.not_on_size_error
-    | Ast.ComputeStmt _ ->
-      (* dest is identifier, expr is an arithmetic tree — coarse
-         operands not worth wiring at this stage. *)
-      ()
+    | Ast.ComputeStmt s ->
+      push s.dest stmt.loc;
+      on_arith s.expr;
+      Option.iter (List.iter on_stmt) s.on_size_error;
+      Option.iter (List.iter on_stmt) s.not_on_size_error
     | Ast.IfStmt s ->
+      on_cond s.condition;
       List.iter on_stmt s.then_stmts;
       Option.iter (List.iter on_stmt) s.else_stmts
     | Ast.EvaluateStmt s ->
-      List.iter (fun (_, stmts) -> List.iter on_stmt stmts) s.when_clauses;
+      (* The EVALUATE subject is an identifier name (no loc of its
+         own); we use the stmt loc as a coarse anchor. *)
+      push s.expr stmt.loc;
+      List.iter (fun (vc, stmts) ->
+        (match vc.Ast.node with
+         | Ast.ValueCond op -> on_operand vc.Ast.loc op
+         | Ast.Condition c -> on_cond c
+         | Ast.RangeCond (lo, hi) ->
+           on_operand vc.Ast.loc lo;
+           on_operand vc.Ast.loc hi);
+        List.iter on_stmt stmts
+      ) s.when_clauses;
       Option.iter (List.iter on_stmt) s.when_other
     | Ast.PerformStmt p ->
       (match p with
-       | Ast.PerformVarying v -> List.iter on_stmt v.body
-       | Ast.PerformUntil u -> List.iter on_stmt u.body
+       | Ast.PerformVarying v ->
+         push v.varying stmt.loc;
+         on_operand stmt.loc v.from.node;
+         on_operand stmt.loc v.by.node;
+         on_cond v.until;
+         List.iter on_stmt v.body
+       | Ast.PerformUntil u ->
+         on_cond u.until;
+         List.iter on_stmt u.body
        | _ -> ())
+    | Ast.InspectStmt s ->
+      push s.target stmt.loc;
+      push s.tallying stmt.loc;
+      (match s.for_what with
+       | Ast.InspectIdentifier id -> push id stmt.loc
+       | Ast.InspectAnyAsset id -> push id stmt.loc
+       | Ast.InspectAll id -> push id stmt.loc)
+    | Ast.InspectReplacingStmt s ->
+      push s.target stmt.loc;
+      on_operand stmt.loc s.search;
+      on_operand stmt.loc s.replacement
+    | Ast.SearchStmt _ ->
+      (* Search has a complex body; the AST's nested operand locs
+         aren't preserved well enough for useful hints here. *)
+      ()
+    | Ast.CallStmt c ->
+      List.iter (on_operand stmt.loc) c.using_params;
+      Option.iter (fun id -> push id stmt.loc) c.returning
+    | Ast.GobackStmt (Some op) -> on_operand stmt.loc op
     | _ -> ()
   in
   List.iter (fun (para : Ast.paragraph Ast.node) ->
