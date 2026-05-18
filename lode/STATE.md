@@ -1,14 +1,17 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-15
+> Last updated: 2026-05-19
 
 **Snapshot:** 41 `.cabol` test contracts in `test/contracts/`, 43
 golden UPLC references in `test/golden/`, 43 sourcemap goldens in
 `test/golden/sourcemaps/`, plus 46 example contracts in `examples/`
-(13 of which currently fail to parse — see GAP-L9). All test
-contracts compile; all `test/golden/*.uplc` outputs pluc-parse.
-28/28 pluc integration tests pass at both O1 and O3 (ASSERT now
-runtime-covered alongside accept and reject scenarios).
+(8 of which currently fail to compile — see GAP-L9; 6 are legacy
+top-level orphans, 2 need a LENGTH-OF operator). All test contracts
+compile; all `test/golden/*.uplc` outputs pluc-parse. 28/28 pluc
+integration tests pass at both O1 and O3 (ASSERT now runtime-covered
+alongside accept and reject scenarios). CPS IR is now closed under
+the cont-binding invariant; the well-formedness check runs
+unconditionally and the codegen TPrimApp fallback is gone.
 
 **2026-05 correctness rounds resolved (in order):**
 GAP-H8 (INSPECT TALLYING TxInInfo projection), GAP-M10 (SELECT
@@ -24,8 +27,16 @@ GAP-N9 (bytestring equality dispatch), GAP-N10 (INSPECT REPLACING
 mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 (ASSERT outputs iteration as Data).
 
-**Outstanding gaps (deferred):** GAP-L3 (property-based testing —
-requires QCheck flake change; no immediate need).
+**Outstanding gaps (deferred):**
+- GAP-L3 — property-based testing (requires QCheck flake change).
+- GAP-L9 — 8 example contracts fail (6 legacy top-level orphans
+  with stale syntax; 2 need LENGTH-OF operator). None in test suite.
+- GAP-L10 — deeper precision: every TVar still resolves via
+  name-keyed lookup, so multiple uses of one identifier all return
+  the same loc. Statement-level use-site collection covers all 19
+  variants as of 2026-05-19; the underlying lookup-keyed-by-name
+  limit is what's left.
+- DEBT-D2 — desugaring pass refactor.
 
 ## Feature Status Legend
 

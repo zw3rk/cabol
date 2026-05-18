@@ -181,11 +181,16 @@ no current blocker.
 - **Forward references between paragraphs**: PERFORM N → M with
   M < N — resolved 2026-05-15 via deferred substitution. See
   `transform_perform_*` markers in `transform.ml`.
-- **GAP-L10 use-site source-map precision** — Every UPLC variable
-  reference today maps to its DECLARATION line, not the using
-  statement. Documented in `lode/GAPS.md` with a fix sketch
-  (attach loc to CPS terms, drop name-keyed find_loc). Medium
-  effort; pluc integration unaffected.
+- **GAP-L10 use-site source-map precision** — Largely resolved as
+  of 2026-05-19: `collect_stmt_locs` now covers all 19 statement
+  variants (ADD, SUBTRACT, INSPECT, INSPECT REPLACING, VALIDATE,
+  ASSERT, STRING, UNSTRING, SET, SEARCH, CALL all added in this
+  pass), so identifiers in those positions attribute to their
+  using statement instead of the level-01 declaration. What's
+  still missing is the deeper fix sketched in `lode/GAPS.md`:
+  attach loc to CPS terms directly so two uses of the same name
+  in different statements each get their own loc, instead of
+  `List.assoc_opt` returning the first match.
 - **GAP-L9 unsupported example contracts** — 8 of 46 example
   contracts under `examples/` fail to compile (down from 13 after
   the 2026-05-19 sweep). Six are legacy top-level examples using
