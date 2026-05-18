@@ -128,6 +128,28 @@ function lookupSegment(
   return best;
 }
 
+/** Reverse lookup: given a source position, find the FIRST segment
+ *  that maps to it. Several segments may map to the same source
+ *  line (one source statement typically produces many UPLC tokens);
+ *  we pick the smallest gen position, which usually corresponds to
+ *  the start of the statement's UPLC. */
+function lookupSegmentBySource(
+  segs: DecodedSegment[],
+  srcLine: number,
+): DecodedSegment | undefined {
+  let best: DecodedSegment | undefined;
+  for (const s of segs) {
+    if (s.srcLine !== srcLine) continue;
+    if (
+      !best ||
+      s.genLine < best.genLine ||
+      (s.genLine === best.genLine && s.genCol < best.genCol)
+    )
+      best = s;
+  }
+  return best;
+}
+
 /* ── Virtual document provider ────────────────────────────────────────────── */
 
 class UplcContentProvider implements vscode.TextDocumentContentProvider {
@@ -303,41 +325,78 @@ export function registerUplcView(
     ),
   );
 
-  /* Selection sync: UPLC editor cursor → CABOL source highlight. */
+  /* Selection sync. UPLC → source is always on (it's the primary
+     mode of the UPLC view). Source → UPLC is opt-in via
+     [cabol.uplcView.sourceToUplcSync] because moving the cursor in
+     a source file would otherwise re-scroll the UPLC on every
+     keystroke. */
   context.subscriptions.push(
     vscode.window.onDidChangeTextEditorSelection(async (e) => {
       const doc = e.textEditor.document;
-      if (doc.uri.scheme !== 'cabol-uplc') return;
-      const sourceKey = decodeURIComponent(doc.uri.query);
+
+      // ── UPLC → source ───────────────────────────────────────────
+      if (doc.uri.scheme === 'cabol-uplc') {
+        const sourceKey = decodeURIComponent(doc.uri.query);
+        const art = artifacts.get(sourceKey);
+        if (!art) return;
+        const pos = e.textEditor.selection.active;
+        const seg = lookupSegment(art.segments, pos.line, pos.character);
+        if (!seg) return;
+        const sourceUri = vscode.Uri.parse(sourceKey);
+        const sourceDoc = await vscode.workspace.openTextDocument(sourceUri);
+        const sourceEditor = vscode.window.visibleTextEditors.find(
+          (ed) => ed.document.uri.toString() === sourceKey,
+        );
+        const range = new vscode.Range(
+          seg.srcLine,
+          seg.srcCol,
+          seg.srcLine,
+          seg.srcCol + 1,
+        );
+        if (sourceEditor) {
+          sourceEditor.revealRange(
+            range,
+            vscode.TextEditorRevealType.InCenterIfOutsideViewport,
+          );
+          sourceEditor.selection = new vscode.Selection(range.start, range.end);
+        } else {
+          await vscode.window.showTextDocument(sourceDoc, {
+            viewColumn: vscode.ViewColumn.One,
+            selection: range,
+            preserveFocus: true,
+          });
+        }
+        return;
+      }
+
+      // ── source → UPLC (opt-in) ──────────────────────────────────
+      if (doc.uri.scheme !== 'file' || doc.languageId !== 'cabol') return;
+      const enabled = vscode.workspace
+        .getConfiguration('cabol')
+        .get<boolean>('uplcView.sourceToUplcSync', false);
+      if (!enabled) return;
+      const sourceKey = doc.uri.toString();
       const art = artifacts.get(sourceKey);
       if (!art) return;
+      const uplcUri = makeUplcUri(doc.uri);
+      const uplcEditor = vscode.window.visibleTextEditors.find(
+        (ed) => ed.document.uri.toString() === uplcUri.toString(),
+      );
+      if (!uplcEditor) return;
       const pos = e.textEditor.selection.active;
-      const seg = lookupSegment(art.segments, pos.line, pos.character);
+      const seg = lookupSegmentBySource(art.segments, pos.line);
       if (!seg) return;
-      const sourceUri = vscode.Uri.parse(sourceKey);
-      const sourceDoc = await vscode.workspace.openTextDocument(sourceUri);
-      const sourceEditor = vscode.window.visibleTextEditors.find(
-        (ed) => ed.document.uri.toString() === sourceKey,
+      const uplcRange = new vscode.Range(
+        seg.genLine,
+        seg.genCol,
+        seg.genLine,
+        seg.genCol + 1,
       );
-      const range = new vscode.Range(
-        seg.srcLine,
-        seg.srcCol,
-        seg.srcLine,
-        seg.srcCol + 1,
+      uplcEditor.revealRange(
+        uplcRange,
+        vscode.TextEditorRevealType.InCenterIfOutsideViewport,
       );
-      if (sourceEditor) {
-        sourceEditor.revealRange(
-          range,
-          vscode.TextEditorRevealType.InCenterIfOutsideViewport,
-        );
-        sourceEditor.selection = new vscode.Selection(range.start, range.end);
-      } else {
-        await vscode.window.showTextDocument(sourceDoc, {
-          viewColumn: vscode.ViewColumn.One,
-          selection: range,
-          preserveFocus: true,
-        });
-      }
+      uplcEditor.selection = new vscode.Selection(uplcRange.start, uplcRange.end);
     }),
   );
 }

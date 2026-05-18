@@ -77,6 +77,11 @@
           "enum": ["off", "messages", "verbose"],
           "default": "messages",
           "description": "Traces the communication between VS Code and the CABOL language server"
+        },
+        "cabol.uplcView.sourceToUplcSync": {
+          "type": "boolean",
+          "default": false,
+          "description": "When a UPLC side-view is open, moving the cursor in the CABOL source reveals the first UPLC token that maps back to that source line."
         }
       }
     }
