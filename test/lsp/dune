@@ -22,8 +22,8 @@
  (modules lsp_test_helper))
 
 (tests
- (names test_diagnostics_parity test_compile_helper test_inlay_hints test_rename test_semantic_tokens test_code_actions test_pretty_sourcemap test_workspace_symbols test_settings_toggle)
- (modules test_diagnostics_parity test_compile_helper test_inlay_hints test_rename test_semantic_tokens test_code_actions test_pretty_sourcemap test_workspace_symbols test_settings_toggle)
+ (names test_diagnostics_parity test_compile_helper test_inlay_hints test_rename test_semantic_tokens test_code_actions test_pretty_sourcemap test_workspace_symbols test_settings_toggle test_workspace_cache)
+ (modules test_diagnostics_parity test_compile_helper test_inlay_hints test_rename test_semantic_tokens test_code_actions test_pretty_sourcemap test_workspace_symbols test_settings_toggle test_workspace_cache)
  (libraries
   cabol.lsp
   cabol.parser
@@ -32,5 +32,6 @@
   lsp_test_helper
   ounit2
   str
-  yojson)
+  yojson
+  unix)
  (preprocess (pps ppx_yojson_conv)))

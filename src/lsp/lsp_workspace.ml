@@ -37,12 +37,31 @@ let find_cabol_files root =
   walk root;
   !out
 
-(* ── Symbol extraction ───────────────────────────────────────────── *)
+(* ── Symbol extraction (mtime-cached) ────────────────────────────────
 
-(** Build SymbolInformation from one .cabol file. Falls back to
-    an empty list on parse failure — we don't want a single broken
-    file to taint the whole workspace search. *)
-let symbols_of_file path =
+   workspaceSymbols is invoked on every keystroke in the VSCode
+   "Go to Symbol in Workspace" command, but the source files
+   themselves change far less often. Cache parsed-symbol results
+   per file, keyed by [path -> (mtime, symbols)]. On lookup we stat
+   the file and invalidate when mtime moves; missing entries are
+   reparsed lazily.
+
+   Process-global cache: the LSP server is one OCaml process for
+   the workspace lifetime, so a top-level Hashtbl is the natural
+   home. Not thread-safe — linol drives the server on a single
+   Lwt thread, so concurrent mutation isn't a concern today. *)
+
+type cache_entry = {
+  mtime : float;
+  symbols : SymbolInformation.t list;
+}
+
+let symbols_cache : (string, cache_entry) Hashtbl.t = Hashtbl.create 64
+
+(** Parse [path], extract symbols. On parse failure returns an
+    empty list — a single broken file shouldn't taint the whole
+    workspace search. *)
+let parse_symbols path =
   match Cabol_parser.Parse.parse_file path with
   | Error _ -> []
   | Ok prog ->
@@ -54,6 +73,29 @@ let symbols_of_file path =
         ~kind:s.kind
         ~location:(Location.create ~uri ~range:s.definition_loc.range)
         ())
+
+(** Cached entry point. Stats [path]; if the cache holds an entry
+    with a matching mtime, returns its symbols directly. Otherwise
+    reparses and refreshes the cache. *)
+let symbols_of_file path =
+  match Unix.stat path with
+  | exception Unix.Unix_error _ ->
+    (* File vanished between enumeration and stat — drop any stale
+       cache entry and return no symbols. *)
+    Hashtbl.remove symbols_cache path;
+    []
+  | st ->
+    let mtime = st.Unix.st_mtime in
+    (match Hashtbl.find_opt symbols_cache path with
+     | Some entry when entry.mtime = mtime -> entry.symbols
+     | _ ->
+       let symbols = parse_symbols path in
+       Hashtbl.replace symbols_cache path { mtime; symbols };
+       symbols)
+
+(** Test/debug helper: drop the cache. Not called by the live LSP
+    path but lets regression tests assert "cache miss reparses." *)
+let clear_cache () = Hashtbl.clear symbols_cache
 
 (* ── Query matching ──────────────────────────────────────────────── *)
 
