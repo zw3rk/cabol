@@ -180,6 +180,7 @@ field-analysis coverage check.
 | DEBT-D4: Hardcoded TSelect fallback (specific field-name → index) | Replaced with a compilation error when field analysis can't resolve a path; commit `a0aa34d` (2026-02). DEBT.md tracker was stale; cleaned up 2026-05-17. |
 | DEBT-D6: Suppressed OCaml warnings (-w -32-27-26-33-36) | All warnings re-enabled and fixed |
 | DEBT-D7: Scattered test files | Consolidated to test/ with dune integration |
+| DEBT-D8: Bare `$startpos`/`$endpos` in parser.mly | Audited 2026-05-18 — all 70 bare uses span the full rule and correspond to the resulting AST node's extent. Productions that needed a sub-token span (move source, add source, perform from_val/by_val, etc.) ALREADY use `$startpos(name)`. No mechanical replacement is warranted; the bare form is the correct idiom for whole-rule node locations in this grammar. |
 
 ---
 
