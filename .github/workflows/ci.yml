@@ -37,6 +37,16 @@ jobs:
       - name: CIP-57 Plutus blueprint generation
         run: nix develop -c make test-blueprints
 
+      - name: Cross-language equivalence (CABOL vs Aiken)
+        # Aiken is fetched at runtime via `nix run nixpkgs#aiken`,
+        # so the runner only needs the nix shell. The pre-compiled
+        # Aiken UPLC under comparison/compiled/ is checked into git,
+        # so we don't need to re-run `aiken build` here. Mark this
+        # non-blocking for now — Aiken/Pluc V3 incompatibility means
+        # some scenarios are gated by external tooling.
+        continue-on-error: true
+        run: nix develop -c make test-equivalence
+
       - name: UPLC execution-cost regression check (non-blocking)
         continue-on-error: true
         run: nix develop -c make bench-check
