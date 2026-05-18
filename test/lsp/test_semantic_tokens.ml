@@ -1,37 +1,48 @@
-(** Smoke test: semantic-tokens generation produces a non-empty
-    encoding for a representative contract and the legend ordering
-    matches what initialize advertises. *)
+let () = ignore Lsp_test_helper.ready
+(** Regression test: [Lsp_semantic_tokens.tokens_for_document]
+    produces a well-formed flat encoding (length divisible by 5,
+    each token type in legend range). *)
 
-let () =
-  let test name path =
-    let content = In_channel.with_open_text path In_channel.input_all in
-    match Cabol_parser.Parse.parse_string ~filename:path content with
-    | Error err ->
-      Printf.printf "%s: parse error %s:%d:%d\n"
-        name err.filename err.line err.column
-    | Ok prog ->
-      let toks = Cabol_lsp.Lsp_semantic_tokens.tokens_for_document prog content in
-      let n = Array.length toks.data / 5 in
-      Printf.printf "%s: %d token(s) encoded (data len=%d)\n"
-        name n (Array.length toks.data);
-      (* Show the first few decoded tuples to spot-check. *)
-      let prev_line = ref 0 in
-      let prev_col = ref 0 in
-      let i = ref 0 in
-      let shown = ref 0 in
-      while !i < Array.length toks.data && !shown < 5 do
-        let dline = toks.data.(!i) in
-        let dcol = toks.data.(!i + 1) in
-        let len = toks.data.(!i + 2) in
-        let ty = toks.data.(!i + 3) in
-        let line = !prev_line + dline in
-        let col = if dline = 0 then !prev_col + dcol else dcol in
-        Printf.printf "  line %d col %d len %d type %d\n" line col len ty;
-        prev_line := line;
-        prev_col := col;
-        i := !i + 5;
-        incr shown
-      done
+open OUnit2
+
+let parse path =
+  let content = In_channel.with_open_text path In_channel.input_all in
+  match Cabol_parser.Parse.parse_string ~filename:path content with
+  | Error _ -> assert_failure (path ^ ": parse failed")
+  | Ok prog -> prog, content
+
+let encoded_well_formed _ =
+  let prog, content = parse "test/contracts/arithmetic_proper.cabol" in
+  let tokens = Cabol_lsp.Lsp_semantic_tokens.tokens_for_document prog content in
+  let len = Array.length tokens.data in
+  assert_bool "data array non-empty" (len > 0);
+  assert_equal ~printer:string_of_int ~msg:"divisible by 5" 0 (len mod 5);
+  (* Each token type field must reference a legend entry (0..4). *)
+  let n_types =
+    List.length
+      (match Cabol_lsp.Lsp_semantic_tokens.legend.tokenTypes with
+       | xs -> xs)
   in
-  test "arithmetic_proper" "test/contracts/arithmetic_proper.cabol";
-  test "fortuna" "examples/aiken/fortuna.cabol"
+  let i = ref 3 in
+  while !i < len do
+    let ty = tokens.data.(!i) in
+    assert_bool
+      (Printf.sprintf "tokenType %d out of legend range (0..%d)" ty (n_types - 1))
+      (ty >= 0 && ty < n_types);
+    i := !i + 5
+  done
+
+let fortuna_has_tokens _ =
+  let prog, content = parse "examples/aiken/fortuna.cabol" in
+  let tokens = Cabol_lsp.Lsp_semantic_tokens.tokens_for_document prog content in
+  assert_bool "fortuna should produce tokens" (Array.length tokens.data > 0)
+
+let suite =
+  "lsp_semantic_tokens" >::: [
+    "well-formed encoding (divisible by 5, types in legend range)"
+    >:: encoded_well_formed;
+    "fortuna produces non-empty tokens"
+    >:: fortuna_has_tokens;
+  ]
+
+let () = run_test_tt_main suite

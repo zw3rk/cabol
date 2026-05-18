@@ -194,12 +194,10 @@ test-blueprints: ## Generate + parse-validate CIP-57 blueprints for every contra
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_blueprints.sh
 
-test-lsp: ## Run headless smoke tests against each LSP module
-	@echo "Running LSP smoke tests..."
-	@for exe in diagnostics_parity compile_helper inlay_hints rename semantic_tokens code_actions; do \
-		echo "── test_$$exe ───────────────────────────────────────────"; \
-		dune exec test/lsp/test_$$exe.exe 2>&1 | grep -v "^Run 'make" | grep -v "^Available" | grep -v "^  - " | grep -v "^OCaml " | grep -v "^Dune " | grep -v "^=====" | grep -v "^CABOL " | grep -v "^$$"; \
-	done
+test-lsp: ## Run LSP regression tests (via dune @runtest)
+	@echo "Running LSP regression tests..."
+	@dune build @runtest --force 2>&1 | grep -E "^Ran:|FAIL|Errors:|test_(diagnostics_parity|compile_helper|inlay_hints|rename|semantic_tokens|code_actions|pretty_sourcemap|workspace_symbols|settings_toggle)" | head -40 || true
+	@echo "(run \`dune build @runtest --force\` for the full output)"
 
 bench: ## 📊 Run pluc integration scenarios + print a cost table (with baseline diff)
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi

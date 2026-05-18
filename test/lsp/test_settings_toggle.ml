@@ -1,58 +1,70 @@
-(** Smoke test: Lsp_settings.of_init_options correctly parses
-    each knob, and hints_for_range respects them. *)
+let () = ignore Lsp_test_helper.ready
+(** Regression test: [Lsp_settings.of_init_options] correctly parses
+    each knob, and [hints_for_range] respects them. *)
 
+open OUnit2
 open Lsp.Types
 
-let dummy_range =
+let full_range =
   Range.create
     ~start:(Position.create ~line:0 ~character:0)
     ~end_:(Position.create ~line:1_000 ~character:0)
 
 let parse_settings json_str =
-  let json = Yojson.Safe.from_string json_str in
-  Cabol_lsp.Lsp_settings.of_init_options (Some json)
+  Cabol_lsp.Lsp_settings.of_init_options (Some (Yojson.Safe.from_string json_str))
 
-let count_hints ~settings prog =
-  let hints =
-    Cabol_lsp.Lsp_inlay.hints_for_range ~settings prog dummy_range
+let prog =
+  match Cabol_parser.Parse.parse_file "examples/aiken/fortuna.cabol" with
+  | Ok p -> p
+  | Error _ -> failwith "fortuna parse failed"
+
+let count_with settings =
+  List.length (Cabol_lsp.Lsp_inlay.hints_for_range ~settings prog full_range)
+
+let baseline =
+  count_with Cabol_lsp.Lsp_settings.defaults
+
+let only_pic _ =
+  let s = parse_settings
+    {|{"inlayHints":{"pic":true,"encoding":false,"fieldIndex":false}}|}
   in
-  List.length hints
+  let n = count_with s in
+  assert_bool (Printf.sprintf "only-PIC count (%d) should be < baseline (%d)"
+                 n baseline)
+    (n < baseline);
+  assert_bool "only-PIC count should be > 0" (n > 0)
 
-let () =
-  let path = "examples/aiken/fortuna.cabol" in
-  let prog =
-    match Cabol_parser.Parse.parse_file path with
-    | Ok p -> p
-    | Error _ -> failwith "parse failed"
+let only_encoding _ =
+  let s = parse_settings
+    {|{"inlayHints":{"pic":false,"encoding":true,"fieldIndex":false}}|}
   in
+  assert_bool "only-encoding count > 0" (count_with s > 0)
 
-  Printf.printf "Default (all on):           %d hints\n"
-    (count_hints ~settings:Cabol_lsp.Lsp_settings.defaults prog);
-
-  let only_pic = parse_settings
-    {|{"inlayHints": {"pic": true, "encoding": false, "fieldIndex": false}}|}
+let only_field_index _ =
+  let s = parse_settings
+    {|{"inlayHints":{"pic":false,"encoding":false,"fieldIndex":true}}|}
   in
-  Printf.printf "Only PIC:                   %d hints\n"
-    (count_hints ~settings:only_pic prog);
+  assert_bool "only-FIELD-INDEX count > 0" (count_with s > 0)
 
-  let only_encoding = parse_settings
-    {|{"inlayHints": {"pic": false, "encoding": true, "fieldIndex": false}}|}
+let all_off _ =
+  let s = parse_settings
+    {|{"inlayHints":{"pic":false,"encoding":false,"fieldIndex":false}}|}
   in
-  Printf.printf "Only encoding:              %d hints\n"
-    (count_hints ~settings:only_encoding prog);
+  assert_equal ~printer:string_of_int ~msg:"all-off should yield 0 hints"
+    0 (count_with s)
 
-  let only_field_index = parse_settings
-    {|{"inlayHints": {"pic": false, "encoding": false, "fieldIndex": true}}|}
-  in
-  Printf.printf "Only FIELD-INDEX:           %d hints\n"
-    (count_hints ~settings:only_field_index prog);
+let missing_fields_use_defaults _ =
+  let s = parse_settings {|{"inlayHints":{}}|} in
+  assert_equal ~printer:string_of_int ~msg:"missing fields → defaults"
+    baseline (count_with s)
 
-  let all_off = parse_settings
-    {|{"inlayHints": {"pic": false, "encoding": false, "fieldIndex": false}}|}
-  in
-  Printf.printf "All off:                    %d hints\n"
-    (count_hints ~settings:all_off prog);
+let suite =
+  "lsp_settings_toggle" >::: [
+    "PIC-only count is non-zero and below baseline" >:: only_pic;
+    "encoding-only count is non-zero" >:: only_encoding;
+    "FIELD-INDEX-only count is non-zero" >:: only_field_index;
+    "all-off yields zero hints" >:: all_off;
+    "missing fields fall back to defaults" >:: missing_fields_use_defaults;
+  ]
 
-  let missing_fields = parse_settings {|{"inlayHints": {}}|} in
-  Printf.printf "Missing fields (→ default): %d hints\n"
-    (count_hints ~settings:missing_fields prog)
+let () = run_test_tt_main suite

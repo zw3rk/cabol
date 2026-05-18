@@ -1,27 +1,42 @@
-(** Smoke test: workspace symbol provider walks .cabol files
-    under a given root and surfaces matching names. *)
+let () = ignore Lsp_test_helper.ready
+(** Regression test: workspace symbol search walks .cabol files
+    under the workspace root and returns matching symbols. *)
 
-let () =
-  let root = Sys.getcwd () in
-  Printf.printf "Workspace root: %s\n" root;
+open OUnit2
+
+let root = Sys.getcwd ()
+
+let query q =
+  Cabol_lsp.Lsp_workspace.workspace_symbols ~root:(Some root) ~limit:64 q
+
+let workspace_has_cabol_files _ =
   let files = Cabol_lsp.Lsp_workspace.find_cabol_files root in
-  Printf.printf "Found %d .cabol files\n" (List.length files);
+  assert_bool
+    (Printf.sprintf "expected many .cabol files under %s, got %d"
+       root (List.length files))
+    (List.length files > 20)
 
-  let test query =
-    let syms =
-      Cabol_lsp.Lsp_workspace.workspace_symbols
-        ~root:(Some root) ~limit:5 query
-    in
-    Printf.printf "query=%-15s → %d match(es)\n"
-      (Printf.sprintf "%S" query) (List.length syms);
-    List.iter (fun (s : Lsp.Types.SymbolInformation.t) ->
-      let path = Lsp.Types.DocumentUri.to_path s.location.uri in
-      let base = Filename.basename path in
-      Printf.printf "  %s   (%s:%d)\n" s.name base
-        (s.location.range.start.line + 1)
-    ) syms
-  in
-  test "MAIN";
-  test "FORTUNA";
-  test "PRICE";
-  test "no-such-name-anywhere"
+let find_fortuna _ =
+  let syms = query "FORTUNA" in
+  assert_bool "FORTUNA query should match at least the contract name"
+    (List.length syms > 0)
+
+let no_such_name _ =
+  let syms = query "no-such-name-anywhere-in-corpus-XYZ" in
+  assert_equal ~printer:string_of_int 0 (List.length syms)
+
+let empty_query_returns_some _ =
+  let syms = query "" in
+  assert_bool "empty query should return at least one symbol"
+    (List.length syms > 0)
+
+let suite =
+  "lsp_workspace" >::: [
+    "workspace contains .cabol files" >:: workspace_has_cabol_files;
+    "FORTUNA query matches the example contract" >:: find_fortuna;
+    "no-such-name returns empty" >:: no_such_name;
+    "empty query returns all symbols (capped at limit)"
+    >:: empty_query_returns_some;
+  ]
+
+let () = run_test_tt_main suite

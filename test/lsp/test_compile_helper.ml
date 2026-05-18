@@ -1,33 +1,48 @@
-(** Smoke test for [Compile_helper.compile_to_uplc] — the engine
-    behind the LSP's [cabol.compileToUplc] executeCommand. *)
+let () = ignore Lsp_test_helper.ready
+(** Regression test: [Compile_helper.compile_to_uplc] returns Ok
+    with non-empty UPLC + sourcemap for valid contracts, and the
+    correct Error variant for known failure modes. *)
 
-let () =
-  let test name path =
-    let content = In_channel.with_open_text path In_channel.input_all in
-    Printf.printf "=== %s (%s) ===\n" name path;
-    match Cabol_lsp.Compile_helper.compile_to_uplc ~filename:path content with
-    | Ok { uplc; sourcemap } ->
-      let lines = List.length (String.split_on_char '\n' uplc) in
-      Printf.printf "  uplc: %d bytes, %d line(s)\n"
-        (String.length uplc) lines;
-      Printf.printf "  sourcemap: %d bytes\n" (String.length sourcemap);
-      Printf.printf "  preview (first 6 lines):\n";
-      String.split_on_char '\n' uplc
-      |> List.filteri (fun i _ -> i < 6)
-      |> List.iter (fun l -> Printf.printf "    %s\n" l)
-    | Error err ->
-      let stage, msg = match err with
-        | Cabol_lsp.Compile_helper.Parse_error pe ->
-          "parse",
-          Printf.sprintf "%s:%d:%d %s" pe.filename pe.line pe.column pe.message
-        | Cabol_lsp.Compile_helper.Cps_error m -> "cps", m
-        | Cabol_lsp.Compile_helper.Codegen_error m -> "codegen", m
-      in
-      Printf.printf "  Error (%s): %s\n" stage
-        (String.sub msg 0 (min 100 (String.length msg)))
-  in
-  test "arithmetic_proper (clean)"
-    "test/contracts/arithmetic_proper.cabol";
-  test "fortuna" "examples/aiken/fortuna.cabol";
-  test "stake_validator (CPS error expected)"
-    "examples/plutarch/stake_validator.cabol"
+open OUnit2
+
+let compile path =
+  let content = In_channel.with_open_text path In_channel.input_all in
+  Cabol_lsp.Compile_helper.compile_to_uplc ~filename:path content
+
+let well_formed_compiles _ =
+  match compile "test/contracts/arithmetic_proper.cabol" with
+  | Ok { uplc; sourcemap } ->
+    assert_bool "uplc non-empty" (String.length uplc > 0);
+    assert_bool "sourcemap non-empty" (String.length sourcemap > 0);
+    (* Pretty output should be multi-line. *)
+    let lines = String.split_on_char '\n' uplc |> List.length in
+    assert_bool
+      (Printf.sprintf "pretty UPLC expected multi-line; got %d lines" lines)
+      (lines > 1)
+  | Error _ -> assert_failure "expected Ok"
+
+let fortuna_compiles _ =
+  match compile "examples/aiken/fortuna.cabol" with
+  | Ok _ -> ()
+  | Error _ -> assert_failure "fortuna should compile"
+
+let stake_validator_cps_error _ =
+  match compile "examples/plutarch/stake_validator.cabol" with
+  | Ok _ -> assert_failure "stake_validator should fail with CPS error"
+  | Error (Cabol_lsp.Compile_helper.Cps_error msg) ->
+    assert_bool ("expected INPUT-REF mention, got: " ^ msg)
+      (try
+         let _ = Str.search_forward (Str.regexp_string "INPUT-REF") msg 0 in
+         true
+       with Not_found -> false)
+  | Error _ -> assert_failure "expected Cps_error variant"
+
+let suite =
+  "lsp_compile_helper" >::: [
+    "well-formed contract compiles to non-empty UPLC+sourcemap"
+    >:: well_formed_compiles;
+    "fortuna compiles cleanly" >:: fortuna_compiles;
+    "stake_validator surfaces CPS error" >:: stake_validator_cps_error;
+  ]
+
+let () = run_test_tt_main suite
