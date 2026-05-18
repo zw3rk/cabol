@@ -158,6 +158,27 @@ class cabol_lsp_server =
             (Yojson.Safe.to_string result));
           Linol_lwt.return result
           
+      | "workspace/symbol" ->
+          Lsp_logger.log "Handling workspace/symbol request";
+          let result =
+            try
+              let query =
+                match params with
+                | Some (`Assoc p) ->
+                  (match List.assoc_opt "query" p with
+                   | Some (`String q) -> q
+                   | _ -> "")
+                | _ -> ""
+              in
+              let syms =
+                Lsp_workspace.workspace_symbols
+                  ~root:(Lsp_state.workspace_root state) query
+              in
+              `List (List.map SymbolInformation.yojson_of_t syms)
+            with _ -> `List []
+          in
+          Linol_lwt.return result
+
       | "textDocument/semanticTokens/full" ->
           Lsp_logger.log "Handling semanticTokens/full request";
           let result =
@@ -320,6 +341,19 @@ class cabol_lsp_server =
       Lsp_logger.log "on_req_initialize called";
       (* Store client capabilities *)
       state <- Lsp_state.set_client_capabilities state init_params.InitializeParams.capabilities;
+      (* Capture the workspace root for cross-file features
+         (workspace/symbol). Prefer workspaceFolders[0], fall
+         back to rootUri, then rootPath. *)
+      let root =
+        match init_params.workspaceFolders with
+        | Some (Some (wf :: _)) ->
+          (try Some (DocumentUri.to_path wf.uri) with _ -> None)
+        | _ ->
+          match init_params.rootUri with
+          | Some uri -> (try Some (DocumentUri.to_path uri) with _ -> None)
+          | None -> init_params.rootPath |> Option.join
+      in
+      Lsp_state.set_workspace_root state root;
       
       (* Return server capabilities *)
       let capabilities = ServerCapabilities.create ()
@@ -346,6 +380,7 @@ class cabol_lsp_server =
              ~legend:Lsp_semantic_tokens.legend
              ~full:(`Bool true) ()))
         ~codeActionProvider:(`Bool true)
+        ~workspaceSymbolProvider:(`Bool true)
       in
       
       let result = InitializeResult.create ()

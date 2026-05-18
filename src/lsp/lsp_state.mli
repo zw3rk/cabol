@@ -15,6 +15,13 @@ val set_client_capabilities : t -> ClientCapabilities.t -> t
 (** Set initialization options *)
 val set_initialization_options : t -> Yojson.Safe.t -> t
 
+(** Set the workspace root directory (captured from [initialize.rootUri]).
+    Consumed by the workspace/symbol provider. *)
+val set_workspace_root : t -> string option -> unit
+
+(** Retrieve the workspace root if known. *)
+val workspace_root : t -> string option
+
 (** Get document information *)
 val get_document : t -> DocumentUri.t -> document_info option
 

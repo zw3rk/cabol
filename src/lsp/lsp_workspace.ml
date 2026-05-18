@@ -1,0 +1,99 @@
+(** Workspace-wide helpers for the LSP — symbol search across all
+    .cabol files under the workspace root.
+
+    Workspace-wide RENAME is intentionally NOT implemented:
+    contracts in this project are file-scoped (no module system
+    that shares identifiers across files), so a cross-file rename
+    would silently rewrite unrelated names that happen to share
+    the same spelling. Once COPY-directive symbol tracking lands,
+    that's the right moment to revisit. *)
+
+open Lsp.Types
+
+(* ── File enumeration ────────────────────────────────────────────── *)
+
+(** Recursively enumerate every .cabol file under [root]. Skips
+    common build / vendor directories so we don't drown in
+    node_modules / _build / .git. *)
+let find_cabol_files root =
+  let skip_dir = function
+    | "_build" | "node_modules" | ".git" -> true
+    | d when String.length d > 0 && d.[0] = '.' -> true
+    | _ -> false
+  in
+  let out = ref [] in
+  let rec walk dir =
+    try
+      let entries = Sys.readdir dir in
+      Array.iter (fun e ->
+        let p = Filename.concat dir e in
+        if Sys.is_directory p then begin
+          if not (skip_dir e) then walk p
+        end else if Filename.check_suffix e ".cabol" then
+          out := p :: !out
+      ) entries
+    with Sys_error _ -> ()
+  in
+  walk root;
+  !out
+
+(* ── Symbol extraction ───────────────────────────────────────────── *)
+
+(** Build SymbolInformation from one .cabol file. Falls back to
+    an empty list on parse failure — we don't want a single broken
+    file to taint the whole workspace search. *)
+let symbols_of_file path =
+  match Cabol_parser.Parse.parse_file path with
+  | Error _ -> []
+  | Ok prog ->
+    let uri = DocumentUri.t_of_yojson (`String ("file://" ^ path)) in
+    Lsp_utils.extract_symbols prog
+    |> List.map (fun (s : Lsp_types.symbol_info) ->
+      SymbolInformation.create
+        ~name:s.name
+        ~kind:s.kind
+        ~location:(Location.create ~uri ~range:s.definition_loc.range)
+        ())
+
+(* ── Query matching ──────────────────────────────────────────────── *)
+
+(** Case-insensitive contains. Matches VSCode's typical
+    workspace-symbol query semantics: empty query returns
+    everything, otherwise filters to symbols whose name contains
+    the query string. *)
+let matches query name =
+  if query = "" then true
+  else
+    let q = String.lowercase_ascii query in
+    let n = String.lowercase_ascii name in
+    let qn = String.length q in
+    let nn = String.length n in
+    if qn > nn then false
+    else
+      let rec scan i =
+        if i + qn > nn then false
+        else if String.sub n i qn = q then true
+        else scan (i + 1)
+      in
+      scan 0
+
+(* ── Public entry ────────────────────────────────────────────────── *)
+
+(** Find every symbol matching [query] across the workspace.
+    Returns [[]] when no workspace root is known. Capped at 256
+    results to keep the JSON-RPC payload bounded. *)
+let workspace_symbols ?(limit = 256) ~root query =
+  match root with
+  | None -> []
+  | Some root_dir ->
+    let files = find_cabol_files root_dir in
+    let all =
+      List.concat_map symbols_of_file files
+      |> List.filter (fun (s : SymbolInformation.t) -> matches query s.name)
+    in
+    let rec take n = function
+      | [] -> []
+      | _ when n <= 0 -> []
+      | x :: rest -> x :: take (n - 1) rest
+    in
+    take limit all

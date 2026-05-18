@@ -18,7 +18,8 @@ Advertised by `initialize` and verified live:
 | Folding range | DONE | Division, section, paragraph blocks |
 | Completion | DONE | Context-aware (after PERFORM → paragraphs; after MOVE → vars; after IF → condition names; after PIC → common clauses) |
 | Document formatting | DONE | Whole-document only |
-| Rename | DONE | Textual word-boundary scan; renames in-buffer (P4) |
+| Rename | DONE | Textual word-boundary scan; in-buffer only. Cross-file rename deliberately deferred — CABOL contracts are file-scoped (no shared namespace) until COPY-directive tracking lands |
+| Workspace symbols | DONE | Recursive scan of `.cabol` files under the workspace root; case-insensitive query; capped at 256 results |
 | Code actions | DONE | Two classes: END-CONTRACT-name alignment + scope-terminator (END-IF/END-EVALUATE/END-PERFORM) insertion when the parser reports "Missing END-..." |
 | Inlay hints | DONE | PIC clause over MOVE/ADD/SUBTRACT/COMPUTE operands, IF/EVALUATE conditions, PERFORM bounds, INSPECT targets, CALL params, GOBACK RETURNING. Qualified/array operands extracted by base identifier. **Encoding annotation** at each level-01 declaration (`[ChurchEncoded]` for WS, `[PlutusData]` for LINKAGE) |
 | Semantic tokens | DONE | AST-classified: paragraph→function, level-01→parameter, WS→variable, 88-level→enumMember (P5) |

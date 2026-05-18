@@ -9,6 +9,10 @@ type t = {
   symbols : (DocumentUri.t, (string, symbol_info) Hashtbl.t) Hashtbl.t;
   client_capabilities : ClientCapabilities.t option;
   initialization_options : Yojson.Safe.t option;
+  mutable workspace_root : string option;
+    (* Captured from [initialize.rootUri]; used by the
+       workspace/symbol provider to know where to look for
+       *.cabol files. *)
 }
 
 (* Create initial state *)
@@ -17,7 +21,13 @@ let create () = {
   symbols = Hashtbl.create 10;
   client_capabilities = None;
   initialization_options = None;
+  workspace_root = None;
 }
+
+let set_workspace_root state path =
+  state.workspace_root <- path
+
+let workspace_root state = state.workspace_root
 
 (* Update client capabilities *)
 let set_client_capabilities state caps =
