@@ -263,6 +263,9 @@ class cabol_lsp_server =
           ~resolveProvider:false)
         ~documentFormattingProvider:(`Bool true)
         ~foldingRangeProvider:(`Bool true)
+        ~codeLensProvider:(CodeLensOptions.create ~resolveProvider:false ())
+        ~executeCommandProvider:(ExecuteCommandOptions.create
+          ~commands:["cabol.compileToUplc"] ())
       in
       
       let result = InitializeResult.create ()
@@ -823,5 +826,86 @@ class cabol_lsp_server =
             ~items:sorted_items
           in
           Linol_lwt.return (Some (`CompletionList result))
-    
+
+    (* Code lens: one lens at the top of each paragraph that, when
+       invoked, runs the [cabol.compileToUplc] command. Lets editors
+       expose a "view generated UPLC" affordance without requiring
+       custom UI in every extension. *)
+    method! on_req_code_lens ~notify_back:_ ~id:_ ~uri ~workDoneToken:_
+        ~partialResultToken:_ _doc_state =
+      Lsp_logger.log (Printf.sprintf "on_req_code_lens called for %s"
+        (DocumentUri.to_path uri));
+      let lenses =
+        match Lsp_state.get_document state uri with
+        | None -> []
+        | Some doc ->
+          match doc.ast with
+          | None -> []
+          | Some ast ->
+            List.map (fun (para : Ast.paragraph Ast.node) ->
+              let range = Lsp_protocol.ast_loc_to_range para.Ast.loc in
+              let cmd =
+                Command.create
+                  ~title:"$(zap) Show generated UPLC"
+                  ~command:"cabol.compileToUplc"
+                  ~arguments:[`String (DocumentUri.to_string uri)]
+                  ()
+              in
+              CodeLens.create ~range ~command:cmd ()
+            ) ast.procedure.Ast.node.paragraphs
+      in
+      Linol_lwt.return lenses
+
+    (* Execute command handler for cabol.compileToUplc. Takes a URI,
+       compiles the current document in-memory, and returns
+       [{ "uplc": ..., "sourcemap": ..., "errors": [...] }] as JSON.
+       Editor extensions consume this to open a side-by-side UPLC
+       view. *)
+    method! on_req_execute_command ~notify_back:_ ~id:_ ~workDoneToken:_
+        command args =
+      Lsp_logger.log (Printf.sprintf "on_req_execute_command: %s" command);
+      match command, args with
+      | "cabol.compileToUplc", Some (`String uri :: _) ->
+        let doc_uri = DocumentUri.t_of_yojson (`String uri) in
+        let filename = DocumentUri.to_path doc_uri in
+        let content =
+          match Lsp_state.get_document state doc_uri with
+          | Some doc -> doc.content
+          | None ->
+            (* Fall back to disk. *)
+            try In_channel.with_open_text filename In_channel.input_all
+            with _ -> ""
+        in
+        let json : Yojson.Safe.t =
+          match Compile_helper.compile_to_uplc ~filename content with
+          | Ok { uplc; sourcemap } ->
+            `Assoc [
+              "uplc", `String uplc;
+              "sourcemap", `String sourcemap;
+              "errors", `List [];
+            ]
+          | Error err ->
+            let kind, msg = match err with
+              | Compile_helper.Parse_error pe ->
+                "parse",
+                Printf.sprintf "%s:%d:%d %s" pe.filename pe.line pe.column
+                  pe.message
+              | Compile_helper.Cps_error m -> "cps", m
+              | Compile_helper.Codegen_error m -> "codegen", m
+            in
+            `Assoc [
+              "uplc", `String "";
+              "sourcemap", `String "";
+              "errors", `List [`Assoc [
+                "stage", `String kind;
+                "message", `String msg;
+              ]];
+            ]
+        in
+        Linol_lwt.return json
+      | _, _ ->
+        Lsp_logger.log
+          (Printf.sprintf "Unknown executeCommand: %s" command);
+        Linol_lwt.return `Null
+
   end
