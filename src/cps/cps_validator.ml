@@ -137,19 +137,65 @@ let[@warning "-32"] rec free_conts bound = function
     program boundary; everything else must be introduced by a
     binder inside the body.
 
-    Note: we deliberately do NOT report free CONTINUATIONS. The
-    UPLC codegen for [TPrimApp] has a documented fallback that
-    silently returns the primop result when the continuation
-    label isn't in scope (see [codegen_textual.ml] around the
-    [TPrimApp] branch), so the CPS optimizer is allowed to leave
-    references like [cmp_k_30] dangling. [free_conts] is
-    implemented in case that policy ever flips, but it's not
-    invoked by the live validation path. *)
+    Free CONTINUATIONS are NOT reported by default: the live CPS
+    IR contains intentional free [cmp_k_*] references that rely on
+    the [codegen_textual.ml] TPrimApp fallback. Setting
+    [CABOL_CPS_FREECONT_AUDIT=1] turns the cont check back on —
+    useful when investigating new optimizer/transform passes that
+    might introduce additional unbound cont references. See the
+    audit-findings comment below for the full story. *)
 let validate_program (prog : program) =
   let bound = List.fold_left (fun s p -> S.add p s) S.empty prog.params in
   let fvs = free_vars bound prog.body in
-  let errors = List.map (fun v -> FreeVar v) (S.elements fvs) in
-  { errors }
+  let var_errors = List.map (fun v -> FreeVar v) (S.elements fvs) in
+  (* Optional audit knob: set CABOL_CPS_FREECONT_AUDIT=1 to also
+     report free continuations. Off by default because the live CPS
+     IR contains intentional free conts — see the audit findings in
+     the comment below. *)
+  let cont_errors =
+    if try Sys.getenv "CABOL_CPS_FREECONT_AUDIT" = "1" with Not_found -> false
+    then
+      let fcs = free_conts S.empty prog.body in
+      List.map (fun k -> FreeCont k) (S.elements fcs)
+    else []
+  in
+  { errors = var_errors @ cont_errors }
+
+(** ─── Free-continuation audit (task #75) ─────────────────────────────
+
+    Running [free_conts] over every contract under [test/contracts/]
+    and [examples/aiken/] (46 files) trips on 33 of them. ALL 33
+    tripped cases come from a SINGLE generator:
+
+      transform_expr.ml:523 — [transform_condition] / [CondCompare]
+        let k = fresh_cont "cmp" in
+        ... TPrimApp (op, [xv; yv], k)
+
+    The sister generator a few lines up,
+
+      transform_expr.ml:493 — [transform_arith_expr] / [AEBinary]
+        TLetCont (k, [result_var], TVar result_var,
+          TPrimApp (op, [...], k))
+
+    binds an identity continuation around its primop, so the same
+    operand shape after compare doesn't trip. So the asymmetry is:
+    arithmetic emits the identity-continuation idiom, comparison
+    relies on the codegen fallback at codegen_textual.ml:258-263
+    which silently uses the primop result when the cont name isn't
+    in scope.
+
+    Both shapes produce the same observable UPLC after codegen
+    (identity-cont Apply collapses via Force/Apply on a Lambda x.x).
+    Today they're equivalent in output but the asymmetry obscures
+    the invariant: it forces the codegen fallback to exist, and it
+    makes the CPS IR itself not closed under the well-formedness
+    rule "every continuation reference is bound."
+
+    Future cleanup (not in scope here): change [CondCompare] to wrap
+    its TPrimApp in TLetCont k [result_var] (TVar result_var) ...,
+    matching arith. Then the codegen fallback becomes dead code and
+    can be removed, and [free_conts] can be promoted from the audit
+    knob to a permanent gate. *)
 
 (** Render an [issue] for diagnostic output. *)
 let string_of_issue = function
