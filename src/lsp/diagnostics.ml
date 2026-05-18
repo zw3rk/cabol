@@ -45,11 +45,17 @@ let create_diagnostics ~filename content =
         ~source:"cabol"
         ~message:(Printexc.to_string e)]
 
-(* Semantic validation diagnostics *)
+(* Document-level checks that AREN'T covered by Cabol_validation.Validator
+   or Cabol_validation.Type_checker, plus a couple of CABOL-specific
+   structural invariants. The duplicate-symbol and undefined-identifier
+   checks that used to live here were stripped in 2026-05-18: they
+   produced false positives on legal COBOL like multiple [FILLER]s and
+   on identifiers the LSP's [extract_symbols] doesn't reach into
+   (88-level condition names, sub-fields of OCCURS groups), and the
+   real Validator now runs and covers the same cases more accurately. *)
 let validate_semantics (prog : Ast.program) : Diagnostic.t list =
   let diagnostics = ref [] in
-  
-  (* Helper to add a diagnostic *)
+
   let add_diagnostic severity loc message =
     let range = Lsp_protocol.ast_loc_to_range loc in
     let diag = Diagnostic.create ()
@@ -60,214 +66,7 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
     in
     diagnostics := diag :: !diagnostics
   in
-  
-  (* Check for duplicate symbols *)
-  let symbols = Lsp_utils.extract_symbols prog in
-  let symbol_table = Hashtbl.create 100 in
-  
-  List.iter (fun (sym : Lsp_types.symbol_info) ->
-    match Hashtbl.find_opt symbol_table sym.name with
-    | Some _prev_sym ->
-        (* Extract location from the new symbol *)
-        let Location.{ range; _ } = sym.definition_loc in
-        let loc = {
-          Ast.filename = "";
-          line_start = range.start.line + 1;
-          line_end = range.end_.line + 1;
-          col_start = range.start.character + 1;
-          col_end = range.end_.character + 1;
-        } in
-        add_diagnostic DiagnosticSeverity.Error loc 
-          (Printf.sprintf "Duplicate definition of '%s'" sym.name)
-    | None ->
-        Hashtbl.add symbol_table sym.name sym
-  ) symbols;
-  
-  (* Check for undefined references *)
-  let check_undefined_ident name loc =
-    if not (Hashtbl.mem symbol_table name) then
-      (* Check if it's a built-in or keyword *)
-      let builtins = [
-        "DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD";
-        "TRUE"; "FALSE"; "SPACES"; "ZEROS"; "ZEROES"; "LOW-VALUES"; "HIGH-VALUES"
-      ] in
-      if not (List.mem name builtins) then
-        add_diagnostic DiagnosticSeverity.Warning loc
-          (Printf.sprintf "Undefined identifier '%s'" name)
-  in
-  
-  (* Check operand for undefined references *)
-  let rec check_operand loc = function
-    | Ast.OpIdentifier id -> check_undefined_ident id loc
-    | Ast.OpQualified (field, _record) -> check_undefined_ident field loc
-    | Ast.OpQualifiedMulti (field, _groups) -> check_undefined_ident field loc
-    | Ast.OpArrayAccess (arr, indices) -> 
-        check_undefined_ident arr loc;
-        List.iter (check_operand loc) indices
-    | Ast.OpQualifiedArray (field, _record, indices) ->
-        check_undefined_ident field loc;
-        List.iter (check_operand loc) indices
-    | Ast.OpFunctionCall (func, args) ->
-        check_undefined_ident func loc;
-        List.iter (check_operand loc) args
-    | Ast.OpLiteral _ | Ast.OpInteger _ -> ()
-  in
-  
-  (* Check arithmetic expression - receives a node *)
-  let rec check_arith_expr_node (expr_node : Ast.arithmetic_expr Ast.node) =
-    match expr_node.Ast.node with
-    | Ast.AEOperand op -> check_operand expr_node.Ast.loc op
-    | Ast.AEBinary (left, _, right) ->
-        check_arith_expr_node left;
-        check_arith_expr_node right
-  in
-  
-  (* Check condition *)
-  let rec check_condition (cond : Ast.condition Ast.node) =
-    match cond.Ast.node with
-    | Ast.CondCompare (left, _, right) ->
-        check_arith_expr_node left;
-        check_arith_expr_node right
-    | Ast.CondIdentifier (id, _cond_name) ->
-        check_undefined_ident id cond.Ast.loc
-    | Ast.CondQualified (_cond_name, field, _record) ->
-        check_undefined_ident field cond.Ast.loc
-    | Ast.CondContains (list, item) ->
-        check_undefined_ident list cond.Ast.loc;
-        check_undefined_ident item cond.Ast.loc
-    | Ast.CondContainsOp (list, op) ->
-        check_undefined_ident list cond.Ast.loc;
-        check_operand cond.Ast.loc op
-    | Ast.CondIn (op, arr) ->
-        check_operand cond.Ast.loc op;
-        check_undefined_ident arr cond.Ast.loc
-    | Ast.CondNot c -> check_condition c
-    | Ast.CondAnd (c1, c2) | Ast.CondOr (c1, c2) ->
-        check_condition c1;
-        check_condition c2
-    | Ast.CondTrue | Ast.CondFalse -> ()
-  in
-  
-  (* Check statement *)
-  let rec check_statement (stmt : Ast.statement Ast.node) =
-    match stmt.Ast.node with
-    | Ast.IfStmt { condition; then_stmts; else_stmts } ->
-        check_condition condition;
-        List.iter check_statement then_stmts;
-        Option.iter (List.iter check_statement) else_stmts
-    | Ast.EvaluateStmt { expr; when_clauses; when_other } ->
-        check_undefined_ident expr stmt.Ast.loc;
-        List.iter (fun (value_cond, stmts) ->
-          (match value_cond.Ast.node with
-           | Ast.ValueCond op -> check_operand value_cond.Ast.loc op
-           | Ast.Condition c -> check_condition c
-           | Ast.RangeCond (low, high) ->
-               check_operand value_cond.Ast.loc low;
-               check_operand value_cond.Ast.loc high);
-          List.iter check_statement stmts
-        ) when_clauses;
-        Option.iter (List.iter check_statement) when_other
-    | Ast.PerformStmt perform -> (
-        match perform with
-        | Ast.PerformParagraph para ->
-            check_undefined_ident para stmt.Ast.loc
-        | Ast.PerformThru { from_para; to_para } ->
-            check_undefined_ident from_para stmt.Ast.loc;
-            check_undefined_ident to_para stmt.Ast.loc
-        | Ast.PerformVarying { varying; from; by; until; body } ->
-            check_undefined_ident varying stmt.Ast.loc;
-            check_operand from.loc from.node;
-            check_operand by.loc by.node;
-            check_condition until;
-            List.iter check_statement body
-        | Ast.PerformUntil { until; body } ->
-            check_condition until;
-            List.iter check_statement body)
-    (* PerformInline and PerformParagraph removed from AST *)
-    | Ast.MoveCorresponding (src, dest) ->
-        check_undefined_ident src stmt.Ast.loc;
-        check_undefined_ident dest stmt.Ast.loc
-    | Ast.MoveStmt (src, dst) ->
-        check_operand src.loc src.node;
-        check_operand stmt.Ast.loc dst
-    | Ast.AddStmt { source; dest; on_size_error; not_on_size_error } ->
-        check_operand source.loc source.node;
-        check_operand stmt.Ast.loc dest;
-        Option.iter (List.iter check_statement) on_size_error;
-        Option.iter (List.iter check_statement) not_on_size_error
-    | Ast.SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
-        check_operand source.loc source.node;
-        check_operand stmt.Ast.loc dest;
-        Option.iter (List.iter check_statement) on_size_error;
-        Option.iter (List.iter check_statement) not_on_size_error
-    | Ast.ComputeStmt { dest; expr; on_size_error; not_on_size_error } ->
-        check_undefined_ident dest stmt.Ast.loc;
-        check_arith_expr_node expr;
-        Option.iter (List.iter check_statement) on_size_error;
-        Option.iter (List.iter check_statement) not_on_size_error
-    | Ast.DisplayStmt op ->
-        check_operand stmt.Ast.loc op
-    | Ast.AcceptStmt -> ()
-    | Ast.ValidateStmt vtype ->
-        (match vtype with
-         | Ast.ValidateSignature id | Ast.ValidateTimeAfter id | Ast.ValidateTimeBefore id -> 
-             check_undefined_ident id stmt.Ast.loc)
-    | Ast.AssertStmt atype ->
-        (match atype with
-         | Ast.AssertOutputHasValue (_, id) | Ast.AssertOutputHasDatum (_, id) 
-         | Ast.AssertOutputMatches (_, id) | Ast.AssertMintedValue id -> 
-             check_undefined_ident id stmt.Ast.loc)
-    | Ast.InspectStmt { target; tallying; for_what } ->
-        check_undefined_ident target stmt.Ast.loc;
-        check_undefined_ident tallying stmt.Ast.loc;
-        (match for_what with
-         | Ast.InspectIdentifier id | Ast.InspectAnyAsset id | Ast.InspectAll id ->
-             check_undefined_ident id stmt.Ast.loc)
-    | Ast.InspectReplacingStmt { target; search; replacement; _ } ->
-        check_undefined_ident target stmt.Ast.loc;
-        check_operand stmt.Ast.loc search;
-        check_operand stmt.Ast.loc replacement
-    | Ast.RejectStmt _ -> ()
-    | Ast.GobackStmt opt_op ->
-        Option.iter (fun op -> check_operand stmt.Ast.loc op) opt_op
-    | Ast.StringStmt s ->
-        List.iter (fun (op, _) -> check_operand stmt.Ast.loc op) s.sources;
-        check_undefined_ident s.target stmt.Ast.loc
-    | Ast.UnstringStmt u ->
-        check_operand stmt.Ast.loc u.source;
-        List.iter (fun op -> check_operand stmt.Ast.loc op) u.delimiters;
-        List.iter (fun id -> check_undefined_ident id stmt.Ast.loc) u.targets
-    | Ast.SetStmt s ->
-        (match s with
-         | Ast.SetIndex (id, op) ->
-             check_undefined_ident id stmt.Ast.loc;
-             check_operand stmt.Ast.loc op
-         | Ast.SetCondition (id, _) ->
-             check_undefined_ident id stmt.Ast.loc)
-    | Ast.SearchStmt s ->
-        (match s with
-         | Ast.SearchBasic { table_name; varying; when_clauses; _ } ->
-             check_undefined_ident table_name stmt.Ast.loc;
-             Option.iter (fun v -> check_undefined_ident v stmt.Ast.loc) varying;
-             List.iter (fun (cond, _) -> check_condition cond) when_clauses
-         | Ast.SearchAll { table_name; when_clause = (cond, _); _ } ->
-             check_undefined_ident table_name stmt.Ast.loc;
-             check_condition cond)
-    | Ast.CallStmt c ->
-        (match c.call_target with
-         | Ast.CallIdentifier id -> check_undefined_ident id stmt.Ast.loc
-         | Ast.CallLiteral _ -> ());
-        List.iter (check_operand stmt.Ast.loc) c.using_params;
-        Option.iter (fun id -> check_undefined_ident id stmt.Ast.loc) c.returning
-    | Ast.ExitPerformStmt | Ast.ContinueStmt -> ()
-  in
-  
-  (* Check all paragraphs *)
-  List.iter (fun (para : Ast.paragraph Ast.node) ->
-    List.iter (fun sentence ->
-      List.iter check_statement sentence
-    ) para.Ast.node.sentences
-  ) prog.procedure.Ast.node.paragraphs;
+  let _ = add_diagnostic in (* silence in case nothing fires below *)
   
   (* Add contract-specific validations *)
   
@@ -295,19 +94,107 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
 
   List.rev !diagnostics
 
-(* Create all diagnostics for a document *)
+(* Translate Cabol_validation.Validator diagnostics into LSP. *)
+let diagnostic_of_validation_error
+    (err : Cabol_validation.Validator.validation_error) =
+  let severity = match err.severity with
+    | Cabol_validation.Validator.Error -> DiagnosticSeverity.Error
+    | Cabol_validation.Validator.Warning -> DiagnosticSeverity.Warning
+    | Cabol_validation.Validator.Info -> DiagnosticSeverity.Information
+  in
+  Diagnostic.create ()
+    ~range:(Lsp_protocol.ast_loc_to_range err.location)
+    ~severity
+    ~source:"cabol"
+    ~code:(`String err.code)
+    ~message:err.message
+
+(* Translate Cabol_validation.Type_checker warnings. Always
+   classified as Warning (per the type_checker contract — it never
+   blocks compilation). *)
+let diagnostic_of_type_warning (w : Cabol_validation.Type_checker.warning) =
+  Diagnostic.create ()
+    ~range:(Lsp_protocol.ast_loc_to_range w.w_loc)
+    ~severity:DiagnosticSeverity.Warning
+    ~source:"cabol-types"
+    ~code:(`String w.w_code)
+    ~message:w.w_message
+
+(* Whole-document fallback range when a downstream stage produces an
+   error without a precise loc (CPS transform exceptions, CPS
+   free-variable bugs, UPLC structural issues). Lands the diagnostic
+   on line 1 col 0 — visible in the gutter without competing with
+   line-precise diagnostics. *)
+let document_range () =
+  Range.create
+    ~start:(Position.create ~line:0 ~character:0)
+    ~end_:(Position.create ~line:0 ~character:0)
+
+let document_diagnostic ~severity ~source message =
+  Diagnostic.create ()
+    ~range:(document_range ())
+    ~severity
+    ~source
+    ~message
+
+(* Run the same validator chain that cabol.ml runs at compile time.
+   Stages are wrapped in [try] so a failure at stage N doesn't hide
+   diagnostics from earlier stages. *)
 let analyze_document ~filename content =
   let parse_diagnostics = create_diagnostics ~filename content in
   match parse_diagnostics with
+  | _ :: _ ->
+      (* Parse errors present, skip downstream stages — they need a
+         well-formed AST. *)
+      (None, parse_diagnostics)
   | [] ->
-      (* No parse errors, try semantic analysis *)
       (try
         match Cabol_parser.Parse.parse_string ~filename content with
-        | Ok prog ->
-            let semantic_diagnostics = validate_semantics prog in
-            (Some prog, semantic_diagnostics)
         | Error _ -> (None, [])
+        | Ok prog ->
+          let basic = validate_semantics prog in
+          (* Semantic validation (same call cabol.ml makes). *)
+          let validator_diags =
+            match Cabol_validation.Validator.validate_program prog with
+            | Cabol_validation.Validator.Valid -> []
+            | Cabol_validation.Validator.Invalid errors ->
+                List.map diagnostic_of_validation_error errors
+          in
+          (* Type-checker warnings. *)
+          let type_diags =
+            try
+              List.map diagnostic_of_type_warning
+                (Cabol_validation.Type_checker.check_program prog)
+            with _ -> []
+          in
+          (* CPS transform: parity for "Unsupported pattern" errors
+             we raise from transform_validate (INSPECT TALLYING
+             guard etc.). No loc available, so attach to document
+             head. *)
+          let cps_diags =
+            try
+              let cps_prog = Cabol_cps.Transform.transform_program prog in
+              (* CPS well-formedness. *)
+              let check = Cabol_cps.Cps_validator.validate_program cps_prog in
+              List.map (fun err ->
+                document_diagnostic
+                  ~severity:DiagnosticSeverity.Error
+                  ~source:"cabol-cps"
+                  (Cabol_cps.Cps_validator.string_of_issue err)
+              ) check.errors
+            with
+            | Cabol_cps.Transform_error.Error err ->
+                [ document_diagnostic
+                    ~severity:DiagnosticSeverity.Error
+                    ~source:"cabol-cps"
+                    ("CPS transformation error: "
+                     ^ Cabol_cps.Transform_error.to_string err) ]
+            | e ->
+                [ document_diagnostic
+                    ~severity:DiagnosticSeverity.Error
+                    ~source:"cabol-cps"
+                    ("Unexpected CPS error: " ^ Printexc.to_string e) ]
+          in
+          (Some prog,
+           basic @ validator_diags @ type_diags @ cps_diags)
       with _ -> (None, []))
-  | _ ->
-      (* Parse errors present, skip semantic analysis *)
-      (None, parse_diagnostics)
