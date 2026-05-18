@@ -153,7 +153,7 @@ requires QCheck flake change; no immediate need).
 | Span tracking | DONE | Via span_final_complete.ml |
 | Position tracking | DONE | Line/column for UPLC output |
 | Golden tests | DONE | 43 test cases with reference maps |
-| Use-site precision | PARTIAL | Procedure-level identifier uses now resolve to use-site (GAP-L10, 2026-05-17). V3-preamble-only LINKAGE bindings still fall back to declaration. |
+| Use-site precision | DONE | Procedure-level identifier uses resolve to use-site (GAP-L10, 2026-05-17). V3-preamble-only LINKAGE bindings now attribute to the entry paragraph (2026-05-18 follow-up). |
 
 ## Tooling
 

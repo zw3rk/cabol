@@ -119,15 +119,24 @@ to every span, populated from a split decl/use loc map and the
 segments shifted from declaration lines to actual use sites
 across the regenerated golden.
 
-**Still falls back to declaration site** for identifiers that the
-V3 preamble extracts from `SCRIPT-CONTEXT` but the source-level
-procedure never references directly (e.g. `FORTUNA-DATUM`,
-`FORTUNA-REDEEMER` in the fortuna contract). Those bindings only
-exist in the synthetic preamble; the AST collector has nothing to
-attach a use-site loc to, so they keep the level-01 declaration
-position. Closing this completely would require recording
-use-site locs at preamble-synthesis time in `Transform.generate_v3_preamble`
-— deferred.
+**V3-preamble bindings now attribute to the entry paragraph
+(Resolved 2026-05-18).** LINKAGE level-01 names (`FORTUNA-DATUM`,
+`FORTUNA-REDEEMER`) that only the auto-generated preamble
+destructures used to keep their level-01 declaration loc as the
+fallback. `Transform.transform_program` now wraps
+`generate_v3_preamble` in `with_stmt_loc preamble_loc` (where
+`preamble_loc` is the entry paragraph header) AND directly
+registers each linkage param name in `Transform_utils.fresh_var_locs`
+at the same position. The source-map layer then tags those
+Variable spans as `LocUseSite` at the entry paragraph, and
+propagation prefers them over the LocDecl ancestors.
+
+For the fortuna contract this collapses three anchors (lines 1,
+21, 27) to two (lines 1, 36), with 258 segments now pointing at
+`VALIDATE-MINING.` (the entry paragraph header) instead of the
+LINKAGE record declarations. For arithmetic_proper, 116 segments
+migrated from `CALCULATION-DATUM` / `CALCULATION-REDEEMER` decl
+lines to `MAIN-LOGIC.`.
 
 (Original analysis — kept for context.)
 

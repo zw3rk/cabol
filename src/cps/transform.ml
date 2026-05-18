@@ -1012,9 +1012,44 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     wrap_select_stmts selects body_with_ws
   in
 
-  (* Plutus V3: single "ctx" parameter with ScriptContext destructuring preamble *)
+  (* Plutus V3: single "ctx" parameter with ScriptContext destructuring preamble.
+
+     Source-map note (GAP-L10 follow-up): every [bind_primop] inside
+     the preamble mints a fresh continuation name via [fresh_cont]
+     → [Utils.fresh_var], which records the current statement loc
+     against the synthetic name in [fresh_var_locs]. Without
+     [with_stmt_loc] wrapping the synthesis, those names get no loc
+     and the surrounding Variable spans inherit decl-line locs from
+     LINKAGE record names like FORTUNA-DATUM — every preamble token
+     ends up pointing at the level-01 declaration line.
+
+     Best fallback loc for synthesized preamble code is the
+     PROCEDURE-DIVISION entry paragraph: the preamble exists to set
+     up the state the procedure body consumes, so "jump from preamble
+     UPLC to source" sending you to the entry paragraph is the most
+     meaningful semantic. *)
   let purpose = prog.identification.node.script_purpose in
-  let v3_body = generate_v3_preamble purpose ctx.linkage_param_names body_with_selects in
+  let preamble_loc =
+    match prog.procedure.node.paragraphs with
+    | p :: _ -> p.loc
+    | [] -> prog.procedure.loc
+  in
+  let v3_body =
+    Utils.with_stmt_loc preamble_loc (fun () ->
+      generate_v3_preamble purpose ctx.linkage_param_names body_with_selects)
+  in
+  (* Pin the LINKAGE level-01 names themselves at [preamble_loc].
+     The preamble binds them via destructuring, so every UPLC use
+     of FORTUNA-DATUM / FORTUNA-REDEEMER originates here, not at
+     the level-01 declaration line. Registering them in the
+     synthetic loc table makes the source-map layer tag their
+     Variable spans as LocUseSite at [preamble_loc], which
+     propagate_locations then prefers over the LocDecl ancestors
+     — moving up to ~250 segments per fortuna-shaped contract
+     from their LINKAGE decl line to the entry paragraph. *)
+  List.iter (fun name ->
+    Hashtbl.replace Utils.fresh_var_locs name preamble_loc
+  ) ctx.linkage_param_names;
 
   (* Build encoding map: LINKAGE params → PlutusData, WS vars → ChurchEncoded.
      The V3 preamble destructures "ctx" into the individual LINKAGE names,
