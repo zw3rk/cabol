@@ -33,23 +33,26 @@ let syntax_patterns = [
   ("OCCURES", "OCCURS");
 ]
 
+(** Shared keyword list used by completion suggestions and the
+    Levenshtein typo finder. Single source of truth so both stay
+    in sync when the grammar grows new keywords. *)
+let known_keywords = [
+  "IDENTIFICATION"; "DIVISION"; "CONTRACT-ID"; "AUTHOR"; "VERSION";
+  "ENVIRONMENT"; "CONFIGURATION"; "SECTION"; "DATA"; "WORKING-STORAGE";
+  "LINKAGE"; "DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD";
+  "PROCEDURE"; "PERFORM"; "MOVE"; "ADD"; "SUBTRACT"; "COMPUTE";
+  "IF"; "ELSE"; "END-IF"; "EVALUATE"; "WHEN"; "END-EVALUATE";
+  "VALIDATE"; "REJECT"; "TRANSACTION"; "GO-BACK"; "OCCURS"; "TIMES";
+  "PIC"; "PICTURE"; "USAGE"; "DISPLAY"; "COMP-5"; "BINARY";
+]
+
 (** Get suggestions based on partial input *)
 let get_keyword_suggestions partial =
-  let keywords = [
-    "IDENTIFICATION"; "DIVISION"; "CONTRACT-ID"; "AUTHOR"; "VERSION";
-    "ENVIRONMENT"; "CONFIGURATION"; "SECTION"; "DATA"; "WORKING-STORAGE";
-    "LINKAGE"; "DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD";
-    "PROCEDURE"; "PERFORM"; "MOVE"; "ADD"; "SUBTRACT"; "COMPUTE";
-    "IF"; "ELSE"; "END-IF"; "EVALUATE"; "WHEN"; "END-EVALUATE";
-    "VALIDATE"; "REJECT"; "TRANSACTION"; "GO-BACK"; "OCCURS"; "TIMES";
-    "PIC"; "PICTURE"; "USAGE"; "DISPLAY"; "COMP-5"; "BINARY";
-  ] in
-  
   let partial_upper = String.uppercase_ascii partial in
-  List.filter (fun kw -> 
+  List.filter (fun kw ->
     String.length kw >= String.length partial_upper &&
     String.sub kw 0 (String.length partial_upper) = partial_upper
-  ) keywords
+  ) known_keywords
 
 (** Levenshtein distance for fuzzy matching *)
 let levenshtein s1 s2 =
@@ -73,18 +76,10 @@ let levenshtein s1 s2 =
 
 (** Find closest matching keyword *)
 let find_closest_keyword word =
-  let keywords = [
-    "IDENTIFICATION"; "DIVISION"; "CONTRACT-ID"; "AUTHOR"; "VERSION";
-    "ENVIRONMENT"; "CONFIGURATION"; "SECTION"; "DATA"; "WORKING-STORAGE";
-    "LINKAGE"; "DATUM-RECORD"; "REDEEMER-RECORD"; "SCRIPT-CONTEXT-RECORD";
-    "PROCEDURE"; "PERFORM"; "MOVE"; "ADD"; "SUBTRACT"; "COMPUTE";
-    "IF"; "ELSE"; "END-IF"; "EVALUATE"; "WHEN"; "END-EVALUATE";
-    "VALIDATE"; "REJECT"; "TRANSACTION"; "GO-BACK"; "OCCURS"; "TIMES";
-    "PIC"; "PICTURE"; "USAGE"; "DISPLAY"; "COMP-5"; "BINARY";
-  ] in
-  
   let word_upper = String.uppercase_ascii word in
-  let distances = List.map (fun kw -> (kw, levenshtein word_upper kw)) keywords in
+  let distances =
+    List.map (fun kw -> (kw, levenshtein word_upper kw)) known_keywords
+  in
   let sorted = List.sort (fun (_, d1) (_, d2) -> compare d1 d2) distances in
   
   match sorted with
