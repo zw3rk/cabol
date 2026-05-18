@@ -71,14 +71,79 @@ let end_contract_fix ~uri ~text (prog : Ast.program) =
       in
       Some action
 
+(* ── Scope-terminator quick fixes (parse-failed contracts) ──────── *)
+
+(** Where to insert a scope terminator. Tries to put it just before
+    the END CONTRACT statement so the rest of the file isn't
+    pushed down; falls back to end-of-document. *)
+let insertion_position text =
+  match find_substring text "END CONTRACT" with
+  | Some off -> offset_to_position text off
+  | None ->
+    let lines = String.split_on_char '\n' text in
+    let line = max 0 (List.length lines - 1) in
+    Position.create ~line ~character:0
+
+(** Build a one-edit "insert <terminator>" code action. Indents to
+    column 11 (post-Area-A) and adds a trailing newline so the
+    inserted line stands on its own. *)
+let insert_terminator_action ~uri ~text terminator =
+  let pos = insertion_position text in
+  let range = Range.create ~start:pos ~end_:pos in
+  let new_text =
+    Printf.sprintf "           %s.\n" terminator
+  in
+  let edit = TextEdit.create ~range ~newText:new_text in
+  let wsedit = WorkspaceEdit.create ~changes:[ uri, [edit] ] () in
+  CodeAction.create
+    ~title:(Printf.sprintf "Insert %s before END CONTRACT" terminator)
+    ~kind:CodeActionKind.QuickFix
+    ~edit:wsedit
+    ()
+
+(** When the parser reports "Unexpected end of input" with the
+    canonical [Missing END-IF / END-EVALUATE / END-PERFORM] hint,
+    offer one quick fix per scope terminator the user might have
+    omitted. The parser can't tell which is needed (it's at EOF
+    with no further token to disambiguate), so we surface all
+    three and let the user pick. *)
+let scope_terminator_fixes ~uri ~text diagnostics =
+  let missing =
+    List.exists (fun (d : Diagnostic.t) ->
+      let m = d.message in
+      let needle = "Missing END-IF, END-EVALUATE, or END-PERFORM" in
+      let nlen = String.length needle in
+      let mlen = String.length m in
+      let rec scan i =
+        if i + nlen > mlen then false
+        else if String.sub m i nlen = needle then true
+        else scan (i + 1)
+      in
+      scan 0
+    ) diagnostics
+  in
+  if not missing then []
+  else List.map (insert_terminator_action ~uri ~text)
+         ["END-IF"; "END-EVALUATE"; "END-PERFORM"]
+
 (* ── Public entry ───────────────────────────────────────────────── *)
 
 (** Build the list of code actions applicable to the document at
     the requested [range]. Returns [None] when no actions apply
-    (per LSP convention, equivalent to an empty array). *)
-let actions_for_document ~uri ~text ~range:_ (prog : Ast.program) =
-  let collected = List.filter_map (fun f -> f ()) [
-    (fun () -> end_contract_fix ~uri ~text prog);
-  ] in
+    (per LSP convention, equivalent to an empty array).
+
+    [prog] is [None] when parsing failed — we can still surface
+    diagnostic-tied fixes in that case (e.g. the scope-terminator
+    insertions below). *)
+let actions_for_document ~uri ~text ~range:_ ~diagnostics prog =
+  let prog_actions =
+    match prog with
+    | Some prog -> List.filter_map (fun f -> f ()) [
+        (fun () -> end_contract_fix ~uri ~text prog);
+      ]
+    | None -> []
+  in
+  let scope_actions = scope_terminator_fixes ~uri ~text diagnostics in
+  let collected = prog_actions @ scope_actions in
   if collected = [] then None
   else Some (List.map (fun a -> `CodeAction a) collected)

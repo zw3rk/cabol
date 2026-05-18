@@ -998,12 +998,10 @@ class cabol_lsp_server =
       match Lsp_state.get_document state uri with
       | None -> Linol_lwt.return None
       | Some doc ->
-        match doc.ast with
-        | None -> Linol_lwt.return None
-        | Some prog ->
-          Linol_lwt.return
-            (Lsp_code_actions.actions_for_document
-               ~uri ~text:doc.content ~range:c.range prog)
+        Linol_lwt.return
+          (Lsp_code_actions.actions_for_document
+             ~uri ~text:doc.content ~range:c.range
+             ~diagnostics:c.context.diagnostics doc.ast)
 
     (* Inlay hints: P3 — annotate identifier uses with their PIC
        clause. Restricts to top-level [OpIdentifier] operands for

@@ -19,8 +19,8 @@ Advertised by `initialize` and verified live:
 | Completion | DONE | Context-aware (after PERFORM → paragraphs; after MOVE → vars; after IF → condition names; after PIC → common clauses) |
 | Document formatting | DONE | Whole-document only |
 | Rename | DONE | Textual word-boundary scan; renames in-buffer (P4) |
-| Code actions | DONE | One quick fix today — END-CONTRACT name alignment. More to come (P6) |
-| Inlay hints | DONE | PIC clause next to MOVE/ADD/SUBTRACT operands (P3). Qualified/array refs deferred |
+| Code actions | DONE | Two classes: END-CONTRACT-name alignment + scope-terminator (END-IF/END-EVALUATE/END-PERFORM) insertion when the parser reports "Missing END-..." |
+| Inlay hints | DONE | PIC clause over MOVE/ADD/SUBTRACT/COMPUTE operands, IF/EVALUATE conditions, PERFORM bounds, INSPECT targets, CALL params, GOBACK RETURNING. Qualified/array operands extracted by base identifier |
 | Semantic tokens | DONE | AST-classified: paragraph→function, level-01→parameter, WS→variable, 88-level→enumMember (P5) |
 | `cabol.compileToUplc` executeCommand | DONE | Returns `{uplc, sourcemap, errors}` for an open URI (P2) |
 | Code lens "Show generated UPLC" | DONE | One lens per paragraph (P2) |
