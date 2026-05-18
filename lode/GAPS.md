@@ -105,7 +105,24 @@ runtime scenarios need hand-crafted V3 ScriptContexts (output
 arrays, datum hashes, minted value maps) — same fixture work as
 nft-mint required.
 
-### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Mostly Resolved)
+### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Largely Resolved)
+
+**Resolved 2026-05-19: extended `collect_stmt_locs`.** The
+`add_locations_enhanced` use-site collector previously covered only
+COMPUTE / MOVE / IF / EVALUATE / PERFORM / DISPLAY / GOBACK. Every
+other statement kind (ADD, SUBTRACT, INSPECT, INSPECT REPLACING,
+VALIDATE, ASSERT, STRING, UNSTRING, SET, SEARCH, CALL) fell through
+the catch-all `_ -> acc` and left identifier references attributing
+to their level-01 declaration. Added explicit branches for every
+remaining statement variant so identifiers referenced in those
+positions get a use-site loc. Source-map shift across the golden
+corpus: 12 maps updated, no UPLC change, no semantic regression.
+
+Concrete example: `EXPIRY` referenced in `VALIDATE TIME-RANGE IS
+BEFORE EXPIRY.` now maps to that VALIDATE statement (line 22:11
+in `time_validation_test.cabol`) instead of the WS declaration.
+
+
 
 **Resolved 2026-05-17 for source-level identifiers referenced
 inside procedure-division statements.** The fix added a

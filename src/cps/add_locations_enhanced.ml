@@ -124,13 +124,100 @@ let rec collect_stmt_locs value_map acc stmt =
           let acc' = collect_condition_locs value_map acc until in
           List.fold_left (collect_stmt_locs value_map) acc' body)
       
-  | DisplayStmt op -> 
+  | DisplayStmt op ->
       (* Track display operands *)
       (match op with
        | OpIdentifier id -> (id, stmt.loc) :: acc
        | _ -> acc)
-       
-  | _ -> acc
+  | AddStmt { source; dest; _ } | SubtractStmt { source; dest; _ } ->
+      (* ADD/SUBTRACT: both source and destination references attribute
+         to the statement, so the source map points the reader at the
+         arithmetic site rather than the level-01 declaration. *)
+      let acc' = match source.node with
+        | OpIdentifier id -> (id, stmt.loc) :: acc
+        | _ -> acc
+      in
+      (match dest with
+       | OpIdentifier id -> (id, stmt.loc) :: acc'
+       | _ -> acc')
+  | InspectStmt { target; tallying; for_what } ->
+      let acc' = (target, stmt.loc) :: (tallying, stmt.loc) :: acc in
+      (match for_what with
+       | InspectIdentifier id | InspectAnyAsset id | InspectAll id ->
+           (id, stmt.loc) :: acc')
+  | InspectReplacingStmt { target; search; replacement; _ } ->
+      let acc' = (target, stmt.loc) :: acc in
+      let acc'' = match search with
+        | OpIdentifier id -> (id, stmt.loc) :: acc'
+        | _ -> acc'
+      in
+      (match replacement with
+       | OpIdentifier id -> (id, stmt.loc) :: acc''
+       | _ -> acc'')
+  | ValidateStmt vtype ->
+      let id = match vtype with
+        | ValidateSignature id | ValidateTimeAfter id | ValidateTimeBefore id ->
+            id
+      in
+      (id, stmt.loc) :: acc
+  | AssertStmt atype ->
+      let id = match atype with
+        | AssertOutputHasValue (_, id)
+        | AssertOutputHasDatum (_, id)
+        | AssertOutputMatches (_, id)
+        | AssertMintedValue id -> id
+      in
+      (id, stmt.loc) :: acc
+  | StringStmt { sources; target; _ } ->
+      let acc' = (target, stmt.loc) :: acc in
+      List.fold_left (fun a (op, _) ->
+        match op with
+        | OpIdentifier id -> (id, stmt.loc) :: a
+        | _ -> a
+      ) acc' sources
+  | UnstringStmt { source; targets; _ } ->
+      let acc' = match source with
+        | OpIdentifier id -> (id, stmt.loc) :: acc
+        | _ -> acc
+      in
+      List.fold_left (fun a tgt -> (tgt, stmt.loc) :: a) acc' targets
+  | SetStmt s -> (
+      match s with
+      | SetIndex (id, _) -> (id, stmt.loc) :: acc
+      | SetCondition (id, _) -> (id, stmt.loc) :: acc)
+  | SearchStmt s -> (
+      match s with
+      | SearchBasic { table_name; varying; at_end; when_clauses } ->
+          let acc' = (table_name, stmt.loc) :: acc in
+          let acc'' = match varying with
+            | Some id -> (id, stmt.loc) :: acc'
+            | None -> acc'
+          in
+          let acc''' = List.fold_left (collect_stmt_locs value_map) acc'' at_end in
+          List.fold_left (fun a (cond, stmts) ->
+            let a' = collect_condition_locs value_map a cond in
+            List.fold_left (collect_stmt_locs value_map) a' stmts
+          ) acc''' when_clauses
+      | SearchAll { table_name; at_end; when_clause = (cond, stmts) } ->
+          let acc' = (table_name, stmt.loc) :: acc in
+          let acc'' = List.fold_left (collect_stmt_locs value_map) acc' at_end in
+          let acc''' = collect_condition_locs value_map acc'' cond in
+          List.fold_left (collect_stmt_locs value_map) acc''' stmts)
+  | CallStmt { using_params; returning; _ } ->
+      let acc' = match returning with
+        | Some id -> (id, stmt.loc) :: acc
+        | None -> acc
+      in
+      List.fold_left (fun a op ->
+        match op with
+        | OpIdentifier id -> (id, stmt.loc) :: a
+        | _ -> a
+      ) acc' using_params
+  | RejectStmt _
+  | AcceptStmt
+  | GobackStmt _   (* The Some-case is handled separately above. *)
+  | ExitPerformStmt
+  | ContinueStmt -> acc
 
 and collect_condition_locs value_map acc cond =
   match cond.node with
