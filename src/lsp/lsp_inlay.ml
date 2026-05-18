@@ -207,24 +207,80 @@ let in_range (range : Range.t) (loc : Ast.loc) =
   in
   after_start && before_end
 
+(* ── Encoding hints at level-01 binders ─────────────────────────── *)
+
+(** The CPS pipeline classifies every top-level identifier as
+    either [PlutusData] (LINKAGE level-01 names — the V3 preamble
+    destructures them out of [ctx]) or [ChurchEncoded] (WS
+    level-01 names — initialised inline as nested pairs). The rule
+    is fully determined by the data division, so we don't need to
+    run the CPS transform to surface it. *)
+
+(** Hint emitted at the IDENTIFIER's loc. The level-01 IDENTIFIER
+    loc points at the name itself thanks to the parser fix in
+    GAP-L10 (parser.mly uses `$startpos(name)`), so the hint lands
+    just past the closing of the record name. *)
+let encoding_hints (prog : Ast.program) range =
+  let ws_hints =
+    List.filter_map (fun (entry : Ast.data_entry Ast.node) ->
+      if not (in_range range entry.loc) then None
+      else
+        match entry.node with
+        | Ast.DataDescription d
+          when d.level = Ast.Level01 ->
+          let pos =
+            Position.create
+              ~line:(entry.loc.Ast.line_start - 1)
+              ~character:(entry.loc.Ast.col_start + String.length d.name)
+          in
+          Some (InlayHint.create
+                  ~position:pos
+                  ~label:(`String " [ChurchEncoded]")
+                  ~paddingLeft:true
+                  ~kind:InlayHintKind.Type ())
+        | _ -> None
+    ) prog.data.node.working_storage
+  in
+  let linkage_hints =
+    List.filter_map (fun (name, (loc : Ast.loc), _entries) ->
+      if not (in_range range loc) then None
+      else
+        let pos =
+          Position.create
+            ~line:(loc.line_start - 1)
+            ~character:(loc.col_start + String.length name)
+        in
+        Some (InlayHint.create
+                ~position:pos
+                ~label:(`String " [PlutusData]")
+                ~paddingLeft:true
+                ~kind:InlayHintKind.Type ())
+    ) prog.data.node.linkage_records
+  in
+  ws_hints @ linkage_hints
+
 (** Build inlay hints for the requested [range] of [prog]. *)
 let hints_for_range prog range =
   let pic_lookup = build_pic_lookup prog in
   let uses = collect_operand_uses prog in
-  List.filter_map (fun (id, loc) ->
-    if not (in_range range loc) then None
-    else
-      match Hashtbl.find_opt pic_lookup id with
-      | None -> None
-      | Some pic ->
-        let pos =
-          Position.create
-            ~line:(loc.Ast.line_end - 1)
-            ~character:loc.Ast.col_end
-        in
-        Some (InlayHint.create
-                ~position:pos
-                ~label:(`String (": " ^ pic))
-                ~paddingLeft:true
-                ~kind:InlayHintKind.Type ())
-  ) uses
+  let use_hints =
+    List.filter_map (fun (id, loc) ->
+      if not (in_range range loc) then None
+      else
+        match Hashtbl.find_opt pic_lookup id with
+        | None -> None
+        | Some pic ->
+          let pos =
+            Position.create
+              ~line:(loc.Ast.line_end - 1)
+              ~character:loc.Ast.col_end
+          in
+          Some (InlayHint.create
+                  ~position:pos
+                  ~label:(`String (": " ^ pic))
+                  ~paddingLeft:true
+                  ~kind:InlayHintKind.Type ())
+    ) uses
+  in
+  let enc_hints = encoding_hints prog range in
+  use_hints @ enc_hints
