@@ -133,14 +133,33 @@ responsibility. No new modules created; the "split into
 cps_names.ml / cps_builders.ml" recommendation became moot
 once the dead-code chain was removed.
 
-### DEBT-D5: No Inter-Stage Validation
+### DEBT-D5: Inter-Stage Validation (Partial — 2026-05-18)
 
-No assertions between compilation stages except:
-- Post-parse semantic validation (`validator.ml`) — integrated
-- Structural validation before UPLC optimization (`structural_validator.ml`) — integrated
+Three stages of validation now run between the major compilation
+phases:
 
-Missing: CPS well-formedness check, primop desugaring check, field analysis
-coverage check.
+- Post-parse semantic validation (`validator.ml`).
+- **CPS well-formedness (`cps_validator.ml`, NEW)** — runs after
+  CPS transform + optimize, before UPLC codegen. Reports free
+  TVar references with the original CABOL identifier in scope.
+  Lambda-builtin pattern (`TApp (TValue (VBuiltin "lambda"),
+  [TVar param; body])`) is handled correctly so the lambda
+  parameter binds the body.
+- Structural validation against UPLC before UPLC-level
+  optimization (`structural_validator.ml`).
+
+Deliberately NOT checked in CPS: free continuations
+(`TContApp k _`, `TPrimApp _ _ k`). The UPLC codegen for
+`TPrimApp` has a documented fallback that silently returns the
+primop result when the continuation label isn't in scope — the
+optimizer relies on this to drop labels for primops whose
+results are immediately consumed. `cps_validator.free_conts` is
+implemented but the live `validate_program` doesn't invoke it.
+
+Still missing: a primop-desugaring check (would catch PGt /
+PGte / PNeq if they ever re-appear — currently can't happen since
+those constructors were removed from the type entirely) and a
+field-analysis coverage check.
 
 ---
 

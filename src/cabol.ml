@@ -108,10 +108,25 @@ let compile_command (opts : Cli_args.compile_options) =
       in
       
       (* Apply CPS optimizations based on level *)
-      let final_prog = 
+      let final_prog =
         Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
       in
-      
+
+      (* CPS well-formedness check (DEBT-D5). Runs after optimize so
+         that any optimizer-introduced free variable surfaces here
+         rather than as an opaque "compiler bug" at the UPLC
+         structural-validation stage. The check is always on:
+         every issue it reports is, by construction, a compiler
+         bug. *)
+      let cps_check = Cabol_cps.Cps_validator.validate_program final_prog in
+      if cps_check.errors <> [] then begin
+        Printf.eprintf "CPS well-formedness errors:\n";
+        List.iter (fun err ->
+          Printf.eprintf "  - %s\n" (Cabol_cps.Cps_validator.string_of_issue err)
+        ) cps_check.errors;
+        exit 1
+      end;
+
       (* Analyze field usage *)
       let field_info = 
         Cabol_cps.Field_analysis.analyze_program program final_prog 
