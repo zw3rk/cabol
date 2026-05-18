@@ -264,6 +264,45 @@ export function registerUplcView(
     }),
   );
 
+  /* Reverse hover: in the UPLC view, hovering a token shows the
+     source location and the line of CABOL that produced it. The
+     forward direction (click → reveal source) is the selection-sync
+     handler below; this gives ambient context without requiring
+     navigation. Reads from the same cached artifact so it's cheap. */
+  context.subscriptions.push(
+    vscode.languages.registerHoverProvider(
+      { scheme: 'cabol-uplc' },
+      {
+        async provideHover(doc, pos) {
+          const sourceKey = decodeURIComponent(doc.uri.query);
+          const art = artifacts.get(sourceKey);
+          if (!art) return;
+          const seg = lookupSegment(art.segments, pos.line, pos.character);
+          if (!seg) return;
+          const sourceUri = vscode.Uri.parse(sourceKey);
+          let sourceLine = '';
+          try {
+            const sourceDoc = await vscode.workspace.openTextDocument(sourceUri);
+            if (seg.srcLine < sourceDoc.lineCount) {
+              sourceLine = sourceDoc.lineAt(seg.srcLine).text;
+            }
+          } catch {
+            /* document unreadable — fall through with empty preview */
+          }
+          const md = new vscode.MarkdownString();
+          md.isTrusted = true;
+          md.appendMarkdown(
+            `**Source:** \`${sourceUri.path.split('/').pop()}:${seg.srcLine + 1}:${seg.srcCol + 1}\`\n\n`,
+          );
+          if (sourceLine !== '') {
+            md.appendCodeblock(sourceLine, 'cabol');
+          }
+          return new vscode.Hover(md);
+        },
+      },
+    ),
+  );
+
   /* Selection sync: UPLC editor cursor → CABOL source highlight. */
   context.subscriptions.push(
     vscode.window.onDidChangeTextEditorSelection(async (e) => {
