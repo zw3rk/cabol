@@ -186,11 +186,13 @@ no current blocker.
   statement. Documented in `lode/GAPS.md` with a fix sketch
   (attach loc to CPS terms, drop name-keyed find_loc). Medium
   effort; pluc integration unaffected.
-- **GAP-L9 unsupported example contracts** — 13 of 46 example
-  contracts under `examples/` fail to compile. Documented in
-  `lode/GAPS.md`. Three grammar gaps (`EXIT PERFORM`, `CONTINUE`,
-  level-20 leaves under nested OCCURS) plus four V3-preamble
-  free-variable issues. None are in the test suite.
+- **GAP-L9 unsupported example contracts** — 8 of 46 example
+  contracts under `examples/` fail to compile (down from 13 after
+  the 2026-05-19 sweep). Six are legacy top-level examples using
+  stale syntax (`*>` comments, `PROCEDURE DIVISION USING`,
+  `COPY ... REPLACING`). Two are real semantic gaps
+  (`INSPECT FOR ALL` list-iteration counting in `plutarch/stake_validator`
+  and `scalus/preimage_validator`). None are in the test suite.
 
 ### Future Features
 

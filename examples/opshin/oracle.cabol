@@ -38,7 +38,9 @@
           05 TX-INFO.
              10 INPUTS OCCURS 10 TIMES.
                 15 INPUT-VALUE OCCURS 5 TIMES.
-                   20 ASSET   PIC X(64).
+      *           NB: ASSET is reserved in CABOL (INSPECT ... FOR ANY
+      *           ASSET OF policy_id) so we use ASSET-ID here.
+                   20 ASSET-ID  PIC X(64).
       *
        PROCEDURE DIVISION.
 VALIDATE-CONTRACT.
@@ -52,7 +54,7 @@ VALIDATE-CONTRACT.
                          UNTIL WS-IDX > 10 OR WS-NFT-FOUND = 'Y'
                     PERFORM VARYING WS-IDX2 FROM 1 BY 1
                             UNTIL WS-IDX2 > 5
-                       IF ASSET(WS-IDX, WS-IDX2) = ORACLE-NFT
+                       IF ASSET-ID(WS-IDX, WS-IDX2) = ORACLE-NFT
                           MOVE 'Y' TO WS-NFT-FOUND
                        END-IF
                     END-PERFORM

@@ -26,8 +26,12 @@
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 PURPOSE          PIC X(10).
-             88 SPENDING      VALUE "SPEND".
-             88 MINTING       VALUE "MINT".
+      *    NB: cannot reuse SPENDING/MINTING as 88-level names — those
+      *    are reserved keywords in CABOL's IDENTIFICATION DIVISION
+      *    (SCRIPT-PURPOSE. SPENDING.). Renamed to SPEND-PURPOSE /
+      *    MINT-PURPOSE here.
+             88 SPEND-PURPOSE VALUE "SPEND".
+             88 MINT-PURPOSE  VALUE "MINT".
       *
        PROCEDURE DIVISION.
        VALIDATE-MULTI.
@@ -36,7 +40,7 @@
               WHEN SPEND-ACTION
       * Inline VALIDATE-SPEND logic
       * Must be spending purpose
-                 IF NOT SPENDING
+                 IF NOT SPEND-PURPOSE
                     REJECT BECAUSE "wrong purpose for spend"
                  END-IF
       * Additional spending validation would go here
@@ -44,7 +48,7 @@
               WHEN MINT-ACTION
       * Inline VALIDATE-MINT logic
       * Must be minting purpose
-                 IF NOT MINTING
+                 IF NOT MINT-PURPOSE
                     REJECT BECAUSE "wrong purpose for mint"
                  END-IF
       * Check positive mint
