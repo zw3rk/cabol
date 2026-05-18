@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/call_test/call_test.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/call_test/call_test.cabol"],
+  "names": ["PROGRAM", "ctx", "hash_result_2", "hash_result_4", "ifThenElse", "eq_result_8", "?", "equalsByteString", "sha2_256"],
+  "mappings": "uB,HA4BWC,LAAA,fA5BJD;qB,bA4BIE,LAAA,DAAA;uB,bACAC,LAAA,DAAA;4D,XACAE,LAAA,DAAA,D,D,pBAAAD,PAAA,DAAA,PAAA;8G,D,D,D,D,fAAAE,PAAA,D,D,hBAAAA,PAAA,D,XAAAD,D,D,pBAAAD,PAAA,DAAA,PAAA;4G,D,D,D,D,bAAAE,PAAA,D,D,PAAA,PAAA,D,D,D,bADAH,D,bADAD,D,1BAAAK,DAAA;yD,D,D,D,5BACAD,D,lBAAAE,DAAA;IADA,CAAAA,kB,CAAAF,4B,C,C,C"
+}

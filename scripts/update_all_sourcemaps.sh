@@ -25,23 +25,23 @@ UPDATED=0
 FAILED=0
 TOTAL=0
 
-# Function to update sourcemap for a single file
+# Update the single-line variant only. Used for examples/ and
+# test/contracts/ which keep the legacy single-line layout.
 update_sourcemap() {
     local cabol_file="$1"
     local base_dir=$(dirname "$cabol_file")
     local base_name=$(basename "$cabol_file" .cabol)
     local uplc_file="$base_dir/${base_name}.uplc"
-    local map_file="$base_dir/${base_name}.uplc.map"
-    
+
     TOTAL=$((TOTAL + 1))
-    
-    # Compile with sourcemap generation
-    if _build/default/src/cabol.exe compile "$cabol_file" -o "$uplc_file" --source-map 2>/dev/null; then
-        if [[ -f "$map_file" ]]; then
-            echo -e "${GREEN}✓${NC} Updated: $map_file"
+
+    if _build/default/src/cabol.exe compile "$cabol_file" \
+        -o "$uplc_file" --source-map 2>/dev/null; then
+        if [[ -f "${uplc_file}.map" ]]; then
+            echo -e "${GREEN}✓${NC} Updated: $uplc_file.map"
             UPDATED=$((UPDATED + 1))
         else
-            echo -e "${YELLOW}⚠${NC} No sourcemap generated for: $cabol_file"
+            echo -e "${YELLOW}⚠${NC} Map missing for: $cabol_file"
             FAILED=$((FAILED + 1))
         fi
     else
@@ -50,11 +50,40 @@ update_sourcemap() {
     fi
 }
 
-# Update sourcemaps in test/golden/sourcemaps
-echo -e "\n${BLUE}Updating golden test sourcemaps...${NC}"
+# Golden-suite contracts get BOTH the single-line and the
+# pretty-printed variants. The golden test (scripts/test_golden_sourcemaps.sh)
+# verifies both, covering CLI-default and LSP-served layouts.
+update_sourcemap_both() {
+    local cabol_file="$1"
+    local base_dir=$(dirname "$cabol_file")
+    local base_name=$(basename "$cabol_file" .cabol)
+    local single_uplc="$base_dir/${base_name}.uplc"
+    local pretty_uplc="$base_dir/${base_name}.pretty.uplc"
+
+    TOTAL=$((TOTAL + 1))
+
+    if _build/default/src/cabol.exe compile "$cabol_file" \
+        -o "$single_uplc" --source-map 2>/dev/null \
+    && _build/default/src/cabol.exe compile "$cabol_file" \
+        -o "$pretty_uplc" --source-map --pretty 2>/dev/null; then
+        if [[ -f "${single_uplc}.map" && -f "${pretty_uplc}.map" ]]; then
+            echo -e "${GREEN}✓${NC} Updated (single+pretty): $base_dir/$base_name"
+            UPDATED=$((UPDATED + 1))
+        else
+            echo -e "${YELLOW}⚠${NC} Map missing for: $cabol_file"
+            FAILED=$((FAILED + 1))
+        fi
+    else
+        echo -e "${RED}✗${NC} Failed to compile: $cabol_file"
+        FAILED=$((FAILED + 1))
+    fi
+}
+
+# Update sourcemaps in test/golden/sourcemaps — both variants
+echo -e "\n${BLUE}Updating golden test sourcemaps (single + pretty)...${NC}"
 for cabol in test/golden/sourcemaps/*/*.cabol; do
     if [[ -f "$cabol" ]]; then
-        update_sourcemap "$cabol"
+        update_sourcemap_both "$cabol"
     fi
 done
 

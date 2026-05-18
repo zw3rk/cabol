@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "uB,HAAOC,LAAA,fAAAD;EAAAE,a,C"
+}

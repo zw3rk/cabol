@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/perform_until_test/perform_until_test.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/perform_until_test/perform_until_test.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "uB,HAAOC,LAAA,fAAAD;EAAAE,a,C"
+}

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/always_accept/always_accept.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/always_accept/always_accept.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "uB,HAAOC,LAAA,fAAAD;EAAAE,a,C"
+}

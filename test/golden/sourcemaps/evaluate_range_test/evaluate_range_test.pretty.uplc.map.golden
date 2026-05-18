@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/evaluate_range_test/evaluate_range_test.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/evaluate_range_test/evaluate_range_test.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "uB,HAAOC,LAAA,fAAAD;EAAAE,a,C"
+}

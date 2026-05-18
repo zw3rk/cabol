@@ -159,6 +159,7 @@ let run_batch opts =
     source_map_file = None;
     optimization_level = opts.optimization_level;
     compact = opts.source_map;
+    pretty = false;  (* batch mode keeps the legacy single-line layout *)
     copy_dirs = opts.copy_dirs;
     validate = opts.validate;
     verbose = opts.verbose;

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/set_test/set_test.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/set_test/set_test.cabol"],
+  "names": ["PROGRAM", "ctx", "ifThenElse", "equalsInteger", "Y", "N", "?"],
+  "mappings": "uB,HAAOC,LAAA,fAAAD;EAAA,OAAA,CAAA,OAAAE,oB,C,CAAA,CAAAC,uB,CAAAC,gB,CAAAA,gB,C,CAAA,OAAA,OAAA,CAAA,OAAAF,oB,C,CAAA,CAAAC,uB,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,CAAA,OAAA,OAAA,CAAA,OAAAJ,oB,C,CAAA,CAAAC,uB,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,C,C,C"
+}

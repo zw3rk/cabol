@@ -11,6 +11,7 @@ type compile_options = {
   source_map_file : string option;
   optimization_level : Cabol_common.Optimization_level.t;
   compact : bool;
+  pretty : bool;
   copy_dirs : string list;
   validate : bool;
   verbose : bool;

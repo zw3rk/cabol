@@ -11,6 +11,7 @@ type compile_options = {
   source_map_file : string option;
   optimization_level : Cabol_common.Optimization_level.t;
   compact : bool;
+  pretty : bool;
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
@@ -74,6 +75,7 @@ let parse_args () =
   let optimization_level = ref None in
   let no_optimize = ref false in
   let compact = ref false in
+  let pretty = ref false in
   let copy_dirs = ref [] in
   let validate = ref false in
   let verbose = ref false in
@@ -105,6 +107,8 @@ let parse_args () =
      " Disable optimizations (same as -O0)");
     ("--compact", Arg.Set compact,
      " Use compact output format (no indentation)");
+    ("--pretty", Arg.Set pretty,
+     " Pretty-print UPLC (newlines + indentation; works with --source-map)");
     ("-I", Arg.String (fun s -> copy_dirs := s :: !copy_dirs),
      "DIR Add DIR to copybook search path");
     ("--copy-path", Arg.String (fun s -> copy_dirs := s :: !copy_dirs),
@@ -208,7 +212,12 @@ let parse_args () =
            | Some level, _ -> level
            | None, true -> Cabol_common.Optimization_level.O0
            | None, false -> Cabol_common.Optimization_level.default);
-        compact = !compact || !source_map;  (* Compact is implied by source maps *)
+        compact = !compact || (!source_map && not !pretty);
+        (* Compact is the default when --source-map is on (existing
+           behaviour: single-line UPLC alongside the .uplc.map).
+           --pretty opts back into multi-line layout — the new
+           source map handles per-line positions correctly. *)
+        pretty = !pretty;
         copy_dirs = List.rev !copy_dirs;  (* Reverse to maintain order *)
         validate = !validate;
         verbose = !verbose;

@@ -215,9 +215,10 @@ let compile_command (opts : Cli_args.compile_options) =
           tbl
         in
 
-        (* Pretty print UPLC with enhanced span-based location tracking *)
+        (* Pretty print UPLC with enhanced span-based location tracking. *)
         let uplc_text, enhanced_mappings =
           Cabol_uplc.Span_final_complete.generate_complete
+            ~pretty:opts.pretty
             ~loc_map ~synthetic_names
             uplc_prog.Cabol_uplc.Uplc_ast.term
         in

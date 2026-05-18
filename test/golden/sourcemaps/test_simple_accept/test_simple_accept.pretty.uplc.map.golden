@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/test_simple_accept/test_simple_accept.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/test_simple_accept/test_simple_accept.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "uB,HAAOC,LAAA,fAAAD;EAAAE,a,C"
+}

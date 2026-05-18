@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/select_script_hash/select_script_hash.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/select_script_hash/select_script_hash.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "uB,HAAOC,LAAA,fAAAD;EAAAE,a,C"
+}

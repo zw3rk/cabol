@@ -20,56 +20,72 @@ NO_GOLDEN=0
 echo -e "${BLUE}Running Sourcemap Golden Tests${NC}"
 echo "=================================="
 
-# Function to compare sourcemaps
-compare_sourcemaps() {
+# Compare one variant of UPLC + sourcemap against its goldens.
+# Args: test_name variant_label cli_flags suffix
+#   suffix is "" for the legacy single-line variant, ".pretty" for
+#   the pretty-printed variant.
+compare_variant() {
     local test_name="$1"
+    local label="$2"
+    local cli_flag="$3"   # extra flag passed to cabol compile
+    local suffix="$4"     # e.g. "" or ".pretty"
     local test_dir="$GOLDEN_DIR/$test_name"
-    local actual_map="$test_dir/${test_name}.uplc.map"
-    local golden_map="$test_dir/${test_name}.uplc.map.golden"
-    
+    local cabol_file="$test_dir/${test_name}.cabol"
+    local uplc_file="$test_dir/${test_name}${suffix}.uplc"
+    local map_file="${uplc_file}.map"
+    local golden_uplc="${uplc_file}.golden"
+    local golden_map="${map_file}.golden"
+    local tag="$test_name [$label]"
+
     TOTAL_TESTS=$((TOTAL_TESTS + 1))
-    
-    if [[ ! -f "$golden_map" ]]; then
-        echo -e "${YELLOW}⚠ $test_name:${NC} No golden file (${golden_map})"
+
+    if [[ ! -f "$cabol_file" ]]; then
+        echo -e "${RED}✗ $tag:${NC} Missing source file"
+        FAILED_TESTS=$((FAILED_TESTS + 1))
+        return
+    fi
+    if [[ ! -f "$golden_map" || ! -f "$golden_uplc" ]]; then
+        echo -e "${YELLOW}⚠ $tag:${NC} No golden file"
         NO_GOLDEN=$((NO_GOLDEN + 1))
         return
     fi
-    
-    if [[ ! -f "$actual_map" ]]; then
-        echo -e "${RED}✗ $test_name:${NC} No generated sourcemap"
+
+    # shellcheck disable=SC2086
+    if ! _build/default/src/cabol.exe compile "$cabol_file" \
+        -o "$uplc_file" --source-map $cli_flag 2>/dev/null; then
+        echo -e "${RED}✗ $tag:${NC} Compilation failed"
         FAILED_TESTS=$((FAILED_TESTS + 1))
         return
     fi
-    
-    # First regenerate the sourcemap to ensure it's current
-    local cabol_file="$test_dir/${test_name}.cabol"
-    local uplc_file="$test_dir/${test_name}.uplc"
-    
-    if [[ -f "$cabol_file" ]]; then
-        # Compile with sourcemap generation
-        if _build/default/src/cabol.exe compile "$cabol_file" -o "$uplc_file" --source-map 2>/dev/null; then
-            # Compare the files
-            if diff -q "$actual_map" "$golden_map" > /dev/null; then
-                echo -e "${GREEN}✓ $test_name${NC}"
-                PASSED_TESTS=$((PASSED_TESTS + 1))
-            else
-                echo -e "${RED}✗ $test_name:${NC} Sourcemap differs from golden"
-                FAILED_TESTS=$((FAILED_TESTS + 1))
-                
-                # Show diff if requested
-                if [[ "$SHOW_DIFF" == "1" ]]; then
-                    echo "  Differences:"
-                    diff -u "$golden_map" "$actual_map" | head -20
-                fi
-            fi
-        else
-            echo -e "${RED}✗ $test_name:${NC} Compilation failed"
-            FAILED_TESTS=$((FAILED_TESTS + 1))
+
+    local fail=0
+    if ! diff -q "$uplc_file" "$golden_uplc" >/dev/null; then
+        fail=1
+        echo -e "${RED}✗ $tag:${NC} UPLC differs from golden"
+        if [[ "$SHOW_DIFF" == "1" ]]; then
+            diff -u "$golden_uplc" "$uplc_file" | head -20
         fi
+    fi
+    if ! diff -q "$map_file" "$golden_map" >/dev/null; then
+        fail=1
+        echo -e "${RED}✗ $tag:${NC} Sourcemap differs from golden"
+        if [[ "$SHOW_DIFF" == "1" ]]; then
+            diff -u "$golden_map" "$map_file" | head -20
+        fi
+    fi
+    if [[ $fail -eq 0 ]]; then
+        echo -e "${GREEN}✓ $tag${NC}"
+        PASSED_TESTS=$((PASSED_TESTS + 1))
     else
-        echo -e "${RED}✗ $test_name:${NC} Missing source file"
         FAILED_TESTS=$((FAILED_TESTS + 1))
     fi
+}
+
+# Run both variants for a contract.
+compare_sourcemaps() {
+    local test_name="$1"
+    compare_variant "$test_name" "single-line" ""        ""
+    compare_variant "$test_name" "pretty"      "--pretty" ".pretty"
 }
 
 # Function to check which golden files are new/modified
