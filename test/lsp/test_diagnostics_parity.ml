@@ -24,11 +24,12 @@ let well_formed_clean _ =
     (diags "examples/aiken/fortuna.cabol")
 
 let cps_error_surfaced _ =
-  (* stake_validator trips the INSPECT TALLYING guard with a clear
-     CPS diagnostic — the validator chain must produce at least one
-     diagnostic mentioning the failing identifier. *)
-  let ds = diags "examples/plutarch/stake_validator.cabol" in
-  assert_bool "stake_validator should produce diagnostics"
+  (* Fixture under test/lsp/fixtures/ deliberately trips the INSPECT
+     TALLYING guard (INSPECT FOR ALL on a non-FIELD-INDEX'd OCCURS-
+     leaf). The validator chain must produce at least one diagnostic
+     mentioning the failing identifier. *)
+  let ds = diags "test/lsp/fixtures/inspect_all_occurs_leaf.cabol" in
+  assert_bool "occurs-leaf fixture should produce diagnostics"
     (List.length ds > 0);
   let messages = List.map (fun (d : Lsp.Types.Diagnostic.t) -> d.message) ds in
   let joined = String.concat " | " messages in

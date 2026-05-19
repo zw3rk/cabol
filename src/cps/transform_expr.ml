@@ -503,6 +503,19 @@ let rec transform_arith_expr ctx expr =
               maybe_unwrap_int right_is_data y (fun y_ref ->
                 TPrimApp (transform_arith_op op,
                   [TVar x_ref; TVar y_ref], k))))))
+  | AELengthOf id ->
+      (* LENGTH OF <id>: count items in a list-valued identifier. For
+         a FIELD-INDEX'd OCCURS group the lowering navigates into
+         txInfo.<idx> and UnListData's it; for a non-FIELD-INDEX
+         identifier we fall back to lookup_var (covers WS lists and
+         already-resolved list parameters). Result is bound through
+         an identity-cont so the CPS IR stays closed under the
+         cont-binding invariant. *)
+      let k = fresh_cont "len" in
+      let len_result = fresh_var "len_result" in
+      TLetCont (k, [len_result], TVar len_result,
+        Transform_v3_helpers.with_iter_list ctx id (fun list_var ->
+          TPrimApp (PListLength, [TVar list_var], k)))
 
 (** Transform condition.
 

@@ -26,9 +26,13 @@ let fortuna_compiles _ =
   | Ok _ -> ()
   | Error _ -> assert_failure "fortuna should compile"
 
-let stake_validator_cps_error _ =
-  match compile "examples/plutarch/stake_validator.cabol" with
-  | Ok _ -> assert_failure "stake_validator should fail with CPS error"
+let inspect_all_occurs_leaf_cps_error _ =
+  (* This fixture deliberately uses INSPECT TALLYING ... FOR ALL on
+     a non-FIELD-INDEX'd OCCURS-leaf (INPUT-REF), which the CPS
+     transform guards against. The error mentions the offending
+     identifier so the LSP surface stays actionable. *)
+  match compile "test/lsp/fixtures/inspect_all_occurs_leaf.cabol" with
+  | Ok _ -> assert_failure "occurs-leaf INSPECT should fail with CPS error"
   | Error (Cabol_lsp.Compile_helper.Cps_error msg) ->
     assert_bool ("expected INPUT-REF mention, got: " ^ msg)
       (try
@@ -42,7 +46,8 @@ let suite =
     "well-formed contract compiles to non-empty UPLC+sourcemap"
     >:: well_formed_compiles;
     "fortuna compiles cleanly" >:: fortuna_compiles;
-    "stake_validator surfaces CPS error" >:: stake_validator_cps_error;
+    "INSPECT FOR ALL on OCCURS-leaf surfaces a CPS error"
+    >:: inspect_all_occurs_leaf_cps_error;
   ]
 
 let () = run_test_tt_main suite

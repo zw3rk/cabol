@@ -29,8 +29,8 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 **Outstanding gaps (deferred):**
 - GAP-L3 — property-based testing (requires QCheck flake change).
-- GAP-L9 — 8 example contracts fail (6 legacy top-level orphans
-  with stale syntax; 2 need LENGTH-OF operator). None in test suite.
+- GAP-L9 — Resolved 2026-05-19: all 46 examples compile after
+  LENGTH-OF operator + legacy modernization sweep.
 - GAP-L10 — deeper precision: every TVar still resolves via
   name-keyed lookup, so multiple uses of one identifier all return
   the same loc. Statement-level use-site collection covers all 19

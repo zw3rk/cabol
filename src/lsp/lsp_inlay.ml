@@ -98,6 +98,7 @@ let collect_operand_uses (prog : Ast.program) =
     match e.node with
     | Ast.AEOperand op -> on_operand e.loc op
     | Ast.AEBinary (l, _, r) -> on_arith l; on_arith r
+    | Ast.AELengthOf id -> push id e.loc
   in
   let rec on_cond (cond : Ast.condition Ast.node) =
     match cond.node with

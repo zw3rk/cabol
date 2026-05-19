@@ -109,6 +109,8 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | AEBinary (left, _, right) ->
         check_arith_expr_node left;
         check_arith_expr_node right
+    | AELengthOf id ->
+        check_identifier id dummy_loc
   in
   
   (* Check condition *)

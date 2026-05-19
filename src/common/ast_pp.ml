@@ -83,6 +83,7 @@ let rec show_arithmetic_expr = function
         (show_arithmetic_expr left.node)
         (show_arithmetic_op op)
         (show_arithmetic_expr right.node)
+  | AELengthOf id -> Printf.sprintf "LENGTH-OF %s" id
 
 (** Show condition *)
 let rec show_condition = function

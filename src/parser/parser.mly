@@ -39,6 +39,7 @@ let opt_value = function
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
+%token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
@@ -773,6 +774,10 @@ comparison_op:
 arithmetic_expression:
   | op = operand
     { mk_node (AEOperand op) $startpos $endpos }
+  | LENGTH OF id = IDENTIFIER
+    { mk_node (AELengthOf id) $startpos $endpos }
+  | LENGTH_OF id = IDENTIFIER
+    { mk_node (AELengthOf id) $startpos $endpos }
   | left = arithmetic_expression PLUS right = arithmetic_expression
     { mk_node (AEBinary (left, Add, right)) $startpos $endpos }
   | left = arithmetic_expression MINUS right = arithmetic_expression

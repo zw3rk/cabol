@@ -27,9 +27,8 @@
       *
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
+             10 SIGNATORY      PIC X(56).
       *
        PROCEDURE DIVISION.
        VALIDATE-PREIMAGE.
@@ -42,10 +41,9 @@
               REJECT BECAUSE "Empty preimage"
            END-IF.
       *
-      * Count signatures (require exactly one)
-           INSPECT SCRIPT-CONTEXT 
-              TALLYING WS-SIG-COUNT FOR ALL SIGNATORY.
-      *
+      * Count signatures via LENGTH-OF on the FIELD-INDEX'd
+      * SIGNATORIES list (require exactly one).
+           COMPUTE WS-SIG-COUNT = LENGTH OF SIGNATORIES.
            IF NOT WS-SIG-COUNT = 1
               REJECT BECAUSE "Requires exactly one signature"
            END-IF.

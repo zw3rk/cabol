@@ -61,6 +61,29 @@ txInfo field position by name (`FIELD-INDEX MINT`) or integer
 (`FIELD-INDEX 4`). Names resolve at parse time via
 `Plutus_v3.txinfo_field_of_name`.
 
+### GAP-M11: LENGTH-OF operator (Resolved 2026-05-19)
+
+Added `LENGTH OF <id>` (and the equivalent `LENGTH-OF <id>` single-
+token form) as an arithmetic-expression atom. The operator lowers
+via `Transform_v3_helpers.with_iter_list` + `PListLength`:
+
+- For a FIELD-INDEX'd OCCURS group (e.g. `05 INPUTS FIELD-INDEX
+  INPUTS OCCURS 10 TIMES.`) the lowering navigates into
+  `txInfo.<idx>`, UnListData's it, then applies `PListLength`.
+- For a non-FIELD-INDEX'd identifier the lowering falls back to
+  `lookup_var` and applies `PListLength` directly.
+
+Result is wrapped in an identity-cont so the CPS IR stays closed
+under the cont-binding invariant. Test: `test/contracts/length_of_test`;
+two GAP-L9 contracts unblocked (`plutarch/stake_validator` counts
+inputs, `scalus/preimage_validator` counts signatories).
+
+The V3-field helpers (`bind_primop`, `extract_txinfo_field`,
+`find_field_index`, `with_iter_list`, etc.) moved from
+`transform_validate.ml` to a new `transform_v3_helpers.ml` module
+to break the import cycle that would otherwise prevent
+`transform_expr.transform_arith_expr` from calling them.
+
 ### GAP-M10: SELECT SCRIPT-HASH (Resolved)
 
 `SelectScript` binds the named identifier to a Data ByteString
@@ -205,18 +228,12 @@ will gain genuine use-site lines). Pluc integration unaffected.
 
 ### GAP-L9: Example Contracts Fail To Compile (Partially Resolved)
 
-**Current status (2026-05-19, post-modernization):** 2 of 46 fail.
-The six legacy top-level orphans have been rewritten in the current
-dialect (committed as one batch). The two remaining failures need
-a `LENGTH-OF` / list-length operator before they can be expressed
-naturally — deferred to a future feature.
-
-**Currently failing (2):**
-
-| File | Cause |
-|------|-------|
-| `examples/plutarch/stake_validator.cabol` | `INSPECT FOR ALL <occurs-leaf>` — count list iterations |
-| `examples/scalus/preimage_validator.cabol` | Same |
+**Resolved 2026-05-19.** 0 of 46 example contracts fail. Six legacy
+top-level orphans were modernized in-place; the remaining two
+(`plutarch/stake_validator`, `scalus/preimage_validator`) used
+`INSPECT FOR ALL <occurs-leaf>` semantics that don't exist in CABOL,
+and have been rewritten to use the new `LENGTH OF <field-indexed-id>`
+operator instead (see "LENGTH-OF" entry below).
 
 ---
 

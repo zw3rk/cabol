@@ -191,14 +191,11 @@ no current blocker.
   attach loc to CPS terms directly so two uses of the same name
   in different statements each get their own loc, instead of
   `List.assoc_opt` returning the first match.
-- **GAP-L9 unsupported example contracts** — 2 of 46 example
-  contracts under `examples/` fail to compile (down from 13 over
-  the 2026-05-19 sweep — first to 8 after two keyword-collision
-  renames, then to 2 after rewriting the six legacy top-level
-  orphans in the current dialect). The remaining two are real
-  semantic gaps (`INSPECT FOR ALL` list-iteration counting in
-  `plutarch/stake_validator` and `scalus/preimage_validator`)
-  blocked on a `LENGTH-OF` operator. None are in the test suite.
+- **GAP-L9 unsupported example contracts** — Resolved 2026-05-19:
+  46/46 example contracts compile. The 2026-05-19 sweep went 13 →
+  8 (keyword renames) → 2 (legacy modernization) → 0 (after adding
+  the `LENGTH OF <id>` operator and rewriting the two remaining
+  contracts to use it).
 
 ### Future Features
 

@@ -82,6 +82,8 @@ type comparison_op =
 type arithmetic_expr =
   | AEOperand of operand
   | AEBinary of arithmetic_expr node * arithmetic_op * arithmetic_expr node
+  | AELengthOf of identifier
+    (** LENGTH OF <id>: runtime length of a list-valued identifier. *)
 
 and operand =
   | OpIdentifier of identifier

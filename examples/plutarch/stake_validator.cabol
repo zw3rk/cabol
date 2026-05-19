@@ -26,11 +26,10 @@
       *
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 INPUTS OCCURS 10 TIMES.
-                15 INPUT-REF  PIC X(70).
-          05 PURPOSE          PIC X(10).
-             88 REWARDING     VALUE "REWARD".
+          05 INPUTS FIELD-INDEX INPUTS OCCURS 10 TIMES.
+             10 INPUT-REF      PIC X(70).
+          05 PURPOSE           PIC X(10).
+             88 REWARDING      VALUE "REWARD".
       *
        PROCEDURE DIVISION.
        VALIDATE-STAKE.
@@ -40,10 +39,9 @@
               REJECT BECAUSE "invalid stake validation"
            END-IF.
       *
-      * Count inputs (must have at least one)
-           INSPECT SCRIPT-CONTEXT 
-              TALLYING WS-INPUT-COUNT FOR ALL INPUT-REF.
-      *
+      * Count inputs via LENGTH-OF on the FIELD-INDEX'd OCCURS group
+      * (must have at least one).
+           COMPUTE WS-INPUT-COUNT = LENGTH OF INPUTS.
            IF WS-INPUT-COUNT = 0
               REJECT BECAUSE "invalid stake validation"
            END-IF.

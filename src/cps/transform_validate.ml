@@ -19,76 +19,18 @@ let mk_value = Utils.mk_value
 
 (** {2 Plutus V3 field access helpers}
 
-    These generate CPS code for navigating the V3 ScriptContext Data
-    structure via UnConstrData/SndPair/HeadList/TailList chains. *)
+    Shared with [Transform_expr] via [Transform_v3_helpers] —
+    moved out of this module 2026-05-19 to break the import cycle
+    that prevented [Transform_expr.transform_arith_expr] from
+    lowering [AELengthOf] via the same UnConstrData/SndPair chain. *)
 
-(** Bind a primop result to a variable via a fresh continuation *)
-let bind_primop op args result_var body =
-  let k = fresh_cont "v3" in
-  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
-
-(** Access the nth element of a Data field list using HeadList/TailList *)
-let rec access_field_at list_var idx result_var body =
-  if idx = 0 then
-    bind_primop PHeadList [TVar list_var] result_var body
-  else
-    let tail_var = fresh_var "tl" in
-    bind_primop PTailList [TVar list_var] tail_var
-      (access_field_at tail_var (idx - 1) result_var body)
-
-(** Find the LINKAGE parameter bound to txInfo Data by the V3 preamble.
-    Uses assign_linkage_roles for consistent suffix + positional fallback. *)
-let find_txinfo_var linkage_param_names =
-  let assignments = assign_linkage_roles linkage_param_names in
-  find_role_name assignments LContext "v3txInfo"
-
-(** Extract field list from Data via unConstrData + sndPair *)
-let unpack_constr_fields data_var result_var body =
-  let pair_var = fresh_var "pair" in
-  bind_primop PUnConstrData [TVar data_var] pair_var
-    (bind_primop PSndPair [TVar pair_var] result_var body)
-
-(** Extract a specific field from txInfo by index *)
-let extract_txinfo_field txinfo_var idx result_var body =
-  let fields_var = fresh_var "txfields" in
-  unpack_constr_fields txinfo_var fields_var
-    (access_field_at fields_var idx result_var body)
-
-(** Look up the FIELD-INDEX (txInfo field position) declared for a top-level
-    subordinate name across all LINKAGE records. Returns [None] when the
-    identifier is not a FIELD-INDEX subordinate — callers fall back to
-    [lookup_var] in that case. *)
-let find_field_index linkage_records name =
-  let target_upper = String.uppercase_ascii name in
-  let same n = String.uppercase_ascii n = target_upper in
-  let rec scan_entries entries =
-    List.find_map (fun (entry : data_entry node) ->
-      match entry.node with
-      | DataDescription d when same d.name && d.field_index <> None ->
-          d.field_index
-      | DataDescription d ->
-          scan_entries d.subordinates
-      | ConditionName _ -> None)
-      entries
-  in
-  List.find_map (fun (_, _, entries) -> scan_entries entries) linkage_records
-
-(** Bind a term that evaluates to the actual UPLC list iterated by an
-    INSPECT statement on [target]. When [target] is a FIELD-INDEX
-    subordinate (e.g. SCR-INPUTS over txInfo.inputs), we extract the
-    field's Data and unwrap it via UnListData before iterating. For an
-    ordinary identifier — already a list value in scope — we just emit
-    its variable reference. The continuation [k] receives the list var. *)
-let with_iter_list ctx target k =
-  match find_field_index ctx.linkage_records target with
-  | Some idx ->
-      let txinfo = find_txinfo_var ctx.linkage_param_names in
-      let field_data = fresh_var "fld" in
-      let list_var = fresh_var "fld_list" in
-      extract_txinfo_field txinfo idx field_data
-        (bind_primop PUnListData [TVar field_data] list_var (k list_var))
-  | None ->
-      k (lookup_var ctx target)
+let bind_primop = Transform_v3_helpers.bind_primop
+let access_field_at = Transform_v3_helpers.access_field_at
+let find_txinfo_var = Transform_v3_helpers.find_txinfo_var
+let unpack_constr_fields = Transform_v3_helpers.unpack_constr_fields
+let extract_txinfo_field = Transform_v3_helpers.extract_txinfo_field
+let find_field_index = Transform_v3_helpers.find_field_index
+let with_iter_list = Transform_v3_helpers.with_iter_list
 
 (** {2 VALIDATE statement transforms} *)
 

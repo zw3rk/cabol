@@ -54,6 +54,10 @@ let rec collect_arith_locs value_map acc expr =
       (* Process operands *)
       let acc'' = collect_arith_locs value_map acc' left in
       collect_arith_locs value_map acc'' right
+  | AELengthOf id ->
+      (* Track the identifier whose list-length is taken plus the
+         lengthOfList builtin marker at the expression location. *)
+      (id, expr.loc) :: ("lengthOfList", expr.loc) :: acc
 
 (** Collect locations from statements *)
 let rec collect_stmt_locs value_map acc stmt =

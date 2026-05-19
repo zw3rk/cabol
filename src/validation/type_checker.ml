@@ -119,6 +119,7 @@ let rec expr_type (tbl : sym_table) (expr : arithmetic_expr) : field_type option
   match expr with
   | AEOperand op -> operand_type tbl op
   | AEBinary (left, _op, _right) -> expr_type tbl left.node
+  | AELengthOf _ -> Some Numeric
 
 (* ── Type checking ──────────────────────────────────────────────────── *)
 
@@ -152,6 +153,10 @@ let rec check_expr_numeric tbl loc (context : string) (expr : arithmetic_expr) =
   | AEBinary (left, _op, right) ->
       check_expr_numeric tbl loc context left.node;
       check_expr_numeric tbl loc context right.node
+  | AELengthOf _ ->
+      (* LENGTH OF always yields a non-negative integer at runtime,
+         so it's trivially numeric for type-check purposes. *)
+      ()
 
 (** Type-check a single statement. *)
 let rec check_statement (tbl : sym_table) (stmt : statement node) : unit =

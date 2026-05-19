@@ -1,0 +1,34 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. LENGTH-OF-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNT PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
+             10 SIG-PKH PIC X(28).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    Count tx signatories via LENGTH OF on a FIELD-INDEX'd
+      *    OCCURS group. SIGNATORIES maps to txInfo field 8 via the
+      *    FIELD-INDEX SIGNATORIES clause.
+           COMPUTE WS-COUNT = LENGTH OF SIGNATORIES.
+           IF WS-COUNT < 1
+              REJECT BECAUSE "Need at least one signatory"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT LENGTH-OF-TEST.

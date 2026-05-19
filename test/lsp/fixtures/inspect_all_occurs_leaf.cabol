@@ -1,0 +1,34 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. INSPECT-OCCURS-LEAF-GUARD.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Fixture for the LSP diagnostics-parity test: this contract
+      * uses INSPECT TALLYING ... FOR ALL <occurs-leaf> with a
+      * non-FIELD-INDEX'd OCCURS group, which the CPS transform
+      * guards against (no scalar runtime binding for the leaf).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-INPUT-COUNT PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 INPUTS OCCURS 10 TIMES.
+             10 INPUT-REF      PIC X(70).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-INPUTS.
+           INSPECT D-CONTEXT
+              TALLYING WS-INPUT-COUNT FOR ALL INPUT-REF.
+           ACCEPT.
+
+       END CONTRACT INSPECT-OCCURS-LEAF-GUARD.
