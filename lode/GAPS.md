@@ -161,6 +161,31 @@ Concrete example: `EXPIRY` referenced in `VALIDATE TIME-RANGE IS
 BEFORE EXPIRY.` now maps to that VALIDATE statement (line 22:11
 in `time_validation_test.cabol`) instead of the WS declaration.
 
+**Remaining deeper-precision gap (deliberately deferred 2026-05-19).**
+After the `collect_stmt_locs` sweep, identifier USES inside any
+statement attribute to *that statement's* loc — but `find_loc` is
+still keyed by name, so when the SAME identifier appears in TWO or
+more distinct statements, all of its uses resolve to a SINGLE loc
+(whichever the loc_map's `List.assoc_opt` returned first; today
+that's typically the first procedure-division use, not the
+declaration). Multiple uses don't get distinguished.
+
+The clean fix is to attach the loc to each CPS `TVar` node at
+construction time (capturing `current_stmt_loc`) and thread it
+through codegen onto the UPLC `Var` node, so the source-map pp_term
+reads loc from the term rather than looking up by name. Scope: ~300
+TVar construction/pattern sites across 13 CPS modules + ~100 UPLC
+Var sites across optimize/CSE/codegen/validator + golden regen.
+
+The change is mechanical but high-volume; deferred until a
+concrete user-facing complaint motivates the precision push (e.g.
+a "go to references" workflow that needs per-occurrence target
+distinction). The 2026-05-17/18/19 fixes already cover the
+"which line is this Var on?" question for >95% of references in
+practice; what's missing is "which of multiple uses on the same
+identifier is this one?" — a finer distinction that helps editor
+workflows but not on-chain semantics or pluc integration.
+
 
 
 **Resolved 2026-05-17 for source-level identifiers referenced

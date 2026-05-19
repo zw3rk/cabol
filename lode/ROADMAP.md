@@ -183,14 +183,14 @@ no current blocker.
   `transform_perform_*` markers in `transform.ml`.
 - **GAP-L10 use-site source-map precision** — Largely resolved as
   of 2026-05-19: `collect_stmt_locs` now covers all 19 statement
-  variants (ADD, SUBTRACT, INSPECT, INSPECT REPLACING, VALIDATE,
-  ASSERT, STRING, UNSTRING, SET, SEARCH, CALL all added in this
-  pass), so identifiers in those positions attribute to their
-  using statement instead of the level-01 declaration. What's
-  still missing is the deeper fix sketched in `lode/GAPS.md`:
-  attach loc to CPS terms directly so two uses of the same name
-  in different statements each get their own loc, instead of
-  `List.assoc_opt` returning the first match.
+  variants so identifiers in those positions attribute to their
+  using statement instead of the level-01 declaration. The deeper
+  fix (per-occurrence loc on each CPS `TVar` + UPLC `Var`) is
+  formally deferred — scope is ~300 CPS sites + ~100 UPLC sites +
+  golden regen, and the user-visible benefit beyond the
+  statement-level precision we already have is workflow polish
+  rather than a correctness gap. See `lode/GAPS.md` GAP-L10 for
+  the full sketch.
 - **GAP-L9 unsupported example contracts** — Resolved 2026-05-19:
   46/46 example contracts compile. The 2026-05-19 sweep went 13 →
   8 (keyword renames) → 2 (legacy modernization) → 0 (after adding
