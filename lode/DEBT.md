@@ -143,7 +143,7 @@ responsibility. No new modules created; the "split into
 cps_names.ml / cps_builders.ml" recommendation became moot
 once the dead-code chain was removed.
 
-### DEBT-D5: Inter-Stage Validation (Largely Resolved — 2026-05-19)
+### DEBT-D5: Inter-Stage Validation (Resolved — 2026-05-19)
 
 Three stages of validation now run between the major compilation
 phases:
@@ -167,12 +167,25 @@ codegen fallback is tightened to a hard lookup, and the
 free-cont check runs unconditionally — any future report is a
 real compiler bug.
 
-Still missing: a field-analysis coverage check (assert every
-identifier was resolved by `field_analysis` before codegen,
-catching silent name-resolution gaps). The primop-desugaring
-check is moot — PGt / PGte / PNeq were removed from the
-constructor list, so a leftover is impossible at the type
-level.
+Resolved 2026-05-19 (re-audit). The previously-flagged
+"field-analysis coverage check" turns out to be redundant: the
+existing failure surfaces already cover every name-resolution
+gap end-to-end:
+
+- An unresolved CABOL identifier in an expression / condition
+  surfaces as a free `TVar` in the CPS IR and trips the
+  cps_validator's free-vars check (with the original CABOL
+  identifier still in scope for the diagnostic).
+- A TSelect path that field_analysis can't resolve raises a
+  loud `failwith` at `codegen_textual.ml`:314-318 with the
+  record name + field path — not silent.
+- A free Var that survives into UPLC trips the
+  structural_validator before UPLC-level optimization can mask
+  it via dead-binding elimination.
+
+The primop-desugaring check is moot — PGt / PGte / PNeq were
+removed from the constructor list, so a leftover is impossible
+at the type level. Nothing actionable remains on this debt entry.
 
 ---
 
