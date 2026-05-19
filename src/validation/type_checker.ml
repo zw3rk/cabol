@@ -28,14 +28,28 @@ type sym_table = (string, sym_entry) Hashtbl.t
 (* ── PIC classification ─────────────────────────────────────────────── *)
 
 (** Classify a PIC string into Numeric or Alphanumeric.
-    - Strings starting with 'X' → Alphanumeric
-    - Strings starting with '9', 'S', or 'V' → Numeric *)
+
+    A PIC string is alphanumeric iff it contains any [X] or [A]
+    (case-insensitive) character — those two are the canonical
+    alphanumeric class markers in COBOL.
+
+    Everything else is numeric. This admits the editing characters
+    that the lexer's [pic_string] regex already accepts:
+    Z (zero suppression), * (asterisk fill), $ (currency floats),
+    + / - (sign edits), . (decimal point), comma (thousands group),
+    / (insertion), B (blank insertion), 0 (literal zero insertion),
+    P (assumed-decimal scaling), and parenthesised repeat counts.
+    Edit characters are display-only in COBOL; on-chain the
+    underlying value is a plain integer and the edit pattern is
+    documentation / type-checking. *)
 let classify_pic (pic : string) : field_type =
   if String.length pic = 0 then Alphanumeric
   else
-    match pic.[0] with
-    | '9' | 'S' | 'V' | 's' | 'v' -> Numeric
-    | _ -> Alphanumeric
+    let has_alpha =
+      String.contains pic 'X' || String.contains pic 'x'
+      || String.contains pic 'A' || String.contains pic 'a'
+    in
+    if has_alpha then Alphanumeric else Numeric
 
 (** Classify a data description into a field_type by examining its PIC
     clause, usage, and subordinate structure. Blockchain usages are

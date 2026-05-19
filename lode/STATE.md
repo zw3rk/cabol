@@ -57,7 +57,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | Level numbers 01–49 | DONE | Hierarchical data grouping |
 | Level 77 | DONE | Independent items |
 | Level 88 | DONE | Condition names |
-| PIC clauses | DONE | Numeric (9, S9, V), alphanumeric (X), display |
+| PIC clauses | DONE | Numeric (9, S9, V), alphanumeric (X, A), edit chars (Z, *, $, +, -, comma, period, /, B, 0, P) — edit chars are documentation-only at runtime (UPLC has no formatted output). |
 | OCCURS | DONE | Fixed-size arrays with INDEXED BY |
 | REDEFINES | DONE | Alternate interpretation of same storage |
 | FIELD-INDEX | DONE | Explicit txInfo field position override (named or integer) |
@@ -184,7 +184,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 45 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 46 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 43 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |
