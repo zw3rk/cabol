@@ -143,33 +143,36 @@ responsibility. No new modules created; the "split into
 cps_names.ml / cps_builders.ml" recommendation became moot
 once the dead-code chain was removed.
 
-### DEBT-D5: Inter-Stage Validation (Partial — 2026-05-18)
+### DEBT-D5: Inter-Stage Validation (Largely Resolved — 2026-05-19)
 
 Three stages of validation now run between the major compilation
 phases:
 
 - Post-parse semantic validation (`validator.ml`).
-- **CPS well-formedness (`cps_validator.ml`, NEW)** — runs after
-  CPS transform + optimize, before UPLC codegen. Reports free
-  TVar references with the original CABOL identifier in scope.
-  Lambda-builtin pattern (`TApp (TValue (VBuiltin "lambda"),
-  [TVar param; body])`) is handled correctly so the lambda
-  parameter binds the body.
+- **CPS well-formedness (`cps_validator.ml`)** — runs after CPS
+  transform + optimize, before UPLC codegen. Reports both free
+  TVars (with the original CABOL identifier still in scope) AND
+  free continuations. Lambda-builtin pattern (`TApp (TValue
+  (VBuiltin "lambda"), [TVar param; body])`) is handled
+  correctly so the lambda parameter binds the body.
 - Structural validation against UPLC before UPLC-level
   optimization (`structural_validator.ml`).
 
-Deliberately NOT checked in CPS: free continuations
-(`TContApp k _`, `TPrimApp _ _ k`). The UPLC codegen for
-`TPrimApp` has a documented fallback that silently returns the
-primop result when the continuation label isn't in scope — the
-optimizer relies on this to drop labels for primops whose
-results are immediately consumed. `cps_validator.free_conts` is
-implemented but the live `validate_program` doesn't invoke it.
+Free continuations were historically skipped because the
+CondCompare / CondContains / CondIn / CondIdentifier / PERFORM
+VARYING transforms emitted unbound conts and relied on a
+defensive codegen TPrimApp fallback. As of 2026-05-19 all six
+transforms wrap their primops in identity continuations, the
+codegen fallback is tightened to a hard lookup, and the
+free-cont check runs unconditionally — any future report is a
+real compiler bug.
 
-Still missing: a primop-desugaring check (would catch PGt /
-PGte / PNeq if they ever re-appear — currently can't happen since
-those constructors were removed from the type entirely) and a
-field-analysis coverage check.
+Still missing: a field-analysis coverage check (assert every
+identifier was resolved by `field_analysis` before codegen,
+catching silent name-resolution gaps). The primop-desugaring
+check is moot — PGt / PGte / PNeq were removed from the
+constructor list, so a leftover is impossible at the type
+level.
 
 ---
 

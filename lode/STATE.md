@@ -105,7 +105,8 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | Feature | Status | Notes |
 |---------|--------|-------|
 | SELECT UTXO-REFERENCE | DONE | Creates TxOutRef Data constant (Constr 0 [B hash, I index]) |
-| SELECT SCRIPT-HASH | PARTIAL | Parsed but not transformed (silently ignored) |
+| SELECT SCRIPT-HASH | DONE | Binds the named identifier to `B hash_bytes` Data; comparable via PEqualsData against script hashes (GAP-M10) |
+| LENGTH OF / LENGTH-OF | DONE | Arithmetic atom; lowers to PListLength on a list-valued identifier via `transform_v3_helpers.with_iter_list` (GAP-M11) |
 
 ## CPS Transformation
 
@@ -115,7 +116,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | Field position tracking | DONE | Via field_analysis.ml |
 | REDEFINES support | DONE | Numeric extraction from PIC X |
 | Location tracking | DONE | Via `add_locations_enhanced.ml`. `build_split_loc_map` returns (decl, use) maps so the source-map layer can prefer use-site positions over declarations (GAP-L10, 2026-05-17/18) |
-| CPS well-formedness validator | DONE | `cps_validator.ml` runs between optimize and codegen; catches free TVars with the original CABOL identifier still in scope. Free-continuation check exists but not invoked (codegen has a deliberate fallback) |
+| CPS well-formedness validator | DONE | `cps_validator.ml` runs between optimize and codegen. Catches free TVars (with the original CABOL identifier still in scope) AND free continuations (default-on as of 2026-05-19, after CondCompare / CondContains / CondIn / CondIdentifier / PERFORM VARYING transforms were closed under the cont-binding invariant). Codegen TPrimApp fallback removed — unbound conts now fail loudly. |
 | Transform error handling | DONE | Descriptive error messages |
 | Loop accumulator threading | DONE | Mutated vars threaded through fix combinator |
 | Array element assignment | DONE | Static + dynamic index via ListUpdate / fix combinator (GAP-H9) |
@@ -183,14 +184,16 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 41 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 42 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 43 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
+| Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |
 | Integration tests | 3 | Compilation pipeline tests |
 | Roundtrip tests | 27 | Parse → pretty-print → reparse |
 | pluc integration tests | 28 | End-to-end UPLC evaluation via pluc |
-| O3 correctness tests | 5 | Optimized contracts accept/reject parity |
-| CIP-57 blueprint tests | 41 | Blueprint generation + CBOR round-trip per contract |
+| O3 correctness tests | 28 | Optimized contracts accept/reject parity |
+| CIP-57 blueprint tests | 42 | Blueprint generation + CBOR round-trip per contract |
+| Cross-language equivalence | 4 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI) |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
-| LSP tests | 12 | Server feature tests |
+| LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |
 | Unit tests | 52 | OUnit2 test cases across modules |
