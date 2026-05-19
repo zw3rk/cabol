@@ -37,6 +37,8 @@ CONTRACTS=(
   assert_has_value_test
   assert_minted_value_test
   builtin_extras_test
+  wide_integer_test
+  amm_demo
 )
 
 TMPDIR=$(mktemp -d)

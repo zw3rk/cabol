@@ -185,15 +185,15 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 48 | .cabol source files in test/contracts/ (all compile) |
-| Golden UPLC | 49 | Reference output files in test/golden/ |
+| Contract samples | 50 | .cabol source files in test/contracts/ (all compile) |
+| Golden UPLC | 51 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |
 | Integration tests | 3 | Compilation pipeline tests |
 | Roundtrip tests | 27 | Parse → pretty-print → reparse |
-| pluc integration tests | 35 | End-to-end UPLC evaluation via pluc (includes all ASSERT variants + cons-bytestring) |
-| O3 correctness tests | 35 | Optimized contracts accept/reject parity |
-| CIP-57 blueprint tests | 48 | Blueprint generation + CBOR round-trip per contract |
+| pluc integration tests | 41 | End-to-end UPLC evaluation via pluc (includes ASSERTs, cons-bytestring, wide integers, AMM swap math) |
+| O3 correctness tests | 41 | Optimized contracts accept/reject parity (includes overflow-safe fold check) |
+| CIP-57 blueprint tests | 50 | Blueprint generation + CBOR round-trip per contract |
 | Cross-language equivalence | 4 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI) |
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |

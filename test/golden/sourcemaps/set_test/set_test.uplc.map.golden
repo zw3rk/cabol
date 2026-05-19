@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/set_test/set_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/set_test/set_test.cabol"],
-  "names": ["PROGRAM", "ctx", "ifThenElse", "equalsInteger", "Y", "N", "?"],
-  "mappings": "AAAOA,eAAA,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAAC,uB,CAAAC,gB,CAAAA,gB,C,CAAA,OAAA,OAAA,CAAA,OAAAF,oB,C,CAAA,CAAAC,uB,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,CAAA,OAAA,OAAA,CAAA,OAAAJ,oB,C,CAAA,CAAAC,uB,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,C,C,C"
+  "names": ["PROGRAM", "ctx", "ifThenElse", "equalsByteString", "Y", "N", "?"],
+  "mappings": "AAAOA,eAAA,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAAC,0B,CAAAC,gB,CAAAA,gB,C,CAAA,OAAA,OAAA,CAAA,OAAAF,oB,C,CAAA,CAAAC,0B,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,CAAA,OAAA,OAAA,CAAA,OAAAJ,oB,C,CAAA,CAAAC,0B,CAAAE,gB,CAAAA,gB,C,CAAA,OAAAC,a,C,CAAA,OAAAA,a,C,C,C,C,C,C,C"
 }

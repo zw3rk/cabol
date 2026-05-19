@@ -3,6 +3,6 @@
   "file": "examples/plutarch/nft_minting.uplc",
   "sourceRoot": "",
   "sources": ["examples/plutarch/nft_minting.cabol"],
-  "names": ["PROGRAM", "ctx", "ifThenElse", "not_result_25", "?", "equalsInteger", "Y", "not_result_49", "WS-TOTAL-MINTED", "1"],
-  "mappings": "AAAOA,eAuDI,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAA,KAAAC,a,CAAA,OAAA,CAAA,OAAAD,oB,C,CAAAC,a,CAAA,OAAAC,gB,C,CAAA,OAAAA,e,C,C,C,C,CAJM,CAAAC,uB,CAAAD,oB,CAAAE,gB,C,C,CAIN,OAAA,O,C,CAaA,OAAA,OAAA,CAAA,OAAAJ,oB,C,CAAA,CAAA,KAAAK,a,CAAA,OAAA,CAAA,OAAAL,oB,C,CAAAK,a,CAAA,OAAAH,gB,C,CAAA,OAAAA,e,C,C,C,C,CARA,CAAAC,uB,CAAAG,e,CAQyBC,e,C,C,CAAzB,OAAA,O,C,CAAA,OAAAL,a,C,C,C,C,C,C,C"
+  "names": ["PROGRAM", "ctx", "ifThenElse", "not_result_25", "?", "equalsByteString", "Y", "not_result_49", "equalsInteger", "WS-TOTAL-MINTED", "1"],
+  "mappings": "AAAOA,eAuDI,KAAAC,G,CAAA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAA,KAAAC,a,CAAA,OAAA,CAAA,OAAAD,oB,C,CAAAC,a,CAAA,OAAAC,gB,C,CAAA,OAAAA,e,C,C,C,C,CAJM,CAAAC,0B,CAAAD,oB,CAAAE,gB,C,C,CAIN,OAAA,O,C,CAaA,OAAA,OAAA,CAAA,OAAAJ,oB,C,CAAA,CAAA,KAAAK,a,CAAA,OAAA,CAAA,OAAAL,oB,C,CAAAK,a,CAAA,OAAAH,gB,C,CAAA,OAAAA,e,C,C,C,C,CARA,CAAAI,uB,CAAAC,e,CAQyBC,e,C,C,CAAzB,OAAA,O,C,CAAA,OAAAN,a,C,C,C,C,C,C,C"
 }

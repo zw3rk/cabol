@@ -93,7 +93,15 @@ let rec show_condition = function
         (show_arithmetic_expr left.node)
         (show_comparison_op op)
         (show_arithmetic_expr right.node)
-  | CondIdentifier (id, cond_name) -> Printf.sprintf "%s (%s)" id cond_name
+  | CondIdentifier (id, cond_name) ->
+      (* AST shape: [CondIdentifier (cond_name_ref, var_name)]. When
+         the 88-level condition is referenced without an explicit
+         qualifier (the usual case in [WHEN <88-name>] or
+         [IF <88-name>]), [var_name] is the empty string and the
+         CABOL surface is just the bare name. The old "%s (%s)"
+         template emitted "SWAP-A-TO-B ()" which doesn't reparse. *)
+      if cond_name = "" then id
+      else Printf.sprintf "%s OF %s" id cond_name
   | CondQualified (cond_name, field, record) ->
       Printf.sprintf "%s OF %s OF %s" cond_name field record
   | CondContains (field, value) -> Printf.sprintf "%s CONTAINS %s" field value

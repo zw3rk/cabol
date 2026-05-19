@@ -393,6 +393,50 @@ echo "25. builtin_extras_test (cons-bytestring)"
 DUMMY_CTX_BE=$(build_spending_ctx "Constr 0 [I 0]" "$(build_txinfo "List []" "" "List []" "Map []")")
 run_test "valid: cons 65 onto 'BCD' yields 'ABCD'" "$GOLDEN_DIR/builtin_extras_test.uplc" "$DUMMY_CTX_BE" true
 
+# --- Test 26: wide_integer_test (S9(18) * S9(18) = S9(36) round-trip) ---
+# Verifies wide-integer arithmetic survives the full pipeline. The
+# contract does P = A*B then checks P/B = A for A=B=10^18 - 1.
+echo ""
+echo "26. wide_integer_test (S9(36) round-trip)"
+DUMMY_CTX_WI=$(build_spending_ctx "Constr 0 [I 0]" "$(build_txinfo "List []" "" "List []" "Map []")")
+run_test "valid: (10^18-1)^2 / (10^18-1) = 10^18-1" "$GOLDEN_DIR/wide_integer_test.uplc" "$DUMMY_CTX_WI" true
+
+# --- Test 27: amm_demo (constant-product AMM swap math) ---
+# Stage-1 datum-only AMM. Datum is (reserve_A, reserve_B). Redeemer
+# is (direction, input, min_output, proposed_new_A, proposed_new_B).
+# With x=1000, y=2000, dx=100 (A→B):
+#   dx_fee = 100 * 997 = 99700
+#   dy     = (2000 * 99700) / (1000*1000 + 99700) = 199400000 / 1099700 = 181
+#   new    = (1100, 1819) ; k_old = 2_000_000, k_new = 2_000_900 ≥ k_old ✓
+echo ""
+echo "27. amm_demo (constant-product swap)"
+AMM_DATUM="Constr 0 [I 1000, I 2000]"
+TXINFO_AMM=$(build_txinfo "List []" "" "List []" "Map []")
+# Accept: A→B 100→181, proposed=(1100,1819).
+AMM_REDEEMER_OK="Constr 0 [I 0, I 100, I 180, I 1100, I 1819]"
+CTX_AMM_OK="(con data (Constr 0 [$TXINFO_AMM, $AMM_REDEEMER_OK, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$AMM_DATUM]]]))"
+run_test "valid: A→B 100→181 swap" "$GOLDEN_DIR/amm_demo.uplc" "$CTX_AMM_OK" true
+
+# Reject: slippage — user demands min_output = 200 but computed dy = 181.
+AMM_REDEEMER_SLIP="Constr 0 [I 0, I 100, I 200, I 1100, I 1819]"
+CTX_AMM_SLIP="(con data (Constr 0 [$TXINFO_AMM, $AMM_REDEEMER_SLIP, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$AMM_DATUM]]]))"
+run_test "invalid: slippage (min_output > computed dy)" "$GOLDEN_DIR/amm_demo.uplc" "$CTX_AMM_SLIP" false
+
+# Reject: proposed_new_A disagrees with computed (1101 ≠ 1100).
+AMM_REDEEMER_BAD="Constr 0 [I 0, I 100, I 180, I 1101, I 1819]"
+CTX_AMM_BAD="(con data (Constr 0 [$TXINFO_AMM, $AMM_REDEEMER_BAD, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$AMM_DATUM]]]))"
+run_test "invalid: proposed-new-A disagrees" "$GOLDEN_DIR/amm_demo.uplc" "$CTX_AMM_BAD" false
+
+# Reject: zero input.
+AMM_REDEEMER_ZERO="Constr 0 [I 0, I 0, I 0, I 1000, I 2000]"
+CTX_AMM_ZERO="(con data (Constr 0 [$TXINFO_AMM, $AMM_REDEEMER_ZERO, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$AMM_DATUM]]]))"
+run_test "invalid: zero input rejected" "$GOLDEN_DIR/amm_demo.uplc" "$CTX_AMM_ZERO" false
+
+# Accept: B→A symmetric. dx_in_b=100 → dy_out_a=47 ; new=(953, 2100).
+AMM_REDEEMER_B2A="Constr 0 [I 1, I 100, I 47, I 953, I 2100]"
+CTX_AMM_B2A="(con data (Constr 0 [$TXINFO_AMM, $AMM_REDEEMER_B2A, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$AMM_DATUM]]]))"
+run_test "valid: B→A 100→47 swap" "$GOLDEN_DIR/amm_demo.uplc" "$CTX_AMM_B2A" true
+
 # --- Summary ---
 echo ""
 echo "================================"

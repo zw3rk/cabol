@@ -176,22 +176,56 @@ let rec optimize_array_accesses term =
   | THalt t -> THalt (optimize_array_accesses t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
-(** Constant folding - evaluate operations on constants *)
+(* Constant folding — evaluate operations on constants. *)
+
+(** Overflow-safe arithmetic on native OCaml [int].
+
+    UPLC integers are arbitrary-precision via Zarith; the runtime
+    is fine. But [fold_constants] computes its result in native
+    [int] (max ≈ 2^62 on a 63-bit OCaml). Wide-integer math at
+    compile time (AMM-style x*y where both are S9(18)) overflows
+    silently here and produces a wrong constant, then the contract
+    bakes the bad value into the UPLC. Each helper returns [None]
+    when the operation would overflow; the caller falls back to a
+    runtime [TPrimApp] so the bigint multiply happens at evaluation
+    time instead. *)
+let add_no_overflow n1 n2 =
+  let r = n1 + n2 in
+  if (n2 > 0 && r < n1) || (n2 < 0 && r > n1) then None else Some r
+
+let sub_no_overflow n1 n2 =
+  let r = n1 - n2 in
+  if (n2 > 0 && r > n1) || (n2 < 0 && r < n1) then None else Some r
+
+let mul_no_overflow n1 n2 =
+  if n1 = 0 || n2 = 0 then Some 0
+  else
+    let r = n1 * n2 in
+    if r / n2 = n1 then Some r else None
+
 let rec fold_constants term =
   match term with
   | TPrimApp (op, args, k) ->
       let args' = List.map fold_constants args in
+      let fold_or_keep result =
+        match result with
+        | Some r ->
+            stats.constants_folded <- stats.constants_folded + 1;
+            TContApp (k, [TValue (VInt r)])
+        | None ->
+            (* Overflow at compile time — leave for runtime bigint. *)
+            TPrimApp (op, args', k)
+      in
       (match (op, args') with
        | (PAdd, [TValue (VInt n1); TValue (VInt n2)]) ->
-           stats.constants_folded <- stats.constants_folded + 1;
-           TContApp (k, [TValue (VInt (n1 + n2))])
+           fold_or_keep (add_no_overflow n1 n2)
        | (PSub, [TValue (VInt n1); TValue (VInt n2)]) ->
-           stats.constants_folded <- stats.constants_folded + 1;
-           TContApp (k, [TValue (VInt (n1 - n2))])
+           fold_or_keep (sub_no_overflow n1 n2)
        | (PMul, [TValue (VInt n1); TValue (VInt n2)]) ->
-           stats.constants_folded <- stats.constants_folded + 1;
-           TContApp (k, [TValue (VInt (n1 * n2))])
+           fold_or_keep (mul_no_overflow n1 n2)
        | (PDiv, [TValue (VInt n1); TValue (VInt n2)]) when n2 <> 0 ->
+           (* Division never overflows for the rounding-toward-zero
+              semantics OCaml shares with UPLC's divideInteger. *)
            stats.constants_folded <- stats.constants_folded + 1;
            TContApp (k, [TValue (VInt (n1 / n2))])
        | _ -> TPrimApp (op, args', k))

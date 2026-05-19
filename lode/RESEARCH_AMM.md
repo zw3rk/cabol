@@ -348,3 +348,77 @@ the CALL surface feels too low-level. Wait for signal.
 
 None of these are committed. This document exists so the next
 session can pick up the thread.
+
+---
+
+## 9. Progress update (2026-05-19, post-Stage-1)
+
+### Resolved while writing Stage-1
+
+The act of writing `test/contracts/amm_demo.cabol` and
+`test/contracts/wide_integer_test.cabol` shook out three bugs
+in CABOL itself. They've all been fixed:
+
+- **Gap 4 (wide-integer round-trip) — confirmed working.** PIC
+  S9(18) × S9(18) → S9(36) via `(a×b)/b = a` round-trips
+  cleanly through pluc. `wide_integer_test.uplc` evaluates and
+  `O3` is now fold-correct after the overflow fix below.
+
+- **88-level condition names against LINKAGE fields didn't
+  unwrap.** `CondIdentifier`'s lowering called PEq on a
+  Data-typed LINKAGE field vs. an Integer constant — pluc
+  rejected with `Type mismatch: Expected integer constant`. Fix
+  in `transform_expr.ml` now unwraps via PUnIData (or
+  PUnBData for bytestring VALUEs) when the underlying variable
+  is a LINKAGE field, and correctly dispatches PEqualsByteString
+  vs. PEq based on the condition value's type. This was a real
+  latent bug — would crash any contract that used a level-88
+  flag on a LINKAGE-resident discriminator. `set_test` regenerated
+  goldens (now uses `equalsByteString` for `VALUE "Y"` / `"N"`
+  instead of the previous incorrect `equalsInteger`).
+
+- **AST pretty-printer emitted `SWAP-A-TO-B ()` for bare
+  condition-name references.** The `CondIdentifier` formatter
+  used `"%s (%s)"` even when `var_name` was empty, breaking
+  the roundtrip test. Fixed to emit just the bare name; the
+  qualified case (`name OF parent`) is preserved.
+
+- **O3 constant folder silently overflowed OCaml native int on
+  wide multiplications.** `999999999999999999 * 999999999999999999`
+  was computed as `int` and overflowed to a wrong value, then
+  baked into the UPLC. Fix: `add_no_overflow` / `sub_no_overflow`
+  / `mul_no_overflow` return `None` when the operation would
+  overflow OCaml int; `fold_constants` falls back to a runtime
+  TPrimApp in that case so UPLC's arbitrary-precision bigint
+  handles the math at evaluation time. Now `wide_integer_test`
+  passes at O3 and the O3-correctness suite is 41/41.
+
+### Shipped artifacts
+
+- `test/contracts/wide_integer_test.cabol` — S9(36) round-trip
+  smoke test.
+- `test/contracts/amm_demo.cabol` — Stage-1 datum-only
+  constant-product AMM. ~130 lines. Five pluc-integration
+  scenarios driven by `scripts/test_pluc_integration.sh`:
+  A→B accept, B→A accept, slippage reject, proposed-disagrees
+  reject, zero-input reject. Same five at O3.
+- `scripts/test_o3_correctness.sh` contract list extended.
+- `scripts/test_pluc_integration.sh` extended with the AMM
+  scenarios.
+- This document and `lode/STATE.md` updated to reflect post-AMM
+  state. Test counts: pluc-integration 35 → 41, O3 35 → 41,
+  blueprints 48 → 50, golden UPLC 49 → 51, contracts 48 → 50.
+
+### Remaining work for a deployable AMM (still open)
+
+- **Gap 1: (CS, TN) → Integer lookup.** Not addressed.
+- **Gap 2: TxOut.address extraction.** Not addressed.
+- **Gap 3: partial output-datum field extraction.** Not
+  addressed.
+- **Gap 5: SELECT SCRIPT-ADDRESS surface.** SELECT SCRIPT-HASH
+  binds a comparable hash; need address-structure projection
+  on the output side to compare.
+
+These four are the path to a *deployable* AMM (Stage 2). The
+research path is laid out in §5–§6 above; the open shape
+questions in §7 still apply.

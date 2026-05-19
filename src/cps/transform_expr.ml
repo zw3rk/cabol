@@ -610,12 +610,36 @@ let rec transform_condition ctx cond =
            try mk_value (VInt (int_of_string cond_value))
            with Failure _ -> mk_value (VString cond_value)
          in
+         (* If the underlying CABOL variable is a LINKAGE field (or
+            sub-field), [resolved_var_term] carries a Data-typed
+            value — PEq would then crash at runtime with "Type
+            mismatch: Expected integer constant". Wrap with PUnIData
+            for integer conditions, PUnBData for bytestring
+            conditions. The wrap is a no-op for WS variables. *)
+         let var_is_linkage =
+           Field_resolver.find_field_hierarchical
+             ctx.linkage_records ctx.linkage_param_names var_for_conditions
+           <> None
+         in
+         let value_is_bytestring =
+           match value_term with TValue (VString _) -> true | _ -> false
+         in
          let k = fresh_cont "cond_check" in
          let cc_result = fresh_var "cond_check_result" in
-         (* Identity-cont wrap so the emitted CPS is closed under
-            the cont-binding invariant. *)
-         TLetCont (k, [cc_result], TVar cc_result,
-           TPrimApp (PEq, [resolved_var_term; value_term], k))
+         let primop = if value_is_bytestring then PEqualsByteString else PEq in
+         let unwrap = if value_is_bytestring then PUnBData else PUnIData in
+         let body unwrapped_term =
+           TLetCont (k, [cc_result], TVar cc_result,
+             TPrimApp (primop, [unwrapped_term; value_term], k))
+         in
+         if var_is_linkage then
+           let holder = fresh_var "cc_var" in
+           let unwrapped = fresh_var "cc_unwrapped" in
+           TLet (holder, resolved_var_term,
+             bind_primop unwrap [TVar holder] unwrapped
+               (body (TVar unwrapped)))
+         else
+           body resolved_var_term
        with Not_found ->
          Error.raise (UndefinedCondition (var_for_conditions, cond_name)))
   | CondContains (list_id, item_id) ->
