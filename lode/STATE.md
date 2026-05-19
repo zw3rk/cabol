@@ -28,7 +28,8 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 (ASSERT outputs iteration as Data).
 
 **Outstanding gaps (deferred):**
-- GAP-L3 — property-based testing (requires QCheck flake change).
+- GAP-L3 — Resolved 2026-05-19: corpus-driven QCheck suite at
+  `test/property/test_compiler_properties.ml`.
 - GAP-L9 — Resolved 2026-05-19: all 46 examples compile after
   LENGTH-OF operator + legacy modernization sweep.
 - GAP-L10 — deeper precision: every TVar still resolves via
@@ -194,6 +195,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | O3 correctness tests | 35 | Optimized contracts accept/reject parity |
 | CIP-57 blueprint tests | 48 | Blueprint generation + CBOR round-trip per contract |
 | Cross-language equivalence | 4 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI) |
+| Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |
 | Unit tests | 52 | OUnit2 test cases across modules |

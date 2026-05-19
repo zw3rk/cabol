@@ -1,0 +1,17 @@
+; Property-based tests covering the compilation pipeline against the
+; existing test/contracts/ corpus. Run via [dune build @runtest].
+
+(test
+ (name test_compiler_properties)
+ (libraries
+   cabol.parser
+   cabol.common
+   cabol.cps
+   cabol.uplc
+   qcheck-core
+   qcheck-core.runner
+   qcheck-ounit
+   ounit2
+   unix
+   str)
+ (modules test_compiler_properties))

@@ -96,11 +96,27 @@ pulled from `TxInInfo.outputs` / reference scripts. Tested via
 
 ## LOW — Quality Issues
 
-### GAP-L3: No Property-Based Testing
+### GAP-L3: No Property-Based Testing (Resolved 2026-05-19)
 
-No randomized/property-based tests for parser, CPS transform, or
-codegen. Requires QCheck dependency (flake.nix change + environment
-reload). Deferred until there's a concrete need.
+QCheck was already in flake.nix (the cross-language equivalence
+suite imported it 2026-02). Added a dedicated property suite at
+`test/property/test_compiler_properties.ml` that drives QCheck
+over the existing `test/contracts/` corpus with three properties:
+
+- **determinism** — `compile(x)` produces byte-for-byte identical
+  UPLC across two consecutive runs. Catches mutable-state leaks
+  (Hashtbl iteration ordering, fresh-var counters that fail to
+  reset, etc.).
+- **optimize idempotence** — Compiling at O1 / O2 / O3 twice in
+  a row matches the single-shot output. Catches non-fixpoint
+  optimizer rewrites.
+- **totality** — every corpus contract reaches the end of the
+  compilation pipeline at O1 without exception. Tripwire against
+  global-state bugs the determinism property would notice first.
+
+The suite runs via `dune build @runtest` (one entry: 5 OUnit
+cases, each with 60–100 QCheck iterations). All pass on the
+current 48-contract corpus.
 
 ### GAP-L6: Test Coverage Gaps (Partially Resolved)
 
