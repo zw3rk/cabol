@@ -398,11 +398,18 @@ class cabol_lsp_server =
         true true true);
       Linol_lwt.return result
     
-    (* Handle initialized notification - TODO: fix type issues *)
-    (* method on_notification_initialized _ =
-      Lsp_logger.log "on_notification_initialized called";
-      initialized <- true;
-      Linol_lwt.return () *)
+    (* The Initialized notification doesn't get a dedicated method in
+       linol — it falls through to [on_notification_unhandled]. We
+       override there, flip our [initialized] flag, and delegate
+       everything else upward. *)
+    method! on_notification_unhandled ~notify_back n =
+      let open Lsp.Client_notification in
+      match n with
+      | Initialized ->
+          Lsp_logger.log "client sent Initialized notification";
+          initialized <- true;
+          Linol_lwt.return ()
+      | _ -> super#on_notification_unhandled ~notify_back n
     
     (* Text document synchronization *)
     method on_notification_doc_did_open params =

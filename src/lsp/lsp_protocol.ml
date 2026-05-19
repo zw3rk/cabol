@@ -114,9 +114,14 @@ let make_text_edit ~range ~newText =
   TextEdit.create ~range ~newText
 
 (* Create workspace edit *)
-let make_workspace_edit ~changes:_ =
-  (* TODO: Implement workspace edit properly *)
-  WorkspaceEdit.create ()
+let make_workspace_edit ~changes =
+  (* [WorkspaceEdit.create] accepts either [~changes] (a (uri, edits)
+     list — the classic shape) or [~documentChanges] (the typed
+     shape with TextDocumentEdit values + version anchors). The
+     callers we serve today only need the classic shape; if a future
+     caller needs version anchoring it should call WorkspaceEdit.create
+     directly. *)
+  WorkspaceEdit.create ~changes ()
 
 (* Create document highlight *)
 let make_document_highlight ~range ~kind =
