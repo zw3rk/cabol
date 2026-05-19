@@ -134,7 +134,7 @@
       *
       *    8. Pool output datum carries the new reserves so the
       *       next swap reads correct state.
-           ASSERT OUTPUT 1 HAS-DATUM-CONSTR 0 WITH WS-X-NEW AND WS-Y-NEW.
+           ASSERT OUTPUT 1 HAS-DATUM-CONSTR 0 WITH WS-X-NEW, WS-Y-NEW.
       *
            ACCEPT.
 

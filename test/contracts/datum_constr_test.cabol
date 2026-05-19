@@ -1,0 +1,39 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. DATUM-CONSTR-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-20".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Exercises the variadic ASSERT OUTPUT N HAS-DATUM-CONSTR with
+      * three mixed-type fields: bytestring (28-byte PKH),
+      * integer (amount), and integer (deadline). The contract
+      * verifies that outputs[0]'s inline datum matches a constructed
+      * vesting record.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PKH       PIC X(28) VALUE
+              "abcdabcdabcdabcdabcdabcdabcd".
+       01 WS-AMOUNT    PIC S9(18) USAGE COMP-5 VALUE 1000000.
+       01 WS-DEADLINE  PIC S9(18) USAGE COMP-5 VALUE 9999999.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+      *    Verify outputs[0]'s inline datum equals
+      *    Constr 0 [B "abcd...abcd", I 1000000, I 9999999].
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH WS-PKH, WS-AMOUNT, WS-DEADLINE.
+           ACCEPT.
+
+       END CONTRACT DATUM-CONSTR-TEST.

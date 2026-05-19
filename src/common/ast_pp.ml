@@ -144,9 +144,11 @@ let show_assert_type = function
   | AssertOutputMatches (n, id) -> Printf.sprintf "OUTPUT %d MATCHES %s" n id
   | AssertOutputAtScriptHash (n, id) ->
       Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s" n id
-  | AssertOutputDatumConstrI2 (n, tag, a, b) ->
-      Printf.sprintf "OUTPUT %d HAS-DATUM-CONSTR %d WITH %s AND %s"
-        n tag (show_operand a) (show_operand b)
+  | AssertOutputDatumConstr (n, tag, []) ->
+      Printf.sprintf "OUTPUT %d HAS-DATUM-CONSTR %d" n tag
+  | AssertOutputDatumConstr (n, tag, ops) ->
+      Printf.sprintf "OUTPUT %d HAS-DATUM-CONSTR %d WITH %s" n tag
+        (String.concat ", " (List.map show_operand ops))
   | AssertMintedValue id -> Printf.sprintf "MINTED-VALUE IS %s" id
 
 (** Show statement *)

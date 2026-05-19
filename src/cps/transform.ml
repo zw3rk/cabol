@@ -531,23 +531,10 @@ and binary_primop primop kname = primop_call ~arity:2 primop kname
 and ternary_primop primop kname = primop_call ~arity:3 primop kname
 
 (** [value-of-output-asset N policy name] — walks
-    [txInfo.outputs[N].value] (a [Map<CurrencySymbol, Map<TokenName,
-    Integer>>] Data) and returns the integer amount of the
-    [(policy, name)] asset, or 0 when either key is absent.
-
-    N must be a compile-time integer literal (we use it to index
-    the outputs list statically). [policy] and [name] are
-    bytestring operands; the builder wraps each with [PBData] so
-    [PEqualsData] can compare them against the map keys.
-
-    Two nested fix-combinator walkers:
-      outer: outputs[N].value pairs, keyed by policy → inner map Data.
-      inner: inner pairs, keyed by name → I amount Data.
-    Each walker uses [bind_pair_lookup] with a "found" body and a
-    "default = 0" body. The outer-not-found yields 0 directly; the
-    outer-found path runs the inner walker on the unwrapped inner
-    map. The inner-not-found path also yields 0; the inner-found
-    unwraps via [PUnIData] to the result integer. *)
+    [txInfo.outputs[N].value] and returns the [(policy, name)]
+    amount, or 0 when absent. N is a compile-time integer literal.
+    The lookup helper lives in [Transform_v3_helpers] so the
+    parallel FUNCTION surface in [transform_expr.ml] can share it. *)
 and value_of_output_asset ctx call =
   match call.using_params, call.returning with
   | [n_op; policy_op; name_op], Some result ->
@@ -557,67 +544,36 @@ and value_of_output_asset ctx call =
             Error.raise (InvalidCallUsage
               "value-of-output-asset N must be an integer literal")
       in
-      let policy_raw = Transform_expr.transform_operand ctx policy_op in
-      let name_raw   = Transform_expr.transform_operand ctx name_op in
-      let txinfo = Transform_v3_helpers.find_txinfo_var ctx.linkage_param_names in
-      let policy_data    = fresh_var "voa_pol_d" in
-      let name_data      = fresh_var "voa_name_d" in
-      let outputs_data   = fresh_var "voa_outs_d" in
-      let outputs_list   = fresh_var "voa_outs_l" in
-      let output_data    = fresh_var "voa_out" in
-      let out_fields     = fresh_var "voa_out_fields" in
-      let out_value_data = fresh_var "voa_out_value" in
-      let outer_pairs    = fresh_var "voa_outer_p" in
-      let inner_map_d    = fresh_var "voa_inner_m" in
-      let inner_pairs    = fresh_var "voa_inner_p" in
-      let amount_data    = fresh_var "voa_amount_d" in
-      let amount         = fresh_var "voa_amount" in
-      let zero_term = mk_value (VInt 0) in
-      (* Inner walker: scan name pairs; on match unwrap I → integer
-         and bind to [amount]; on miss yield zero. *)
-      let inner_walker =
-        Transform_v3_helpers.bind_pair_lookup
-          inner_pairs
-          (TVar name_data)
-          amount_data
-          (Transform_v3_helpers.bind_primop
-            PUnIData [TVar amount_data] amount (TVar amount))
-          zero_term
-      in
-      (* Outer walker: scan policy pairs; on match unwrap inner map
-         and run the inner walker; on miss yield zero. *)
-      let outer_walker =
-        Transform_v3_helpers.bind_pair_lookup
-          outer_pairs
-          (TVar policy_data)
-          inner_map_d
-          (Transform_v3_helpers.bind_primop
-            PUnMapData [TVar inner_map_d] inner_pairs inner_walker)
-          zero_term
-      in
-      Transform_v3_helpers.bind_primop PBData [policy_raw] policy_data (
-        Transform_v3_helpers.bind_primop PBData [name_raw] name_data (
-          Transform_v3_helpers.extract_txinfo_field txinfo
-            Cabol_common.Plutus_v3.TxInfo.outputs outputs_data (
-              Transform_v3_helpers.bind_primop PUnListData
-                [TVar outputs_data] outputs_list (
-                  Transform_v3_helpers.access_field_at outputs_list n
-                    output_data (
-                      Transform_v3_helpers.unpack_constr_fields
-                        output_data out_fields (
-                          Transform_v3_helpers.access_field_at
-                            out_fields
-                            Cabol_common.Plutus_v3.TxOut.value
-                            out_value_data (
-                              Transform_v3_helpers.bind_primop
-                                PUnMapData [TVar out_value_data]
-                                outer_pairs (
-                                  TLet (result, outer_walker,
-                                    mk_value VUnit)))))))))
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.value_of_asset_lookup
+          ~policy_data_term ~name_data_term
+          (Transform_v3_helpers.outputs_value_pair_list ctx n),
+        mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage
         "value-of-output-asset requires (N : Integer, policy, name) \
          and a RETURNING variable")
+
+(** [value-of-mint-asset policy name] — looks up [(policy, name)]
+    in [txInfo.mint]. Returns the integer mint quantity (negative
+    for burns) or 0 when absent. Useful in minting validators to
+    verify the exact mint amount before authorising. *)
+and value_of_mint_asset ctx call =
+  match call.using_params, call.returning with
+  | [policy_op; name_op], Some result ->
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.value_of_asset_lookup
+          ~policy_data_term ~name_data_term
+          (Transform_v3_helpers.mint_value_pair_list ctx),
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-of-mint-asset requires (policy, name) and a \
+         RETURNING variable")
 
 (** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
 and get_current_time ctx call =
@@ -696,6 +652,7 @@ and transform_call_stmt ctx call =
     ("bytestring-to-integer", binary_primop  PByteStringToInteger  "bs2i");
     (* V3 ScriptContext probes. *)
     ("value-of-output-asset", value_of_output_asset);
+    ("value-of-mint-asset",   value_of_mint_asset);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

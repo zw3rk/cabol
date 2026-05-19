@@ -619,8 +619,10 @@ assert_statement:
   | ASSERT OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
     { mk_node (AssertStmt (AssertOutputAtScriptHash (n, id))) $startpos $endpos }
   | ASSERT OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
-      WITH_KW a = operand AND b = operand
-    { mk_node (AssertStmt (AssertOutputDatumConstrI2 (n, tag, a, b))) $startpos $endpos }
+    { mk_node (AssertStmt (AssertOutputDatumConstr (n, tag, []))) $startpos $endpos }
+  | ASSERT OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
+      WITH_KW ops = separated_nonempty_list(COMMA_DELIM, operand)
+    { mk_node (AssertStmt (AssertOutputDatumConstr (n, tag, ops))) $startpos $endpos }
   | ASSERT MINTED_VALUE IS id = IDENTIFIER
     { mk_node (AssertStmt (AssertMintedValue id)) $startpos $endpos }
 

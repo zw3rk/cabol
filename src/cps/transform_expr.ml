@@ -390,26 +390,190 @@ and transform_operand ctx = function
               let idx_term = transform_operand ctx idx in
               TPrimApp (PListNth, [acc_term; idx_term], k))
             field_term indices)
-  | OpFunctionCall (fname, args) -> (
+  | OpFunctionCall (fname, args) ->
+      (* FUNCTION fname(args) — pure-value operand form. COBOL's
+         intrinsic-function shape, complementary to CALL (which
+         models statement-level subroutines). The dispatch is
+         case-insensitive and shares the underlying primop set
+         with the CALL dispatch in [Transform.transform_call_stmt],
+         so the same builtins are reachable through both surfaces.
+
+         Each branch wraps the [TPrimApp] in an identity continuation
+         so the resulting CPS is closed under the cont-binding
+         invariant. *)
       let arg_terms = List.map (transform_operand ctx) args in
-      let k = fresh_cont fname in
-      match fname with
-      | "SHA2-256" | "SHA2_256" -> TPrimApp (PSha256, arg_terms, k)
-      | "SHA3-256" | "SHA3_256" -> TPrimApp (PSha3_256, arg_terms, k)
-      | "BLAKE2B-256" | "BLAKE2B_256" -> TPrimApp (PBlake2b_256, arg_terms, k)
-      | "VERIFY-ED25519" | "VERIFY_ED25519" ->
-          TPrimApp (PVerifyEd25519Signature, arg_terms, k)
-      | "APPEND-BYTESTRING" | "APPEND_BYTESTRING" ->
-          TPrimApp (PAppendByteString, arg_terms, k)
-      | "SLICE-BYTESTRING" | "SLICE_BYTESTRING" ->
-          TPrimApp (PSliceByteString, arg_terms, k)
-      | "LENGTH-BYTESTRING" | "LENGTH_BYTESTRING" ->
-          TPrimApp (PLengthOfByteString, arg_terms, k)
-      | "EQ-BYTESTRING" | "EQ_BYTESTRING" ->
-          TPrimApp (PEqualsByteString, arg_terms, k)
-      | "LT-BYTESTRING" | "LT_BYTESTRING" ->
-          TPrimApp (PLessThanByteString, arg_terms, k)
-      | _ -> TApp (mk_value (VBuiltin fname), arg_terms))
+      let primop_term primop kname expected_arity =
+        if List.length arg_terms <> expected_arity then
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
+               fname expected_arity))
+        else
+          let k = fresh_cont kname in
+          let r = fresh_var (kname ^ "_result") in
+          TLetCont (k, [r], TVar r, TPrimApp (primop, arg_terms, k))
+      in
+      let unary_fn op kname  = primop_term op kname 1 in
+      let binary_fn op kname = primop_term op kname 2 in
+      let ternary_fn op kname = primop_term op kname 3 in
+      let fn_upper = String.uppercase_ascii fname in
+      (match fn_upper with
+       (* Cryptographic hashes. *)
+       | "SHA-256" | "SHA2-256" | "SHA_256" | "SHA2_256"
+       | "SHA256"
+                              -> unary_fn PSha256       "sha256"
+       | "SHA3-256" | "SHA3_256"
+                              -> unary_fn PSha3_256     "sha3_256"
+       | "BLAKE2B-256" | "BLAKE2B_256"
+                              -> unary_fn PBlake2b_256  "blake2b_256"
+       | "BLAKE2B-224" | "BLAKE2B_224"
+                              -> unary_fn PBlake2b_224  "blake2b_224"
+       | "KECCAK-256" | "KECCAK_256"
+                              -> unary_fn PKeccak_256   "keccak_256"
+       (* Signature verification. *)
+       | "VERIFY-ED25519" | "VERIFY_ED25519"
+       | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE"
+                              -> ternary_fn PVerifyEd25519Signature
+                                            "verify_ed25519"
+       (* Bytestring queries / primitives. *)
+       | "APPEND-BYTESTRING" | "APPEND_BYTESTRING"
+                              -> binary_fn PAppendByteString  "append_bs"
+       | "SLICE-BYTESTRING" | "SLICE_BYTESTRING"
+                              -> ternary_fn PSliceByteString  "slice_bs"
+       | "LENGTH-BYTESTRING" | "LENGTH_BYTESTRING"
+                              -> unary_fn PLengthOfByteString "length_bs"
+       | "EQ-BYTESTRING" | "EQ_BYTESTRING"
+       | "EQUALS-BYTESTRING" | "EQUALS_BYTESTRING"
+                              -> binary_fn PEqualsByteString  "eq_bs"
+       | "LT-BYTESTRING" | "LT_BYTESTRING"
+       | "LESS-THAN-BYTESTRING" | "LESS_THAN_BYTESTRING"
+                              -> binary_fn PLessThanByteString "lt_bs"
+       | "CONS-BYTESTRING" | "CONS_BYTESTRING"
+                              -> binary_fn PConsByteString    "cons_bs"
+       (* Bitwise ByteString — all take a Bool first arg. *)
+       | "AND-BYTESTRING" | "AND_BYTESTRING"
+                              -> ternary_fn PAndByteString    "and_bs"
+       | "OR-BYTESTRING" | "OR_BYTESTRING"
+                              -> ternary_fn POrByteString     "or_bs"
+       | "XOR-BYTESTRING" | "XOR_BYTESTRING"
+                              -> ternary_fn PXorByteString    "xor_bs"
+       | "COMPLEMENT-BYTESTRING" | "COMPLEMENT_BYTESTRING"
+                              -> unary_fn PComplementByteString "compl_bs"
+       | "SHIFT-BYTESTRING" | "SHIFT_BYTESTRING"
+                              -> binary_fn PShiftByteString   "shift_bs"
+       | "ROTATE-BYTESTRING" | "ROTATE_BYTESTRING"
+                              -> binary_fn PRotateByteString  "rotate_bs"
+       | "TEST-BIT-BYTESTRING" | "TEST_BIT_BYTESTRING"
+                              -> binary_fn PTestBitByteString "testbit_bs"
+       | "WRITE-BIT-BYTESTRING" | "WRITE_BIT_BYTESTRING"
+                              -> ternary_fn PWriteBitByteString "writebit_bs"
+       | "REPLICATE-BYTE" | "REPLICATE_BYTE"
+                              -> binary_fn PReplicateByte     "replicate_byte"
+       (* ByteString <-> Integer conversion (Bool flag arg). *)
+       | "INTEGER-TO-BYTESTRING" | "INTEGER_TO_BYTESTRING"
+                              -> ternary_fn PIntegerToByteString "i2bs"
+       | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
+                              -> binary_fn PByteStringToInteger  "bs2i"
+       (* BLS12-381 — full set; arity from uplc_ast comments. *)
+       | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD"
+                              -> binary_fn PBls12_381_G1_add  "bls_g1_add"
+       | "BLS12-381-G1-NEG" | "BLS12_381_G1_NEG"
+                              -> unary_fn PBls12_381_G1_neg   "bls_g1_neg"
+       | "BLS12-381-G1-SCALARMUL" | "BLS12_381_G1_SCALARMUL"
+                              -> binary_fn PBls12_381_G1_scalarMul "bls_g1_sm"
+       | "BLS12-381-G1-EQUAL" | "BLS12_381_G1_EQUAL"
+                              -> binary_fn PBls12_381_G1_equal     "bls_g1_eq"
+       | "BLS12-381-G1-HASHTOGROUP" | "BLS12_381_G1_HASHTOGROUP"
+                              -> binary_fn PBls12_381_G1_hashToGroup "bls_g1_h2g"
+       | "BLS12-381-G1-COMPRESS" | "BLS12_381_G1_COMPRESS"
+                              -> unary_fn PBls12_381_G1_compress    "bls_g1_cp"
+       | "BLS12-381-G1-UNCOMPRESS" | "BLS12_381_G1_UNCOMPRESS"
+                              -> unary_fn PBls12_381_G1_uncompress  "bls_g1_unc"
+       | "BLS12-381-G2-ADD" | "BLS12_381_G2_ADD"
+                              -> binary_fn PBls12_381_G2_add  "bls_g2_add"
+       | "BLS12-381-G2-NEG" | "BLS12_381_G2_NEG"
+                              -> unary_fn PBls12_381_G2_neg   "bls_g2_neg"
+       | "BLS12-381-G2-SCALARMUL" | "BLS12_381_G2_SCALARMUL"
+                              -> binary_fn PBls12_381_G2_scalarMul "bls_g2_sm"
+       | "BLS12-381-G2-EQUAL" | "BLS12_381_G2_EQUAL"
+                              -> binary_fn PBls12_381_G2_equal     "bls_g2_eq"
+       | "BLS12-381-G2-HASHTOGROUP" | "BLS12_381_G2_HASHTOGROUP"
+                              -> binary_fn PBls12_381_G2_hashToGroup "bls_g2_h2g"
+       | "BLS12-381-G2-COMPRESS" | "BLS12_381_G2_COMPRESS"
+                              -> unary_fn PBls12_381_G2_compress    "bls_g2_cp"
+       | "BLS12-381-G2-UNCOMPRESS" | "BLS12_381_G2_UNCOMPRESS"
+                              -> unary_fn PBls12_381_G2_uncompress  "bls_g2_unc"
+       | "BLS12-381-MILLERLOOP" | "BLS12_381_MILLERLOOP"
+                              -> binary_fn PBls12_381_millerLoop    "bls_ml"
+       | "BLS12-381-MULMLRESULT" | "BLS12_381_MULMLRESULT"
+                              -> binary_fn PBls12_381_mulMlResult   "bls_mml"
+       | "BLS12-381-FINALVERIFY" | "BLS12_381_FINALVERIFY"
+                              -> binary_fn PBls12_381_finalVerify   "bls_fv"
+       | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" ->
+           (* outputs[N].value lookup. N must be a literal integer.
+              Operands are bytestring-shaped keys; if they're
+              already-Data sources (LINKAGE field, SELECT binding,
+              CURRENT-POLICY-ID) pass through unchanged, otherwise
+              PBData-wrap. *)
+           let lift op =
+             let raw = transform_operand ctx op in
+             let already_data =
+               match op with
+               | Cabol_common.Ast.OpIdentifier id ->
+                   id = "CURRENT-POLICY-ID"
+                   || List.mem id ctx.select_utxo_names
+                   || List.mem id ctx.select_script_names
+                   || Field_resolver.find_field_hierarchical
+                        ctx.linkage_records ctx.linkage_param_names id <> None
+               | _ -> false
+             in
+             if already_data then raw
+             else
+               let lifted = fresh_var "lift" in
+               bind_primop PBData [raw] lifted (TVar lifted)
+           in
+           (match args with
+            | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
+                Transform_v3_helpers.value_of_asset_lookup
+                  ~policy_data_term:(lift policy_op)
+                  ~name_data_term:(lift name_op)
+                  (Transform_v3_helpers.outputs_value_pair_list ctx n)
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "FUNCTION VALUE-OF-OUTPUT-ASSET expects \
+                   (integer-literal, policy, name)"))
+       | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" ->
+           let lift op =
+             let raw = transform_operand ctx op in
+             let already_data =
+               match op with
+               | Cabol_common.Ast.OpIdentifier id ->
+                   id = "CURRENT-POLICY-ID"
+                   || List.mem id ctx.select_utxo_names
+                   || List.mem id ctx.select_script_names
+                   || Field_resolver.find_field_hierarchical
+                        ctx.linkage_records ctx.linkage_param_names id <> None
+               | _ -> false
+             in
+             if already_data then raw
+             else
+               let lifted = fresh_var "lift" in
+               bind_primop PBData [raw] lifted (TVar lifted)
+           in
+           (match args with
+            | [policy_op; name_op] ->
+                Transform_v3_helpers.value_of_asset_lookup
+                  ~policy_data_term:(lift policy_op)
+                  ~name_data_term:(lift name_op)
+                  (Transform_v3_helpers.mint_value_pair_list ctx)
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "FUNCTION VALUE-OF-MINT-ASSET expects (policy, name)"))
+       | _ ->
+           (* Unknown function name — fall back to a runtime
+              dispatch on a VBuiltin. Codegen will fail loudly if
+              this leaks through, which is preferable to silently
+              producing wrong output. *)
+           TApp (mk_value (VBuiltin fname), arg_terms))
 
 (** Transform arithmetic operator to CPS primop *)
 let transform_arith_op = function
@@ -483,6 +647,47 @@ let maybe_unwrap_int needs_unwrap var_name body =
     bind_primop PUnIData [TVar var_name] unwrapped (body unwrapped)
   else
     body var_name
+
+(** Lift a CABOL operand into a Plutus [Data] value, deciding the
+    correct wrapping based on what the operand is. Used by the
+    Value-Map lookup callers (CALL and FUNCTION surfaces) where
+    the pair keys are Data-typed and operands must match.
+
+    Three classes of operand:
+    - Already-Data sources: LINKAGE fields/sub-fields, SELECT
+      UTXO-REFERENCE bindings, SELECT SCRIPT-HASH bindings,
+      CURRENT-POLICY-ID (the minting policy's own currency symbol,
+      bound by the preamble to a [B hash] Data). Pass through
+      unchanged.
+    - Bytestring sources: PIC X identifiers and string literals.
+      Wrap with [PBData] to form [B bytes].
+    - Integer sources: PIC 9 / S9 identifiers, integer literals.
+      Wrap with [PIData] to form [I n]. *)
+let lift_operand_to_data ctx op =
+  let op_node =
+    Cabol_common.Ast.{
+      loc = { filename = ""; line_start = 0; col_start = 0;
+              line_end = 0; col_end = 0 };
+      node = AEOperand op
+    }
+  in
+  let raw = transform_operand ctx op in
+  let already_data =
+    match op with
+    | Cabol_common.Ast.OpIdentifier id ->
+        id = "CURRENT-POLICY-ID"
+        || List.mem id ctx.select_utxo_names
+        || List.mem id ctx.select_script_names
+        || Field_resolver.find_field_hierarchical
+             ctx.linkage_records ctx.linkage_param_names id <> None
+    | _ -> false
+  in
+  if already_data then raw
+  else
+    let bs = is_bytestring_expr ctx op_node in
+    let primop = if bs then PBData else PIData in
+    let lifted = fresh_var "lift" in
+    bind_primop primop [raw] lifted (TVar lifted)
 
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData

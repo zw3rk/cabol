@@ -147,3 +147,82 @@ let bind_pair_lookup pairs_var key_term match_var body_found body_default =
   in
   TLet (lookup_fn, fix_term,
     TApp (TVar lookup_fn, [TVar pairs_var]))
+
+(** {2 Value-Map lookup}
+
+    Builds the two-level [Map<CurrencySymbol, Map<TokenName,
+    Integer>>] lookup used by both [value-of-output-asset]
+    (operates on [outputs[N].value]) and [value-of-mint-asset]
+    (operates on [txInfo.mint]). The helpers below take
+    pre-translated CPS terms for the policy and name keys so they
+    can be called from either [transform.ml] (for CALL surface) or
+    [transform_expr.ml] (for FUNCTION surface) without creating an
+    import cycle.
+
+    The lookup wraps each key with [PBData] before [PEqualsData]
+    comparison against the map's pre-wrapped Data ByteString keys.
+    Returns an integer term that evaluates to the matched amount,
+    or 0 when either key is absent. *)
+
+(** [value_of_asset_lookup] expects [policy_data_term] and
+    [name_data_term] to ALREADY be [Data]-typed (i.e. caller has
+    done the right lift via [Transform_expr.lift_operand_to_data]).
+    The lookup then proceeds with two [bind_pair_lookup] walkers
+    and returns 0 when either key is absent. *)
+let value_of_asset_lookup ~policy_data_term ~name_data_term outer_pairs_term =
+  let outer_pairs = fresh_var "voa_outer_p" in
+  let inner_map_d = fresh_var "voa_inner_m" in
+  let inner_pairs = fresh_var "voa_inner_p" in
+  let amount_data = fresh_var "voa_amount_d" in
+  let amount      = fresh_var "voa_amount" in
+  let zero_term = TValue (Cps_ast.VInt 0) in
+  let inner_walker =
+    bind_pair_lookup
+      inner_pairs
+      name_data_term
+      amount_data
+      (bind_primop PUnIData [TVar amount_data] amount (TVar amount))
+      zero_term
+  in
+  let outer_walker =
+    bind_pair_lookup
+      outer_pairs
+      policy_data_term
+      inner_map_d
+      (bind_primop PUnMapData [TVar inner_map_d] inner_pairs inner_walker)
+      zero_term
+  in
+  TLet (outer_pairs, outer_pairs_term, outer_walker)
+
+(** Open-code the [outputs[N].value]-as-pair-list extraction so a
+    value-lookup helper can be parameterised over the value
+    source. [body_fn] receives a term that evaluates to the
+    outer pair list (post-UnMapData). *)
+let outputs_value_pair_list ctx n =
+  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let outputs_data   = fresh_var "voa_outs_d" in
+  let outputs_list   = fresh_var "voa_outs_l" in
+  let output_data    = fresh_var "voa_out" in
+  let out_fields     = fresh_var "voa_out_fields" in
+  let out_value_data = fresh_var "voa_out_value" in
+  let unmap_result   = fresh_var "voa_outer_unmap" in
+  extract_txinfo_field txinfo
+    Cabol_common.Plutus_v3.TxInfo.outputs outputs_data (
+      bind_primop PUnListData [TVar outputs_data] outputs_list (
+        access_field_at outputs_list n output_data (
+          unpack_constr_fields output_data out_fields (
+            access_field_at out_fields
+              Cabol_common.Plutus_v3.TxOut.value out_value_data (
+                bind_primop PUnMapData [TVar out_value_data]
+                  unmap_result (TVar unmap_result))))))
+
+(** Same shape for [txInfo.mint], which is already a Map without
+    the outputs[N].value navigation. *)
+let mint_value_pair_list ctx =
+  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let mint_data    = fresh_var "vom_mint_d" in
+  let unmap_result = fresh_var "vom_outer_unmap" in
+  extract_txinfo_field txinfo
+    Cabol_common.Plutus_v3.TxInfo.mint mint_data (
+      bind_primop PUnMapData [TVar mint_data] unmap_result
+        (TVar unmap_result))

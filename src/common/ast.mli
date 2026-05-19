@@ -272,9 +272,10 @@ and assert_type =
   | AssertOutputAtScriptHash of integer * identifier
     (** ASSERT OUTPUT N AT SCRIPT-HASH id — verifies the output's
         payment credential is a ScriptCredential hashing to id. *)
-  | AssertOutputDatumConstrI2 of integer * integer * operand * operand
-    (** ASSERT OUTPUT N HAS-DATUM-CONSTR tag WITH a AND b — checks
-        the output's inline datum equals [Constr tag [I a, I b]]. *)
+  | AssertOutputDatumConstr of integer * integer * operand list
+    (** ASSERT OUTPUT N HAS-DATUM-CONSTR tag [WITH op1, op2, ...] —
+        checks the output's inline datum equals
+        [Constr tag [<ops lifted to Data>]]. *)
   | AssertOutputHasDatum of integer * identifier
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier

@@ -504,6 +504,46 @@ POOL_DATUM_BAD="Constr 2 [Constr 0 [I 1099, I 1819]]"
 POOL_BADDAT="Constr 0 [$SCRIPT_ADDR_S2, $POOL_VAL_S2, $POOL_DATUM_BAD, Constr 1 []]"
 run_test "invalid: pool datum tampered"               "$GOLDEN_DIR/amm_stage2.uplc" "$(mk_ctx_s2 "$POOL_BADDAT")" false
 
+# --- Test 31: lp_token_policy (LP-token minting policy) ---
+# Companion to amm_stage2: validates that an LP-token mint matches a
+# redeemer-declared transition and that the pool's new state is at the
+# AMM pool spending script with the correct datum.
+#
+# Old reserves (1000, 2000), old supply 100; new reserves (1100, 1819),
+# new supply 110; mint delta 10.
+echo ""
+echo "31. lp_token_policy (LP-token minting policy)"
+HASH_LP="abababababababababababababababababababababababababababab"
+POL_LP="aabb"
+NAME_LP="4c50"                                # "LP" in ASCII hex
+SCRIPT_ADDR_LP="Constr 0 [Constr 1 [B #${HASH_LP}], Constr 1 []]"
+USER_ADDR_LP="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+USER_OUT_LP="Constr 0 [$USER_ADDR_LP, Map [], Constr 0 [], Constr 1 []]"
+POOL_DATUM_LP="Constr 2 [Constr 0 [I 1100, I 1819, I 110]]"
+POOL_OUT_LP="Constr 0 [$SCRIPT_ADDR_LP, Map [], $POOL_DATUM_LP, Constr 1 []]"
+REDEEMER_LP="Constr 0 [I 1000, I 2000, I 100, I 1100, I 1819, I 10]"
+MINT_LP_OK="Map [(B #${POL_LP}, Map [(B #${NAME_LP}, I 10)])]"
+mk_ctx_lp () {
+  local mint="$1"
+  local pool_out="$2"
+  local txi="Constr 0 [List [], List [], List [$USER_OUT_LP, $pool_out], I 0, $mint, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "(con data (Constr 0 [$txi, $REDEEMER_LP, Constr 0 [B #${POL_LP}]]))"
+}
+run_test "valid: mint delta=10 matches redeemer; pool output correct" "$GOLDEN_DIR/lp_token_policy.uplc" "$(mk_ctx_lp "$MINT_LP_OK" "$POOL_OUT_LP")" true
+
+# Reject: mint amount disagrees with redeemer (delta=11 not 10).
+MINT_LP_BAD="Map [(B #${POL_LP}, Map [(B #${NAME_LP}, I 11)])]"
+run_test "invalid: mint amount disagrees with redeemer" "$GOLDEN_DIR/lp_token_policy.uplc" "$(mk_ctx_lp "$MINT_LP_BAD" "$POOL_OUT_LP")" false
+
+# Reject: pool output redirected to user (not at script).
+POOL_OUT_USER_LP="Constr 0 [$USER_ADDR_LP, Map [], $POOL_DATUM_LP, Constr 1 []]"
+run_test "invalid: pool output not at AMM script"       "$GOLDEN_DIR/lp_token_policy.uplc" "$(mk_ctx_lp "$MINT_LP_OK" "$POOL_OUT_USER_LP")" false
+
+# Reject: pool datum doesn't reflect new supply (110 → 109).
+POOL_DATUM_BAD_LP="Constr 2 [Constr 0 [I 1100, I 1819, I 109]]"
+POOL_OUT_BADDAT_LP="Constr 0 [$SCRIPT_ADDR_LP, Map [], $POOL_DATUM_BAD_LP, Constr 1 []]"
+run_test "invalid: pool datum mis-records new supply"   "$GOLDEN_DIR/lp_token_policy.uplc" "$(mk_ctx_lp "$MINT_LP_OK" "$POOL_OUT_BADDAT_LP")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

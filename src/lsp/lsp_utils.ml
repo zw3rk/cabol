@@ -210,8 +210,8 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | AssertOutputMatches (_, id) | AssertOutputAtScriptHash (_, id)
          | AssertMintedValue id ->
              check_identifier id stmt.loc
-         | AssertOutputDatumConstrI2 (_, _, op_a, op_b) ->
-             check_operand op_a; check_operand op_b)
+         | AssertOutputDatumConstr (_, _, ops) ->
+             List.iter check_operand ops)
     | InspectStmt { target; tallying; for_what } ->
         check_identifier target stmt.loc;
         check_identifier tallying stmt.loc;

@@ -171,15 +171,14 @@ let rec collect_stmt_locs value_map acc stmt =
         | AssertOutputHasDatum (_, id)
         | AssertOutputMatches (_, id)
         | AssertMintedValue id -> (id, stmt.loc) :: acc
-        | AssertOutputDatumConstrI2 (_, _, op_a, op_b) ->
-            (* The Constr-I2 variant uses operands rather than a
+        | AssertOutputDatumConstr (_, _, ops) ->
+            (* Variadic Constr datum uses operands rather than a
                single named identifier. Collect identifiers from
                each operand so LSP "find references" finds them. *)
-            let push acc op = match op with
+            List.fold_left (fun acc op ->
+              match op with
               | OpIdentifier id -> (id, stmt.loc) :: acc
-              | _ -> acc
-            in
-            push (push acc op_a) op_b
+              | _ -> acc) acc ops
       in
       acc'
   | StringStmt { sources; target; _ } ->

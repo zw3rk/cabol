@@ -270,22 +270,13 @@ let transform_assert ctx = function
                 TPrimApp (PEqualsData,
                   [TVar output_data; TVar expected_output_var], k_eq))))))
 
-  | AssertOutputDatumConstrI2 (n, tag, field_a, field_b) ->
-      (* Build [Constr tag [I a, I b]] inline and compare against
-         the unwrapped inner datum at output[N]. Used to verify
-         that an inline OutputDatum carries the expected fields
-         without requiring partial-extract surface or
-         WS-resident Data variables. *)
-      let a_term = Transform_expr.transform_operand ctx field_a in
-      let b_term = Transform_expr.transform_operand ctx field_b in
-      let a_data = fresh_var "adatum_a_d" in
-      let b_data = fresh_var "adatum_b_d" in
-      let nil_list = fresh_var "adatum_nil" in
-      let b_consed = fresh_var "adatum_b_l" in
-      let a_consed = fresh_var "adatum_l" in
-      let tag_var = fresh_var "adatum_tag" in
-      let expected = fresh_var "adatum_exp" in
-      let unit_var = fresh_var "adatum_unit" in
+  | AssertOutputDatumConstr (n, tag, fields) ->
+      (* Build [Constr tag [<lifted-fields>]] inline and compare
+         against the unwrapped inner datum at output[N]. Each field
+         operand is lifted to Data via the appropriate primop based
+         on its type: PBData for bytestrings (literal "..." or
+         PIC X identifier), PIData for everything else (integer
+         literals, PIC 9 identifiers, computed results). *)
       let txinfo = find_txinfo_var ctx.linkage_param_names in
       let outputs_data  = fresh_var "outputs_d" in
       let outputs_list  = fresh_var "outputs_l" in
@@ -295,44 +286,102 @@ let transform_assert ctx = function
       let datum_pair    = fresh_var "dpair" in
       let datum_fields  = fresh_var "dfields" in
       let actual_datum  = fresh_var "adatum" in
+      let nil_list      = fresh_var "adatum_nil" in
+      let unit_var      = fresh_var "adatum_unit" in
+      let tag_var       = fresh_var "adatum_tag" in
+      let expected      = fresh_var "adatum_exp" in
       let cmp_result    = fresh_var "eq" in
       let k_eq          = fresh_cont "aeq" in
-      let build_expected =
-        bind_primop PIData [a_term] a_data (
-          bind_primop PIData [b_term] b_data (
-            TLet (unit_var, mk_value VUnit,
-              bind_primop PMkNilData [TVar unit_var] nil_list (
-                bind_primop PMkCons [TVar b_data; TVar nil_list] b_consed (
-                  bind_primop PMkCons [TVar a_data; TVar b_consed] a_consed (
-                    TLet (tag_var, mk_value (VInt tag),
-                      bind_primop PConstrData
-                        [TVar tag_var; TVar a_consed] expected
-                        (extract_txinfo_field txinfo
-                          Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
-                          (bind_primop PUnListData [TVar outputs_data]
-                            outputs_list
-                            (access_field_at outputs_list n output_data
-                              (unpack_constr_fields output_data out_fields
-                                (access_field_at out_fields
-                                  Cabol_common.Plutus_v3.TxOut.datum
-                                  out_datum_fld
-                                  (bind_primop PUnConstrData
-                                    [TVar out_datum_fld] datum_pair
-                                    (bind_primop PSndPair
-                                      [TVar datum_pair] datum_fields
-                                      (bind_primop PHeadList
-                                        [TVar datum_fields] actual_datum
-                                        (TLetCont (k_eq, [cmp_result],
-                                          TIf (TVar cmp_result,
-                                            mk_value VUnit,
-                                            TError (Printf.sprintf
-                                              "ASSERT OUTPUT %d HAS-DATUM-CONSTR \
-                                               %d failed" n tag)),
-                                          TPrimApp (PEqualsData,
-                                            [TVar actual_datum; TVar expected],
-                                            k_eq))))))))))))))))))
+      (* Lift one operand to Data. Bytestring-typed operands wrap
+         via PBData; integer-typed via PIData. Already-Data sources
+         (LINKAGE fields/sub-fields, SELECT bindings, CURRENT-POLICY-ID)
+         pass through unchanged — wrapping them in PIData/PBData would
+         be a runtime type error (those builtins expect raw integer /
+         bytestring, not Data). *)
+      let lift_field op body_with_var =
+        let raw = Transform_expr.transform_operand ctx op in
+        let already_data =
+          match op with
+          | Cabol_common.Ast.OpIdentifier id ->
+              id = "CURRENT-POLICY-ID"
+              || List.mem id ctx.select_utxo_names
+              || List.mem id ctx.select_script_names
+              || Field_resolver.find_field_hierarchical
+                   ctx.linkage_records ctx.linkage_param_names id <> None
+          | _ -> false
+        in
+        let lifted = fresh_var "adatum_f" in
+        if already_data then
+          TLet (lifted, raw, body_with_var lifted)
+        else
+          let bs =
+            Transform_expr.is_bytestring_expr ctx
+              Cabol_common.Ast.{
+                loc = { filename = ""; line_start = 0; col_start = 0;
+                        line_end = 0; col_end = 0 };
+                node = AEOperand op
+              }
+          in
+          let primop = if bs then PBData else PIData in
+          bind_primop primop [raw] lifted (body_with_var lifted)
       in
-      build_expected
+      (* Lift all fields, then cons them in reverse to build the
+         list head-to-tail. [k_list] receives the assembled list
+         variable. *)
+      let build_list_then ks_in_order body_with_list =
+        match ks_in_order with
+        | [] ->
+            TLet (unit_var, mk_value VUnit,
+              bind_primop PMkNilData [TVar unit_var] nil_list
+                (body_with_list nil_list))
+        | _ ->
+            (* Cons in reverse order: build the tail first. *)
+            let rec cons_chain remaining acc body_with_list =
+              match remaining with
+              | [] -> body_with_list acc
+              | v :: rest ->
+                  let next = fresh_var "adatum_l" in
+                  bind_primop PMkCons [TVar v; TVar acc] next
+                    (cons_chain rest next body_with_list)
+            in
+            (* Start from empty list, cons rightmost field first. *)
+            TLet (unit_var, mk_value VUnit,
+              bind_primop PMkNilData [TVar unit_var] nil_list
+                (cons_chain (List.rev ks_in_order) nil_list body_with_list))
+      in
+      let rec lift_all fields acc body_with_vars =
+        match fields with
+        | [] -> body_with_vars (List.rev acc)
+        | f :: rest ->
+            lift_field f (fun v -> lift_all rest (v :: acc) body_with_vars)
+      in
+      lift_all fields [] (fun field_vars ->
+        build_list_then field_vars (fun list_var ->
+          TLet (tag_var, mk_value (VInt tag),
+            bind_primop PConstrData
+              [TVar tag_var; TVar list_var] expected
+              (extract_txinfo_field txinfo
+                Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+                (bind_primop PUnListData [TVar outputs_data] outputs_list
+                  (access_field_at outputs_list n output_data
+                    (unpack_constr_fields output_data out_fields
+                      (access_field_at out_fields
+                        Cabol_common.Plutus_v3.TxOut.datum out_datum_fld
+                        (bind_primop PUnConstrData
+                          [TVar out_datum_fld] datum_pair
+                          (bind_primop PSndPair
+                            [TVar datum_pair] datum_fields
+                            (bind_primop PHeadList
+                              [TVar datum_fields] actual_datum
+                              (TLetCont (k_eq, [cmp_result],
+                                TIf (TVar cmp_result,
+                                  mk_value VUnit,
+                                  TError (Printf.sprintf
+                                    "ASSERT OUTPUT %d HAS-DATUM-CONSTR \
+                                     %d failed" n tag)),
+                                TPrimApp (PEqualsData,
+                                  [TVar actual_datum; TVar expected],
+                                  k_eq))))))))))))))
 
   | AssertMintedValue id ->
       let expected_mint_var = fresh_var "aexpmint" in
