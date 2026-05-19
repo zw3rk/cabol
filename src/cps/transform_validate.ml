@@ -162,13 +162,27 @@ let transform_validate ctx = function
     V3 TxOut = Constr 0 [address, value, datum, referenceScript]. *)
 
 (** Lift a COBOL identifier to a Plutus [Data] value suitable for
-    [PEqualsData] in ASSERT comparisons. LINKAGE fields and SELECT
-    UTXO bindings are already Data; WS scalars need wrapping —
-    bytestring (PIC X) via [PBData], integer (PIC 9 / default) via
-    [PIData]. The wrapped value is bound to [result_var] before
-    [body] runs. *)
+    [PEqualsData] in ASSERT comparisons. Already-[Data] sources stay
+    as-is; WS scalars need wrapping — bytestring (PIC X) via [PBData],
+    integer (PIC 9 / default) via [PIData]. The wrapped value is
+    bound to [result_var] before [body] runs.
+
+    Three already-[Data] sources are recognised:
+    - SELECT UTXO-REFERENCE bindings (TxOutRef Data constants).
+    - LINKAGE sub-fields reachable via [find_field_hierarchical].
+    - LINKAGE level-01 record names themselves (the datum / redeemer
+      / context parameters, bound to whole-record [Data] by the V3
+      preamble). Without this clause an `ASSERT ... MATCHES D-REDEEMER`
+      pattern would lift the already-[Data] value through [PIData]
+      and fail at runtime with "Type mismatch: Expected integer". *)
 let lift_identifier_to_data ctx id result_var body =
+  let is_linkage_record =
+    List.exists (fun (rec_name, _, _) ->
+      String.uppercase_ascii rec_name = String.uppercase_ascii id
+    ) ctx.linkage_records
+  in
   if List.mem id ctx.select_utxo_names
+     || is_linkage_record
      || Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
   then

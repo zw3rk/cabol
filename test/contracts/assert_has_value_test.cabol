@@ -1,0 +1,30 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ASSERT-HAS-VALUE-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Runtime coverage for ASSERT OUTPUT N HAS-VALUE <id>.
+      * Compares txInfo.outputs[N].value (Map Data) against the
+      * redeemer Data via PEqualsData.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           ASSERT OUTPUT 0 HAS-VALUE D-REDEEMER.
+           ACCEPT.
+
+       END CONTRACT ASSERT-HAS-VALUE-TEST.

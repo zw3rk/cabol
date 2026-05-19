@@ -33,6 +33,9 @@ CONTRACTS=(
   inspect_replacing_test
   assert_test
   perform_backward_test
+  assert_matches_test
+  assert_has_value_test
+  assert_minted_value_test
 )
 
 TMPDIR=$(mktemp -d)

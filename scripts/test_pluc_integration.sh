@@ -38,11 +38,11 @@ build_txinfo() {
 }
 
 # Build a Spending ScriptContext
-# Args: $1=datum_data $2=txinfo
+# Args: $1=datum_data $2=txinfo $3=redeemer (optional)
 build_spending_ctx() {
   local datum="$1"
   local txinfo="$2"
-  local redeemer="Constr 0 []"
+  local redeemer="${3:-Constr 0 []}"
   local script_info="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$datum]]"
   echo "(con data (Constr 0 [$txinfo, $redeemer, $script_info]))"
 }
@@ -338,6 +338,53 @@ run_test "invalid: output[0] datum hash mismatch" "$GOLDEN_DIR/assert_test.uplc"
 echo ""
 echo "21. perform_backward_test (PERFORM refs in both directions)"
 run_test "INIT + 2 USE-BUMP rounds sum to 4" "$GOLDEN_DIR/perform_backward_test.uplc" "$ARR_CTX" true
+
+# --- Test 22: assert_matches_test (ASSERT OUTPUT 0 MATCHES D-REDEEMER) ---
+# The contract compares outputs[0] (Data) against the redeemer (Data).
+# Use a distinct shape that's easy to construct identically in both
+# places — a Constr 7 [I 42] sentinel.
+echo ""
+echo "22. assert_matches_test (ASSERT OUTPUT 0 MATCHES redeemer)"
+ASSERT_PAYLOAD="Constr 7 [I 42]"
+TXINFO_MATCH_OK=$(build_txinfo "List []" "" "List [$ASSERT_PAYLOAD]" "Map []")
+CTX_MATCH_OK=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_MATCH_OK" "$ASSERT_PAYLOAD")
+run_test "valid: outputs[0] equals redeemer" "$GOLDEN_DIR/assert_matches_test.uplc" "$CTX_MATCH_OK" true
+
+ASSERT_PAYLOAD_OTHER="Constr 8 [I 99]"
+TXINFO_MATCH_BAD=$(build_txinfo "List []" "" "List [$ASSERT_PAYLOAD_OTHER]" "Map []")
+CTX_MATCH_BAD=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_MATCH_BAD" "$ASSERT_PAYLOAD")
+run_test "invalid: outputs[0] differs from redeemer" "$GOLDEN_DIR/assert_matches_test.uplc" "$CTX_MATCH_BAD" false
+
+# --- Test 23: assert_has_value_test (ASSERT OUTPUT 0 HAS-VALUE D-REDEEMER) ---
+# Compares outputs[0].value (Map Data, field 1 of TxOut Constr 0 [...]) against
+# the redeemer Data. We construct a TxOut whose value field is exactly the
+# redeemer's Data — accept; then swap the value for the reject scenario.
+echo ""
+echo "23. assert_has_value_test (ASSERT OUTPUT 0 HAS-VALUE redeemer)"
+VALUE_OK="Map [(B #aa, Map [(B #cc, I 100)])]"
+VALUE_BAD="Map [(B #aa, Map [(B #cc, I 200)])]"
+DUMMY_ADDR2="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+TXOUT_HV_OK="Constr 0 [$DUMMY_ADDR2, $VALUE_OK, Constr 0 [], Constr 1 []]"
+TXOUT_HV_BAD="Constr 0 [$DUMMY_ADDR2, $VALUE_BAD, Constr 0 [], Constr 1 []]"
+TXINFO_HV_OK=$(build_txinfo "List []" "" "List [$TXOUT_HV_OK]" "Map []")
+TXINFO_HV_BAD=$(build_txinfo "List []" "" "List [$TXOUT_HV_BAD]" "Map []")
+CTX_HV_OK=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_HV_OK" "$VALUE_OK")
+CTX_HV_BAD=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_HV_BAD" "$VALUE_OK")
+run_test "valid: outputs[0].value equals redeemer" "$GOLDEN_DIR/assert_has_value_test.uplc" "$CTX_HV_OK" true
+run_test "invalid: outputs[0].value differs from redeemer" "$GOLDEN_DIR/assert_has_value_test.uplc" "$CTX_HV_BAD" false
+
+# --- Test 24: assert_minted_value_test (ASSERT MINTED-VALUE IS D-REDEEMER) ---
+# Compares txInfo.mint (Map Data, field 4 of TxInfo) against the redeemer Data.
+echo ""
+echo "24. assert_minted_value_test (ASSERT MINTED-VALUE IS redeemer)"
+MINT_OK="Map [(B #aabb, Map [(B #ccdd, I 1)])]"
+MINT_BAD="Map [(B #aabb, Map [(B #ccdd, I 5)])]"
+TXINFO_MV_OK=$(build_txinfo "List []" "" "List []" "$MINT_OK")
+TXINFO_MV_BAD=$(build_txinfo "List []" "" "List []" "$MINT_BAD")
+CTX_MV_OK=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_MV_OK" "$MINT_OK")
+CTX_MV_BAD=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_MV_BAD" "$MINT_OK")
+run_test "valid: mint equals redeemer" "$GOLDEN_DIR/assert_minted_value_test.uplc" "$CTX_MV_OK" true
+run_test "invalid: mint differs from redeemer" "$GOLDEN_DIR/assert_minted_value_test.uplc" "$CTX_MV_BAD" false
 
 # --- Summary ---
 echo ""

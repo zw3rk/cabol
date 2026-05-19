@@ -184,15 +184,15 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 42 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 45 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 43 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |
 | Integration tests | 3 | Compilation pipeline tests |
 | Roundtrip tests | 27 | Parse → pretty-print → reparse |
-| pluc integration tests | 28 | End-to-end UPLC evaluation via pluc |
-| O3 correctness tests | 28 | Optimized contracts accept/reject parity |
-| CIP-57 blueprint tests | 42 | Blueprint generation + CBOR round-trip per contract |
+| pluc integration tests | 34 | End-to-end UPLC evaluation via pluc (includes all ASSERT variants) |
+| O3 correctness tests | 34 | Optimized contracts accept/reject parity |
+| CIP-57 blueprint tests | 45 | Blueprint generation + CBOR round-trip per contract |
 | Cross-language equivalence | 4 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI) |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |

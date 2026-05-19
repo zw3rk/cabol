@@ -123,10 +123,26 @@ Added since 2026-05-13:
   fabricating a runtime ScriptContext for V3 assertions is its own
   scope).
 
-ASSERT is the remaining feature with parse-only coverage. Its
-runtime scenarios need hand-crafted V3 ScriptContexts (output
-arrays, datum hashes, minted value maps) — same fixture work as
-nft-mint required.
+**Resolved 2026-05-19.** All four ASSERT variants now have
+runtime coverage through hand-crafted V3 ScriptContext fixtures:
+
+- `assert_test.cabol` — `ASSERT OUTPUT N HAS-DATUM <id>` (was the
+  existing one).
+- `assert_matches_test.cabol` — `ASSERT OUTPUT N MATCHES <id>`.
+- `assert_has_value_test.cabol` — `ASSERT OUTPUT N HAS-VALUE <id>`.
+- `assert_minted_value_test.cabol` — `ASSERT MINTED-VALUE IS <id>`.
+
+Each contract uses `D-REDEEMER` (a LINKAGE level-01 record) as the
+expected-value source, letting the pluc fixture provide matching
+and non-matching shapes through a redeemer override added to
+`build_spending_ctx`. This required a fix in `lift_identifier_to_data`:
+LINKAGE level-01 record names are now recognised as already-Data
+sources, so `MATCHES D-REDEEMER` no longer tries to wrap the
+redeemer Data through `PIData` and crash with "Type mismatch:
+Expected integer".
+
+All variants accept + reject at both O1 and O3 — pluc-integration
+runs went from 28/28 to 34/34.
 
 ### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Largely Resolved)
 
