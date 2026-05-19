@@ -206,9 +206,12 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
              check_identifier id stmt.loc)
     | AssertStmt atype ->
         (match atype with
-         | AssertOutputHasValue (_, id) | AssertOutputHasDatum (_, id) 
-         | AssertOutputMatches (_, id) | AssertMintedValue id -> 
-             check_identifier id stmt.loc)
+         | AssertOutputHasValue (_, id) | AssertOutputHasDatum (_, id)
+         | AssertOutputMatches (_, id) | AssertOutputAtScriptHash (_, id)
+         | AssertMintedValue id ->
+             check_identifier id stmt.loc
+         | AssertOutputDatumConstrI2 (_, _, op_a, op_b) ->
+             check_operand op_a; check_operand op_b)
     | InspectStmt { target; tallying; for_what } ->
         check_identifier target stmt.loc;
         check_identifier tallying stmt.loc;

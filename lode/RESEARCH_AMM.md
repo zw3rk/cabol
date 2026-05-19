@@ -422,3 +422,83 @@ in CABOL itself. They've all been fixed:
 These four are the path to a *deployable* AMM (Stage 2). The
 research path is laid out in §5–§6 above; the open shape
 questions in §7 still apply.
+
+---
+
+## 10. Stage-2 closure (2026-05-19, second pass)
+
+Stage 2 shipped as a deployable contract. The three primitives
+were added via Strategy B (CALL builtins + dedicated ASSERT
+variants) since they composed cleanly with existing surface:
+
+**Gap 1 — `CALL "value-of-output-asset"`** (commit thread:
+add value-of-asset). Walks `txInfo.outputs[N].value` (Map<CS,
+Map<TN, Int>>) via two nested fix-combinator pair-walkers and
+returns the integer amount, or 0 on absent (CS, TN). Implemented
+in `transform.ml` orchestrating a new
+`Transform_v3_helpers.bind_pair_lookup` reusable for any
+list-of-pairs lookup.
+
+CABOL surface:
+```
+CALL "value-of-output-asset" USING N policy name RETURNING amount.
+```
+
+N must be an integer literal (statically indexes the outputs
+list). policy and name are bytestring operands, internally lifted
+via PBData. Test contract `value_of_asset_test.cabol` covers
+five cases including absent-key fallbacks.
+
+**Gap 2 — `ASSERT OUTPUT N AT SCRIPT-HASH <id>`.** New ASSERT
+variant `AssertOutputAtScriptHash`. Drills into
+`outputs[N].address.payment_credential`, checks tag == 1
+(ScriptCredential, not PubKeyCredential), and verifies the inner
+hash equals the Data ByteString bound by `SELECT id ASSIGN TO
+SCRIPT-HASH "…"`.
+
+While implementing this, found and fixed:
+`lift_identifier_to_data` didn't recognise SELECT SCRIPT-HASH
+bindings as already-Data — it would PIData-wrap and crash with
+"Type mismatch". Added `ctx.select_script_names` and the lookup
+short-circuit. Test contract `assert_at_script_test.cabol`
+covers script-match / pubkey-credential / wrong-hash.
+
+**Gap 3 — `ASSERT OUTPUT N HAS-DATUM-CONSTR tag WITH a AND b`.**
+New ASSERT variant `AssertOutputDatumConstrI2`. Builds
+`Constr tag [I a, I b]` inline (via PIData + PMkCons +
+PConstrData) and compares against the unwrapped inner datum at
+`outputs[N].datum`. Used to verify the pool's NEW datum reflects
+the computed new reserves without needing partial-datum
+extraction surface.
+
+**Gap 5 — script-address parameterisation.** Covered by SELECT
+SCRIPT-HASH (existing). No new surface needed.
+
+**Stage-2 deployable contract:** `test/contracts/amm_stage2.cabol`
+combines all three. Verified pluc behaviour on 4 scenarios
+(accept / pool-redirected / value-tampered / datum-tampered) at
+both O1 and O3.
+
+Test count deltas:
+  pluc-integration: 41 -> 49  (5 new AMM/value scenarios + 3 AT-SCRIPT)
+  O3 correctness:   41 -> 49  (same set at O3)
+  pluc-parse:       51 -> 54  (3 new golden contracts)
+  blueprints:       50 -> 53
+
+### What's still open
+
+- **Partial output-datum field extraction** (Gap 3 path 2). The
+  Constr-I2 ASSERT is enough for the 2-int-field case but
+  doesn't scale to richer datum shapes (e.g. pools with LP-token
+  total, last-update slot, fee rate). The natural next step is
+  either:
+  - Treat output[N].datum like an inline LINKAGE record so
+    sub-field access works the usual way (path 2 in §4).
+  - Add an inline ASSERT-DATUM with a variadic field list:
+    `ASSERT OUTPUT N HAS-DATUM-CONSTR tag WITH op1, op2, op3, …`.
+- **LP-token minting policy** for pool identity NFTs and
+  liquidity-provider receipts. A separate validator (minting
+  policy script).
+- **Multi-pool routing.** Real DEXes chain swaps across pools;
+  needs cross-validator coordination patterns not yet exercised
+  in CABOL examples.

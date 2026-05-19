@@ -165,13 +165,23 @@ let rec collect_stmt_locs value_map acc stmt =
       in
       (id, stmt.loc) :: acc
   | AssertStmt atype ->
-      let id = match atype with
+      let acc' = match atype with
         | AssertOutputHasValue (_, id)
+        | AssertOutputAtScriptHash (_, id)
         | AssertOutputHasDatum (_, id)
         | AssertOutputMatches (_, id)
-        | AssertMintedValue id -> id
+        | AssertMintedValue id -> (id, stmt.loc) :: acc
+        | AssertOutputDatumConstrI2 (_, _, op_a, op_b) ->
+            (* The Constr-I2 variant uses operands rather than a
+               single named identifier. Collect identifiers from
+               each operand so LSP "find references" finds them. *)
+            let push acc op = match op with
+              | OpIdentifier id -> (id, stmt.loc) :: acc
+              | _ -> acc
+            in
+            push (push acc op_a) op_b
       in
-      (id, stmt.loc) :: acc
+      acc'
   | StringStmt { sources; target; _ } ->
       let acc' = (target, stmt.loc) :: acc in
       List.fold_left (fun a (op, _) ->

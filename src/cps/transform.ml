@@ -530,6 +530,95 @@ and unary_primop primop kname  = primop_call ~arity:1 primop kname
 and binary_primop primop kname = primop_call ~arity:2 primop kname
 and ternary_primop primop kname = primop_call ~arity:3 primop kname
 
+(** [value-of-output-asset N policy name] — walks
+    [txInfo.outputs[N].value] (a [Map<CurrencySymbol, Map<TokenName,
+    Integer>>] Data) and returns the integer amount of the
+    [(policy, name)] asset, or 0 when either key is absent.
+
+    N must be a compile-time integer literal (we use it to index
+    the outputs list statically). [policy] and [name] are
+    bytestring operands; the builder wraps each with [PBData] so
+    [PEqualsData] can compare them against the map keys.
+
+    Two nested fix-combinator walkers:
+      outer: outputs[N].value pairs, keyed by policy → inner map Data.
+      inner: inner pairs, keyed by name → I amount Data.
+    Each walker uses [bind_pair_lookup] with a "found" body and a
+    "default = 0" body. The outer-not-found yields 0 directly; the
+    outer-found path runs the inner walker on the unwrapped inner
+    map. The inner-not-found path also yields 0; the inner-found
+    unwraps via [PUnIData] to the result integer. *)
+and value_of_output_asset ctx call =
+  match call.using_params, call.returning with
+  | [n_op; policy_op; name_op], Some result ->
+      let n = match n_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "value-of-output-asset N must be an integer literal")
+      in
+      let policy_raw = Transform_expr.transform_operand ctx policy_op in
+      let name_raw   = Transform_expr.transform_operand ctx name_op in
+      let txinfo = Transform_v3_helpers.find_txinfo_var ctx.linkage_param_names in
+      let policy_data    = fresh_var "voa_pol_d" in
+      let name_data      = fresh_var "voa_name_d" in
+      let outputs_data   = fresh_var "voa_outs_d" in
+      let outputs_list   = fresh_var "voa_outs_l" in
+      let output_data    = fresh_var "voa_out" in
+      let out_fields     = fresh_var "voa_out_fields" in
+      let out_value_data = fresh_var "voa_out_value" in
+      let outer_pairs    = fresh_var "voa_outer_p" in
+      let inner_map_d    = fresh_var "voa_inner_m" in
+      let inner_pairs    = fresh_var "voa_inner_p" in
+      let amount_data    = fresh_var "voa_amount_d" in
+      let amount         = fresh_var "voa_amount" in
+      let zero_term = mk_value (VInt 0) in
+      (* Inner walker: scan name pairs; on match unwrap I → integer
+         and bind to [amount]; on miss yield zero. *)
+      let inner_walker =
+        Transform_v3_helpers.bind_pair_lookup
+          inner_pairs
+          (TVar name_data)
+          amount_data
+          (Transform_v3_helpers.bind_primop
+            PUnIData [TVar amount_data] amount (TVar amount))
+          zero_term
+      in
+      (* Outer walker: scan policy pairs; on match unwrap inner map
+         and run the inner walker; on miss yield zero. *)
+      let outer_walker =
+        Transform_v3_helpers.bind_pair_lookup
+          outer_pairs
+          (TVar policy_data)
+          inner_map_d
+          (Transform_v3_helpers.bind_primop
+            PUnMapData [TVar inner_map_d] inner_pairs inner_walker)
+          zero_term
+      in
+      Transform_v3_helpers.bind_primop PBData [policy_raw] policy_data (
+        Transform_v3_helpers.bind_primop PBData [name_raw] name_data (
+          Transform_v3_helpers.extract_txinfo_field txinfo
+            Cabol_common.Plutus_v3.TxInfo.outputs outputs_data (
+              Transform_v3_helpers.bind_primop PUnListData
+                [TVar outputs_data] outputs_list (
+                  Transform_v3_helpers.access_field_at outputs_list n
+                    output_data (
+                      Transform_v3_helpers.unpack_constr_fields
+                        output_data out_fields (
+                          Transform_v3_helpers.access_field_at
+                            out_fields
+                            Cabol_common.Plutus_v3.TxOut.value
+                            out_value_data (
+                              Transform_v3_helpers.bind_primop
+                                PUnMapData [TVar out_value_data]
+                                outer_pairs (
+                                  TLet (result, outer_walker,
+                                    mk_value VUnit)))))))))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-of-output-asset requires (N : Integer, policy, name) \
+         and a RETURNING variable")
+
 (** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
 and get_current_time ctx call =
   match call.using_params, call.returning with
@@ -605,6 +694,8 @@ and transform_call_stmt ctx call =
     (* ByteString <-> Integer conversion. *)
     ("integer-to-bytestring", ternary_primop PIntegerToByteString  "i2bs");
     ("bytestring-to-integer", binary_primop  PByteStringToInteger  "bs2i");
+    (* V3 ScriptContext probes. *)
+    ("value-of-output-asset", value_of_output_asset);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in
@@ -1024,7 +1115,17 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | _ -> None)
       prog.environment.node.reference_inputs
   in
-  let ctx = { ctx with paragraph_names; select_utxo_names } in
+  (* SELECT SCRIPT-HASH bindings live in the REFERENCE-SCRIPT-CONTROL
+     paragraph (separate from REFERENCE-INPUT-CONTROL where the UTxO
+     refs live). Collect them so [lift_identifier_to_data] knows to
+     skip the re-lift on already-Data bindings. *)
+  let select_script_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectScript (name, _) -> Some name
+      | _ -> None)
+      prog.environment.node.reference_scripts
+  in
+  let ctx = { ctx with paragraph_names; select_utxo_names; select_script_names } in
 
   (* Transform procedure division *)
   let body = transform_procedure ctx prog.procedure in

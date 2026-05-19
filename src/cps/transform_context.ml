@@ -32,6 +32,12 @@ type context = {
       Values bound to these names are TxOutRef Data constants —
       INSPECT TALLYING uses this to project field 0 of TxInInfo
       list elements before comparing via equalsData. *)
+  select_script_names : string list;
+  (** Identifiers bound by SELECT ... ASSIGN TO SCRIPT-HASH.
+      Values bound to these names are [B hash] Data ByteStrings.
+      [lift_identifier_to_data] consults this set to skip the
+      re-lift that would otherwise crash pluc with a type
+      mismatch when comparing an already-Data binding. *)
   local_overrides : (identifier * var) list;
   (** Highest-priority name bindings, checked BEFORE LINKAGE field
       resolution. Used by PERFORM VARYING / UNTIL to shadow a
@@ -59,6 +65,7 @@ let empty_context =
     paragraph_names = [];
     working_storage_entries = [];
     select_utxo_names = [];
+    select_script_names = [];
     local_overrides = [];
     paragraph_bodies = [];
   }

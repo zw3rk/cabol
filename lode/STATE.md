@@ -108,6 +108,9 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | SELECT UTXO-REFERENCE | DONE | Creates TxOutRef Data constant (Constr 0 [B hash, I index]) |
 | SELECT SCRIPT-HASH | DONE | Binds the named identifier to `B hash_bytes` Data; comparable via PEqualsData against script hashes (GAP-M10) |
 | LENGTH OF / LENGTH-OF | DONE | Arithmetic atom; lowers to PListLength on a list-valued identifier via `transform_v3_helpers.with_iter_list` (GAP-M11) |
+| CALL "value-of-output-asset" | DONE | Multi-asset Value Map lookup: N, policy, name → Integer amount. Two nested fix-combinator walkers; returns 0 on absent key (GAP-M12, AMM Stage-2). |
+| ASSERT OUTPUT N AT SCRIPT-HASH | DONE | Verifies output's payment credential is a ScriptCredential hashing to the SELECT SCRIPT-HASH binding (GAP-M13, AMM Stage-2). |
+| ASSERT OUTPUT N HAS-DATUM-CONSTR | DONE | Builds Constr tag [I a, I b] inline and compares against the output's inline datum (GAP-M14, AMM Stage-2). |
 
 ## CPS Transformation
 
@@ -185,15 +188,15 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 50 | .cabol source files in test/contracts/ (all compile) |
-| Golden UPLC | 51 | Reference output files in test/golden/ |
+| Contract samples | 53 | .cabol source files in test/contracts/ (all compile) |
+| Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |
 | Integration tests | 3 | Compilation pipeline tests |
 | Roundtrip tests | 27 | Parse → pretty-print → reparse |
-| pluc integration tests | 41 | End-to-end UPLC evaluation via pluc (includes ASSERTs, cons-bytestring, wide integers, AMM swap math) |
-| O3 correctness tests | 41 | Optimized contracts accept/reject parity (includes overflow-safe fold check) |
-| CIP-57 blueprint tests | 50 | Blueprint generation + CBOR round-trip per contract |
+| pluc integration tests | 49 | End-to-end UPLC evaluation via pluc (ASSERTs, AMM Stage-1/2 swap math, multi-asset value lookup, script-hash address check) |
+| O3 correctness tests | 49 | Optimized contracts accept/reject parity (includes overflow-safe fold check) |
+| CIP-57 blueprint tests | 53 | Blueprint generation + CBOR round-trip per contract |
 | Cross-language equivalence | 4 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI) |
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |

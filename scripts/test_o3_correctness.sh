@@ -39,6 +39,9 @@ CONTRACTS=(
   builtin_extras_test
   wide_integer_test
   amm_demo
+  value_of_asset_test
+  assert_at_script_test
+  amm_stage2
 )
 
 TMPDIR=$(mktemp -d)

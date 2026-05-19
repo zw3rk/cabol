@@ -276,6 +276,20 @@ and validate_type =
 
 and assert_type =
   | AssertOutputHasValue of integer * identifier
+  | AssertOutputAtScriptHash of integer * identifier
+    (** ASSERT OUTPUT N AT SCRIPT-HASH id — verifies that
+        txInfo.outputs[N].address.payment_credential is a
+        ScriptCredential whose 28-byte hash equals the bytes bound
+        by [SELECT id ASSIGN TO SCRIPT-HASH "…"]. Used by AMM-style
+        validators to confirm the pool's output UTxO stays at the
+        script address. *)
+  | AssertOutputDatumConstrI2 of integer * integer * operand * operand
+    (** ASSERT OUTPUT N HAS-DATUM-CONSTR tag WITH a AND b —
+        constructs [Constr tag [I a, I b]] inline and compares it
+        against the unwrapped inner datum at txInfo.outputs[N].datum.
+        Used by AMM-style validators to confirm the pool's new
+        on-chain datum reflects the computed new reserves without
+        trusting a redeemer-supplied copy. *)
   | AssertOutputHasDatum of integer * identifier
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier

@@ -215,6 +215,8 @@ rule token = parse
       | "OUTPUT" -> OUTPUT
       | "HAS-VALUE" -> HAS_VALUE
       | "HAS-DATUM" -> HAS_DATUM
+      | "HAS-DATUM-CONSTR" -> HAS_DATUM_CONSTR
+      | "WITH" -> WITH_KW
       | "MATCHES" -> MATCHES
       | "MINTED-VALUE" -> MINTED_VALUE
       | "REJECT" -> REJECT
@@ -454,6 +456,8 @@ let string_of_token = function
   | Parser.OUTPUT -> "OUTPUT"
   | Parser.HAS_VALUE -> "HAS-VALUE"
   | Parser.HAS_DATUM -> "HAS-DATUM"
+  | Parser.HAS_DATUM_CONSTR -> "HAS-DATUM-CONSTR"
+  | Parser.WITH_KW -> "WITH"
   | Parser.MATCHES -> "MATCHES"
   | Parser.MINTED_VALUE -> "MINTED-VALUE"
   | Parser.REJECT -> "REJECT"

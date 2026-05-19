@@ -42,6 +42,7 @@ let opt_value = function
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
+%token HAS_DATUM_CONSTR WITH_KW
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
 %token SEARCH END_SEARCH AT THRU
 %token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
@@ -615,6 +616,11 @@ assert_statement:
     { mk_node (AssertStmt (AssertOutputHasDatum (n, id))) $startpos $endpos }
   | ASSERT OUTPUT n = INTEGER_LITERAL MATCHES id = IDENTIFIER
     { mk_node (AssertStmt (AssertOutputMatches (n, id))) $startpos $endpos }
+  | ASSERT OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
+    { mk_node (AssertStmt (AssertOutputAtScriptHash (n, id))) $startpos $endpos }
+  | ASSERT OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
+      WITH_KW a = operand AND b = operand
+    { mk_node (AssertStmt (AssertOutputDatumConstrI2 (n, tag, a, b))) $startpos $endpos }
   | ASSERT MINTED_VALUE IS id = IDENTIFIER
     { mk_node (AssertStmt (AssertMintedValue id)) $startpos $endpos }
 

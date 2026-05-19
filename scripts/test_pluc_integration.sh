@@ -437,6 +437,73 @@ AMM_REDEEMER_B2A="Constr 0 [I 1, I 100, I 47, I 953, I 2100]"
 CTX_AMM_B2A="(con data (Constr 0 [$TXINFO_AMM, $AMM_REDEEMER_B2A, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$AMM_DATUM]]]))"
 run_test "valid: B→A 100→47 swap" "$GOLDEN_DIR/amm_demo.uplc" "$CTX_AMM_B2A" true
 
+# --- Test 28: value_of_asset_test (multi-asset Value Map lookup) ---
+# outputs[0].value = { policy-A: { name-A1: 100, name-A2: 50 },
+#                      policy-B: { name-B1: 7 } }
+# Five lookups: (A,A1)→100, (A,A2)→50, (B,B1)→7, (X,X)→0 (absent),
+# (A,X)→0 (present policy, absent name).
+echo ""
+echo "28. value_of_asset_test (multi-asset map lookup)"
+VAL_MAP_V="Map [(B #4141, Map [(B #4e31, I 100), (B #4e32, I 50)]), (B #4242, Map [(B #4d31, I 7)])]"
+DUMMY_ADDR_V="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+TXOUT_V="Constr 0 [$DUMMY_ADDR_V, $VAL_MAP_V, Constr 0 [], Constr 1 []]"
+TXI_V="Constr 0 [List [], List [], List [$TXOUT_V], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+CTX_V="(con data (Constr 0 [$TXI_V, Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 0]]]]))"
+run_test "valid: all five lookups produce expected amounts" "$GOLDEN_DIR/value_of_asset_test.uplc" "$CTX_V" true
+
+# --- Test 29: assert_at_script_test (ASSERT OUTPUT N AT SCRIPT-HASH) ---
+echo ""
+echo "29. assert_at_script_test (ASSERT OUTPUT N AT SCRIPT-HASH)"
+HASH_AS="abababababababababababababababababababababababababababab"
+SCRIPT_ADDR_AS="Constr 0 [Constr 1 [B #${HASH_AS}], Constr 1 []]"
+PUBKEY_ADDR_AS="Constr 0 [Constr 0 [B #${HASH_AS}], Constr 1 []]"
+DIFF_ADDR_AS="Constr 0 [Constr 1 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd], Constr 1 []]"
+mk_ctx_as () {
+  local addr="$1"
+  local tx="Constr 0 [$addr, Map [], Constr 0 [], Constr 1 []]"
+  local txi="Constr 0 [List [], List [], List [$tx], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "(con data (Constr 0 [$txi, Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 0]]]]))"
+}
+run_test "valid: script credential matches"          "$GOLDEN_DIR/assert_at_script_test.uplc" "$(mk_ctx_as "$SCRIPT_ADDR_AS")" true
+run_test "invalid: pubkey credential not script"      "$GOLDEN_DIR/assert_at_script_test.uplc" "$(mk_ctx_as "$PUBKEY_ADDR_AS")" false
+run_test "invalid: different script hash"             "$GOLDEN_DIR/assert_at_script_test.uplc" "$(mk_ctx_as "$DIFF_ADDR_AS")" false
+
+# --- Test 30: amm_stage2 (deployable constant-product AMM) ---
+# Combines all three Stage-2 primitives: AT SCRIPT-HASH, value-of-output-asset,
+# HAS-DATUM-CONSTR. Pool reserves (1000, 2000); swap A→B input 100 → output 181;
+# new reserves (1100, 1819).
+echo ""
+echo "30. amm_stage2 (deployable AMM)"
+HASH_S2="abababababababababababababababababababababababababababab"
+SCRIPT_ADDR_S2="Constr 0 [Constr 1 [B #${HASH_S2}], Constr 1 []]"
+USER_ADDR_S2="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+DATUM_S2="Constr 0 [I 1000, I 2000]"
+REDEEMER_S2="Constr 0 [I 0, I 100, I 180]"
+USER_OUT_S2="Constr 0 [$USER_ADDR_S2, Map [(B #4242, Map [(B #5442, I 181)])], Constr 0 [], Constr 1 []]"
+POOL_VAL_S2="Map [(B #4141, Map [(B #5441, I 1100)]), (B #4242, Map [(B #5442, I 1819)])]"
+POOL_DATUM_S2="Constr 2 [Constr 0 [I 1100, I 1819]]"
+POOL_OUT_S2="Constr 0 [$SCRIPT_ADDR_S2, $POOL_VAL_S2, $POOL_DATUM_S2, Constr 1 []]"
+mk_ctx_s2 () {
+  local pool="$1"
+  local txi="Constr 0 [List [], List [], List [$USER_OUT_S2, $pool], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "(con data (Constr 0 [$txi, $REDEEMER_S2, Constr 1 [Constr 0 [B #00, I 0], Constr 0 [$DATUM_S2]]]))"
+}
+run_test "valid: A→B swap, pool stays at script with new value+datum" "$GOLDEN_DIR/amm_stage2.uplc" "$(mk_ctx_s2 "$POOL_OUT_S2")" true
+
+# Reject: pool redirected to user.
+POOL_USERADDR="Constr 0 [$USER_ADDR_S2, $POOL_VAL_S2, $POOL_DATUM_S2, Constr 1 []]"
+run_test "invalid: pool redirected to user address"   "$GOLDEN_DIR/amm_stage2.uplc" "$(mk_ctx_s2 "$POOL_USERADDR")" false
+
+# Reject: pool value tampered (A=1000 instead of 1100).
+POOL_VAL_BAD="Map [(B #4141, Map [(B #5441, I 1000)]), (B #4242, Map [(B #5442, I 1819)])]"
+POOL_BADVAL="Constr 0 [$SCRIPT_ADDR_S2, $POOL_VAL_BAD, $POOL_DATUM_S2, Constr 1 []]"
+run_test "invalid: pool value (A) tampered"           "$GOLDEN_DIR/amm_stage2.uplc" "$(mk_ctx_s2 "$POOL_BADVAL")" false
+
+# Reject: pool datum tampered (A=1099 instead of 1100).
+POOL_DATUM_BAD="Constr 2 [Constr 0 [I 1099, I 1819]]"
+POOL_BADDAT="Constr 0 [$SCRIPT_ADDR_S2, $POOL_VAL_S2, $POOL_DATUM_BAD, Constr 1 []]"
+run_test "invalid: pool datum tampered"               "$GOLDEN_DIR/amm_stage2.uplc" "$(mk_ctx_s2 "$POOL_BADDAT")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

@@ -182,6 +182,7 @@ let lift_identifier_to_data ctx id result_var body =
     ) ctx.linkage_records
   in
   if List.mem id ctx.select_utxo_names
+     || List.mem id ctx.select_script_names
      || is_linkage_record
      || Field_resolver.find_field_hierarchical
           ctx.linkage_records ctx.linkage_param_names id <> None
@@ -269,6 +270,70 @@ let transform_assert ctx = function
                 TPrimApp (PEqualsData,
                   [TVar output_data; TVar expected_output_var], k_eq))))))
 
+  | AssertOutputDatumConstrI2 (n, tag, field_a, field_b) ->
+      (* Build [Constr tag [I a, I b]] inline and compare against
+         the unwrapped inner datum at output[N]. Used to verify
+         that an inline OutputDatum carries the expected fields
+         without requiring partial-extract surface or
+         WS-resident Data variables. *)
+      let a_term = Transform_expr.transform_operand ctx field_a in
+      let b_term = Transform_expr.transform_operand ctx field_b in
+      let a_data = fresh_var "adatum_a_d" in
+      let b_data = fresh_var "adatum_b_d" in
+      let nil_list = fresh_var "adatum_nil" in
+      let b_consed = fresh_var "adatum_b_l" in
+      let a_consed = fresh_var "adatum_l" in
+      let tag_var = fresh_var "adatum_tag" in
+      let expected = fresh_var "adatum_exp" in
+      let unit_var = fresh_var "adatum_unit" in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_data  = fresh_var "outputs_d" in
+      let outputs_list  = fresh_var "outputs_l" in
+      let output_data   = fresh_var "txout" in
+      let out_fields    = fresh_var "outfields" in
+      let out_datum_fld = fresh_var "outdatum" in
+      let datum_pair    = fresh_var "dpair" in
+      let datum_fields  = fresh_var "dfields" in
+      let actual_datum  = fresh_var "adatum" in
+      let cmp_result    = fresh_var "eq" in
+      let k_eq          = fresh_cont "aeq" in
+      let build_expected =
+        bind_primop PIData [a_term] a_data (
+          bind_primop PIData [b_term] b_data (
+            TLet (unit_var, mk_value VUnit,
+              bind_primop PMkNilData [TVar unit_var] nil_list (
+                bind_primop PMkCons [TVar b_data; TVar nil_list] b_consed (
+                  bind_primop PMkCons [TVar a_data; TVar b_consed] a_consed (
+                    TLet (tag_var, mk_value (VInt tag),
+                      bind_primop PConstrData
+                        [TVar tag_var; TVar a_consed] expected
+                        (extract_txinfo_field txinfo
+                          Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+                          (bind_primop PUnListData [TVar outputs_data]
+                            outputs_list
+                            (access_field_at outputs_list n output_data
+                              (unpack_constr_fields output_data out_fields
+                                (access_field_at out_fields
+                                  Cabol_common.Plutus_v3.TxOut.datum
+                                  out_datum_fld
+                                  (bind_primop PUnConstrData
+                                    [TVar out_datum_fld] datum_pair
+                                    (bind_primop PSndPair
+                                      [TVar datum_pair] datum_fields
+                                      (bind_primop PHeadList
+                                        [TVar datum_fields] actual_datum
+                                        (TLetCont (k_eq, [cmp_result],
+                                          TIf (TVar cmp_result,
+                                            mk_value VUnit,
+                                            TError (Printf.sprintf
+                                              "ASSERT OUTPUT %d HAS-DATUM-CONSTR \
+                                               %d failed" n tag)),
+                                          TPrimApp (PEqualsData,
+                                            [TVar actual_datum; TVar expected],
+                                            k_eq))))))))))))))))))
+      in
+      build_expected
+
   | AssertMintedValue id ->
       let expected_mint_var = fresh_var "aexpmint" in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
@@ -282,6 +347,71 @@ let transform_assert ctx = function
               mk_value VUnit,
               TError (Printf.sprintf "ASSERT MINTED VALUE %s failed" id)),
             TPrimApp (PEqualsData, [TVar mint_data; TVar expected_mint_var], k_eq))))
+
+  | AssertOutputAtScriptHash (n, id) ->
+      (* V3 Address shape:
+           Constr 0 [PaymentCredential, StakingCredential?]
+         PaymentCredential:
+           Constr 0 [B hash]   — PubKeyCredential
+           Constr 1 [B hash]   — ScriptCredential
+         For "is this output at our script address?" we check
+         payment_credential is Constr 1 AND its hash equals the
+         SELECT-SCRIPT-HASH-bound Data ByteString. *)
+      let expected_hash_var = fresh_var "aexp_sh" in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let outputs_data = fresh_var "ash_outs_d" in
+      let outputs_list = fresh_var "ash_outs_l" in
+      let output_data  = fresh_var "ash_out" in
+      let out_fields   = fresh_var "ash_out_fields" in
+      let addr_data    = fresh_var "ash_addr" in
+      let addr_pair    = fresh_var "ash_addr_pair" in
+      let addr_fields  = fresh_var "ash_addr_fields" in
+      let pc_data      = fresh_var "ash_pc" in
+      let pc_pair      = fresh_var "ash_pc_pair" in
+      let pc_tag       = fresh_var "ash_pc_tag" in
+      let pc_fields    = fresh_var "ash_pc_fields" in
+      let actual_hash  = fresh_var "ash_hash" in
+      let is_script    = fresh_var "ash_is_script" in
+      let hash_eq      = fresh_var "ash_hash_eq" in
+      let one_var      = fresh_var "ash_one" in
+      let k_tag        = fresh_cont "ash_tag" in
+      let k_hash       = fresh_cont "ash_hash" in
+      let fail_term =
+        TError (Printf.sprintf
+          "ASSERT OUTPUT %d AT SCRIPT-HASH %s failed" n id)
+      in
+      let hash_match_branch =
+        bind_primop PSndPair [TVar pc_pair] pc_fields
+          (bind_primop PHeadList [TVar pc_fields] actual_hash
+            (TLetCont (k_hash, [hash_eq],
+              TIf (TVar hash_eq, mk_value VUnit, fail_term),
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar expected_hash_var], k_hash))))
+      in
+      let tag_check =
+        TLet (one_var, mk_value (VInt 1),
+          TLetCont (k_tag, [is_script],
+            TIf (TVar is_script, hash_match_branch, fail_term),
+            TPrimApp (PEq, [TVar pc_tag; TVar one_var], k_tag)))
+      in
+      let drill_pc =
+        bind_primop PUnConstrData [TVar pc_data] pc_pair
+          (bind_primop PFstPair [TVar pc_pair] pc_tag tag_check)
+      in
+      let drill_address =
+        bind_primop PUnConstrData [TVar addr_data] addr_pair
+          (bind_primop PSndPair [TVar addr_pair] addr_fields
+            (bind_primop PHeadList [TVar addr_fields] pc_data drill_pc))
+      in
+      lift_identifier_to_data ctx id expected_hash_var
+        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs
+          outputs_data
+          (bind_primop PUnListData [TVar outputs_data] outputs_list
+            (access_field_at outputs_list n output_data
+              (unpack_constr_fields output_data out_fields
+                (access_field_at out_fields
+                  Cabol_common.Plutus_v3.TxOut.address addr_data
+                  drill_address)))))
 
 (** {2 INSPECT statement transforms} *)
 

@@ -1,0 +1,37 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ASSERT-AT-SCRIPT-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Exercises ASSERT OUTPUT N AT SCRIPT-HASH <id>. The contract
+      * declares its own script address via SELECT SCRIPT-HASH and
+      * asserts outputs[0] is at that address. The pluc fixture
+      * provides outputs[0] with a matching script credential for
+      * accept and a mismatched / pubkey credential for the reject
+      * scenarios.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH "abababababababababababababababababababababababababababab".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+           ACCEPT.
+
+       END CONTRACT ASSERT-AT-SCRIPT-TEST.
