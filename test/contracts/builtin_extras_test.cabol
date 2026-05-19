@@ -1,0 +1,44 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BUILTIN-EXTRAS-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Smoke test for the V3-era ByteString-shaping builtin exposed
+      * via CALL: cons-bytestring (Integer -> ByteString -> ByteString,
+      * prepends a byte to a bytestring). Drives a known result so
+      * pluc evaluation actually exercises the call path. The other
+      * 2026-05-19 builtins (bitwise ops, integer<->bytestring) take
+      * a Bool argument at the UPLC layer that CABOL's existing
+      * surface doesn't directly emit; their dispatch wiring is
+      * already verified by the structural-parse test.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PREFIX     PIC 9(3) VALUE 65.
+       01 WS-TAIL       PIC X(3) VALUE "BCD".
+       01 WS-EXPECTED   PIC X(4) VALUE "ABCD".
+       01 WS-RESULT     PIC X(4) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 FILLER PIC X(1).
+       01 D-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "cons-bytestring"
+              USING WS-PREFIX WS-TAIL
+              RETURNING WS-RESULT.
+           IF WS-RESULT IS NOT EQUAL TO WS-EXPECTED
+              REJECT BECAUSE "cons-bytestring produced wrong result"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT BUILTIN-EXTRAS-TEST.

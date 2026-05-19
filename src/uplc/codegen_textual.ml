@@ -115,6 +115,40 @@ let convert_primop = function
   | PBlake2b_224 -> Blake2b_224
   | PKeccak_256 -> Keccak_256
   | PVerifyEd25519Signature -> VerifyEd25519Signature
+  (* BLS12-381 G1 *)
+  | PBls12_381_G1_add -> Bls12_381_G1_add
+  | PBls12_381_G1_neg -> Bls12_381_G1_neg
+  | PBls12_381_G1_scalarMul -> Bls12_381_G1_scalarMul
+  | PBls12_381_G1_equal -> Bls12_381_G1_equal
+  | PBls12_381_G1_hashToGroup -> Bls12_381_G1_hashToGroup
+  | PBls12_381_G1_compress -> Bls12_381_G1_compress
+  | PBls12_381_G1_uncompress -> Bls12_381_G1_uncompress
+  (* BLS12-381 G2 *)
+  | PBls12_381_G2_add -> Bls12_381_G2_add
+  | PBls12_381_G2_neg -> Bls12_381_G2_neg
+  | PBls12_381_G2_scalarMul -> Bls12_381_G2_scalarMul
+  | PBls12_381_G2_equal -> Bls12_381_G2_equal
+  | PBls12_381_G2_hashToGroup -> Bls12_381_G2_hashToGroup
+  | PBls12_381_G2_compress -> Bls12_381_G2_compress
+  | PBls12_381_G2_uncompress -> Bls12_381_G2_uncompress
+  (* BLS12-381 pairing *)
+  | PBls12_381_millerLoop -> Bls12_381_millerLoop
+  | PBls12_381_mulMlResult -> Bls12_381_mulMlResult
+  | PBls12_381_finalVerify -> Bls12_381_finalVerify
+  (* Bitwise ByteString *)
+  | PAndByteString -> AndByteString
+  | POrByteString -> OrByteString
+  | PXorByteString -> XorByteString
+  | PComplementByteString -> ComplementByteString
+  | PShiftByteString -> ShiftByteString
+  | PRotateByteString -> RotateByteString
+  | PTestBitByteString -> TestBitByteString
+  | PWriteBitByteString -> WriteBitByteString
+  | PReplicateByte -> ReplicateByte
+  | PConsByteString -> ConsByteString
+  (* Conversion *)
+  | PIntegerToByteString -> IntegerToByteString
+  | PByteStringToInteger -> ByteStringToInteger
   | PAppendByteString -> AppendByteString
   | PSliceByteString -> SliceByteString
   | PLengthOfByteString -> LengthOfByteString

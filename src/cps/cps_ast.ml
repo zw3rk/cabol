@@ -52,6 +52,40 @@ type primop =
   | PBlake2b_224
   | PKeccak_256
   | PVerifyEd25519Signature
+  (* BLS12-381 G1 operations *)
+  | PBls12_381_G1_add
+  | PBls12_381_G1_neg
+  | PBls12_381_G1_scalarMul
+  | PBls12_381_G1_equal
+  | PBls12_381_G1_hashToGroup
+  | PBls12_381_G1_compress
+  | PBls12_381_G1_uncompress
+  (* BLS12-381 G2 operations *)
+  | PBls12_381_G2_add
+  | PBls12_381_G2_neg
+  | PBls12_381_G2_scalarMul
+  | PBls12_381_G2_equal
+  | PBls12_381_G2_hashToGroup
+  | PBls12_381_G2_compress
+  | PBls12_381_G2_uncompress
+  (* BLS12-381 pairing operations *)
+  | PBls12_381_millerLoop
+  | PBls12_381_mulMlResult
+  | PBls12_381_finalVerify
+  (* Bitwise / structural ByteString operations *)
+  | PAndByteString
+  | POrByteString
+  | PXorByteString
+  | PComplementByteString
+  | PShiftByteString
+  | PRotateByteString
+  | PTestBitByteString
+  | PWriteBitByteString
+  | PReplicateByte
+  | PConsByteString
+  (* ByteString <-> Integer conversion *)
+  | PIntegerToByteString
+  | PByteStringToInteger
   (* ByteString operations *)
   | PAppendByteString
   | PSliceByteString

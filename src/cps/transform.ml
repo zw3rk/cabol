@@ -503,38 +503,32 @@ and find_occurs_count ctx table_name =
       in
       Option.value from_linkage ~default:0
 
-(** Build a single-input hash CALL: takes one operand, binds the
-    hash result to [returning]. *)
-and unary_hash primop kname ctx call =
-  match call.using_params, call.returning with
-  | [input], Some result ->
-      let input_term = Transform_expr.transform_operand ctx input in
-      let k = fresh_cont (kname ^ "_cont") in
-      let hash_result = fresh_var "hash_result" in
-      TLetCont (k, [hash_result],
-        TLet (result, TVar hash_result, mk_value VUnit),
-        TPrimApp (primop, [input_term], k))
-  | _ ->
-      Error.raise (InvalidCallUsage
-        (kname ^ " requires one input and a return variable"))
+(** Build an N-ary primop CALL: [arity] operands → primop → bind
+    result to [returning]. Used for every CALL that maps directly
+    to a UPLC builtin with a fixed arity. *)
+and primop_call ~arity primop kname ctx call =
+  if List.length call.using_params <> arity then
+    Error.raise (InvalidCallUsage
+      (Printf.sprintf "%s requires %d input(s) and a return variable"
+         kname arity))
+  else
+    match call.returning with
+    | None ->
+        Error.raise (InvalidCallUsage
+          (kname ^ " requires a RETURNING variable"))
+    | Some result ->
+        let arg_terms =
+          List.map (Transform_expr.transform_operand ctx) call.using_params
+        in
+        let k = fresh_cont (kname ^ "_cont") in
+        let r = fresh_var (kname ^ "_result") in
+        TLetCont (k, [r],
+          TLet (result, TVar r, mk_value VUnit),
+          TPrimApp (primop, arg_terms, k))
 
-(** [verifyEd25519Signature pubkey message signature → Bool]. *)
-and verify_ed25519 ctx call =
-  match call.using_params, call.returning with
-  | [pubkey; message; signature], Some result ->
-      let pubkey_term  = Transform_expr.transform_operand ctx pubkey in
-      let message_term = Transform_expr.transform_operand ctx message in
-      let sig_term     = Transform_expr.transform_operand ctx signature in
-      let k = fresh_cont "verify_ed25519_cont" in
-      let verify_result = fresh_var "verify_result" in
-      TLetCont (k, [verify_result],
-        TLet (result, TVar verify_result, mk_value VUnit),
-        TPrimApp (PVerifyEd25519Signature,
-          [pubkey_term; message_term; sig_term], k))
-  | _ ->
-      Error.raise (InvalidCallUsage
-        "verify-ed25519-signature requires three inputs \
-         (pubkey, message, signature) and a return variable")
+and unary_primop primop kname  = primop_call ~arity:1 primop kname
+and binary_primop primop kname = primop_call ~arity:2 primop kname
+and ternary_primop primop kname = primop_call ~arity:3 primop kname
 
 (** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
 and get_current_time ctx call =
@@ -565,15 +559,50 @@ and get_current_time ctx call =
     pick it up automatically. *)
 and transform_call_stmt ctx call =
   let dispatch_table = [
-    (* Cryptographic hashes. *)
-    ("sha256",            unary_hash PSha256       "sha256");
-    ("sha3_256",          unary_hash PSha3_256     "sha3_256");
-    ("blake2b",           unary_hash PBlake2b_256  "blake2b");
-    ("blake2b_256",       unary_hash PBlake2b_256  "blake2b_256");
-    ("blake2b_224",       unary_hash PBlake2b_224  "blake2b_224");
-    ("keccak_256",        unary_hash PKeccak_256   "keccak_256");
+    (* Cryptographic hashes (1 arg). *)
+    ("sha256",            unary_primop PSha256       "sha256");
+    ("sha3_256",          unary_primop PSha3_256     "sha3_256");
+    ("blake2b",           unary_primop PBlake2b_256  "blake2b");
+    ("blake2b_256",       unary_primop PBlake2b_256  "blake2b_256");
+    ("blake2b_224",       unary_primop PBlake2b_224  "blake2b_224");
+    ("keccak_256",        unary_primop PKeccak_256   "keccak_256");
     (* Signature verification (3 args: pubkey, message, signature). *)
-    ("verify-ed25519-signature", verify_ed25519);
+    ("verify-ed25519-signature",
+       ternary_primop PVerifyEd25519Signature "verify_ed25519");
+    (* BLS12-381 G1 ops. *)
+    ("bls12_381_g1_add",         binary_primop  PBls12_381_G1_add         "g1_add");
+    ("bls12_381_g1_neg",         unary_primop   PBls12_381_G1_neg         "g1_neg");
+    ("bls12_381_g1_scalarmul",   binary_primop  PBls12_381_G1_scalarMul   "g1_scalarMul");
+    ("bls12_381_g1_equal",       binary_primop  PBls12_381_G1_equal       "g1_equal");
+    ("bls12_381_g1_hashtogroup", binary_primop  PBls12_381_G1_hashToGroup "g1_hashToGroup");
+    ("bls12_381_g1_compress",    unary_primop   PBls12_381_G1_compress    "g1_compress");
+    ("bls12_381_g1_uncompress",  unary_primop   PBls12_381_G1_uncompress  "g1_uncompress");
+    (* BLS12-381 G2 ops. *)
+    ("bls12_381_g2_add",         binary_primop  PBls12_381_G2_add         "g2_add");
+    ("bls12_381_g2_neg",         unary_primop   PBls12_381_G2_neg         "g2_neg");
+    ("bls12_381_g2_scalarmul",   binary_primop  PBls12_381_G2_scalarMul   "g2_scalarMul");
+    ("bls12_381_g2_equal",       binary_primop  PBls12_381_G2_equal       "g2_equal");
+    ("bls12_381_g2_hashtogroup", binary_primop  PBls12_381_G2_hashToGroup "g2_hashToGroup");
+    ("bls12_381_g2_compress",    unary_primop   PBls12_381_G2_compress    "g2_compress");
+    ("bls12_381_g2_uncompress",  unary_primop   PBls12_381_G2_uncompress  "g2_uncompress");
+    (* BLS12-381 pairing. *)
+    ("bls12_381_millerloop",     binary_primop  PBls12_381_millerLoop     "millerLoop");
+    ("bls12_381_mulmlresult",    binary_primop  PBls12_381_mulMlResult    "mulMlResult");
+    ("bls12_381_finalverify",    binary_primop  PBls12_381_finalVerify    "finalVerify");
+    (* Bitwise ByteString. *)
+    ("and-bytestring",        binary_primop  PAndByteString        "and_bs");
+    ("or-bytestring",         binary_primop  POrByteString         "or_bs");
+    ("xor-bytestring",        binary_primop  PXorByteString        "xor_bs");
+    ("complement-bytestring", unary_primop   PComplementByteString "compl_bs");
+    ("shift-bytestring",      binary_primop  PShiftByteString      "shift_bs");
+    ("rotate-bytestring",     binary_primop  PRotateByteString     "rotate_bs");
+    ("test-bit-bytestring",   binary_primop  PTestBitByteString    "testbit_bs");
+    ("write-bit-bytestring",  ternary_primop PWriteBitByteString   "writebit_bs");
+    ("replicate-byte",        binary_primop  PReplicateByte        "replicate_byte");
+    ("cons-bytestring",       binary_primop  PConsByteString       "cons_bs");
+    (* ByteString <-> Integer conversion. *)
+    ("integer-to-bytestring", ternary_primop PIntegerToByteString  "i2bs");
+    ("bytestring-to-integer", binary_primop  PByteStringToInteger  "bs2i");
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

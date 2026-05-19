@@ -36,6 +36,7 @@ CONTRACTS=(
   assert_matches_test
   assert_has_value_test
   assert_minted_value_test
+  builtin_extras_test
 )
 
 TMPDIR=$(mktemp -d)

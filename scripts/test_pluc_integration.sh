@@ -386,6 +386,13 @@ CTX_MV_BAD=$(build_spending_ctx "Constr 0 [I 0]" "$TXINFO_MV_BAD" "$MINT_OK")
 run_test "valid: mint equals redeemer" "$GOLDEN_DIR/assert_minted_value_test.uplc" "$CTX_MV_OK" true
 run_test "invalid: mint differs from redeemer" "$GOLDEN_DIR/assert_minted_value_test.uplc" "$CTX_MV_BAD" false
 
+# --- Test 25: builtin_extras_test (cons-bytestring round-trip) ---
+# Prepends byte 65 ('A') to bytestring "BCD"; expects "ABCD".
+echo ""
+echo "25. builtin_extras_test (cons-bytestring)"
+DUMMY_CTX_BE=$(build_spending_ctx "Constr 0 [I 0]" "$(build_txinfo "List []" "" "List []" "Map []")")
+run_test "valid: cons 65 onto 'BCD' yields 'ABCD'" "$GOLDEN_DIR/builtin_extras_test.uplc" "$DUMMY_CTX_BE" true
+
 # --- Summary ---
 echo ""
 echo "================================"
