@@ -503,102 +503,104 @@ and find_occurs_count ctx table_name =
       in
       Option.value from_linkage ~default:0
 
-(** Transform CALL statement — map CALL targets to UPLC operations *)
+(** Build a single-input hash CALL: takes one operand, binds the
+    hash result to [returning]. *)
+and unary_hash primop kname ctx call =
+  match call.using_params, call.returning with
+  | [input], Some result ->
+      let input_term = Transform_expr.transform_operand ctx input in
+      let k = fresh_cont (kname ^ "_cont") in
+      let hash_result = fresh_var "hash_result" in
+      TLetCont (k, [hash_result],
+        TLet (result, TVar hash_result, mk_value VUnit),
+        TPrimApp (primop, [input_term], k))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        (kname ^ " requires one input and a return variable"))
+
+(** [verifyEd25519Signature pubkey message signature → Bool]. *)
+and verify_ed25519 ctx call =
+  match call.using_params, call.returning with
+  | [pubkey; message; signature], Some result ->
+      let pubkey_term  = Transform_expr.transform_operand ctx pubkey in
+      let message_term = Transform_expr.transform_operand ctx message in
+      let sig_term     = Transform_expr.transform_operand ctx signature in
+      let k = fresh_cont "verify_ed25519_cont" in
+      let verify_result = fresh_var "verify_result" in
+      TLetCont (k, [verify_result],
+        TLet (result, TVar verify_result, mk_value VUnit),
+        TPrimApp (PVerifyEd25519Signature,
+          [pubkey_term; message_term; sig_term], k))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "verify-ed25519-signature requires three inputs \
+         (pubkey, message, signature) and a return variable")
+
+(** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
+and get_current_time ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      let time_term =
+        match Utils.FieldResolver.find_field_in_linkage
+          ctx.linkage_fields ctx.linkage_param_names
+          ["CURRENT-TIME"; "SCR-CURRENT-TIME"] with
+        | Some field_info ->
+            TSelect (mk_var field_info.param_name, field_info.field_name)
+        | None ->
+            Error.raise (FieldNotFound "CURRENT-TIME")
+      in
+      TLet (result, time_term, mk_value VUnit)
+  | [], None ->
+      mk_value VUnit
+  | _ ->
+      Error.raise (InvalidCallUsage "get-current-time takes no parameters")
+
+(** Transform CALL statement — map CALL targets to UPLC operations.
+
+    CALL dispatch table — name → body-builder. Each entry describes
+    a builtin reachable via CALL "<name>"; the builder receives the
+    transformation context and the call AST node and returns a CPS
+    term implementing the call. Adding a new builtin is one row;
+    both the static [CallLiteral] and dynamic [CallIdentifier] paths
+    pick it up automatically. *)
 and transform_call_stmt ctx call =
-  let target_term = match call.call_target with
-    | CallLiteral name ->
-        (match String.lowercase_ascii name with
-         | "sha256" ->
-             let k = fresh_cont "sha256_cont" in
-             (match call.using_params, call.returning with
-              | [input], Some result ->
-                  let input_term = Transform_expr.transform_operand ctx input in
-                  let hash_result = fresh_var "hash_result" in
-                  TLetCont (
-                    k,
-                    [hash_result],
-                    TLet (result, TVar hash_result, mk_value VUnit),
-                    TPrimApp (PSha256, [input_term], k)
-                  )
-              | _ ->
-                  Error.raise (InvalidCallUsage "sha256 requires one input and a return variable"))
-         | "blake2b" ->
-             let k = fresh_cont "blake2b_cont" in
-             (match call.using_params, call.returning with
-              | [input], Some result ->
-                  let input_term = Transform_expr.transform_operand ctx input in
-                  let hash_result = fresh_var "hash_result" in
-                  TLetCont (
-                    k,
-                    [hash_result],
-                    TLet (result, TVar hash_result, mk_value VUnit),
-                    TPrimApp (PBlake2b_256, [input_term], k)
-                  )
-              | _ ->
-                  Error.raise (InvalidCallUsage "blake2b requires one input and a return variable"))
-         | "get-current-time" ->
-             (match call.using_params, call.returning with
-              | [], Some result ->
-                  let time_term =
-                    match Utils.FieldResolver.find_field_in_linkage
-                      ctx.linkage_fields ctx.linkage_param_names
-                      ["CURRENT-TIME"; "SCR-CURRENT-TIME"] with
-                    | Some field_info ->
-                        TSelect (mk_var field_info.param_name, field_info.field_name)
-                    | None ->
-                        Error.raise (FieldNotFound "CURRENT-TIME")
-                  in
-                  TLet (result, time_term, mk_value VUnit)
-              | [], None ->
-                  mk_value VUnit
-              | _ ->
-                  Error.raise (InvalidCallUsage "get-current-time takes no parameters"))
-         | _ ->
-             TError (Printf.sprintf "Unknown function: %s" name))
-    | CallIdentifier id ->
-        (* Dynamic CALL: compile-time dispatch via string comparison chain.
-           The identifier variable holds a bytestring at runtime; we compare
-           against each known builtin name and dispatch to the corresponding
-           implementation, falling through to TError for unknown names. *)
-        let id_term = Transform_expr.transform_identifier ctx id in
-        let make_builtin_body name =
-          match String.lowercase_ascii name with
-          | "sha256" ->
-              (match call.using_params, call.returning with
-               | [input], Some result ->
-                   let input_term = Transform_expr.transform_operand ctx input in
-                   let k = fresh_cont "sha256_cont" in
-                   let hash_result = fresh_var "hash_result" in
-                   TLetCont (k, [hash_result],
-                     TLet (result, TVar hash_result, mk_value VUnit),
-                     TPrimApp (PSha256, [input_term], k))
-               | _ -> TError "sha256 requires one input and a return variable")
-          | "blake2b" ->
-              (match call.using_params, call.returning with
-               | [input], Some result ->
-                   let input_term = Transform_expr.transform_operand ctx input in
-                   let k = fresh_cont "blake2b_cont" in
-                   let hash_result = fresh_var "hash_result" in
-                   TLetCont (k, [hash_result],
-                     TLet (result, TVar hash_result, mk_value VUnit),
-                     TPrimApp (PBlake2b_256, [input_term], k))
-               | _ -> TError "blake2b requires one input and a return variable")
-          | _ -> TError (Printf.sprintf "Unknown function: %s" name)
-        in
-        (* Build nested if-chain: compare id against each known builtin *)
-        let builtins = ["sha256"; "blake2b"] in
-        List.fold_right (fun name fallback ->
-          let k_eq = fresh_cont "call_eq" in
-          let eq_result = fresh_var "call_match" in
-          TLetCont (k_eq, [eq_result],
-            TIf (TVar eq_result,
-              make_builtin_body name,
-              fallback),
-            TPrimApp (PEqualsByteString,
-              [id_term; mk_value (VString name)], k_eq))
-        ) builtins (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
+  let dispatch_table = [
+    (* Cryptographic hashes. *)
+    ("sha256",            unary_hash PSha256       "sha256");
+    ("sha3_256",          unary_hash PSha3_256     "sha3_256");
+    ("blake2b",           unary_hash PBlake2b_256  "blake2b");
+    ("blake2b_256",       unary_hash PBlake2b_256  "blake2b_256");
+    ("blake2b_224",       unary_hash PBlake2b_224  "blake2b_224");
+    ("keccak_256",        unary_hash PKeccak_256   "keccak_256");
+    (* Signature verification (3 args: pubkey, message, signature). *)
+    ("verify-ed25519-signature", verify_ed25519);
+    (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
+    ("get-current-time",  get_current_time);
+  ] in
+  let resolve_name name =
+    let lower = String.lowercase_ascii name in
+    List.assoc_opt lower dispatch_table
   in
-  target_term
+  match call.call_target with
+  | CallLiteral name ->
+      (match resolve_name name with
+       | Some builder -> builder ctx call
+       | None -> TError (Printf.sprintf "Unknown function: %s" name))
+  | CallIdentifier id ->
+      (* Dynamic CALL: compile-time dispatch via string comparison chain.
+         The identifier variable holds a bytestring at runtime; we compare
+         against each known builtin name and dispatch to the corresponding
+         implementation, falling through to TError for unknown names. *)
+      let id_term = Transform_expr.transform_identifier ctx id in
+      List.fold_right (fun (name, builder) fallback ->
+        let k_eq = fresh_cont "call_eq" in
+        let eq_result = fresh_var "call_match" in
+        TLetCont (k_eq, [eq_result],
+          TIf (TVar eq_result, builder ctx call, fallback),
+          TPrimApp (PEqualsByteString,
+            [id_term; mk_value (VString name)], k_eq))
+      ) dispatch_table
+        (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
 
 (** Transform multiple statements into sequenced CPS *)
 and transform_stmts ctx stmts =

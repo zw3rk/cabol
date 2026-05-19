@@ -44,6 +44,8 @@ let pp_primop fmt = function
   | PSha256 -> fprintf fmt "sha2_256"
   | PSha3_256 -> fprintf fmt "sha3_256"
   | PBlake2b_256 -> fprintf fmt "blake2b_256"
+  | PBlake2b_224 -> fprintf fmt "blake2b_224"
+  | PKeccak_256 -> fprintf fmt "keccak_256"
   | PVerifyEd25519Signature -> fprintf fmt "verifyEd25519Signature"
   | PAppendByteString -> fprintf fmt "appendByteString"
   | PSliceByteString -> fprintf fmt "sliceByteString"

@@ -112,6 +112,8 @@ let convert_primop = function
   | PSha256 -> Sha2_256
   | PSha3_256 -> Sha3_256
   | PBlake2b_256 -> Blake2b_256
+  | PBlake2b_224 -> Blake2b_224
+  | PKeccak_256 -> Keccak_256
   | PVerifyEd25519Signature -> VerifyEd25519Signature
   | PAppendByteString -> AppendByteString
   | PSliceByteString -> SliceByteString

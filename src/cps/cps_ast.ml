@@ -49,6 +49,8 @@ type primop =
   | PSha256
   | PSha3_256
   | PBlake2b_256
+  | PBlake2b_224
+  | PKeccak_256
   | PVerifyEd25519Signature
   (* ByteString operations *)
   | PAppendByteString
