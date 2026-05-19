@@ -805,6 +805,10 @@ operand:
     { OpFunctionCall (fname, args) }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
+  (* TRUE / FALSE in operand position — needed so CALL can pass Bool
+     flags to UPLC builtins (integer-to-bytestring's endianness etc.). *)
+  | TRUE  { OpBool true }
+  | FALSE { OpBool false }
   (* Level tokens that the lexer may emit for integers in the first 20 columns.
      In PROCEDURE DIVISION, these are just integer literals. *)
   | LEVEL01 { OpInteger 1 }

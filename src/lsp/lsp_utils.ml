@@ -99,7 +99,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | OpFunctionCall (func, args) ->
         check_identifier func dummy_loc;
         List.iter check_operand args
-    | OpLiteral _ | OpInteger _ -> ()
+    | OpLiteral _ | OpInteger _ | OpBool _ -> ()
   in
   
   (* Check arithmetic expression - receives a node *)

@@ -120,6 +120,8 @@ let operand_type (tbl : sym_table) (op : operand) : field_type option =
   match op with
   | OpInteger _ -> Some Numeric
   | OpLiteral _ -> Some Alphanumeric
+  | OpBool _ -> Some Numeric  (* Bool flows through the numeric type slot;
+                                 only CALL Bool-arg slots actually consume it. *)
   | OpIdentifier id -> lookup tbl id
   | OpQualified (field, _record) -> lookup tbl field
   | OpQualifiedMulti (field, _path) -> lookup tbl field

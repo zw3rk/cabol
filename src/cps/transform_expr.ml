@@ -120,6 +120,7 @@ and transform_operand ctx = function
          constant" type mismatches at runtime. *)
       mk_value (VByteString (Bytes.of_string s))
   | OpInteger n -> mk_value (VInt n)
+  | OpBool b -> mk_value (VBool b)
   | OpArrayAccess (arr, indices) -> (
       (* Check if arr is a sub-field of an OCCURS group.
          If so, split access: group → array index → sub-field extraction.

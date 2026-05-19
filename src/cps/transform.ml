@@ -589,10 +589,12 @@ and transform_call_stmt ctx call =
     ("bls12_381_millerloop",     binary_primop  PBls12_381_millerLoop     "millerLoop");
     ("bls12_381_mulmlresult",    binary_primop  PBls12_381_mulMlResult    "mulMlResult");
     ("bls12_381_finalverify",    binary_primop  PBls12_381_finalVerify    "finalVerify");
-    (* Bitwise ByteString. *)
-    ("and-bytestring",        binary_primop  PAndByteString        "and_bs");
-    ("or-bytestring",         binary_primop  POrByteString         "or_bs");
-    ("xor-bytestring",        binary_primop  PXorByteString        "xor_bs");
+    (* Bitwise ByteString. AND/OR/XOR take a Bool [extendToLeft] flag
+       as their first argument at the UPLC layer, so CABOL passes
+       TRUE/FALSE there via the OpBool surface (added 2026-05-19). *)
+    ("and-bytestring",        ternary_primop PAndByteString        "and_bs");
+    ("or-bytestring",         ternary_primop POrByteString         "or_bs");
+    ("xor-bytestring",        ternary_primop PXorByteString        "xor_bs");
     ("complement-bytestring", unary_primop   PComplementByteString "compl_bs");
     ("shift-bytestring",      binary_primop  PShiftByteString      "shift_bs");
     ("rotate-bytestring",     binary_primop  PRotateByteString     "rotate_bs");

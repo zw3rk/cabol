@@ -76,7 +76,7 @@ let base_identifier = function
   | Ast.OpArrayAccess (arr, _) -> Some arr
   | Ast.OpQualifiedArray (field, _, _) -> Some field
   | Ast.OpFunctionCall _ -> None
-  | Ast.OpLiteral _ | Ast.OpInteger _ -> None
+  | Ast.OpLiteral _ | Ast.OpInteger _ | Ast.OpBool _ -> None
 
 (** Walk the procedure division collecting [(name, loc)] entries
     for every operand-shaped reference we can attach a hint to.

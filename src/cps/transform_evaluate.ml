@@ -65,6 +65,7 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
                 | OpIdentifier id -> PVar (fresh_var id)
                 | OpLiteral s -> PValue (VString s)
                 | OpInteger n -> PValue (VInt n)
+                | OpBool b -> PValue (VBool b)
                 | OpArrayAccess _ ->
                     Error.raise (UnsupportedPattern "Array access")
                 | OpQualified _ ->

@@ -65,6 +65,7 @@ let rec show_operand = function
       Printf.sprintf "%s OF %s" field (String.concat " OF " records)
   | OpLiteral lit -> Printf.sprintf "\"%s\"" lit
   | OpInteger n -> string_of_int n
+  | OpBool b -> if b then "TRUE" else "FALSE"
   | OpArrayAccess (arr, indices) ->
       Printf.sprintf "%s(%s)" arr
         (String.concat ", " (List.map show_operand indices))

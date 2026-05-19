@@ -96,6 +96,11 @@ and operand =
       identifier * identifier list (* field OF group OF record *)
   | OpLiteral of literal
   | OpInteger of integer
+  | OpBool of bool
+    (** Bool literal. Accepted in operand position so [CALL] can pass
+        TRUE/FALSE to UPLC builtins that take a Bool flag (e.g.
+        [integer-to-bytestring]'s endianness, [xor-bytestring]'s
+        extend-to-left). Not yet emitted from arithmetic. *)
   | OpArrayAccess of identifier * operand list (* Array(idx1, idx2, ...) *)
   | OpQualifiedArray of
       identifier * identifier * operand list (* field OF record(idx1, idx2) *)

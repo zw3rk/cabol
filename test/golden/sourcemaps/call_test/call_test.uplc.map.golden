@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/call_test/call_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/call_test/call_test.cabol"],
-  "names": ["PROGRAM", "ctx", "hash_result_2", "hash_result_4", "ifThenElse", "eq_result_9", "?", "equalsByteString", "sha2_256"],
-  "mappings": "AAAOA,eA4BI,KAAAC,G,CAAA,CAAA,KAAAC,a,CACA,CAAA,KAAAC,a,CACA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAA,KAAAC,W,CAAA,OAAA,CAAA,OAAAD,oB,C,CAAAC,W,CAAA,OAAAC,gB,C,CAAA,OAAAA,e,C,C,C,C,CAFA,CAAAC,0B,CAAAL,a,CACAC,a,C,C,CACA,OAAA,O,C,CAAA,OAAAG,a,C,C,C,C,CADA,CAAAE,kB,CAAAF,4B,C,C,C,CADA,CAAAE,kB,CAAAF,4B,C,C,C"
+  "names": ["PROGRAM", "ctx", "sha256_result_2", "sha256_result_4", "ifThenElse", "eq_result_9", "?", "equalsByteString", "sha2_256"],
+  "mappings": "AAAOA,eA4BI,KAAAC,G,CAAA,CAAA,KAAAC,e,CACA,CAAA,KAAAC,e,CACA,OAAA,CAAA,OAAAC,oB,C,CAAA,CAAA,KAAAC,W,CAAA,OAAA,CAAA,OAAAD,oB,C,CAAAC,W,CAAA,OAAAC,gB,C,CAAA,OAAAA,e,C,C,C,C,CAFA,CAAAC,0B,CAAAL,e,CACAC,e,C,C,CACA,OAAA,O,C,CAAA,OAAAG,a,C,C,C,C,CADA,CAAAE,kB,CAAAF,4B,C,C,C,CADA,CAAAE,kB,CAAAF,4B,C,C,C"
 }

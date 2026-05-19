@@ -92,6 +92,9 @@ and operand =
       identifier * identifier list (* field OF group OF record *)
   | OpLiteral of literal
   | OpInteger of integer
+  | OpBool of bool
+    (** TRUE / FALSE literal in operand position — used by CALL arg
+        slots for builtins that take a Bool flag at the UPLC layer. *)
   | OpArrayAccess of identifier * operand list (* Array(idx1, idx2, ...) *)
   | OpQualifiedArray of
       identifier * identifier * operand list (* field OF record(idx1, idx2) *)
