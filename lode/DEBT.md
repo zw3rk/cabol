@@ -187,6 +187,47 @@ The primop-desugaring check is moot — PGt / PGte / PNeq were
 removed from the constructor list, so a leftover is impossible
 at the type level. Nothing actionable remains on this debt entry.
 
+### DEBT-D6: Menhir Parser Conflicts (Audited 2026-05-19)
+
+`menhir --explain` reports four distinct conflicts in
+`parser.mly`. All four are benign and intentional under the
+default resolution; the audit walks each one with the
+`parser.conflicts` excerpt in `_build/default/src/parser/`.
+
+**Conflicts 1, 2, 4 — shift/reduce on NOT after ADD/SUBTRACT/
+COMPUTE in `ON SIZE ERROR` clauses (3 conflicts, 1 token each):**
+After parsing `<arith-stmt> ON SIZE ERROR <inner-stmt>`, the
+parser sees `NOT` and could either:
+- reduce the inner statement (so NOT belongs to the outer
+  context — wrong, because we're still inside the arith-stmt's
+  size-error block), or
+- shift `NOT` into a `NOT ON SIZE ERROR` clause for the inner
+  statement (correct for nested arith).
+Menhir's default is to shift, which matches the COBOL author's
+intent: the NOT pairs with the innermost open `ON SIZE ERROR`
+context. No grammar change needed.
+
+**Conflict 3 — reduce/reduce in state 357 (1 conflict, 22
+lookahead tokens):** After reading `IF LPAREN IDENTIFIER`, two
+reduction rules could fire:
+- `condition_term -> IDENTIFIER` (the identifier IS a
+  boolean condition like a level-88 flag), or
+- `operand -> IDENTIFIER` (the identifier is part of an
+  arithmetic-expression-with-comparison inside the parens).
+The 22 tokens are every lookahead that could follow either
+production (RPAREN closing the paren, plus every statement-
+starting keyword that could begin the next IF-body statement
+after the implicit close). Menhir picks the first-declared
+production (`condition_term`). For `IF (FOO)` with FOO a
+condition-name, this is right; for `IF (FOO < 1)` the operand
+path wins via the subsequent comparison operator, so the
+first-declared default doesn't cause practical breakage.
+
+**Conclusion:** All 4 conflicts have correct default
+resolutions. No grammar refactor needed. `--explain` stays on
+in `src/parser/dune` so the conflicts report is regenerated
+on every build for future audits.
+
 ---
 
 ## Resolved Design Issues
