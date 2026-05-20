@@ -75,11 +75,13 @@ and transform_stmt_body ctx stmt =
       TIf (test, then_branch, else_branch)
   | MoveStmt (src, dest) ->
       let src_term = Transform_expr.transform_operand ctx src.node in
-      (* If the source is a Plutus Data integer (array element / LINKAGE
-         field) and the destination is an ordinary WS scalar, unwrap via
-         [unIData] so the destination holds a native integer. Otherwise
-         subsequent arithmetic / comparisons on the WS scalar would have
-         to introduce the unwrap dynamically, which we don't yet do. *)
+      (* If the source is a Plutus Data integer / bytestring (array
+         element / LINKAGE field) and the destination is an ordinary
+         WS scalar, unwrap via [unIData] / [unBData] so the
+         destination holds a native value. Choice of primop is
+         driven by the source's PIC clause — X/A → bytestring, 9/S/V
+         → integer. Otherwise subsequent operations on the WS scalar
+         would have to introduce the unwrap dynamically. *)
       let src_needs_unwrap =
         match src.node with
         | OpArrayAccess _ -> true
@@ -91,13 +93,28 @@ and transform_stmt_body ctx stmt =
               ctx.linkage_records ctx.linkage_param_names field [record] <> None
         | _ -> false
       in
+      let src_unwrap_primop =
+        let pic_is_alphanumeric pic =
+          String.contains pic 'X' || String.contains pic 'A'
+        in
+        match src.node with
+        | OpIdentifier id ->
+            (match Transform_expr.find_pic ctx id with
+             | Some pic when pic_is_alphanumeric pic -> PUnBData
+             | _ -> PUnIData)
+        | OpQualified (field, _) ->
+            (match Transform_expr.find_pic ctx field with
+             | Some pic when pic_is_alphanumeric pic -> PUnBData
+             | _ -> PUnIData)
+        | _ -> PUnIData
+      in
       let bind_scalar id =
         if src_needs_unwrap then
-          let unwrapped = Utils.fresh_var (id ^ "_int") in
+          let unwrapped = Utils.fresh_var (id ^ "_uw") in
           let k = Utils.fresh_cont (id ^ "_unwrap") in
           TLetCont (k, [unwrapped],
             TLet (id, TVar unwrapped, mk_value VUnit),
-            TPrimApp (PUnIData, [src_term], k))
+            TPrimApp (src_unwrap_primop, [src_term], k))
         else
           TLet (id, src_term, mk_value VUnit)
       in

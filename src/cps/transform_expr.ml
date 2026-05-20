@@ -736,6 +736,43 @@ let rec transform_arith_expr ctx expr =
     accidentally unwrap a bytestring as if it were Data-encoded. *)
 let rec transform_condition ctx cond =
   match cond.node with
+  | CondCompare (left, op, right)
+       when (* "X = TRUE/FALSE" or "TRUE/FALSE = X" with op ∈ {=, ≠}
+               short-circuit the integer-PEq dispatch: emit X (or NOT X)
+               as a Bool-typed CPS term. The PEq builtin would fail at
+               runtime if applied to Bool values because it expects
+               Integer; the right semantics is "X iff true". *)
+            (match op with Equal | NotEqual -> true | _ -> false)
+            && (let try_bool e = match e.node with
+                  | AEOperand (OpBool b) -> Some b | _ -> None in
+                match try_bool left, try_bool right with
+                | Some _, None | None, Some _ -> true
+                | _ -> false) ->
+      let extract_bool_lit e = match e.node with
+        | AEOperand (OpBool b) -> Some b | _ -> None
+      in
+      let lit, other =
+        match extract_bool_lit left, extract_bool_lit right with
+        | Some b, None -> b, right
+        | None, Some b -> b, left
+        | _ -> assert false (* guarded by `when` above *)
+      in
+      (* Equal+TRUE or NotEqual+FALSE → bool expression itself.
+         Equal+FALSE or NotEqual+TRUE → negate. *)
+      let negate =
+        match op, lit with
+        | Equal, true | NotEqual, false -> false
+        | Equal, false | NotEqual, true -> true
+        | _ -> assert false
+      in
+      let bool_term = transform_arith_expr ctx other in
+      if not negate then bool_term
+      else
+        let result = fresh_var "boolneg" in
+        TLet (result, bool_term,
+          TIf (TVar result,
+            mk_value (VBool false),
+            mk_value (VBool true)))
   | CondCompare (left, op, right) ->
       let x = fresh_var "x" in
       let y = fresh_var "y" in

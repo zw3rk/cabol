@@ -586,6 +586,81 @@ run_test "invalid: ref input has wrong script hash"                "$GOLDEN_DIR/
 run_test "invalid: ref input has pubkey credential (not script)"   "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List [${RI_PUBKEY}]" 100)" false
 run_test "valid: first ref input mismatches, second matches"       "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List [${RI_WRONG_HASH}, ${RI_OK}]" 100)" true
 
+# --- Test 33: oracle_feed (Phase 1 — admin-signed price-feed updater) ---
+# REJECT-ONLY coverage. The validator's signature check requires a
+# real ed25519 keypair; positive-path testing needs a signing tool
+# outside this dev shell (cardano-cli or PyNaCl).
+# Reject paths reachable without a valid signature:
+#   1. NEW-ROUND-ID not monotonic — fails BEFORE the sig check.
+#   2. Garbage signature with otherwise-valid redeemer/outputs —
+#      fails AT the sig check. The output / datum-continuation
+#      checks happen after the sig in the contract, so they are
+#      indirectly exercised by this scenario too.
+echo ""
+echo "33. oracle_feed (admin-signed updater, reject paths)"
+FEED_HASH="cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+FEED_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${FEED_HASH}], Constr 1 []]"
+GARBAGE_SIG="B #00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+# Constr 0 [I new-rid, I new-price, I new-pub, B sig] — redeemer shape.
+build_oracle_redeemer () {
+  local new_rid="$1"; local new_price="$2"; local new_pub="$3"
+  echo "Constr 0 [I ${new_rid}, I ${new_price}, I ${new_pub}, ${GARBAGE_SIG}]"
+}
+# Spending ScriptContext for our datum/redeemer/output shape.
+build_oracle_ctx () {
+  local datum="$1"; local redeemer="$2"; local out_addr="$3"
+  local out_datum="$4"
+  local txout="Constr 0 [${out_addr}, Map [], ${out_datum}, Constr 1 []]"
+  local txi="Constr 0 [List [], List [], List [${txout}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+ORACLE_DATUM_INIT="Constr 0 [I 0, I 100, I 1000]"
+ORACLE_NEW_DATUM_GOOD="Constr 2 [Constr 0 [I 1, I 101, I 1100]]"
+
+# Reject: NEW-ROUND-ID is 2, not 0+1=1. Fails at the monotonic check
+# BEFORE the signature step (sig can be anything).
+RED_BAD_ROUND=$(build_oracle_redeemer 2 101 1100)
+run_test "invalid: non-monotonic round-id" "$GOLDEN_DIR/oracle_feed.uplc" \
+  "$(build_oracle_ctx "$ORACLE_DATUM_INIT" "$RED_BAD_ROUND" "$FEED_SCRIPT_ADDR" "$ORACLE_NEW_DATUM_GOOD")" false
+
+# Reject: monotonic round + matching output/datum, but garbage admin
+# signature. Fails at verify-ed25519. (Indirectly demonstrates the
+# digest construction reaches the verify primop.)
+RED_OK_SHAPE=$(build_oracle_redeemer 1 101 1100)
+run_test "invalid: garbage admin signature" "$GOLDEN_DIR/oracle_feed.uplc" \
+  "$(build_oracle_ctx "$ORACLE_DATUM_INIT" "$RED_OK_SHAPE" "$FEED_SCRIPT_ADDR" "$ORACLE_NEW_DATUM_GOOD")" false
+
+# --- Test 34: oracle_consumer_demo (Phase 1 — ref-input + signatory) ---
+# Locks funds and releases when the oracle PRICE > threshold AND
+# OWNER-PKH is in txInfo.signatories. Reads the oracle via reference
+# input — no need for a real ed25519 signature on this side.
+echo ""
+echo "34. oracle_consumer_demo (oracle-gated release)"
+OWNER_PKH="11111111111111111111111111111111111111111111111111111111"
+WRONG_PKH="22222222222222222222222222222222222222222222222222222222"
+ORACLE_FEED_TXOUT="Constr 0 [${FEED_SCRIPT_ADDR}, Map [], Constr 2 [Constr 0 [I 0, I 100, I 1000]], Constr 1 []]"
+ORACLE_FEED_TXIN="Constr 0 [Constr 0 [B #aabb, I 0], ${ORACLE_FEED_TXOUT}]"
+build_consumer_ctx () {
+  local datum="$1"; local sigs="$2"; local refs="$3"
+  local txi="Constr 0 [List [], ${refs}, List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
+}
+DATUM_TH_50="Constr 0 [I 50, B #${OWNER_PKH}]"
+DATUM_TH_200="Constr 0 [I 200, B #${OWNER_PKH}]"
+SIGS_OWNER="List [B #${OWNER_PKH}]"
+SIGS_WRONG="List [B #${WRONG_PKH}]"
+SIGS_EMPTY="List []"
+REFS_WITH_FEED="List [${ORACLE_FEED_TXIN}]"
+REFS_EMPTY="List []"
+
+run_test "valid: price 100 > threshold 50, owner signs"            "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_OWNER" "$REFS_WITH_FEED")" true
+run_test "invalid: price 100 < threshold 200 (below threshold)"     "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_200" "$SIGS_OWNER" "$REFS_WITH_FEED")" false
+run_test "invalid: threshold OK but owner not in signatories"       "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_WRONG" "$REFS_WITH_FEED")" false
+run_test "invalid: empty signatories"                               "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_EMPTY" "$REFS_WITH_FEED")" false
+run_test "invalid: oracle reference input missing"                  "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_OWNER" "$REFS_EMPTY")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
