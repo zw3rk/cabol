@@ -204,3 +204,31 @@ no current blocker.
 - **Desugaring pass (DEBT-D2)** — Major refactor, low immediate value.
 - **UPLC cost profiling** — pluc-based optimization targeting once
   pluc 0.2.x evaluates V3 Aiken outputs reliably.
+
+---
+
+## Contract Modelling Roadmap (Stage 4+)
+
+> Detailed designs: [`lode/CONTRACTS.md`](CONTRACTS.md)
+
+Following the deployable Stage-2 AMM and Stage-3 LP-token policy,
+the next set of demonstrator contracts has been scoped from a
+four-agent cross-domain survey (DeFi, NFT/marketplace, governance,
+infra/oracles). Seven phases, each landing a working contract plus
+the language primitives it forces into existence.
+
+| Phase | Contract                          | Primary new CABOL feature             |
+|-------|-----------------------------------|---------------------------------------|
+| 1     | Oracle aggregator (Charli3-style) | Reference inputs, threshold sigs      |
+| 2     | CDP vault (Indigo-style)          | Rational arithmetic via muldiv        |
+| 3     | Order-book DEX with batcher       | Multi-input matching, output lookup   |
+| 4     | Wormhole-style VAA verifier       | secp256k1 signature builtins          |
+| 5     | Governor + timelock + vote NFTs   | Dual time bounds, vote aggregation    |
+| 6     | CIP-68 NFT + JPG-style marketplace| Asset-name slicing, royalty splits    |
+| 7     | zk nullifier set (Tornado-style)  | BLS12-381 Groth16 verification        |
+
+Foundational language work (reference inputs, muldiv, multi-input
+matching, etc.) is sliced just-in-time across the phases that need
+it rather than landing in a single up-front block. Phases 1+2 form
+the "DeFi foundations" milestone; Phase 3 the "batching" milestone;
+Phases 4–7 ship independently as priorities emerge.
