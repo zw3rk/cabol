@@ -403,10 +403,17 @@ let show_select_script (name, hash) =
 let show_select_utxo (name, ref_id) =
   Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE \"%s\"." name ref_id
 
+(** Show SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "hash". *)
+let show_select_reference_input (name, hash) =
+  Printf.sprintf
+    "SELECT %s ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \"%s\"." name hash
+
 (** Expand a select_stmt into the right helper *)
 let show_select_stmt = function
   | SelectScript (name, hash) -> show_select_script (name, hash)
   | SelectUtxo (name, ref_id) -> show_select_utxo (name, ref_id)
+  | SelectReferenceInput (name, hash) ->
+      show_select_reference_input (name, hash)
 
 (** Show environment division *)
 let show_environment_division ed =

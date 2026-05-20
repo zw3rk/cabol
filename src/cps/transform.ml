@@ -904,71 +904,12 @@ let transform_procedure ctx proc_div =
 
     Plutus V3 validators receive a single ScriptContext argument (as Data).
     The preamble destructures it into the LINKAGE parameter bindings that
-    the contract body expects: datum (spending only), redeemer, and txInfo. *)
+    the contract body expects: datum (spending only), redeemer, and txInfo.
 
-(** Generate V3 preamble that destructures the single ScriptContext Data
-    parameter into LINKAGE bindings for the contract body.
-
-    ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
-    SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-    MintingScript  = Constr 0 [CurrencySymbol]
-
-    LINKAGE names are bound directly at extraction points (not via aliases)
-    so that field_info lookups in codegen resolve correctly even after
-    CPS optimization passes. *)
-let generate_v3_preamble (purpose : script_purpose) linkage_param_names body =
-  let assignments = assign_linkage_roles linkage_param_names in
-  let ctx_var = find_role_name assignments LContext "v3txInfo" in
-  let rdr_var = find_role_name assignments LRedeemer "v3redeemer" in
-  let datum_var = find_role_name assignments LDatum "v3datum" in
-
-  (* ScriptInfo destructuring (purpose-specific) *)
-  let with_scriptinfo body =
-    match purpose with
-    | Spending ->
-      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)] *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_si_pair" (
-        bind_primop PSndPair [TVar "v3_si_pair"] "v3_si_fields" (
-          bind_primop PTailList [TVar "v3_si_fields"] "v3_si_tail" (
-            bind_primop PHeadList [TVar "v3_si_tail"] "v3_maybeDatum" (
-              bind_primop PUnConstrData [TVar "v3_maybeDatum"] "v3_md_pair" (
-                bind_primop PSndPair [TVar "v3_md_pair"] "v3_md_fields" (
-                  bind_primop PHeadList [TVar "v3_md_fields"] datum_var
-                    body
-                )
-              )
-            )
-          )
-        )
-      )
-    | Minting ->
-      (* MintingScript = Constr 0 [CurrencySymbol]
-         Extract the minting script's own currency symbol and bind it
-         to CURRENT-POLICY-ID so contracts can reference it directly. *)
-      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_mint_pair" (
-        bind_primop PSndPair [TVar "v3_mint_pair"] "v3_mint_fields" (
-          bind_primop PHeadList [TVar "v3_mint_fields"] "CURRENT-POLICY-ID"
-            body
-        )
-      )
-  in
-
-  (* Destructure ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)] *)
-  bind_primop PUnConstrData [TVar "ctx"] "v3_ctx_pair" (
-    bind_primop PSndPair [TVar "v3_ctx_pair"] "v3_ctx_fields" (
-      bind_primop PHeadList [TVar "v3_ctx_fields"] ctx_var (
-        bind_primop PTailList [TVar "v3_ctx_fields"] "v3_ctx_tail1" (
-          bind_primop PHeadList [TVar "v3_ctx_tail1"] rdr_var (
-            bind_primop PTailList [TVar "v3_ctx_tail1"] "v3_ctx_tail2" (
-              bind_primop PHeadList [TVar "v3_ctx_tail2"] "v3_scriptInfo" (
-                with_scriptinfo body
-              )
-            )
-          )
-        )
-      )
-    )
-  )
+    [generate_v3_preamble] is defined further down the file because it
+    references [wrap_reference_input_lookups] which references
+    [bind_reference_input_lookup] which uses [hex_to_bytes]. Everything
+    is plain top-level let — the order is the only thing that matters. *)
 
 (** Parse hex string to raw bytes.
     Converts "ab01ff" → Bytes [0xab; 0x01; 0xff]. *)
@@ -1031,12 +972,280 @@ let bind_script_hash var_name hash_hex body =
   let hash_bytes = hex_to_bytes hash_hex in
   bind_primop PBData [mk_value (VByteString hash_bytes)] var_name body
 
+(** Synthesise the lookup of a single reference-input UTxO and bind
+    its inline datum.
+
+    Generated logic (informal):
+
+    {[
+      let walker = fix (lambda self. lambda lst.
+        if nullList lst then ERROR "reference input <name> not found"
+        else
+          let txInInfo = headList lst in
+          (* TxInInfo = Constr 0 [TxOutRef, TxOut] — TxOut at index 1 *)
+          let txOut    = field 1 of txInInfo in
+          let address  = field 0 of txOut in
+          let cred     = field 0 of address in
+          (* Credential = Constr 0 [pkh] | Constr 1 [scriptHash] *)
+          let tag      = fstPair (unConstrData cred) in
+          if tag = 1 then
+            let credHash = unBData (headList (sndPair (unConstrData cred))) in
+            if credHash = <target> then
+              let outDatum  = field 2 of txOut in
+              (* OutputDatum: Constr 0 = no, Constr 1 = hash, Constr 2 = inline *)
+              let dTag = fstPair (unConstrData outDatum) in
+              if dTag = 2 then
+                let <name> = headList (sndPair (unConstrData outDatum)) in
+                <body>
+              else ERROR "reference input <name> has no inline datum"
+            else self (tailList lst)
+          else self (tailList lst))
+      in walker txInfo.reference_inputs
+    ]} *)
+let bind_reference_input_lookup ~txinfo_var ~name ~hash_hex body =
+  let module H = Transform_v3_helpers in
+  let target_bytes = hex_to_bytes hash_hex in
+
+  (* Outer extraction: txInfo.reference_inputs as a List. *)
+  let ri_data = fresh_var "ri_data" in
+  let ri_list = fresh_var "ri_list" in
+
+  (* fix walker function — recursive closure binding. *)
+  let walker_fn = fresh_var "ri_walker" in
+  let self_var  = fresh_var "ri_self" in
+  let lst_var   = fresh_var "ri_lst" in
+
+  let not_found_msg =
+    Printf.sprintf "reference input %s not found" name
+  in
+  let no_inline_msg =
+    Printf.sprintf "reference input %s has no inline datum" name
+  in
+
+  (* Body of the recursive walker, parameterised over `lst_var`.
+
+     Reads bottom-up: each helper takes a continuation describing
+     what to do once the named primop has bound its result. We build
+     the innermost continuation first (extract inline datum + run
+     body) and wrap outward. *)
+  let walker_body =
+    let recurse =
+      let tail = fresh_var "ri_tail" in
+      bind_primop PTailList [TVar lst_var] tail
+        (TApp (TVar self_var, [TVar tail]))
+    in
+
+    (* Innermost: hash matched, datum extracted as Constr — verify
+       inline-datum tag (2) then bind the inner Data to <name>.
+
+       Note: [PFstPair] on [unConstrData]'s result returns the tag
+       directly as [Integer] (not [Data Integer]) per Plutus's typing
+       of [unConstrData : Data -> Pair Integer (List Data)] — we
+       compare with [PEq] without an extra [PUnIData] unwrap. *)
+    let extract_inline_datum to_flds =
+      let dw_d     = fresh_var "ri_dwd"   in
+      let d_pair   = fresh_var "ri_dpair" in
+      let d_tag    = fresh_var "ri_dtag"  in
+      let two_var  = fresh_var "ri_two"   in
+      let is_inline = fresh_var "ri_isinl" in
+      let k_inline  = fresh_cont "ri_inlk" in
+      let d_flds   = fresh_var "ri_dflds" in
+      let success_branch =
+        bind_primop PSndPair [TVar d_pair] d_flds
+          (bind_primop PHeadList [TVar d_flds] name body)
+      in
+      let tag_eq_2 =
+        TLetCont (k_inline, [is_inline],
+          TIf (TVar is_inline, success_branch, TError no_inline_msg),
+          TPrimApp (PEq, [TVar d_tag; TVar two_var], k_inline))
+      in
+      H.access_field_at to_flds 2 dw_d
+        (bind_primop PUnConstrData [TVar dw_d] d_pair
+           (bind_primop PFstPair [TVar d_pair] d_tag
+              (TLet (two_var, mk_value (VInt 2), tag_eq_2))))
+    in
+
+    (* When credential tag is 1 (Script), compare its hash to the
+       target. On match: extract inline datum. On miss: recurse. *)
+    let check_script_hash cred_pair to_flds =
+      let cred_flds   = fresh_var "ri_cred_flds" in
+      let cred_hash_d = fresh_var "ri_chd"       in
+      let cred_hash_b = fresh_var "ri_chb"       in
+      let target_bs   = fresh_var "ri_target"    in
+      let hash_match  = fresh_var "ri_hash_eq"   in
+      let k_hmatch    = fresh_cont "ri_hmatchk"  in
+      let chain =
+        TLetCont (k_hmatch, [hash_match],
+          TIf (TVar hash_match, extract_inline_datum to_flds, recurse),
+          TPrimApp (PEqualsByteString,
+            [TVar cred_hash_b; TVar target_bs], k_hmatch))
+      in
+      bind_primop PSndPair [TVar cred_pair] cred_flds
+        (bind_primop PHeadList [TVar cred_flds] cred_hash_d
+           (bind_primop PUnBData [TVar cred_hash_d] cred_hash_b
+              (TLet (target_bs, mk_value (VByteString target_bytes), chain))))
+    in
+
+    (* From the head TxInInfo: navigate to credential, branch on
+       tag. *)
+    let inspect_head_with head_in =
+      let in_flds     = fresh_var "ri_in_flds"   in
+      let txout_d     = fresh_var "ri_txout"     in
+      let to_flds     = fresh_var "ri_to_flds"   in
+      let addr_d      = fresh_var "ri_addr"      in
+      let addr_flds   = fresh_var "ri_addr_flds" in
+      let cred_d      = fresh_var "ri_cred"      in
+      let cred_pair   = fresh_var "ri_cred_pair" in
+      let cred_tag    = fresh_var "ri_cred_tag"  in
+      let one_var     = fresh_var "ri_one"       in
+      let is_script   = fresh_var "ri_isscript"  in
+      let k_isscr     = fresh_cont "ri_isscrk"   in
+      let tag_branch _to_flds_arg =
+        TLetCont (k_isscr, [is_script],
+          TIf (TVar is_script, check_script_hash cred_pair to_flds, recurse),
+          TPrimApp (PEq,
+            [TVar cred_tag; TVar one_var], k_isscr))
+      in
+      H.unpack_constr_fields head_in in_flds
+        (H.access_field_at in_flds 1 txout_d
+           (H.unpack_constr_fields txout_d to_flds
+              (H.access_field_at to_flds 0 addr_d
+                 (H.unpack_constr_fields addr_d addr_flds
+                    (H.access_field_at addr_flds 0 cred_d
+                       (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                          (bind_primop PFstPair [TVar cred_pair] cred_tag
+                             (TLet (one_var, mk_value (VInt 1),
+                                    tag_branch to_flds)))))))))
+    in
+
+    (* nullList? if so, fail; otherwise headList → inspect. *)
+    let is_empty = fresh_var "ri_empty"   in
+    let k_empty  = fresh_cont "ri_emptyk" in
+    let head_in  = fresh_var "ri_head"    in
+    let inspect_head =
+      bind_primop PHeadList [TVar lst_var] head_in
+        (inspect_head_with head_in)
+    in
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TError not_found_msg, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          walker_body])])])
+  in
+
+  (* Outer scaffolding: txInfo is a Constr — destructure to its
+     fields list, project field 1 (reference_inputs as Data List),
+     unwrap to a UPLC List, then apply the walker. *)
+  H.extract_txinfo_field txinfo_var
+    Cabol_common.Plutus_v3.TxInfo.reference_inputs ri_data (
+      bind_primop PUnListData [TVar ri_data] ri_list (
+        TLet (walker_fn, fix_term,
+          TApp (TVar walker_fn, [TVar ri_list]))))
+
+(** Wrap [body] with reference-input lookups for every
+    [SelectReferenceInput] declared in the ENVIRONMENT division.
+
+    The walks reference [txinfo_var] so this MUST be called from
+    inside the V3 preamble (where txInfo is bound), not before it. *)
+let wrap_reference_input_lookups ~txinfo_var bindings body =
+  List.fold_right (fun (name, hash_hex) acc ->
+    bind_reference_input_lookup ~txinfo_var ~name ~hash_hex acc
+  ) bindings body
+
+(** Generate V3 preamble that destructures the single ScriptContext Data
+    parameter into LINKAGE bindings for the contract body.
+
+    ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+    SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+    MintingScript  = Constr 0 [CurrencySymbol]
+
+    LINKAGE names are bound directly at extraction points (not via aliases)
+    so that field_info lookups in codegen resolve correctly even after
+    CPS optimization passes.
+
+    [ref_input_bindings] is the list of (name, script-hash-hex) pairs
+    declared via SELECT ... ASSIGN TO REFERENCE-INPUT. The preamble
+    synthesises a walker per binding inside the txInfo destructuring
+    chain so each binding sees txInfo in scope. *)
+let generate_v3_preamble (purpose : script_purpose) linkage_param_names
+                          ?(ref_input_bindings = []) body =
+  let assignments = assign_linkage_roles linkage_param_names in
+  let ctx_var = find_role_name assignments LContext "v3txInfo" in
+  let rdr_var = find_role_name assignments LRedeemer "v3redeemer" in
+  let datum_var = find_role_name assignments LDatum "v3datum" in
+
+  (* Reference-input bindings wrap the contract body before the rest
+     of the preamble plugs it in. They reference [ctx_var] (txInfo),
+     so they MUST appear inside the destructuring chain where ctx_var
+     is in scope — i.e. wrap body now, then let the preamble's chain
+     plug the wrapped term in as before. *)
+  let body =
+    wrap_reference_input_lookups ~txinfo_var:ctx_var ref_input_bindings body
+  in
+
+  (* ScriptInfo destructuring (purpose-specific) *)
+  let with_scriptinfo body =
+    match purpose with
+    | Spending ->
+      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)] *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_si_pair" (
+        bind_primop PSndPair [TVar "v3_si_pair"] "v3_si_fields" (
+          bind_primop PTailList [TVar "v3_si_fields"] "v3_si_tail" (
+            bind_primop PHeadList [TVar "v3_si_tail"] "v3_maybeDatum" (
+              bind_primop PUnConstrData [TVar "v3_maybeDatum"] "v3_md_pair" (
+                bind_primop PSndPair [TVar "v3_md_pair"] "v3_md_fields" (
+                  bind_primop PHeadList [TVar "v3_md_fields"] datum_var
+                    body
+                )
+              )
+            )
+          )
+        )
+      )
+    | Minting ->
+      (* MintingScript = Constr 0 [CurrencySymbol]
+         Extract the minting script's own currency symbol and bind it
+         to CURRENT-POLICY-ID so contracts can reference it directly. *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_mint_pair" (
+        bind_primop PSndPair [TVar "v3_mint_pair"] "v3_mint_fields" (
+          bind_primop PHeadList [TVar "v3_mint_fields"] "CURRENT-POLICY-ID"
+            body
+        )
+      )
+  in
+
+  (* Destructure ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)] *)
+  bind_primop PUnConstrData [TVar "ctx"] "v3_ctx_pair" (
+    bind_primop PSndPair [TVar "v3_ctx_pair"] "v3_ctx_fields" (
+      bind_primop PHeadList [TVar "v3_ctx_fields"] ctx_var (
+        bind_primop PTailList [TVar "v3_ctx_fields"] "v3_ctx_tail1" (
+          bind_primop PHeadList [TVar "v3_ctx_tail1"] rdr_var (
+            bind_primop PTailList [TVar "v3_ctx_tail1"] "v3_ctx_tail2" (
+              bind_primop PHeadList [TVar "v3_ctx_tail2"] "v3_scriptInfo" (
+                with_scriptinfo body
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
 (** Process SELECT statements from the ENVIRONMENT DIVISION.
 
     Wraps the body with bindings for each SELECT clause:
     * UTXO-REFERENCE → TxOutRef Data constant
       ([Constr 0 [B hash, I idx]])
-    * SCRIPT-HASH → Data ByteString constant ([B hash]) *)
+    * SCRIPT-HASH → Data ByteString constant ([B hash])
+    * REFERENCE-INPUT → handled separately in
+      [wrap_reference_input_lookups], not here. *)
 let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
   List.fold_right (fun stmt acc ->
     match stmt with
@@ -1044,6 +1253,12 @@ let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
         bind_utxo_reference name lit acc
     | Cabol_common.Ast.SelectScript (name, hash) ->
         bind_script_hash name hash acc
+    | Cabol_common.Ast.SelectReferenceInput _ ->
+        (* REFERENCE-INPUT bindings are synthesised by the V3 preamble
+           *after* it has destructured txInfo, since they iterate
+           [txInfo.reference_inputs]. They are handled in
+           [wrap_reference_input_lookups] below, not here. *)
+        acc
   ) select_stmts body
 
 (** Main transformation function *)
@@ -1125,9 +1340,30 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     | p :: _ -> p.loc
     | [] -> prog.procedure.loc
   in
+  (* Collect REFERENCE-INPUT bindings from the ENVIRONMENT division.
+     These get synthesised inside the V3 preamble (they need txInfo
+     in scope to iterate [reference_inputs]). *)
+  let ref_input_bindings =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectReferenceInput (n, h) -> Some (n, h)
+      | _ -> None)
+      prog.environment.node.reference_inputs
+  in
+  let ref_input_names = List.map fst ref_input_bindings in
+
+  (* The V3 preamble destructures [ctx] positionally into LINKAGE
+     param names that aren't reference-input records. Reference-input
+     records sit alongside in linkage_records (for field-resolution)
+     but the preamble binds them via the iterate-and-match walker
+     rather than positional argument extraction. *)
+  let positional_linkage_names =
+    List.filter (fun n -> not (List.mem n ref_input_names))
+      ctx.linkage_param_names
+  in
   let v3_body =
     Utils.with_stmt_loc preamble_loc (fun () ->
-      generate_v3_preamble purpose ctx.linkage_param_names body_with_selects)
+      generate_v3_preamble purpose positional_linkage_names
+        ~ref_input_bindings body_with_selects)
   in
   (* Pin the LINKAGE level-01 names themselves at [preamble_loc].
      The preamble binds them via destructuring, so every UPLC use

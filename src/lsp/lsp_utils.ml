@@ -43,6 +43,8 @@ let extract_symbols (prog : program) =
   let extract_select_stmt = function
     | SelectScript (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectUtxo (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
+    | SelectReferenceInput (name, _) ->
+        add_symbol name SymbolKind.Variable (dummy_loc)
   in
   
   (* Extract from divisions *)
@@ -577,11 +579,16 @@ let build_document_symbols (prog : program) =
         match stmt with
         | SelectScript (name, hash) ->
             let stmt_range = env_range in  (* We don't have individual locations *)
-            make_symbol (Printf.sprintf "REFERENCE-SCRIPT %s: %s" name hash) 
+            make_symbol (Printf.sprintf "REFERENCE-SCRIPT %s: %s" name hash)
               SymbolKind.File stmt_range []
         | SelectUtxo (name, ref) ->
             let stmt_range = env_range in
-            make_symbol (Printf.sprintf "REFERENCE-UTXO %s: %s" name ref) 
+            make_symbol (Printf.sprintf "REFERENCE-UTXO %s: %s" name ref)
+              SymbolKind.File stmt_range []
+        | SelectReferenceInput (name, hash) ->
+            let stmt_range = env_range in
+            make_symbol
+              (Printf.sprintf "REFERENCE-INPUT %s @ SCRIPT %s" name hash)
               SymbolKind.File stmt_range []
       ) env_div.node.reference_scripts in
       children := scripts @ !children
@@ -592,11 +599,16 @@ let build_document_symbols (prog : program) =
         match stmt with
         | SelectScript (name, hash) ->
             let stmt_range = env_range in
-            make_symbol (Printf.sprintf "INPUT-SCRIPT %s: %s" name hash) 
+            make_symbol (Printf.sprintf "INPUT-SCRIPT %s: %s" name hash)
               SymbolKind.File stmt_range []
         | SelectUtxo (name, ref) ->
             let stmt_range = env_range in
-            make_symbol (Printf.sprintf "INPUT-UTXO %s: %s" name ref) 
+            make_symbol (Printf.sprintf "INPUT-UTXO %s: %s" name ref)
+              SymbolKind.File stmt_range []
+        | SelectReferenceInput (name, hash) ->
+            let stmt_range = env_range in
+            make_symbol
+              (Printf.sprintf "INPUT-REFERENCE %s @ SCRIPT %s" name hash)
               SymbolKind.File stmt_range []
       ) env_div.node.reference_inputs in
       children := inputs @ !children

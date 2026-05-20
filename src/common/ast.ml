@@ -320,6 +320,13 @@ type paragraph = { name : identifier; sentences : sentence list }
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
+  | SelectReferenceInput of identifier * literal
+    (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "hash".
+        Declares that the V3 preamble must locate one entry in
+        [txInfo.reference_inputs] whose address has the given
+        script-credential hash and bind its inline datum to [name].
+        The CABOL author also declares a LINKAGE record of the
+        same [name] to describe the datum's shape. *)
 
 (** Script purpose determines the Plutus V3 ScriptInfo constructor *)
 type script_purpose =

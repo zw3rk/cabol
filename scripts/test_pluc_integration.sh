@@ -544,6 +544,48 @@ POOL_DATUM_BAD_LP="Constr 2 [Constr 0 [I 1100, I 1819, I 109]]"
 POOL_OUT_BADDAT_LP="Constr 0 [$SCRIPT_ADDR_LP, Map [], $POOL_DATUM_BAD_LP, Constr 1 []]"
 run_test "invalid: pool datum mis-records new supply"   "$GOLDEN_DIR/lp_token_policy.uplc" "$(mk_ctx_lp "$MINT_LP_OK" "$POOL_OUT_BADDAT_LP")" false
 
+# --- Test 32: ref_input_test (Phase 0.1 — reference-input lookup) ---
+# Exercises SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH.
+# The V3 preamble walks txInfo.reference_inputs to find one whose
+# address has script credential matching the declared hash, then
+# binds its inline datum to PRICE-FEED.
+echo ""
+echo "32. ref_input_test (reference-input lookup)"
+HASH_RI="abababababababababababababababababababababababababababab"
+SC_RI="Constr 1 [B #${HASH_RI}]"
+ADDR_RI="Constr 0 [${SC_RI}, Constr 1 []]"
+OTHER_HASH="cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+OTHER_SC="Constr 1 [B #${OTHER_HASH}]"
+OTHER_ADDR="Constr 0 [${OTHER_SC}, Constr 1 []]"
+PUBKEY_ADDR_RI="Constr 0 [Constr 0 [B #${HASH_RI}], Constr 1 []]"
+mk_ri_ctx () {
+  local ri_list="$1"
+  local price="$2"
+  local datum_inner="Constr 0 [I 7, I ${price}, I 1000]"
+  local _unused="$datum_inner"  # kept for grep visibility
+  local txi="Constr 0 [List [], ${ri_list}, List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
+}
+mk_ri () {
+  local addr="$1"
+  local price="$2"
+  local datum="Constr 2 [Constr 0 [I 7, I ${price}, I 1000]]"
+  local txo="Constr 0 [${addr}, Map [], ${datum}, Constr 1 []]"
+  echo "Constr 0 [Constr 0 [B #aabb, I 0], ${txo}]"
+}
+RI_OK=$(mk_ri "$ADDR_RI" 100)
+RI_BAD_PRICE=$(mk_ri "$ADDR_RI" 0)
+RI_WRONG_HASH=$(mk_ri "$OTHER_ADDR" 100)
+RI_PUBKEY=$(mk_ri "$PUBKEY_ADDR_RI" 100)
+
+run_test "valid: matching ref input with positive price"          "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List [${RI_OK}]" 100)" true
+run_test "invalid: matching ref input but non-positive price"      "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List [${RI_BAD_PRICE}]" 0)" false
+run_test "invalid: empty reference-input list"                     "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List []" 0)" false
+run_test "invalid: ref input has wrong script hash"                "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List [${RI_WRONG_HASH}]" 100)" false
+run_test "invalid: ref input has pubkey credential (not script)"   "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List [${RI_PUBKEY}]" 100)" false
+run_test "valid: first ref input mismatches, second matches"       "$GOLDEN_DIR/ref_input_test.uplc" "$(mk_ri_ctx "List [${RI_WRONG_HASH}, ${RI_OK}]" 100)" true
+
 # --- Summary ---
 echo ""
 echo "================================"

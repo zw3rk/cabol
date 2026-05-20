@@ -307,6 +307,11 @@ type paragraph = { name : identifier; sentences : sentence list }
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
+  | SelectReferenceInput of identifier * literal
+    (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "hash" —
+        binds [name] to the inline datum of the reference UTxO whose
+        address has the given script-credential hash. Author declares
+        a LINKAGE record of the same name for field-access shape. *)
 
 (** {1 Program Divisions} *)
 

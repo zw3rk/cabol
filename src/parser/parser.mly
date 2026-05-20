@@ -33,7 +33,7 @@ let opt_value = function
 /* Token declarations */
 %token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF SCRIPT_PURPOSE SPENDING MINTING
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
-%token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE
+%token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE REFERENCE_INPUT
 %token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
@@ -174,8 +174,12 @@ reference_script_control:
 
 reference_input_control:
   | REFERENCE_INPUT_CONTROL DOT
-    stmts = list(select_utxo_statement)
+    stmts = list(reference_input_statement)
     { stmts }
+
+reference_input_statement:
+  | s = select_utxo_statement              { s }
+  | s = select_reference_input_statement   { s }
 
 select_script_statement:
   | SELECT id = IDENTIFIER ASSIGN TO SCRIPT_HASH hash = STRING_LITERAL DOT
@@ -184,6 +188,11 @@ select_script_statement:
 select_utxo_statement:
   | SELECT id = IDENTIFIER ASSIGN TO UTXO_REFERENCE ref = STRING_LITERAL DOT
     { SelectUtxo (id, ref) }
+
+select_reference_input_statement:
+  | SELECT id = IDENTIFIER ASSIGN TO REFERENCE_INPUT
+      AT SCRIPT_HASH hash = STRING_LITERAL DOT
+    { SelectReferenceInput (id, hash) }
 
 /* DATA DIVISION */
 data_division:
