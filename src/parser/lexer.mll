@@ -141,6 +141,7 @@ rule token = parse
       | "SCRIPT-HASH" -> SCRIPT_HASH
       | "UTXO-REFERENCE" -> UTXO_REFERENCE
       | "REFERENCE-INPUT" -> REFERENCE_INPUT
+      | "TX-INPUT" -> TX_INPUT
       
       (* DATA DIVISION keywords *)
       | "DATA" -> DATA
@@ -389,6 +390,7 @@ let string_of_token = function
   | Parser.SCRIPT_HASH -> "SCRIPT-HASH"
   | Parser.UTXO_REFERENCE -> "UTXO-REFERENCE"
   | Parser.REFERENCE_INPUT -> "REFERENCE-INPUT"
+  | Parser.TX_INPUT -> "TX-INPUT"
   | Parser.DATA -> "DATA"
   | Parser.WORKING_STORAGE -> "WORKING-STORAGE"
   | Parser.LINKAGE -> "LINKAGE"

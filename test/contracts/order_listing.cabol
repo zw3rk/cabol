@@ -1,0 +1,77 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ORDER-LISTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-22".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 3 — order-listing spending validator.
+      *
+      * An order UTxO sits at this script address, locking some
+      * amount of an OFFER asset in exchange for a minimum amount
+      * of a WANT asset to be paid to the owner. A batcher consumes
+      * the order in a tx that also consumes the pool UTxO and
+      * produces matched outputs. The owner can cancel at any time.
+      *
+      * Two redeemer paths:
+      *   0 — CANCEL : owner-signed; the order's locked OFFER value
+      *                returns to the owner via the tx outputs.
+      *   1 — MATCH  : the same tx must also consume a UTxO at the
+      *                pool script. Validator checks that
+      *                cross-script coordination is happening, plus
+      *                the deadline has not passed.
+      *
+      * v1 limitation: the MATCH path does NOT enforce that some
+      * output to OWNER-PKH carries ≥ MIN-WANT of (WANT-POLICY,
+      * WANT-NAME). That requires a new value-paid-to-pubkey
+      * primitive (Phase 3 v2 follow-up). For demo, MATCH trusts
+      * the batcher to construct the matching output correctly;
+      * the orderer's off-chain code refuses to sign / submit if
+      * the tx doesn't pay them out.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababababab".
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 ORDER-DATUM.
+           05 OWNER-PKH       PIC X(28).
+           05 OFFER-POLICY    PIC X(28).
+           05 OFFER-NAME      PIC X(32).
+           05 OFFER-AMOUNT    PIC S9(18) USAGE COMP-5.
+           05 WANT-POLICY     PIC X(28).
+           05 WANT-NAME       PIC X(32).
+           05 MIN-WANT        PIC S9(18) USAGE COMP-5.
+           05 DEADLINE        PIC S9(18) USAGE COMP-5.
+      *
+       01 ORDER-REDEEMER.
+           05 ACTION-TAG      PIC 9(1).
+              88 ACTION-CANCEL    VALUE 0.
+              88 ACTION-MATCH     VALUE 1.
+      *
+       01 ORDER-CONTEXT.
+           05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       DISPATCH.
+           EVALUATE TRUE
+              WHEN ACTION-CANCEL    PERFORM HANDLE-CANCEL
+              WHEN ACTION-MATCH     PERFORM HANDLE-MATCH
+              WHEN OTHER REJECT BECAUSE "unknown order action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- CANCEL ----------------------------------------------------
+       HANDLE-CANCEL.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+      * --- MATCH -----------------------------------------------------
+       HANDLE-MATCH.
+           VALIDATE TIME-RANGE IS BEFORE DEADLINE.
+           ASSERT TX-INPUT AT SCRIPT-HASH POOL-SCRIPT.
+
+       END CONTRACT ORDER-LISTING.

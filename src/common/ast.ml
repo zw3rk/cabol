@@ -294,6 +294,13 @@ and assert_type =
   | AssertOutputHasDatum of integer * identifier
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier
+  | AssertTxInputAtScriptHash of identifier
+    (** ASSERT TX-INPUT AT SCRIPT-HASH <id> — passes when at least
+        one entry in [txInfo.inputs] has a Script payment credential
+        whose hash equals the Data ByteString bound to <id>. Used
+        for cross-script coordination: "this validator's tx must
+        also consume a UTxO at the named script" (Phase 3 order →
+        pool matching). *)
 
 and perform_stmt =
   | PerformParagraph of identifier

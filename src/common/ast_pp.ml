@@ -150,6 +150,8 @@ let show_assert_type = function
       Printf.sprintf "OUTPUT %d HAS-DATUM-CONSTR %d WITH %s" n tag
         (String.concat ", " (List.map show_operand ops))
   | AssertMintedValue id -> Printf.sprintf "MINTED-VALUE IS %s" id
+  | AssertTxInputAtScriptHash id ->
+      Printf.sprintf "TX-INPUT AT SCRIPT-HASH %s" id
 
 (** Show statement *)
 let rec show_statement = function

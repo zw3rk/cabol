@@ -170,7 +170,8 @@ let rec collect_stmt_locs value_map acc stmt =
         | AssertOutputAtScriptHash (_, id)
         | AssertOutputHasDatum (_, id)
         | AssertOutputMatches (_, id)
-        | AssertMintedValue id -> (id, stmt.loc) :: acc
+        | AssertMintedValue id
+        | AssertTxInputAtScriptHash id -> (id, stmt.loc) :: acc
         | AssertOutputDatumConstr (_, _, ops) ->
             (* Variadic Constr datum uses operands rather than a
                single named identifier. Collect identifiers from

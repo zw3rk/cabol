@@ -462,6 +462,97 @@ let transform_assert ctx = function
                   Cabol_common.Plutus_v3.TxOut.address addr_data
                   drill_address)))))
 
+  | AssertTxInputAtScriptHash id ->
+      (* Walks txInfo.inputs (each entry is a TxInInfo = Constr 0
+         [TxOutRef, TxOut]). For each TxOut, drill address →
+         credential. If credential is Constr 1 [B hash] (Script
+         credential) AND hash equals the SELECT-bound Data
+         ByteString, accept. Else recurse on the tail. Fails when
+         the list is exhausted without a match.
+
+         Used by Phase 3 order-matching to assert "the tx is also
+         consuming a UTxO at the pool script" without binding the
+         pool's datum — pure existence check. *)
+      let target_hash_var = fresh_var "atin_target"  in
+      let txinfo          = find_txinfo_var ctx.linkage_param_names in
+      let inputs_data     = fresh_var "atin_ins_d"   in
+      let inputs_list     = fresh_var "atin_ins_l"   in
+      let walker_fn       = fresh_var "atin_walker"  in
+      let self_var        = fresh_var "atin_self"    in
+      let lst_var         = fresh_var "atin_lst"     in
+      let head_in         = fresh_var "atin_head"    in
+      let in_flds         = fresh_var "atin_in_flds" in
+      let txout_d         = fresh_var "atin_txout"   in
+      let to_flds         = fresh_var "atin_to_flds" in
+      let addr_d          = fresh_var "atin_addr"    in
+      let addr_flds       = fresh_var "atin_addr_flds" in
+      let cred_d          = fresh_var "atin_cred"    in
+      let cred_pair       = fresh_var "atin_cred_pair" in
+      let cred_tag        = fresh_var "atin_cred_tag"  in
+      let one_var         = fresh_var "atin_one"     in
+      let is_script       = fresh_var "atin_isscr"   in
+      let cred_flds       = fresh_var "atin_cred_flds" in
+      let actual_hash     = fresh_var "atin_hash"    in
+      let hash_eq         = fresh_var "atin_hash_eq" in
+      let is_empty        = fresh_var "atin_empty"   in
+      let tail_lst        = fresh_var "atin_tail"    in
+      let k_empty         = fresh_cont "atin_emptyk" in
+      let k_isscr         = fresh_cont "atin_isscrk" in
+      let k_hash          = fresh_cont "atin_hashk"  in
+      let fail_term =
+        TError (Printf.sprintf
+          "ASSERT TX-INPUT AT SCRIPT-HASH %s failed" id)
+      in
+      let recurse =
+        bind_primop PTailList [TVar lst_var] tail_lst
+          (TApp (TVar self_var, [TVar tail_lst]))
+      in
+      let hash_match_branch =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_hash, [hash_eq],
+              TIf (TVar hash_eq, mk_value VUnit, recurse),
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar target_hash_var], k_hash))))
+      in
+      let inspect_head_body =
+        unpack_constr_fields head_in in_flds
+          (access_field_at in_flds 1 txout_d
+            (unpack_constr_fields txout_d to_flds
+              (access_field_at to_flds 0 addr_d
+                (unpack_constr_fields addr_d addr_flds
+                  (access_field_at addr_flds 0 cred_d
+                    (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                      (bind_primop PFstPair [TVar cred_pair] cred_tag
+                        (TLet (one_var, mk_value (VInt 1),
+                          TLetCont (k_isscr, [is_script],
+                            TIf (TVar is_script, hash_match_branch, recurse),
+                            TPrimApp (PEq,
+                              [TVar cred_tag; TVar one_var], k_isscr)))))))))))
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar lst_var] head_in inspect_head_body
+      in
+      let walker_body =
+        TLetCont (k_empty, [is_empty],
+          TIf (TVar is_empty, fail_term, inspect_head),
+          TPrimApp (PNullList, [TVar lst_var], k_empty))
+      in
+      let fix_term =
+        TApp (TValue (VBuiltin "fix"), [
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar self_var;
+            TApp (TValue (VBuiltin "lambda"), [
+              TVar lst_var;
+              walker_body])])])
+      in
+      lift_identifier_to_data ctx id target_hash_var
+        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.inputs
+          inputs_data
+          (bind_primop PUnListData [TVar inputs_data] inputs_list
+            (TLet (walker_fn, fix_term,
+              TApp (TVar walker_fn, [TVar inputs_list])))))
+
 (** {2 INSPECT statement transforms} *)
 
 (** Transform INSPECT statement into CPS code.

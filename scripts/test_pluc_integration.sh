@@ -791,6 +791,78 @@ run_test "valid: CLOSE owner-signed" "$GOLDEN_DIR/cdp_vault.uplc" \
 run_test "invalid: CLOSE without owner signature" "$GOLDEN_DIR/cdp_vault.uplc" \
   "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
 
+# --- Test 36: tx_input_at_script_test (Phase 3 — ASSERT TX-INPUT primitive) ---
+# Smoke-tests the bare ASSERT TX-INPUT AT SCRIPT-HASH primitive. The
+# validator passes iff one of txInfo.inputs has a Script credential
+# whose hash matches the SELECT-bound script-hash literal.
+echo ""
+echo "36. tx_input_at_script_test (ASSERT TX-INPUT)"
+TXIA_HASH="abababababababababababababababababababababababababababab"
+TXIA_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${TXIA_HASH}], Constr 1 []]"
+TXIA_PUBKEY_ADDR="Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []]"
+build_txininfo () {
+  local addr="$1"
+  echo "Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${addr}, Map [], Constr 0 [], Constr 1 []]]"
+}
+build_txia_ctx () {
+  local inputs="$1"
+  local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
+}
+TXIA_MATCH=$(build_txininfo "$TXIA_SCRIPT_ADDR")
+TXIA_NOMATCH=$(build_txininfo "$TXIA_PUBKEY_ADDR")
+run_test "valid: tx input at matching script hash"        "$GOLDEN_DIR/tx_input_at_script_test.uplc" "$(build_txia_ctx "List [${TXIA_MATCH}]")"   true
+run_test "invalid: tx input has pubkey credential"        "$GOLDEN_DIR/tx_input_at_script_test.uplc" "$(build_txia_ctx "List [${TXIA_NOMATCH}]")" false
+run_test "invalid: empty input list"                       "$GOLDEN_DIR/tx_input_at_script_test.uplc" "$(build_txia_ctx "List []")"               false
+run_test "valid: matching input second in a 2-element list" "$GOLDEN_DIR/tx_input_at_script_test.uplc" "$(build_txia_ctx "List [${TXIA_NOMATCH}, ${TXIA_MATCH}]")" true
+
+# --- Test 37: order_listing (Phase 3 — first cross-script demo) ---
+# Order-book listing with CANCEL (owner-signed) + MATCH (deadline +
+# pool-input assertion). v1 trusts the batcher to construct the
+# owner's payout output — the value-paid-to-pubkey primitive that
+# would enforce it lands in Phase 3 v2.
+echo ""
+echo "37. order_listing (CANCEL + MATCH paths)"
+ORDER_OWNER_PKH="${OWNER_PKH}"
+ORDER_POOL_HASH="${TXIA_HASH}"
+ORDER_POOL_ADDR="${TXIA_SCRIPT_ADDR}"
+ORDER_POOL_TXIN=$(build_txininfo "$ORDER_POOL_ADDR")
+ORDER_USER_TXIN=$(build_txininfo "$TXIA_PUBKEY_ADDR")
+ORDER_DEADLINE=1000
+# Offer: 100 of (B #01..., B #AA...); Want: 50 of (B #02..., B #BB...).
+build_order_datum () {
+  local pkh="$1"; local deadline="$2"
+  echo "Constr 0 [B #${pkh}, B #0101010101010101010101010101010101010101010101010101010101, B #aaaa, I 100, B #0202020202020202020202020202020202020202020202020202020202, B #bbbb, I 50, I ${deadline}]"
+}
+build_order_redeemer () { echo "Constr 0 [I $1]"; }
+build_order_ctx () {
+  local datum="$1"; local redeemer="$2"; local sigs="$3"
+  local inputs="$4"; local upper_bound_extended="$5"
+  local vr="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [${upper_bound_extended}, B #01]]"
+  local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], ${vr}, ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+ORDER_DATUM=$(build_order_datum "$ORDER_OWNER_PKH" "$ORDER_DEADLINE")
+RED_CANCEL=$(build_order_redeemer 0)
+RED_MATCH=$(build_order_redeemer 1)
+UB_BEFORE_DL="Constr 1 [I 999]"
+UB_AFTER_DL="Constr 1 [I 2000]"
+SIGS_ORDER_OWNER="List [B #${ORDER_OWNER_PKH}]"
+SIGS_ORDER_EMPTY="List []"
+
+run_test "valid: CANCEL with owner signature" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx "$ORDER_DATUM" "$RED_CANCEL" "$SIGS_ORDER_OWNER" "List []" "$UB_BEFORE_DL")" true
+run_test "invalid: CANCEL without owner signature" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx "$ORDER_DATUM" "$RED_CANCEL" "$SIGS_ORDER_EMPTY" "List []" "$UB_BEFORE_DL")" false
+run_test "valid: MATCH with pool input, before deadline" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$UB_BEFORE_DL")" true
+run_test "invalid: MATCH with no pool input" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_USER_TXIN}]" "$UB_BEFORE_DL")" false
+run_test "invalid: MATCH after deadline expired" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$UB_AFTER_DL")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

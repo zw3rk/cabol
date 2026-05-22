@@ -279,6 +279,10 @@ and assert_type =
   | AssertOutputHasDatum of integer * identifier
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier
+  | AssertTxInputAtScriptHash of identifier
+    (** ASSERT TX-INPUT AT SCRIPT-HASH <id> — at least one
+        txInfo.inputs entry has a Script payment credential whose
+        hash matches the Data ByteString bound to <id>. *)
 
 and perform_stmt =
   | PerformParagraph of identifier

@@ -1,5 +1,5 @@
 
-** Conflict (shift/reduce) in state 511.
+** Conflict (shift/reduce) in state 515.
 ** Token involved: NOT
 ** This state is reached from program after reading:
 
@@ -20,7 +20,7 @@ identification_division option(environment_division) option(data_division) proce
                                                                                                                  SUBTRACT operand FROM operand size_error_handlers END_SUBTRACT 
                                                                                                                                                (?)
 
-** In state 511, looking ahead at NOT, reducing production
+** In state 515, looking ahead at NOT, reducing production
 ** add_statement -> ADD operand TO operand
 ** is permitted because of the following sub-derivation:
 
@@ -30,7 +30,7 @@ ON SIZE ERROR nonempty_list(statement) // lookahead token is inherited
               add_statement // lookahead token is inherited
               ADD operand TO operand . 
 
-** In state 511, looking ahead at NOT, shifting is permitted
+** In state 515, looking ahead at NOT, shifting is permitted
 ** because of the following sub-derivation:
 
 on_size_error_clause option(not_on_size_error_clause) 
