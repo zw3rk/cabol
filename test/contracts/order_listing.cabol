@@ -20,13 +20,10 @@
       *                cross-script coordination is happening, plus
       *                the deadline has not passed.
       *
-      * v1 limitation: the MATCH path does NOT enforce that some
-      * output to OWNER-PKH carries ≥ MIN-WANT of (WANT-POLICY,
-      * WANT-NAME). That requires a new value-paid-to-pubkey
-      * primitive (Phase 3 v2 follow-up). For demo, MATCH trusts
-      * the batcher to construct the matching output correctly;
-      * the orderer's off-chain code refuses to sign / submit if
-      * the tx doesn't pay them out.
+      * v2: the MATCH path also enforces that OWNER-PKH receives
+      * at least MIN-WANT of (WANT-POLICY, WANT-NAME) summed across
+      * all tx outputs going to that owner. Uses the
+      * value-paid-to-pubkey primitive (Phase 3 v2).
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -37,6 +34,10 @@
                "abababababababababababababababababababababababababababab".
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PAYOUT.
+           05 WS-PAID-AMOUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
        01 ORDER-DATUM.
            05 OWNER-PKH       PIC X(28).
@@ -73,5 +74,13 @@
        HANDLE-MATCH.
            VALIDATE TIME-RANGE IS BEFORE DEADLINE.
            ASSERT TX-INPUT AT SCRIPT-HASH POOL-SCRIPT.
+      *    Enforce the orderer's payout: outputs paying OWNER-PKH
+      *    must carry at least MIN-WANT of (WANT-POLICY, WANT-NAME).
+           CALL "value-paid-to-pubkey"
+              USING OWNER-PKH WANT-POLICY WANT-NAME
+              RETURNING WS-PAID-AMOUNT.
+           IF WS-PAID-AMOUNT IS LESS THAN MIN-WANT
+              REJECT BECAUSE "owner not paid at least MIN-WANT"
+           END-IF.
 
        END CONTRACT ORDER-LISTING.

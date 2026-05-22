@@ -226,3 +226,134 @@ let mint_value_pair_list ctx =
     Cabol_common.Plutus_v3.TxInfo.mint mint_data (
       bind_primop PUnMapData [TVar mint_data] unmap_result
         (TVar unmap_result))
+
+(** {2 value-paid-to-pubkey lookup}
+
+    Sum the [(policy, name)] amount across every entry in
+    [txInfo.outputs] whose address has a [PubKeyCredential]
+    matching [pkh_data_term]. Unlike [value_of_asset_lookup] which
+    operates on a single output's value Map, this folds over the
+    whole output list with an integer accumulator.
+
+    The function is curried at the fix-combinator level: the
+    walker takes [(lst, acc)] arguments and recurses with the tail
+    and (acc + this_output_contribution). Per-output:
+      - If the address's payment credential is Constr 0 (PubKey)
+        AND the inner hash equals [pkh_data_term], we [unMapData]
+        the value field, run the two-level
+        [value_of_asset_lookup] for [(policy, name)], and add the
+        amount to [acc].
+      - Otherwise the output contributes 0 and [acc] passes
+        through.
+
+    Returns a CPS term that evaluates to the final integer sum. *)
+let value_paid_to_pubkey_lookup ctx
+    ~pkh_data_term ~policy_data_term ~name_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outputs_d  = fresh_var "vpp_outs_d" in
+  let outputs_l  = fresh_var "vpp_outs_l" in
+  let walker_fn  = fresh_var "vpp_walker"  in
+  let self_var   = fresh_var "vpp_self"    in
+  let lst_var    = fresh_var "vpp_lst"     in
+  let acc_var    = fresh_var "vpp_acc"     in
+  let zero_v     = fresh_var "vpp_zero"    in
+
+  (* Bind the (possibly-complex) input Data terms to fresh
+     variables once, so the per-iteration walker references them
+     as simple TVar rather than re-evaluating the lift chain
+     N output iterations × K policy iterations. *)
+  let pkh_var    = fresh_var "vpp_pkh_b"    in
+  let policy_var = fresh_var "vpp_policy_b" in
+  let name_var   = fresh_var "vpp_name_b"   in
+  let pkh_ref    = TVar pkh_var    in
+  let policy_ref = TVar policy_var in
+  let name_ref   = TVar name_var   in
+
+  (* per-iteration fresh names *)
+  let head_out   = fresh_var "vpp_head"    in
+  let out_flds   = fresh_var "vpp_oflds"   in
+  let addr_d     = fresh_var "vpp_addr"    in
+  let addr_flds  = fresh_var "vpp_aflds"   in
+  let cred_d     = fresh_var "vpp_cred"    in
+  let cred_pair  = fresh_var "vpp_cpair"   in
+  let cred_tag   = fresh_var "vpp_ctag"    in
+  let cred_flds  = fresh_var "vpp_cflds"   in
+  let actual_pkh = fresh_var "vpp_apkh"    in
+  let value_d    = fresh_var "vpp_val"     in
+  let outer_pairs = fresh_var "vpp_outer"  in
+  let amt_var    = fresh_var "vpp_amt"     in
+  let new_acc    = fresh_var "vpp_acc1"    in
+  let tail_lst   = fresh_var "vpp_tail"    in
+  let is_empty   = fresh_var "vpp_empty"   in
+  let is_pubkey  = fresh_var "vpp_ispk"    in
+  let pkh_match  = fresh_var "vpp_match"   in
+  let zero_int   = fresh_var "vpp_pkzero"  in
+
+  let k_empty    = fresh_cont "vpp_empk"   in
+  let k_ispk     = fresh_cont "vpp_pkk"    in
+  let k_match    = fresh_cont "vpp_mtk"    in
+  let k_add      = fresh_cont "vpp_addk"   in
+
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let on_pkh_match =
+    access_field_at out_flds 1 value_d
+      (bind_primop PUnMapData [TVar value_d] outer_pairs
+        (TLet (amt_var,
+          value_of_asset_lookup
+            ~policy_data_term:policy_ref ~name_data_term:name_ref
+            (TVar outer_pairs),
+          TLetCont (k_add, [new_acc],
+            recurse_with (TVar new_acc),
+            TPrimApp (PAdd, [TVar acc_var; TVar amt_var], k_add)))))
+  in
+  let check_pkh =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_pkh
+        (TLetCont (k_match, [pkh_match],
+          TIf (TVar pkh_match, on_pkh_match, recurse_with (TVar acc_var)),
+          TPrimApp (PEqualsData,
+            [TVar actual_pkh; pkh_ref], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_out
+      (unpack_constr_fields head_out out_flds
+        (access_field_at out_flds 0 addr_d
+          (unpack_constr_fields addr_d addr_flds
+            (access_field_at addr_flds 0 cred_d
+              (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                (bind_primop PFstPair [TVar cred_pair] cred_tag
+                  (TLet (zero_int, mk_value (VInt 0),
+                    TLetCont (k_ispk, [is_pubkey],
+                      TIf (TVar is_pubkey, check_pkh,
+                           recurse_with (TVar acc_var)),
+                      TPrimApp (PEq,
+                        [TVar cred_tag; TVar zero_int], k_ispk))))))))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (pkh_var, pkh_data_term,
+    TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.outputs outputs_d
+          (bind_primop PUnListData [TVar outputs_d] outputs_l
+            (TLet (walker_fn, fix_term,
+              TLet (zero_v, mk_value (VInt 0),
+                TApp (TVar walker_fn,
+                  [TVar outputs_l; TVar zero_v]))))))))

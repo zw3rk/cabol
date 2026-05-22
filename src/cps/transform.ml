@@ -592,6 +592,28 @@ and value_of_mint_asset ctx call =
         "value-of-mint-asset requires (policy, name) and a \
          RETURNING variable")
 
+(** [value-paid-to-pubkey pkh policy name] — folds over
+    [txInfo.outputs], summing [(policy, name)] amount across every
+    entry whose address has a [PubKeyCredential] matching [pkh].
+    Returns the total. Used by order-book validators to enforce
+    "owner gets at least MIN-WANT of the WANT asset" without
+    requiring the matcher to know which output index pays the
+    owner. *)
+and value_paid_to_pubkey ctx call =
+  match call.using_params, call.returning with
+  | [pkh_op; policy_op; name_op], Some result ->
+      let pkh_data_term    = Transform_expr.lift_operand_to_data ctx pkh_op in
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.value_paid_to_pubkey_lookup ctx
+          ~pkh_data_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-paid-to-pubkey requires (pkh, policy, name) and \
+         a RETURNING variable")
+
 (** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
 and get_current_time ctx call =
   match call.using_params, call.returning with
@@ -670,6 +692,7 @@ and transform_call_stmt ctx call =
     (* V3 ScriptContext probes. *)
     ("value-of-output-asset", value_of_output_asset);
     ("value-of-mint-asset",   value_of_mint_asset);
+    ("value-paid-to-pubkey",  value_paid_to_pubkey);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

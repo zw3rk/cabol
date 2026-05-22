@@ -852,16 +852,42 @@ UB_AFTER_DL="Constr 1 [I 2000]"
 SIGS_ORDER_OWNER="List [B #${ORDER_OWNER_PKH}]"
 SIGS_ORDER_EMPTY="List []"
 
+# Owner payout TxOut — pubkey credential = OWNER-PKH, value carries
+# WANT-POLICY=B #0202...02 + WANT-NAME=B #bbbb at the given amount.
+build_owner_payout () {
+  local amount="$1"
+  local addr="Constr 0 [Constr 0 [B #${ORDER_OWNER_PKH}], Constr 1 []]"
+  local val="Map [(B #0202020202020202020202020202020202020202020202020202020202, Map [(B #bbbb, I ${amount})])]"
+  echo "Constr 0 [${addr}, ${val}, Constr 0 [], Constr 1 []]"
+}
+build_order_ctx_with_outputs () {
+  local datum="$1"; local redeemer="$2"; local sigs="$3"
+  local inputs="$4"; local outputs="$5"; local upper="$6"
+  local vr="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [${upper}, B #01]]"
+  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], ${vr}, ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+PAYOUT_OK=$(build_owner_payout 50)
+PAYOUT_LOW=$(build_owner_payout 30)
+PAYOUT_OUTPUTS_OK="List [${PAYOUT_OK}]"
+PAYOUT_OUTPUTS_LOW="List [${PAYOUT_LOW}]"
+PAYOUT_OUTPUTS_NONE="List []"
+
 run_test "valid: CANCEL with owner signature" "$GOLDEN_DIR/order_listing.uplc" \
-  "$(build_order_ctx "$ORDER_DATUM" "$RED_CANCEL" "$SIGS_ORDER_OWNER" "List []" "$UB_BEFORE_DL")" true
+  "$(build_order_ctx_with_outputs "$ORDER_DATUM" "$RED_CANCEL" "$SIGS_ORDER_OWNER" "List []" "$PAYOUT_OUTPUTS_NONE" "$UB_BEFORE_DL")" true
 run_test "invalid: CANCEL without owner signature" "$GOLDEN_DIR/order_listing.uplc" \
-  "$(build_order_ctx "$ORDER_DATUM" "$RED_CANCEL" "$SIGS_ORDER_EMPTY" "List []" "$UB_BEFORE_DL")" false
-run_test "valid: MATCH with pool input, before deadline" "$GOLDEN_DIR/order_listing.uplc" \
-  "$(build_order_ctx "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$UB_BEFORE_DL")" true
+  "$(build_order_ctx_with_outputs "$ORDER_DATUM" "$RED_CANCEL" "$SIGS_ORDER_EMPTY" "List []" "$PAYOUT_OUTPUTS_NONE" "$UB_BEFORE_DL")" false
+run_test "valid: MATCH with pool input + owner paid 50 ≥ 50" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx_with_outputs "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$PAYOUT_OUTPUTS_OK" "$UB_BEFORE_DL")" true
+run_test "invalid: MATCH but owner paid only 30 < 50" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx_with_outputs "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$PAYOUT_OUTPUTS_LOW" "$UB_BEFORE_DL")" false
+run_test "invalid: MATCH but no payout output to owner at all" "$GOLDEN_DIR/order_listing.uplc" \
+  "$(build_order_ctx_with_outputs "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$PAYOUT_OUTPUTS_NONE" "$UB_BEFORE_DL")" false
 run_test "invalid: MATCH with no pool input" "$GOLDEN_DIR/order_listing.uplc" \
-  "$(build_order_ctx "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_USER_TXIN}]" "$UB_BEFORE_DL")" false
+  "$(build_order_ctx_with_outputs "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_USER_TXIN}]" "$PAYOUT_OUTPUTS_OK" "$UB_BEFORE_DL")" false
 run_test "invalid: MATCH after deadline expired" "$GOLDEN_DIR/order_listing.uplc" \
-  "$(build_order_ctx "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$UB_AFTER_DL")" false
+  "$(build_order_ctx_with_outputs "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$PAYOUT_OUTPUTS_OK" "$UB_AFTER_DL")" false
 
 # --- Test 38: iusd_policy (Phase 2 v3 — iUSD minting policy) ---
 # Authorises mint/burn only when a vault validator UTxO is being
