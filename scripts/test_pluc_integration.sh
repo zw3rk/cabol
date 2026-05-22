@@ -661,14 +661,15 @@ run_test "invalid: threshold OK but owner not in signatories"       "$GOLDEN_DIR
 run_test "invalid: empty signatories"                               "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_EMPTY" "$REFS_WITH_FEED")" false
 run_test "invalid: oracle reference input missing"                  "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_OWNER" "$REFS_EMPTY")" false
 
-# --- Test 35: cdp_vault (Phase 2 — Indigo-style CDP, 3 paths) ---
-# DEPOSIT (add collateral, owner-signed), WITHDRAW (remove + ratio
-# check), MINT (increase debt + ratio check). Oracle PRICE is read
-# from a reference input at the Phase 1 oracle's hash. Ratio test:
-# coll × price × 10000 ≥ MIN_RATIO_BPS × debt × 10^6 (MIN=15000,
-# corresponding to a 150% collateralisation floor).
+# --- Test 35: cdp_vault (Phase 2 — Indigo-style CDP, 6 paths) ---
+# DEPOSIT/WITHDRAW/MINT/BURN/LIQUIDATE/CLOSE redeemer dispatch via
+# EVALUATE on 88-level action tags. Oracle PRICE read from a
+# reference input at the Phase 1 oracle's hash. Ratio test:
+# coll × price × 10000 ≥ RATIO_BPS × debt × 10^6, with MIN=15000
+# (150% min ratio for WITHDRAW/MINT) and LIQ=13000 (130% liquid-
+# ation threshold for LIQUIDATE).
 echo ""
-echo "35. cdp_vault (CDP, 3 redeemer paths)"
+echo "35. cdp_vault (CDP, 6 redeemer paths)"
 CDP_VAULT_HASH="deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead"
 CDP_VAULT_ADDR="Constr 0 [Constr 1 [B #${CDP_VAULT_HASH}], Constr 1 []]"
 # Oracle feed reference input — same hash as Test 32/34 (FEED_HASH).
@@ -752,6 +753,43 @@ run_test "invalid: unknown action tag" "$GOLDEN_DIR/cdp_vault.uplc" \
 # 8. Oracle reference input missing — preamble walker fails.
 run_test "invalid: oracle reference input missing" "$GOLDEN_DIR/cdp_vault.uplc" \
   "$(build_cdp_ctx "$DATUM_W" "$RED_WITHDRAW_OK" "$OUT_WITHDRAW_OK" "$SIGS_CDP_OWNER" "List []")" false
+
+# 9. BURN happy: debt 5000 → 3000 (no signer requirement).
+DATUM_B=$(build_cdp_datum "$CDP_OWNER" 10000 5000 $OPENED)
+RED_BURN_OK=$(build_cdp_redeemer 3 2000)
+OUT_BURN_OK=$(build_cdp_output "$CDP_OWNER" 10000 3000 $OPENED)
+run_test "valid: BURN 2000 (anyone-callable)" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_B" "$RED_BURN_OK" "$OUT_BURN_OK" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" true
+
+# 10. BURN exceeds outstanding debt.
+RED_BURN_TOOBIG=$(build_cdp_redeemer 3 6000)
+OUT_BURN_TOOBIG=$(build_cdp_output "$CDP_OWNER" 10000 -1000 $OPENED)
+run_test "invalid: BURN amount exceeds debt" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_B" "$RED_BURN_TOOBIG" "$OUT_BURN_TOOBIG" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
+
+# 11. LIQUIDATE happy: coll=8000, debt=7000, price=1e6.
+#     LHS=8000*1e6*10000=8e13 ; RHS=13000*7000*1e6=9.1e13. LHS<RHS ✓
+DATUM_LIQ_BAD=$(build_cdp_datum "$CDP_OWNER" 8000 7000 $OPENED)
+RED_LIQ=$(build_cdp_redeemer 4 0)
+# LIQUIDATE has no continuation — output 0 doesn't matter for the
+# validator, but we still build one so the tx-shape stays valid.
+OUT_PASSTHROUGH=$(build_cdp_output "$CDP_OWNER" 0 0 $OPENED)
+run_test "valid: LIQUIDATE under-collateralised vault" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_LIQ_BAD" "$RED_LIQ" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" true
+
+# 12. LIQUIDATE on a healthy vault is rejected.
+DATUM_LIQ_OK=$(build_cdp_datum "$CDP_OWNER" 15000 5000 $OPENED)
+run_test "invalid: LIQUIDATE on healthy vault" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_LIQ_OK" "$RED_LIQ" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
+
+# 13. CLOSE happy: owner signs, no continuation required.
+RED_CLOSE=$(build_cdp_redeemer 5 0)
+run_test "valid: CLOSE owner-signed" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+
+# 14. CLOSE without owner signature.
+run_test "invalid: CLOSE without owner signature" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
 
 # --- Summary ---
 echo ""

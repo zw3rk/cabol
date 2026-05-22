@@ -13,14 +13,18 @@
       * ratio (default 150%) is enforced on every state change
       * that could *worsen* it (WITHDRAW or MINT).
       *
-      * Three redeemer paths in this first cut:
-      *   0 — DEPOSIT amount  : add ADA collateral.
-      *   1 — WITHDRAW amount : remove ADA collateral; post-state
-      *                         ratio must remain ≥ MIN-RATIO.
-      *   2 — MINT amount     : increase debt; post-state ratio
-      *                         must remain ≥ MIN-RATIO.
-      * BURN / LIQUIDATE / CLOSE land in a follow-up iteration with
-      * the iUSD minting policy.
+      * Six redeemer paths:
+      *   0 — DEPOSIT amount  : add ADA collateral, owner-signed.
+      *   1 — WITHDRAW amount : remove collateral, owner-signed;
+      *                         post-state ratio ≥ MIN-RATIO.
+      *   2 — MINT amount     : increase debt, owner-signed;
+      *                         post-state ratio ≥ MIN-RATIO.
+      *   3 — BURN amount     : decrease debt; anyone-callable
+      *                         (only helpful to the vault).
+      *   4 — LIQUIDATE       : pre-state ratio < LIQ-RATIO; vault
+      *                         closes with no continuation, the
+      *                         liquidator collects via tx outputs.
+      *   5 — CLOSE           : owner-signed close, no continuation.
       *
       * The vault validator does NOT (yet) check that output 0's
       * lovelace value matches the new datum's COLLATERAL field —
@@ -52,6 +56,7 @@
        WORKING-STORAGE SECTION.
        01 WS-CONST.
            05 WS-MIN-RATIO-BPS  PIC S9(18) USAGE COMP-5 VALUE 15000.
+           05 WS-LIQ-RATIO-BPS  PIC S9(18) USAGE COMP-5 VALUE 13000.
            05 WS-BPS-DENOM      PIC S9(18) USAGE COMP-5 VALUE 10000.
            05 WS-USD-MICRO      PIC S9(18) USAGE COMP-5 VALUE 1000000.
        01 WS-CUR.
@@ -78,6 +83,9 @@
               88 ACTION-DEPOSIT     VALUE 0.
               88 ACTION-WITHDRAW    VALUE 1.
               88 ACTION-MINT        VALUE 2.
+              88 ACTION-BURN        VALUE 3.
+              88 ACTION-LIQUIDATE   VALUE 4.
+              88 ACTION-CLOSE       VALUE 5.
            05 ACTION-AMOUNT     PIC S9(18) USAGE COMP-5.
       *
        01 VAULT-CONTEXT.
@@ -99,9 +107,12 @@
            MOVE ACTION-AMOUNT TO WS-AMOUNT.
       *
            EVALUATE TRUE
-              WHEN ACTION-DEPOSIT   PERFORM HANDLE-DEPOSIT
-              WHEN ACTION-WITHDRAW  PERFORM HANDLE-WITHDRAW
-              WHEN ACTION-MINT      PERFORM HANDLE-MINT
+              WHEN ACTION-DEPOSIT    PERFORM HANDLE-DEPOSIT
+              WHEN ACTION-WITHDRAW   PERFORM HANDLE-WITHDRAW
+              WHEN ACTION-MINT       PERFORM HANDLE-MINT
+              WHEN ACTION-BURN       PERFORM HANDLE-BURN
+              WHEN ACTION-LIQUIDATE  PERFORM HANDLE-LIQUIDATE
+              WHEN ACTION-CLOSE      PERFORM HANDLE-CLOSE
               WHEN OTHER REJECT BECAUSE "unknown CDP action"
            END-EVALUATE.
            ACCEPT.
@@ -155,5 +166,51 @@
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
            ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
               WITH OWNER-PKH, WS-CUR-COLL, WS-NEW-DEBT, OPENED-AT.
+      *
+      * --- BURN ------------------------------------------------------
+      * Anyone may decrement the vault's debt. In a real CDP this
+      * must be paired with the iUSD policy burning the corresponding
+      * synthetic tokens — that coordination lands with task #125
+      * (iUSD policy). With virtual debt the action is safe in the
+      * "only reduces debt" sense but allows decoupled bookkeeping.
+       HANDLE-BURN.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "burn amount must be positive"
+           END-IF.
+           IF WS-AMOUNT IS GREATER THAN WS-CUR-DEBT
+              REJECT BECAUSE "burn exceeds outstanding debt"
+           END-IF.
+           COMPUTE WS-NEW-DEBT = WS-CUR-DEBT - WS-AMOUNT.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH OWNER-PKH, WS-CUR-COLL, WS-NEW-DEBT, OPENED-AT.
+      *
+      * --- LIQUIDATE -------------------------------------------------
+      * Anyone may liquidate IF the vault is under-collateralised at
+      * the current oracle price: ratio < LIQ-RATIO-BPS (130%). The
+      * vault UTxO is consumed without a continuation; the liquidator
+      * receives the collateral via tx outputs they construct off-
+      * chain. In a real CDP the validator would assert the
+      * liquidator pays at least debt × price-feed (and the iUSD
+      * policy would burn the corresponding tokens) — deferred to
+      * task #125.
+       HANDLE-LIQUIDATE.
+           COMPUTE WS-LHS =
+              WS-CUR-COLL * WS-CUR-PRICE * WS-BPS-DENOM.
+           COMPUTE WS-RHS =
+              WS-LIQ-RATIO-BPS * WS-CUR-DEBT * WS-USD-MICRO.
+           IF WS-LHS IS NOT LESS THAN WS-RHS
+              REJECT BECAUSE "vault not under-collateralised"
+           END-IF.
+      *
+      * --- CLOSE -----------------------------------------------------
+      * Owner-signed close: vault disappears with no continuation.
+      * Owner reclaims the collateral via the tx outputs they
+      * construct. A safe close in a real CDP would also require
+      * WS-CUR-DEBT = 0 (no outstanding debt) — without iUSD
+      * coordination we can't enforce the debt-was-actually-burned
+      * invariant, so v1 trusts the owner.
+       HANDLE-CLOSE.
+           VALIDATE SIGNATURE OF OWNER-PKH.
 
        END CONTRACT CDP-VAULT.
