@@ -1079,6 +1079,67 @@ RED_BAD_ACTION=$(build_prop_redeemer 9 0 "$PROP_VOTER")
 run_test "invalid: unknown action tag"                       "$GOLDEN_DIR/proposal_validator.uplc" \
   "$(build_prop_ctx "$DATUM_VOTING_00" "$RED_BAD_ACTION" "$OUT_VOTE_FOR_OK" "$SIGS_VOTER" "$VR_BEFORE_VD")" false
 
+# --- Test 41: marketplace_listing (Phase 6 v1 — NFT marketplace) ---
+# JPG-style listing with royalty + marketplace fee splits. BUY
+# enforces value-paid-to-pubkey for each of seller / royalty
+# recipient / marketplace fee recipient using the same shared
+# PAY-POLICY / PAY-NAME payment token. CANCEL is seller-signed.
+echo ""
+echo "41. marketplace_listing (NFT marketplace with royalty + fee)"
+MKT_SELLER_PKH="1111111111111111111111111111111111111111111111111111111e"
+MKT_ROYALTY_PKH="2222222222222222222222222222222222222222222222222222222e"
+MKT_MARKET_PKH="3333333333333333333333333333333333333333333333333333333e"
+MKT_PAY_POLICY="44444444444444444444444444444444444444444444444444444444"
+MKT_PAY_NAME="5555"  # 2 bytes
+build_mkt_datum () {
+  local seller="$1"; local price="$2"; local roy_pkh="$3"
+  local roy_bps="$4"; local mkt_bps="$5"; local mkt_pkh="$6"
+  echo "Constr 0 [B #${seller}, I ${price}, B #${MKT_PAY_POLICY}, B #${MKT_PAY_NAME}, B #${roy_pkh}, I ${roy_bps}, I ${mkt_bps}, B #${mkt_pkh}]"
+}
+build_mkt_redeemer () { echo "Constr 0 [I $1]"; }
+build_mkt_output () {
+  local pkh="$1"; local amount="$2"
+  local addr="Constr 0 [Constr 0 [B #${pkh}], Constr 1 []]"
+  local val="Map [(B #${MKT_PAY_POLICY}, Map [(B #${MKT_PAY_NAME}, I ${amount})])]"
+  echo "Constr 0 [${addr}, ${val}, Constr 0 [], Constr 1 []]"
+}
+build_mkt_ctx () {
+  local datum="$1"; local redeemer="$2"; local sigs="$3"; local outputs="$4"
+  local txi="Constr 0 [List [], List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+# Listing: price 10000, royalty 5% (500 BPS), marketplace fee 2.5% (250 BPS).
+# Expected splits: seller 9250 ; royalty 500 ; marketplace 250.
+MKT_DATUM=$(build_mkt_datum "$MKT_SELLER_PKH" 10000 "$MKT_ROYALTY_PKH" 500 250 "$MKT_MARKET_PKH")
+RED_BUY=$(build_mkt_redeemer 0)
+RED_CANCEL=$(build_mkt_redeemer 1)
+SIGS_SELLER="List [B #${MKT_SELLER_PKH}]"
+SIGS_EMPTY="List []"
+OUT_SELLER_OK=$(build_mkt_output "$MKT_SELLER_PKH"  9250)
+OUT_ROYALTY_OK=$(build_mkt_output "$MKT_ROYALTY_PKH"  500)
+OUT_MARKET_OK=$(build_mkt_output "$MKT_MARKET_PKH"    250)
+OUT_SELLER_LOW=$(build_mkt_output "$MKT_SELLER_PKH" 9000)
+OUT_ROYALTY_LOW=$(build_mkt_output "$MKT_ROYALTY_PKH" 100)
+OUT_MARKET_LOW=$(build_mkt_output "$MKT_MARKET_PKH"   100)
+OUTPUTS_OK="List [${OUT_SELLER_OK}, ${OUT_ROYALTY_OK}, ${OUT_MARKET_OK}]"
+OUTPUTS_SELLER_LOW="List [${OUT_SELLER_LOW}, ${OUT_ROYALTY_OK}, ${OUT_MARKET_OK}]"
+OUTPUTS_ROY_LOW="List [${OUT_SELLER_OK}, ${OUT_ROYALTY_LOW}, ${OUT_MARKET_OK}]"
+OUTPUTS_MKT_LOW="List [${OUT_SELLER_OK}, ${OUT_ROYALTY_OK}, ${OUT_MARKET_LOW}]"
+
+run_test "valid: BUY with correct seller / royalty / market splits" "$GOLDEN_DIR/marketplace_listing.uplc" \
+  "$(build_mkt_ctx "$MKT_DATUM" "$RED_BUY" "$SIGS_EMPTY" "$OUTPUTS_OK")" true
+run_test "invalid: BUY with seller underpaid (9000 < 9250)"          "$GOLDEN_DIR/marketplace_listing.uplc" \
+  "$(build_mkt_ctx "$MKT_DATUM" "$RED_BUY" "$SIGS_EMPTY" "$OUTPUTS_SELLER_LOW")" false
+run_test "invalid: BUY with royalty underpaid (100 < 500)"           "$GOLDEN_DIR/marketplace_listing.uplc" \
+  "$(build_mkt_ctx "$MKT_DATUM" "$RED_BUY" "$SIGS_EMPTY" "$OUTPUTS_ROY_LOW")" false
+run_test "invalid: BUY with marketplace underpaid (100 < 250)"        "$GOLDEN_DIR/marketplace_listing.uplc" \
+  "$(build_mkt_ctx "$MKT_DATUM" "$RED_BUY" "$SIGS_EMPTY" "$OUTPUTS_MKT_LOW")" false
+run_test "valid: CANCEL by seller"                                    "$GOLDEN_DIR/marketplace_listing.uplc" \
+  "$(build_mkt_ctx "$MKT_DATUM" "$RED_CANCEL" "$SIGS_SELLER" "List []")" true
+run_test "invalid: CANCEL without seller signature"                    "$GOLDEN_DIR/marketplace_listing.uplc" \
+  "$(build_mkt_ctx "$MKT_DATUM" "$RED_CANCEL" "$SIGS_EMPTY" "List []")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
