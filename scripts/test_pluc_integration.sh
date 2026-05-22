@@ -863,6 +863,29 @@ run_test "invalid: MATCH with no pool input" "$GOLDEN_DIR/order_listing.uplc" \
 run_test "invalid: MATCH after deadline expired" "$GOLDEN_DIR/order_listing.uplc" \
   "$(build_order_ctx "$ORDER_DATUM" "$RED_MATCH" "$SIGS_ORDER_EMPTY" "List [${ORDER_POOL_TXIN}]" "$UB_AFTER_DL")" false
 
+# --- Test 38: iusd_policy (Phase 2 v3 — iUSD minting policy) ---
+# Authorises mint/burn only when a vault validator UTxO is being
+# consumed in the same transaction. Cross-script coordination via
+# Phase 3 v1's ASSERT TX-INPUT primitive.
+echo ""
+echo "38. iusd_policy (iUSD minting authorisation)"
+IUSD_POLICY_ID="aabb"
+IUSD_VAULT_ADDR="Constr 0 [Constr 1 [B #${CDP_VAULT_HASH}], Constr 1 []]"
+IUSD_VAULT_TXIN="Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${IUSD_VAULT_ADDR}, Map [], Constr 0 [], Constr 1 []]]"
+IUSD_USER_TXIN="Constr 0 [Constr 0 [B #ccdd, I 0], Constr 0 [${PUBKEY_ADDR_RI}, Map [], Constr 0 [], Constr 1 []]]"
+build_iusd_ctx () {
+  local inputs="$1"
+  local txi="Constr 0 [${inputs}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 0 [B #${IUSD_POLICY_ID}]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
+}
+run_test "valid: vault UTxO consumed in mint tx" "$GOLDEN_DIR/iusd_policy.uplc" \
+  "$(build_iusd_ctx "List [${IUSD_VAULT_TXIN}]")" true
+run_test "invalid: no vault UTxO consumed (rogue mint)" "$GOLDEN_DIR/iusd_policy.uplc" \
+  "$(build_iusd_ctx "List [${IUSD_USER_TXIN}]")" false
+run_test "invalid: empty input list" "$GOLDEN_DIR/iusd_policy.uplc" \
+  "$(build_iusd_ctx "List []")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
