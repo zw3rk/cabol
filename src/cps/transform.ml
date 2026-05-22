@@ -614,6 +614,24 @@ and value_paid_to_pubkey ctx call =
         "value-paid-to-pubkey requires (pkh, policy, name) and \
          a RETURNING variable")
 
+(** [count-tx-inputs-at-script script-hash-id] — folds over
+    [txInfo.inputs] counting entries whose payment credential is a
+    [ScriptCredential] matching the supplied hash. Returns the
+    integer count. Used by batched validators (Phase 3 v3 pool) to
+    enforce "this tx must match at least N orders" / fee
+    calculations / multi-input acceptance gates. *)
+and count_tx_inputs_at_script ctx call =
+  match call.using_params, call.returning with
+  | [hash_op], Some result ->
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.count_inputs_at_script_lookup ctx ~hash_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "count-tx-inputs-at-script requires (script-hash) and a \
+         RETURNING variable")
+
 (** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
 and get_current_time ctx call =
   match call.using_params, call.returning with
@@ -690,9 +708,10 @@ and transform_call_stmt ctx call =
     ("integer-to-bytestring", ternary_primop PIntegerToByteString  "i2bs");
     ("bytestring-to-integer", binary_primop  PByteStringToInteger  "bs2i");
     (* V3 ScriptContext probes. *)
-    ("value-of-output-asset", value_of_output_asset);
-    ("value-of-mint-asset",   value_of_mint_asset);
-    ("value-paid-to-pubkey",  value_paid_to_pubkey);
+    ("value-of-output-asset",       value_of_output_asset);
+    ("value-of-mint-asset",         value_of_mint_asset);
+    ("value-paid-to-pubkey",        value_paid_to_pubkey);
+    ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

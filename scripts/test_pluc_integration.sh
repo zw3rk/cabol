@@ -912,6 +912,55 @@ run_test "invalid: no vault UTxO consumed (rogue mint)" "$GOLDEN_DIR/iusd_policy
 run_test "invalid: empty input list" "$GOLDEN_DIR/iusd_policy.uplc" \
   "$(build_iusd_ctx "List []")" false
 
+# --- Test 39: batched_pool (Phase 3 v3 — order-batching pool) ---
+# Pool side of the order-book DEX. Uses the new
+# count-tx-inputs-at-script primitive to enforce that at least
+# one order UTxO is being matched in the same tx; asserts a
+# continuation pool UTxO at this same script with the batcher's
+# claimed new reserves.
+echo ""
+echo "39. batched_pool (order-batching pool, count + continuation)"
+BP_POOL_HASH="abababababababababababababababababababababababababababab"
+BP_ORDER_HASH="fefefefefefefefefefefefefefefefefefefefefefefefefefefefe"
+BP_POOL_ADDR="Constr 0 [Constr 1 [B #${BP_POOL_HASH}], Constr 1 []]"
+BP_ORDER_ADDR="Constr 0 [Constr 1 [B #${BP_ORDER_HASH}], Constr 1 []]"
+BP_USER_ADDR="Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []]"
+build_bp_input () {
+  local addr="$1"
+  echo "Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${addr}, Map [], Constr 0 [], Constr 1 []]]"
+}
+BP_INPUT_ORDER=$(build_bp_input "$BP_ORDER_ADDR")
+BP_INPUT_USER=$(build_bp_input "$BP_USER_ADDR")
+build_bp_output () {
+  local addr="$1"; local new_a="$2"; local new_b="$3"
+  local dat="Constr 0 [I ${new_a}, I ${new_b}]"
+  echo "Constr 0 [${addr}, Map [], Constr 2 [${dat}], Constr 1 []]"
+}
+build_bp_ctx () {
+  local datum="$1"; local redeemer="$2"; local inputs="$3"; local outputs="$4"
+  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+BP_DATUM="Constr 0 [I 1000, I 2000]"
+BP_REDEEMER="Constr 0 [I 1100, I 1850]"
+BP_OUT_OK=$(build_bp_output "$BP_POOL_ADDR" 1100 1850)
+BP_OUT_WRONG_RESERVES=$(build_bp_output "$BP_POOL_ADDR" 1200 1850)
+BP_OUT_USER=$(build_bp_output "$BP_USER_ADDR" 1100 1850)
+
+run_test "valid: 1 order matched + correct pool continuation"   "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_OK}]")" true
+run_test "valid: 3 orders matched + correct pool continuation"  "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}, ${BP_INPUT_ORDER}, ${BP_INPUT_ORDER}]" "List [${BP_OUT_OK}]")" true
+run_test "invalid: no order inputs (only user input)"           "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_USER}]" "List [${BP_OUT_OK}]")" false
+run_test "invalid: empty input list"                             "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List []" "List [${BP_OUT_OK}]")" false
+run_test "invalid: continuation reserves disagree with redeemer" "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_WRONG_RESERVES}]")" false
+run_test "invalid: continuation output not at pool script"       "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_USER}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

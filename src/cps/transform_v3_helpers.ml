@@ -357,3 +357,107 @@ let value_paid_to_pubkey_lookup ctx
               TLet (zero_v, mk_value (VInt 0),
                 TApp (TVar walker_fn,
                   [TVar outputs_l; TVar zero_v]))))))))
+
+(** {2 count-tx-inputs-at-script lookup}
+
+    Folds over [txInfo.inputs] counting entries whose
+    address has a [ScriptCredential] (Constr 1) whose
+    inner hash matches [hash_data_term]. Returns a CPS
+    term that evaluates to the integer count.
+
+    Same walker template as [value_paid_to_pubkey_lookup]
+    but with a simpler accumulator (acc + 1 on match) and
+    a different per-iteration check (Script credential
+    instead of PubKey credential, with hash equality). *)
+let count_inputs_at_script_lookup ctx ~hash_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d   = fresh_var "cti_ins_d"   in
+  let inputs_l   = fresh_var "cti_ins_l"   in
+  let walker_fn  = fresh_var "cti_walker"  in
+  let self_var   = fresh_var "cti_self"    in
+  let lst_var    = fresh_var "cti_lst"     in
+  let acc_var    = fresh_var "cti_acc"     in
+  let zero_v     = fresh_var "cti_zero"    in
+  let one_v      = fresh_var "cti_one"     in
+
+  let head_in    = fresh_var "cti_head"    in
+  let in_flds    = fresh_var "cti_iflds"   in
+  let txout_d    = fresh_var "cti_txout"   in
+  let to_flds    = fresh_var "cti_toflds"  in
+  let addr_d     = fresh_var "cti_addr"    in
+  let addr_flds  = fresh_var "cti_aflds"   in
+  let cred_d     = fresh_var "cti_cred"    in
+  let cred_pair  = fresh_var "cti_cpair"   in
+  let cred_tag   = fresh_var "cti_ctag"    in
+  let cred_flds  = fresh_var "cti_cflds"   in
+  let actual_hash = fresh_var "cti_hash"   in
+  let new_acc    = fresh_var "cti_acc1"    in
+  let tail_lst   = fresh_var "cti_tail"    in
+  let is_empty   = fresh_var "cti_empty"   in
+  let is_script  = fresh_var "cti_isscr"   in
+  let hash_eq    = fresh_var "cti_hashe"   in
+  let one_int    = fresh_var "cti_scrone"  in
+  let hash_var   = fresh_var "cti_hash_b"  in
+
+  let k_empty    = fresh_cont "cti_empk"   in
+  let k_isscr    = fresh_cont "cti_iscr"   in
+  let k_match    = fresh_cont "cti_mtk"    in
+  let k_add      = fresh_cont "cti_addk"   in
+
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let on_hash_match =
+    TLetCont (k_add, [new_acc],
+      recurse_with (TVar new_acc),
+      TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_hash_match, recurse_with (TVar acc_var)),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d to_flds
+            (access_field_at to_flds 0 addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                    (bind_primop PFstPair [TVar cred_pair] cred_tag
+                      (TLet (one_int, mk_value (VInt 1),
+                        TLetCont (k_isscr, [is_script],
+                          TIf (TVar is_script, check_hash,
+                               recurse_with (TVar acc_var)),
+                          TPrimApp (PEq,
+                            [TVar cred_tag; TVar one_int], k_isscr))))))))))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (one_v, mk_value (VInt 1),
+      extract_txinfo_field txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [TVar inputs_d] inputs_l
+          (TLet (walker_fn, fix_term,
+            TLet (zero_v, mk_value (VInt 0),
+              TApp (TVar walker_fn, [TVar inputs_l; TVar zero_v])))))))

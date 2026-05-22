@@ -1,0 +1,95 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BATCHED-POOL.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 3 v3 — order-batching pool validator.
+      *
+      * The companion pool side of order_listing.cabol. The pool
+      * UTxO sits at this script address with a datum carrying the
+      * current reserves. A batcher consumes the pool UTxO along
+      * with one or more order UTxOs at the ORDER-SCRIPT, computes
+      * the matched-trade math off-chain, and produces a new pool
+      * UTxO with updated reserves and matching outputs to each
+      * orderer.
+      *
+      * v1 scope (this file):
+      *   - Pool continuation must stay at this same script.
+      *   - At least one order UTxO must be consumed in the same tx
+      *     (uses count-tx-inputs-at-script; demonstrates the new
+      *     primitive).
+      *   - The pool's NEW datum carries reserves claimed by the
+      *     redeemer. The validator does NOT yet enforce that the
+      *     new reserves are consistent with the order's offer /
+      *     want deltas — that requires either iterating each
+      *     order's datum or reading aggregate deltas from
+      *     value-flow primitives (planned for v2).
+      *   - Order validators independently enforce their own
+      *     payouts via order_listing.cabol's value-paid-to-pubkey
+      *     check.
+      *
+      * The trust-handoff: the BATCHER constructs the tx; the
+      * order validators each independently refuse to be matched
+      * unless they receive their MIN-WANT. The pool side only
+      * gates "this is a real multi-input batch (≥ 1 order)" + a
+      * continuation shape. A malicious batcher who lies in the
+      * pool redeemer must still satisfy every order; if they
+      * skim, an order fails and the whole tx fails.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    This pool's own hash — used to assert the continuation
+      *    UTxO stays at this script.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababababab".
+      *    The order-listing script — used to count how many
+      *    orders are being matched in this tx.
+           SELECT ORDER-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "fefefefefefefefefefefefefefefefefefefefefefefefefefefefe".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ORDERS.
+           05 WS-ORDER-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 POOL-DATUM.
+           05 RESERVE-A       PIC S9(18) USAGE COMP-5.
+           05 RESERVE-B       PIC S9(18) USAGE COMP-5.
+      *
+       01 POOL-REDEEMER.
+      *    Batcher's claimed new reserves after applying all
+      *    matched orders. The validator only checks that the
+      *    continuation datum reflects these. Real verification of
+      *    the batched math lands in v2.
+           05 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
+           05 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
+      *
+       01 POOL-CONTEXT.
+           05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-BATCH.
+      *    1. At least one order is being matched. Verifies the
+      *       cross-script coordination is happening.
+           CALL "count-tx-inputs-at-script"
+              USING ORDER-SCRIPT
+              RETURNING WS-ORDER-COUNT.
+           IF WS-ORDER-COUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "batched pool requires ≥ 1 order"
+           END-IF.
+      *
+      *    2. Pool continuation stays at this same script with the
+      *       batcher's claimed new reserves.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH NEW-RESERVE-A, NEW-RESERVE-B.
+      *
+           ACCEPT.
+
+       END CONTRACT BATCHED-POOL.
