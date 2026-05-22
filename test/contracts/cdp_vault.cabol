@@ -1,0 +1,159 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CDP-VAULT.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-22".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 2 — Collateralised Debt Position vault.
+      *
+      * Per-user vault UTxO holding ADA collateral; user mints
+      * synthetic stablecoin (iUSD, denominated in micro-USD)
+      * against it. The oracle (Phase 1 feed) provides ADA→USD
+      * conversion via reference input. A minimum collateralisation
+      * ratio (default 150%) is enforced on every state change
+      * that could *worsen* it (WITHDRAW or MINT).
+      *
+      * Three redeemer paths in this first cut:
+      *   0 — DEPOSIT amount  : add ADA collateral.
+      *   1 — WITHDRAW amount : remove ADA collateral; post-state
+      *                         ratio must remain ≥ MIN-RATIO.
+      *   2 — MINT amount     : increase debt; post-state ratio
+      *                         must remain ≥ MIN-RATIO.
+      * BURN / LIQUIDATE / CLOSE land in a follow-up iteration with
+      * the iUSD minting policy.
+      *
+      * The vault validator does NOT (yet) check that output 0's
+      * lovelace value matches the new datum's COLLATERAL field —
+      * v1 trusts the datum. v2 will add value-of-output-asset
+      * enforcement for lovelace; this is a known anti-pattern.
+      *
+      * Math: ratio is computed as
+      *   collateral × price × 10000  ≥  MIN-RATIO-BPS × debt × 10^6
+      * (rearranged from collateral·price ≥ MIN_RATIO · debt with
+      *  price in micro-USD-per-ADA and ratio in BPS).
+      * Both sides fit in S9(36).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    This contract's own hash — used to assert the
+      *    continuation UTxO stays at the vault script.
+           SELECT VAULT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead".
+       REFERENCE-INPUT-CONTROL.
+      *    Oracle feed UTxO — Phase 1 oracle_feed contract.
+           SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+               AT SCRIPT-HASH
+               "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+           05 WS-MIN-RATIO-BPS  PIC S9(18) USAGE COMP-5 VALUE 15000.
+           05 WS-BPS-DENOM      PIC S9(18) USAGE COMP-5 VALUE 10000.
+           05 WS-USD-MICRO      PIC S9(18) USAGE COMP-5 VALUE 1000000.
+       01 WS-CUR.
+           05 WS-CUR-COLL       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-CUR-DEBT       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-CUR-PRICE      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+           05 WS-NEW-COLL       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-NEW-DEBT       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-AMOUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RATIO.
+           05 WS-LHS            PIC S9(36) USAGE COMP-5 VALUE 0.
+           05 WS-RHS            PIC S9(36) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 VAULT-DATUM.
+           05 OWNER-PKH         PIC X(28).
+           05 COLLATERAL        PIC S9(18) USAGE COMP-5.
+           05 DEBT              PIC S9(18) USAGE COMP-5.
+           05 OPENED-AT         PIC S9(18) USAGE COMP-5.
+      *
+       01 VAULT-REDEEMER.
+           05 ACTION-TAG        PIC 9(1).
+              88 ACTION-DEPOSIT     VALUE 0.
+              88 ACTION-WITHDRAW    VALUE 1.
+              88 ACTION-MINT        VALUE 2.
+           05 ACTION-AMOUNT     PIC S9(18) USAGE COMP-5.
+      *
+       01 VAULT-CONTEXT.
+           05 FILLER PIC X(1).
+      *
+       01 PRICE-FEED.
+           05 ROUND-ID          PIC S9(18) USAGE COMP-5.
+           05 PRICE             PIC S9(18) USAGE COMP-5.
+           05 PUBLISHED-AT      PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       DISPATCH-ACTION.
+      *    Cache LINKAGE reads as native integers up front so the
+      *    handler paragraphs operate on WS scalars (the auto-unwrap
+      *    fires in MOVE based on each source's PIC clause).
+           MOVE COLLATERAL    TO WS-CUR-COLL.
+           MOVE DEBT          TO WS-CUR-DEBT.
+           MOVE PRICE         TO WS-CUR-PRICE.
+           MOVE ACTION-AMOUNT TO WS-AMOUNT.
+      *
+           EVALUATE TRUE
+              WHEN ACTION-DEPOSIT   PERFORM HANDLE-DEPOSIT
+              WHEN ACTION-WITHDRAW  PERFORM HANDLE-WITHDRAW
+              WHEN ACTION-MINT      PERFORM HANDLE-MINT
+              WHEN OTHER REJECT BECAUSE "unknown CDP action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- DEPOSIT ---------------------------------------------------
+       HANDLE-DEPOSIT.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "deposit amount must be positive"
+           END-IF.
+           COMPUTE WS-NEW-COLL = WS-CUR-COLL + WS-AMOUNT.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH OWNER-PKH, WS-NEW-COLL, WS-CUR-DEBT, OPENED-AT.
+      *
+      * --- WITHDRAW --------------------------------------------------
+       HANDLE-WITHDRAW.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "withdraw amount must be positive"
+           END-IF.
+           IF WS-AMOUNT IS GREATER THAN WS-CUR-COLL
+              REJECT BECAUSE "withdraw exceeds collateral"
+           END-IF.
+           COMPUTE WS-NEW-COLL = WS-CUR-COLL - WS-AMOUNT.
+      *    Post-state ratio: new-coll × price × 10000 ≥ MIN × debt × 10^6
+           COMPUTE WS-LHS = WS-NEW-COLL * WS-CUR-PRICE * WS-BPS-DENOM.
+           COMPUTE WS-RHS =
+              WS-MIN-RATIO-BPS * WS-CUR-DEBT * WS-USD-MICRO.
+           IF WS-LHS IS LESS THAN WS-RHS
+              REJECT BECAUSE "withdraw breaks minimum ratio"
+           END-IF.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH OWNER-PKH, WS-NEW-COLL, WS-CUR-DEBT, OPENED-AT.
+      *
+      * --- MINT ------------------------------------------------------
+       HANDLE-MINT.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "mint amount must be positive"
+           END-IF.
+           COMPUTE WS-NEW-DEBT = WS-CUR-DEBT + WS-AMOUNT.
+      *    Post-state ratio: coll × price × 10000 ≥ MIN × new-debt × 10^6
+           COMPUTE WS-LHS = WS-CUR-COLL * WS-CUR-PRICE * WS-BPS-DENOM.
+           COMPUTE WS-RHS =
+              WS-MIN-RATIO-BPS * WS-NEW-DEBT * WS-USD-MICRO.
+           IF WS-LHS IS LESS THAN WS-RHS
+              REJECT BECAUSE "mint breaks minimum ratio"
+           END-IF.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH OWNER-PKH, WS-CUR-COLL, WS-NEW-DEBT, OPENED-AT.
+
+       END CONTRACT CDP-VAULT.

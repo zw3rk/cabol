@@ -661,6 +661,98 @@ run_test "invalid: threshold OK but owner not in signatories"       "$GOLDEN_DIR
 run_test "invalid: empty signatories"                               "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_EMPTY" "$REFS_WITH_FEED")" false
 run_test "invalid: oracle reference input missing"                  "$GOLDEN_DIR/oracle_consumer_demo.uplc" "$(build_consumer_ctx "$DATUM_TH_50"  "$SIGS_OWNER" "$REFS_EMPTY")" false
 
+# --- Test 35: cdp_vault (Phase 2 — Indigo-style CDP, 3 paths) ---
+# DEPOSIT (add collateral, owner-signed), WITHDRAW (remove + ratio
+# check), MINT (increase debt + ratio check). Oracle PRICE is read
+# from a reference input at the Phase 1 oracle's hash. Ratio test:
+# coll × price × 10000 ≥ MIN_RATIO_BPS × debt × 10^6 (MIN=15000,
+# corresponding to a 150% collateralisation floor).
+echo ""
+echo "35. cdp_vault (CDP, 3 redeemer paths)"
+CDP_VAULT_HASH="deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead"
+CDP_VAULT_ADDR="Constr 0 [Constr 1 [B #${CDP_VAULT_HASH}], Constr 1 []]"
+# Oracle feed reference input — same hash as Test 32/34 (FEED_HASH).
+ORACLE_REF_PRICE_1M="Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${FEED_SCRIPT_ADDR}, Map [], Constr 2 [Constr 0 [I 0, I 1000000, I 1700000000]], Constr 1 []]]"
+REFS_ORACLE="List [${ORACLE_REF_PRICE_1M}]"
+
+build_cdp_datum () {
+  local pkh="$1"; local coll="$2"; local debt="$3"; local opened="$4"
+  echo "Constr 0 [B #${pkh}, I ${coll}, I ${debt}, I ${opened}]"
+}
+build_cdp_redeemer () {
+  local action="$1"; local amount="$2"
+  echo "Constr 0 [I ${action}, I ${amount}]"
+}
+build_cdp_output () {
+  local pkh="$1"; local coll="$2"; local debt="$3"; local opened="$4"
+  local dat="Constr 0 [B #${pkh}, I ${coll}, I ${debt}, I ${opened}]"
+  local inl="Constr 2 [${dat}]"
+  echo "Constr 0 [${CDP_VAULT_ADDR}, Map [], ${inl}, Constr 1 []]"
+}
+build_cdp_ctx () {
+  local datum="$1"; local redeemer="$2"; local out="$3"
+  local sigs="$4"; local refs="$5"
+  local txi="Constr 0 [List [], ${refs}, List [${out}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+
+CDP_OWNER="${OWNER_PKH}"
+SIGS_CDP_OWNER="List [B #${CDP_OWNER}]"
+SIGS_CDP_EMPTY="List []"
+OPENED=1700000000
+
+# 1. DEPOSIT happy: coll 10000+1000=11000.
+DATUM_D=$(build_cdp_datum "$CDP_OWNER" 10000 5000 $OPENED)
+RED_DEPOSIT=$(build_cdp_redeemer 0 1000)
+OUT_DEPOSIT=$(build_cdp_output "$CDP_OWNER" 11000 5000 $OPENED)
+run_test "valid: DEPOSIT 1000, owner signs" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_DEPOSIT" "$OUT_DEPOSIT" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+
+# 2. DEPOSIT but no owner signature.
+run_test "invalid: DEPOSIT without owner signature" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_DEPOSIT" "$OUT_DEPOSIT" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
+
+# 3. WITHDRAW happy: coll 15000→10000, debt 5000. Ratio:
+#    10000*1e6*10000=1e14 ≥ 15000*5000*1e6=7.5e13 ✓
+DATUM_W=$(build_cdp_datum "$CDP_OWNER" 15000 5000 $OPENED)
+RED_WITHDRAW_OK=$(build_cdp_redeemer 1 5000)
+OUT_WITHDRAW_OK=$(build_cdp_output "$CDP_OWNER" 10000 5000 $OPENED)
+run_test "valid: WITHDRAW 5000, post-ratio 200% > 150%" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_W" "$RED_WITHDRAW_OK" "$OUT_WITHDRAW_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+
+# 4. WITHDRAW that breaks ratio: coll 10000→6000, debt 5000.
+#    LHS=6000*1e6*10000=6e13 ; RHS=15000*5000*1e6=7.5e13 ; LHS<RHS reject
+DATUM_W2=$(build_cdp_datum "$CDP_OWNER" 10000 5000 $OPENED)
+RED_WITHDRAW_BAD=$(build_cdp_redeemer 1 4000)
+OUT_WITHDRAW_BAD=$(build_cdp_output "$CDP_OWNER" 6000 5000 $OPENED)
+run_test "invalid: WITHDRAW breaks 150% ratio" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_W2" "$RED_WITHDRAW_BAD" "$OUT_WITHDRAW_BAD" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" false
+
+# 5. MINT happy: coll 15000, debt 5000→7000. Ratio:
+#    LHS=15000*1e6*10000=1.5e14 ≥ RHS=15000*7000*1e6=1.05e14 ✓
+DATUM_M=$(build_cdp_datum "$CDP_OWNER" 15000 5000 $OPENED)
+RED_MINT_OK=$(build_cdp_redeemer 2 2000)
+OUT_MINT_OK=$(build_cdp_output "$CDP_OWNER" 15000 7000 $OPENED)
+run_test "valid: MINT 2000, post-ratio 214% > 150%" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_OK" "$OUT_MINT_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+
+# 6. MINT that breaks ratio: coll 15000, debt 5000→12000.
+#    LHS=1.5e14 ; RHS=15000*12000*1e6=1.8e14 ; LHS<RHS reject
+RED_MINT_BAD=$(build_cdp_redeemer 2 7000)
+OUT_MINT_BAD=$(build_cdp_output "$CDP_OWNER" 15000 12000 $OPENED)
+run_test "invalid: MINT breaks 150% ratio" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_BAD" "$OUT_MINT_BAD" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" false
+
+# 7. Unknown action tag (= 9): WHEN OTHER → reject.
+RED_BAD_ACTION=$(build_cdp_redeemer 9 100)
+run_test "invalid: unknown action tag" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_BAD_ACTION" "$OUT_DEPOSIT" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" false
+
+# 8. Oracle reference input missing — preamble walker fails.
+run_test "invalid: oracle reference input missing" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_W" "$RED_WITHDRAW_OK" "$OUT_WITHDRAW_OK" "$SIGS_CDP_OWNER" "List []")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
