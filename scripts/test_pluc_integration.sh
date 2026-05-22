@@ -961,6 +961,124 @@ run_test "invalid: continuation reserves disagree with redeemer" "$GOLDEN_DIR/ba
 run_test "invalid: continuation output not at pool script"       "$GOLDEN_DIR/batched_pool.uplc" \
   "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_USER}]")" false
 
+# --- Test 40: proposal_validator (Phase 5 v1 — governance) ---
+# 4-way state machine: VOTING → QUEUED|DEFEATED via QUEUE, QUEUED →
+# EXECUTED|EXPIRED via EXECUTE|EXPIRE. VOTE accumulates tallies. v1
+# does not enforce vote-receipt NFTs (replay-vulnerable) and counts
+# each vote as 1 (no token-weighting). See contract header for
+# scope notes.
+echo ""
+echo "40. proposal_validator (governance state machine)"
+PROP_HASH="babababababababababababababababababababababababababababa"
+PROP_ADDR="Constr 0 [Constr 1 [B #${PROP_HASH}], Constr 1 []]"
+PROP_PROPOSER="2222222222222222222222222222222222222222222222222222222222"
+# 28 bytes (56 hex) — use existing OWNER_PKH from earlier tests.
+PROP_VOTER="${OWNER_PKH}"
+PROP_PAYLOAD_HASH="00000000000000000000000000000000000000000000000000000000000000aa"
+PROP_VD=1000   # VOTING-DEADLINE
+PROP_EA=2000   # EXECUTE-AFTER
+PROP_EB=3000   # EXECUTE-BEFORE
+SIGS_VOTER="List [B #${PROP_VOTER}]"
+SIGS_NONE="List []"
+
+# Validity ranges for each timing scenario.
+VR_BEFORE_VD="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 1 [I 999], B #01]]"
+VR_AFTER_VD="Constr 0 [Constr 0 [Constr 1 [I 1001], B #01], Constr 0 [Constr 2 [], B #01]]"
+VR_BEFORE_EA="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1900], B #01]]"
+VR_IN_EXEC="Constr 0 [Constr 0 [Constr 1 [I 2001], B #01], Constr 0 [Constr 1 [I 2999], B #01]]"
+VR_AFTER_EB="Constr 0 [Constr 0 [Constr 1 [I 3001], B #01], Constr 0 [Constr 1 [I 3500], B #01]]"
+
+# Helpers.
+# State tag: 0=VOTING 1=QUEUED 2=EXECUTED 3=DEFEATED 4=EXPIRED.
+build_prop_datum () {
+  local state="$1"; local for_v="$2"; local against_v="$3"
+  echo "Constr 0 [B #${PROP_PROPOSER}, I ${state}, I ${for_v}, I ${against_v}, I ${PROP_VD}, I ${PROP_EA}, I ${PROP_EB}, B #${PROP_PAYLOAD_HASH}]"
+}
+# Redeemer: (action, choice, voter-pkh).
+# action: 0=VOTE 1=QUEUE 2=EXECUTE 3=EXPIRE.
+# choice: 0=FOR 1=AGAINST.
+build_prop_redeemer () {
+  local action="$1"; local choice="$2"; local voter="$3"
+  echo "Constr 0 [I ${action}, I ${choice}, B #${voter}]"
+}
+# Continuation TxOut at PROP-SCRIPT with given new datum.
+build_prop_output () {
+  local state="$1"; local for_v="$2"; local against_v="$3"
+  local dat="Constr 0 [B #${PROP_PROPOSER}, I ${state}, I ${for_v}, I ${against_v}, I ${PROP_VD}, I ${PROP_EA}, I ${PROP_EB}, B #${PROP_PAYLOAD_HASH}]"
+  echo "Constr 0 [${PROP_ADDR}, Map [], Constr 2 [${dat}], Constr 1 []]"
+}
+build_prop_ctx () {
+  local datum="$1"; local redeemer="$2"; local output="$3"
+  local sigs="$4"; local vr="$5"
+  local txi="Constr 0 [List [], List [], List [${output}], I 0, Map [], List [], Map [], ${vr}, ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+
+# Common shorthands.
+DATUM_VOTING_00=$(build_prop_datum 0 0 0)
+DATUM_VOTING_22=$(build_prop_datum 0 2 2)
+DATUM_VOTING_30=$(build_prop_datum 0 3 0)
+DATUM_VOTING_03=$(build_prop_datum 0 0 3)
+DATUM_QUEUED=$(build_prop_datum 1 5 1)
+DATUM_DEFEATED=$(build_prop_datum 3 1 5)
+
+# 1-2. VOTE (FOR): valid + reject without voter sig.
+RED_VOTE_FOR=$(build_prop_redeemer 0 0 "$PROP_VOTER")
+OUT_VOTE_FOR_OK=$(build_prop_output 0 1 0)
+run_test "valid: VOTE FOR before deadline with signature"   "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_VOTING_00" "$RED_VOTE_FOR" "$OUT_VOTE_FOR_OK" "$SIGS_VOTER" "$VR_BEFORE_VD")" true
+run_test "invalid: VOTE without voter signature"            "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_VOTING_00" "$RED_VOTE_FOR" "$OUT_VOTE_FOR_OK" "$SIGS_NONE" "$VR_BEFORE_VD")" false
+
+# 3. VOTE after voting deadline.
+run_test "invalid: VOTE after voting deadline"              "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_VOTING_00" "$RED_VOTE_FOR" "$OUT_VOTE_FOR_OK" "$SIGS_VOTER" "$VR_AFTER_VD")" false
+
+# 4. VOTE when proposal is not VOTING.
+run_test "invalid: VOTE on QUEUED proposal"                 "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_QUEUED" "$RED_VOTE_FOR" "$OUT_VOTE_FOR_OK" "$SIGS_VOTER" "$VR_BEFORE_VD")" false
+
+# 5-6. QUEUE: pass (FOR > AGAINST) → QUEUED, else → DEFEATED.
+RED_QUEUE=$(build_prop_redeemer 1 0 "$PROP_VOTER")
+OUT_QUEUE_QUEUED=$(build_prop_output 1 3 0)
+OUT_QUEUE_DEFEATED=$(build_prop_output 3 0 3)
+run_test "valid: QUEUE after deadline (FOR 3 > 0) → QUEUED" "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_VOTING_30" "$RED_QUEUE" "$OUT_QUEUE_QUEUED" "$SIGS_NONE" "$VR_AFTER_VD")" true
+run_test "valid: QUEUE after deadline (0 < 3) → DEFEATED"   "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_VOTING_03" "$RED_QUEUE" "$OUT_QUEUE_DEFEATED" "$SIGS_NONE" "$VR_AFTER_VD")" true
+
+# 7. QUEUE before voting deadline.
+run_test "invalid: QUEUE before voting deadline"            "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_VOTING_30" "$RED_QUEUE" "$OUT_QUEUE_QUEUED" "$SIGS_NONE" "$VR_BEFORE_VD")" false
+
+# 8-10. EXECUTE: valid in window; reject before / after window.
+RED_EXEC=$(build_prop_redeemer 2 0 "$PROP_VOTER")
+OUT_EXECUTED=$(build_prop_output 2 5 1)
+run_test "valid: EXECUTE in [AFTER, BEFORE] window"         "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_QUEUED" "$RED_EXEC" "$OUT_EXECUTED" "$SIGS_NONE" "$VR_IN_EXEC")" true
+run_test "invalid: EXECUTE before EXECUTE-AFTER"            "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_QUEUED" "$RED_EXEC" "$OUT_EXECUTED" "$SIGS_NONE" "$VR_BEFORE_EA")" false
+run_test "invalid: EXECUTE after EXECUTE-BEFORE"            "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_QUEUED" "$RED_EXEC" "$OUT_EXECUTED" "$SIGS_NONE" "$VR_AFTER_EB")" false
+
+# 11. EXECUTE on a DEFEATED proposal.
+run_test "invalid: EXECUTE on DEFEATED proposal"            "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_DEFEATED" "$RED_EXEC" "$OUT_EXECUTED" "$SIGS_NONE" "$VR_IN_EXEC")" false
+
+# 12-13. EXPIRE: valid after window; reject in window.
+RED_EXPIRE=$(build_prop_redeemer 3 0 "$PROP_VOTER")
+OUT_EXPIRED=$(build_prop_output 4 5 1)
+run_test "valid: EXPIRE QUEUED after EXECUTE-BEFORE"        "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_QUEUED" "$RED_EXPIRE" "$OUT_EXPIRED" "$SIGS_NONE" "$VR_AFTER_EB")" true
+run_test "invalid: EXPIRE QUEUED while still in window"     "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_QUEUED" "$RED_EXPIRE" "$OUT_EXPIRED" "$SIGS_NONE" "$VR_IN_EXEC")" false
+
+# 14. Unknown action tag.
+RED_BAD_ACTION=$(build_prop_redeemer 9 0 "$PROP_VOTER")
+run_test "invalid: unknown action tag"                       "$GOLDEN_DIR/proposal_validator.uplc" \
+  "$(build_prop_ctx "$DATUM_VOTING_00" "$RED_BAD_ACTION" "$OUT_VOTE_FOR_OK" "$SIGS_VOTER" "$VR_BEFORE_VD")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

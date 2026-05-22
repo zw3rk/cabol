@@ -1,0 +1,186 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROPOSAL-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 5 v1 — governance proposal state machine.
+      *
+      * A proposal UTxO sits at this script address. Its datum
+      * carries the proposer, current state, running vote tally,
+      * voting deadline, execution window, and a payload hash. The
+      * validator handles four redeemer actions that drive the
+      * state machine:
+      *
+      *   0 — VOTE     : voter-signed; tx must be before
+      *                  VOTING-DEADLINE. Increments FOR or AGAINST
+      *                  by one. Continuation in same VOTING state.
+      *   1 — QUEUE    : anyone-callable; tx must be AFTER
+      *                  VOTING-DEADLINE. Transitions VOTING →
+      *                  QUEUED (if FOR > AGAINST) or DEFEATED.
+      *   2 — EXECUTE  : anyone-callable; tx must be within
+      *                  [EXECUTE-AFTER, EXECUTE-BEFORE]. QUEUED →
+      *                  EXECUTED.
+      *   3 — EXPIRE   : anyone-callable; tx must be after
+      *                  EXECUTE-BEFORE. QUEUED → EXPIRED.
+      *
+      * v1 simplifications (each queued for v2):
+      *   - Replay protection : same voter can call VOTE
+      *                         repeatedly. v2 adds a
+      *                         vote-receipt-NFT minting policy
+      *                         keyed on hash(proposal-id ||
+      *                         voter-pkh).
+      *   - Vote weighting    : each VOTE adds 1. v2 will
+      *                         introduce stake-weighted votes
+      *                         (carried in the redeemer + verified
+      *                         against a snapshot reference UTxO).
+      *   - Execution payload : the validator does not verify what
+      *                         the EXECUTE action does on chain;
+      *                         the PAYLOAD-HASH is recorded but
+      *                         not enforced. v2 will couple
+      *                         EXECUTE to a payload-checking
+      *                         child validator.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT PROP-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "babababababababababababababababababababababababababababa".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-STATE-CONST.
+           05 WS-STATE-VOTING    PIC 9(1) VALUE 0.
+           05 WS-STATE-QUEUED    PIC 9(1) VALUE 1.
+           05 WS-STATE-EXECUTED  PIC 9(1) VALUE 2.
+           05 WS-STATE-DEFEATED  PIC 9(1) VALUE 3.
+           05 WS-STATE-EXPIRED   PIC 9(1) VALUE 4.
+       01 WS-VOTES.
+           05 WS-NEW-FOR         PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-NEW-AGAINST     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 PROP-DATUM.
+           05 PROPOSER-PKH       PIC X(28).
+           05 PROP-STATE         PIC 9(1).
+              88 ST-VOTING          VALUE 0.
+              88 ST-QUEUED          VALUE 1.
+              88 ST-EXECUTED        VALUE 2.
+              88 ST-DEFEATED        VALUE 3.
+              88 ST-EXPIRED         VALUE 4.
+           05 FOR-VOTES          PIC S9(18) USAGE COMP-5.
+           05 AGAINST-VOTES      PIC S9(18) USAGE COMP-5.
+           05 VOTING-DEADLINE    PIC S9(18) USAGE COMP-5.
+           05 EXECUTE-AFTER      PIC S9(18) USAGE COMP-5.
+           05 EXECUTE-BEFORE     PIC S9(18) USAGE COMP-5.
+           05 PAYLOAD-HASH       PIC X(32).
+      *
+       01 PROP-REDEEMER.
+           05 ACTION-TAG         PIC 9(1).
+              88 ACTION-VOTE        VALUE 0.
+              88 ACTION-QUEUE       VALUE 1.
+              88 ACTION-EXECUTE     VALUE 2.
+              88 ACTION-EXPIRE      VALUE 3.
+           05 VOTE-CHOICE        PIC 9(1).
+              88 CHOICE-FOR         VALUE 0.
+              88 CHOICE-AGAINST     VALUE 1.
+           05 VOTER-PKH          PIC X(28).
+      *
+       01 PROP-CONTEXT.
+           05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       DISPATCH.
+      *    Seed the post-state vote counts from the current datum
+      *    so VOTE handlers can add to them. Other handlers leave
+      *    these untouched.
+           MOVE FOR-VOTES     TO WS-NEW-FOR.
+           MOVE AGAINST-VOTES TO WS-NEW-AGAINST.
+      *
+           EVALUATE TRUE
+              WHEN ACTION-VOTE       PERFORM HANDLE-VOTE
+              WHEN ACTION-QUEUE      PERFORM HANDLE-QUEUE
+              WHEN ACTION-EXECUTE    PERFORM HANDLE-EXECUTE
+              WHEN ACTION-EXPIRE     PERFORM HANDLE-EXPIRE
+              WHEN OTHER REJECT BECAUSE "unknown proposal action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- VOTE ------------------------------------------------------
+      * Requires: proposal in VOTING state; tx before voting deadline;
+      * voter has signed. Increments FOR or AGAINST by 1.
+       HANDLE-VOTE.
+           IF NOT ST-VOTING
+              REJECT BECAUSE "proposal not in VOTING state"
+           END-IF.
+           VALIDATE TIME-RANGE IS BEFORE VOTING-DEADLINE.
+           VALIDATE SIGNATURE OF VOTER-PKH.
+           IF CHOICE-FOR
+              ADD 1 TO WS-NEW-FOR
+           ELSE
+              ADD 1 TO WS-NEW-AGAINST
+           END-IF.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH PROPOSER-PKH, WS-STATE-VOTING,
+                   WS-NEW-FOR, WS-NEW-AGAINST,
+                   VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
+                   PAYLOAD-HASH.
+      *
+      * --- QUEUE -----------------------------------------------------
+      * Requires: VOTING state; tx after voting deadline. Branches
+      * on tally: FOR > AGAINST → QUEUED, else → DEFEATED.
+       HANDLE-QUEUE.
+           IF NOT ST-VOTING
+              REJECT BECAUSE "proposal not in VOTING state"
+           END-IF.
+           VALIDATE TIME-RANGE IS AFTER VOTING-DEADLINE.
+           IF FOR-VOTES IS GREATER THAN AGAINST-VOTES
+              ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
+              ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+                 WITH PROPOSER-PKH, WS-STATE-QUEUED,
+                      FOR-VOTES, AGAINST-VOTES,
+                      VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
+                      PAYLOAD-HASH
+           ELSE
+              ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
+              ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+                 WITH PROPOSER-PKH, WS-STATE-DEFEATED,
+                      FOR-VOTES, AGAINST-VOTES,
+                      VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
+                      PAYLOAD-HASH
+           END-IF.
+      *
+      * --- EXECUTE ---------------------------------------------------
+      * Requires: QUEUED state; tx within [EXECUTE-AFTER,
+      * EXECUTE-BEFORE].
+       HANDLE-EXECUTE.
+           IF NOT ST-QUEUED
+              REJECT BECAUSE "proposal not in QUEUED state"
+           END-IF.
+           VALIDATE TIME-RANGE IS AFTER EXECUTE-AFTER.
+           VALIDATE TIME-RANGE IS BEFORE EXECUTE-BEFORE.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH PROPOSER-PKH, WS-STATE-EXECUTED,
+                   FOR-VOTES, AGAINST-VOTES,
+                   VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
+                   PAYLOAD-HASH.
+      *
+      * --- EXPIRE ----------------------------------------------------
+      * Requires: QUEUED state; tx after EXECUTE-BEFORE.
+       HANDLE-EXPIRE.
+           IF NOT ST-QUEUED
+              REJECT BECAUSE "proposal not in QUEUED state"
+           END-IF.
+           VALIDATE TIME-RANGE IS AFTER EXECUTE-BEFORE.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
+              WITH PROPOSER-PKH, WS-STATE-EXPIRED,
+                   FOR-VOTES, AGAINST-VOTES,
+                   VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
+                   PAYLOAD-HASH.
+
+       END CONTRACT PROPOSAL-VALIDATOR.
