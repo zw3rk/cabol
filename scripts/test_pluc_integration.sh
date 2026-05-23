@@ -1424,6 +1424,29 @@ run_test "invalid: nullifier policy with empty mint"               "$GOLDEN_DIR/
 run_test "invalid: nullifier policy mints 2 of same NFT"           "$GOLDEN_DIR/vaa_nullifier_policy.uplc" \
   "$(build_vrn_ctx "$VAA_MINT_QTY_2" "$VAA_DIGEST")" false
 
+# --- Test 49: bls_pairing_smoke (Phase 7 v1 — BLS12-381 pairing) ---
+# Verifies e(a*G1, b*G2) == e(b*G1, a*G2). Bilinearity makes this
+# always true mathematically — the test demonstrates the dispatch
+# wiring for the BLS12-381 builtins (uncompress, scalarMul,
+# millerLoop, finalVerify) through nested FUNCTION calls.
+echo ""
+echo "49. bls_pairing_smoke (BLS12-381 pairing builtins)"
+build_bls_ctx () {
+  local a="$1"; local b="$2"
+  local redeemer="Constr 0 [I ${a}, I ${b}]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+run_test "valid: a=2 b=3 ; e(2G1,3G2)==e(3G1,2G2)"  "$GOLDEN_DIR/bls_pairing_smoke.uplc" \
+  "$(build_bls_ctx 2 3)" true
+run_test "valid: a=1 b=1 ; identity scalars"         "$GOLDEN_DIR/bls_pairing_smoke.uplc" \
+  "$(build_bls_ctx 1 1)" true
+run_test "valid: a=7 b=11 ; commutative bilinearity" "$GOLDEN_DIR/bls_pairing_smoke.uplc" \
+  "$(build_bls_ctx 7 11)" true
+run_test "valid: a=0 b=42 ; 0·G1=infinity, identity pairing" "$GOLDEN_DIR/bls_pairing_smoke.uplc" \
+  "$(build_bls_ctx 0 42)" true
+
 # --- Summary ---
 echo ""
 echo "================================"
