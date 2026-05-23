@@ -1,11 +1,13 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-23 (post Stage-4 contract roadmap)
+> Last updated: 2026-05-24 (post Phase 5 v4 weighted votes
+> + roundtrip-printer fix for hex bytestring literals)
 
-**Snapshot:** 55+ `.cabol` test contracts ; 55+ golden UPLC ;
-**179 / 179 pluc-integration tests pass** at O3 ; dune
-runtest clean. All eight contract-roadmap phases have a
-shipped v1 — most have v-bumps too (see below).
+**Snapshot:** 56 `.cabol` test contracts ; 56 golden UPLC ;
+**186 / 186 pluc-integration tests pass** at O3 ; **80 / 80
+dune tests pass** (roundtrip + golden + unit). All eight
+contract-roadmap phases have a shipped v1 — most have v-bumps
+too (see below).
 
 **Phases shipped per `lode/CONTRACTS.md`:**
 
@@ -24,11 +26,18 @@ shipped v1 — most have v-bumps too (see below).
               with constant-product invariant + output-value
               checks. v5 (full per-order math via fold-inputs
               primitive) pending. ✓ (v4)
-- Phase 4   — Wormhole-style VAA verifier v1 — 3-of-5 ed25519
-              threshold + per-payload nullifier NFT. ✓
-- Phase 5   — Governance v1+v2+v3 — proposal state machine
-              (VOTE/QUEUE/EXECUTE/EXPIRE) + vote-receipt NFT
-              policy + cross-script mint enforcement on VOTE. ✓
+- Phase 4   — Wormhole-style VAA verifier v1+v2 — 3-of-5
+              threshold + per-payload nullifier NFT, with
+              both an ed25519 demo (v1) and the production-
+              shape secp256k1 ECDSA variant (v2, real
+              Wormhole guardian sig scheme). ✓
+- Phase 5   — Governance v1+v2+v3+v4 — proposal state
+              machine (VOTE/QUEUE/EXECUTE/EXPIRE) + vote-
+              receipt NFT policy + cross-script mint
+              enforcement on VOTE + token-weighted votes
+              (admin attestation over (proposal, voter,
+              stake) bound to per-voter STAKE-SIG; tallies
+              accumulate by stake). ✓
 - Phase 6   — NFT marketplace v1 + CIP-68 v2 + v3 — listing
               with BPS-driven royalty + market-fee splits ;
               CIP-68 pair-mint policy (100 + 222 with shared
