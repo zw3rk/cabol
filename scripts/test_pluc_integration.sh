@@ -1257,6 +1257,85 @@ run_test "invalid: GIVEN-PREFIX = 0xdeadbeef (wrong bytes)"          "$GOLDEN_DI
 run_test "invalid: GIVEN-PREFIX = 0x000643B1 (off by one byte)"      "$GOLDEN_DIR/hex_literal_test.uplc" \
   "$(build_hex_ctx "000643b1")" false
 
+# --- Test 45: cip68_mint_policy (Phase 6 v2 — CIP-68 pair-mint) ---
+# Mints the (100)+(222) token pair with a shared 28-byte suffix.
+# Enforces exactly 1 of each. Suffix in the redeemer; prefixes
+# (0x000643B0 / 0x000DE140) embedded via #134 hex literals.
+echo ""
+echo "45. cip68_mint_policy (CIP-68 pair-mint)"
+CIP68_POLICY_ID="cafebabecafebabecafebabecafebabecafebabecafebabecafebabe"
+CIP68_SUFFIX="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CIP68_REF_NAME="000643b0${CIP68_SUFFIX}"
+CIP68_USER_NAME="000de140${CIP68_SUFFIX}"
+CIP68_WRONG_NAME="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+build_cip68_redeemer () { echo "Constr 0 [B #${CIP68_SUFFIX}]"; }
+mint_cip68 () {
+  local ref_qty="$1"; local user_qty="$2"
+  echo "Map [(B #${CIP68_POLICY_ID}, Map [(B #${CIP68_REF_NAME}, I ${ref_qty}), (B #${CIP68_USER_NAME}, I ${user_qty})])]"
+}
+build_cip68_ctx () {
+  local mint="$1"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 0 [B #${CIP68_POLICY_ID}]"
+  echo "(con data (Constr 0 [${txi}, $(build_cip68_redeemer), ${si}]))"
+}
+MINT_CIP68_OK=$(mint_cip68 1 1)
+MINT_CIP68_REF_2=$(mint_cip68 2 1)
+MINT_CIP68_USER_0=$(mint_cip68 1 0)
+MINT_CIP68_BOTH_0=$(mint_cip68 0 0)
+MINT_CIP68_WRONG_NAME="Map [(B #${CIP68_POLICY_ID}, Map [(B #${CIP68_WRONG_NAME}, I 1), (B #${CIP68_USER_NAME}, I 1)])]"
+
+run_test "valid: mint 1×(100) + 1×(222) with shared suffix"     "$GOLDEN_DIR/cip68_mint_policy.uplc" \
+  "$(build_cip68_ctx "$MINT_CIP68_OK")" true
+run_test "invalid: mint 2 reference tokens"                      "$GOLDEN_DIR/cip68_mint_policy.uplc" \
+  "$(build_cip68_ctx "$MINT_CIP68_REF_2")" false
+run_test "invalid: mint 0 user tokens"                           "$GOLDEN_DIR/cip68_mint_policy.uplc" \
+  "$(build_cip68_ctx "$MINT_CIP68_USER_0")" false
+run_test "invalid: mint empty"                                    "$GOLDEN_DIR/cip68_mint_policy.uplc" \
+  "$(build_cip68_ctx "Map []")" false
+run_test "invalid: reference token has wrong asset name"          "$GOLDEN_DIR/cip68_mint_policy.uplc" \
+  "$(build_cip68_ctx "$MINT_CIP68_WRONG_NAME")" false
+
+# --- Test 46: cip68_metadata_validator (Phase 6 v2) ---
+# Spending validator on the (100) reference UTxO. Owner-signed
+# updates only; continuation must stay at this same script.
+echo ""
+echo "46. cip68_metadata_validator (metadata updates)"
+META_HASH="decafdecafdecafdecafdecafdecafdecafdecafdecafdecafdecaff"
+META_ADDR="Constr 0 [Constr 1 [B #${META_HASH}], Constr 1 []]"
+META_OWNER="${OWNER_PKH}"
+META_ROYALTY="3333333333333333333333333333333333333333333333333333333e"
+META_NFT_NAME="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+build_meta_datum () {
+  local owner="$1"; local royalty_pkh="$2"; local royalty_bps="$3"
+  echo "Constr 0 [B #${owner}, B #${royalty_pkh}, I ${royalty_bps}, B #${META_NFT_NAME}]"
+}
+build_meta_output () {
+  local addr="$1"; local owner="$2"; local royalty_pkh="$3"; local royalty_bps="$4"
+  local dat="Constr 0 [B #${owner}, B #${royalty_pkh}, I ${royalty_bps}, B #${META_NFT_NAME}]"
+  echo "Constr 0 [${addr}, Map [], Constr 2 [${dat}], Constr 1 []]"
+}
+build_meta_ctx () {
+  local datum="$1"; local output="$2"; local sigs="$3"
+  local txi="Constr 0 [List [], List [], List [${output}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
+}
+META_DATUM=$(build_meta_datum "$META_OWNER" "$META_ROYALTY" 500)
+# Owner updates royalty bps from 500 (5%) → 750 (7.5%).
+META_DATUM_NEW=$(build_meta_datum "$META_OWNER" "$META_ROYALTY" 750)
+OUT_META_OK=$(build_meta_output "$META_ADDR" "$META_OWNER" "$META_ROYALTY" 750)
+OUT_META_WRONG_SCRIPT=$(build_meta_output "$PUBKEY_ADDR_RI" "$META_OWNER" "$META_ROYALTY" 750)
+SIGS_META_OWNER="List [B #${META_OWNER}]"
+SIGS_META_EMPTY="List []"
+
+run_test "valid: owner-signed metadata update + continuation"  "$GOLDEN_DIR/cip68_metadata_validator.uplc" \
+  "$(build_meta_ctx "$META_DATUM" "$OUT_META_OK" "$SIGS_META_OWNER")" true
+run_test "invalid: metadata update without owner signature"     "$GOLDEN_DIR/cip68_metadata_validator.uplc" \
+  "$(build_meta_ctx "$META_DATUM" "$OUT_META_OK" "$SIGS_META_EMPTY")" false
+run_test "invalid: continuation not at metadata script"          "$GOLDEN_DIR/cip68_metadata_validator.uplc" \
+  "$(build_meta_ctx "$META_DATUM" "$OUT_META_WRONG_SCRIPT" "$SIGS_META_OWNER")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
