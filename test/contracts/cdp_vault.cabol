@@ -46,6 +46,13 @@
            SELECT VAULT-SCRIPT ASSIGN TO
                SCRIPT-HASH
                "deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead".
+      *    iUSD synthetic-asset minting policy hash. Used as the
+      *    currency-symbol key when verifying the actual mint
+      *    amount in tx_info.mint against each action's expected
+      *    debt delta (Phase 2 v4 coordination).
+           SELECT IUSD-POLICY ASSIGN TO
+               SCRIPT-HASH
+               "feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface".
        REFERENCE-INPUT-CONTROL.
       *    Oracle feed UTxO — Phase 1 oracle_feed contract.
            SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
@@ -70,6 +77,9 @@
        01 WS-RATIO.
            05 WS-LHS            PIC S9(36) USAGE COMP-5 VALUE 0.
            05 WS-RHS            PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-IUSD.
+           05 WS-IUSD-NAME      PIC X(4) VALUE "iUSD".
+           05 WS-IUSD-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
        01 VAULT-DATUM.
@@ -123,6 +133,12 @@
            IF WS-AMOUNT IS NOT GREATER THAN 0
               REJECT BECAUSE "deposit amount must be positive"
            END-IF.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT IS NOT EQUAL TO 0
+              REJECT BECAUSE "DEPOSIT must not mint or burn iUSD"
+           END-IF.
            COMPUTE WS-NEW-COLL = WS-CUR-COLL + WS-AMOUNT.
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
            ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
@@ -136,6 +152,12 @@
            END-IF.
            IF WS-AMOUNT IS GREATER THAN WS-CUR-COLL
               REJECT BECAUSE "withdraw exceeds collateral"
+           END-IF.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT IS NOT EQUAL TO 0
+              REJECT BECAUSE "WITHDRAW must not mint or burn iUSD"
            END-IF.
            COMPUTE WS-NEW-COLL = WS-CUR-COLL - WS-AMOUNT.
       *    Post-state ratio: new-coll × price × 10000 ≥ MIN × debt × 10^6
@@ -154,6 +176,13 @@
            VALIDATE SIGNATURE OF OWNER-PKH.
            IF WS-AMOUNT IS NOT GREATER THAN 0
               REJECT BECAUSE "mint amount must be positive"
+           END-IF.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT IS NOT EQUAL TO WS-AMOUNT
+              REJECT BECAUSE
+                 "MINT iUSD mint amount must equal action amount"
            END-IF.
            COMPUTE WS-NEW-DEBT = WS-CUR-DEBT + WS-AMOUNT.
       *    Post-state ratio: coll × price × 10000 ≥ MIN × new-debt × 10^6
@@ -180,6 +209,16 @@
            IF WS-AMOUNT IS GREATER THAN WS-CUR-DEBT
               REJECT BECAUSE "burn exceeds outstanding debt"
            END-IF.
+      *    Expected iUSD mint = -WS-AMOUNT (a burn appears as a
+      *    negative entry in tx_info.mint). The constraint
+      *    WS-IUSD-MINT + WS-AMOUNT = 0 sidesteps unary-minus.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT + WS-AMOUNT IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "BURN iUSD burn amount must equal action amount"
+           END-IF.
            COMPUTE WS-NEW-DEBT = WS-CUR-DEBT - WS-AMOUNT.
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
            ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
@@ -202,6 +241,14 @@
            IF WS-LHS IS NOT LESS THAN WS-RHS
               REJECT BECAUSE "vault not under-collateralised"
            END-IF.
+      *    Liquidator burns ALL outstanding debt: mint = -WS-CUR-DEBT.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT + WS-CUR-DEBT IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "LIQUIDATE must burn all outstanding iUSD debt"
+           END-IF.
       *
       * --- CLOSE -----------------------------------------------------
       * Owner-signed close: vault disappears with no continuation.
@@ -212,5 +259,16 @@
       * invariant, so v1 trusts the owner.
        HANDLE-CLOSE.
            VALIDATE SIGNATURE OF OWNER-PKH.
+      *    Close burns ALL remaining debt: mint = -WS-CUR-DEBT.
+      *    For a debt-free close (WS-CUR-DEBT = 0), expected mint
+      *    is 0 — the constraint still holds and no iUSD activity
+      *    is required.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT + WS-CUR-DEBT IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "CLOSE must burn all remaining iUSD debt"
+           END-IF.
 
        END CONTRACT CDP-VAULT.

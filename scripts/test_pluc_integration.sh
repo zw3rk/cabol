@@ -692,8 +692,8 @@ build_cdp_output () {
 }
 build_cdp_ctx () {
   local datum="$1"; local redeemer="$2"; local out="$3"
-  local sigs="$4"; local refs="$5"
-  local txi="Constr 0 [List [], ${refs}, List [${out}], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local sigs="$4"; local refs="$5"; local mint="${6:-Map []}"
+  local txi="Constr 0 [List [], ${refs}, List [${out}], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
@@ -702,94 +702,124 @@ CDP_OWNER="${OWNER_PKH}"
 SIGS_CDP_OWNER="List [B #${CDP_OWNER}]"
 SIGS_CDP_EMPTY="List []"
 OPENED=1700000000
+CDP_IUSD_POLICY="feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface"
+CDP_IUSD_NAME="69555344"  # "iUSD" in hex
+mint_iusd () {
+  echo "Map [(B #${CDP_IUSD_POLICY}, Map [(B #${CDP_IUSD_NAME}, I $1)])]"
+}
+MINT_NONE="Map []"
+MINT_IUSD_POS_2000=$(mint_iusd 2000)
+MINT_IUSD_NEG_2000=$(mint_iusd -2000)
+MINT_IUSD_NEG_7000=$(mint_iusd -7000)
+MINT_IUSD_NEG_5000=$(mint_iusd -5000)
 
-# 1. DEPOSIT happy: coll 10000+1000=11000.
+# 1. DEPOSIT happy: coll 10000+1000=11000. iUSD mint must be 0.
 DATUM_D=$(build_cdp_datum "$CDP_OWNER" 10000 5000 $OPENED)
 RED_DEPOSIT=$(build_cdp_redeemer 0 1000)
 OUT_DEPOSIT=$(build_cdp_output "$CDP_OWNER" 11000 5000 $OPENED)
-run_test "valid: DEPOSIT 1000, owner signs" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_D" "$RED_DEPOSIT" "$OUT_DEPOSIT" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+run_test "valid: DEPOSIT 1000, owner signs, no iUSD mint" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_DEPOSIT" "$OUT_DEPOSIT" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_NONE")" true
 
 # 2. DEPOSIT but no owner signature.
 run_test "invalid: DEPOSIT without owner signature" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_D" "$RED_DEPOSIT" "$OUT_DEPOSIT" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
+  "$(build_cdp_ctx "$DATUM_D" "$RED_DEPOSIT" "$OUT_DEPOSIT" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_NONE")" false
+
+# 2b (v4): DEPOSIT but the tx also mints iUSD — reject.
+run_test "invalid: DEPOSIT with stray iUSD mint" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_DEPOSIT" "$OUT_DEPOSIT" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_IUSD_POS_2000")" false
 
 # 3. WITHDRAW happy: coll 15000→10000, debt 5000. Ratio:
-#    10000*1e6*10000=1e14 ≥ 15000*5000*1e6=7.5e13 ✓
+#    10000*1e6*10000=1e14 ≥ 15000*5000*1e6=7.5e13 ✓ ; iUSD mint = 0.
 DATUM_W=$(build_cdp_datum "$CDP_OWNER" 15000 5000 $OPENED)
 RED_WITHDRAW_OK=$(build_cdp_redeemer 1 5000)
 OUT_WITHDRAW_OK=$(build_cdp_output "$CDP_OWNER" 10000 5000 $OPENED)
 run_test "valid: WITHDRAW 5000, post-ratio 200% > 150%" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_W" "$RED_WITHDRAW_OK" "$OUT_WITHDRAW_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+  "$(build_cdp_ctx "$DATUM_W" "$RED_WITHDRAW_OK" "$OUT_WITHDRAW_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_NONE")" true
 
 # 4. WITHDRAW that breaks ratio: coll 10000→6000, debt 5000.
-#    LHS=6000*1e6*10000=6e13 ; RHS=15000*5000*1e6=7.5e13 ; LHS<RHS reject
 DATUM_W2=$(build_cdp_datum "$CDP_OWNER" 10000 5000 $OPENED)
 RED_WITHDRAW_BAD=$(build_cdp_redeemer 1 4000)
 OUT_WITHDRAW_BAD=$(build_cdp_output "$CDP_OWNER" 6000 5000 $OPENED)
 run_test "invalid: WITHDRAW breaks 150% ratio" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_W2" "$RED_WITHDRAW_BAD" "$OUT_WITHDRAW_BAD" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" false
+  "$(build_cdp_ctx "$DATUM_W2" "$RED_WITHDRAW_BAD" "$OUT_WITHDRAW_BAD" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_NONE")" false
 
-# 5. MINT happy: coll 15000, debt 5000→7000. Ratio:
-#    LHS=15000*1e6*10000=1.5e14 ≥ RHS=15000*7000*1e6=1.05e14 ✓
+# 5. MINT happy: coll 15000, debt 5000→7000. Ratio OK ; iUSD mint = +2000.
 DATUM_M=$(build_cdp_datum "$CDP_OWNER" 15000 5000 $OPENED)
 RED_MINT_OK=$(build_cdp_redeemer 2 2000)
 OUT_MINT_OK=$(build_cdp_output "$CDP_OWNER" 15000 7000 $OPENED)
-run_test "valid: MINT 2000, post-ratio 214% > 150%" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_OK" "$OUT_MINT_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+run_test "valid: MINT 2000, post-ratio 214% > 150%, iUSD+2000" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_OK" "$OUT_MINT_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_IUSD_POS_2000")" true
+
+# 5b (v4): MINT 2000 but no iUSD mint in tx — reject.
+run_test "invalid: MINT without corresponding iUSD mint" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_OK" "$OUT_MINT_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_NONE")" false
+
+# 5c (v4): MINT 2000 but iUSD mint amount disagrees (+1000 not +2000).
+MINT_IUSD_POS_1000=$(mint_iusd 1000)
+run_test "invalid: MINT iUSD mint amount mismatch" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_OK" "$OUT_MINT_OK" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_IUSD_POS_1000")" false
 
 # 6. MINT that breaks ratio: coll 15000, debt 5000→12000.
-#    LHS=1.5e14 ; RHS=15000*12000*1e6=1.8e14 ; LHS<RHS reject
 RED_MINT_BAD=$(build_cdp_redeemer 2 7000)
 OUT_MINT_BAD=$(build_cdp_output "$CDP_OWNER" 15000 12000 $OPENED)
+MINT_IUSD_POS_7000=$(mint_iusd 7000)
 run_test "invalid: MINT breaks 150% ratio" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_BAD" "$OUT_MINT_BAD" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" false
+  "$(build_cdp_ctx "$DATUM_M" "$RED_MINT_BAD" "$OUT_MINT_BAD" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_IUSD_POS_7000")" false
 
-# 7. Unknown action tag (= 9): WHEN OTHER → reject.
+# 7. Unknown action tag (= 9): WHEN OTHER → reject (mint irrelevant).
 RED_BAD_ACTION=$(build_cdp_redeemer 9 100)
 run_test "invalid: unknown action tag" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_D" "$RED_BAD_ACTION" "$OUT_DEPOSIT" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" false
+  "$(build_cdp_ctx "$DATUM_D" "$RED_BAD_ACTION" "$OUT_DEPOSIT" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_NONE")" false
 
 # 8. Oracle reference input missing — preamble walker fails.
 run_test "invalid: oracle reference input missing" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_W" "$RED_WITHDRAW_OK" "$OUT_WITHDRAW_OK" "$SIGS_CDP_OWNER" "List []")" false
+  "$(build_cdp_ctx "$DATUM_W" "$RED_WITHDRAW_OK" "$OUT_WITHDRAW_OK" "$SIGS_CDP_OWNER" "List []" "$MINT_NONE")" false
 
-# 9. BURN happy: debt 5000 → 3000 (no signer requirement).
+# 9. BURN happy: debt 5000 → 3000 ; iUSD mint must be -2000.
 DATUM_B=$(build_cdp_datum "$CDP_OWNER" 10000 5000 $OPENED)
 RED_BURN_OK=$(build_cdp_redeemer 3 2000)
 OUT_BURN_OK=$(build_cdp_output "$CDP_OWNER" 10000 3000 $OPENED)
-run_test "valid: BURN 2000 (anyone-callable)" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_B" "$RED_BURN_OK" "$OUT_BURN_OK" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" true
+run_test "valid: BURN 2000 (anyone-callable), iUSD-2000" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_B" "$RED_BURN_OK" "$OUT_BURN_OK" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_IUSD_NEG_2000")" true
+
+# 9b (v4): BURN but iUSD mint amount mismatches the action.
+run_test "invalid: BURN 2000 without corresponding iUSD burn" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_B" "$RED_BURN_OK" "$OUT_BURN_OK" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_NONE")" false
 
 # 10. BURN exceeds outstanding debt.
 RED_BURN_TOOBIG=$(build_cdp_redeemer 3 6000)
 OUT_BURN_TOOBIG=$(build_cdp_output "$CDP_OWNER" 10000 -1000 $OPENED)
 run_test "invalid: BURN amount exceeds debt" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_B" "$RED_BURN_TOOBIG" "$OUT_BURN_TOOBIG" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
+  "$(build_cdp_ctx "$DATUM_B" "$RED_BURN_TOOBIG" "$OUT_BURN_TOOBIG" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_NONE")" false
 
-# 11. LIQUIDATE happy: coll=8000, debt=7000, price=1e6.
-#     LHS=8000*1e6*10000=8e13 ; RHS=13000*7000*1e6=9.1e13. LHS<RHS ✓
+# 11. LIQUIDATE happy: coll=8000, debt=7000 ; iUSD mint = -7000.
 DATUM_LIQ_BAD=$(build_cdp_datum "$CDP_OWNER" 8000 7000 $OPENED)
 RED_LIQ=$(build_cdp_redeemer 4 0)
-# LIQUIDATE has no continuation — output 0 doesn't matter for the
-# validator, but we still build one so the tx-shape stays valid.
 OUT_PASSTHROUGH=$(build_cdp_output "$CDP_OWNER" 0 0 $OPENED)
-run_test "valid: LIQUIDATE under-collateralised vault" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_LIQ_BAD" "$RED_LIQ" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" true
+run_test "valid: LIQUIDATE under-collateralised vault, burn-all" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_LIQ_BAD" "$RED_LIQ" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_IUSD_NEG_7000")" true
 
-# 12. LIQUIDATE on a healthy vault is rejected.
+# 11b (v4): LIQUIDATE but mint doesn't burn all the debt.
+run_test "invalid: LIQUIDATE without burning all iUSD debt" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_LIQ_BAD" "$RED_LIQ" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_IUSD_NEG_2000")" false
+
+# 12. LIQUIDATE on a healthy vault is rejected (mint irrelevant).
 DATUM_LIQ_OK=$(build_cdp_datum "$CDP_OWNER" 15000 5000 $OPENED)
 run_test "invalid: LIQUIDATE on healthy vault" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_LIQ_OK" "$RED_LIQ" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
+  "$(build_cdp_ctx "$DATUM_LIQ_OK" "$RED_LIQ" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_IUSD_NEG_7000")" false
 
-# 13. CLOSE happy: owner signs, no continuation required.
+# 13. CLOSE happy: DATUM_D has debt=5000; owner signs ; iUSD-5000.
 RED_CLOSE=$(build_cdp_redeemer 5 0)
-run_test "valid: CLOSE owner-signed" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_OWNER" "$REFS_ORACLE")" true
+run_test "valid: CLOSE owner-signed, burn iUSD-5000" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_IUSD_NEG_5000")" true
 
 # 14. CLOSE without owner signature.
 run_test "invalid: CLOSE without owner signature" "$GOLDEN_DIR/cdp_vault.uplc" \
-  "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE")" false
+  "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_EMPTY" "$REFS_ORACLE" "$MINT_IUSD_NEG_5000")" false
+
+# 14b (v4): CLOSE owner-signed but iUSD debt not fully burned.
+run_test "invalid: CLOSE without burning all iUSD debt" "$GOLDEN_DIR/cdp_vault.uplc" \
+  "$(build_cdp_ctx "$DATUM_D" "$RED_CLOSE" "$OUT_PASSTHROUGH" "$SIGS_CDP_OWNER" "$REFS_ORACLE" "$MINT_NONE")" false
 
 # --- Test 36: tx_input_at_script_test (Phase 3 — ASSERT TX-INPUT primitive) ---
 # Smoke-tests the bare ASSERT TX-INPUT AT SCRIPT-HASH primitive. The
