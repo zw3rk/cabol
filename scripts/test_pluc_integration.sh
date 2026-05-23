@@ -1662,6 +1662,58 @@ run_test "invalid: duplicate guardian indices"                     "$GOLDEN_DIR/
 run_test "invalid: nullifier NFT not minted"                       "$GOLDEN_DIR/vaa_consumer_secp256k1.uplc" \
   "$(build_skvaa_ctx "$SK_VAA_RED_OK" "Map []")" false
 
+# --- Test 55: proposal_validator_weighted (Phase 5 v4) ---
+# Stake-weighted governance variant. VOTE additionally requires
+# an ed25519 admin attestation over (PROPOSAL-ID || VOTER-PKH ||
+# 8-byte-BE VOTE-STAKE). Tallies accumulate by VOTE-STAKE rather
+# than 1.
+echo ""
+echo "55. proposal_validator_weighted (token-weighted votes)"
+PVW_PROPOSAL_ID="${PROP_PROPOSAL_ID}"
+PVW_VOTER="${PROP_VOTER}"
+PVW_STAKE=100
+# Pre-signed by admin seed 0x77 × 32.
+PVW_STAKE_SIG="f3b59881c82ea9c19c458f58a50461c8134289623faf1ada1a3c9ade741accc40e484c5366fb6403341f9ba619b66576ffb6c62d48e9277966d71021d1501c07"
+PVW_BAD_SIG="0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaa"
+# Reuse the VRP fixtures for the vote-receipt NFT mint.
+PVW_VRP_POLICY="${PROP_VRP_POLICY}"
+PVW_VRP_NAME="${PROP_VRP_NAME}"
+PVW_MINT_OK="Map [(B #${PVW_VRP_POLICY}, Map [(B #${PVW_VRP_NAME}, I 1)])]"
+
+build_pvw_datum () {
+  local state="$1"; local for_v="$2"; local against_v="$3"
+  echo "Constr 0 [B #${PVW_PROPOSAL_ID}, B #${PROP_PROPOSER}, I ${state}, I ${for_v}, I ${against_v}, I ${PROP_VD}, I ${PROP_EA}, I ${PROP_EB}, B #${PROP_PAYLOAD_HASH}]"
+}
+build_pvw_redeemer () {
+  local action="$1"; local choice="$2"; local stake="$3"; local sig="$4"
+  echo "Constr 0 [I ${action}, I ${choice}, B #${PVW_VOTER}, I ${stake}, B #${sig}]"
+}
+build_pvw_output () {
+  local state="$1"; local for_v="$2"; local against_v="$3"
+  local dat="Constr 0 [B #${PVW_PROPOSAL_ID}, B #${PROP_PROPOSER}, I ${state}, I ${for_v}, I ${against_v}, I ${PROP_VD}, I ${PROP_EA}, I ${PROP_EB}, B #${PROP_PAYLOAD_HASH}]"
+  echo "Constr 0 [${PROP_ADDR}, Map [], Constr 2 [${dat}], Constr 1 []]"
+}
+build_pvw_ctx () {
+  local datum="$1"; local redeemer="$2"; local output="$3"
+  local sigs="$4"; local vr="$5"; local mint="${6:-Map []}"
+  local txi="Constr 0 [List [], List [], List [${output}], I 0, ${mint}, List [], Map [], ${vr}, ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+
+PVW_DATUM_0_0=$(build_pvw_datum 0 0 0)
+PVW_RED_VOTE_FOR=$(build_pvw_redeemer 0 0 "$PVW_STAKE" "$PVW_STAKE_SIG")
+PVW_RED_VOTE_BAD_SIG=$(build_pvw_redeemer 0 0 "$PVW_STAKE" "$PVW_BAD_SIG")
+PVW_RED_VOTE_ZERO_STAKE=$(build_pvw_redeemer 0 0 0 "$PVW_STAKE_SIG")
+PVW_OUT_FOR_100=$(build_pvw_output 0 100 0)
+
+run_test "valid: VOTE FOR with stake 100, valid attestation"        "$GOLDEN_DIR/proposal_validator_weighted.uplc" \
+  "$(build_pvw_ctx "$PVW_DATUM_0_0" "$PVW_RED_VOTE_FOR" "$PVW_OUT_FOR_100" "$SIGS_VOTER" "$VR_BEFORE_VD" "$PVW_MINT_OK")" true
+run_test "invalid: VOTE with garbage stake attestation"             "$GOLDEN_DIR/proposal_validator_weighted.uplc" \
+  "$(build_pvw_ctx "$PVW_DATUM_0_0" "$PVW_RED_VOTE_BAD_SIG" "$PVW_OUT_FOR_100" "$SIGS_VOTER" "$VR_BEFORE_VD" "$PVW_MINT_OK")" false
+run_test "invalid: VOTE with non-positive stake"                    "$GOLDEN_DIR/proposal_validator_weighted.uplc" \
+  "$(build_pvw_ctx "$PVW_DATUM_0_0" "$PVW_RED_VOTE_ZERO_STAKE" "$PVW_OUT_FOR_100" "$SIGS_VOTER" "$VR_BEFORE_VD" "$PVW_MINT_OK")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
