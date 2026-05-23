@@ -1,17 +1,41 @@
 # Contract Modelling Roadmap (Stage 4+)
 
-*Drafted 2026-05-20.* The CABOL compiler has shipped a deployable
-constant-product AMM (`amm_stage2.cabol`) and a companion LP-token
-minting policy. The next strategic question is *which contracts
-to model next*, ordered so that each phase produces a working
-deliverable while also pushing the compiler past a clear feature
-boundary.
+*Drafted 2026-05-20. Roadmap status updated 2026-05-23.*
+
+The CABOL compiler has shipped a deployable constant-product
+AMM (`amm_stage2.cabol`) and a companion LP-token minting
+policy. The next strategic question is *which contracts to
+model next*, ordered so that each phase produces a working
+deliverable while also pushing the compiler past a clear
+feature boundary.
 
 This document is the source of truth for that plan. Each phase
 has a fixed scope, a list of files to produce, the invariants the
 contracts must enforce, and the CABOL features (existing vs.
 NEW) it exercises. Implementation lands phase by phase; tasks
 are tracked under each.
+
+## Roadmap status (2026-05-23)
+
+All eight phases have a shipped v1. 166/166 pluc-integration
+tests pass at O3.
+
+| Phase | Files shipped | Pending v-bumps |
+|---|---|---|
+| 0.1 | reference-input language surface | — |
+| 1   | oracle_feed.cabol , oracle_consumer_demo.cabol , ref_input_test.cabol | positive-path test fixture (post #122 reload) ✓ |
+| 2   | cdp_vault.cabol (v1+v2+v3+v4) , iusd_policy.cabol | — |
+| 3   | order_listing.cabol (v1+v2) , batched_pool.cabol (v3+v4) , tx_input_at_script_test.cabol | v5: full per-order math (needs "fold inputs at script + bind datum" primitive) |
+| 4   | vaa_consumer.cabol , vaa_nullifier_policy.cabol | M-of-N over arbitrary pubkey list ; secp256k1 swap |
+| 5   | proposal_validator.cabol (v1+v2+v3) , vote_receipt_policy.cabol | token-weighted votes ; execution-payload coupling |
+| 6   | marketplace_listing.cabol , cip68_mint_policy.cabol , cip68_metadata_validator.cabol | marketplace reads royalty from CIP-68 ref-NFT |
+| 7   | bls_pairing_smoke.cabol (v1) | v2: real Groth16 verifier (py-ecc now available — needs another env-reload to ingest) |
+
+The two compiler-fix follow-ups (#121 FUNCTION/CALL auto-unwrap,
+#135 CondCompare bytestring auto-unwrap, #134 hex literals,
+TCase in terminal_unit) plus two new CALL builtins
+(value-paid-to-pubkey, count-tx-inputs-at-script) landed as
+just-in-time enablers for the phases above.
 
 The ordering reflects two constraints:
 
