@@ -1206,6 +1206,26 @@ run_test "invalid: VOTE mints wrong asset name"                "$GOLDEN_DIR/vote
 run_test "invalid: VOTE empty mint Map"                         "$GOLDEN_DIR/vote_receipt_policy.uplc" \
   "$(build_vrp_ctx "Map []" "$SIGS_VRP_VOTER")" false
 
+# --- Test 44: hex_literal_test (x"…" hex literal lexer rule #134) ---
+# Exercises hex literals in VALUE clause, CondCompare operand, and
+# FUNCTION-call arg. The CIP-68 (100) prefix 0x000643B0 (4 binary
+# bytes, no ASCII equivalent) is the canonical use case.
+echo ""
+echo "44. hex_literal_test (x\"…\" hex literals)"
+build_hex_ctx () {
+  local prefix_hex="$1"
+  local datum="Constr 0 [B #${prefix_hex}]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [], ${si}]))"
+}
+run_test "valid: GIVEN-PREFIX = 0x000643B0 matches WS-PREFIX-100"   "$GOLDEN_DIR/hex_literal_test.uplc" \
+  "$(build_hex_ctx "000643b0")" true
+run_test "invalid: GIVEN-PREFIX = 0xdeadbeef (wrong bytes)"          "$GOLDEN_DIR/hex_literal_test.uplc" \
+  "$(build_hex_ctx "deadbeef")" false
+run_test "invalid: GIVEN-PREFIX = 0x000643B1 (off by one byte)"      "$GOLDEN_DIR/hex_literal_test.uplc" \
+  "$(build_hex_ctx "000643b1")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

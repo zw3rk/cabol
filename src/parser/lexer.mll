@@ -32,6 +32,32 @@ let get_string () = Buffer.contents string_buffer
 (** Convert string to uppercase for keyword matching *)
 let to_upper s = String.uppercase_ascii s
 
+(** Decode a hex string of even length over [0-9a-fA-F] to a raw
+    byte string. Used by the x"…" hex-literal lex rule so contracts
+    can embed binary bytestrings inline — needed for CIP-68
+    asset-name prefixes (0x000643B0 / 0x000DE140), BLS / secp256k1
+    constants, and any other non-ASCII bytestring literal. *)
+let hex_to_byte_string hex =
+  let len = String.length hex in
+  if len mod 2 <> 0 then
+    raise (LexError ("Hex literal has odd length", Lexing.dummy_pos));
+  let buf = Buffer.create (len / 2) in
+  let hex_val c =
+    if c >= '0' && c <= '9' then Char.code c - Char.code '0'
+    else if c >= 'a' && c <= 'f' then Char.code c - Char.code 'a' + 10
+    else if c >= 'A' && c <= 'F' then Char.code c - Char.code 'A' + 10
+    else
+      raise (LexError
+        (Printf.sprintf "Invalid hex char '%c' in x\"…\" literal" c,
+         Lexing.dummy_pos))
+  in
+  for i = 0 to (len / 2) - 1 do
+    let hi = hex_val hex.[i * 2] in
+    let lo = hex_val hex.[i * 2 + 1] in
+    Buffer.add_char buf (Char.chr ((hi lsl 4) lor lo))
+  done;
+  Buffer.contents buf
+
 }
 
 (* Regular expressions *)
@@ -101,6 +127,14 @@ rule token = parse
   | ')'           { RPAREN }
   | ','           { COMMA_DELIM }
   
+  (* Hex bytestring literals: x"abcd" / X"abcd" / x'abcd' / X'abcd'.
+     Listed BEFORE the identifier rule so a bare `x` followed by a
+     quote is detected as a hex-literal opener rather than the
+     start of an identifier. The longest-match rule still picks
+     `xfoo` as an identifier when no quote follows. *)
+  | ['x' 'X'] '"'  { reset_string_buffer(); hex_string_double lexbuf }
+  | ['x' 'X'] '\'' { reset_string_buffer(); hex_string_single lexbuf }
+
   (* String literals *)
   | '"'           { reset_string_buffer(); string_double lexbuf }
   | '\''          { reset_string_buffer(); string_single lexbuf }
@@ -291,7 +325,7 @@ and comment = parse
 and string_double = parse
   | '"'           { STRING_LITERAL (get_string()) }
   | '\\'          { escape string_double lexbuf }
-  | newline       { 
+  | newline       {
       raise (LexError ("Unterminated string literal", lexbuf.lex_curr_p))
     }
   | _ as c        { add_char_to_string c; string_double lexbuf }
@@ -309,6 +343,51 @@ and string_single = parse
   | _ as c        { add_char_to_string c; string_single lexbuf }
   | eof           {
       raise (LexError ("Unterminated string literal", lexbuf.lex_curr_p))
+    }
+
+(* Hex bytestring literal x"abcd": accumulates hex chars in the
+   shared string buffer, decodes to raw bytes on closing quote,
+   emits a STRING_LITERAL token. Whitespace between hex chars is
+   tolerated for readability of long literals (e.g. BLS keys). *)
+and hex_string_double = parse
+  | '"'              {
+      let hex = get_string () in
+      try STRING_LITERAL (hex_to_byte_string hex)
+      with LexError (msg, _) -> raise (LexError (msg, lexbuf.lex_curr_p))
+    }
+  | [' ' '\t']+      { hex_string_double lexbuf }  (* tolerate ws *)
+  | newline          {
+      update_loc lexbuf; hex_string_double lexbuf  (* tolerate wrap *)
+    }
+  | ['0'-'9' 'a'-'f' 'A'-'F'] as c
+                     { add_char_to_string c; hex_string_double lexbuf }
+  | _ as c           {
+      raise (LexError
+        (Printf.sprintf "Invalid char '%c' in x\"…\" literal" c,
+         lexbuf.lex_curr_p))
+    }
+  | eof              {
+      raise (LexError ("Unterminated x\"…\" literal", lexbuf.lex_curr_p))
+    }
+
+(* Same as above but single-quoted. *)
+and hex_string_single = parse
+  | '\''             {
+      let hex = get_string () in
+      try STRING_LITERAL (hex_to_byte_string hex)
+      with LexError (msg, _) -> raise (LexError (msg, lexbuf.lex_curr_p))
+    }
+  | [' ' '\t']+      { hex_string_single lexbuf }
+  | newline          { update_loc lexbuf; hex_string_single lexbuf }
+  | ['0'-'9' 'a'-'f' 'A'-'F'] as c
+                     { add_char_to_string c; hex_string_single lexbuf }
+  | _ as c           {
+      raise (LexError
+        (Printf.sprintf "Invalid char '%c' in x'…' literal" c,
+         lexbuf.lex_curr_p))
+    }
+  | eof              {
+      raise (LexError ("Unterminated x'…' literal", lexbuf.lex_curr_p))
     }
 
 (* Escape sequences in strings *)
