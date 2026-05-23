@@ -2,10 +2,10 @@
 
 > Last updated: 2026-05-23 (post Stage-4 contract roadmap)
 
-**Snapshot:** 50+ `.cabol` test contracts ; 50+ golden UPLC ;
-**163 / 163 pluc-integration tests pass** at O3 ; dune
+**Snapshot:** 55+ `.cabol` test contracts ; 55+ golden UPLC ;
+**179 / 179 pluc-integration tests pass** at O3 ; dune
 runtest clean. All eight contract-roadmap phases have a
-shipped v1 (see below).
+shipped v1 — most have v-bumps too (see below).
 
 **Phases shipped per `lode/CONTRACTS.md`:**
 
@@ -18,25 +18,33 @@ shipped v1 (see below).
               (DEPOSIT/WITHDRAW/MINT/BURN/LIQUIDATE/CLOSE) +
               iUSD synthetic-asset minting policy with full
               cross-script mint-amount enforcement. ✓
-- Phase 3   — Order-book DEX v1+v2+v3 — TX-INPUT existence
+- Phase 3   — Order-book DEX v1+v2+v3+v4 — TX-INPUT existence
               assertion, `value-paid-to-pubkey`, `count-tx-
-              inputs-at-script`, order_listing + batched_pool.
-              v4 (full AMM math integration) pending. ✓ (v3)
+              inputs-at-script`, order_listing + batched_pool
+              with constant-product invariant + output-value
+              checks. v5 (full per-order math via fold-inputs
+              primitive) pending. ✓ (v4)
 - Phase 4   — Wormhole-style VAA verifier v1 — 3-of-5 ed25519
               threshold + per-payload nullifier NFT. ✓
 - Phase 5   — Governance v1+v2+v3 — proposal state machine
               (VOTE/QUEUE/EXECUTE/EXPIRE) + vote-receipt NFT
               policy + cross-script mint enforcement on VOTE. ✓
-- Phase 6   — NFT marketplace v1 + CIP-68 v2 — listing with
-              BPS-driven royalty + market-fee splits ; CIP-68
-              pair-mint policy (100 + 222 with shared suffix)
-              + metadata-update validator. ✓
+- Phase 6   — NFT marketplace v1 + CIP-68 v2 + v3 — listing
+              with BPS-driven royalty + market-fee splits ;
+              CIP-68 pair-mint policy (100 + 222 with shared
+              suffix) + metadata-update validator ;
+              marketplace_listing_cip68 sources royalty from
+              the CIP-68 metadata reference UTxO. ✓
 - Phase 7   — BLS12-381 pairing smoke test v1 ✓ — composes
               uncompress / scalarMul / millerLoop / finalVerify
               into one nested-FUNCTION expression that verifies
-              the bilinearity identity. Real Groth16 verifier
-              (v2) gated on snark tooling (snarkjs / circom /
-              py_ecc) — pending.
+              the bilinearity identity. Phase 7 v2 ✓ — real
+              eth2-style BLS aggregate-signature verifier using
+              py_ecc-generated test vectors (G1_add for pubkey
+              aggregation, G2_hashToGroup with the eth2 DST,
+              pairing equation finalVerify). v3 (Groth16) would
+              extend the same dispatch path to verification
+              keys + proofs — pending.
 
 **Compiler / language additions this stage:**
 
@@ -67,15 +75,23 @@ shipped v1 (see below).
 - `count-tx-inputs-at-script` (script-hash) → integer
   — count of inputs whose script credential matches
   (Phase 3 v3).
+- `verify-ecdsa-secp256k1-signature` (pk, msg, sig) → Bool
+  — Plutus V3 secp256k1 ECDSA dispatch (#140).
+- `verify-schnorr-secp256k1-signature` (xonly_pk, msg, sig) → Bool
+  — BIP-340 Schnorr dispatch (#140).
 
 **Tooling:**
 
-- `python3 + pynacl + coincurve + cryptography` in the
-  dev shell (#122). Used for deterministic ed25519
-  / secp256k1 fixture generation; first user is the
-  Phase 4 VAA test where seeds `0x00..0x04` generate the
-  guardian set and signatures are precomputed via
-  PyNaCl + sha256.
+- `python3 + pynacl + coincurve + cryptography + py-ecc`
+  in the dev shell (#122 + py-ecc add). Used for
+  deterministic ed25519 / secp256k1 / BLS12-381 fixture
+  generation. Current users:
+    - Phase 4 VAA (ed25519 via PyNaCl, seeds 0x00..0x04).
+    - secp256k1 ECDSA + Schnorr smoke (coincurve).
+    - Phase 7 v2 BLS aggregate sig (py-ecc, seeds
+      0x0a..0c, sha256 message, eth2 G2ProofOfPossession
+      DST coordination with Plutus's bls12_381_G2_
+      hashToGroup).
 
 **Legacy gaps (pre Stage-4 roadmap, captured for context):**
 
