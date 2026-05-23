@@ -67,11 +67,16 @@
             # PyNaCl is libsodium's bindings — gives us ed25519 sign
             # for the oracle_feed positive-path test (#122) and
             # other ed25519 use cases. coincurve covers secp256k1
-            # (Phase 4 Wormhole VAA verifier fixtures).
+            # (Phase 4 Wormhole VAA verifier fixtures). py-ecc is
+            # the Ethereum-Foundation Python implementation of
+            # BLS12-381 + the eth2 BLS aggregate-signature scheme;
+            # it unblocks the Phase 7 v2 Groth16-style verifier
+            # test vectors and BLS aggregate-sig demos.
             (python3.withPackages (ps: with ps; [
               pynacl
               coincurve
               cryptography
+              py-ecc
             ]))
           ];
 
@@ -86,7 +91,7 @@
             echo "  - dune: OCaml build system"
             echo "  - utop: Enhanced OCaml REPL"
             echo "  - make: Build automation"
-            echo "  - python3 (+ pynacl, coincurve, cryptography): test-fixture signing"
+            echo "  - python3 (+ pynacl, coincurve, cryptography, py-ecc): test-fixture signing"
             echo ""
             echo "Run 'make help' for available build targets"
           '';
