@@ -1594,6 +1594,34 @@ run_test "valid: CANCEL by seller (metadata ref input still present)" "$GOLDEN_D
 run_test "invalid: CANCEL without seller signature"                    "$GOLDEN_DIR/marketplace_listing_cip68.uplc" \
   "$(build_m68_ctx "$M68_DATUM" "$M68_RED_CANCEL" "$SIGS_M68_EMPTY" "$M68_REFS_WITH_META" "List []")" false
 
+# --- Test 53: bls_aggregate_sig (eth2-style aggregate signature) ---
+# 3-signer BLS12-381 aggregate signature verification. Vectors
+# from py_ecc.bls.G2ProofOfPossession (seeds 0x0a..0c).
+# Demonstrates Plutus's bls12_381_G2_hashToGroup matches py-ecc's
+# eth2 hash-to-curve when handed the canonical
+# BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_ DST.
+echo ""
+echo "53. bls_aggregate_sig (eth2 3-of-3 aggregate verify)"
+AGG_MSG="4daa742a0bf56a4eda0a0ab9b23129b6d2b8d5d2891dcb8bd31da27255f2f441"
+AGG_SIG_OK="acb1172a397b7ad550c473a7a41373e132c4e36e3ecf74a95965886f7155aa472255c1b4cd967946b73bec085d9978ae15f27ec9db34fa6bda4bbba17315aca9fd1e4a157e8bcde52a423c710c824310a79040c68b2b6ad3ab6c5b4f1c6f71a1"
+# Tamper: flip last byte of signature.
+AGG_SIG_BAD="acb1172a397b7ad550c473a7a41373e132c4e36e3ecf74a95965886f7155aa472255c1b4cd967946b73bec085d9978ae15f27ec9db34fa6bda4bbba17315aca9fd1e4a157e8bcde52a423c710c824310a79040c68b2b6ad3ab6c5b4f1c6f71a2"
+# Different message but same signature.
+AGG_MSG_TAMPERED="0000000000000000000000000000000000000000000000000000000000000000"
+build_agg_ctx () {
+  local msg="$1"; local sig="$2"
+  local red="Constr 0 [B #${msg}, B #${sig}]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
+}
+run_test "valid: 3-signer aggregate sig over sha256('BLS aggregate test')" \
+  "$GOLDEN_DIR/bls_aggregate_sig.uplc" "$(build_agg_ctx "$AGG_MSG" "$AGG_SIG_OK")" true
+run_test "invalid: tampered aggregate signature (last byte flipped)" \
+  "$GOLDEN_DIR/bls_aggregate_sig.uplc" "$(build_agg_ctx "$AGG_MSG" "$AGG_SIG_BAD")" false
+run_test "invalid: tampered message" \
+  "$GOLDEN_DIR/bls_aggregate_sig.uplc" "$(build_agg_ctx "$AGG_MSG_TAMPERED" "$AGG_SIG_OK")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
