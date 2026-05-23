@@ -66,6 +66,11 @@ let rec has_terminal_unit term =
   | TLetCont (_, _, cont_body, _) -> has_terminal_unit cont_body
   | TIf (_, then_br, else_br) ->
       has_terminal_unit then_br || has_terminal_unit else_br
+  | TCase (_, cases, default) ->
+      List.exists (fun (_, body) -> has_terminal_unit body) cases ||
+      (match default with
+       | Some d -> has_terminal_unit d
+       | None -> false)
   | _ -> false
 
 (** Replace every [TValue VUnit] leaf reachable along continuation paths
@@ -83,6 +88,10 @@ let rec replace_terminal_unit term replacement =
       TIf (cond,
         replace_terminal_unit then_br replacement,
         replace_terminal_unit else_br replacement)
+  | TCase (subj, cases, default) ->
+      TCase (subj,
+        List.map (fun (p, b) -> (p, replace_terminal_unit b replacement)) cases,
+        Option.map (fun d -> replace_terminal_unit d replacement) default)
   | _ -> term
 
 (** Field resolution utilities *)

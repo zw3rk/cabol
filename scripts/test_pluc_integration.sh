@@ -1336,6 +1336,94 @@ run_test "invalid: metadata update without owner signature"     "$GOLDEN_DIR/cip
 run_test "invalid: continuation not at metadata script"          "$GOLDEN_DIR/cip68_metadata_validator.uplc" \
   "$(build_meta_ctx "$META_DATUM" "$OUT_META_WRONG_SCRIPT" "$SIGS_META_OWNER")" false
 
+# --- Test 47: vaa_consumer (Phase 4 v1 — Wormhole-style VAA) ---
+# 3-of-5 ed25519 threshold + replay-protection via nullifier NFT.
+# Test vectors are deterministic: 5 guardian seeds 0x00..0x04 ;
+# payload digest = sha256("VAA payload v1") ; sigs from G0, G2, G4.
+# All vectors generated via #122's PyNaCl tooling.
+echo ""
+echo "47. vaa_consumer (3-of-5 ed25519 threshold + nullifier mint)"
+VAA_NULL_POLICY="facadefacadefacadefacadefacadefacadefacadefacadefacadefa"
+VAA_DIGEST="c69e0aeac899b8c2caeafffd149de31533f45ac3736cf22ff782024deefbf0b2"
+VAA_SIG_G0="4bd002b598c9298c3fb191147a8ec98eaa368f441b74994339c4972d5b57a0e81cc4e39b4d69359afcd1be0518dbced0dd18a182b96246c6faeafb07015b2807"
+VAA_SIG_G2="8329df1aa366205e63ea5f1c2a579ef40b1dde3da3735241abed55d9818928cb6c2ba7da893159e65c562afd7f2a2e7d63e8cf4a17327ab99ae4b6dd92880c00"
+VAA_SIG_G4="29ae3578bcada6b7c945350fef093d8cd9c053a52860fc6c1f11e66add1fb30a6988ac953f2719d9fc59cf748dfc4a55c4952f038ce39d21e1a62bacef8d8605"
+# 64-byte garbage signature for reject tests.
+VAA_GARBAGE_SIG="0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaa"
+build_vaa_redeemer () {
+  local digest="$1"
+  local idx1="$2"; local sig1="$3"
+  local idx2="$4"; local sig2="$5"
+  local idx3="$6"; local sig3="$7"
+  echo "Constr 0 [B #${digest}, I ${idx1}, B #${sig1}, I ${idx2}, B #${sig2}, I ${idx3}, B #${sig3}]"
+}
+build_vaa_mint () {
+  local name="$1"; local qty="$2"
+  echo "Map [(B #${VAA_NULL_POLICY}, Map [(B #${name}, I ${qty})])]"
+}
+build_vaa_ctx () {
+  local redeemer="$1"; local mint="$2"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+VAA_RED_OK=$(build_vaa_redeemer "$VAA_DIGEST" 0 "$VAA_SIG_G0" 2 "$VAA_SIG_G2" 4 "$VAA_SIG_G4")
+VAA_MINT_OK=$(build_vaa_mint "$VAA_DIGEST" 1)
+VAA_MINT_QTY_2=$(build_vaa_mint "$VAA_DIGEST" 2)
+VAA_MINT_WRONG_NAME=$(build_vaa_mint "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" 1)
+
+run_test "valid: 3-of-5 sigs from G0/G2/G4 + nullifier mint"      "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_OK" "$VAA_MINT_OK")" true
+
+# Duplicate index reject.
+VAA_RED_DUP=$(build_vaa_redeemer "$VAA_DIGEST" 0 "$VAA_SIG_G0" 0 "$VAA_SIG_G0" 4 "$VAA_SIG_G4")
+run_test "invalid: duplicate guardian indices"                    "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_DUP" "$VAA_MINT_OK")" false
+
+# Index out of range (guardian 5 doesn't exist).
+VAA_RED_BAD_IDX=$(build_vaa_redeemer "$VAA_DIGEST" 0 "$VAA_SIG_G0" 2 "$VAA_SIG_G2" 5 "$VAA_SIG_G4")
+run_test "invalid: guardian index out of range"                   "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_BAD_IDX" "$VAA_MINT_OK")" false
+
+# Sig 1 is garbage.
+VAA_RED_BAD_SIG=$(build_vaa_redeemer "$VAA_DIGEST" 0 "$VAA_GARBAGE_SIG" 2 "$VAA_SIG_G2" 4 "$VAA_SIG_G4")
+run_test "invalid: signature 1 garbage"                           "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_BAD_SIG" "$VAA_MINT_OK")" false
+
+# Sig swap — G0 signed the right digest but redeemer claims it's G2.
+VAA_RED_WRONG_IDX=$(build_vaa_redeemer "$VAA_DIGEST" 2 "$VAA_SIG_G0" 4 "$VAA_SIG_G4" 0 "$VAA_SIG_G0")
+run_test "invalid: signature mapped to wrong guardian index"      "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_WRONG_IDX" "$VAA_MINT_OK")" false
+
+# Nullifier not minted.
+run_test "invalid: nullifier NFT not minted"                       "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_OK" "Map []")" false
+
+# Nullifier minted twice.
+run_test "invalid: nullifier minted with qty 2"                    "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_OK" "$VAA_MINT_QTY_2")" false
+
+# Nullifier name doesn't match the payload digest.
+run_test "invalid: nullifier minted with wrong asset name"         "$GOLDEN_DIR/vaa_consumer.uplc" \
+  "$(build_vaa_ctx "$VAA_RED_OK" "$VAA_MINT_WRONG_NAME")" false
+
+# --- Test 48: vaa_nullifier_policy (Phase 4 v1 — replay NFT) ---
+echo ""
+echo "48. vaa_nullifier_policy (per-payload replay NFT)"
+build_vrn_ctx () {
+  local mint="$1"; local digest="$2"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 0 [B #${VAA_NULL_POLICY}]"
+  local red="Constr 0 [B #${digest}]"
+  echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
+}
+run_test "valid: 1 nullifier NFT minted with payload-digest name" "$GOLDEN_DIR/vaa_nullifier_policy.uplc" \
+  "$(build_vrn_ctx "$VAA_MINT_OK" "$VAA_DIGEST")" true
+run_test "invalid: nullifier policy with empty mint"               "$GOLDEN_DIR/vaa_nullifier_policy.uplc" \
+  "$(build_vrn_ctx "Map []" "$VAA_DIGEST")" false
+run_test "invalid: nullifier policy mints 2 of same NFT"           "$GOLDEN_DIR/vaa_nullifier_policy.uplc" \
+  "$(build_vrn_ctx "$VAA_MINT_QTY_2" "$VAA_DIGEST")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
