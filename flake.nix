@@ -54,14 +54,25 @@
 
             # Build tools
             gnumake
-            
+
             # Version control
             git
-            
+
             # Development utilities
             rlwrap
             entr
             jq
+
+            # Crypto tooling for pluc-fixture signature generation.
+            # PyNaCl is libsodium's bindings — gives us ed25519 sign
+            # for the oracle_feed positive-path test (#122) and
+            # other ed25519 use cases. coincurve covers secp256k1
+            # (Phase 4 Wormhole VAA verifier fixtures).
+            (python3.withPackages (ps: with ps; [
+              pynacl
+              coincurve
+              cryptography
+            ]))
           ];
 
           shellHook = ''
@@ -75,6 +86,7 @@
             echo "  - dune: OCaml build system"
             echo "  - utop: Enhanced OCaml REPL"
             echo "  - make: Build automation"
+            echo "  - python3 (+ pynacl, coincurve, cryptography): test-fixture signing"
             echo ""
             echo "Run 'make help' for available build targets"
           '';
