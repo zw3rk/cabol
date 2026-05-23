@@ -4,38 +4,43 @@
        DATE-WRITTEN. "2026-05-23".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * Phase 3 v3 — order-batching pool validator.
+      * Phase 3 v4 — order-batching pool validator with AMM math.
       *
       * The companion pool side of order_listing.cabol. The pool
       * UTxO sits at this script address with a datum carrying the
-      * current reserves. A batcher consumes the pool UTxO along
-      * with one or more order UTxOs at the ORDER-SCRIPT, computes
-      * the matched-trade math off-chain, and produces a new pool
-      * UTxO with updated reserves and matching outputs to each
-      * orderer.
+      * current reserves of asset A and asset B. A batcher consumes
+      * the pool UTxO along with one or more order UTxOs at the
+      * ORDER-SCRIPT, computes the matched-trade math off-chain,
+      * and produces a new pool UTxO with updated reserves plus
+      * matching outputs to each orderer.
       *
-      * v1 scope (this file):
-      *   - Pool continuation must stay at this same script.
-      *   - At least one order UTxO must be consumed in the same tx
-      *     (uses count-tx-inputs-at-script; demonstrates the new
-      *     primitive).
-      *   - The pool's NEW datum carries reserves claimed by the
-      *     redeemer. The validator does NOT yet enforce that the
-      *     new reserves are consistent with the order's offer /
-      *     want deltas — that requires either iterating each
-      *     order's datum or reading aggregate deltas from
-      *     value-flow primitives (planned for v2).
-      *   - Order validators independently enforce their own
-      *     payouts via order_listing.cabol's value-paid-to-pubkey
-      *     check.
+      * v4 enforces three things on the pool side:
+      *   1. ≥ 1 order UTxO is being consumed (count-tx-inputs-at-
+      *      script) — demonstrates cross-script coordination.
+      *   2. Constant-product invariant: new_A × new_B ≥ old_A ×
+      *      old_B (intermediates in S9(36) to absorb the
+      *      multiplications without overflow). This is the
+      *      Uniswap-V2 lower bound: trades MAY increase k via
+      *      LP-fee retention, but never decrease it.
+      *   3. Continuation UTxO at this same script whose value
+      *      carries the new reserves and whose inline datum
+      *      restates them. The reserves are checked against the
+      *      output value via value-of-output-asset; the datum is
+      *      checked via ASSERT OUTPUT N HAS-DATUM-CONSTR.
       *
-      * The trust-handoff: the BATCHER constructs the tx; the
-      * order validators each independently refuse to be matched
-      * unless they receive their MIN-WANT. The pool side only
-      * gates "this is a real multi-input batch (≥ 1 order)" + a
-      * continuation shape. A malicious batcher who lies in the
-      * pool redeemer must still satisfy every order; if they
-      * skim, an order fails and the whole tx fails.
+      * Trust handoff: per-order math (each orderer's exact
+      * payout) is enforced by order_listing.cabol's value-paid-
+      * to-pubkey check on its own side. Pool-side checks the
+      * pool's value flow + invariant, so a batcher who skims
+      * from one side must defeat both validators simultaneously
+      * (impossible while remaining inside the constant-product
+      * envelope).
+      *
+      * Full per-order math (the pool itself iterating each
+      * order's datum and reproducing the batched swap) is a
+      * future v5 once a "fold inputs at script and bind their
+      * datum" primitive lands. For v4 the invariant + value
+      * checks subsume the looser v3 trust model.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -54,8 +59,23 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
+      *    The pool's two-asset identifiers — placeholder values
+      *    for the demo. A real deployment substitutes the actual
+      *    policy + asset-name for each side.
+       01 WS-ASSETS.
+           05 WS-POLICY-A   PIC X(28) VALUE
+               x"41414141414141414141414141414141414141414141414141414141".
+           05 WS-NAME-A     PIC X(2) VALUE "TA".
+           05 WS-POLICY-B   PIC X(28) VALUE
+               x"42424242424242424242424242424242424242424242424242424242".
+           05 WS-NAME-B     PIC X(2) VALUE "TB".
        01 WS-ORDERS.
            05 WS-ORDER-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CALC.
+           05 WS-K-OLD      PIC S9(36) USAGE COMP-5 VALUE 0.
+           05 WS-K-NEW      PIC S9(36) USAGE COMP-5 VALUE 0.
+           05 WS-OUT-A      PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-OUT-B      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
        01 POOL-DATUM.
@@ -64,9 +84,12 @@
       *
        01 POOL-REDEEMER.
       *    Batcher's claimed new reserves after applying all
-      *    matched orders. The validator only checks that the
-      *    continuation datum reflects these. Real verification of
-      *    the batched math lands in v2.
+      *    matched orders. The validator now (v4) verifies:
+      *      - constant-product invariant on these new values;
+      *      - the pool's output UTxO carries exactly NEW-RESERVE-A
+      *        of (POLICY-A, NAME-A) and NEW-RESERVE-B of
+      *        (POLICY-B, NAME-B);
+      *      - the continuation datum restates them.
            05 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
            05 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
       *
@@ -84,8 +107,35 @@
               REJECT BECAUSE "batched pool requires ≥ 1 order"
            END-IF.
       *
-      *    2. Pool continuation stays at this same script with the
-      *       batcher's claimed new reserves.
+      *    2. Constant-product invariant: new_A × new_B ≥ old_A ×
+      *       old_B. S9(36) intermediates absorb the multiplications
+      *       even at maximum S9(18) reserves.
+           COMPUTE WS-K-OLD = RESERVE-A * RESERVE-B.
+           COMPUTE WS-K-NEW = NEW-RESERVE-A * NEW-RESERVE-B.
+           IF WS-K-NEW IS LESS THAN WS-K-OLD
+              REJECT BECAUSE
+                 "constant-product invariant violated"
+           END-IF.
+      *
+      *    3. Pool output value carries exactly the claimed new
+      *       reserves of both assets.
+           CALL "value-of-output-asset"
+              USING 0 WS-POLICY-A WS-NAME-A
+              RETURNING WS-OUT-A.
+           IF WS-OUT-A IS NOT EQUAL TO NEW-RESERVE-A
+              REJECT BECAUSE
+                 "pool output value (A) mismatch with new reserve"
+           END-IF.
+           CALL "value-of-output-asset"
+              USING 0 WS-POLICY-B WS-NAME-B
+              RETURNING WS-OUT-B.
+           IF WS-OUT-B IS NOT EQUAL TO NEW-RESERVE-B
+              REJECT BECAUSE
+                 "pool output value (B) mismatch with new reserve"
+           END-IF.
+      *
+      *    4. Pool continuation stays at this same script with the
+      *       batcher's claimed new reserves as the inline datum.
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
            ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
               WITH NEW-RESERVE-A, NEW-RESERVE-B.

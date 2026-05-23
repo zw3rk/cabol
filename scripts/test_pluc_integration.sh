@@ -942,29 +942,38 @@ run_test "invalid: no vault UTxO consumed (rogue mint)" "$GOLDEN_DIR/iusd_policy
 run_test "invalid: empty input list" "$GOLDEN_DIR/iusd_policy.uplc" \
   "$(build_iusd_ctx "List []")" false
 
-# --- Test 39: batched_pool (Phase 3 v3 — order-batching pool) ---
-# Pool side of the order-book DEX. Uses the new
-# count-tx-inputs-at-script primitive to enforce that at least
-# one order UTxO is being matched in the same tx; asserts a
-# continuation pool UTxO at this same script with the batcher's
-# claimed new reserves.
+# --- Test 39: batched_pool (Phase 3 v4 — pool with AMM math) ---
+# Pool side of the order-book DEX. v4 enforces:
+#   - ≥ 1 order UTxO matched (count-tx-inputs-at-script).
+#   - Constant-product invariant: new_A × new_B ≥ old_A × old_B.
+#   - Output value carries exactly new_A of (POLICY-A, NAME-A) and
+#     new_B of (POLICY-B, NAME-B) (value-of-output-asset).
+#   - Continuation datum restates the new reserves.
 echo ""
-echo "39. batched_pool (order-batching pool, count + continuation)"
+echo "39. batched_pool (count + invariant + value + continuation)"
 BP_POOL_HASH="abababababababababababababababababababababababababababab"
 BP_ORDER_HASH="fefefefefefefefefefefefefefefefefefefefefefefefefefefefe"
 BP_POOL_ADDR="Constr 0 [Constr 1 [B #${BP_POOL_HASH}], Constr 1 []]"
 BP_ORDER_ADDR="Constr 0 [Constr 1 [B #${BP_ORDER_HASH}], Constr 1 []]"
 BP_USER_ADDR="Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []]"
+# Pool's asset identifiers — match the contract's WS constants.
+BP_POLICY_A="41414141414141414141414141414141414141414141414141414141"
+BP_NAME_A="5441"  # "TA"
+BP_POLICY_B="42424242424242424242424242424242424242424242424242424242"
+BP_NAME_B="5442"  # "TB"
 build_bp_input () {
   local addr="$1"
   echo "Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${addr}, Map [], Constr 0 [], Constr 1 []]]"
 }
 BP_INPUT_ORDER=$(build_bp_input "$BP_ORDER_ADDR")
 BP_INPUT_USER=$(build_bp_input "$BP_USER_ADDR")
+# Pool output now carries Value containing both reserves.
 build_bp_output () {
-  local addr="$1"; local new_a="$2"; local new_b="$3"
-  local dat="Constr 0 [I ${new_a}, I ${new_b}]"
-  echo "Constr 0 [${addr}, Map [], Constr 2 [${dat}], Constr 1 []]"
+  local addr="$1"; local datum_a="$2"; local datum_b="$3"
+  local val_a="$4"; local val_b="$5"
+  local val="Map [(B #${BP_POLICY_A}, Map [(B #${BP_NAME_A}, I ${val_a})]), (B #${BP_POLICY_B}, Map [(B #${BP_NAME_B}, I ${val_b})])]"
+  local dat="Constr 0 [I ${datum_a}, I ${datum_b}]"
+  echo "Constr 0 [${addr}, ${val}, Constr 2 [${dat}], Constr 1 []]"
 }
 build_bp_ctx () {
   local datum="$1"; local redeemer="$2"; local inputs="$3"; local outputs="$4"
@@ -972,23 +981,39 @@ build_bp_ctx () {
   local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
   echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
 }
+# Pool starts at (1000, 2000) ; k_old = 2,000,000.
+# Trade brings reserves to (1100, 1850) ; k_new = 2,035,000 ≥ k_old ✓.
 BP_DATUM="Constr 0 [I 1000, I 2000]"
 BP_REDEEMER="Constr 0 [I 1100, I 1850]"
-BP_OUT_OK=$(build_bp_output "$BP_POOL_ADDR" 1100 1850)
-BP_OUT_WRONG_RESERVES=$(build_bp_output "$BP_POOL_ADDR" 1200 1850)
-BP_OUT_USER=$(build_bp_output "$BP_USER_ADDR" 1100 1850)
+BP_OUT_OK=$(build_bp_output "$BP_POOL_ADDR" 1100 1850 1100 1850)
+# datum claims (1200, 1850) but value carries (1100, 1850) — mismatch.
+BP_OUT_VALUE_MISMATCH_A=$(build_bp_output "$BP_POOL_ADDR" 1100 1850 1099 1850)
+BP_OUT_VALUE_MISMATCH_B=$(build_bp_output "$BP_POOL_ADDR" 1100 1850 1100 1849)
+# Datum claim disagrees with redeemer.
+BP_OUT_WRONG_DATUM=$(build_bp_output "$BP_POOL_ADDR" 1200 1850 1100 1850)
+# Output at user address.
+BP_OUT_USER=$(build_bp_output "$BP_USER_ADDR" 1100 1850 1100 1850)
+# Invariant-violating new reserves (1000, 1500 ; k = 1.5M < 2M).
+BP_REDEEMER_BAD_K="Constr 0 [I 1000, I 1500]"
+BP_OUT_BAD_K=$(build_bp_output "$BP_POOL_ADDR" 1000 1500 1000 1500)
 
-run_test "valid: 1 order matched + correct pool continuation"   "$GOLDEN_DIR/batched_pool.uplc" \
+run_test "valid: 1 order matched + correct continuation + invariant"  "$GOLDEN_DIR/batched_pool.uplc" \
   "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_OK}]")" true
-run_test "valid: 3 orders matched + correct pool continuation"  "$GOLDEN_DIR/batched_pool.uplc" \
+run_test "valid: 3 orders matched + correct continuation"             "$GOLDEN_DIR/batched_pool.uplc" \
   "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}, ${BP_INPUT_ORDER}, ${BP_INPUT_ORDER}]" "List [${BP_OUT_OK}]")" true
-run_test "invalid: no order inputs (only user input)"           "$GOLDEN_DIR/batched_pool.uplc" \
+run_test "invalid: no order inputs (only user input)"                 "$GOLDEN_DIR/batched_pool.uplc" \
   "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_USER}]" "List [${BP_OUT_OK}]")" false
-run_test "invalid: empty input list"                             "$GOLDEN_DIR/batched_pool.uplc" \
+run_test "invalid: empty input list"                                   "$GOLDEN_DIR/batched_pool.uplc" \
   "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List []" "List [${BP_OUT_OK}]")" false
-run_test "invalid: continuation reserves disagree with redeemer" "$GOLDEN_DIR/batched_pool.uplc" \
-  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_WRONG_RESERVES}]")" false
-run_test "invalid: continuation output not at pool script"       "$GOLDEN_DIR/batched_pool.uplc" \
+run_test "invalid: constant-product invariant violated"                "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER_BAD_K" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_BAD_K}]")" false
+run_test "invalid: pool output value (A) mismatch with new reserve"     "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_VALUE_MISMATCH_A}]")" false
+run_test "invalid: pool output value (B) mismatch with new reserve"     "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_VALUE_MISMATCH_B}]")" false
+run_test "invalid: continuation datum disagrees with redeemer"          "$GOLDEN_DIR/batched_pool.uplc" \
+  "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_WRONG_DATUM}]")" false
+run_test "invalid: continuation output not at pool script"              "$GOLDEN_DIR/batched_pool.uplc" \
   "$(build_bp_ctx "$BP_DATUM" "$BP_REDEEMER" "List [${BP_INPUT_ORDER}]" "List [${BP_OUT_USER}]")" false
 
 # --- Test 40: proposal_validator (Phase 5 v3 — governance + vote NFT) ---
