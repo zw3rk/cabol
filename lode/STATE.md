@@ -1,19 +1,82 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-19
+> Last updated: 2026-05-23 (post Stage-4 contract roadmap)
 
-**Snapshot:** 41 `.cabol` test contracts in `test/contracts/`, 43
-golden UPLC references in `test/golden/`, 43 sourcemap goldens in
-`test/golden/sourcemaps/`, plus 46 example contracts in `examples/`
-(8 of which currently fail to compile — see GAP-L9; 6 are legacy
-top-level orphans, 2 need a LENGTH-OF operator). All test contracts
-compile; all `test/golden/*.uplc` outputs pluc-parse. 28/28 pluc
-integration tests pass at both O1 and O3 (ASSERT now runtime-covered
-alongside accept and reject scenarios). CPS IR is now closed under
-the cont-binding invariant; the well-formedness check runs
-unconditionally and the codegen TPrimApp fallback is gone.
+**Snapshot:** 50+ `.cabol` test contracts ; 50+ golden UPLC ;
+**159 / 159 pluc-integration tests pass** at O3 ; dune
+runtest clean.
 
-**2026-05 correctness rounds resolved (in order):**
+**Phases shipped per `lode/CONTRACTS.md`:**
+
+- Phase 0.1 — REFERENCE-INPUT language surface ✓
+- Phase 1   — Oracle feed + consumer (single-admin ed25519
+              authentication; positive-path test fixture
+              generated via PyNaCl after the #122 flake
+              reload). ✓
+- Phase 2   — CDP vault v1+v2+v3+v4 — all six redeemer paths
+              (DEPOSIT/WITHDRAW/MINT/BURN/LIQUIDATE/CLOSE) +
+              iUSD synthetic-asset minting policy with full
+              cross-script mint-amount enforcement. ✓
+- Phase 3   — Order-book DEX v1+v2+v3 — TX-INPUT existence
+              assertion, `value-paid-to-pubkey`, `count-tx-
+              inputs-at-script`, order_listing + batched_pool.
+              v4 (full AMM math integration) pending. ✓ (v3)
+- Phase 4   — Wormhole-style VAA verifier v1 — 3-of-5 ed25519
+              threshold + per-payload nullifier NFT. ✓
+- Phase 5   — Governance v1+v2+v3 — proposal state machine
+              (VOTE/QUEUE/EXECUTE/EXPIRE) + vote-receipt NFT
+              policy + cross-script mint enforcement on VOTE. ✓
+- Phase 6   — NFT marketplace v1 + CIP-68 v2 — listing with
+              BPS-driven royalty + market-fee splits ; CIP-68
+              pair-mint policy (100 + 222 with shared suffix)
+              + metadata-update validator. ✓
+- Phase 7   — zk nullifier set — **pending**. BLS12-381
+              builtins are reachable from CABOL (FUNCTION
+              dispatch); blocker is genuine Groth16 proof
+              vectors (need external snark tooling).
+
+**Compiler / language additions this stage:**
+
+- `SELECT … ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "…"`
+  (Phase 0.1).
+- `ASSERT TX-INPUT AT SCRIPT-HASH <id>` — fix-walker
+  existence check over txInfo.inputs (Phase 3 v1).
+- `x"…"` / `X"…"` / `x'…'` hex bytestring literals (#134)
+  — binary constants for CIP-68 prefixes, BLS / secp256k1
+  pubkeys, raw script hashes.
+- Auto-unwrap of LINKAGE Data in FUNCTION/CALL args (#121)
+  and in bytestring `CondCompare` (#135). Removes the
+  former MOVE-to-WS staging wart.
+- Bool-literal short-circuit in `CondCompare`
+  (`IF FUNCTION VERIFY-… = TRUE/FALSE`).
+- `MoveStmt` `PUnBData` path for bytestring LINKAGE sources
+  (was hardcoded to `PUnIData`).
+- `TCase` arms in `has_terminal_unit` /
+  `replace_terminal_unit` (#138 fix) — PERFORM-inlined
+  paragraphs whose body is an EVALUATE-on-identifier now
+  thread the caller's continuation through every WHEN
+  branch instead of dropping per-branch mutations.
+
+**New CALL builtins:**
+
+- `value-paid-to-pubkey` (pkh, policy, name) → integer
+  — sum across all outputs to PKH (Phase 3 v2).
+- `count-tx-inputs-at-script` (script-hash) → integer
+  — count of inputs whose script credential matches
+  (Phase 3 v3).
+
+**Tooling:**
+
+- `python3 + pynacl + coincurve + cryptography` in the
+  dev shell (#122). Used for deterministic ed25519
+  / secp256k1 fixture generation; first user is the
+  Phase 4 VAA test where seeds `0x00..0x04` generate the
+  guardian set and signatures are precomputed via
+  PyNaCl + sha256.
+
+**Legacy gaps (pre Stage-4 roadmap, captured for context):**
+
+**2026-05 correctness rounds resolved (in order, pre-Stage-4):**
 GAP-H8 (INSPECT TALLYING TxInInfo projection), GAP-M10 (SELECT
 SCRIPT-HASH), GAP-H9 (static + dynamic array element assignment),
 GAP-L7 (parser error accumulation), GAP-L8 (LSP dead-code cleanup),
