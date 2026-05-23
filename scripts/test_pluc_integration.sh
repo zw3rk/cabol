@@ -1472,6 +1472,29 @@ run_test "valid: a=7 b=11 ; commutative bilinearity" "$GOLDEN_DIR/bls_pairing_sm
 run_test "valid: a=0 b=42 ; 0·G1=infinity, identity pairing" "$GOLDEN_DIR/bls_pairing_smoke.uplc" \
   "$(build_bls_ctx 0 42)" true
 
+# --- Test 50: secp256k1_smoke (ECDSA verify dispatch) ---
+# Real test vector generated via coincurve. Demonstrates the new
+# FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE dispatch (Phase 4
+# secp256k1-swap follow-up).
+echo ""
+echo "50. secp256k1_smoke (ECDSA verify via coincurve fixture)"
+SK_MSG_HASH="197eb4808fda1ebe63863b10839499f2d07a7a18a922cb262794dc523f5b0336"
+SK_SIG="963bd7946816e38f4810a8ae246e45ab7e6c1b11d5ba023fc1475f07a5e375a14ad5932bcd9e911a1b45c78f66148052bdf6e183f6651e19d617a02eb5ef2a3b"
+SK_BAD_SIG="0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaa"
+build_sk_ctx () {
+  local msg="$1"; local sig="$2"
+  local red="Constr 0 [B #${msg}, B #${sig}]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
+}
+run_test "valid: real ECDSA sig over sha256('secp256k1 ECDSA test message')" \
+  "$GOLDEN_DIR/secp256k1_smoke.uplc" "$(build_sk_ctx "$SK_MSG_HASH" "$SK_SIG")" true
+run_test "invalid: garbage signature" \
+  "$GOLDEN_DIR/secp256k1_smoke.uplc" "$(build_sk_ctx "$SK_MSG_HASH" "$SK_BAD_SIG")" false
+run_test "invalid: correct sig but tampered message" \
+  "$GOLDEN_DIR/secp256k1_smoke.uplc" "$(build_sk_ctx "${SK_MSG_HASH%??}aa" "$SK_SIG")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

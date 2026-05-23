@@ -47,6 +47,10 @@ let pp_primop fmt = function
   | PBlake2b_224 -> fprintf fmt "blake2b_224"
   | PKeccak_256 -> fprintf fmt "keccak_256"
   | PVerifyEd25519Signature -> fprintf fmt "verifyEd25519Signature"
+  | PVerifyEcdsaSecp256k1Signature ->
+      fprintf fmt "verifyEcdsaSecp256k1Signature"
+  | PVerifySchnorrSecp256k1Signature ->
+      fprintf fmt "verifySchnorrSecp256k1Signature"
   (* BLS12-381 *)
   | PBls12_381_G1_add -> fprintf fmt "bls12_381_G1_add"
   | PBls12_381_G1_neg -> fprintf fmt "bls12_381_G1_neg"

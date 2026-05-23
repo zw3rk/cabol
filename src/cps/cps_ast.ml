@@ -52,6 +52,8 @@ type primop =
   | PBlake2b_224
   | PKeccak_256
   | PVerifyEd25519Signature
+  | PVerifyEcdsaSecp256k1Signature
+  | PVerifySchnorrSecp256k1Signature
   (* BLS12-381 G1 operations *)
   | PBls12_381_G1_add
   | PBls12_381_G1_neg

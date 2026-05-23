@@ -717,6 +717,12 @@ and transform_call_stmt ctx call =
     (* Signature verification (3 args: pubkey, message, signature). *)
     ("verify-ed25519-signature",
        ternary_primop PVerifyEd25519Signature "verify_ed25519");
+    ("verify-ecdsa-secp256k1-signature",
+       ternary_primop PVerifyEcdsaSecp256k1Signature
+         "verify_ecdsa_secp256k1");
+    ("verify-schnorr-secp256k1-signature",
+       ternary_primop PVerifySchnorrSecp256k1Signature
+         "verify_schnorr_secp256k1");
     (* BLS12-381 G1 ops. *)
     ("bls12_381_g1_add",         binary_primop  PBls12_381_G1_add         "g1_add");
     ("bls12_381_g1_neg",         unary_primop   PBls12_381_G1_neg         "g1_neg");

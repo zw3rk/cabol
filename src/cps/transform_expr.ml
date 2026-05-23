@@ -518,6 +518,14 @@ and transform_operand ctx = function
        | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE"
                               -> ternary_fn PVerifyEd25519Signature
                                             "verify_ed25519"
+       | "VERIFY-ECDSA-SECP256K1-SIGNATURE"
+       | "VERIFY_ECDSA_SECP256K1_SIGNATURE"
+                              -> ternary_fn PVerifyEcdsaSecp256k1Signature
+                                            "verify_ecdsa_secp256k1"
+       | "VERIFY-SCHNORR-SECP256K1-SIGNATURE"
+       | "VERIFY_SCHNORR_SECP256K1_SIGNATURE"
+                              -> ternary_fn PVerifySchnorrSecp256k1Signature
+                                            "verify_schnorr_secp256k1"
        (* Bytestring queries / primitives. *)
        | "APPEND-BYTESTRING" | "APPEND_BYTESTRING"
                               -> binary_fn PAppendByteString  "append_bs"

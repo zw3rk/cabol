@@ -115,6 +115,8 @@ let convert_primop = function
   | PBlake2b_224 -> Blake2b_224
   | PKeccak_256 -> Keccak_256
   | PVerifyEd25519Signature -> VerifyEd25519Signature
+  | PVerifyEcdsaSecp256k1Signature -> VerifyEcdsaSecp256k1Signature
+  | PVerifySchnorrSecp256k1Signature -> VerifySchnorrSecp256k1Signature
   (* BLS12-381 G1 *)
   | PBls12_381_G1_add -> Bls12_381_G1_add
   | PBls12_381_G1_neg -> Bls12_381_G1_neg
