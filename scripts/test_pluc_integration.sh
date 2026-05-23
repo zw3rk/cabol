@@ -1513,6 +1513,87 @@ run_test "valid: real BIP-340 Schnorr sig over sha256('Schnorr secp256k1 test')"
 run_test "invalid: garbage Schnorr signature" \
   "$GOLDEN_DIR/schnorr_secp256k1_smoke.uplc" "$(build_sn_ctx "$SN_MSG" "$SN_BAD_SIG")" false
 
+# --- Test 52: marketplace_listing_cip68 (Phase 6 v3) ---
+# Marketplace listing that sources royalty (recipient + BPS) from
+# the CIP-68 (100) metadata reference UTxO via SELECT REFERENCE-
+# INPUT, instead of embedding royalty terms in the listing datum.
+echo ""
+echo "52. marketplace_listing_cip68 (royalty from CIP-68 ref NFT)"
+M68_META_HASH="decafdecafdecafdecafdecafdecafdecafdecafdecafdecafdecaff"
+M68_META_ADDR="Constr 0 [Constr 1 [B #${M68_META_HASH}], Constr 1 []]"
+M68_SELLER_PKH="${MKT_SELLER_PKH}"
+M68_ROYALTY_PKH="${MKT_ROYALTY_PKH}"
+M68_MARKET_PKH="${MKT_MARKET_PKH}"
+M68_PAY_POLICY="${MKT_PAY_POLICY}"
+M68_PAY_NAME="${MKT_PAY_NAME}"
+M68_OWNER_PKH="${OWNER_PKH}"
+M68_NFT_NAME="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+# Listing datum (no royalty fields).
+build_m68_datum () {
+  local seller="$1"; local price="$2"
+  local mkt_bps="$3"; local mkt_pkh="$4"
+  echo "Constr 0 [B #${seller}, I ${price}, B #${M68_PAY_POLICY}, B #${M68_PAY_NAME}, I ${mkt_bps}, B #${mkt_pkh}]"
+}
+# CIP-68 metadata UTxO inline datum (royalty info).
+build_m68_metadata_datum () {
+  local royalty_pkh="$1"; local royalty_bps="$2"
+  echo "Constr 0 [B #${M68_OWNER_PKH}, B #${royalty_pkh}, I ${royalty_bps}, B #${M68_NFT_NAME}]"
+}
+build_m68_metadata_ref_input () {
+  local royalty_pkh="$1"; local royalty_bps="$2"
+  local dat=$(build_m68_metadata_datum "$royalty_pkh" "$royalty_bps")
+  local txo="Constr 0 [${M68_META_ADDR}, Map [], Constr 2 [${dat}], Constr 1 []]"
+  echo "Constr 0 [Constr 0 [B #aabb, I 0], ${txo}]"
+}
+build_m68_redeemer () { echo "Constr 0 [I $1]"; }
+build_m68_output () {
+  local pkh="$1"; local amount="$2"
+  local addr="Constr 0 [Constr 0 [B #${pkh}], Constr 1 []]"
+  local val="Map [(B #${M68_PAY_POLICY}, Map [(B #${M68_PAY_NAME}, I ${amount})])]"
+  echo "Constr 0 [${addr}, ${val}, Constr 0 [], Constr 1 []]"
+}
+build_m68_ctx () {
+  local datum="$1"; local redeemer="$2"; local sigs="$3"
+  local refs="$4"; local outputs="$5"
+  local txi="Constr 0 [List [], ${refs}, ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+
+# Listing: price 10000, marketplace 2.5% (250 BPS).
+# CIP-68 says royalty is 5% (500 BPS) to MKT_ROYALTY_PKH.
+# Splits: seller 9250 ; royalty 500 ; marketplace 250.
+M68_DATUM=$(build_m68_datum "$M68_SELLER_PKH" 10000 250 "$M68_MARKET_PKH")
+M68_REF_OK=$(build_m68_metadata_ref_input "$M68_ROYALTY_PKH" 500)
+M68_RED_BUY=$(build_m68_redeemer 0)
+M68_RED_CANCEL=$(build_m68_redeemer 1)
+SIGS_M68_SELLER="List [B #${M68_SELLER_PKH}]"
+SIGS_M68_EMPTY="List []"
+M68_OUT_SELLER_OK=$(build_m68_output "$M68_SELLER_PKH"  9250)
+M68_OUT_ROYALTY_OK=$(build_m68_output "$M68_ROYALTY_PKH"  500)
+M68_OUT_MARKET_OK=$(build_m68_output "$M68_MARKET_PKH"    250)
+M68_OUT_ROYALTY_LOW=$(build_m68_output "$M68_ROYALTY_PKH" 100)
+M68_OUTPUTS_OK="List [${M68_OUT_SELLER_OK}, ${M68_OUT_ROYALTY_OK}, ${M68_OUT_MARKET_OK}]"
+M68_OUTPUTS_ROY_LOW="List [${M68_OUT_SELLER_OK}, ${M68_OUT_ROYALTY_LOW}, ${M68_OUT_MARKET_OK}]"
+M68_REFS_WITH_META="List [${M68_REF_OK}]"
+M68_REFS_EMPTY="List []"
+
+run_test "valid: BUY with royalty 5% sourced from CIP-68 metadata"   "$GOLDEN_DIR/marketplace_listing_cip68.uplc" \
+  "$(build_m68_ctx "$M68_DATUM" "$M68_RED_BUY" "$SIGS_M68_EMPTY" "$M68_REFS_WITH_META" "$M68_OUTPUTS_OK")" true
+run_test "invalid: royalty recipient underpaid (100 < 500)"          "$GOLDEN_DIR/marketplace_listing_cip68.uplc" \
+  "$(build_m68_ctx "$M68_DATUM" "$M68_RED_BUY" "$SIGS_M68_EMPTY" "$M68_REFS_WITH_META" "$M68_OUTPUTS_ROY_LOW")" false
+run_test "invalid: CIP-68 metadata reference input missing"          "$GOLDEN_DIR/marketplace_listing_cip68.uplc" \
+  "$(build_m68_ctx "$M68_DATUM" "$M68_RED_BUY" "$SIGS_M68_EMPTY" "$M68_REFS_EMPTY" "$M68_OUTPUTS_OK")" false
+# CANCEL still needs the metadata ref input present — the V3 preamble's
+# SELECT REFERENCE-INPUT walker fires unconditionally regardless of
+# which redeemer action is taken. In practice the seller's wallet
+# always attaches the metadata UTxO when building any tx against the
+# listing; documented limitation.
+run_test "valid: CANCEL by seller (metadata ref input still present)" "$GOLDEN_DIR/marketplace_listing_cip68.uplc" \
+  "$(build_m68_ctx "$M68_DATUM" "$M68_RED_CANCEL" "$SIGS_M68_SELLER" "$M68_REFS_WITH_META" "List []")" true
+run_test "invalid: CANCEL without seller signature"                    "$GOLDEN_DIR/marketplace_listing_cip68.uplc" \
+  "$(build_m68_ctx "$M68_DATUM" "$M68_RED_CANCEL" "$SIGS_M68_EMPTY" "$M68_REFS_WITH_META" "List []")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
