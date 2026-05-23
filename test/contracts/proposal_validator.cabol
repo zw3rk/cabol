@@ -24,22 +24,25 @@
       *   3 — EXPIRE   : anyone-callable; tx must be after
       *                  EXECUTE-BEFORE. QUEUED → EXPIRED.
       *
-      * v1 simplifications (each queued for v2):
-      *   - Replay protection : same voter can call VOTE
-      *                         repeatedly. v2 adds a
-      *                         vote-receipt-NFT minting policy
-      *                         keyed on hash(proposal-id ||
-      *                         voter-pkh).
-      *   - Vote weighting    : each VOTE adds 1. v2 will
-      *                         introduce stake-weighted votes
-      *                         (carried in the redeemer + verified
-      *                         against a snapshot reference UTxO).
-      *   - Execution payload : the validator does not verify what
-      *                         the EXECUTE action does on chain;
-      *                         the PAYLOAD-HASH is recorded but
-      *                         not enforced. v2 will couple
-      *                         EXECUTE to a payload-checking
-      *                         child validator.
+      * v3 coupling (this iteration):
+      *   - VOTE now verifies that exactly 1 unit of the matching
+      *     vote-receipt NFT was minted in the same tx. The NFT's
+      *     asset-name is sha256(PROPOSAL-ID || VOTER-PKH); the
+      *     companion vote_receipt_policy.cabol enforces the
+      *     voter's signature plus the qty=1 shape, and the
+      *     proposal_validator side closes the loop.
+      *   - PROPOSAL-ID added as the first field of PROP-DATUM
+      *     so the NFT asset-name has something stable to bind
+      *     to (PROPOSAL-IDs are stamped at PROPOSE time and
+      *     never change).
+      *   - Replay protection: still partial. Within a single tx
+      *     the NFT-policy's qty=1 + sha256 name uniqueness
+      *     prevents double-vote. Across txs, a determined voter
+      *     could mint another NFT and vote again. True one-shot
+      *     would require an additional "burn-on-vote" step or a
+      *     vote-receipt-UTxO scheme tracked at a third script.
+      *   - Vote weighting / execution payload : unchanged from
+      *     v1; still queued (each adds 1; payload recorded only).
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -48,6 +51,12 @@
            SELECT PROP-SCRIPT ASSIGN TO
                SCRIPT-HASH
                "babababababababababababababababababababababababababababa".
+      *    Vote-receipt minting policy hash (companion contract).
+      *    Used as the currency-symbol key when looking up the
+      *    vote NFT in tx_info.mint.
+           SELECT VOTE-RECEIPT-POLICY ASSIGN TO
+               SCRIPT-HASH
+               "aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
@@ -60,9 +69,14 @@
        01 WS-VOTES.
            05 WS-NEW-FOR         PIC S9(18) USAGE COMP-5 VALUE 0.
            05 WS-NEW-AGAINST     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VOTE-NFT.
+           05 WS-NFT-CONCAT      PIC X(56) VALUE SPACES.
+           05 WS-NFT-NAME        PIC X(32) VALUE SPACES.
+           05 WS-NFT-MINT-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
        01 PROP-DATUM.
+           05 PROPOSAL-ID        PIC X(28).
            05 PROPOSER-PKH       PIC X(28).
            05 PROP-STATE         PIC 9(1).
               88 ST-VOTING          VALUE 0.
@@ -117,6 +131,24 @@
            END-IF.
            VALIDATE TIME-RANGE IS BEFORE VOTING-DEADLINE.
            VALIDATE SIGNATURE OF VOTER-PKH.
+      *
+      *    Cross-script coupling (#136): exactly one vote-receipt
+      *    NFT must be minted in this tx, with the canonical name
+      *    sha256(PROPOSAL-ID || VOTER-PKH). The companion
+      *    vote_receipt_policy.cabol enforces the qty=1 shape
+      *    and the voter's signature; this side closes the loop
+      *    by tying the proposal action to the NFT presence.
+           MOVE FUNCTION APPEND-BYTESTRING(PROPOSAL-ID, VOTER-PKH)
+              TO WS-NFT-CONCAT.
+           MOVE FUNCTION SHA-256(WS-NFT-CONCAT) TO WS-NFT-NAME.
+           CALL "value-of-mint-asset"
+              USING VOTE-RECEIPT-POLICY WS-NFT-NAME
+              RETURNING WS-NFT-MINT-AMT.
+           IF WS-NFT-MINT-AMT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "vote-receipt NFT not minted for this voter"
+           END-IF.
+      *
            IF CHOICE-FOR
               ADD 1 TO WS-NEW-FOR
            ELSE
@@ -124,7 +156,7 @@
            END-IF.
            ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
            ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH PROPOSER-PKH, WS-STATE-VOTING,
+              WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-VOTING,
                    WS-NEW-FOR, WS-NEW-AGAINST,
                    VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
                    PAYLOAD-HASH.
@@ -140,14 +172,14 @@
            IF FOR-VOTES IS GREATER THAN AGAINST-VOTES
               ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
               ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-                 WITH PROPOSER-PKH, WS-STATE-QUEUED,
+                 WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-QUEUED,
                       FOR-VOTES, AGAINST-VOTES,
                       VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
                       PAYLOAD-HASH
            ELSE
               ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
               ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-                 WITH PROPOSER-PKH, WS-STATE-DEFEATED,
+                 WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-DEFEATED,
                       FOR-VOTES, AGAINST-VOTES,
                       VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
                       PAYLOAD-HASH
@@ -164,7 +196,7 @@
            VALIDATE TIME-RANGE IS BEFORE EXECUTE-BEFORE.
            ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
            ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH PROPOSER-PKH, WS-STATE-EXECUTED,
+              WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-EXECUTED,
                    FOR-VOTES, AGAINST-VOTES,
                    VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
                    PAYLOAD-HASH.
@@ -178,7 +210,7 @@
            VALIDATE TIME-RANGE IS AFTER EXECUTE-BEFORE.
            ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
            ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH PROPOSER-PKH, WS-STATE-EXPIRED,
+              WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-EXPIRED,
                    FOR-VOTES, AGAINST-VOTES,
                    VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
                    PAYLOAD-HASH.
