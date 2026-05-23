@@ -1,0 +1,54 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. LINKAGE-NATIVE-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Smoke test for the Phase 7-era auto-unwrap of LINKAGE
+      * leaf fields when passed directly to FUNCTION / CALL
+      * primops that expect native (non-Data) values.
+      *
+      * Previously such args had to be MOVE-d into a WS scalar
+      * first so the LINKAGE source's PUnBData / PUnIData fired
+      * inside MoveStmt. Now the FUNCTION / CALL dispatch
+      * unwraps based on PIC.
+      *
+      * The contract takes a redeemer field of PIC X(N) (Data
+      * ByteString) and an expected SHA-256 in the datum. It
+      * computes SHA-256 of the redeemer field directly (no
+      * MOVE-to-WS staging) and asserts equality.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-HASH      PIC X(32) VALUE SPACES.
+       01 WS-EXPECTED  PIC X(32) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+       01 D-DATUM.
+           05 EXPECTED-HASH    PIC X(32).
+       01 D-REDEEMER.
+           05 PAYLOAD          PIC X(5).
+       01 D-CONTEXT.
+           05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VERIFY-HASH.
+      *    SHA-256 a LINKAGE bytestring directly via FUNCTION.
+      *    Auto-unwrap fires on PAYLOAD (LINKAGE, PIC X) →
+      *    PUnBData before PSha256.
+           MOVE FUNCTION SHA-256(PAYLOAD) TO WS-HASH.
+      *    The comparison RHS must also be a native bytestring;
+      *    CondCompare on PIC X identifiers does NOT auto-unwrap
+      *    LINKAGE Data → ByteString today (separate follow-up).
+      *    Workaround: stash EXPECTED-HASH into a WS scalar first,
+      *    using MoveStmt's PUnBData path.
+           MOVE EXPECTED-HASH TO WS-EXPECTED.
+           IF WS-HASH IS NOT EQUAL TO WS-EXPECTED
+              REJECT BECAUSE "SHA-256(PAYLOAD) mismatch"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT LINKAGE-NATIVE-TEST.

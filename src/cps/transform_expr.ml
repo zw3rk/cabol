@@ -87,6 +87,28 @@ let rec generate_numeric_extraction base_term offset length =
       generate_numeric_extraction (TVar shifted) 0 length,
       TPrimApp (PDiv, [base_term; mk_value (VInt shift_divisor)], k_shift))
 
+(** Look up the PIC string for a top-level identifier across the
+    WORKING-STORAGE and LINKAGE entries. Returns [None] when the
+    identifier is a group with no PIC clause or not found at all.
+
+    Defined ahead of the [let rec] chain because [OpFunctionCall]
+    consults it to decide whether to PUnBData- or PUnIData-unwrap
+    a LINKAGE leaf field before passing it to a native primop. *)
+let find_pic ctx name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
+  let rec scan entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name -> d.picture
+      | DataDescription d -> scan d.subordinates
+      | ConditionName _ -> None
+    ) entries
+  in
+  match scan ctx.working_storage_entries with
+  | Some _ as p -> p
+  | None ->
+      List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
+
 (** Transform an identifier that might be a field access or REDEFINES.
 
     Resolution order:
@@ -402,15 +424,77 @@ and transform_operand ctx = function
          so the resulting CPS is closed under the cont-binding
          invariant. *)
       let arg_terms = List.map (transform_operand ctx) args in
+      (* Auto-unwrap LINKAGE leaf fields before native primops.
+         A LINKAGE PIC X field reaches [transform_operand] as a
+         [TSelect] chain producing a [Data] value (B bytes); a
+         native primop like [PSha256] / [PVerifyEd25519Signature] /
+         [PIntegerToByteString] expects raw [ByteString] /
+         [Integer]. Without an unwrap the primop fails at runtime
+         with "Expected bytestring constant" / "Expected integer
+         constant".
+         For each arg whose source is a LINKAGE leaf, bind the
+         data value to a fresh var and apply [PUnBData] (PIC X/A)
+         or [PUnIData] (PIC 9/S/V) before passing the unwrapped
+         value to the primop. Non-LINKAGE args pass through —
+         WS scalars are already native and literals are already
+         constants. Special handlers below (VALUE-OF-OUTPUT-ASSET,
+         VALUE-PAID-TO-PUBKEY, …) bypass this since they call
+         [lift_operand_to_data] themselves to keep the Data
+         shape they need. *)
+      let prepare_native_args body_fn =
+        let pic_is_alphanumeric pic =
+          String.contains pic 'X' || String.contains pic 'A'
+        in
+        let rec go args raws acc = match args, raws with
+          | [], [] -> body_fn (List.rev acc)
+          | op :: rest_args, raw :: rest_raws ->
+              let is_linkage = match op with
+                | OpIdentifier id ->
+                    Field_resolver.find_field_hierarchical
+                      ctx.linkage_records ctx.linkage_param_names id <> None
+                | OpQualified (field, record) ->
+                    Field_resolver.resolve_qualified_field
+                      ctx.linkage_records ctx.linkage_param_names
+                      field [record] <> None
+                | _ -> false
+              in
+              if not is_linkage then
+                (match raw with
+                 | TVar _ -> go rest_args rest_raws (raw :: acc)
+                 | _ ->
+                     let v = fresh_var "fnarg" in
+                     TLet (v, raw, go rest_args rest_raws (TVar v :: acc)))
+              else
+                let bs = match op with
+                  | OpIdentifier id ->
+                      (match find_pic ctx id with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | OpQualified (field, _) ->
+                      (match find_pic ctx field with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | _ -> false
+                in
+                let primop = if bs then PUnBData else PUnIData in
+                let unwrapped = fresh_var "fnarg_uw" in
+                bind_primop primop [raw] unwrapped
+                  (go rest_args rest_raws (TVar unwrapped :: acc))
+          | _ -> body_fn (List.rev acc) (* length mismatch — caller checks *)
+        in
+        go args arg_terms []
+      in
       let primop_term primop kname expected_arity =
         if List.length arg_terms <> expected_arity then
           Error.raise (UnsupportedPattern
             (Printf.sprintf "FUNCTION %s expects %d argument(s)"
                fname expected_arity))
         else
-          let k = fresh_cont kname in
-          let r = fresh_var (kname ^ "_result") in
-          TLetCont (k, [r], TVar r, TPrimApp (primop, arg_terms, k))
+          prepare_native_args (fun unwrapped_terms ->
+            let k = fresh_cont kname in
+            let r = fresh_var (kname ^ "_result") in
+            TLetCont (k, [r], TVar r,
+              TPrimApp (primop, unwrapped_terms, k)))
       in
       let unary_fn op kname  = primop_term op kname 1 in
       let binary_fn op kname = primop_term op kname 2 in
@@ -602,24 +686,6 @@ let is_linkage_field_expr ctx expr =
         ctx.linkage_records ctx.linkage_param_names field [record] <> None
   | AEOperand (OpArrayAccess (_, _)) -> true
   | _ -> false
-
-(** Look up the PIC string for a top-level identifier across the
-    WORKING-STORAGE and LINKAGE entries. Returns [None] when the
-    identifier is a group with no PIC clause or not found at all. *)
-let find_pic ctx name =
-  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
-  let rec scan entries =
-    List.find_map (fun (entry : data_entry node) ->
-      match entry.node with
-      | DataDescription d when same d.name -> d.picture
-      | DataDescription d -> scan d.subordinates
-      | ConditionName _ -> None
-    ) entries
-  in
-  match scan ctx.working_storage_entries with
-  | Some _ as p -> p
-  | None ->
-      List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
 (** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
     literal). Used by [transform_condition] to dispatch [Equal] / [LessThan]

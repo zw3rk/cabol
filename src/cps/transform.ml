@@ -537,11 +537,57 @@ and primop_call ~arity primop kname ctx call =
         let arg_terms =
           List.map (Transform_expr.transform_operand ctx) call.using_params
         in
-        let k = fresh_cont (kname ^ "_cont") in
-        let r = fresh_var (kname ^ "_result") in
-        TLetCont (k, [r],
-          TLet (result, TVar r, mk_value VUnit),
-          TPrimApp (primop, arg_terms, k))
+        (* Same LINKAGE auto-unwrap as FUNCTION dispatch (see
+           [Transform_expr.OpFunctionCall]). All [primop_call]
+           sites map to native UPLC builtins that expect Integer
+           / ByteString — never Data. *)
+        let pic_is_alphanumeric pic =
+          String.contains pic 'X' || String.contains pic 'A'
+        in
+        let rec prepare ops raws acc body_fn = match ops, raws with
+          | [], [] -> body_fn (List.rev acc)
+          | op :: rest_ops, raw :: rest_raws ->
+              let is_linkage = match op with
+                | Cabol_common.Ast.OpIdentifier id ->
+                    Field_resolver.find_field_hierarchical
+                      ctx.linkage_records ctx.linkage_param_names id <> None
+                | Cabol_common.Ast.OpQualified (field, record) ->
+                    Field_resolver.resolve_qualified_field
+                      ctx.linkage_records ctx.linkage_param_names
+                      field [record] <> None
+                | _ -> false
+              in
+              if not is_linkage then
+                (match raw with
+                 | TVar _ -> prepare rest_ops rest_raws (raw :: acc) body_fn
+                 | _ ->
+                     let v = fresh_var "cargs" in
+                     TLet (v, raw,
+                       prepare rest_ops rest_raws (TVar v :: acc) body_fn))
+              else
+                let bs = match op with
+                  | Cabol_common.Ast.OpIdentifier id ->
+                      (match Transform_expr.find_pic ctx id with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | Cabol_common.Ast.OpQualified (field, _) ->
+                      (match Transform_expr.find_pic ctx field with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | _ -> false
+                in
+                let unwrap_primop = if bs then PUnBData else PUnIData in
+                let v = fresh_var "carg_uw" in
+                bind_primop unwrap_primop [raw] v
+                  (prepare rest_ops rest_raws (TVar v :: acc) body_fn)
+          | _ -> body_fn (List.rev acc)
+        in
+        prepare call.using_params arg_terms [] (fun unwrapped ->
+          let k = fresh_cont (kname ^ "_cont") in
+          let r = fresh_var (kname ^ "_result") in
+          TLetCont (k, [r],
+            TLet (result, TVar r, mk_value VUnit),
+            TPrimApp (primop, unwrapped, k)))
 
 and unary_primop primop kname  = primop_call ~arity:1 primop kname
 and binary_primop primop kname = primop_call ~arity:2 primop kname

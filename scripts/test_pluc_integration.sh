@@ -1140,6 +1140,30 @@ run_test "valid: CANCEL by seller"                                    "$GOLDEN_D
 run_test "invalid: CANCEL without seller signature"                    "$GOLDEN_DIR/marketplace_listing.uplc" \
   "$(build_mkt_ctx "$MKT_DATUM" "$RED_CANCEL" "$SIGS_EMPTY" "List []")" false
 
+# --- Test 42: linkage_native_test (auto-unwrap LINKAGE for FUNCTION) ---
+# Computes SHA-256 of a LINKAGE bytestring field directly via
+# FUNCTION SHA-256(PAYLOAD) — no MOVE-to-WS staging. Tests that
+# the auto-unwrap (#121) wraps PAYLOAD with PUnBData before
+# PSha256 sees it.
+echo ""
+echo "42. linkage_native_test (FUNCTION auto-unwrap of LINKAGE)"
+# sha256("hello") = 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+LN_HASH_HELLO="2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+LN_HASH_WRONG="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+build_ln_ctx () {
+  local expected="$1"; local payload="$2"
+  local datum="Constr 0 [B #${expected}]"
+  local redeemer="Constr 0 [B #${payload}]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+# "hello" = 0x68656c6c6f
+run_test "valid: SHA-256(LINKAGE PAYLOAD) matches expected"   "$GOLDEN_DIR/linkage_native_test.uplc" \
+  "$(build_ln_ctx "$LN_HASH_HELLO" "68656c6c6f")" true
+run_test "invalid: SHA-256(LINKAGE PAYLOAD) mismatch"          "$GOLDEN_DIR/linkage_native_test.uplc" \
+  "$(build_ln_ctx "$LN_HASH_WRONG" "68656c6c6f")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
