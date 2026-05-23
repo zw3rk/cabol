@@ -1495,6 +1495,24 @@ run_test "invalid: garbage signature" \
 run_test "invalid: correct sig but tampered message" \
   "$GOLDEN_DIR/secp256k1_smoke.uplc" "$(build_sk_ctx "${SK_MSG_HASH%??}aa" "$SK_SIG")" false
 
+# --- Test 51: schnorr_secp256k1_smoke (BIP-340 Schnorr verify) ---
+echo ""
+echo "51. schnorr_secp256k1_smoke (BIP-340 Schnorr verify)"
+SN_MSG="590139f2416d52f3664dde265c815a7622b642fa9c02dfb0d93cb64de0fab255"
+SN_SIG="7540106a2e6163a342f5ef7c8a2a7eb1af5e13efc0d6e8595ac3f65b1f6505a1f4dd2537fd3012df8f7deb7b91961bbbb5c189d751864e7661e8055cdd270b32"
+SN_BAD_SIG="0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaa"
+build_sn_ctx () {
+  local msg="$1"; local sig="$2"
+  local red="Constr 0 [B #${msg}, B #${sig}]"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${red}, ${si}]))"
+}
+run_test "valid: real BIP-340 Schnorr sig over sha256('Schnorr secp256k1 test')" \
+  "$GOLDEN_DIR/schnorr_secp256k1_smoke.uplc" "$(build_sn_ctx "$SN_MSG" "$SN_SIG")" true
+run_test "invalid: garbage Schnorr signature" \
+  "$GOLDEN_DIR/schnorr_secp256k1_smoke.uplc" "$(build_sn_ctx "$SN_MSG" "$SN_BAD_SIG")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
