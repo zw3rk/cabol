@@ -1622,6 +1622,46 @@ run_test "invalid: tampered aggregate signature (last byte flipped)" \
 run_test "invalid: tampered message" \
   "$GOLDEN_DIR/bls_aggregate_sig.uplc" "$(build_agg_ctx "$AGG_MSG_TAMPERED" "$AGG_SIG_OK")" false
 
+# --- Test 54: vaa_consumer_secp256k1 (Phase 4 v2 — secp256k1 swap) ---
+# Same 3-of-5 threshold + nullifier mint as Phase 4 v1 but with
+# secp256k1 ECDSA sigs instead of ed25519. Demonstrates the
+# #140 dispatch composes with the v1 contract shape.
+echo ""
+echo "54. vaa_consumer_secp256k1 (3-of-5 secp256k1 ECDSA + nullifier)"
+SK_VAA_DIGEST="b1811ed1ca696be5b7c46533cf50893199708995df169ed7557d0c34fe0c6543"
+SK_VAA_SIG_G0="0fbf51f4e91539705d5dbe6ece5db79ab2b62ac2ae97b21270b6b7f3f22e3d8e6c35ea0b1181782a661989854aceaad1bee6d2da360962e50aeaa394feb225f4"
+SK_VAA_SIG_G2="3a54b368cc92e58cb02e70dc07dbd3c4c40e85661a28573211fb5400f9a8f5d414a0413be20badd3c23641a82c03efe96d1091547f079c970d2b63715b654207"
+SK_VAA_SIG_G4="ff03d824b5fffb3f8db5fc7e337e757a4908badcffd7def8d645563792c0d29d45aab6f3dec069fd9f111680cd5de9eb6ffeb12a74ad1c4c6d8a7bfb5189e4a4"
+SK_VAA_GARBAGE="0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaa"
+build_skvaa_redeemer () {
+  local d="$1"; local i1="$2"; local s1="$3"
+  local i2="$4"; local s2="$5"; local i3="$6"; local s3="$7"
+  echo "Constr 0 [B #${d}, I ${i1}, B #${s1}, I ${i2}, B #${s2}, I ${i3}, B #${s3}]"
+}
+build_skvaa_mint () {
+  local name="$1"; local qty="$2"
+  echo "Map [(B #${VAA_NULL_POLICY}, Map [(B #${name}, I ${qty})])]"
+}
+build_skvaa_ctx () {
+  local redeemer="$1"; local mint="$2"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+SK_VAA_RED_OK=$(build_skvaa_redeemer "$SK_VAA_DIGEST" 0 "$SK_VAA_SIG_G0" 2 "$SK_VAA_SIG_G2" 4 "$SK_VAA_SIG_G4")
+SK_VAA_MINT_OK=$(build_skvaa_mint "$SK_VAA_DIGEST" 1)
+SK_VAA_RED_BAD_SIG=$(build_skvaa_redeemer "$SK_VAA_DIGEST" 0 "$SK_VAA_GARBAGE" 2 "$SK_VAA_SIG_G2" 4 "$SK_VAA_SIG_G4")
+SK_VAA_RED_DUP=$(build_skvaa_redeemer "$SK_VAA_DIGEST" 0 "$SK_VAA_SIG_G0" 0 "$SK_VAA_SIG_G0" 4 "$SK_VAA_SIG_G4")
+
+run_test "valid: 3-of-5 secp256k1 sigs from G0/G2/G4 + nullifier"  "$GOLDEN_DIR/vaa_consumer_secp256k1.uplc" \
+  "$(build_skvaa_ctx "$SK_VAA_RED_OK" "$SK_VAA_MINT_OK")" true
+run_test "invalid: garbage signature 1"                            "$GOLDEN_DIR/vaa_consumer_secp256k1.uplc" \
+  "$(build_skvaa_ctx "$SK_VAA_RED_BAD_SIG" "$SK_VAA_MINT_OK")" false
+run_test "invalid: duplicate guardian indices"                     "$GOLDEN_DIR/vaa_consumer_secp256k1.uplc" \
+  "$(build_skvaa_ctx "$SK_VAA_RED_DUP" "$SK_VAA_MINT_OK")" false
+run_test "invalid: nullifier NFT not minted"                       "$GOLDEN_DIR/vaa_consumer_secp256k1.uplc" \
+  "$(build_skvaa_ctx "$SK_VAA_RED_OK" "Map []")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
