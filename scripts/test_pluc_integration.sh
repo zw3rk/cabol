@@ -1164,6 +1164,48 @@ run_test "valid: SHA-256(LINKAGE PAYLOAD) matches expected"   "$GOLDEN_DIR/linka
 run_test "invalid: SHA-256(LINKAGE PAYLOAD) mismatch"          "$GOLDEN_DIR/linkage_native_test.uplc" \
   "$(build_ln_ctx "$LN_HASH_WRONG" "68656c6c6f")" false
 
+# --- Test 43: vote_receipt_policy (Phase 5 v2 — vote NFT) ---
+# Soul-bound voting receipt with asset name = sha256(proposal-id ||
+# voter-pkh). Policy enforces: voter signs + mint qty = 1 with the
+# expected name. Cross-tx replay isn't prevented in v2 (queued
+# follow-up); v2 demonstrates the cross-script mint pattern.
+echo ""
+echo "43. vote_receipt_policy (vote NFT)"
+VRP_POLICY_ID="aabbccdd"
+VRP_PROPOSAL_ID="3333333333333333333333333333333333333333333333333333333e"
+VRP_VOTER_PKH="${OWNER_PKH}"
+# Precomputed: sha256(PROPOSAL-ID || VOTER-PKH).
+VRP_EXPECTED_NAME=$(echo -n "${VRP_PROPOSAL_ID}${VRP_VOTER_PKH}" | xxd -r -p | openssl dgst -sha256 -binary | xxd -p -c 64)
+VRP_WRONG_NAME="ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+build_vrp_redeemer () {
+  echo "Constr 0 [B #${VRP_PROPOSAL_ID}, B #${VRP_VOTER_PKH}]"
+}
+build_vrp_mint () {
+  local name="$1"; local qty="$2"
+  echo "Map [(B #${VRP_POLICY_ID}, Map [(B #${name}, I ${qty})])]"
+}
+build_vrp_ctx () {
+  local mint="$1"; local sigs="$2"
+  local txi="Constr 0 [List [], List [], List [], I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 0 [B #${VRP_POLICY_ID}]"
+  echo "(con data (Constr 0 [${txi}, $(build_vrp_redeemer), ${si}]))"
+}
+SIGS_VRP_VOTER="List [B #${VRP_VOTER_PKH}]"
+SIGS_VRP_EMPTY="List []"
+
+run_test "valid: VOTE mints 1 NFT with sha256(proposal||voter)" "$GOLDEN_DIR/vote_receipt_policy.uplc" \
+  "$(build_vrp_ctx "$(build_vrp_mint "$VRP_EXPECTED_NAME" 1)" "$SIGS_VRP_VOTER")" true
+run_test "invalid: VOTE without voter signature"               "$GOLDEN_DIR/vote_receipt_policy.uplc" \
+  "$(build_vrp_ctx "$(build_vrp_mint "$VRP_EXPECTED_NAME" 1)" "$SIGS_VRP_EMPTY")" false
+run_test "invalid: VOTE mints 0 of the expected NFT"           "$GOLDEN_DIR/vote_receipt_policy.uplc" \
+  "$(build_vrp_ctx "$(build_vrp_mint "$VRP_EXPECTED_NAME" 0)" "$SIGS_VRP_VOTER")" false
+run_test "invalid: VOTE mints 2 of the expected NFT"           "$GOLDEN_DIR/vote_receipt_policy.uplc" \
+  "$(build_vrp_ctx "$(build_vrp_mint "$VRP_EXPECTED_NAME" 2)" "$SIGS_VRP_VOTER")" false
+run_test "invalid: VOTE mints wrong asset name"                "$GOLDEN_DIR/vote_receipt_policy.uplc" \
+  "$(build_vrp_ctx "$(build_vrp_mint "$VRP_WRONG_NAME" 1)" "$SIGS_VRP_VOTER")" false
+run_test "invalid: VOTE empty mint Map"                         "$GOLDEN_DIR/vote_receipt_policy.uplc" \
+  "$(build_vrp_ctx "Map []" "$SIGS_VRP_VOTER")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
