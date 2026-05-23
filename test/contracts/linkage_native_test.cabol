@@ -24,7 +24,6 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-HASH      PIC X(32) VALUE SPACES.
-       01 WS-EXPECTED  PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
        01 D-DATUM.
@@ -36,17 +35,12 @@
       *
        PROCEDURE DIVISION.
        VERIFY-HASH.
-      *    SHA-256 a LINKAGE bytestring directly via FUNCTION.
-      *    Auto-unwrap fires on PAYLOAD (LINKAGE, PIC X) →
-      *    PUnBData before PSha256.
+      *    SHA-256 a LINKAGE bytestring directly via FUNCTION —
+      *    auto-unwrap fires on PAYLOAD (LINKAGE, PIC X) → PUnBData
+      *    before PSha256 (#121). The bytestring comparison below
+      *    also auto-unwraps EXPECTED-HASH on the RHS (#135).
            MOVE FUNCTION SHA-256(PAYLOAD) TO WS-HASH.
-      *    The comparison RHS must also be a native bytestring;
-      *    CondCompare on PIC X identifiers does NOT auto-unwrap
-      *    LINKAGE Data → ByteString today (separate follow-up).
-      *    Workaround: stash EXPECTED-HASH into a WS scalar first,
-      *    using MoveStmt's PUnBData path.
-           MOVE EXPECTED-HASH TO WS-EXPECTED.
-           IF WS-HASH IS NOT EQUAL TO WS-EXPECTED
+           IF WS-HASH IS NOT EQUAL TO EXPECTED-HASH
               REJECT BECAUSE "SHA-256(PAYLOAD) mismatch"
            END-IF.
            ACCEPT.

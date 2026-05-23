@@ -714,6 +714,18 @@ let maybe_unwrap_int needs_unwrap var_name body =
   else
     body var_name
 
+(** Optionally wrap a variable with UnBData if it holds a Data
+    [B bytes] value. Symmetric to [maybe_unwrap_int]; used by the
+    bytestring branch of [CondCompare] so LINKAGE PIC X fields
+    compared with [PEqualsByteString] get their Data wrapping
+    stripped (#135). *)
+let maybe_unwrap_bs needs_unwrap var_name body =
+  if needs_unwrap then
+    let unwrapped = fresh_var (var_name ^ "_bs") in
+    bind_primop PUnBData [TVar var_name] unwrapped (body unwrapped)
+  else
+    body var_name
+
 (** Lift a CABOL operand into a Plutus [Data] value, deciding the
     correct wrapping based on what the operand is. Used by the
     Value-Map lookup callers (CALL and FUNCTION surfaces) where
@@ -849,7 +861,12 @@ let rec transform_condition ctx cond =
       let right_is_data = is_linkage_field_expr ctx right in
       let wrap_operands body_fn =
         if either_bs then
-          body_fn x y
+          (* Symmetric to the integer path: PUnBData a LINKAGE
+             Data operand so PEqualsByteString sees a native
+             ByteString (#135). *)
+          maybe_unwrap_bs left_is_data x (fun x_ref ->
+            maybe_unwrap_bs right_is_data y (fun y_ref ->
+              body_fn x_ref y_ref))
         else
           maybe_unwrap_int left_is_data x (fun x_ref ->
             maybe_unwrap_int right_is_data y (fun y_ref ->
