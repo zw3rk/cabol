@@ -57,13 +57,35 @@ let show_comparison_op = function
   | GreaterThan -> ">"
   | NotGreaterThan -> "<="
 
+(* Render a string literal in a form the lexer can re-parse. ASCII-safe
+   strings keep their double-quoted form; anything containing non-printable
+   bytes, embedded quotes, or backslashes is emitted as a hex bytestring
+   literal (`x"..."`). This preserves round-trip correctness for binary
+   payloads parsed from `x"..."` source. *)
+let pp_string_literal s =
+  let is_safe c =
+    let n = Char.code c in
+    n >= 0x20 && n <= 0x7E && c <> '"' && c <> '\\'
+  in
+  if String.for_all is_safe s then
+    Printf.sprintf "\"%s\"" s
+  else begin
+    let buf = Buffer.create (String.length s * 2 + 3) in
+    Buffer.add_string buf "x\"";
+    String.iter
+      (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+      s;
+    Buffer.add_char buf '"';
+    Buffer.contents buf
+  end
+
 (** Show operand *)
 let rec show_operand = function
   | OpIdentifier id -> id
   | OpQualified (field, record) -> Printf.sprintf "%s OF %s" field record
   | OpQualifiedMulti (field, records) ->
       Printf.sprintf "%s OF %s" field (String.concat " OF " records)
-  | OpLiteral lit -> Printf.sprintf "\"%s\"" lit
+  | OpLiteral lit -> pp_string_literal lit
   | OpInteger n -> string_of_int n
   | OpBool b -> if b then "TRUE" else "FALSE"
   | OpArrayAccess (arr, indices) ->
@@ -293,7 +315,7 @@ and show_search_stmt = function
 
 and show_call_stmt c =
   let target_str = match c.call_target with
-    | CallLiteral lit -> Printf.sprintf "\"%s\"" lit
+    | CallLiteral lit -> pp_string_literal lit
     | CallIdentifier id -> id
   in
   let using_part = 
