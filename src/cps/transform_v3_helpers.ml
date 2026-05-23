@@ -461,3 +461,130 @@ let count_inputs_at_script_lookup ctx ~hash_data_term =
           (TLet (walker_fn, fix_term,
             TLet (zero_v, mk_value (VInt 0),
               TApp (TVar walker_fn, [TVar inputs_l; TVar zero_v])))))))
+
+(** {2 sum-input-value-at-script lookup}
+
+    Folds over [txInfo.inputs], summing the [(policy, name)]
+    asset amount carried by every spending input whose payment
+    credential is a [ScriptCredential] (Constr 1) matching
+    [hash_data_term]. Composes the input-walker template from
+    [count_inputs_at_script_lookup] with the two-level
+    [value_of_asset_lookup] applied to each matching input's
+    [resolved.value] Map.
+
+    Returns a CPS term that evaluates to the final integer sum.
+    Used by Phase 3 v5 batched_pool to aggregate per-script
+    flows (e.g. "total asset-A coming in from order_listing
+    UTxOs") without forcing the validator to know the exact
+    set of consumed orders. *)
+let sum_input_value_at_script_lookup ctx
+    ~hash_data_term ~policy_data_term ~name_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d   = fresh_var "siv_ins_d"   in
+  let inputs_l   = fresh_var "siv_ins_l"   in
+  let walker_fn  = fresh_var "siv_walker"  in
+  let self_var   = fresh_var "siv_self"    in
+  let lst_var    = fresh_var "siv_lst"     in
+  let acc_var    = fresh_var "siv_acc"     in
+  let zero_v     = fresh_var "siv_zero"    in
+
+  (* Bind the (possibly-complex) input Data terms once. *)
+  let hash_var   = fresh_var "siv_hash_b"   in
+  let policy_var = fresh_var "siv_policy_b" in
+  let name_var   = fresh_var "siv_name_b"   in
+  let policy_ref = TVar policy_var in
+  let name_ref   = TVar name_var   in
+
+  let head_in    = fresh_var "siv_head"    in
+  let in_flds    = fresh_var "siv_iflds"   in
+  let txout_d    = fresh_var "siv_txout"   in
+  let to_flds    = fresh_var "siv_toflds"  in
+  let addr_d     = fresh_var "siv_addr"    in
+  let addr_flds  = fresh_var "siv_aflds"   in
+  let cred_d     = fresh_var "siv_cred"    in
+  let cred_pair  = fresh_var "siv_cpair"   in
+  let cred_tag   = fresh_var "siv_ctag"    in
+  let cred_flds  = fresh_var "siv_cflds"   in
+  let actual_hash = fresh_var "siv_ahash"  in
+  let value_d    = fresh_var "siv_val"     in
+  let outer_pairs = fresh_var "siv_outer"  in
+  let amt_var    = fresh_var "siv_amt"     in
+  let new_acc    = fresh_var "siv_acc1"    in
+  let tail_lst   = fresh_var "siv_tail"    in
+  let is_empty   = fresh_var "siv_empty"   in
+  let is_script  = fresh_var "siv_isscr"   in
+  let hash_eq    = fresh_var "siv_hashe"   in
+  let one_int    = fresh_var "siv_one_t"   in
+
+  let k_empty    = fresh_cont "siv_empk"   in
+  let k_isscr    = fresh_cont "siv_iscr"   in
+  let k_match    = fresh_cont "siv_mtk"    in
+  let k_add      = fresh_cont "siv_addk"   in
+
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let on_hash_match =
+    access_field_at to_flds
+      Cabol_common.Plutus_v3.TxOut.value value_d
+      (bind_primop PUnMapData [TVar value_d] outer_pairs
+        (TLet (amt_var,
+          value_of_asset_lookup
+            ~policy_data_term:policy_ref ~name_data_term:name_ref
+            (TVar outer_pairs),
+          TLetCont (k_add, [new_acc],
+            recurse_with (TVar new_acc),
+            TPrimApp (PAdd, [TVar acc_var; TVar amt_var], k_add)))))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_hash_match, recurse_with (TVar acc_var)),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                    (bind_primop PFstPair [TVar cred_pair] cred_tag
+                      (TLet (one_int, mk_value (VInt 1),
+                        TLetCont (k_isscr, [is_script],
+                          TIf (TVar is_script, check_hash,
+                               recurse_with (TVar acc_var)),
+                          TPrimApp (PEq,
+                            [TVar cred_tag; TVar one_int], k_isscr))))))))))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+          (bind_primop PUnListData [TVar inputs_d] inputs_l
+            (TLet (walker_fn, fix_term,
+              TLet (zero_v, mk_value (VInt 0),
+                TApp (TVar walker_fn,
+                  [TVar inputs_l; TVar zero_v]))))))))

@@ -678,6 +678,28 @@ and count_tx_inputs_at_script ctx call =
         "count-tx-inputs-at-script requires (script-hash) and a \
          RETURNING variable")
 
+(** [sum-input-value-at-script script-hash policy name] — folds
+    over [txInfo.inputs], summing the [(policy, name)] amount in
+    each input's [resolved.value] when its payment credential is
+    a [ScriptCredential] matching the supplied hash. Returns the
+    aggregate integer. Used by Phase 3 v5 batched_pool to verify
+    pool delta == aggregate order inflows without iterating
+    individual orders at the CABOL level. *)
+and sum_input_value_at_script ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; policy_op; name_op], Some result ->
+      let hash_data_term   = Transform_expr.lift_operand_to_data ctx hash_op in
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.sum_input_value_at_script_lookup ctx
+          ~hash_data_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "sum-input-value-at-script requires (script-hash, policy, \
+         name) and a RETURNING variable")
+
 (** [get-current-time] pulls the LINKAGE field CURRENT-TIME / SCR-CURRENT-TIME. *)
 and get_current_time ctx call =
   match call.using_params, call.returning with
@@ -764,6 +786,7 @@ and transform_call_stmt ctx call =
     ("value-of-mint-asset",         value_of_mint_asset);
     ("value-paid-to-pubkey",        value_paid_to_pubkey);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
+    ("sum-input-value-at-script",   sum_input_value_at_script);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

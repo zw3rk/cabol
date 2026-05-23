@@ -1714,6 +1714,79 @@ run_test "invalid: VOTE with garbage stake attestation"             "$GOLDEN_DIR
 run_test "invalid: VOTE with non-positive stake"                    "$GOLDEN_DIR/proposal_validator_weighted.uplc" \
   "$(build_pvw_ctx "$PVW_DATUM_0_0" "$PVW_RED_VOTE_ZERO_STAKE" "$PVW_OUT_FOR_100" "$SIGS_VOTER" "$VR_BEFORE_VD" "$PVW_MINT_OK")" false
 
+# --- Test 56: batched_pool_v5 (Phase 3 v5 — per-script aggregate inflow) ---
+# v5 closes the v4 loophole by pinning NEW-RESERVE-A to the exact
+# aggregate inflow of asset A from order_listing UTxOs (via the
+# new sum-input-value-at-script fold primitive). One-directional
+# A→B batches; B inflow from orders must be 0.
+echo ""
+echo "56. batched_pool_v5 (sum-input-value-at-script aggregation)"
+BP5_POOL_HASH="abababababababababababababababababababababababababababab"
+BP5_ORDER_HASH="fefefefefefefefefefefefefefefefefefefefefefefefefefefefe"
+BP5_POOL_ADDR="Constr 0 [Constr 1 [B #${BP5_POOL_HASH}], Constr 1 []]"
+BP5_ORDER_ADDR="Constr 0 [Constr 1 [B #${BP5_ORDER_HASH}], Constr 1 []]"
+BP5_POLICY_A="41414141414141414141414141414141414141414141414141414141"
+BP5_NAME_A="5441"
+BP5_POLICY_B="42424242424242424242424242424242424242424242424242424242"
+BP5_NAME_B="5442"
+# Build an input at addr carrying optional A and/or B amounts.
+# A-amount defaults to 0, B-amount defaults to 0 (set -u safe).
+build_bp5_input () {
+  local addr="$1"
+  local a_amt="${2:-0}"
+  local b_amt="${3:-0}"
+  local val parts=()
+  if [ -n "$a_amt" ] && [ "$a_amt" != "0" ]; then
+    parts+=("(B #${BP5_POLICY_A}, Map [(B #${BP5_NAME_A}, I ${a_amt})])")
+  fi
+  if [ -n "$b_amt" ] && [ "$b_amt" != "0" ]; then
+    parts+=("(B #${BP5_POLICY_B}, Map [(B #${BP5_NAME_B}, I ${b_amt})])")
+  fi
+  if [ ${#parts[@]} -eq 0 ]; then
+    val="Map []"
+  else
+    val="Map [$(IFS=,; echo "${parts[*]}")]"
+  fi
+  echo "Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${addr}, ${val}, Constr 0 [], Constr 1 []]]"
+}
+build_bp5_output () {
+  local addr="$1"; local d_a="$2"; local d_b="$3"; local v_a="$4"; local v_b="$5"
+  local val="Map [(B #${BP5_POLICY_A}, Map [(B #${BP5_NAME_A}, I ${v_a})]), (B #${BP5_POLICY_B}, Map [(B #${BP5_NAME_B}, I ${v_b})])]"
+  local dat="Constr 0 [I ${d_a}, I ${d_b}]"
+  echo "Constr 0 [${addr}, ${val}, Constr 2 [${dat}], Constr 1 []]"
+}
+build_bp5_ctx () {
+  local datum="$1"; local redeemer="$2"; local inputs="$3"; local outputs="$4"
+  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+# Pool starts at (1000, 2000) ; k_old = 2,000,000.
+BP5_DATUM="Constr 0 [I 1000, I 2000]"
+# After 100 A inflow and new_b=1850 the trade leaves k_new=2,035,000 ≥ k_old.
+BP5_REDEEMER="Constr 0 [I 1100, I 1850]"
+BP5_POOL_IN=$(build_bp5_input "$BP5_POOL_ADDR" 1000)
+BP5_ORDER_100=$(build_bp5_input "$BP5_ORDER_ADDR" 100)
+BP5_ORDER_30=$(build_bp5_input "$BP5_ORDER_ADDR" 30)
+BP5_ORDER_40=$(build_bp5_input "$BP5_ORDER_ADDR" 40)
+BP5_ORDER_100_B50=$(build_bp5_input "$BP5_ORDER_ADDR" 100 50)
+BP5_OUT_OK=$(build_bp5_output "$BP5_POOL_ADDR" 1100 1850 1100 1850)
+# Δ-mismatch redeemer (claims +200 with only 100 of A inflow); choose
+# (1200, 1700) so k_new = 2,040,000 ≥ k_old (isolates the Δ check).
+BP5_REDEEMER_BAD_DELTA="Constr 0 [I 1200, I 1700]"
+BP5_OUT_BAD_DELTA=$(build_bp5_output "$BP5_POOL_ADDR" 1200 1700 1200 1700)
+
+run_test "valid: 1 order with 100 of A, Δ matches"                       "$GOLDEN_DIR/batched_pool_v5.uplc" \
+  "$(build_bp5_ctx "$BP5_DATUM" "$BP5_REDEEMER" "List [${BP5_POOL_IN}, ${BP5_ORDER_100}]" "List [${BP5_OUT_OK}]")" true
+run_test "valid: 3 orders (30+30+40 = 100), Δ matches"                   "$GOLDEN_DIR/batched_pool_v5.uplc" \
+  "$(build_bp5_ctx "$BP5_DATUM" "$BP5_REDEEMER" "List [${BP5_POOL_IN}, ${BP5_ORDER_30}, ${BP5_ORDER_30}, ${BP5_ORDER_40}]" "List [${BP5_OUT_OK}]")" true
+run_test "invalid: A inflow=100 but redeemer claims Δ=+200"              "$GOLDEN_DIR/batched_pool_v5.uplc" \
+  "$(build_bp5_ctx "$BP5_DATUM" "$BP5_REDEEMER_BAD_DELTA" "List [${BP5_POOL_IN}, ${BP5_ORDER_100}]" "List [${BP5_OUT_BAD_DELTA}]")" false
+run_test "invalid: no order inputs, Δ=+100 unjustified"                  "$GOLDEN_DIR/batched_pool_v5.uplc" \
+  "$(build_bp5_ctx "$BP5_DATUM" "$BP5_REDEEMER" "List [${BP5_POOL_IN}]" "List [${BP5_OUT_OK}]")" false
+run_test "invalid: order carries B (bidirectional batch rejected)"       "$GOLDEN_DIR/batched_pool_v5.uplc" \
+  "$(build_bp5_ctx "$BP5_DATUM" "$BP5_REDEEMER" "List [${BP5_POOL_IN}, ${BP5_ORDER_100_B50}]" "List [${BP5_OUT_OK}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
