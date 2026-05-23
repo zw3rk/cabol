@@ -3,8 +3,9 @@
 > Last updated: 2026-05-23 (post Stage-4 contract roadmap)
 
 **Snapshot:** 50+ `.cabol` test contracts ; 50+ golden UPLC ;
-**159 / 159 pluc-integration tests pass** at O3 ; dune
-runtest clean.
+**163 / 163 pluc-integration tests pass** at O3 ; dune
+runtest clean. All eight contract-roadmap phases have a
+shipped v1 (see below).
 
 **Phases shipped per `lode/CONTRACTS.md`:**
 
@@ -30,10 +31,12 @@ runtest clean.
               BPS-driven royalty + market-fee splits ; CIP-68
               pair-mint policy (100 + 222 with shared suffix)
               + metadata-update validator. ✓
-- Phase 7   — zk nullifier set — **pending**. BLS12-381
-              builtins are reachable from CABOL (FUNCTION
-              dispatch); blocker is genuine Groth16 proof
-              vectors (need external snark tooling).
+- Phase 7   — BLS12-381 pairing smoke test v1 ✓ — composes
+              uncompress / scalarMul / millerLoop / finalVerify
+              into one nested-FUNCTION expression that verifies
+              the bilinearity identity. Real Groth16 verifier
+              (v2) gated on snark tooling (snarkjs / circom /
+              py_ecc) — pending.
 
 **Compiler / language additions this stage:**
 
