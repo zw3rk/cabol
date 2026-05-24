@@ -147,6 +147,30 @@ let substitute_paragraph_markers bodies term =
   let result = sub term in
   (result, !changed)
 
+(** True iff [stmts] contains an EXIT PERFORM at any depth in this
+    loop's body — but NOT inside a nested PERFORM (whose own
+    transform handles its own exit flag). Used by
+    [transform_perform_*] to decide whether to allocate the
+    synthetic exit_flag accumulator and rewrite the until-cond. *)
+let rec body_has_exit_perform stmts =
+  List.exists (fun (s : statement node) ->
+    match s.node with
+    | ExitPerformStmt -> true
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        body_has_exit_perform then_stmts
+        || (match else_stmts with
+            | Some es -> body_has_exit_perform es
+            | None -> false)
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.exists (fun (_, stmts) -> body_has_exit_perform stmts)
+          when_clauses
+        || (match when_other with
+            | Some stmts -> body_has_exit_perform stmts
+            | None -> false)
+    | PerformStmt _ -> false  (* nested PERFORM scopes its own EXIT *)
+    | _ -> false)
+    stmts
+
 (** Collect variables mutated in a statement list (AST level).
     Walks the body and returns unique variable names that are targets
     of ADD TO, SUBTRACT FROM, MOVE TO, or COMPUTE statements. Only
@@ -210,11 +234,46 @@ let transform_perform_thru ctx from_para to_para =
       Error.raise (UnsupportedPattern
         (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" to_para))
 
+(** Build the optional EXIT-PERFORM short-circuit check for a loop.
+    Returns a (maybe-extra-accumulator, body-wrapper-fn) pair:
+    - When the body contains EXIT PERFORM, allocates a fresh
+      exit_flag accumulator, returns the var + a wrapper that
+      prepends `if exit_flag = 1 then unit else <body>` to the
+      loop body.
+    - Otherwise returns no extra accumulator and the identity
+      wrapper. *)
+let prepare_exit_flag body =
+  if body_has_exit_perform body then
+    let flag = fresh_var "exit_flag" in
+    let wrap_loop_body inner =
+      let k_eq = fresh_cont "exit_eq" in
+      let eq_result = fresh_var "exit_check" in
+      let exit_check =
+        TLetCont (k_eq, [eq_result], TVar eq_result,
+          TPrimApp (PEq,
+            [mk_var flag; mk_value (VInt 1)], k_eq))
+      in
+      TIf (exit_check, mk_value VUnit, inner)
+    in
+    (Some flag, wrap_loop_body)
+  else
+    (None, fun inner -> inner)
+
 (** Transform PERFORM VARYING: counter-based loop.
     Identifies variables mutated in the body (ADD TO, SUBTRACT FROM,
     etc.) and threads them as additional fix combinator parameters
     alongside the counter, so their updates survive across loop
-    iterations. *)
+    iterations.
+
+    When the body contains EXIT PERFORM, an extra exit_flag
+    accumulator is threaded as well. EXIT PERFORM shadows it to 1;
+    the next iteration's check short-circuits to VUnit and the loop
+    exits. NB: any statements AFTER EXIT PERFORM within the SAME
+    iteration still execute — the break takes effect at the next
+    iteration boundary. For the canonical "EXIT PERFORM is the last
+    statement in an IF block" pattern (e.g. multisig contracts) this
+    matches COBOL semantics; for code that places work after EXIT
+    PERFORM, the user should restructure with an outer IF. *)
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ctx varying from by until body =
   let loop_var = fresh_var "loop" in
@@ -225,13 +284,25 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let mutated = collect_body_mutations body in
   let accumulators = List.filter (fun v -> v <> counter_var) mutated in
 
+  let (exit_flag_opt, wrap_with_exit_check) = prepare_exit_flag body in
+  let extra_accs = match exit_flag_opt with
+    | Some f -> [f]
+    | None -> []
+  in
+  let all_accumulators = accumulators @ extra_accs in
+
   let accumulator_inits =
     List.map (fun acc -> Transform_expr.transform_identifier ctx acc) accumulators
+    @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
   let inner_overrides =
     List.map (fun acc -> (acc, acc)) accumulators @ ctx.local_overrides
   in
-  let body_ctx = { ctx with local_overrides = inner_overrides } in
+  let body_ctx = {
+    ctx with
+    local_overrides = inner_overrides;
+    current_loop_exit_flag = exit_flag_opt;
+  } in
   let until_cond = Transform_expr.transform_condition body_ctx until in
   let body_term = transform_stmts body_ctx body in
 
@@ -241,15 +312,17 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     TLet (counter_var,
       TLetCont (k_inc, [inc_result], TVar inc_result,
         TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
-      TApp (mk_var "self", mk_var counter_var :: List.map mk_var accumulators))
+      TApp (mk_var "self",
+        mk_var counter_var :: List.map mk_var all_accumulators))
   in
 
   let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-  let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+  let core_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+  let loop_body = wrap_with_exit_check core_body in
 
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
-  ) accumulators loop_body in
+  ) all_accumulators loop_body in
 
   TLet (loop_var,
     TApp (mk_value (VBuiltin "fix"), [
@@ -266,27 +339,41 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
 (** Transform PERFORM UNTIL: condition-based loop (no counter).
     Like PERFORM VARYING, threads mutated variables through the fix
     combinator so updates survive across iterations. When no variables
-    are mutated, uses a unit parameter for the recursive call. *)
+    are mutated, uses a unit parameter for the recursive call.
+    EXIT PERFORM is threaded via the same exit_flag mechanism. *)
 let transform_perform_until (transform_stmts : transform_stmts_fn)
     ctx until body =
   let loop_var = fresh_var "loop" in
 
   let mutated = collect_body_mutations body in
+  let (exit_flag_opt, wrap_with_exit_check) = prepare_exit_flag body in
+  let extra_accs = match exit_flag_opt with
+    | Some f -> [f]
+    | None -> []
+  in
+  let all_accumulators = mutated @ extra_accs in
+
   let accumulator_inits =
     List.map (fun acc -> Transform_expr.transform_identifier ctx acc) mutated
+    @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
   let inner_overrides =
     List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
   in
-  let body_ctx = { ctx with local_overrides = inner_overrides } in
+  let body_ctx = {
+    ctx with
+    local_overrides = inner_overrides;
+    current_loop_exit_flag = exit_flag_opt;
+  } in
   let until_cond = Transform_expr.transform_condition body_ctx until in
   let body_term = transform_stmts body_ctx body in
 
-  if mutated = [] then begin
+  if all_accumulators = [] then begin
     let unit_var = fresh_var "u" in
     let recursive_call = TApp (mk_var "self", [mk_value VUnit]) in
     let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-    let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+    let core_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+    let loop_body = wrap_with_exit_check core_body in
 
     TLet (loop_var,
       TApp (mk_value (VBuiltin "fix"), [
@@ -300,12 +387,14 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       ]),
       TApp (mk_var loop_var, [mk_value VUnit]))
   end else begin
-    let recursive_call = TApp (mk_var "self", List.map mk_var mutated) in
+    let recursive_call =
+      TApp (mk_var "self", List.map mk_var all_accumulators) in
     let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-    let loop_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+    let core_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+    let loop_body = wrap_with_exit_check core_body in
 
-    let first_var = List.hd mutated in
-    let rest_vars = List.tl mutated in
+    let first_var = List.hd all_accumulators in
+    let rest_vars = List.tl all_accumulators in
     let wrapped_body = List.fold_right (fun v inner ->
       TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
     ) rest_vars loop_body in

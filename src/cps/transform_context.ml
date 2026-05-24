@@ -50,6 +50,16 @@ type context = {
       inline at the call site so that ADD / MOVE / etc. mutations
       threaded through TLet shadows survive across the PERFORM into
       subsequent statements. *)
+  current_loop_exit_flag : var option;
+  (** When transforming the body of a PERFORM whose static body
+      contains EXIT PERFORM, set to [Some flag_var] — the CPS var
+      threaded through the fix combinator as an additional
+      accumulator. EXIT PERFORM in the body lowers to a TLet that
+      shadows [flag_var] to 1, and the loop's until-cond
+      short-circuits on the next iteration when the flag is set.
+      Nested PERFORMs override this with their own flag (innermost
+      wins), so EXIT PERFORM only escapes the closest enclosing
+      loop — matching COBOL semantics. *)
 }
 
 (** Empty context for initialization *)
@@ -68,6 +78,7 @@ let empty_context =
     select_script_names = [];
     local_overrides = [];
     paragraph_bodies = [];
+    current_loop_exit_flag = None;
   }
 
 (** {2 LINKAGE parameter role classification}

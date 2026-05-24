@@ -273,12 +273,21 @@ and transform_stmt_body ctx stmt =
   | CallStmt c ->
       transform_call_stmt ctx c
   | ExitPerformStmt ->
-      (* CPS lowering treats EXIT PERFORM as a no-op. The surrounding
-         fix-combinator loop continues iterating; the only contracts
-         that use this construct (multisig vote-counting) rely on
-         blockchain-level signer uniqueness so the resulting over-
-         count is benign. Documented in lode/GAPS.md as GAP-L9. *)
-      mk_value VUnit
+      (* Resolve the synthetic exit_flag accumulator of the enclosing
+         PERFORM (set by transform_perform_varying / _until when the
+         body contains EXIT PERFORM). Shadow the flag to 1 here; the
+         next iteration's loop-body wrapper checks it and short-
+         circuits. Statements AFTER EXIT PERFORM in the same iteration
+         still execute — break takes effect at the next iteration
+         boundary. EXIT PERFORM outside any loop is a programming
+         error since the parser allows it only inside PERFORM bodies
+         logically (the parser doesn't enforce, so we error here). *)
+      (match ctx.current_loop_exit_flag with
+       | Some flag_var ->
+           TLet (flag_var, mk_value (VInt 1), mk_value VUnit)
+       | None ->
+           Error.raise (UnsupportedPattern
+             "EXIT PERFORM outside an enclosing PERFORM loop"))
   | ContinueStmt ->
       (* COBOL no-op: produces no UPLC, returns VUnit so the
          sequence combinator threads correctly. *)

@@ -1917,6 +1917,22 @@ run_test "valid: bare + NOT-bare + legacy forms all evaluate correctly"  "$GOLDE
 run_test "invalid: bad signature trips the bare-form REJECT"             "$GOLDEN_DIR/condbool_surface_test.uplc" \
   "$(build_cb_ctx "Constr 0 [B #${CB_MSG}, B #${CB_SIG_BAD}]")" false
 
+# --- Test 60: exit_perform_test (Review #D — real EXIT PERFORM) ---
+# EXIT PERFORM now sets a synthetic exit_flag accumulator; the
+# next loop-body wrapper short-circuits when the flag is 1, so
+# subsequent iterations don't execute. The contract REJECTs from
+# inside the loop body if iteration > 5 ever runs — which only
+# fails if EXIT PERFORM is the old no-op semantics.
+echo ""
+echo "60. exit_perform_test (real EXIT PERFORM termination)"
+build_ep_ctx () {
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
+}
+run_test "valid: EXIT PERFORM stops loop at WS-IDX=5"                    "$GOLDEN_DIR/exit_perform_test.uplc" \
+  "$(build_ep_ctx)" true
+
 # --- Summary ---
 echo ""
 echo "================================"
