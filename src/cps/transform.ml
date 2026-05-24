@@ -678,6 +678,57 @@ and count_tx_inputs_at_script ctx call =
         "count-tx-inputs-at-script requires (script-hash) and a \
          RETURNING variable")
 
+(** [read-input-datum-field-int script-hash field-index] —
+    finds the first spending input at [script-hash], asserts
+    its resolved.datum is an inline OutputDatum, and returns
+    field [field-index] of the inner Data Constr as an
+    integer (PUnIData). [field-index] is a compile-time
+    integer literal so the field-access chain inlines.
+
+    Used by Phase 5 v5 treasury_withdrawal to read e.g.
+    PROP-STATE from a coupled proposal spending input. *)
+and read_input_datum_field_int ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-input-datum-field-int field-index must be \
+               an integer literal")
+      in
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_input_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:PUnIData,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-input-datum-field-int requires (script-hash, \
+         field-index) and a RETURNING variable")
+
+(** [read-input-datum-field-bytes script-hash field-index] —
+    same shape as the int variant but unwraps via PUnBData. *)
+and read_input_datum_field_bytes ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-input-datum-field-bytes field-index must be \
+               an integer literal")
+      in
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_input_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:PUnBData,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-input-datum-field-bytes requires (script-hash, \
+         field-index) and a RETURNING variable")
+
 (** [sum-input-value-at-script script-hash policy name] — folds
     over [txInfo.inputs], summing the [(policy, name)] amount in
     each input's [resolved.value] when its payment credential is
@@ -787,6 +838,8 @@ and transform_call_stmt ctx call =
     ("value-paid-to-pubkey",        value_paid_to_pubkey);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
+    ("read-input-datum-field-int",   read_input_datum_field_int);
+    ("read-input-datum-field-bytes", read_input_datum_field_bytes);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

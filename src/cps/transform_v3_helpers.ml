@@ -588,3 +588,131 @@ let sum_input_value_at_script_lookup ctx
               TLet (zero_v, mk_value (VInt 0),
                 TApp (TVar walker_fn,
                   [TVar inputs_l; TVar zero_v]))))))))
+
+(** {2 read-input-datum-field lookup}
+
+    Find the first spending input at [hash_data_term] (matching
+    payment credential), assert its resolved.datum is an inline
+    [OutputDatum] (Constr 2 [Data]), and return the field at
+    index [field_idx] of the inner Data Constr. The unwrap step
+    is determined by [unwrap_op]:
+      - [PUnIData] when caller expects an integer
+      - [PUnBData] when caller expects a bytestring
+    Aborts via TError if no matching input is found, or if the
+    matched input carries no inline datum.
+
+    Used by Phase 5 v5 treasury_withdrawal to read fields of the
+    coupled proposal datum (PROP-STATE, PAYLOAD-HASH, etc.)
+    directly from the proposal spending input. *)
+let read_input_datum_field_lookup ctx
+    ~hash_data_term ~field_idx ~unwrap_op =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d   = fresh_var "rid_ins_d"   in
+  let inputs_l   = fresh_var "rid_ins_l"   in
+  let walker_fn  = fresh_var "rid_walker"  in
+  let self_var   = fresh_var "rid_self"    in
+  let lst_var    = fresh_var "rid_lst"     in
+
+  let hash_var   = fresh_var "rid_hash_b"  in
+
+  let head_in    = fresh_var "rid_head"    in
+  let in_flds    = fresh_var "rid_iflds"   in
+  let txout_d    = fresh_var "rid_txout"   in
+  let to_flds    = fresh_var "rid_toflds"  in
+  let addr_d     = fresh_var "rid_addr"    in
+  let addr_flds  = fresh_var "rid_aflds"   in
+  let cred_d     = fresh_var "rid_cred"    in
+  let cred_pair  = fresh_var "rid_cpair"   in
+  let cred_tag   = fresh_var "rid_ctag"    in
+  let cred_flds  = fresh_var "rid_cflds"   in
+  let actual_hash = fresh_var "rid_ahash"  in
+  let datum_d    = fresh_var "rid_dat_d"   in
+  let datum_pair = fresh_var "rid_dat_p"   in
+  let datum_tag  = fresh_var "rid_dat_t"   in
+  let datum_flds = fresh_var "rid_dat_f"   in
+  let inline_d   = fresh_var "rid_inl_d"   in
+  let inline_pair = fresh_var "rid_inl_p"  in
+  let inline_flds = fresh_var "rid_inl_f"  in
+  let target_d   = fresh_var "rid_tgt_d"   in
+  let result_var = fresh_var "rid_result"  in
+  let tail_lst   = fresh_var "rid_tail"    in
+  let is_empty   = fresh_var "rid_empty"   in
+  let is_script  = fresh_var "rid_isscr"   in
+  let hash_eq    = fresh_var "rid_hashe"   in
+  let is_inline  = fresh_var "rid_isinl"   in
+  let one_int    = fresh_var "rid_one_t"   in
+  let two_int    = fresh_var "rid_two_t"   in
+
+  let k_empty    = fresh_cont "rid_empk"   in
+  let k_isscr    = fresh_cont "rid_iscr"   in
+  let k_match    = fresh_cont "rid_mtk"    in
+  let k_isinl    = fresh_cont "rid_inlk"   in
+
+  let recurse_tail =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst]))
+  in
+  let on_match =
+    (* resolved.datum is at TxOut field 2 — descend via to_flds. *)
+    access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
+      (bind_primop PUnConstrData [TVar datum_d] datum_pair
+        (bind_primop PFstPair [TVar datum_pair] datum_tag
+          (TLet (two_int, mk_value (VInt 2),
+            TLetCont (k_isinl, [is_inline],
+              TIf (TVar is_inline,
+                bind_primop PSndPair [TVar datum_pair] datum_flds
+                  (bind_primop PHeadList [TVar datum_flds] inline_d
+                    (bind_primop PUnConstrData [TVar inline_d] inline_pair
+                      (bind_primop PSndPair [TVar inline_pair] inline_flds
+                        (access_field_at inline_flds field_idx target_d
+                          (bind_primop unwrap_op [TVar target_d] result_var
+                            (TVar result_var)))))),
+                mk_error "matched input lacks inline datum"),
+              TPrimApp (PEq, [TVar datum_tag; TVar two_int], k_isinl))))))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_match, recurse_tail),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                    (bind_primop PFstPair [TVar cred_pair] cred_tag
+                      (TLet (one_int, mk_value (VInt 1),
+                        TLetCont (k_isscr, [is_script],
+                          TIf (TVar is_script, check_hash, recurse_tail),
+                          TPrimApp (PEq,
+                            [TVar cred_tag; TVar one_int], k_isscr))))))))))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+           mk_error "no input found at expected script-hash",
+           inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          walker_body])])])
+  in
+  TLet (hash_var, hash_data_term,
+    extract_txinfo_field txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+      (bind_primop PUnListData [TVar inputs_d] inputs_l
+        (TLet (walker_fn, fix_term,
+          TApp (TVar walker_fn, [TVar inputs_l])))))

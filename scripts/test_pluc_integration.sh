@@ -1787,6 +1787,70 @@ run_test "invalid: no order inputs, Δ=+100 unjustified"                  "$GOLD
 run_test "invalid: order carries B (bidirectional batch rejected)"       "$GOLDEN_DIR/batched_pool_v5.uplc" \
   "$(build_bp5_ctx "$BP5_DATUM" "$BP5_REDEEMER" "List [${BP5_POOL_IN}, ${BP5_ORDER_100_B50}]" "List [${BP5_OUT_OK}]")" false
 
+# --- Test 57: treasury_withdrawal (Phase 5 v5 — coupled to proposal EXECUTE) ---
+# Treasury validator that releases (amount) of a treasury asset
+# to (recipient) only when a coupled proposal_validator input
+# is being consumed in state=QUEUED and that proposal's
+# PAYLOAD-HASH = sha256(recipient || 8-byte-BE amount). Uses
+# the new read-input-datum-field-{int,bytes} CALLs that walk
+# txInfo.inputs and pull a specific field out of the matched
+# input's inline datum.
+echo ""
+echo "57. treasury_withdrawal (read-input-datum-field coupling)"
+TW_PROP_HASH="babababababababababababababababababababababababababababa"
+TW_TR_HASH="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+TW_PROP_ADDR="Constr 0 [Constr 1 [B #${TW_PROP_HASH}], Constr 1 []]"
+TW_TR_ADDR="Constr 0 [Constr 1 [B #${TW_TR_HASH}], Constr 1 []]"
+TW_RECIPIENT="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+TW_RECIPIENT_ADDR="Constr 0 [Constr 0 [B #${TW_RECIPIENT}], Constr 1 []]"
+TW_POLICY_T="54525452545254525452545254525452545254525452545254525452"
+TW_NAME_T="5452"
+TW_AMOUNT=5000
+# sha256(recipient || 5000-as-8-byte-be) — generated via python.
+TW_PAYLOAD_HASH="c33b31195b1f655258e24d8ea4265e9b21e179d7fb8e49bd4e20a8132a620ff2"
+TW_WRONG_PAYLOAD="0000000000000000000000000000000000000000000000000000000000000000"
+# Proposal datum shape mirrors proposal_validator's PROP-DATUM:
+# [PROPOSAL-ID, PROPOSER-PKH, STATE, FOR, AGAINST,
+#  VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE, PAYLOAD-HASH]
+build_tw_prop_datum () {
+  local state="$1"; local payload="$2"
+  echo "Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, I ${state}, I 10, I 0, I 100, I 200, I 999, B #${payload}]"
+}
+TW_PROP_DATUM_QUEUED=$(build_tw_prop_datum 1 "$TW_PAYLOAD_HASH")
+TW_PROP_DATUM_VOTING=$(build_tw_prop_datum 0 "$TW_PAYLOAD_HASH")
+TW_PROP_DATUM_BAD_PAYLOAD=$(build_tw_prop_datum 1 "$TW_WRONG_PAYLOAD")
+TW_TR_DATUM="Constr 0 [B #${TW_RECIPIENT}, I ${TW_AMOUNT}]"
+# Inline-datum input at the proposal script.
+build_tw_prop_input () {
+  local datum="$1"
+  echo "Constr 0 [Constr 0 [B #aabb, I 0], Constr 0 [${TW_PROP_ADDR}, Map [], Constr 2 [${datum}], Constr 1 []]]"
+}
+TW_TR_INPUT="Constr 0 [Constr 0 [B #ccdd, I 0], Constr 0 [${TW_TR_ADDR}, Map [(B #${TW_POLICY_T}, Map [(B #${TW_NAME_T}, I 10000)])], Constr 2 [${TW_TR_DATUM}], Constr 1 []]]"
+TW_PAY_OK="Constr 0 [${TW_RECIPIENT_ADDR}, Map [(B #${TW_POLICY_T}, Map [(B #${TW_NAME_T}, I ${TW_AMOUNT})])], Constr 0 [], Constr 1 []]"
+TW_PAY_UNDER="Constr 0 [${TW_RECIPIENT_ADDR}, Map [(B #${TW_POLICY_T}, Map [(B #${TW_NAME_T}, I 4000)])], Constr 0 [], Constr 1 []]"
+build_tw_ctx () {
+  local datum="$1"; local redeemer="$2"; local inputs="$3"; local outputs="$4"; local outref="$5"
+  local txi="Constr 0 [${inputs}, List [], ${outputs}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [${outref}, Constr 0 [${datum}]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+TW_REDEEMER="Constr 0 [B #00]"
+TW_OUTREF="Constr 0 [B #ccdd, I 0]"
+TW_PROP_IN_OK=$(build_tw_prop_input "$TW_PROP_DATUM_QUEUED")
+TW_PROP_IN_VOTING=$(build_tw_prop_input "$TW_PROP_DATUM_VOTING")
+TW_PROP_IN_BAD=$(build_tw_prop_input "$TW_PROP_DATUM_BAD_PAYLOAD")
+
+run_test "valid: QUEUED proposal + payload match + recipient paid"        "$GOLDEN_DIR/treasury_withdrawal.uplc" \
+  "$(build_tw_ctx "$TW_TR_DATUM" "$TW_REDEEMER" "List [${TW_TR_INPUT}, ${TW_PROP_IN_OK}]" "List [${TW_PAY_OK}]" "$TW_OUTREF")" true
+run_test "invalid: proposal still in VOTING state"                        "$GOLDEN_DIR/treasury_withdrawal.uplc" \
+  "$(build_tw_ctx "$TW_TR_DATUM" "$TW_REDEEMER" "List [${TW_TR_INPUT}, ${TW_PROP_IN_VOTING}]" "List [${TW_PAY_OK}]" "$TW_OUTREF")" false
+run_test "invalid: proposal payload-hash doesn't commit to recipient/amount" "$GOLDEN_DIR/treasury_withdrawal.uplc" \
+  "$(build_tw_ctx "$TW_TR_DATUM" "$TW_REDEEMER" "List [${TW_TR_INPUT}, ${TW_PROP_IN_BAD}]" "List [${TW_PAY_OK}]" "$TW_OUTREF")" false
+run_test "invalid: recipient underpaid (4000 vs 5000)"                    "$GOLDEN_DIR/treasury_withdrawal.uplc" \
+  "$(build_tw_ctx "$TW_TR_DATUM" "$TW_REDEEMER" "List [${TW_TR_INPUT}, ${TW_PROP_IN_OK}]" "List [${TW_PAY_UNDER}]" "$TW_OUTREF")" false
+run_test "invalid: no proposal input at all"                              "$GOLDEN_DIR/treasury_withdrawal.uplc" \
+  "$(build_tw_ctx "$TW_TR_DATUM" "$TW_REDEEMER" "List [${TW_TR_INPUT}]" "List [${TW_PAY_OK}]" "$TW_OUTREF")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
