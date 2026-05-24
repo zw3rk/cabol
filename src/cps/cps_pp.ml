@@ -109,16 +109,9 @@ let pp_primop fmt = function
   | PTrace -> fprintf fmt "trace"
 
 (** Print a pattern *)
-let rec pp_pattern fmt = function
+let pp_pattern fmt = function
   | PVar x -> fprintf fmt "%s" x
   | PValue v -> pp_value fmt v
-  | PRecord fields ->
-      fprintf fmt "{@[<hv>";
-      pp_print_list
-        ~pp_sep:(fun fmt () -> fprintf fmt ",@ ")
-        (fun fmt (l, p) -> fprintf fmt "%s:@ %a" l pp_pattern p)
-        fmt fields;
-      fprintf fmt "@]}"
   | PWildcard -> fprintf fmt "_"
 
 (** Print a term *)

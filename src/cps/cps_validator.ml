@@ -14,20 +14,15 @@
     means the error message can name the original CABOL identifier
     and gets us closer to a useful source location. *)
 
-open Cabol_common
 open Cps_ast
 
 (* String sets for tracking bindings without quadratic List.exists. *)
 module S = Set.Make (String)
 
-(** What the validator can report. Today only the two free-variable
-    classes are filled in. [LeftoverPrimop] is reserved for future
-    primop-desugaring checks (PGt / PGte / PNeq were removed from
-    the type entirely a while back, so nothing currently flags). *)
+(** What the validator can report. *)
 type issue =
   | FreeVar of var
   | FreeCont of cont
-  | LeftoverPrimop of string
 
 type result = { errors : issue list }
 
@@ -175,10 +170,3 @@ let string_of_issue = function
       Printf.sprintf "Free variable in CPS (compiler bug): %s" v
   | FreeCont k ->
       Printf.sprintf "Free continuation in CPS (compiler bug): %s" k
-  | LeftoverPrimop name ->
-      Printf.sprintf "Primop should have been desugared: %s" name
-
-(* Suppress unused-tag warning for the reserved constructor. *)
-let _ = LeftoverPrimop ""
-
-let _ = Ast.dummy_loc  (* keep Ast import non-dead in case we add locs later *)

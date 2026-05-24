@@ -141,9 +141,7 @@ type term =
 and pattern =
   | PVar of var (* Variable pattern *)
   | PValue of value (* Literal pattern *)
-  | PRecord of (string * pattern) list (* Record pattern *)
-  | PWildcard
-(* Wildcard pattern *)
+  | PWildcard (* Wildcard pattern *)
 
 type program = {
   name : string; (* Contract name *)

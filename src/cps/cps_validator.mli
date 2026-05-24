@@ -12,8 +12,6 @@ type issue =
       (** Unbound TVar reference (compiler bug). *)
   | FreeCont of Cps_ast.cont
       (** Unbound TContApp / TPrimApp continuation reference. *)
-  | LeftoverPrimop of string
-      (** Reserved for future primop-desugaring checks. *)
 
 type result = { errors : issue list }
 

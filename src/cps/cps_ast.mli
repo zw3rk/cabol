@@ -141,8 +141,6 @@ type term =
 and pattern =
   | PVar of var  (** Variable pattern - binds the value *)
   | PValue of value  (** Literal pattern - matches exact value *)
-  | PRecord of (string * pattern) list
-      (** Record pattern - matches record structure *)
   | PWildcard  (** Wildcard pattern - matches anything *)
 
 type program = {

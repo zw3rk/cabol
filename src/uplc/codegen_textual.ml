@@ -422,9 +422,6 @@ let rec generate_term env = function
         | PWildcard ->
             (* Wildcard always matches *)
             (Constant (Bool true), body_env)
-        | PRecord _ ->
-            (* Record patterns not yet supported *)
-            failwith "Record patterns not yet implemented"
       in
 
       (* Build nested if-then-else chain for cases *)
