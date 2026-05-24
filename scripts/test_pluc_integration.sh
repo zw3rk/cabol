@@ -1851,6 +1851,45 @@ run_test "invalid: recipient underpaid (4000 vs 5000)"                    "$GOLD
 run_test "invalid: no proposal input at all"                              "$GOLDEN_DIR/treasury_withdrawal.uplc" \
   "$(build_tw_ctx "$TW_TR_DATUM" "$TW_REDEEMER" "List [${TW_TR_INPUT}]" "List [${TW_PAY_OK}]" "$TW_OUTREF")" false
 
+# --- Test 58: groth16_verifier (Phase 7 v3 — BLS12-381 zk-SNARK) ---
+# Pure-composition verifier: no new compiler primitive. Composes
+# the existing bls12_381_* builtins into the Groth16 pairing-check
+# equation
+#     e(A,B) = e(αG1,βG2) · e(IC_0 + pub·IC_1, γG2) · e(C,δG2)
+# Verifying key (α, β, γ, δ, IC_0, IC_1) hardcoded in WORKING-
+# STORAGE; proof (A, B, C) + public input arrive via redeemer.
+#
+# Test vectors generated via py_ecc.optimized_bls12_381 with
+# small but consistent scalars (α=1, β=1, γ=3, δ=7, ic0=2, ic1=4,
+# c=3, a=8, b=11, pub=5 ; verify a·b=88=αβ+(ic0+pub·ic1)·γ+c·δ).
+# The cryptography pluc executes is real BLS12-381 — only the
+# trusted-setup scalars are artificially small. A real snarkjs /
+# arkworks proof slots into the same redeemer positions.
+echo ""
+echo "58. groth16_verifier (BLS12-381 zk-SNARK pairing check)"
+G16_PROOF_A="a85ae765588126f5e860d019c0e26235f567a9c0c0b2d8ff30f3e8d436b1082596e5e7462d20f5be3764fd473e57f9cf"
+G16_PROOF_B="a190be857d602284393305bfe0a29e29a6982ed3f04ccaabafb7e59cdc7eda85c22bc3e8690355c7a0fb7590ae40f1b009303f04d568e289a35102b6df883d5ed620355c0eb5d02236718cdaf99fba6e19ef5cee2996268eb9a53ae1ee09bce3"
+G16_PROOF_C="89ece308f9d1f0131765212deca99697b112d61f9be9a5f1f3780a51335b3ff981747a0b2ca2179b96d2c0c9024e5224"
+# Well-formed but equation-failing alternative A (= 9·G1 instead of 8·G1).
+G16_PROOF_A_BAD="99cdf3807146e68e041314ca93e1fee0991224ec2a74beb2866816fd0826ce7b6263ee31e953a86d1b72cc2215a57793"
+build_g16_redeemer () {
+  local pub="$1"; local a="$2"; local b="$3"; local c="$4"
+  echo "Constr 0 [I ${pub}, B #${a}, B #${b}, B #${c}]"
+}
+build_g16_ctx () {
+  local redeemer="$1"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+
+run_test "valid: scalars verify a·b = αβ + (ic0+pub·ic1)·γ + c·δ"        "$GOLDEN_DIR/groth16_verifier.uplc" \
+  "$(build_g16_ctx "$(build_g16_redeemer 5 $G16_PROOF_A $G16_PROOF_B $G16_PROOF_C)")" true
+run_test "invalid: wrong public input (pub=6 breaks equation)"           "$GOLDEN_DIR/groth16_verifier.uplc" \
+  "$(build_g16_ctx "$(build_g16_redeemer 6 $G16_PROOF_A $G16_PROOF_B $G16_PROOF_C)")" false
+run_test "invalid: well-formed but wrong A (= 9·G1)"                     "$GOLDEN_DIR/groth16_verifier.uplc" \
+  "$(build_g16_ctx "$(build_g16_redeemer 5 $G16_PROOF_A_BAD $G16_PROOF_B $G16_PROOF_C)")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
