@@ -764,13 +764,37 @@ condition_term:
     { c }
   | id = IDENTIFIER
     { (* Level 88 condition name used as a boolean condition.
-         Note: This creates 20 benign reduce/reduce conflicts with
-         operand -> IDENTIFIER. Menhir's default resolution (prefer
-         earlier production) correctly picks condition_term in contexts
-         where no comparison operator follows, and operand when a
-         comparison operator follows (since comparison_op is not in the
-         conflict token set). *)
+         Note: this and the FUNCTION-call branch below together
+         create ~150 benign reduce/reduce conflicts with
+         operand -> IDENTIFIER / operand -> FUNCTION ... . Menhir's
+         default resolution (prefer EARLIER production in this file)
+         correctly picks condition_term whenever the lookahead is a
+         statement-terminator (REJECT, ACCEPT, END_IF, AND, OR,
+         RPAREN of an outer condition, …) and picks operand /
+         arithmetic_expression whenever the lookahead is a
+         comparison_op (IS, EQUAL, LESS_THAN, …) — keeping both
+         the bare-condition form and the legacy
+         "IS EQUAL TO TRUE/FALSE" form parsing correctly. The
+         choice IS load-bearing: if a future grammar change moves
+         operand / arithmetic_expression rules ABOVE these
+         condition_term branches in the file, bare conditions
+         like `IF FOO REJECT` or `IF FUNCTION VERIFY-…(...) REJECT`
+         silently start failing to parse. The condbool_surface_test
+         regression contract guards against that drift. *)
       mk_node (CondIdentifier (id, "")) $startpos $endpos }
+  | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
+    { (* #123 — bare FUNCTION-call as condition. Syntactic sugar
+         for `FUNCTION fname(args) IS EQUAL TO TRUE`, lowered as
+         CondCompare(fn, Equal, OpBool true). The transform_condition
+         short-circuit then strips the wrapper and uses [fn]'s Bool
+         result directly. Lets sig-verify-style builtins be written
+         as `IF FUNCTION VERIFY-…(...) REJECT END-IF` instead of the
+         older `IS EQUAL TO TRUE/FALSE` wart. NOT FUNCTION ... is
+         picked up by the existing `NOT condition_term` branch. *)
+      let fn_op = OpFunctionCall (fname, args) in
+      let fn_ae = mk_node (AEOperand fn_op) $startpos $endpos in
+      let true_ae = mk_node (AEOperand (OpBool true)) $startpos $endpos in
+      mk_node (CondCompare (fn_ae, Equal, true_ae)) $startpos $endpos }
 
 comparison_op:
   | IS EQUAL TO { Equal }

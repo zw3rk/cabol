@@ -1,17 +1,16 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-24 (post Phase 3 v5 + Phase 5 v5 +
-> Phase 7 v3 — closes the three deferred v-bumps from the
-> contract roadmap)
+> Last updated: 2026-05-24 (post Phase 3/5/7 v-bumps + #123
+> CondBool generalisation; L-tier GAPs L3/L9 confirmed
+> already-resolved via direct verification)
 
-**Snapshot:** 59 `.cabol` test contracts ; 59 golden UPLC ;
-**199 / 199 pluc-integration tests pass** at O3 ; **83 / 83
-dune tests pass** (roundtrip + golden + unit). All eight
-contract-roadmap phases have a shipped v1 — most have
-multiple v-bumps too (see below). The previously-deferred
-v-bumps (Phase 3 v5 per-script aggregation, Phase 5 v5
-execution-payload coupling, Phase 7 v3 Groth16) are now
-all shipped.
+**Snapshot:** 60 `.cabol` test contracts ; 60 golden UPLC ;
+**201 / 201 pluc-integration tests pass** at O3 ; **84 / 84
+roundtrip + dune unit tests pass** ; **46 / 46 example
+contracts compile** (`examples/`) ; **5 / 5 property tests
+pass** (determinism / O1-O3 idempotence / corpus totality).
+Every previously-tracked deferred item is now shipped or
+confirmed-resolved.
 
 **Phases shipped per `lode/CONTRACTS.md`:**
 
@@ -92,6 +91,14 @@ all shipped.
   former MOVE-to-WS staging wart.
 - Bool-literal short-circuit in `CondCompare`
   (`IF FUNCTION VERIFY-… = TRUE/FALSE`).
+- `IF FUNCTION VERIFY-…(…)` / `IF NOT FUNCTION VERIFY-…(…)`
+  as bare-condition surface (#123). Parser auto-wraps the
+  FUNCTION-call as `CondCompare(fn, Equal, OpBool true)`
+  which the existing short-circuit then strips. Legacy
+  `IS EQUAL TO TRUE/FALSE` form keeps parsing.
+  `condbool_surface_test.cabol` regression guards the
+  grammar's file-order-dependent conflict resolution
+  against silent drift.
 - `MoveStmt` `PUnBData` path for bytestring LINKAGE sources
   (was hardcoded to `PUnIData`).
 - `TCase` arms in `has_terminal_unit` /

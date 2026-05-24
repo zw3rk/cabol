@@ -1890,6 +1890,33 @@ run_test "invalid: wrong public input (pub=6 breaks equation)"           "$GOLDE
 run_test "invalid: well-formed but wrong A (= 9·G1)"                     "$GOLDEN_DIR/groth16_verifier.uplc" \
   "$(build_g16_ctx "$(build_g16_redeemer 5 $G16_PROOF_A_BAD $G16_PROOF_B $G16_PROOF_C)")" false
 
+# --- Test 59: condbool_surface_test (#123 — bare-FUNCTION as condition) ---
+# Regression for the new condition_term grammar branch that lets
+# users write
+#     IF FUNCTION VERIFY-…(...) ...
+# without the older
+#     IF FUNCTION VERIFY-…(...) IS EQUAL TO TRUE/FALSE ...
+# wart. The contract exercises three IF positions: bare form,
+# NOT-bare form, and the legacy form (which must keep working
+# so previously-shipped contracts don't break).
+echo ""
+echo "59. condbool_surface_test (bare FUNCTION-call as condition)"
+CB_PK="677a74d964e4a84ffa5025a8b5537b5c4a37ad6d146e854783ac734684a207c4"
+CB_MSG="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+# Signature over MSG by the seed-0x40 ed25519 keypair (PyNaCl).
+CB_SIG_OK="2690cf156a3408b7f397b8be0ba1aac76300964a0f32080379352a3bb69bd7bd27d6544d2fd6d11fc4c8617225bb8692ad2d8cd65793ef5890195f8161797701"
+CB_SIG_BAD="11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+build_cb_ctx () {
+  local redeemer="$1"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, ${redeemer}, ${si}]))"
+}
+run_test "valid: bare + NOT-bare + legacy forms all evaluate correctly"  "$GOLDEN_DIR/condbool_surface_test.uplc" \
+  "$(build_cb_ctx "Constr 0 [B #${CB_MSG}, B #${CB_SIG_OK}]")" true
+run_test "invalid: bad signature trips the bare-form REJECT"             "$GOLDEN_DIR/condbool_surface_test.uplc" \
+  "$(build_cb_ctx "Constr 0 [B #${CB_MSG}, B #${CB_SIG_BAD}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
