@@ -573,15 +573,22 @@ subtract_statement:
                                not_on_size_error = nose }) $startpos $endpos }
 
 compute_statement:
-  | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
-    { mk_node (ComputeStmt { dest; expr;
+  (* #152 — multi-target COMPUTE: `COMPUTE A B C = expr` binds
+     the expression result into every target. The first target
+     stays in [dest] for back-compat with downstream sites that
+     only ever cared about one target; the rest go into
+     [extra_dests] and the CPS lowering MOVE-shadows them. *)
+  | COMPUTE dest = IDENTIFIER extra_dests = list(IDENTIFIER)
+    EQUAL expr = arithmetic_expression
+    { mk_node (ComputeStmt { dest; extra_dests; expr;
                               on_size_error = None;
                               not_on_size_error = None }) $startpos $endpos }
-  | COMPUTE dest = IDENTIFIER EQUAL expr = arithmetic_expression
+  | COMPUTE dest = IDENTIFIER extra_dests = list(IDENTIFIER)
+    EQUAL expr = arithmetic_expression
     handlers = size_error_handlers
     END_COMPUTE
     { let (ose, nose) = handlers in
-      mk_node (ComputeStmt { dest; expr;
+      mk_node (ComputeStmt { dest; extra_dests; expr;
                               on_size_error = ose;
                               not_on_size_error = nose }) $startpos $endpos }
 

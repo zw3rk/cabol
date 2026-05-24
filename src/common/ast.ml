@@ -180,6 +180,13 @@ type statement =
     }
   | ComputeStmt of {
       dest : identifier;
+      (** Primary (first) target — preserved for back-compat with
+          every site that only ever needed one. *)
+      extra_dests : identifier list;
+      (** Additional targets for the COBOL `COMPUTE A B C = expr`
+          form. Empty list ≡ classic single-target COMPUTE. CPS
+          lowers the expression once and MOVE-shadows the result
+          into each extra target. *)
       expr : arithmetic_expr node;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;

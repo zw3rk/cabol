@@ -201,12 +201,17 @@ let rec check_statement (tbl : sym_table) (stmt : statement node) : unit =
       check_optional_stmts tbl on_size_error;
       check_optional_stmts tbl not_on_size_error
 
-  | ComputeStmt { dest; expr; on_size_error; not_on_size_error } ->
-      (match lookup tbl dest with
-       | Some Alphanumeric ->
-           add_warning stmt.loc "TYPE005"
-             "COMPUTE: destination is alphanumeric, expected numeric"
-       | _ -> ());
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+      (* Type-check every COMPUTE target (multi-target #152). *)
+      List.iter (fun id ->
+        match lookup tbl id with
+        | Some Alphanumeric ->
+            add_warning stmt.loc "TYPE005"
+              (Printf.sprintf
+                 "COMPUTE: destination %s is alphanumeric, expected numeric"
+                 id)
+        | _ -> ()
+      ) (dest :: extra_dests);
       check_expr_numeric tbl stmt.loc "COMPUTE" expr.node;
       check_optional_stmts tbl on_size_error;
       check_optional_stmts tbl not_on_size_error

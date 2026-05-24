@@ -1953,6 +1953,24 @@ run_test "valid: X=3 → second ELSIF arm accepts"                         "$GOL
 run_test "invalid: X=5 → ELSE arm rejects"                               "$GOLDEN_DIR/elsif_chain_test.uplc" \
   "$(build_elsif_ctx 5)" false
 
+# --- Test 62: compute_multi_target_test (Review §3 — COMPUTE A B C = expr) ---
+# Multi-target COMPUTE binds the expression once and shadows
+# the extras to TVar dest. The contract computes 6*7=42 into
+# WS-A WS-B WS-C and verifies all three carry the expected
+# datum-supplied value.
+echo ""
+echo "62. compute_multi_target_test (COMPUTE A B C = expr)"
+build_cmt_ctx () {
+  local expected="$1"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I ${expected}]]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
+}
+run_test "valid: COMPUTE A B C = 6*7 → all three equal 42"               "$GOLDEN_DIR/compute_multi_target_test.uplc" \
+  "$(build_cmt_ctx 42)" true
+run_test "invalid: expected=43 → primary target mismatch"                "$GOLDEN_DIR/compute_multi_target_test.uplc" \
+  "$(build_cmt_ctx 43)" false
+
 # --- Summary ---
 echo ""
 echo "================================"

@@ -227,10 +227,21 @@ and transform_stmt_body ctx stmt =
             Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented")
       in
       wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
-  | ComputeStmt { dest; expr; on_size_error; not_on_size_error } ->
-      let compute_body =
-        TLet (dest, Transform_expr.transform_arith_expr ctx expr, mk_value VUnit)
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+      (* Multi-target (#152): bind the expression once at [dest],
+         then chain a TLet shadow for each extra target that
+         reads the freshly-bound [dest] value. The chain ordering
+         doesn't matter semantically (each extra reads the same
+         primary value); shadowing keeps them all in scope for
+         the rest of the procedure body. *)
+      let expr_term = Transform_expr.transform_arith_expr ctx expr in
+      let chain =
+        List.fold_right
+          (fun extra acc -> TLet (extra, TVar dest, acc))
+          extra_dests
+          (mk_value VUnit)
       in
+      let compute_body = TLet (dest, expr_term, chain) in
       wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
   | ValidateStmt vtype -> Transform_validate.transform_validate ctx vtype
   | AssertStmt atype -> Transform_validate.transform_assert ctx atype

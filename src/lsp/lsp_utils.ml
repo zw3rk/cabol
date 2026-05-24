@@ -194,8 +194,9 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_operand dest;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
-    | ComputeStmt { dest; expr; on_size_error; not_on_size_error } ->
+    | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
         check_identifier dest stmt.loc;
+        List.iter (fun id -> check_identifier id stmt.loc) extra_dests;
         check_arith_expr_node expr;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error

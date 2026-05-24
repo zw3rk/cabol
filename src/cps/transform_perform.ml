@@ -187,7 +187,8 @@ let collect_body_mutations stmts =
         (match dest_var dest with Some v -> v :: acc | None -> acc)
     | SubtractStmt { dest; _ } ->
         (match dest_var dest with Some v -> v :: acc | None -> acc)
-    | ComputeStmt { dest; _ } -> dest :: acc
+    | ComputeStmt { dest; extra_dests; _ } ->
+        dest :: extra_dests @ acc
     | MoveStmt (_, dest) ->
         (match dest_var dest with Some v -> v :: acc | None -> acc)
     | IfStmt { then_stmts; else_stmts; _ } ->

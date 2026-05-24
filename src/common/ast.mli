@@ -178,6 +178,7 @@ type statement =
     }
   | ComputeStmt of {
       dest : identifier;
+      extra_dests : identifier list;
       expr : arithmetic_expr node;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;

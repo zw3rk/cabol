@@ -221,8 +221,13 @@ let rec show_statement = function
       Printf.sprintf "ADD %s TO %s" (show_operand source.node) (show_operand dest)
   | SubtractStmt { source; dest; _ } ->
       Printf.sprintf "SUBTRACT %s FROM %s" (show_operand source.node) (show_operand dest)
-  | ComputeStmt { dest; expr; _ } ->
-      Printf.sprintf "COMPUTE %s = %s" dest (show_arithmetic_expr expr.node)
+  | ComputeStmt { dest; extra_dests; expr; _ } ->
+      let dests =
+        match extra_dests with
+        | [] -> dest
+        | _  -> String.concat " " (dest :: extra_dests)
+      in
+      Printf.sprintf "COMPUTE %s = %s" dests (show_arithmetic_expr expr.node)
   | InspectStmt { target; tallying; for_what } ->
       Printf.sprintf "INSPECT %s TALLYING %s FOR %s" target tallying
         (show_inspect_for for_what)
