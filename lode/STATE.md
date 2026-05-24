@@ -1,13 +1,17 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-24 (post Phase 5 v4 weighted votes
-> + roundtrip-printer fix for hex bytestring literals)
+> Last updated: 2026-05-24 (post Phase 3 v5 + Phase 5 v5 +
+> Phase 7 v3 — closes the three deferred v-bumps from the
+> contract roadmap)
 
-**Snapshot:** 56 `.cabol` test contracts ; 56 golden UPLC ;
-**186 / 186 pluc-integration tests pass** at O3 ; **80 / 80
+**Snapshot:** 59 `.cabol` test contracts ; 59 golden UPLC ;
+**199 / 199 pluc-integration tests pass** at O3 ; **83 / 83
 dune tests pass** (roundtrip + golden + unit). All eight
-contract-roadmap phases have a shipped v1 — most have v-bumps
-too (see below).
+contract-roadmap phases have a shipped v1 — most have
+multiple v-bumps too (see below). The previously-deferred
+v-bumps (Phase 3 v5 per-script aggregation, Phase 5 v5
+execution-payload coupling, Phase 7 v3 Groth16) are now
+all shipped.
 
 **Phases shipped per `lode/CONTRACTS.md`:**
 
@@ -20,24 +24,37 @@ too (see below).
               (DEPOSIT/WITHDRAW/MINT/BURN/LIQUIDATE/CLOSE) +
               iUSD synthetic-asset minting policy with full
               cross-script mint-amount enforcement. ✓
-- Phase 3   — Order-book DEX v1+v2+v3+v4 — TX-INPUT existence
-              assertion, `value-paid-to-pubkey`, `count-tx-
-              inputs-at-script`, order_listing + batched_pool
-              with constant-product invariant + output-value
-              checks. v5 (full per-order math via fold-inputs
-              primitive) pending. ✓ (v4)
+- Phase 3   — Order-book DEX v1+v2+v3+v4+v5 — TX-INPUT
+              existence assertion, `value-paid-to-pubkey`,
+              `count-tx-inputs-at-script`, order_listing +
+              batched_pool with constant-product invariant +
+              output-value checks. v5 adds per-script
+              aggregate inflow verification via the new
+              `sum-input-value-at-script` fold primitive —
+              NEW-RESERVE-A must equal OLD-RESERVE-A + Σ
+              A-from-orders, closing the v4 loophole where
+              batchers could pick any invariant-preserving
+              reserves regardless of actual flows. ✓
 - Phase 4   — Wormhole-style VAA verifier v1+v2 — 3-of-5
               threshold + per-payload nullifier NFT, with
               both an ed25519 demo (v1) and the production-
               shape secp256k1 ECDSA variant (v2, real
               Wormhole guardian sig scheme). ✓
-- Phase 5   — Governance v1+v2+v3+v4 — proposal state
+- Phase 5   — Governance v1+v2+v3+v4+v5 — proposal state
               machine (VOTE/QUEUE/EXECUTE/EXPIRE) + vote-
               receipt NFT policy + cross-script mint
               enforcement on VOTE + token-weighted votes
               (admin attestation over (proposal, voter,
               stake) bound to per-voter STAKE-SIG; tallies
-              accumulate by stake). ✓
+              accumulate by stake). v5 adds the
+              execution-payload coupling: a separate
+              treasury_withdrawal validator reads the
+              coupled proposal input's datum via the new
+              read-input-datum-field-{int,bytes} CALLs,
+              requires PROP-STATE=QUEUED and PAYLOAD-HASH
+              = sha256(recipient || amount), and asserts
+              recipient payment. Atomic two-script coupling
+              via the payload-hash commitment. ✓
 - Phase 6   — NFT marketplace v1 + CIP-68 v2 + v3 — listing
               with BPS-driven royalty + market-fee splits ;
               CIP-68 pair-mint policy (100 + 222 with shared
@@ -47,13 +64,19 @@ too (see below).
 - Phase 7   — BLS12-381 pairing smoke test v1 ✓ — composes
               uncompress / scalarMul / millerLoop / finalVerify
               into one nested-FUNCTION expression that verifies
-              the bilinearity identity. Phase 7 v2 ✓ — real
-              eth2-style BLS aggregate-signature verifier using
-              py_ecc-generated test vectors (G1_add for pubkey
+              the bilinearity identity. v2 ✓ — real eth2-style
+              BLS aggregate-signature verifier using py_ecc-
+              generated test vectors (G1_add for pubkey
               aggregation, G2_hashToGroup with the eth2 DST,
-              pairing equation finalVerify). v3 (Groth16) would
-              extend the same dispatch path to verification
-              keys + proofs — pending.
+              pairing equation finalVerify). v3 ✓ — Groth16
+              zk-SNARK verifier composing the same builtins
+              into the standard pairing-check equation
+              e(A,B) = e(αG1,βG2)·e(Σ a_i·IC_i, γG2)·e(C,δG2)
+              with one public input. Verifying key hardcoded
+              in WORKING-STORAGE; proof arrives via redeemer.
+              Test vectors via py_ecc with small but mutually-
+              consistent scalars; a snarkjs / arkworks proof
+              slots into the same redeemer positions.
 
 **Compiler / language additions this stage:**
 
@@ -88,6 +111,17 @@ too (see below).
   — Plutus V3 secp256k1 ECDSA dispatch (#140).
 - `verify-schnorr-secp256k1-signature` (xonly_pk, msg, sig) → Bool
   — BIP-340 Schnorr dispatch (#140).
+- `sum-input-value-at-script` (script-hash, policy, name) → int
+  — fold over txInfo.inputs, sum (policy, name) amount across
+  inputs whose payment credential matches the target script-
+  hash. Powers the Phase 3 v5 per-script aggregate-flow check.
+- `read-input-datum-field-int` (script-hash, field-idx-literal) → int
+- `read-input-datum-field-bytes` (script-hash, field-idx-literal) → bytes
+  — walk txInfo.inputs, find the first input at the target
+  script-hash with an inline datum, pull field [field-idx] of
+  the inner Constr and unwrap via PUnIData / PUnBData. Aborts
+  via TError on no match or non-inline datum. Powers the
+  Phase 5 v5 execution-payload coupling.
 
 **Tooling:**
 
