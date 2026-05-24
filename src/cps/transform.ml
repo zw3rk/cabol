@@ -973,11 +973,74 @@ and transform_move_corresponding ctx src_record dest_record =
 
 (* {1 Data and program-level transforms} *)
 
+(** Walk WS / LINKAGE entries and emit a stderr warning whenever
+    a non-empty literal VALUE differs in length from the PIC X(N)
+    width. Most real bugs (#F in lode/REVIEW-2026-05-24.md) come
+    from hex literals — a 58-hex-char string fills a PIC X(28)
+    field with 29 bytes which compares wrong against on-chain
+    data. ASCII literals get the same check; users can elect to
+    leave an empty VALUE (or VALUE SPACES, which becomes the
+    empty literal) to skip the check.
+
+    Recursive: walks subordinates too so an 05-level mismatch
+    under an 01-level group is also caught. *)
+let warn_pic_value_mismatch =
+  let printed = Hashtbl.create 64 in
+  let pic_width pic =
+    let re = Str.regexp "^\\([X9]\\)(\\([0-9]+\\))$" in
+    if Str.string_match re pic 0 then
+      int_of_string (Str.matched_group 2 pic)
+    else
+      let n = String.fold_left
+        (fun acc c -> if c = 'X' || c = '9' then acc + 1 else acc)
+        0 pic
+      in max 1 n
+  in
+  let rec check entries =
+    List.iter (fun (entry : data_entry node) ->
+      (match entry.node with
+       | DataDescription d ->
+           (match d.picture, d.value with
+            | Some pic, Some (OpLiteral bytes)
+              when String.length bytes > 0 ->
+                let w = pic_width pic in
+                let n = String.length bytes in
+                if w <> n then begin
+                  let key =
+                    Printf.sprintf "%s:%d:%s" entry.loc.filename
+                      entry.loc.line_start d.name
+                  in
+                  (* Dedupe identical warnings across re-runs (e.g.
+                     LSP recompilation) within a single process. *)
+                  if not (Hashtbl.mem printed key) then begin
+                    Hashtbl.add printed key ();
+                    Printf.eprintf
+                      "%s:%d:%d: warning: %s declared as PIC %s \
+                       (%d bytes) but VALUE literal is %d bytes; \
+                       runtime constant will be %d bytes regardless \
+                       of the PIC width\n"
+                      entry.loc.filename entry.loc.line_start
+                      entry.loc.col_start
+                      d.name pic w n n
+                  end
+                end
+            | _ -> ());
+           check d.subordinates
+       | ConditionName _ -> ()))
+      entries
+  in
+  fun entries -> check entries
+
 (** Transform data division to context and initialization *)
 let transform_data_division data_div =
   let process_entries_with_positions entries =
     Transform_perf.assign_field_positions entries
   in
+
+  (* PIC width vs VALUE length sanity check (#F / #151). *)
+  warn_pic_value_mismatch data_div.node.working_storage;
+  List.iter (fun (_, _, entries) -> warn_pic_value_mismatch entries)
+    data_div.node.linkage_records;
 
   let collect_condition_names entries =
     Utils.ConditionNames.collect_from_entries "" [] entries
