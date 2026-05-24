@@ -291,9 +291,9 @@ condition_name_entry:
   | LEVEL88 name = condition_name VALUE lit = STRING_LITERAL DOT
     { mk_node (ConditionName { cn_name = name; cn_value = lit }) $startpos $endpos }
   | LEVEL88 name = condition_name VALUE IS n = INTEGER_LITERAL DOT
-    { mk_node (ConditionName { cn_name = name; cn_value = Printf.sprintf "%02d" n }) $startpos $endpos }
+    { mk_node (ConditionName { cn_name = name; cn_value = string_of_int n }) $startpos $endpos }
   | LEVEL88 name = condition_name VALUE n = INTEGER_LITERAL DOT
-    { mk_node (ConditionName { cn_name = name; cn_value = Printf.sprintf "%02d" n }) $startpos $endpos }
+    { mk_node (ConditionName { cn_name = name; cn_value = string_of_int n }) $startpos $endpos }
 
 (* Condition-name slot: accepts a regular IDENTIFIER or CONTINUE.
    CONTINUE is reserved as a statement keyword but is harmless when
