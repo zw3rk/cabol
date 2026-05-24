@@ -37,7 +37,7 @@ let opt_value = function
 %token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
-%token PROCEDURE IF ELSE END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE
+%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
@@ -441,6 +441,20 @@ if_statement:
 else_clause:
   | ELSE stmts = nonempty_list(statement)
     { stmts }
+  (* #150 — CABOL ELSIF extension: chained ELSE-IF where the
+     outer END-IF closes the whole ladder. ELSIF is one token
+     so the parser unambiguously knows we're in chain mode
+     (vs. the legacy `ELSE IF ... END-IF ... END-IF` nesting).
+     `ELSIF cond ... [ELSIF ...] [ELSE ...] END-IF` desugars to
+     the natural nested-IfStmt tree. *)
+  | ELSIF cond = condition
+    then_stmts = nonempty_list(statement)
+    else_part = option(else_clause)
+    { [ mk_node
+          (IfStmt { condition = cond;
+                    then_stmts = then_stmts;
+                    else_stmts = else_part })
+          $startpos $endpos ] }
 
 evaluate_statement:
   | EVALUATE expr = evaluate_expr

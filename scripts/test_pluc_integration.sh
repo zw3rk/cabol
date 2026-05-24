@@ -1933,6 +1933,26 @@ build_ep_ctx () {
 run_test "valid: EXIT PERFORM stops loop at WS-IDX=5"                    "$GOLDEN_DIR/exit_perform_test.uplc" \
   "$(build_ep_ctx)" true
 
+# --- Test 61: elsif_chain_test (Review #E — ELSIF chained-IF) ---
+# Chained IF/ELSIF/ELSIF/ELSE/END-IF with one closing END-IF.
+# X is the datum's first digit; the chain selects which arm fires.
+echo ""
+echo "61. elsif_chain_test (CABOL ELSIF extension)"
+build_elsif_ctx () {
+  local x="$1"
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I ${x}]]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
+}
+run_test "valid: X=1 → first arm accepts"                                "$GOLDEN_DIR/elsif_chain_test.uplc" \
+  "$(build_elsif_ctx 1)" true
+run_test "valid: X=2 → first ELSIF arm accepts"                          "$GOLDEN_DIR/elsif_chain_test.uplc" \
+  "$(build_elsif_ctx 2)" true
+run_test "valid: X=3 → second ELSIF arm accepts"                         "$GOLDEN_DIR/elsif_chain_test.uplc" \
+  "$(build_elsif_ctx 3)" true
+run_test "invalid: X=5 → ELSE arm rejects"                               "$GOLDEN_DIR/elsif_chain_test.uplc" \
+  "$(build_elsif_ctx 5)" false
+
 # --- Summary ---
 echo ""
 echo "================================"

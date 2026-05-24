@@ -206,6 +206,7 @@ rule token = parse
       | "PROCEDURE" -> PROCEDURE
       | "IF" -> IF
       | "ELSE" -> ELSE
+      | "ELSIF" -> ELSIF
       | "END-IF" -> END_IF
       | "EVALUATE" -> EVALUATE
       | "WHEN" -> WHEN
@@ -494,6 +495,7 @@ let string_of_token = function
   | Parser.PROCEDURE -> "PROCEDURE"
   | Parser.IF -> "IF"
   | Parser.ELSE -> "ELSE"
+  | Parser.ELSIF -> "ELSIF"
   | Parser.END_IF -> "END-IF"
   | Parser.EVALUATE -> "EVALUATE"
   | Parser.WHEN -> "WHEN"
