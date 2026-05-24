@@ -591,7 +591,7 @@ let sum_input_value_at_script_lookup ctx
 
 (** {2 read-input-datum-field lookup}
 
-    Find the first spending input at [hash_data_term] (matching
+    Find the FIRST spending input at [hash_data_term] (matching
     payment credential), assert its resolved.datum is an inline
     [OutputDatum] (Constr 2 [Data]), and return the field at
     index [field_idx] of the inner Data Constr. The unwrap step
@@ -600,6 +600,20 @@ let sum_input_value_at_script_lookup ctx
       - [PUnBData] when caller expects a bytestring
     Aborts via TError if no matching input is found, or if the
     matched input carries no inline datum.
+
+    {b First-match semantics}: when MULTIPLE inputs at the
+    target script-hash are spent in the same tx, this returns
+    the first one in [txInfo.inputs] order. For the canonical
+    treasury_withdrawal coupling this is safe — the partner
+    validator (e.g. proposal_validator) runs independently on
+    EVERY spending input at its script-hash, so a malicious
+    rearrangement can't pair the treasury with a non-validated
+    proposal. For a different two-script coupling where the
+    partner validator's run-per-input invariant doesn't hold,
+    the caller should either:
+      - enforce a count-tx-inputs-at-script check on top
+      - or use a unique asset/NFT pinning the intended partner
+        UTxO and check it via SELECT REFERENCE-INPUT.
 
     Used by Phase 5 v5 treasury_withdrawal to read fields of the
     coupled proposal datum (PROP-STATE, PAYLOAD-HASH, etc.)

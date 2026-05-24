@@ -124,11 +124,18 @@ confirmed-resolved.
   hash. Powers the Phase 3 v5 per-script aggregate-flow check.
 - `read-input-datum-field-int` (script-hash, field-idx-literal) → int
 - `read-input-datum-field-bytes` (script-hash, field-idx-literal) → bytes
-  — walk txInfo.inputs, find the first input at the target
+  — walk txInfo.inputs, find the FIRST input at the target
   script-hash with an inline datum, pull field [field-idx] of
   the inner Constr and unwrap via PUnIData / PUnBData. Aborts
   via TError on no match or non-inline datum. Powers the
   Phase 5 v5 execution-payload coupling.
+  **First-match semantics caveat (#156)**: when multiple inputs
+  at the target script-hash are spent in the same tx, only the
+  first in txInfo.inputs order is consulted. Safe for treasury_
+  withdrawal where proposal_validator runs per-input; risky for
+  other two-script couplings — pair with
+  `count-tx-inputs-at-script` or a unique-NFT pinning trick if
+  the partner validator's per-input invariant doesn't hold.
 
 **Tooling:**
 
