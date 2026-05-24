@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness compile-aiken-refs test-equivalence
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -25,9 +25,27 @@ lsp: build-lsp ## Run the CABOL LSP server
 	@echo "Starting CABOL LSP server..."
 	@dune exec cabol-lsp
 
-test: ## Run all tests
+test: ## Run all tests (dune + compile-examples)
 	@echo "Running tests..."
 	@dune test
+	@$(MAKE) --no-print-directory compile-examples
+
+compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
+	@echo "Compiling examples/..."
+	@pass=0; fail=0; failures=""; \
+	for f in $$(find examples -name "*.cabol" -type f | sort); do \
+		if dune exec --no-build cabol -- compile "$$f" -o /tmp/_cabol_example.uplc -O 1 >/dev/null 2>&1; then \
+			pass=$$((pass + 1)); \
+		else \
+			fail=$$((fail + 1)); \
+			failures="$$failures\n  ✗ $$f"; \
+		fi; \
+	done; \
+	echo "examples: $$pass passed, $$fail failed"; \
+	if [ $$fail -gt 0 ]; then \
+		printf "$$failures\n"; \
+		exit 1; \
+	fi
 
 test-unit: ## Run unit tests only
 	@echo "Running unit tests..."
