@@ -12,7 +12,10 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-CONSTANTS.
-          05 AUTHORIZED-MINTER PIC X(56) VALUE "DEADBEEF".
+      *    Authorized minter pubkey hash — 28 bytes (Cardano PKH).
+      *    Placeholder: replace with the real PKH at deployment.
+          05 AUTHORIZED-MINTER PIC X(28) VALUE
+              x"deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".
       *
        LINKAGE SECTION.
       *
