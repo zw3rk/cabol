@@ -74,14 +74,20 @@ let levenshtein s1 s2 =
   done;
   matrix.(len1).(len2)
 
-(** Find closest matching keyword *)
+(** Find closest matching keyword. Skips the input itself so a typo
+    like END-IFF doesn't get the useless "Did you mean END-IFF?"
+    suggestion when the input already matches a real keyword and the
+    parse failure is structural (e.g. nested IFs needing additional
+    END-IF tokens). *)
 let find_closest_keyword word =
   let word_upper = String.uppercase_ascii word in
   let distances =
-    List.map (fun kw -> (kw, levenshtein word_upper kw)) known_keywords
+    List.filter_map (fun kw ->
+      if kw = word_upper then None
+      else Some (kw, levenshtein word_upper kw)) known_keywords
   in
   let sorted = List.sort (fun (_, d1) (_, d2) -> compare d1 d2) distances in
-  
+
   match sorted with
   | (kw, dist) :: _ when dist <= 2 -> Some kw
   | _ -> None

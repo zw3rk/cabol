@@ -375,6 +375,7 @@ value_clause:
 value_item:
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
+  | MINUS n = INTEGER_LITERAL { OpInteger (- n) }
   | ZERO { OpInteger 0 }
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }

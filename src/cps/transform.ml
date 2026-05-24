@@ -38,11 +38,20 @@ let bind_primop op args result_var body =
    The mutual recursion group: all functions that directly or indirectly
    call [transform_stmts] are connected via [let rec ... and ...]. *)
 
-(** Wrap arithmetic result with ON SIZE ERROR / NOT ON SIZE ERROR handlers.
-    UPLC has unbounded integers, so overflow cannot occur natively. We always
-    execute the main body followed by NOT ON SIZE ERROR (if present). The
-    ON SIZE ERROR branch is compiled but never reached — it exists for forward
-    compatibility with application-level range checking. *)
+(** Wrap arithmetic result with ON SIZE ERROR / NOT ON SIZE ERROR
+    handlers. UPLC integers are unbounded so native arithmetic
+    overflow cannot occur; the ON SIZE ERROR branch is therefore
+    unreachable for the intended UPLC use case and is currently
+    DROPPED (neither compiled nor wired into the result). The NOT
+    ON SIZE ERROR branch is sequenced after the main body since it
+    is always reached on success.
+
+    Caveat: if a user genuinely intends an application-level overflow
+    guard (e.g. simulating a fixed-width COBOL ADD on top of unbounded
+    UPLC ints), they must implement the guard manually via an IF +
+    explicit upper-bound check before ADD/SUBTRACT/COMPUTE. The ON
+    SIZE ERROR body is silently dropped — beware of false sense of
+    security. *)
 let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
   match not_on_size_error with
   | Some stmts ->
