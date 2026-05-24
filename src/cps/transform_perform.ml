@@ -239,11 +239,13 @@ let transform_perform_thru ctx from_para to_para =
     Returns a (maybe-extra-accumulator, body-wrapper-fn) pair:
     - When the body contains EXIT PERFORM, allocates a fresh
       exit_flag accumulator, returns the var + a wrapper that
-      prepends `if exit_flag = 1 then unit else <body>` to the
-      loop body.
+      prepends `if exit_flag = 1 then on_exit else <body>` to the
+      loop body. [on_exit] is the term to evaluate on early
+      termination — usually [rest_term] so accumulator parameters
+      stay in scope for code that runs after the loop.
     - Otherwise returns no extra accumulator and the identity
       wrapper. *)
-let prepare_exit_flag body =
+let prepare_exit_flag ~on_exit body =
   if body_has_exit_perform body then
     let flag = fresh_var "exit_flag" in
     let wrap_loop_body inner =
@@ -254,7 +256,7 @@ let prepare_exit_flag body =
           TPrimApp (PEq,
             [mk_var flag; mk_value (VInt 1)], k_eq))
       in
-      TIf (exit_check, mk_value VUnit, inner)
+      TIf (exit_check, on_exit, inner)
     in
     (Some flag, wrap_loop_body)
   else
@@ -266,17 +268,27 @@ let prepare_exit_flag body =
     alongside the counter, so their updates survive across loop
     iterations.
 
+    Post-loop persistence (#157): [rest_stmts] are the statements
+    that follow the PERFORM in the enclosing statement list. They
+    are transformed inside [body_ctx] (with the loop's local
+    overrides in scope) and spliced into BOTH the until-cond branch
+    and the exit-flag branch — so the lambda's accumulator parameters
+    (which hold the loop's final mutated values) shadow the outer
+    WS / LINKAGE bindings for any reference to those names in
+    [rest_stmts]. Without this splicing, code after the PERFORM sees
+    the initial WS / LINKAGE values regardless of what the loop did.
+
     When the body contains EXIT PERFORM, an extra exit_flag
     accumulator is threaded as well. EXIT PERFORM shadows it to 1;
-    the next iteration's check short-circuits to VUnit and the loop
-    exits. NB: any statements AFTER EXIT PERFORM within the SAME
+    the next iteration's check short-circuits to [rest_term] and the
+    loop exits. NB: any statements AFTER EXIT PERFORM within the SAME
     iteration still execute — the break takes effect at the next
     iteration boundary. For the canonical "EXIT PERFORM is the last
     statement in an IF block" pattern (e.g. multisig contracts) this
     matches COBOL semantics; for code that places work after EXIT
     PERFORM, the user should restructure with an outer IF. *)
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
-    ctx varying from by until body =
+    ctx ~rest_stmts varying from by until body =
   let loop_var = fresh_var "loop" in
   let counter_var = lookup_var ctx varying in
   let from_term = Transform_expr.transform_operand ctx from.node in
@@ -285,7 +297,26 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let mutated = collect_body_mutations body in
   let accumulators = List.filter (fun v -> v <> counter_var) mutated in
 
-  let (exit_flag_opt, wrap_with_exit_check) = prepare_exit_flag body in
+  let inner_overrides =
+    List.map (fun acc -> (acc, acc)) accumulators @ ctx.local_overrides
+  in
+  let body_ctx_pre = {
+    ctx with
+    local_overrides = inner_overrides;
+    current_loop_exit_flag = None;  (* tentative; filled below *)
+  } in
+  (* Transform rest_stmts in body_ctx so references to loop-mutated
+     names resolve via the override to the lambda parameter. Empty
+     list yields VUnit, matching the pre-#157 behaviour for PERFORMs
+     that are the last statement of their enclosing list. *)
+  let rest_term =
+    if rest_stmts = [] then mk_value VUnit
+    else transform_stmts body_ctx_pre rest_stmts
+  in
+
+  let (exit_flag_opt, wrap_with_exit_check) =
+    prepare_exit_flag ~on_exit:rest_term body
+  in
   let extra_accs = match exit_flag_opt with
     | Some f -> [f]
     | None -> []
@@ -296,14 +327,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     List.map (fun acc -> Transform_expr.transform_identifier ctx acc) accumulators
     @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
-  let inner_overrides =
-    List.map (fun acc -> (acc, acc)) accumulators @ ctx.local_overrides
-  in
-  let body_ctx = {
-    ctx with
-    local_overrides = inner_overrides;
-    current_loop_exit_flag = exit_flag_opt;
-  } in
+  let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
   let until_cond = Transform_expr.transform_condition body_ctx until in
   let body_term = transform_stmts body_ctx body in
 
@@ -318,7 +342,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
 
   let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-  let core_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+  let core_body = TIf (until_cond, rest_term, body_with_recurse) in
   let loop_body = wrap_with_exit_check core_body in
 
   let wrapped_body = List.fold_right (fun acc inner ->
@@ -341,13 +365,33 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     Like PERFORM VARYING, threads mutated variables through the fix
     combinator so updates survive across iterations. When no variables
     are mutated, uses a unit parameter for the recursive call.
-    EXIT PERFORM is threaded via the same exit_flag mechanism. *)
+    EXIT PERFORM is threaded via the same exit_flag mechanism.
+
+    [rest_stmts] follow the same scheme as transform_perform_varying:
+    transformed inside [body_ctx] so accumulator lambda parameters
+    shadow outer WS / LINKAGE bindings for any reference in
+    [rest_stmts]. (#157) *)
 let transform_perform_until (transform_stmts : transform_stmts_fn)
-    ctx until body =
+    ctx ~rest_stmts until body =
   let loop_var = fresh_var "loop" in
 
   let mutated = collect_body_mutations body in
-  let (exit_flag_opt, wrap_with_exit_check) = prepare_exit_flag body in
+  let inner_overrides =
+    List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
+  in
+  let body_ctx_pre = {
+    ctx with
+    local_overrides = inner_overrides;
+    current_loop_exit_flag = None;
+  } in
+  let rest_term =
+    if rest_stmts = [] then mk_value VUnit
+    else transform_stmts body_ctx_pre rest_stmts
+  in
+
+  let (exit_flag_opt, wrap_with_exit_check) =
+    prepare_exit_flag ~on_exit:rest_term body
+  in
   let extra_accs = match exit_flag_opt with
     | Some f -> [f]
     | None -> []
@@ -358,14 +402,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     List.map (fun acc -> Transform_expr.transform_identifier ctx acc) mutated
     @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
-  let inner_overrides =
-    List.map (fun acc -> (acc, acc)) mutated @ ctx.local_overrides
-  in
-  let body_ctx = {
-    ctx with
-    local_overrides = inner_overrides;
-    current_loop_exit_flag = exit_flag_opt;
-  } in
+  let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
   let until_cond = Transform_expr.transform_condition body_ctx until in
   let body_term = transform_stmts body_ctx body in
 
@@ -373,7 +410,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     let unit_var = fresh_var "u" in
     let recursive_call = TApp (mk_var "self", [mk_value VUnit]) in
     let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-    let core_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+    let core_body = TIf (until_cond, rest_term, body_with_recurse) in
     let loop_body = wrap_with_exit_check core_body in
 
     TLet (loop_var,
@@ -391,7 +428,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     let recursive_call =
       TApp (mk_var "self", List.map mk_var all_accumulators) in
     let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-    let core_body = TIf (until_cond, mk_value VUnit, body_with_recurse) in
+    let core_body = TIf (until_cond, rest_term, body_with_recurse) in
     let loop_body = wrap_with_exit_check core_body in
 
     let first_var = List.hd all_accumulators in
@@ -413,7 +450,8 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       TApp (mk_var loop_var, accumulator_inits))
   end
 
-(** Top-level PERFORM dispatcher. *)
+(** Top-level PERFORM dispatcher (no rest threading — used when the
+    PERFORM is the only / final statement of its enclosing list). *)
 let transform_perform_stmt (transform_stmts : transform_stmts_fn)
     ctx = function
   | PerformParagraph para ->
@@ -421,6 +459,38 @@ let transform_perform_stmt (transform_stmts : transform_stmts_fn)
   | PerformThru { from_para; to_para } ->
       transform_perform_thru ctx from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
-      transform_perform_varying transform_stmts ctx varying from by until body
+      transform_perform_varying transform_stmts ctx ~rest_stmts:[] varying from by until body
   | PerformUntil { until; body } ->
-      transform_perform_until transform_stmts ctx until body
+      transform_perform_until transform_stmts ctx ~rest_stmts:[] until body
+
+(** PERFORM dispatcher WITH rest threading (#157). [rest_stmts] are
+    the statements that follow the PERFORM in the enclosing list.
+    PerformVarying / PerformUntil splice [rest_stmts] inside their
+    fix-combinator lambda so accumulator parameters shadow outer
+    bindings. PerformParagraph / PerformThru fall back to the
+    no-rest path — paragraph splicing already preserves mutations
+    via [substitute_paragraph_markers]'s use of
+    [replace_terminal_unit]. *)
+let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
+    ctx ~rest_stmts = function
+  | PerformParagraph para ->
+      (* Mutations inside the paragraph splice through
+         [replace_terminal_unit] when the marker is resolved. So
+         sequencing the marker with the rest preserves persistence. *)
+      let rest_term =
+        if rest_stmts = [] then mk_value VUnit
+        else transform_stmts ctx rest_stmts
+      in
+      Utils.CpsPatterns.sequence [perform_marker para; rest_term]
+  | PerformThru { from_para; to_para } ->
+      let thru_term = transform_perform_thru ctx from_para to_para in
+      let rest_term =
+        if rest_stmts = [] then mk_value VUnit
+        else transform_stmts ctx rest_stmts
+      in
+      Utils.CpsPatterns.sequence [thru_term; rest_term]
+  | PerformVarying { varying; from; by; until; body } ->
+      transform_perform_varying transform_stmts ctx ~rest_stmts
+        varying from by until body
+  | PerformUntil { until; body } ->
+      transform_perform_until transform_stmts ctx ~rest_stmts until body

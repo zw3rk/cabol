@@ -1971,6 +1971,24 @@ run_test "valid: COMPUTE A B C = 6*7 → all three equal 42"               "$GOL
 run_test "invalid: expected=43 → primary target mismatch"                "$GOLDEN_DIR/compute_multi_target_test.uplc" \
   "$(build_cmt_ctx 43)" false
 
+# --- Test 63: perform_post_loop_test (#157 — PERFORM mutation persistence) ---
+# Loop sums I from 1 to 10 into WS-SUM. Post-loop IF checks WS-SUM
+# == 55. Before #157 the post-loop IF saw WS-SUM = 0 (the initial
+# value) because lambda accumulator parameters never escaped the
+# fix-combinator; contract rejected regardless of loop output.
+# After #157 the rest_stmts (the IF + ACCEPT) are spliced INSIDE
+# the lambda's until-cond branch so WS-SUM resolves to the lambda
+# parameter (the final 55).
+echo ""
+echo "63. perform_post_loop_test (PERFORM mutations persist post-loop)"
+build_ppl_ctx () {
+  local txi="Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  local si="Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 []]]"
+  echo "(con data (Constr 0 [${txi}, Constr 0 [B #00], ${si}]))"
+}
+run_test "valid: WS-SUM correctly carries Σ(1..10)=55 post-loop"         "$GOLDEN_DIR/perform_post_loop_test.uplc" \
+  "$(build_ppl_ctx)" true
+
 # --- Summary ---
 echo ""
 echo "================================"

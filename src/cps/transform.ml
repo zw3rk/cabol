@@ -897,9 +897,38 @@ and transform_call_stmt ctx call =
       ) dispatch_table
         (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
 
-(** Transform multiple statements into sequenced CPS *)
+(** Transform multiple statements into sequenced CPS.
+
+    #157 — when a PERFORM VARYING / PERFORM UNTIL appears followed
+    by more statements, the rest of the list is transformed inside
+    the loop's [body_ctx] (with the accumulator local-overrides in
+    scope) and spliced into the until-cond branch and the EXIT
+    PERFORM short-circuit branch. This lets post-loop code see
+    the final accumulator values rather than the WS / LINKAGE
+    initial values.
+
+    Non-PERFORM statements use the standard
+    [CpsPatterns.sequence] splice/wrap: every terminal VUnit in
+    the previous statement is replaced by the rest term, falling
+    back to TLet-wrap when no terminal VUnit exists. *)
 and transform_stmts ctx stmts =
-  Utils.CpsPatterns.sequence (List.map (transform_stmt ctx) stmts)
+  let rec go = function
+    | [] -> mk_value VUnit
+    | [ s ] -> transform_stmt ctx s
+    | s :: rest ->
+        (match s.node with
+         | PerformStmt p ->
+             Transform_perform.transform_perform_stmt_with_rest
+               transform_stmts ctx ~rest_stmts:rest p
+         | _ ->
+             let s_term = transform_stmt ctx s in
+             let rest_term = go rest in
+             if Utils.has_terminal_unit s_term then
+               Utils.replace_terminal_unit s_term rest_term
+             else
+               TLet (Utils.fresh_var "ignore", s_term, rest_term))
+  in
+  go stmts
 
 (** Transform EVALUATE statement — see {!Transform_evaluate}. *)
 and transform_evaluate ctx expr when_clauses when_other =
