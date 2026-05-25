@@ -2020,6 +2020,25 @@ run_test "invalid: 0 of 3 — empty signatory list"                        "$GOL
 run_test "invalid: 0 of 3 — unrelated signer"                            "$GOLDEN_DIR/multisig.uplc" \
   "$(build_ms_ctx "List [B #${MS_PKH_X}]")" false
 
+# --- Test 65: simple_loop (#157 + #160 — ADD on LINKAGE accumulator) ---
+# Sums 1..LIMIT into LINKAGE field SUM, then checks SUM = N*(N+1)/2.
+# Requires #160 (PERFORM accumulator init unwraps LINKAGE Data to
+# Integer so ADD I TO SUM produces an Integer) + #157 (post-loop
+# IF check sees the final SUM via lambda-parameter shadowing).
+echo ""
+echo "65. simple_loop (LINKAGE accumulator ADD/COMPUTE after #160)"
+build_sl_ctx () {
+  local datum="$1"
+  local txi=$(build_txinfo)
+  build_spending_ctx "$datum" "$txi"
+}
+run_test "valid: LIMIT=10, SUM_init=0 → Σ=55 = 10*11/2"                  "$GOLDEN_DIR/simple_loop.uplc" \
+  "$(build_sl_ctx 'Constr 0 [I 10, I 0]')" true
+run_test "valid: LIMIT=3, SUM_init=0 → Σ=6 = 3*4/2"                      "$GOLDEN_DIR/simple_loop.uplc" \
+  "$(build_sl_ctx 'Constr 0 [I 3, I 0]')" true
+run_test "invalid: LIMIT=10, SUM_init=5 → Σ=60 ≠ 55"                     "$GOLDEN_DIR/simple_loop.uplc" \
+  "$(build_sl_ctx 'Constr 0 [I 10, I 5]')" false
+
 # --- Summary ---
 echo ""
 echo "================================"

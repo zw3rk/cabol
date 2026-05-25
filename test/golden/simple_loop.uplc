@@ -15,12 +15,13 @@
                                       [(lam loop_1
                                          [loop_1
                                            (con integer 1)
-                                           [(force (builtin headList))
-                                             [(force (builtin tailList))
-                                               [(force
-                                                  (force (builtin sndPair)))
-                                                 [(builtin unConstrData)
-                                                   LOOP_DATUM]]]]])
+                                           [(builtin unIData)
+                                             [(force (builtin headList))
+                                               [(force (builtin tailList))
+                                                 [(force
+                                                    (force (builtin sndPair)))
+                                                   [(builtin unConstrData)
+                                                     LOOP_DATUM]]]]]])
                                         [(lam f
                                            [(lam x [f (lam v [x x v])])
                                              (lam x [f (lam v [x x v])])])
@@ -46,21 +47,18 @@
                                                         [(force
                                                            (builtin ifThenElse))
                                                           [(lam y_3
-                                                             [(lam x_2_int_6
-                                                                [(builtin equalsInteger)
-                                                                  x_2_int_6
-                                                                  y_3])
-                                                               [(builtin unIData)
-                                                                 SUM]])
-                                                            [(lam x_9
+                                                             [(builtin equalsInteger)
+                                                               SUM
+                                                               y_3])
+                                                            [(lam x_7
                                                                [(builtin divideInteger)
-                                                                 x_9
+                                                                 x_7
                                                                  (con integer 2)])
-                                                              [(lam y_14
-                                                                 [(lam x_13_int_16
+                                                              [(lam y_12
+                                                                 [(lam x_11_int_14
                                                                     [(builtin multiplyInteger)
-                                                                    x_13_int_16
-                                                                    y_14])
+                                                                    x_11_int_14
+                                                                    y_12])
                                                                    [(builtin unIData)
                                                                     [(force
                                                                     (builtin headList))
@@ -69,9 +67,9 @@
                                                                     (builtin sndPair)))
                                                                     [(builtin unConstrData)
                                                                     LOOP_DATUM]]]]])
-                                                                [(lam x_19_int_22
+                                                                [(lam x_17_int_20
                                                                    [(builtin addInteger)
-                                                                    x_19_int_22
+                                                                    x_17_int_20
                                                                     (con integer 1)])
                                                                   [(builtin unIData)
                                                                     [(force

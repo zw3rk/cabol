@@ -705,8 +705,14 @@ let transform_arith_op = function
 let is_linkage_field_expr ctx expr =
   match expr.node with
   | AEOperand (OpIdentifier id) ->
-      Field_resolver.find_field_hierarchical
-        ctx.linkage_records ctx.linkage_param_names id <> None
+      (* #160 — if id is in local_overrides (a PERFORM accumulator
+         that already had its LINKAGE Data initial unwrapped to
+         Integer/ByteString before the lambda call), it is NOT
+         Data anymore inside this scope. Avoid wrapping it again
+         with UnIData / UnBData. *)
+      not (List.mem_assoc id ctx.local_overrides)
+      && Field_resolver.find_field_hierarchical
+           ctx.linkage_records ctx.linkage_param_names id <> None
   | AEOperand (OpQualified (field, record)) ->
       Field_resolver.resolve_qualified_field
         ctx.linkage_records ctx.linkage_param_names field [record] <> None

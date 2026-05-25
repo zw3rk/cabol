@@ -235,6 +235,35 @@ let transform_perform_thru ctx from_para to_para =
       Error.raise (UnsupportedPattern
         (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" to_para))
 
+(** Build the initial value passed to a fix-combinator accumulator
+    lambda parameter (#160). When the accumulator name is a LINKAGE
+    field, transform_identifier returns the Data field-access chain
+    — but the lambda body uses the parameter as Integer (for
+    ADD/SUB/COMPUTE) or ByteString (for MOVE/STRING/INSPECT) via
+    the local_overrides redirect. UnIData / UnBData the initial
+    value here so the lambda parameter's type matches what the
+    body code expects. PIC type drives the unwrap choice; non-
+    LINKAGE accumulators (WS variables) pass through unchanged. *)
+let make_accumulator_init ctx acc =
+  let raw = Transform_expr.transform_identifier ctx acc in
+  let is_linkage =
+    Field_resolver.find_field_hierarchical
+      ctx.linkage_records ctx.linkage_param_names acc <> None
+  in
+  if not is_linkage then raw
+  else
+    let pic = Transform_expr.find_pic ctx acc in
+    let is_bytestring =
+      match pic with
+      | Some p ->
+          let has c = String.contains p c in
+          has 'X' || has 'x' || has 'A' || has 'a'
+      | None -> false
+    in
+    let unwrap_op = if is_bytestring then PUnBData else PUnIData in
+    let unwrapped = fresh_var (acc ^ "_init_unwrap") in
+    Transform_v3_helpers.bind_primop unwrap_op [raw] unwrapped (TVar unwrapped)
+
 (** Build the optional EXIT-PERFORM short-circuit check for a loop.
     Returns a (maybe-extra-accumulator, body-wrapper-fn) pair:
     - When the body contains EXIT PERFORM, allocates a fresh
@@ -324,7 +353,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let all_accumulators = accumulators @ extra_accs in
 
   let accumulator_inits =
-    List.map (fun acc -> Transform_expr.transform_identifier ctx acc) accumulators
+    List.map (make_accumulator_init ctx) accumulators
     @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
   let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
@@ -399,7 +428,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let all_accumulators = mutated @ extra_accs in
 
   let accumulator_inits =
-    List.map (fun acc -> Transform_expr.transform_identifier ctx acc) mutated
+    List.map (make_accumulator_init ctx) mutated
     @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
   let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
