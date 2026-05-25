@@ -736,6 +736,14 @@ let is_bytestring_expr ctx expr =
       (match find_pic ctx field with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
+  | AEOperand (OpArrayAccess (arr, _))
+  | AEOperand (OpQualifiedArray (arr, _, _)) ->
+      (* Indexing an OCCURS array yields an element of the leaf's
+         declared PIC type. find_pic returns the array's PIC string
+         (which is the element type for an OCCURS leaf). *)
+      (match find_pic ctx arr with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
   | _ -> false
 
 (** Optionally wrap a variable with UnIData if it holds a Data value *)

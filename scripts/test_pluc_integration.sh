@@ -2221,6 +2221,41 @@ run_test "invalid: 'Hello, World!' wrong message"                        "$GOLDE
 run_test "invalid: correct message but owner absent"                     "$GOLDEN_DIR/scalus_hello.uplc" \
   "$(build_sh_ctx "$SH_MSG_GOOD" "List [B #${GIFT_OTHER}]")" false
 
+# --- Tests 74-75: aiken/multisig + opshin/multisig (N-of-M wallets) ---
+echo ""
+echo "74. aiken/multisig (5-signer datum, dynamic threshold)"
+nix develop -c dune exec --no-build cabol -- compile examples/aiken/multisig.cabol -o test/golden/aiken_multisig.uplc -O 1 >/dev/null 2>&1
+AM_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+AM_B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+AM_C="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+AM_D="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+AM_E="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+AM_DATUM_T3="Constr 0 [List [B #${AM_A}, B #${AM_B}, B #${AM_C}, B #${AM_D}, B #${AM_E}], I 3]"
+build_am_ctx () {
+  local sigs="$1"
+  build_spending_ctx "$AM_DATUM_T3" "$(build_txinfo "$sigs")"
+}
+run_test "valid: 3 of 5 signers, threshold=3"                            "$GOLDEN_DIR/aiken_multisig.uplc" \
+  "$(build_am_ctx "List [B #${AM_A}, B #${AM_B}, B #${AM_C}]")" true
+run_test "valid: 5 of 5 signers (over threshold)"                        "$GOLDEN_DIR/aiken_multisig.uplc" \
+  "$(build_am_ctx "List [B #${AM_A}, B #${AM_B}, B #${AM_C}, B #${AM_D}, B #${AM_E}]")" true
+run_test "invalid: 2 of 5 signers, threshold=3"                          "$GOLDEN_DIR/aiken_multisig.uplc" \
+  "$(build_am_ctx "List [B #${AM_A}, B #${AM_B}]")" false
+
+echo ""
+echo "75. opshin/multisig (7-signer datum, dynamic threshold)"
+nix develop -c dune exec --no-build cabol -- compile examples/opshin/multisig.cabol -o test/golden/opshin_multisig.uplc -O 1 >/dev/null 2>&1
+OM_PAD="00000000000000000000000000000000000000000000000000000000"
+OM_DATUM_T2="Constr 0 [List [B #${AM_A}, B #${AM_B}, B #${AM_C}, B #${AM_D}, B #${AM_E}, B #${OM_PAD}, B #${OM_PAD}], I 2]"
+build_om_ctx () {
+  local sigs="$1"
+  build_spending_ctx "$OM_DATUM_T2" "$(build_txinfo "$sigs")"
+}
+run_test "valid: 2 of 7 signers (A+B), threshold=2"                      "$GOLDEN_DIR/opshin_multisig.uplc" \
+  "$(build_om_ctx "List [B #${AM_A}, B #${AM_B}]")" true
+run_test "invalid: 1 of 7 signers, threshold=2"                          "$GOLDEN_DIR/opshin_multisig.uplc" \
+  "$(build_om_ctx "List [B #${AM_A}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
