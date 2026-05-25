@@ -22,13 +22,10 @@
        01 VESTING-REDEEMER.
           05 FILLER           PIC X(1).
       *
-      * SCRIPT CONTEXT
+      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
+      * the V3 preamble.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(28).
-             10 INTERVAL.
-                15 FROM-BOUND PIC S9(18) COMP-5.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
@@ -36,10 +33,8 @@
       * Check beneficiary signed
            VALIDATE SIGNATURE OF BENEFICIARY.
       *
-      * Check deadline reached
-           IF FROM-BOUND < DEADLINE
-              REJECT BECAUSE "Deadline not reached"
-           END-IF.
+      * Check deadline reached via canonical primitive.
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
       *
            ACCEPT.
 

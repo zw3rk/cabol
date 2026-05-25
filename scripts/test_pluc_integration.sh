@@ -2256,6 +2256,30 @@ run_test "valid: 2 of 7 signers (A+B), threshold=2"                      "$GOLDE
 run_test "invalid: 1 of 7 signers, threshold=2"                          "$GOLDEN_DIR/opshin_multisig.uplc" \
   "$(build_om_ctx "List [B #${AM_A}]")" false
 
+# --- Tests 76-78: vesting variants from PlutusTx, plu-ts, Scalus ---
+# All three are the same shape: VALIDATE SIGNATURE OF BENEFICIARY +
+# VALIDATE TIME-RANGE IS AFTER DEADLINE. Datum = (PKH, deadline).
+echo ""
+echo "76-78. plutustx/vesting + pluts/vesting + scalus/vesting_validator"
+VV_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+VV_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+VV_DATUM="Constr 0 [B #${VV_BENE}, I 1000]"
+VV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+VV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_vv_ctx () {
+  local sigs="$1"; local vrange="$2"
+  build_spending_ctx "$VV_DATUM" "$(build_txinfo "$sigs" "$vrange")"
+}
+
+for v in plutustx_vesting pluts_vesting scalus_vesting_validator; do
+  run_test "valid ($v): after deadline + bene signs"   "$GOLDEN_DIR/${v}.uplc" \
+    "$(build_vv_ctx "List [B #${VV_BENE}]" "$VV_VR_AFTER")" true
+  run_test "invalid ($v): before deadline"             "$GOLDEN_DIR/${v}.uplc" \
+    "$(build_vv_ctx "List [B #${VV_BENE}]" "$VV_VR_BEFORE")" false
+  run_test "invalid ($v): wrong signer"                "$GOLDEN_DIR/${v}.uplc" \
+    "$(build_vv_ctx "List [B #${VV_OTHER}]" "$VV_VR_AFTER")" false
+done
+
 # --- Summary ---
 echo ""
 echo "================================"
