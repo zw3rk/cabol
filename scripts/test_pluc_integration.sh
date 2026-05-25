@@ -2552,6 +2552,104 @@ run_test "invalid: TALLY claims FAILED but YES > NO"                     "$GOLDE
 run_test "invalid: TALLY below quorum"                                   "$GOLDEN_DIR/token_voting.uplc" \
   "$(build_tv_ctx 2 1 "List [B #${TV_PROPOSER}]" "$TV_VR_AFTER" "$TV_DATUM_LOW")" false
 
+# --- Tests 90-95: NFT / token minting policy family ---
+#
+# Six ecosystem-flavoured minting policies all using the same canonical
+# one-shot template: SELECT MINT-AUTH-UTXO via ENVIRONMENT, then enforce
+# "exactly one asset of CURRENT-POLICY-ID minted with quantity 1"
+# (plus per-variant twists). Shared mint-policy test scaffolding:
+
+NFT_DUMMY_OUT="Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [], Constr 0 [], Constr 1 []]"
+NFT_POLICY="#cafebabecafebabecafebabecafebabecafebabecafebabecafebabe"
+NFT_NAME="#deadbeef"
+NFT_MINT_OK="Map [(B $NFT_POLICY, Map [(B $NFT_NAME, I 1)])]"
+NFT_MINT_NEG1="Map [(B $NFT_POLICY, Map [(B $NFT_NAME, I -1)])]"
+NFT_MINT_QTY5="Map [(B $NFT_POLICY, Map [(B $NFT_NAME, I 5)])]"
+
+# mk_nft_ctx <auth_hash> <auth_idx> <mint> [<redeemer>] [<sigs>]
+mk_nft_ctx () {
+  local auth_hash="$1"; local auth_idx="$2"; local mint="$3"
+  local redeemer="${4:-Constr 0 []}"; local sigs="${5:-List []}"
+  local auth_ref="Constr 0 [B $auth_hash, I $auth_idx]"
+  local auth_in="Constr 0 [$auth_ref, $NFT_DUMMY_OUT]"
+  local ti
+  ti=$(build_txinfo "$sigs" "" "" "$mint")
+  local ti_in="${ti/List \[\], List \[\]/List [$auth_in], List []}"
+  echo "(con data (Constr 0 [$ti_in, $redeemer, Constr 0 [B $NFT_POLICY]]))"
+}
+
+# --- Test 90: aiken/nft_minting (one-shot) ---
+echo ""
+echo "90. aiken/nft_minting (one-shot via auth UTxO)"
+nix develop -c dune exec --no-build cabol -- compile examples/aiken/nft_minting.cabol -o examples/aiken/nft_minting.uplc -O 1 >/dev/null 2>&1
+AIKEN_AUTH="#a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
+run_test "valid: auth UTxO spent, one NFT qty=1"   "examples/aiken/nft_minting.uplc" \
+  "$(mk_nft_ctx "$AIKEN_AUTH" 0 "$NFT_MINT_OK")" true
+run_test "invalid: wrong auth UTxO"                "examples/aiken/nft_minting.uplc" \
+  "$(mk_nft_ctx "#bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" 0 "$NFT_MINT_OK")" false
+
+# --- Test 91: opshin/nft_minting (one-shot) ---
+echo ""
+echo "91. opshin/nft_minting (one-shot via auth UTxO)"
+nix develop -c dune exec --no-build cabol -- compile examples/opshin/nft_minting.cabol -o examples/opshin/nft_minting.uplc -O 1 >/dev/null 2>&1
+OPSHIN_AUTH="#0123456789abcdef0123456789abcdef0123456789abcdef01234567"
+run_test "valid: auth UTxO #1 spent"               "examples/opshin/nft_minting.uplc" \
+  "$(mk_nft_ctx "$OPSHIN_AUTH" 1 "$NFT_MINT_OK")" true
+run_test "invalid: wrong auth output index"        "examples/opshin/nft_minting.uplc" \
+  "$(mk_nft_ctx "$OPSHIN_AUTH" 0 "$NFT_MINT_OK")" false
+
+# --- Test 92: plutarch/nft_minting (bounded mint, cap 5) ---
+echo ""
+echo "92. plutarch/nft_minting (bounded, cap 5 distinct, qty 1)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutarch/nft_minting.cabol -o examples/plutarch/nft_minting.uplc -O 1 >/dev/null 2>&1
+PLUTARCH_AUTH="#feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface"
+run_test "valid: 1 asset, qty 1"                   "examples/plutarch/nft_minting.uplc" \
+  "$(mk_nft_ctx "$PLUTARCH_AUTH" 2 "$NFT_MINT_OK")" true
+run_test "invalid: qty 5 violates NFT semantics"   "examples/plutarch/nft_minting.uplc" \
+  "$(mk_nft_ctx "$PLUTARCH_AUTH" 2 "$NFT_MINT_QTY5")" false
+
+# --- Test 93: pluts/nft_minting (MINT / BURN actions) ---
+echo ""
+echo "93. pluts/nft_minting (MINT=0 / BURN=1 dispatch)"
+nix develop -c dune exec --no-build cabol -- compile examples/pluts/nft_minting.cabol -o examples/pluts/nft_minting.uplc -O 1 >/dev/null 2>&1
+PLUTS_AUTH="#abcdef0123456789abcdef0123456789abcdef0123456789abcdef01"
+run_test "valid: MINT(0) with auth + qty 1"        "examples/pluts/nft_minting.uplc" \
+  "$(mk_nft_ctx "$PLUTS_AUTH" 3 "$NFT_MINT_OK" "Constr 0 [I 0]")" true
+run_test "valid: BURN(1) with qty -1"              "examples/pluts/nft_minting.uplc" \
+  "$(mk_nft_ctx "$PLUTS_AUTH" 3 "$NFT_MINT_NEG1" "Constr 0 [I 1]")" true
+run_test "invalid: BURN(1) with qty 1"             "examples/pluts/nft_minting.uplc" \
+  "$(mk_nft_ctx "$PLUTS_AUTH" 3 "$NFT_MINT_OK" "Constr 0 [I 1]")" false
+
+# --- Test 94: plutustx/token_minting (owner-signed fungible) ---
+echo ""
+echo "94. plutustx/token_minting (owner-signed fungible)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutustx/token_minting.cabol -o examples/plutustx/token_minting.uplc -O 1 >/dev/null 2>&1
+TOK_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+mk_tok_ctx () {
+  local mint="$1"; local redeemer="$2"; local sigs="${3:-List []}"
+  local ti
+  ti=$(build_txinfo "$sigs" "" "" "$mint")
+  echo "(con data (Constr 0 [$ti, $redeemer, Constr 0 [B $NFT_POLICY]]))"
+}
+run_test "valid: MINT(0) qty 5 with owner sig"     "examples/plutustx/token_minting.uplc" \
+  "$(mk_tok_ctx "$NFT_MINT_QTY5" "Constr 0 [I 0, B #${TOK_OWNER}]" "List [B #${TOK_OWNER}]")" true
+run_test "valid: BURN(1) qty -1 with owner sig"    "examples/plutustx/token_minting.uplc" \
+  "$(mk_tok_ctx "$NFT_MINT_NEG1" "Constr 0 [I 1, B #${TOK_OWNER}]" "List [B #${TOK_OWNER}]")" true
+run_test "invalid: MINT(0) without owner sig"      "examples/plutustx/token_minting.uplc" \
+  "$(mk_tok_ctx "$NFT_MINT_QTY5" "Constr 0 [I 0, B #${TOK_OWNER}]" "List []")" false
+
+# --- Test 95: nft-minting-example (MINT/BURN/UPDATE) ---
+echo ""
+echo "95. nft-minting-example (3-action policy)"
+nix develop -c dune exec --no-build cabol -- compile examples/nft-minting-example.cabol -o examples/nft-minting-example.uplc -O 1 >/dev/null 2>&1
+NFT_EX_AUTH="#1234567890123456789012345678901234567890123456789012345678901234"
+run_test "valid: MINT(0) with auth + qty 1"        "examples/nft-minting-example.uplc" \
+  "$(mk_nft_ctx "$NFT_EX_AUTH" 0 "$NFT_MINT_OK" "Constr 0 [I 0]")" true
+run_test "valid: BURN(1) qty -1"                   "examples/nft-minting-example.uplc" \
+  "$(mk_nft_ctx "$NFT_EX_AUTH" 0 "$NFT_MINT_NEG1" "Constr 0 [I 1]")" true
+run_test "invalid: UPDATE(2) endpoint disabled"    "examples/nft-minting-example.uplc" \
+  "$(mk_nft_ctx "$NFT_EX_AUTH" 0 "$NFT_MINT_OK" "Constr 0 [I 2]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

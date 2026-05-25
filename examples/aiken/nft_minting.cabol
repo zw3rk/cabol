@@ -1,64 +1,72 @@
        IDENTIFICATION DIVISION.
-       CONTRACT-ID. NFT-MINTING.
-       AUTHOR. "CABOL-EXAMPLES".
-       DATE-WRITTEN. "2025-01-21".
+       CONTRACT-ID. AIKEN-NFT-MINTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
        SCRIPT-PURPOSE. MINTING.
       *
-      * CABOL implementation of Aiken NFT minting
-      * Creates unique NFTs by consuming specific UTxO
+      * Aiken-flavored one-shot NFT minting policy.
+      *
+      * Authorises the mint by consuming a specific UTxO (compiled
+      * into the policy via SELECT … UTXO-REFERENCE). The policy
+      * then enforces exactly one asset of CURRENT-POLICY-ID is
+      * minted with quantity 1.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+      *    The single UTxO whose consumption authorises the mint.
+           SELECT MINT-AUTH-UTXO ASSIGN TO
+               UTXO-REFERENCE "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-UTXO-FOUND    PIC X VALUE 'N'.
-             88 UTXO-FOUND    VALUE 'Y'.
-          05 WS-IDX           PIC 9(2).
+       01 WS-MINT.
+          05 WS-COUNT             PIC 9(5) VALUE ZERO.
+          05 WS-QTY               PIC 9(18) VALUE ZERO.
       *
        LINKAGE SECTION.
-      *
-      * DATUM: Not used for minting policy
-       01 MINTING-DATUM.
-          05 FILLER           PIC X(1).
-      *
-      * REDEEMER: UTxO reference for uniqueness
+      *    REDEEMER unused — the policy is one-shot.
        01 MINT-REDEEMER.
-          05 UTXO-TX-HASH     PIC X(64).
-          05 UTXO-INDEX       PIC 9(5).
+          05 FILLER               PIC X(1).
+       01 MINT-DATUM.
+          05 FILLER               PIC X(1).
       *
-      * SCRIPT CONTEXT
-       01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 INPUTS OCCURS 10 TIMES.
-                15 INPUT-TX-HASH PIC X(64).
-                15 INPUT-INDEX   PIC 9(5).
-             10 MINT-AMOUNT   PIC S9(18) COMP-5.
+       01 NFT-CONTEXT.
+          05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.
+             10 SCR-INPUT-TX-HASH PIC X(32).
+             10 SCR-INPUT-TX-IDX  PIC 9(5).
+          05 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+             10 SCR-MINTED-POLICY PIC X(28).
+             10 SCR-MINTED-NAME   PIC X(32).
+             10 SCR-MINTED-QTY    PIC S9(18) USAGE COMP-5.
       *
        PROCEDURE DIVISION.
        VALIDATE-NFT-MINT.
       *
-      * Check exactly one token is minted
-           IF NOT MINT-AMOUNT = 1
-              REJECT BECAUSE "Must mint exactly one NFT"
+      *    1. The authorising UTxO must be among the spent inputs.
+           INSPECT SCR-INPUTS
+               TALLYING WS-COUNT FOR MINT-AUTH-UTXO.
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "Mint authority UTXO not spent"
            END-IF.
       *
-      * Check specified UTXO is being spent
-           MOVE 'N' TO WS-UTXO-FOUND.
-
-           PERFORM VARYING WS-IDX FROM 1 BY 1
-                   UNTIL WS-IDX > 10 OR UTXO-FOUND
-              IF INPUT-TX-HASH(WS-IDX) = UTXO-TX-HASH
-                 AND INPUT-INDEX(WS-IDX) = UTXO-INDEX
-                 MOVE 'Y' TO WS-UTXO-FOUND
-              END-IF
-           END-PERFORM.
+      *    2. Exactly one asset must be minted under our policy.
+           MOVE ZERO TO WS-COUNT.
+           INSPECT SCR-MINTED
+               TALLYING WS-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "Must mint exactly one asset"
+           END-IF.
       *
-           IF NOT UTXO-FOUND
-              REJECT BECAUSE "Required UTXO not spent"
+      *    3. The minted quantity must be 1 (NFT semantics).
+           MOVE SCR-MINTED-QTY(1) TO WS-QTY.
+           IF WS-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE "NFT quantity must be 1"
            END-IF.
       *
            ACCEPT.
 
-       END CONTRACT NFT-MINTING.
+       END CONTRACT AIKEN-NFT-MINTING.
