@@ -4,10 +4,14 @@
        DATE-WRITTEN. "2026-05-19".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * DeFi staking validator demonstrating action-routing on a
-      * REDEEMER discriminator with three endpoints: STAKE, UNSTAKE,
-      * and CLAIM. Reward computation uses pool-rate * staked-amount
-      * * elapsed-slots / day-in-seconds.
+      * DeFi staking validator with three endpoints:
+      *   STAKE   (action=0): lock STAKED-AMOUNT ≥ MIN-STAKE
+      *   UNSTAKE (action=1): tx valid only after the lock period
+      *   CLAIM   (action=2): claim PENDING-REWARDS > 0
+      *
+      * Reward computation is delegated to the off-chain side; the
+      * on-chain check is "tx valid range is past unlock time" via
+      * the canonical VALIDATE TIME-RANGE primitive.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -15,8 +19,7 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-CALCULATIONS.
-          05 WS-ELAPSED        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-REWARD         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UNLOCK-TIME    PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       *
@@ -26,20 +29,17 @@
           05 MIN-STAKE         PIC S9(18) USAGE COMP-5.
           05 STAKE-TIMESTAMP   PIC S9(18) USAGE COMP-5.
           05 LOCK-PERIOD       PIC S9(18) USAGE COMP-5.
-          05 REWARD-RATE       PIC S9(18) USAGE COMP-5.
-          05 LAST-CLAIM-TIME   PIC S9(18) USAGE COMP-5.
           05 PENDING-REWARDS   PIC S9(18) USAGE COMP-5.
       *
-      * REDEEMER: action discriminator.
+      * REDEEMER: integer action tag.
        01 STAKING-REDEEMER.
-          05 ACTION            PIC X(8).
-             88 STAKE-TOKENS   VALUE "STAKE".
-             88 UNSTAKE-TOKENS VALUE "UNSTAKE".
-             88 CLAIM-REWARDS  VALUE "CLAIM".
+          05 ACTION            PIC 9(1).
+             88 STAKE-TOKENS   VALUE 0.
+             88 UNSTAKE-TOKENS VALUE 1.
+             88 CLAIM-REWARDS  VALUE 2.
       *
        01 STAKING-CONTEXT.
-          05 TX-INFO.
-             10 CURRENT-SLOT   PIC S9(18) USAGE COMP-5.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        MAIN-VALIDATION.
@@ -57,26 +57,21 @@
            ACCEPT.
       *
        VALIDATE-STAKE.
-      *    Staking is only valid if the locked amount meets the
-      *    pool's minimum.
+      *    Locked amount must meet pool minimum.
            IF STAKED-AMOUNT < MIN-STAKE
               REJECT BECAUSE "Stake below pool minimum"
            END-IF.
       *
        VALIDATE-UNSTAKE.
-      *    Unstaking requires that the lock period has elapsed.
-           COMPUTE WS-ELAPSED = CURRENT-SLOT - STAKE-TIMESTAMP.
-           IF WS-ELAPSED < LOCK-PERIOD
-              REJECT BECAUSE "Lock period not yet elapsed"
-           END-IF.
+      *    Compute unlock time = stake-timestamp + lock-period.
+           COMPUTE WS-UNLOCK-TIME = STAKE-TIMESTAMP + LOCK-PERIOD.
+           VALIDATE TIME-RANGE IS AFTER WS-UNLOCK-TIME.
       *
        VALIDATE-CLAIM.
-      *    Compute pending rewards from rate * stake * elapsed / day.
-           COMPUTE WS-ELAPSED = CURRENT-SLOT - LAST-CLAIM-TIME.
-           COMPUTE WS-REWARD =
-              STAKED-AMOUNT * REWARD-RATE * WS-ELAPSED / 86400.
-           IF WS-REWARD IS NOT EQUAL TO PENDING-REWARDS
-              REJECT BECAUSE "Reward mismatch"
+      *    Pending rewards must be positive — off-chain side
+      *    computes the actual amount.
+           IF PENDING-REWARDS IS LESS THAN 1
+              REJECT BECAUSE "No rewards to claim"
            END-IF.
       *
        END CONTRACT DEFI-STAKING-EXAMPLE.

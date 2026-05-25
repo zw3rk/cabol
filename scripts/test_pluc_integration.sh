@@ -2461,6 +2461,34 @@ run_test "valid: APPROVE 3 of 5 authorized sign"                         "$GOLDE
 run_test "invalid: APPROVE only 2 of 5 sign (below threshold)"           "$GOLDEN_DIR/treasury.uplc" \
   "$(build_tr_ctx 1 5000000 "$TR_S1" "List [B #${TR_S1}, B #${TR_S2}]")" false
 
+# --- Test 87: defi-staking-example (STAKE/UNSTAKE/CLAIM dispatch) ---
+echo ""
+echo "87. defi-staking-example (3-endpoint staking validator)"
+nix develop -c dune exec --no-build cabol -- compile examples/defi-staking-example.cabol -o test/golden/defi_staking.uplc -O 1 >/dev/null 2>&1
+# Datum: STAKED=2000, MIN=1000, STAKE-TIMESTAMP=500, LOCK-PERIOD=1000, PENDING-REWARDS=100
+DS_DATUM="Constr 0 [I 2000, I 1000, I 500, I 1000, I 100]"
+DS_DATUM_LOW="Constr 0 [I 500, I 1000, I 500, I 1000, I 100]"
+DS_DATUM_NOREWARD="Constr 0 [I 2000, I 1000, I 500, I 1000, I 0]"
+DS_VR_PAST="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+DS_VR_EARLY="Constr 0 [Constr 0 [Constr 1 [I 800], B #01], Constr 0 [Constr 2 [], B #01]]"
+DS_VR_DEFAULT="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_ds_ctx () {
+  local action="$1"; local vrange="${2:-$DS_VR_DEFAULT}"; local datum="${3:-$DS_DATUM}"
+  build_spending_ctx "$datum" "$(build_txinfo "List []" "$vrange")" "Constr 0 [I ${action}]"
+}
+run_test "valid: STAKE 2000 ≥ MIN 1000"                                  "$GOLDEN_DIR/defi_staking.uplc" \
+  "$(build_ds_ctx 0)" true
+run_test "invalid: STAKE 500 below MIN 1000"                             "$GOLDEN_DIR/defi_staking.uplc" \
+  "$(build_ds_ctx 0 "$DS_VR_DEFAULT" "$DS_DATUM_LOW")" false
+run_test "valid: UNSTAKE past unlock (timestamp+lock=1500, tx at 2000)"  "$GOLDEN_DIR/defi_staking.uplc" \
+  "$(build_ds_ctx 1 "$DS_VR_PAST")" true
+run_test "invalid: UNSTAKE before unlock (tx at 800 < 1500)"             "$GOLDEN_DIR/defi_staking.uplc" \
+  "$(build_ds_ctx 1 "$DS_VR_EARLY")" false
+run_test "valid: CLAIM with pending rewards 100"                         "$GOLDEN_DIR/defi_staking.uplc" \
+  "$(build_ds_ctx 2)" true
+run_test "invalid: CLAIM with 0 pending rewards"                         "$GOLDEN_DIR/defi_staking.uplc" \
+  "$(build_ds_ctx 2 "$DS_VR_DEFAULT" "$DS_DATUM_NOREWARD")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
