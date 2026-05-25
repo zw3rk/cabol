@@ -4,48 +4,42 @@
        DATE-WRITTEN. "2025-01-21".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * CABOL implementation of Scalus PreimageValidator
-      * Validates hash preimage and signature
+      * Scalus-style preimage validator. Spending is allowed iff the
+      * redeemer reveals a SHA-256 preimage matching EXPECTED-HASH
+      * and the transaction has exactly one signatory.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-VALIDATION.
-          05 WS-COMPUTED-HASH PIC X(64).
-          05 WS-SIG-COUNT     PIC 9(2).
+       01 WS-COMPUTED-HASH PIC X(32) VALUE SPACES.
+       01 WS-SIG-COUNT     PIC 9(2) VALUE 0.
       *
        LINKAGE SECTION.
       *
-      * DATUM: Expected hash value
        01 PREIMAGE-DATUM.
-          05 EXPECTED-HASH    PIC X(64).
+          05 EXPECTED-HASH    PIC X(32).
       *
-      * REDEEMER: Preimage to validate
        01 PREIMAGE-REDEEMER.
           05 PREIMAGE         PIC X(32).
       *
-      * SCRIPT CONTEXT
-       01 SCRIPT-CONTEXT.
-          05 SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
-             10 SIGNATORY      PIC X(28).
+       01 PREIMAGE-CONTEXT.
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
       *
        PROCEDURE DIVISION.
        VALIDATE-PREIMAGE.
       *
-      * In real implementation would compute SHA256(PREIMAGE)
-      * and compare with EXPECTED-HASH
-      *
-      * For now, simple length check as placeholder
-           IF PREIMAGE = SPACES
-              REJECT BECAUSE "Empty preimage"
+      * Compute SHA-256(PREIMAGE) and verify it matches EXPECTED-HASH.
+           CALL "sha256" USING PREIMAGE RETURNING WS-COMPUTED-HASH.
+           IF WS-COMPUTED-HASH IS NOT EQUAL TO EXPECTED-HASH
+              REJECT BECAUSE "Hash mismatch"
            END-IF.
       *
-      * Count signatures via LENGTH-OF on the FIELD-INDEX'd
-      * SIGNATORIES list (require exactly one).
+      * Require exactly one transaction signatory.
            COMPUTE WS-SIG-COUNT = LENGTH OF SIGNATORIES.
-           IF NOT WS-SIG-COUNT = 1
+           IF WS-SIG-COUNT IS NOT EQUAL TO 1
               REJECT BECAUSE "Requires exactly one signature"
            END-IF.
       *

@@ -2386,6 +2386,51 @@ run_test "valid: USE (anyone can read)"                                  "$GOLDE
 run_test "invalid: bogus action"                                         "$GOLDEN_DIR/plutustx_oracle.uplc" \
   "$(build_po_ctx "424f47554d" "List [B #${PO_OWNER}]")" false
 
+# --- Test 84: scalus/htlc_contract (HTLC swap; production rewrite) ---
+echo ""
+echo "84. scalus/htlc_contract (HTLC atomic swap)"
+nix develop -c dune exec --no-build cabol -- compile examples/scalus/htlc_contract.cabol -o test/golden/scalus_htlc.uplc -O 1 >/dev/null 2>&1
+SH_SELLER="11111111111111111111111111111111111111111111111111111111"
+SH_BUYER="22222222222222222222222222222222222222222222222222222222"
+SH_PREIMAGE="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+SH_HASH="e0e77a507412b120f6ede61f62295b1a7b2ff19d3dcc8f7253e51663470c888e"
+SH_BAD_PRE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+SH_DATUM="Constr 0 [B #${SH_SELLER}, B #${SH_BUYER}, B #${SH_HASH}, I 1000]"
+SH_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_sh_ctx () {
+  local action_hex="$1"; local preimage="$2"; local sigs="$3"
+  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local r="Constr 0 [B #${action_hex}, B #${preimage}]"
+  build_spending_ctx "$SH_DATUM" "$(build_txinfo "$sigs" "$vrange")" "$r"
+}
+run_test "valid: CLAIM correct preimage + buyer signs"                   "$GOLDEN_DIR/scalus_htlc.uplc" \
+  "$(build_sh_ctx "434c41494d" "$SH_PREIMAGE" "List [B #${SH_BUYER}]")" true
+run_test "invalid: CLAIM wrong preimage"                                 "$GOLDEN_DIR/scalus_htlc.uplc" \
+  "$(build_sh_ctx "434c41494d" "$SH_BAD_PRE" "List [B #${SH_BUYER}]")" false
+run_test "valid: REFUND past deadline + seller signs"                    "$GOLDEN_DIR/scalus_htlc.uplc" \
+  "$(build_sh_ctx "524546554e44" "00" "List [B #${SH_SELLER}]" "$SH_VR_AFTER")" true
+run_test "invalid: REFUND before deadline"                               "$GOLDEN_DIR/scalus_htlc.uplc" \
+  "$(build_sh_ctx "524546554e44" "00" "List [B #${SH_SELLER}]")" false
+
+# --- Test 85: scalus/preimage_validator (sha256 + exactly-one-sig) ---
+echo ""
+echo "85. scalus/preimage_validator (sha256 + exactly-one-sig)"
+nix develop -c dune exec --no-build cabol -- compile examples/scalus/preimage_validator.cabol -o test/golden/scalus_preimage.uplc -O 1 >/dev/null 2>&1
+SPV_SIGNER="11111111111111111111111111111111111111111111111111111111"
+SPV_DATUM="Constr 0 [B #${SH_HASH}]"
+build_spv_ctx () {
+  local preimage="$1"; local sigs="$2"
+  build_spending_ctx "$SPV_DATUM" "$(build_txinfo "$sigs")" "Constr 0 [B #${preimage}]"
+}
+run_test "valid: correct preimage + 1 sig"                               "$GOLDEN_DIR/scalus_preimage.uplc" \
+  "$(build_spv_ctx "$SH_PREIMAGE" "List [B #${SPV_SIGNER}]")" true
+run_test "invalid: wrong preimage"                                       "$GOLDEN_DIR/scalus_preimage.uplc" \
+  "$(build_spv_ctx "$SH_BAD_PRE" "List [B #${SPV_SIGNER}]")" false
+run_test "invalid: 0 sigs"                                               "$GOLDEN_DIR/scalus_preimage.uplc" \
+  "$(build_spv_ctx "$SH_PREIMAGE" "List []")" false
+run_test "invalid: 2 sigs"                                               "$GOLDEN_DIR/scalus_preimage.uplc" \
+  "$(build_spv_ctx "$SH_PREIMAGE" "List [B #${SPV_SIGNER}, B #${SPV_SIGNER}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
