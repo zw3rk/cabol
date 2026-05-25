@@ -2152,6 +2152,75 @@ run_test "invalid: ARBITRATE before deadline"                             "$GOLD
 run_test "invalid: ARBITRATE with bogus decision"                         "$GOLDEN_DIR/escrow_arbitration.uplc" \
   "$(build_ea_ctx "415242495452415445" "424f47555300" "List [B #${EA_ARB}]" "$EA_VR_AFTER")" false
 
+# --- Test 70-72: gift validators (opshin + plutarch + scalus hello) ---
+# Three minimal patterns share the same fixture shape:
+#   - opshin/gift:  VALIDATE SIGNATURE OF BENEFICIARY (preamble lookup)
+#   - plutarch/gift: SIGNATORIES CONTAINS BENEFICIARY (FIELD-INDEX SIGNATORIES)
+#   - scalus/hello_validator: message-equals + VALIDATE SIGNATURE
+echo ""
+echo "70. opshin/gift (preamble VALIDATE SIGNATURE)"
+nix develop -c dune exec --no-build cabol -- compile examples/opshin/gift.cabol -o test/golden/opshin_gift.uplc -O 1 >/dev/null 2>&1
+GIFT_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+GIFT_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+GIFT_DATUM="Constr 0 [B #${GIFT_BENE}]"
+build_gift_ctx () {
+  local sigs="$1"
+  local txi=$(build_txinfo "$sigs")
+  build_spending_ctx "$GIFT_DATUM" "$txi"
+}
+run_test "valid: beneficiary signs"                                      "$GOLDEN_DIR/opshin_gift.uplc" \
+  "$(build_gift_ctx "List [B #${GIFT_BENE}]")" true
+run_test "invalid: stranger signs"                                       "$GOLDEN_DIR/opshin_gift.uplc" \
+  "$(build_gift_ctx "List [B #${GIFT_OTHER}]")" false
+
+echo ""
+echo "71. plutarch/gift (SIGNATORIES CONTAINS — via #159)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutarch/gift.cabol -o test/golden/plutarch_gift.uplc -O 1 >/dev/null 2>&1
+run_test "valid: beneficiary in signatories list"                        "$GOLDEN_DIR/plutarch_gift.uplc" \
+  "$(build_gift_ctx "List [B #${GIFT_BENE}]")" true
+run_test "invalid: beneficiary absent"                                   "$GOLDEN_DIR/plutarch_gift.uplc" \
+  "$(build_gift_ctx "List [B #${GIFT_OTHER}]")" false
+run_test "invalid: empty signatory list"                                 "$GOLDEN_DIR/plutarch_gift.uplc" \
+  "$(build_gift_ctx "List []")" false
+
+echo ""
+echo "72. plutarch/vesting (CONTAINS + VALIDATE TIME-RANGE)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutarch/vesting.cabol -o test/golden/plutarch_vesting.uplc -O 1 >/dev/null 2>&1
+PV_DATUM="Constr 0 [B #${GIFT_BENE}, I 1000]"
+PV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+PV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_pv_ctx () {
+  local sigs="$1"; local vrange="$2"
+  local txi=$(build_txinfo "$sigs" "$vrange")
+  build_spending_ctx "$PV_DATUM" "$txi"
+}
+run_test "valid: after deadline + beneficiary in signatories"            "$GOLDEN_DIR/plutarch_vesting.uplc" \
+  "$(build_pv_ctx "List [B #${GIFT_BENE}]" "$PV_VR_AFTER")" true
+run_test "invalid: before deadline"                                      "$GOLDEN_DIR/plutarch_vesting.uplc" \
+  "$(build_pv_ctx "List [B #${GIFT_BENE}]" "$PV_VR_BEFORE")" false
+run_test "invalid: after deadline but beneficiary absent"                "$GOLDEN_DIR/plutarch_vesting.uplc" \
+  "$(build_pv_ctx "List [B #${GIFT_OTHER}]" "$PV_VR_AFTER")" false
+
+echo ""
+echo "73. scalus/hello_validator (message + signature)"
+nix develop -c dune exec --no-build cabol -- compile examples/scalus/hello_validator.cabol -o test/golden/scalus_hello.uplc -O 1 >/dev/null 2>&1
+SH_OWNER="44444444444444444444444444444444444444444444444444444444"
+SH_MSG_GOOD="48656c6c6f2c2043617264616e6f21"  # "Hello, Cardano!" = 15 bytes
+SH_MSG_BAD="48656c6c6f2c20576f726c6421"        # "Hello, World!" = 13 bytes
+SH_DATUM="Constr 0 [B #${SH_OWNER}]"
+build_sh_ctx () {
+  local msg="$1"; local sigs="$2"
+  local redeemer="Constr 0 [B #${msg}]"
+  local txi=$(build_txinfo "$sigs")
+  build_spending_ctx "$SH_DATUM" "$txi" "$redeemer"
+}
+run_test "valid: 'Hello, Cardano!' + owner signs"                        "$GOLDEN_DIR/scalus_hello.uplc" \
+  "$(build_sh_ctx "$SH_MSG_GOOD" "List [B #${SH_OWNER}]")" true
+run_test "invalid: 'Hello, World!' wrong message"                        "$GOLDEN_DIR/scalus_hello.uplc" \
+  "$(build_sh_ctx "$SH_MSG_BAD" "List [B #${SH_OWNER}]")" false
+run_test "invalid: correct message but owner absent"                     "$GOLDEN_DIR/scalus_hello.uplc" \
+  "$(build_sh_ctx "$SH_MSG_GOOD" "List [B #${GIFT_OTHER}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

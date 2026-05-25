@@ -21,11 +21,10 @@
        01 HELLO-REDEEMER.
           05 MESSAGE          PIC X(20).
       *
-      * SCRIPT CONTEXT
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via
+      * the V3 preamble.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(28).
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-HELLO.
