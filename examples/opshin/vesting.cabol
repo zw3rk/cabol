@@ -12,34 +12,33 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-FEE-PAID      PIC X VALUE 'N'.
-             88 FEE-PAID      VALUE 'Y'.
-          05 WS-IDX           PIC 9(2).
+      *    Ada token-class — empty policy + empty token name match
+      *    the Plutus V3 Value Map's lovelace key.
+       01 WS-ADA.
+          05 WS-ADA-POLICY    PIC X(1) VALUE SPACES.
+          05 WS-ADA-NAME      PIC X(1) VALUE SPACES.
+       01 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       *
-      * DATUM: Vesting parameters with fee
+      * DATUM: Vesting parameters with fee. FEE-PKH is a 28-byte
+      * Cardano PubKeyHash; the contract enforces the fee is paid
+      * to that PKH via value-paid-to-pubkey, not by iterating
+      * outputs manually.
        01 VESTING-DATUM.
           05 BENEFICIARY      PIC X(28).
           05 DEADLINE         PIC S9(18) COMP-5.
-          05 FEE-ADDRESS      PIC X(100).
+          05 FEE-PKH          PIC X(28).
           05 FEE-AMOUNT       PIC S9(18) COMP-5.
       *
       * REDEEMER: Not used
        01 VESTING-REDEEMER.
           05 FILLER           PIC X(1).
       *
-      * SCRIPT CONTEXT
+      * SCRIPT CONTEXT — VALIDATE primitives + value-paid-to-pubkey
+      * consult txInfo via the V3 preamble.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(28).
-             10 VALID-RANGE.
-                15 LOWER-BOUND PIC S9(18) COMP-5.
-             10 OUTPUTS OCCURS 10 TIMES.
-                15 OUTPUT-ADDRESS PIC X(100).
-                15 OUTPUT-VALUE   PIC S9(18) COMP-5.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
@@ -47,21 +46,15 @@
       * Check beneficiary signed
            VALIDATE SIGNATURE OF BENEFICIARY.
       *
-      * Check deadline passed
+      * Check deadline passed (canonical primitive)
            VALIDATE TIME-RANGE IS AFTER DEADLINE.
       *
-      * Check fee is paid
-           MOVE 'N' TO WS-FEE-PAID.
-           
-           PERFORM VARYING WS-IDX FROM 1 BY 1
-                   UNTIL WS-IDX > 10 OR FEE-PAID
-              IF OUTPUT-ADDRESS(WS-IDX) = FEE-ADDRESS
-                 AND OUTPUT-VALUE(WS-IDX) >= FEE-AMOUNT
-                 MOVE 'Y' TO WS-FEE-PAID
-              END-IF
-           END-PERFORM.
-      *
-           IF NOT FEE-PAID
+      * Check fee is paid via value-paid-to-pubkey, summing
+      * lovelace transferred to FEE-PKH across all outputs.
+           CALL "value-paid-to-pubkey"
+              USING FEE-PKH WS-ADA-POLICY WS-ADA-NAME
+              RETURNING WS-PAID.
+           IF WS-PAID IS LESS THAN FEE-AMOUNT
               REJECT BECAUSE "Fee not paid"
            END-IF.
       *

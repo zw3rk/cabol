@@ -2312,6 +2312,51 @@ run_test "valid: 3 of 3 signers"                                         "$GOLDE
 run_test "invalid: 1 of 3 signers, threshold=2"                          "$GOLDEN_DIR/plutustx_multi_sig.uplc" \
   "$(build_pxm_ctx "List [B #${PM_A}]")" false
 
+# --- Test 81: pluts/hello_pluts (polite message + signature) ---
+echo ""
+echo "81. pluts/hello_pluts (message + signature from redeemer)"
+nix develop -c dune exec --no-build cabol -- compile examples/pluts/hello_pluts.cabol -o test/golden/pluts_hello.uplc -O 1 >/dev/null 2>&1
+PHP_OWNER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+PHP_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+PHP_MSG_GOOD="48656c6c6f20706c752d7473"  # "Hello plu-ts" = 12 bytes
+PHP_MSG_BAD="48656c6c6f"                  # "Hello" — wrong
+build_php_ctx () {
+  local msg="$1"; local sigs="$2"
+  local r="Constr 0 [B #${PHP_OWNER}, B #${msg}]"
+  build_spending_ctx "Constr 0 [B #00]" "$(build_txinfo "$sigs")" "$r"
+}
+run_test "valid: polite msg + owner signs"                               "$GOLDEN_DIR/pluts_hello.uplc" \
+  "$(build_php_ctx "$PHP_MSG_GOOD" "List [B #${PHP_OWNER}]")" true
+run_test "invalid: wrong msg"                                            "$GOLDEN_DIR/pluts_hello.uplc" \
+  "$(build_php_ctx "$PHP_MSG_BAD" "List [B #${PHP_OWNER}]")" false
+run_test "invalid: owner not signed"                                     "$GOLDEN_DIR/pluts_hello.uplc" \
+  "$(build_php_ctx "$PHP_MSG_GOOD" "List [B #${PHP_OTHER}]")" false
+
+# --- Test 82: opshin/vesting (vesting + fee payment via value-paid-to-pubkey) ---
+echo ""
+echo "82. opshin/vesting (vesting + fee paid to FEE-PKH)"
+nix develop -c dune exec --no-build cabol -- compile examples/opshin/vesting.cabol -o test/golden/opshin_vesting.uplc -O 1 >/dev/null 2>&1
+OV_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+OV_FEE_PKH="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+OV_FEE_ADDR="Constr 0 [Constr 0 [B #${OV_FEE_PKH}], Constr 1 []]"
+OV_DATUM="Constr 0 [B #${OV_BENE}, I 1000, B #${OV_FEE_PKH}, I 1000000]"
+OV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_ov_output () {
+  local amount="$1"
+  echo "Constr 0 [${OV_FEE_ADDR}, Map [(B #, Map [(B #, I ${amount})])], Constr 0 [], Constr 1 []]"
+}
+build_ov_ctx () {
+  local outputs="$1"; local sigs="$2"
+  local txi="Constr 0 [List [], List [], ${outputs}, I 0, Map [], List [], Map [], ${OV_VR_AFTER}, ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  build_spending_ctx "$OV_DATUM" "$txi"
+}
+run_test "valid: fee paid (2M lovelace > 1M required)"                   "$GOLDEN_DIR/opshin_vesting.uplc" \
+  "$(build_ov_ctx "List [$(build_ov_output 2000000)]" "List [B #${OV_BENE}]")" true
+run_test "invalid: fee underpaid (500K < 1M required)"                   "$GOLDEN_DIR/opshin_vesting.uplc" \
+  "$(build_ov_ctx "List [$(build_ov_output 500000)]" "List [B #${OV_BENE}]")" false
+run_test "invalid: no fee output at all"                                 "$GOLDEN_DIR/opshin_vesting.uplc" \
+  "$(build_ov_ctx "List []" "List [B #${OV_BENE}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
