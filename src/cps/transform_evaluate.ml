@@ -63,7 +63,13 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
               let pattern =
                 match op with
                 | OpIdentifier id -> PVar (fresh_var id)
-                | OpLiteral s -> PValue (VString s)
+                | OpLiteral s ->
+                    (* EVALUATE <id> WHEN "STR" compares against
+                       a bytestring field (PIC X). Emit VByteString
+                       so the constant type matches what the
+                       scrutinee field carries, mirroring the
+                       CondIdentifier 88-level VALUE fix. *)
+                    PValue (VByteString (Bytes.of_string s))
                 | OpInteger n -> PValue (VInt n)
                 | OpBool b -> PValue (VBool b)
                 | OpArrayAccess _ ->
@@ -118,4 +124,33 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
         when_clauses
     in
     let default = Option.map (transform_stmts ctx) when_other in
-    TCase (expr_term, cases, default)
+    (* When the scrutinee is a LINKAGE field, transform_identifier
+       returns the Data field-access chain — but the PValue
+       patterns produced above are native (VInt / VByteString /
+       VBool) and the TCase codegen compares with native primops
+       (EqualsInteger / EqualsByteString). Unwrap the scrutinee
+       with PUnIData / PUnBData based on its PIC so the native
+       equality applies. Non-LINKAGE scrutinees (WS variables)
+       are already native and pass through unchanged. *)
+    let scrutinee_is_linkage =
+      Field_resolver.find_field_hierarchical
+        ctx.linkage_records ctx.linkage_param_names expr <> None
+    in
+    let final_scrutinee =
+      if not scrutinee_is_linkage then expr_term
+      else
+        let pic = Transform_expr.find_pic ctx expr in
+        let is_bs =
+          match pic with
+          | Some p ->
+              let has c = String.contains p c in
+              has 'X' || has 'x' || has 'A' || has 'a'
+          | None -> false
+        in
+        let primop = if is_bs then PUnBData else PUnIData in
+        let unwrap_var = fresh_var "eval_unwrap" in
+        let k = fresh_cont "eval_uw" in
+        TLetCont (k, [unwrap_var], TVar unwrap_var,
+          TPrimApp (primop, [expr_term], k))
+    in
+    TCase (final_scrutinee, cases, default)

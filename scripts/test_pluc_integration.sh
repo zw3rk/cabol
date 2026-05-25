@@ -2357,6 +2357,35 @@ run_test "invalid: fee underpaid (500K < 1M required)"                   "$GOLDE
 run_test "invalid: no fee output at all"                                 "$GOLDEN_DIR/opshin_vesting.uplc" \
   "$(build_ov_ctx "List []" "List [B #${OV_BENE}]")" false
 
+# --- Test 83: plutustx/oracle (UPDATE + USE actions) ---
+# Action dispatch with EVALUATE ACTION WHEN "UPDATE"/WHEN "USE".
+# UPDATE requires owner signature + monotonic timestamp; USE is
+# anyone-can-read. The EVALUATE-on-LINKAGE-field path uses the
+# transform_evaluate auto-unwrap (PUnBData on scrutinee) +
+# codegen EqualsByteString for VByteString patterns.
+echo ""
+echo "83. plutustx/oracle (UPDATE + USE action dispatch)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutustx/oracle.cabol -o test/golden/plutustx_oracle.uplc -O 1 >/dev/null 2>&1
+PO_OWNER="11111111111111111111111111111111111111111111111111111111"
+PO_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+PO_DATUM="Constr 0 [I 100, I 1000, B #${PO_OWNER}]"
+build_po_ctx () {
+  local action_hex="$1"; local sigs="$2"; local new_ts="${3:-2000}"
+  local r="Constr 0 [B #${action_hex}, I 200, I ${new_ts}]"
+  build_spending_ctx "$PO_DATUM" "$(build_txinfo "$sigs")" "$r"
+}
+# ASCII hex: UPDATE=555044415445  USE=555345  BOGUS=424f47554d
+run_test "valid: UPDATE owner signs + new ts > last"                     "$GOLDEN_DIR/plutustx_oracle.uplc" \
+  "$(build_po_ctx "555044415445" "List [B #${PO_OWNER}]")" true
+run_test "invalid: UPDATE owner not signed"                              "$GOLDEN_DIR/plutustx_oracle.uplc" \
+  "$(build_po_ctx "555044415445" "List [B #${PO_OTHER}]")" false
+run_test "invalid: UPDATE timestamp not increasing"                      "$GOLDEN_DIR/plutustx_oracle.uplc" \
+  "$(build_po_ctx "555044415445" "List [B #${PO_OWNER}]" 500)" false
+run_test "valid: USE (anyone can read)"                                  "$GOLDEN_DIR/plutustx_oracle.uplc" \
+  "$(build_po_ctx "555345" "List [B #${PO_OTHER}]")" true
+run_test "invalid: bogus action"                                         "$GOLDEN_DIR/plutustx_oracle.uplc" \
+  "$(build_po_ctx "424f47554d" "List [B #${PO_OWNER}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

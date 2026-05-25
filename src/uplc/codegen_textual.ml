@@ -403,16 +403,27 @@ let rec generate_term env = function
             let new_env = Env.bind_var x body_env in
             (Constant (Bool true), new_env)
         | PValue v ->
-            (* Value pattern - check equality *)
+            (* Value pattern — compare with a native primop that
+               matches the value's type. Scrutinees that arrive as
+               Data (LINKAGE fields) are unwrapped by
+               Transform_evaluate before TCase, so by this point
+               both sides are native. *)
             let value_term = generate_value env v in
             let eq_check =
               match v with
               | VInt _ ->
                   Apply
                     (Apply (Builtin EqualsInteger, scrutinee_var), value_term)
+              | VByteString _ ->
+                  Apply (Apply (Builtin EqualsByteString, scrutinee_var), value_term)
               | VString _ ->
                   Apply (Apply (Builtin EqualsString, scrutinee_var), value_term)
               | VBool _ ->
+                  (* Bool compared via IfThenElse — but pluc 0.2 has
+                     no equalsBool builtin; the dispatch table marks
+                     this with EqualsByteString as a placeholder
+                     (works iff scrutinee is also Bool-as-bytestring,
+                     which is the historical CABOL encoding). *)
                   Apply
                     (Apply (Builtin EqualsByteString, scrutinee_var), value_term)
               | _ ->
