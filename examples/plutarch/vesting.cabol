@@ -12,36 +12,31 @@
        DATA DIVISION.
        LINKAGE SECTION.
       *
-      * DATUM: Vesting data record
+      * DATUM: Vesting data record (PKH is 28 raw bytes).
        01 VESTING-DATUM.
-          05 BENEFICIARY      PIC X(56).
+          05 BENEFICIARY      PIC X(28).
           05 DEADLINE         PIC S9(18) COMP-5.
       *
       * REDEEMER: Unit
        01 VESTING-REDEEMER.
           05 FILLER           PIC X(1).
       *
-      * SCRIPT CONTEXT
+      * SCRIPT CONTEXT — V3 signatories at field 8.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
-             10 VALID-RANGE.
-                15 LOWER-BOUND.
-                   20 LB-TIME PIC S9(18) COMP-5.
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
       *
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
       *
       * Check beneficiary signed
            IF NOT SIGNATORIES CONTAINS BENEFICIARY
-              REJECT BECAUSE "vesting conditions not met"
+              REJECT BECAUSE "beneficiary signature missing"
            END-IF.
       *
-      * Check deadline reached
-           IF LB-TIME < DEADLINE
-              REJECT BECAUSE "vesting conditions not met"
-           END-IF.
+      * Check deadline reached via VALIDATE TIME-RANGE (CABOL
+      * primitive — pulls validRange from V3 txInfo field 7).
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
       *
            ACCEPT.
 

@@ -12,19 +12,18 @@
        DATA DIVISION.
        LINKAGE SECTION.
       *
-      * DATUM: Beneficiary (as ByteString)
+      * DATUM: Beneficiary PKH (28 raw bytes — 56-hex display).
        01 GIFT-DATUM.
-          05 BENEFICIARY      PIC X(56).
+          05 BENEFICIARY      PIC X(28).
       *
       * REDEEMER: Not used (ByteString)
        01 GIFT-REDEEMER.
           05 FILLER           PIC X(1).
       *
-      * SCRIPT CONTEXT
+      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
       *
        PROCEDURE DIVISION.
        VALIDATE-GIFT.

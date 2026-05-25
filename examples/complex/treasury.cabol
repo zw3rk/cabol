@@ -37,10 +37,9 @@
       *
        LINKAGE SECTION.
       *
-      * DATUM: Treasury configuration and state.
+      * DATUM: Treasury configuration and state. PKHs are 28 raw bytes.
        01 TREASURY-DATUM.
-          05 AUTHORIZED-SIGNERS OCCURS 5 TIMES.
-             10 AUTH-SIGNER-PKH  PIC X(56).
+          05 AUTH-SIGNER-PKH PIC X(28) OCCURS 5 TIMES.
           05 DAILY-LIMIT         PIC S9(18) COMP-5.
           05 APPROVAL-THRESHOLD  PIC 9(2).
           05 PENDING-AMOUNT      PIC S9(18) COMP-5.
@@ -55,13 +54,12 @@
              88 WITHDRAW         VALUE "WITHDRAW".
              88 APPROVE          VALUE "APPROVE".
           05 AMOUNT              PIC S9(18) COMP-5.
-          05 REQUESTER-PKH       PIC X(56).
+          05 REQUESTER-PKH       PIC X(28).
       *
-      * SCRIPT CONTEXT: Signatories.
+      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(56).
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
       *
        PROCEDURE DIVISION.
        VALIDATE-TREASURY.

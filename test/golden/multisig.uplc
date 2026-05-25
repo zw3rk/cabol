@@ -43,42 +43,33 @@
                                                          (force
                                                            [(force
                                                               (builtin ifThenElse))
-                                                             [(lam check_contains_25
-                                                                [check_contains_25
-                                                                  [(force
-                                                                    (builtin headList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (builtin tailList))
-                                                                    [(force
-                                                                    (force
-                                                                    (builtin sndPair)))
-                                                                    [(builtin unConstrData)
-                                                                    MULTISIG_CONTEXT]]]]]]]]]]]
-                                                                  [(lam idx_find_10
-                                                                    [(lam fnd_zi_22
-                                                                    [idx_find_10
+                                                             [(lam pair_60
+                                                                [(lam txfields_42
+                                                                   [(lam tl_43
+                                                                    [(lam tl_44
+                                                                    [(lam tl_45
+                                                                    [(lam tl_46
+                                                                    [(lam tl_47
+                                                                    [(lam tl_48
+                                                                    [(lam tl_49
+                                                                    [(lam tl_50
+                                                                    [(lam fld_39
+                                                                    [(lam fld_list_40
+                                                                    [(lam check_contains_27
+                                                                    [check_contains_27
+                                                                    fld_list_40
+                                                                    [(lam idx_find_12
+                                                                    [(lam fnd_zi_24
+                                                                    [idx_find_12
+                                                                    [(builtin unListData)
                                                                     [(force
                                                                     (builtin headList))
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
                                                                     [(builtin unConstrData)
-                                                                    MULTISIG_DATUM]]]
-                                                                    fnd_zi_22])
+                                                                    MULTISIG_DATUM]]]]
+                                                                    fnd_zi_24])
                                                                     [(builtin subtractInteger)
                                                                     WS_SIGNER_INDEX
                                                                     (con integer 1)]])
@@ -92,34 +83,34 @@
                                                                     (lam v
                                                                     [x x v])])])
                                                                     (lam self
-                                                                    (lam fnd_lst_11
-                                                                    (lam fnd_idx_12
-                                                                    [(lam fnd_iz_13
+                                                                    (lam fnd_lst_13
+                                                                    (lam fnd_idx_14
+                                                                    [(lam fnd_iz_15
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    fnd_iz_13
+                                                                    fnd_iz_15
                                                                     (delay
                                                                     [(force
                                                                     (builtin headList))
-                                                                    fnd_lst_11])
+                                                                    fnd_lst_13])
                                                                     (delay
-                                                                    [(lam fnd_t_14
-                                                                    [(lam fnd_dec_15
+                                                                    [(lam fnd_t_16
+                                                                    [(lam fnd_dec_17
                                                                     [self
-                                                                    fnd_t_14
-                                                                    fnd_dec_15])
+                                                                    fnd_t_16
+                                                                    fnd_dec_17])
                                                                     [(builtin subtractInteger)
-                                                                    fnd_idx_12
+                                                                    fnd_idx_14
                                                                     (con integer 1)]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    fnd_lst_11]])]))
+                                                                    fnd_lst_13]])]))
                                                                     [(builtin equalsInteger)
-                                                                    fnd_idx_12
+                                                                    fnd_idx_14
                                                                     (con integer 0)]])))]]])
-                                                               [(lam f
-                                                                  [(lam x
+                                                                    [(lam f
+                                                                    [(lam x
                                                                     [f
                                                                     (lam v
                                                                     [x x v])])
@@ -127,41 +118,41 @@
                                                                     [f
                                                                     (lam v
                                                                     [x x v])])])
-                                                                 (lam self
-                                                                   (lam lst_26
-                                                                    (lam item_27
-                                                                    [(lam is_null_33
+                                                                    (lam self
+                                                                    (lam lst_28
+                                                                    (lam item_29
+                                                                    [(lam is_null_35
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
                                                                     [(builtin equalsInteger)
-                                                                    is_null_33
+                                                                    is_null_35
                                                                     (con integer 0)]
                                                                     (delay
                                                                     (con bool False))
                                                                     (delay
-                                                                    [(lam head_34
-                                                                    [(lam is_eq_35
+                                                                    [(lam head_36
+                                                                    [(lam is_eq_37
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    is_eq_35
+                                                                    is_eq_37
                                                                     (delay
                                                                     (con bool True))
                                                                     (delay
-                                                                    [(lam tail_36
+                                                                    [(lam tail_38
                                                                     [self
-                                                                    tail_36
-                                                                    item_27])
+                                                                    tail_38
+                                                                    item_29])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    lst_26]])]))
-                                                                    [(builtin equalsInteger)
-                                                                    head_34
-                                                                    item_27]])
+                                                                    lst_28]])]))
+                                                                    [(builtin equalsData)
+                                                                    head_36
+                                                                    item_29]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    lst_26]])]))
+                                                                    lst_28]])]))
                                                                     [(lam f
                                                                     [(lam x
                                                                     [f
@@ -189,14 +180,49 @@
                                                                     [(builtin addInteger)
                                                                     acc
                                                                     (con integer 1)]])]))))
-                                                                    lst_26
-                                                                    (con integer 0)]])))]]
+                                                                    lst_28
+                                                                    (con integer 0)]])))]])
+                                                                    [(builtin unListData)
+                                                                    fld_39]])
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    tl_50]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    tl_49]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    tl_48]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    tl_47]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    tl_46]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    tl_45]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    tl_44]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    tl_43]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    txfields_42]])
+                                                                  [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    pair_60]])
+                                                               [(builtin unConstrData)
+                                                                 MULTISIG_CONTEXT]]
                                                              (delay
-                                                               [(lam add_result_38
+                                                               [(lam add_result_64
                                                                   [(lam WS_SIGNER_INDEX
                                                                     [self
                                                                     WS_SIGNER_INDEX
-                                                                    add_result_38])
+                                                                    add_result_64])
                                                                     [(builtin addInteger)
                                                                     WS_SIGNER_INDEX
                                                                     (con integer 1)]])

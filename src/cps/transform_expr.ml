@@ -287,7 +287,25 @@ and transform_operand ctx = function
              made arr(1) resolve to UPLC index 1. The corresponding
              ListUpdate write path consumes the same N, so this fix
              realigns both read and write to the COBOL convention. *)
-          let arr_term = transform_identifier ctx arr in
+          (* For LINKAGE OCCURS leaves (e.g. `05 PKH PIC X(28) OCCURS 3`
+             where PKH is itself the OCCURS array, no inner sub-fields)
+             [transform_identifier] returns the Data field access chain
+             — a Plutus [List Data]. tailList/headList operate on UPLC
+             lists, not on Data, so wrap with UnListData first. WS
+             arrays are already UPLC List Data via build_data_list_init,
+             so the fallback uses the bare term. *)
+          let arr_raw = transform_identifier ctx arr in
+          let arr_is_linkage =
+            Field_resolver.find_field_hierarchical
+              ctx.linkage_records ctx.linkage_param_names arr <> None
+          in
+          let arr_term =
+            if arr_is_linkage then
+              let unwrapped = fresh_var "arr_unlist" in
+              bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
+            else
+              arr_raw
+          in
           let generate_list_access list_term idx =
             match idx with
             | OpInteger n ->
@@ -766,6 +784,17 @@ let lift_operand_to_data ctx op =
         || List.mem id ctx.select_script_names
         || Field_resolver.find_field_hierarchical
              ctx.linkage_records ctx.linkage_param_names id <> None
+    | Cabol_common.Ast.OpQualified (field, record) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field [record] <> None
+    | Cabol_common.Ast.OpArrayAccess (_, _) ->
+        (* Array element reads via OpArrayAccess yield Data values
+           regardless of LINKAGE / WS origin — LINKAGE OCCURS lists
+           are List Data already, and WS OCCURS arrays are
+           initialized as List Data by build_data_list_init. *)
+        true
+    | Cabol_common.Ast.OpQualifiedArray (_, _, _) ->
+        true
     | _ -> false
   in
   if already_data then raw
@@ -820,6 +849,66 @@ let rec transform_arith_expr ctx expr =
 
     The dispatch happens BEFORE the UnIData wrapper so we don't
     accidentally unwrap a bytestring as if it were Data-encoded. *)
+
+(** Shared walker for CondContains / CondContainsOp (#159).
+
+    Walks a Plutus [List Data] looking for an element that equals
+    [item_data] (via PEqualsData). The list source is opened via
+    [Transform_v3_helpers.with_iter_list], which navigates a
+    FIELD-INDEX'd OCCURS LINKAGE field into the right txInfo
+    position + applies UnListData, and falls back to a bare WS
+    variable name when the target isn't a FIELD-INDEX subordinate.
+    Either way the walker receives a UPLC list whose elements are
+    Data values, and PEqualsData compares two Data values
+    type-agnostically — works for List of B (bytestrings),
+    List of I (integers), List of Constr (records), etc. *)
+let cond_contains_walker ctx list_id item_data =
+  let check_fn = fresh_var "check_contains" in
+  let lst_param = fresh_var "lst" in
+  let item_param = fresh_var "item" in
+  let k_null = fresh_cont "null_check" in
+  let null_result = fresh_var "null_result" in
+  let k_head = fresh_cont "head_check" in
+  let k_eq = fresh_cont "eq_check" in
+  let k_tail = fresh_cont "tail_check" in
+  let is_null = fresh_var "is_null" in
+  let head_val = fresh_var "head" in
+  let is_eq = fresh_var "is_eq" in
+  let tail_val = fresh_var "tail" in
+  (* k_null is shared between the PListLength primop and the
+     inner PEq comparison of length to zero — wrapping once
+     with an identity continuation keeps both PrimApps bound. *)
+  let check_body =
+    TLetCont (k_null, [null_result], TVar null_result,
+      TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+        TIf (
+          TLet ("zero", mk_value (VInt 0),
+            TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+          mk_value (VBool false),
+          TLetCont (k_head, [head_val],
+            TLetCont (k_eq, [is_eq],
+              TIf (TVar is_eq, mk_value (VBool true),
+                TLetCont (k_tail, [tail_val],
+                  TApp (TVar check_fn, [TVar tail_val; TVar item_param]),
+                  TPrimApp (PTailList, [TVar lst_param], k_tail))),
+              TPrimApp (PEqualsData,
+                [TVar head_val; TVar item_param], k_eq)),
+            TPrimApp (PHeadList, [TVar lst_param], k_head)))))
+  in
+  let walker_fix =
+    TApp (mk_value (VBuiltin "fix"), [
+      TApp (mk_value (VBuiltin "lambda"), [
+        TVar "self";
+        TApp (mk_value (VBuiltin "lambda"), [
+          TVar lst_param;
+          TApp (mk_value (VBuiltin "lambda"), [
+            TVar item_param;
+            TLet (check_fn, TVar "self", check_body)])])])])
+  in
+  Transform_v3_helpers.with_iter_list ctx list_id (fun list_var ->
+    TLet (check_fn, walker_fix,
+      TApp (TApp (TVar check_fn, [mk_var list_var]), [item_data])))
+
 let rec transform_condition ctx cond =
   match cond.node with
   | CondCompare (left, op, right)
@@ -976,88 +1065,24 @@ let rec transform_condition ctx cond =
        with Not_found ->
          Error.raise (UndefinedCondition (var_for_conditions, cond_name)))
   | CondContains (list_id, item_id) ->
-      let list_var = lookup_var ctx list_id in
-      let item_var = lookup_var ctx item_id in
-      let check_fn = fresh_var "check_contains" in
-      let lst_param = fresh_var "lst" in
-      let k_null = fresh_cont "null_check" in
-      let null_result = fresh_var "null_result" in
-      let k_head = fresh_cont "head_check" in
-      let k_eq = fresh_cont "eq_check" in
-      let k_tail = fresh_cont "tail_check" in
-      let is_null = fresh_var "is_null" in
-      let head_val = fresh_var "head" in
-      let is_eq = fresh_var "is_eq" in
-      let tail_val = fresh_var "tail" in
-      (* k_null is used by TWO primops in this body (PListLength and
-         the inner PEq), so we wrap once with an identity continuation
-         that's in scope for both. *)
-      let check_body =
-        TLetCont (k_null, [null_result], TVar null_result,
-          TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
-            TIf (
-              TLet ("zero", mk_value (VInt 0),
-                TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
-              mk_value (VBool false),
-              TLetCont (k_head, [head_val],
-                TLetCont (k_eq, [is_eq],
-                  TIf (TVar is_eq, mk_value (VBool true),
-                    TLetCont (k_tail, [tail_val],
-                      TApp (TVar check_fn, [TVar tail_val]),
-                      TPrimApp (PTailList, [TVar lst_param], k_tail))),
-                  TPrimApp (PEq, [TVar head_val; mk_var item_var], k_eq)),
-                TPrimApp (PHeadList, [TVar lst_param], k_head)))))
-      in
-      TLet (check_fn,
-        TApp (mk_value (VBuiltin "fix"), [
-          TApp (mk_value (VBuiltin "lambda"), [
-            TVar "self";
-            TApp (mk_value (VBuiltin "lambda"), [
-              TVar lst_param;
-              TLet (check_fn, TVar "self", check_body)])])]),
-        TApp (TVar check_fn, [mk_var list_var]))
+      (* #159 — walk list_id via with_iter_list so FIELD-INDEX'd
+         OCCURS in LINKAGE navigates into the right V3 txInfo
+         position and UnListData's. Item is lifted to Data via
+         lift_operand_to_data — LINKAGE access chains already are
+         Data, WS bytestrings get BData-wrapped, WS integers get
+         IData-wrapped. Comparison uses PEqualsData which is
+         type-agnostic across the Data taxonomy, so the walker
+         works equally for List of B (bytestrings, e.g. signatories)
+         and List of I (integers, e.g. WS OCCURS arrays). *)
+      let item_term = lift_operand_to_data ctx (OpIdentifier item_id) in
+      cond_contains_walker ctx list_id item_term
   | CondContainsOp (list_id, item_op) ->
-      let list_term = transform_identifier ctx list_id in
-      let item_term = transform_operand ctx item_op in
-      let check_fn = fresh_var "check_contains" in
-      let lst_param = fresh_var "lst" in
-      let item_param = fresh_var "item" in
-      let k_null = fresh_cont "null_check" in
-      let null_result = fresh_var "null_result" in
-      let k_head = fresh_cont "head_check" in
-      let k_eq = fresh_cont "eq_check" in
-      let k_tail = fresh_cont "tail_check" in
-      let is_null = fresh_var "is_null" in
-      let head_val = fresh_var "head" in
-      let is_eq = fresh_var "is_eq" in
-      let tail_val = fresh_var "tail" in
-      (* See CondContains for the rationale on wrapping k_null. *)
-      let check_body =
-        TLetCont (k_null, [null_result], TVar null_result,
-          TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
-            TIf (
-              TLet ("zero", mk_value (VInt 0),
-                TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
-              mk_value (VBool false),
-              TLetCont (k_head, [head_val],
-                TLetCont (k_eq, [is_eq],
-                  TIf (TVar is_eq, mk_value (VBool true),
-                    TLetCont (k_tail, [tail_val],
-                      TApp (TVar check_fn, [TVar tail_val; TVar item_param]),
-                      TPrimApp (PTailList, [TVar lst_param], k_tail))),
-                  TPrimApp (PEq, [TVar head_val; TVar item_param], k_eq)),
-                TPrimApp (PHeadList, [TVar lst_param], k_head)))))
-      in
-      TLet (check_fn,
-        TApp (mk_value (VBuiltin "fix"), [
-          TApp (mk_value (VBuiltin "lambda"), [
-            TVar "self";
-            TApp (mk_value (VBuiltin "lambda"), [
-              TVar lst_param;
-              TApp (mk_value (VBuiltin "lambda"), [
-                TVar item_param;
-                TLet (check_fn, TVar "self", check_body)])])])]),
-        TApp (TApp (TVar check_fn, [list_term]), [item_term]))
+      (* #159 — same shape as CondContains. item_op can be an
+         OpArrayAccess (e.g. SIGNER-PKH(idx)) which yields Data
+         directly; lift_operand_to_data is a no-op for already-
+         Data operands and wraps the rest. *)
+      let item_term = lift_operand_to_data ctx item_op in
+      cond_contains_walker ctx list_id item_term
   | CondIn (item_op, arr_id) ->
       let k = fresh_cont "in" in
       let in_result = fresh_var "in_result" in

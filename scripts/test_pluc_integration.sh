@@ -1989,6 +1989,37 @@ build_ppl_ctx () {
 run_test "valid: WS-SUM correctly carries Σ(1..10)=55 post-loop"         "$GOLDEN_DIR/perform_post_loop_test.uplc" \
   "$(build_ppl_ctx)" true
 
+# --- Test 64: multisig (#157 + #159 — full 2-of-3 multisig end-to-end) ---
+# 3 authorized PKHs in datum; threshold = 2. PERFORM VARYING walks
+# the 3 authorized signers and ADDs 1 to WS-SIGNATURE-COUNT for
+# each that appears in txInfo.signatories. PERFORM CHECK-SIGNATURE-
+# THRESHOLD then runs (#157 splicing keeps WS-SIGNATURE-COUNT in
+# scope through the paragraph marker) and asserts >= 2.
+# CONTAINS itself works because #159 added with_iter_list +
+# PEqualsData + UnListData for LINKAGE OCCURS leaves.
+echo ""
+echo "64. multisig (2-of-3 full end-to-end after #157 + #159)"
+MS_PKH_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+MS_PKH_B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+MS_PKH_C="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+MS_PKH_X="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+MS_DATUM="Constr 0 [List [B #${MS_PKH_A}, B #${MS_PKH_B}, B #${MS_PKH_C}]]"
+build_ms_ctx () {
+  local sigs="$1"
+  local txi=$(build_txinfo "$sigs")
+  build_spending_ctx "$MS_DATUM" "$txi"
+}
+run_test "valid: 2 of 3 authorized signers present"                      "$GOLDEN_DIR/multisig.uplc" \
+  "$(build_ms_ctx "List [B #${MS_PKH_A}, B #${MS_PKH_B}]")" true
+run_test "valid: 3 of 3 authorized signers present"                      "$GOLDEN_DIR/multisig.uplc" \
+  "$(build_ms_ctx "List [B #${MS_PKH_A}, B #${MS_PKH_B}, B #${MS_PKH_C}]")" true
+run_test "invalid: 1 of 3 signers — below threshold"                     "$GOLDEN_DIR/multisig.uplc" \
+  "$(build_ms_ctx "List [B #${MS_PKH_A}]")" false
+run_test "invalid: 0 of 3 — empty signatory list"                        "$GOLDEN_DIR/multisig.uplc" \
+  "$(build_ms_ctx "List []")" false
+run_test "invalid: 0 of 3 — unrelated signer"                            "$GOLDEN_DIR/multisig.uplc" \
+  "$(build_ms_ctx "List [B #${MS_PKH_X}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
