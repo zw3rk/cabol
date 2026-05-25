@@ -1,15 +1,25 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-25 (post #157+#159+#160 compiler
-> gaps + production-readiness sweep of `examples/`)
+> Last updated: 2026-05-25 (post production-readiness sweep —
+> 20 example contracts fully tested end-to-end)
 
 **Snapshot:** 64 `.cabol` test contracts ; corresponding
-golden UPLC ; **264 / 264 pluc-integration tests pass** at
+golden UPLC ; **283 / 283 pluc-integration tests pass** at
 O3 ; **all dune tests pass** ; **46 / 46 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**15 example contracts now fully production-tested in CI**
+**20 example contracts now fully production-tested in CI**
 (up from 0 at session start).
+
+Latest compiler enhancements (session continuation):
+- transform_evaluate: ValueCond OpLiteral → VByteString
+  (was VString); LINKAGE scrutinee auto-unwrap with
+  PUnBData/PUnIData based on PIC before TCase so EVALUATE
+  on a LINKAGE bytestring/integer field works.
+- codegen_textual TCase PValue VByteString → EqualsByteString
+  (was falling through to EqualsData which type-mismatched
+  the now-native scrutinee). EVALUATE on PIC X fields
+  matches against literal strings correctly.
 
 Latest compiler enhancements
 - #157 PERFORM mutation persistence: post-loop code now
