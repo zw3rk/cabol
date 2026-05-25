@@ -14,7 +14,7 @@
       *
       * DATUM: Auction state
        01 AUCTION-DATUM.
-          05 SELLER           PIC X(56).
+          05 SELLER           PIC X(28).
           05 DEADLINE         PIC S9(18) COMP-5.
           05 MIN-BID          PIC S9(18) COMP-5.
           05 HIGH-BIDDER      PIC X(56).
@@ -31,7 +31,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
              10 VALID-RANGE.
                 15 LOWER-BOUND PIC S9(18) COMP-5.
                 15 UPPER-BOUND PIC S9(18) COMP-5.

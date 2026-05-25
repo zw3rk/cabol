@@ -32,7 +32,7 @@
       *
       * DATUM: Proposal state and configuration.
        01 PROPOSAL-DATUM.
-          05 PROPOSER-PKH        PIC X(56).
+          05 PROPOSER-PKH        PIC X(28).
           05 QUORUM              PIC 9(5).
           05 VOTING-DEADLINE     PIC S9(18) COMP-5.
           05 YES-VOTES           PIC 9(5).
@@ -56,7 +56,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(56).
+                15 SIGNATORY     PIC X(28).
              10 VALID-RANGE.
                 15 LOWER-BOUND   PIC S9(18) COMP-5.
       *

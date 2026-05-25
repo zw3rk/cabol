@@ -14,8 +14,8 @@
       *
       * DATUM: HTLC parameters
        01 HTLC-DATUM.
-          05 SELLER           PIC X(56).
-          05 BUYER            PIC X(56).
+          05 SELLER           PIC X(28).
+          05 BUYER            PIC X(28).
           05 HASHLOCK         PIC X(64).
           05 DEADLINE         PIC S9(18) COMP-5.
       *
@@ -30,7 +30,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
              10 VALID-RANGE.
                 15 LOWER-BOUND PIC S9(18) COMP-5.
       *

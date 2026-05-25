@@ -2039,6 +2039,45 @@ run_test "valid: LIMIT=3, SUM_init=0 → Σ=6 = 3*4/2"                      "$GO
 run_test "invalid: LIMIT=10, SUM_init=5 → Σ=60 ≠ 55"                     "$GOLDEN_DIR/simple_loop.uplc" \
   "$(build_sl_ctx 'Constr 0 [I 10, I 5]')" false
 
+# --- Test 66: hash_preimage (HTLC swap end-to-end) ---
+# CLAIM: reveal SHA-256 preimage matching the datum's HASH-LOCK,
+#   recipient signs.
+# REFUND: deadline elapsed, sender signs.
+# Requires fixes for CALL "sha256" (was misspelled SHA2-256),
+# 88-level VALUE "STR" → VByteString (was emitting VString and
+# type-mismatching the bytestring ACTION field), PIC widths
+# (PKH 28, hash 32) — all this session.
+echo ""
+echo "66. hash_preimage (HTLC atomic swap end-to-end)"
+mkdir -p test/golden 2>/dev/null
+nix develop -c dune exec --no-build cabol -- compile examples/complex/hash_preimage.cabol -o test/golden/hash_preimage.uplc -O 1 >/dev/null 2>&1
+HP_RECIP="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+HP_SENDER="34343434343434343434343434343434343434343434343434343434"
+HP_HASH="e0e77a507412b120f6ede61f62295b1a7b2ff19d3dcc8f7253e51663470c888e"
+HP_PREIMAGE="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+HP_WRONG_PRE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+HP_DATUM="Constr 0 [B #${HP_RECIP}, B #${HP_SENDER}, B #${HP_HASH}, I 100]"
+build_hp_ctx () {
+  local action_hex="$1"; local preimage="$2"; local sigs="$3"
+  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local redeemer="Constr 0 [B #${action_hex}, B #${preimage}]"
+  local txi=$(build_txinfo "$sigs" "$vrange")
+  build_spending_ctx "$HP_DATUM" "$txi" "$redeemer"
+}
+# action ASCII bytes: CLAIM = 434c41494d, REFUND = 524546554e44
+HP_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 200], B #01], Constr 0 [Constr 2 [], B #01]]"
+
+run_test "valid: CLAIM correct preimage + recipient signs"               "$GOLDEN_DIR/hash_preimage.uplc" \
+  "$(build_hp_ctx "434c41494d" "${HP_PREIMAGE}" "List [B #${HP_RECIP}]")" true
+run_test "invalid: CLAIM wrong preimage"                                 "$GOLDEN_DIR/hash_preimage.uplc" \
+  "$(build_hp_ctx "434c41494d" "${HP_WRONG_PRE}" "List [B #${HP_RECIP}]")" false
+run_test "invalid: CLAIM correct preimage but recipient absent"          "$GOLDEN_DIR/hash_preimage.uplc" \
+  "$(build_hp_ctx "434c41494d" "${HP_PREIMAGE}" "List [B #${HP_SENDER}]")" false
+run_test "valid: REFUND past deadline + sender signed"                   "$GOLDEN_DIR/hash_preimage.uplc" \
+  "$(build_hp_ctx "524546554e44" "${HP_PREIMAGE}" "List [B #${HP_SENDER}]" "$HP_VR_AFTER")" true
+run_test "invalid: REFUND before deadline"                               "$GOLDEN_DIR/hash_preimage.uplc" \
+  "$(build_hp_ctx "524546554e44" "${HP_PREIMAGE}" "List [B #${HP_SENDER}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

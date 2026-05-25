@@ -14,7 +14,7 @@
       *
       * DATUM: Gift beneficiary
        01 GIFT-DATUM.
-          05 BENEFICIARY      PIC X(56).
+          05 BENEFICIARY      PIC X(28).
       *
       * REDEEMER: Not used (None in Python)
        01 GIFT-REDEEMER.
@@ -24,7 +24,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
       *
        PROCEDURE DIVISION.
        VALIDATE-GIFT.

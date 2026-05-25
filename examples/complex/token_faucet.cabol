@@ -37,13 +37,13 @@
       *
       * REDEEMER: Claimant's public key hash.
        01 FAUCET-REDEEMER.
-          05 CLAIMANT-PKH        PIC X(56).
+          05 CLAIMANT-PKH        PIC X(28).
       *
       * SCRIPT CONTEXT: Signatories and validity range.
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(56).
+                15 SIGNATORY     PIC X(28).
              10 VALID-RANGE.
                 15 LOWER-BOUND   PIC S9(18) COMP-5.
       *

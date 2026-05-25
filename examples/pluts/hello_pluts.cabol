@@ -18,14 +18,14 @@
       *
       * REDEEMER: Message and owner
        01 HELLO-REDEEMER.
-          05 OWNER            PIC X(56).
+          05 OWNER            PIC X(28).
           05 MESSAGE          PIC X(20).
       *
       * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
       *
        PROCEDURE DIVISION.
        VALIDATE-HELLO.

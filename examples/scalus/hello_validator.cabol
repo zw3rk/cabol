@@ -14,7 +14,7 @@
       *
       * DATUM: Owner public key hash
        01 HELLO-DATUM.
-          05 OWNER-PKH        PIC X(56).
+          05 OWNER-PKH        PIC X(28).
       *
       * REDEEMER: Message to validate
        01 HELLO-REDEEMER.
@@ -24,7 +24,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
       *
        PROCEDURE DIVISION.
        VALIDATE-HELLO.

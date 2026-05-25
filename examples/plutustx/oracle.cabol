@@ -16,7 +16,7 @@
        01 ORACLE-DATUM.
           05 ORACLE-VALUE     PIC S9(18) COMP-5.
           05 LAST-UPDATED     PIC S9(18) COMP-5.
-          05 ORACLE-OWNER     PIC X(56).
+          05 ORACLE-OWNER     PIC X(28).
       *
       * REDEEMER: Oracle actions
        01 ORACLE-REDEEMER.
@@ -30,7 +30,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
              10 CURRENT-TIME  PIC S9(18) COMP-5.
       *
        PROCEDURE DIVISION.

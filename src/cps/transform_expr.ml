@@ -1036,7 +1036,14 @@ let rec transform_condition ctx cond =
          let cond_value = List.assoc cond_name conditions in
          let value_term =
            try mk_value (VInt (int_of_string cond_value))
-           with Failure _ -> mk_value (VString cond_value)
+           with Failure _ ->
+             (* 88-level VALUE "STR" is compared against a PIC X
+                bytestring field; emit the literal as VByteString
+                so PEqualsByteString sees matching constant types.
+                Previously emitted as VString → "con string …" →
+                runtime "Expected bytestring" when paired with a
+                bytestring field. *)
+             mk_value (VByteString (Bytes.of_string cond_value))
          in
          (* If the underlying CABOL variable is a LINKAGE field (or
             sub-field), [resolved_var_term] carries a Data-typed
@@ -1050,7 +1057,9 @@ let rec transform_condition ctx cond =
            <> None
          in
          let value_is_bytestring =
-           match value_term with TValue (VString _) -> true | _ -> false
+           match value_term with
+           | TValue (VString _) | TValue (VByteString _) -> true
+           | _ -> false
          in
          let k = fresh_cont "cond_check" in
          let cc_result = fresh_var "cond_check_result" in

@@ -29,9 +29,9 @@
       *
       * DATUM: Escrow parameters set when funds are locked.
        01 ESCROW-DATUM.
-          05 SELLER-PKH          PIC X(56).
-          05 BUYER-PKH           PIC X(56).
-          05 ARBITER-PKH         PIC X(56).
+          05 SELLER-PKH          PIC X(28).
+          05 BUYER-PKH           PIC X(28).
+          05 ARBITER-PKH         PIC X(28).
           05 DISPUTE-DEADLINE    PIC S9(18) COMP-5.
       *
       * REDEEMER: Action to perform and arbiter's decision.
@@ -48,7 +48,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(56).
+                15 SIGNATORY     PIC X(28).
              10 VALID-RANGE.
                 15 LOWER-BOUND   PIC S9(18) COMP-5.
       *

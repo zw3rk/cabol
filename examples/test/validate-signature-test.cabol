@@ -11,13 +11,13 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-VARS.
-          05 WS-PKH-TO-CHECK   PIC X(56).
+          05 WS-PKH-TO-CHECK   PIC X(28).
       *
        LINKAGE SECTION.
       *
       * DATUM: Simple test datum
        01 TEST-DATUM.
-          05 TARGET-PKH        PIC X(56).
+          05 TARGET-PKH        PIC X(28).
       *
       * REDEEMER: Not used
        01 TEST-REDEEMER.
@@ -27,7 +27,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 5 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
       *
        PROCEDURE DIVISION.
        VALIDATE-TEST.

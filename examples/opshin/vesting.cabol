@@ -20,7 +20,7 @@
       *
       * DATUM: Vesting parameters with fee
        01 VESTING-DATUM.
-          05 BENEFICIARY      PIC X(56).
+          05 BENEFICIARY      PIC X(28).
           05 DEADLINE         PIC S9(18) COMP-5.
           05 FEE-ADDRESS      PIC X(100).
           05 FEE-AMOUNT       PIC S9(18) COMP-5.
@@ -33,7 +33,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
              10 VALID-RANGE.
                 15 LOWER-BOUND PIC S9(18) COMP-5.
              10 OUTPUTS OCCURS 10 TIMES.

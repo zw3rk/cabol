@@ -2,6 +2,7 @@
        CONTRACT-ID. HASH-PREIMAGE-SWAP.
        AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
        DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Hash-Verified Preimage Contract (HTLC Atomic Swap)
       *
@@ -21,15 +22,16 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-HASH-RESULT PIC X(64).
+      *    SHA-256 output is 32 raw bytes (64 hex chars when displayed).
+       01 WS-HASH-RESULT PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
       *
       * DATUM: Parameters of the hash-locked swap.
        01 HTLC-DATUM.
-          05 RECIPIENT-PKH       PIC X(56).
-          05 SENDER-PKH          PIC X(56).
-          05 HASH-LOCK           PIC X(64).
+          05 RECIPIENT-PKH       PIC X(28).
+          05 SENDER-PKH          PIC X(28).
+          05 HASH-LOCK           PIC X(32).
           05 REFUND-DEADLINE     PIC S9(18) COMP-5.
       *
       * REDEEMER: Action and optional preimage bytes.
@@ -39,21 +41,18 @@
              88 REFUND           VALUE "REFUND".
           05 PREIMAGE            PIC X(32).
       *
-      * SCRIPT CONTEXT: Signatories and validity range.
+      * SCRIPT CONTEXT — VALIDATE TIME-RANGE / SIGNATURE consult
+      * txInfo automatically; no need to declare these subordinates.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(56).
-             10 VALID-RANGE.
-                15 LOWER-BOUND   PIC S9(18) COMP-5.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-HTLC.
       *
            EVALUATE TRUE
               WHEN CLAIM
-      *          Compute the SHA2-256 hash of the revealed preimage.
-                 CALL "SHA2-256" USING PREIMAGE
+      *          Compute the SHA-256 hash of the revealed preimage.
+                 CALL "sha256" USING PREIMAGE
                     RETURNING WS-HASH-RESULT
       *
       *          The computed hash must match the hash lock in datum.

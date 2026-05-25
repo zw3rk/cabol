@@ -21,7 +21,7 @@
       * DATUM: Multisig configuration
        01 MULTISIG-DATUM.
           05 SIGNATORIES OCCURS 5 TIMES.
-             10 SIGNATORY     PIC X(56).
+             10 SIGNATORY     PIC X(28).
           05 THRESHOLD        PIC 9(2).
       *
       * REDEEMER: Unit

@@ -37,7 +37,7 @@
       *
       * DATUM: Vesting schedule parameters.
        01 VESTING-DATUM.
-          05 BENEFICIARY-PKH     PIC X(56).
+          05 BENEFICIARY-PKH     PIC X(28).
           05 TOTAL-AMOUNT        PIC S9(18) COMP-5.
           05 CLIFF-TIME          PIC S9(18) COMP-5.
           05 END-TIME            PIC S9(18) COMP-5.
@@ -53,7 +53,7 @@
                 15 OUTPUT-ADDR   PIC X(56).
                 15 OUTPUT-VALUE  PIC S9(18) COMP-5.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(56).
+                15 SIGNATORY     PIC X(28).
              10 VALID-RANGE.
                 15 LOWER-BOUND   PIC S9(18) COMP-5.
       *

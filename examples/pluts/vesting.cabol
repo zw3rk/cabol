@@ -14,7 +14,7 @@
       *
       * DATUM: Vesting parameters
        01 VESTING-DATUM.
-          05 BENEFICIARY      PIC X(56).
+          05 BENEFICIARY      PIC X(28).
           05 DEADLINE         PIC S9(18) COMP-5.
       *
       * REDEEMER: Unit (not used)
@@ -25,7 +25,7 @@
        01 SCRIPT-CONTEXT.
           05 TX-INFO.
              10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY  PIC X(56).
+                15 SIGNATORY  PIC X(28).
              10 INTERVAL.
                 15 FROM-BOUND PIC S9(18) COMP-5.
       *
