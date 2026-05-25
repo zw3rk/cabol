@@ -2,6 +2,7 @@
        CONTRACT-ID. VALIDATE-SIGNATURE-TEST.
        AUTHOR. "CABOL-TEST".
        DATE-WRITTEN. "2025-01-08".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Test VALIDATE SIGNATURE implementation
       *

@@ -2,6 +2,7 @@
        CONTRACT-ID. VESTING-WITH-CLIFF.
        AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
        DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Linear Vesting Schedule with Cliff Period
       *

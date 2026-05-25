@@ -2,6 +2,7 @@
        CONTRACT-ID. SCALUS-VESTING.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of Scalus VestingValidator
       * Time-locked funds with beneficiary

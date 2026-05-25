@@ -2,6 +2,7 @@
        CONTRACT-ID. OPSHIN-NFT-MINTING.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. MINTING.
       *
       * CABOL implementation of OpShin NFT minting
       * Creates unique NFT by consuming UTXO

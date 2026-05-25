@@ -2,6 +2,7 @@
        CONTRACT-ID. INSPECT-ALL-TEST.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Demonstrates INSPECT TALLYING ... FOR ALL <needle>.
       * Counts the number of occurrences of WS-NEEDLE inside the

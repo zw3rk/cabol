@@ -2,6 +2,7 @@
        CONTRACT-ID. SIMPLE-PERFORM-TEST.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Demonstrates simple PERFORM <paragraph> dispatch and
       * PERFORM VARYING ... FROM ... BY ... UNTIL loop accumulation.

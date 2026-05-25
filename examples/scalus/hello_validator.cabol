@@ -2,6 +2,7 @@
        CONTRACT-ID. HELLO-VALIDATOR.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of Scalus HelloValidator
       * Checks message and signature

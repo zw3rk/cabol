@@ -2,6 +2,7 @@
        CONTRACT-ID. PREIMAGE-VALIDATOR.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of Scalus PreimageValidator
       * Validates hash preimage and signature

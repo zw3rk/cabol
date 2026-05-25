@@ -2,6 +2,7 @@
        CONTRACT-ID. NFT-MINTING-EXAMPLE.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. MINTING.
       *
       * Multi-action NFT-style validator demonstrating EVALUATE on a
       * REDEEMER discriminator field. Three branches: MINT (require

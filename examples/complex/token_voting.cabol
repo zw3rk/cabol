@@ -2,6 +2,7 @@
        CONTRACT-ID. TOKEN-GATED-VOTING.
        AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
        DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Token-Gated DAO Voting Contract
       *

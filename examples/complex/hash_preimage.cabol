@@ -12,7 +12,7 @@
       * the refund deadline.
       *
       * Features exercised:
-      *   - CALL "SHA2-256" crypto builtin (first real usage)
+      *   - CALL "sha256" crypto builtin
       *   - EVALUATE/WHEN for CLAIM vs REFUND dispatch
       *   - VALIDATE SIGNATURE + VALIDATE TIME-RANGE
       *   - ByteString hash comparison

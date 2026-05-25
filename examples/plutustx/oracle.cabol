@@ -2,6 +2,7 @@
        CONTRACT-ID. ORACLE.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of Oracle contract
       * Provides off-chain data on-chain for other contracts

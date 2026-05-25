@@ -2,6 +2,7 @@
        CONTRACT-ID. VESTING.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of PlutusTx Vesting contract
       * Time-locked fund release for a specific beneficiary

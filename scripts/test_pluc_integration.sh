@@ -2078,6 +2078,80 @@ run_test "valid: REFUND past deadline + sender signed"                   "$GOLDE
 run_test "invalid: REFUND before deadline"                               "$GOLDEN_DIR/hash_preimage.uplc" \
   "$(build_hp_ctx "524546554e44" "${HP_PREIMAGE}" "List [B #${HP_SENDER}]")" false
 
+# --- Test 67: hello_world (simplest pattern: message + signature) ---
+echo ""
+echo "67. hello_world (Aiken-canonical message+sig validator)"
+nix develop -c dune exec --no-build cabol -- compile examples/aiken/hello_world.cabol -o test/golden/hello_world.uplc -O 1 >/dev/null 2>&1
+HW_OWNER="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+HW_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+HW_DATUM="Constr 0 [B #${HW_OWNER}]"
+HW_MSG_GOOD="48656c6c6f2c20576f726c6421"      # "Hello, World!"
+HW_MSG_BAD="48656c6c6f2c20416c69636521"       # "Hello, Alice!"
+build_hw_ctx () {
+  local msg="$1"; local sigs="$2"
+  local redeemer="Constr 0 [B #${msg}]"
+  local txi=$(build_txinfo "$sigs")
+  build_spending_ctx "$HW_DATUM" "$txi" "$redeemer"
+}
+run_test "valid: correct message + owner signed"                          "$GOLDEN_DIR/hello_world.uplc" \
+  "$(build_hw_ctx "$HW_MSG_GOOD" "List [B #${HW_OWNER}]")" true
+run_test "invalid: wrong message"                                         "$GOLDEN_DIR/hello_world.uplc" \
+  "$(build_hw_ctx "$HW_MSG_BAD" "List [B #${HW_OWNER}]")" false
+run_test "invalid: correct message but owner not signed"                  "$GOLDEN_DIR/hello_world.uplc" \
+  "$(build_hw_ctx "$HW_MSG_GOOD" "List [B #${HW_OTHER}]")" false
+
+# --- Test 68: aiken/vesting (time-locked vesting) ---
+echo ""
+echo "68. aiken/vesting (beneficiary signature + deadline)"
+nix develop -c dune exec --no-build cabol -- compile examples/aiken/vesting.cabol -o test/golden/aiken_vesting.uplc -O 1 >/dev/null 2>&1
+AV_BENE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+AV_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+AV_DATUM="Constr 0 [B #${AV_BENE}, I 1000]"
+AV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+AV_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_av_ctx () {
+  local sigs="$1"; local vrange="$2"
+  local txi=$(build_txinfo "$sigs" "$vrange")
+  build_spending_ctx "$AV_DATUM" "$txi"
+}
+run_test "valid: after deadline + beneficiary signed"                     "$GOLDEN_DIR/aiken_vesting.uplc" \
+  "$(build_av_ctx "List [B #${AV_BENE}]" "$AV_VR_AFTER")" true
+run_test "invalid: after deadline + wrong signer"                         "$GOLDEN_DIR/aiken_vesting.uplc" \
+  "$(build_av_ctx "List [B #${AV_OTHER}]" "$AV_VR_AFTER")" false
+run_test "invalid: before deadline + beneficiary signed"                  "$GOLDEN_DIR/aiken_vesting.uplc" \
+  "$(build_av_ctx "List [B #${AV_BENE}]" "$AV_VR_BEFORE")" false
+
+# --- Test 69: escrow_arbitration (3-action dispatch + arbiter) ---
+echo ""
+echo "69. escrow_arbitration (multi-party with dispute resolution)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/escrow_arbitration.cabol -o test/golden/escrow_arbitration.uplc -O 1 >/dev/null 2>&1
+EA_SELLER="11111111111111111111111111111111111111111111111111111111"
+EA_BUYER="22222222222222222222222222222222222222222222222222222222"
+EA_ARB="33333333333333333333333333333333333333333333333333333333"
+EA_DATUM="Constr 0 [B #${EA_SELLER}, B #${EA_BUYER}, B #${EA_ARB}, I 1000]"
+EA_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_ea_ctx () {
+  local action="$1"; local decision="$2"; local sigs="$3"
+  local vrange="${4:-Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]]}"
+  local redeemer="Constr 0 [B #${action}, B #${decision}]"
+  local txi=$(build_txinfo "$sigs" "$vrange")
+  build_spending_ctx "$EA_DATUM" "$txi" "$redeemer"
+}
+# Action ASCII hex: RELEASE=52454c45415345 REFUND=524546554e44 ARBITRATE=415242495452415445
+# Decision ASCII hex: PAY=504159 REFUND=524546554e44 BOGUS=424f47555300
+run_test "valid: RELEASE + buyer signs"                                   "$GOLDEN_DIR/escrow_arbitration.uplc" \
+  "$(build_ea_ctx "52454c45415345" "00" "List [B #${EA_BUYER}]")" true
+run_test "invalid: RELEASE + only seller signs"                           "$GOLDEN_DIR/escrow_arbitration.uplc" \
+  "$(build_ea_ctx "52454c45415345" "00" "List [B #${EA_SELLER}]")" false
+run_test "valid: REFUND + seller signs"                                   "$GOLDEN_DIR/escrow_arbitration.uplc" \
+  "$(build_ea_ctx "524546554e44" "00" "List [B #${EA_SELLER}]")" true
+run_test "valid: ARBITRATE + arbiter signs + PAY decision + past deadline" "$GOLDEN_DIR/escrow_arbitration.uplc" \
+  "$(build_ea_ctx "415242495452415445" "504159" "List [B #${EA_ARB}]" "$EA_VR_AFTER")" true
+run_test "invalid: ARBITRATE before deadline"                             "$GOLDEN_DIR/escrow_arbitration.uplc" \
+  "$(build_ea_ctx "415242495452415445" "504159" "List [B #${EA_ARB}]")" false
+run_test "invalid: ARBITRATE with bogus decision"                         "$GOLDEN_DIR/escrow_arbitration.uplc" \
+  "$(build_ea_ctx "415242495452415445" "424f47555300" "List [B #${EA_ARB}]" "$EA_VR_AFTER")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

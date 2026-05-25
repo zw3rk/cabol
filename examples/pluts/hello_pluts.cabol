@@ -2,6 +2,7 @@
        CONTRACT-ID. HELLO-PLUTS.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of plu-ts hello validator
       * Requires polite message and owner signature

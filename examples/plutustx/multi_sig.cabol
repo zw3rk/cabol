@@ -2,6 +2,7 @@
        CONTRACT-ID. MULTISIG.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * CABOL implementation of multi-signature escrow
       * Requires M of N signatures to release funds

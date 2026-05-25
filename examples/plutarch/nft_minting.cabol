@@ -2,6 +2,7 @@
        CONTRACT-ID. PLUTARCH-NFT-MINTING.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. MINTING.
       *
       * CABOL implementation of Plutarch NFT minting
       * Using UTXO uniqueness

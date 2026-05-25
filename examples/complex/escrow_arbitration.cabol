@@ -2,6 +2,7 @@
        CONTRACT-ID. ESCROW-ARBITRATION.
        AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
        DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Multi-Party Escrow with Arbitration
       *
@@ -44,13 +45,10 @@
              88 PAY-SELLER       VALUE "PAY".
              88 REFUND-BUYER     VALUE "REFUND".
       *
-      * SCRIPT CONTEXT: Signatories and validity range.
+      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
+      * the V3 preamble; no need to declare subordinates.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(28).
-             10 VALID-RANGE.
-                15 LOWER-BOUND   PIC S9(18) COMP-5.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-ESCROW.

@@ -2,6 +2,7 @@
        CONTRACT-ID. VESTING-WITH-COPYBOOKS.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Vesting validator: beneficiary may claim once the deadline
       * has passed; owner may cancel any time before. Demonstrates

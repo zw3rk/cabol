@@ -2,6 +2,7 @@
        CONTRACT-ID. NESTED-FIELD-TEST.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * Demonstrates qualified field access via the OF keyword for
       * disambiguating subordinate names that appear under more than

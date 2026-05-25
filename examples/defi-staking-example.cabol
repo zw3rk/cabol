@@ -2,6 +2,7 @@
        CONTRACT-ID. DEFI-STAKING-EXAMPLE.
        AUTHOR. "CABOL-EXAMPLES".
        DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
       *
       * DeFi staking validator demonstrating action-routing on a
       * REDEEMER discriminator with three endpoints: STAKE, UNSTAKE,
