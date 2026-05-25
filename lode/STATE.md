@@ -1,16 +1,32 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-24 (post Phase 3/5/7 v-bumps + #123
-> CondBool generalisation; L-tier GAPs L3/L9 confirmed
-> already-resolved via direct verification)
+> Last updated: 2026-05-25 (post #157+#159+#160 compiler
+> gaps + production-readiness sweep of `examples/`)
 
-**Snapshot:** 60 `.cabol` test contracts ; 60 golden UPLC ;
-**201 / 201 pluc-integration tests pass** at O3 ; **84 / 84
-roundtrip + dune unit tests pass** ; **46 / 46 example
-contracts compile** (`examples/`) ; **5 / 5 property tests
-pass** (determinism / O1-O3 idempotence / corpus totality).
-Every previously-tracked deferred item is now shipped or
-confirmed-resolved.
+**Snapshot:** 64 `.cabol` test contracts ; corresponding
+golden UPLC ; **264 / 264 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **46 / 46 example contracts
+compile** (`examples/`) ; **5 / 5 property tests pass**
+(determinism / O1-O3 idempotence / corpus totality) ;
+**15 example contracts now fully production-tested in CI**
+(up from 0 at session start).
+
+Latest compiler enhancements
+- #157 PERFORM mutation persistence: post-loop code now
+  sees the loop's final accumulator values via lambda-
+  parameter shadowing of WS / LINKAGE accumulators.
+- #159 CondContains on LINKAGE Data lists: uses
+  with_iter_list (FIELD-INDEX'd OCCURS → UnListData) +
+  PEqualsData (type-agnostic). OpArrayAccess on LINKAGE-
+  OCCURS-leaves wraps with UnListData before head/tailList.
+- #160 PERFORM accumulator LINKAGE auto-unwrap: lambda
+  parameter init values are UnIData/UnBData'd based on PIC
+  type so ADD/SUB/COMPUTE on LINKAGE accumulators works.
+- CondIdentifier 88-level VALUE "STR" → VByteString so
+  EVALUATE TRUE WHEN <88-name> dispatches correctly against
+  bytestring ACTION fields.
+- is_bytestring_expr recognises OpArrayAccess /
+  OpQualifiedArray via the array's PIC.
 
 **Phases shipped per `lode/CONTRACTS.md`:**
 

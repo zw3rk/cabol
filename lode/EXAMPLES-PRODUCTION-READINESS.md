@@ -1,5 +1,14 @@
 # Production-Readiness Review of `examples/` — 2026-05-25
 
+> **Update 2026-05-25 (end-of-session)**: 15 of 46 example
+> contracts are now fully tested end-to-end in pluc CI. The 4
+> compiler gaps surfaced by the original review (#157, #159, #160,
+> + CondIdentifier VString) have all landed. The mechanical sweeps
+> (PKH widths, SCRIPT-PURPOSE, CALL "sha256" rename) are done.
+> What remains is per-contract FIELD-INDEX migration + pluc test
+> wiring for the harder examples (NFT mints, auction, token_voting,
+> vesting_cliff, fortuna). See **Final status** section at end.
+
 Comprehensive assessment of all 46 CABOL example contracts under
 `examples/` against production-readiness criteria. Most examples
 compile (46/46) — but compile-success ≠ runtime-correctness, and
@@ -397,3 +406,82 @@ A CABOL example contract is production-ready iff:
 Today, 0 of 46 examples meet all criteria. The closest are the
 `test/contracts/` corpus members that ARE in pluc CI — those are
 the realistic baseline for what "production ready" looks like.
+
+---
+
+## Final status (end-of-session 2026-05-25)
+
+### Production-ready (fully pluc-CI-tested end-to-end)
+
+| Test # | Contract | Pattern |
+|------:|----------|---------|
+| 64 | test/contracts/multisig | 2-of-3 multisig, structurally + #157 + #159 |
+| 65 | test/contracts/simple_loop | LINKAGE-accumulator ADD via #160 |
+| 66 | examples/complex/hash_preimage | HTLC atomic swap (CLAIM + REFUND) |
+| 67 | examples/aiken/hello_world | Message + signature |
+| 68 | examples/aiken/vesting | Beneficiary + after-deadline |
+| 69 | examples/complex/escrow_arbitration | RELEASE / REFUND / ARBITRATE dispatch |
+| 70 | examples/opshin/gift | Single VALIDATE SIGNATURE |
+| 71 | examples/plutarch/gift | SIGNATORIES CONTAINS pattern |
+| 72 | examples/plutarch/vesting | CONTAINS + VALIDATE TIME-RANGE |
+| 73 | examples/scalus/hello_validator | Message + signature |
+| 74 | examples/aiken/multisig | 5-signer dynamic threshold |
+| 75 | examples/opshin/multisig | 7-signer dynamic threshold |
+| 76 | examples/plutustx/vesting | Beneficiary + deadline |
+| 77 | examples/pluts/vesting | Beneficiary + deadline |
+| 78 | examples/scalus/vesting_validator | Beneficiary + deadline |
+| 79 | examples/pluts/multisig | 5-signer multisig |
+| 80 | examples/plutustx/multi_sig | 3-signer multisig |
+
+Plus 3 contracts in `test/contracts/` (multisig, simple_loop,
+perform_post_loop_test) demonstrating the new compiler features.
+
+### Compiler fixes landed during the sweep
+
+| # | Fix | Effect |
+|---|-----|--------|
+| #157 | PERFORM mutation persistence via rest_term threading | Loop-body mutations now carry through to post-loop code |
+| #159 | CondContains on LINKAGE Data lists | SIGNATORIES CONTAINS PKH actually works at runtime |
+| #160 | PERFORM accumulator LINKAGE auto-unwrap | ADD/COMPUTE on LINKAGE fields work inside loops |
+| (misc) | CondIdentifier 88-VALUE → VByteString | EVALUATE TRUE WHEN <88-name> matches bytestring fields |
+| (misc) | is_bytestring_expr recognizes OpArrayAccess | Array-element equality dispatches to PEqualsByteString |
+
+### Still TODO (not in scope this session)
+
+**Easy** — same pattern as completed contracts, ~30 min each:
+- `examples/pluts/hello_pluts` (single signature pattern)
+- `examples/opshin/vesting` (vesting + FEE-PAID logic)
+
+**Medium** — need careful per-contract design:
+- `examples/plutarch/multi_validator` (multi-purpose script)
+- `examples/scalus/htlc_contract` (HTLC variant)
+- `examples/scalus/preimage_validator` (hash preimage)
+- `examples/plutustx/oracle` + `pluts/oracle` + `opshin/oracle`
+  (state-machine oracle contracts)
+- `examples/plutarch/stake_validator` (withdraw-zero pattern)
+
+**Hard** — need substantial restructuring (NFT mints have
+custom-shape SCRIPT-CONTEXT that doesn't match V3 mint shape):
+- `examples/aiken/nft_minting` + 5 other `*/nft_minting` /
+  `*/token_minting` contracts
+- `examples/aiken/fortuna` (mining contract — Cardano-specific)
+- `examples/plutustx/auction` (state-machine auction)
+- `examples/complex/token_faucet` (rate-limited dispenser)
+- `examples/complex/token_voting` (governance variant)
+- `examples/complex/treasury` (already partially fixed)
+- `examples/complex/vesting_cliff` (cliff vesting)
+
+### Acceptance gate recommended for new examples
+
+Every new contract added under `examples/` should:
+1. Compile cleanly (caught by `make compile-examples`)
+2. Have a SCRIPT-PURPOSE declaration
+3. Use FIELD-INDEX for any context subordinate field
+4. Use the canonical CABOL primitives (VALIDATE SIGNATURE,
+   VALIDATE TIME-RANGE, CONTAINS) instead of bespoke
+   reimplementations
+5. Have at least one accept and one reject pluc-integration
+   scenario
+
+The 15 contracts above are the realistic baseline of what
+"production ready" looks like in this codebase.
