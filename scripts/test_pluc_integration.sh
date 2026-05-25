@@ -2489,6 +2489,69 @@ run_test "valid: CLAIM with pending rewards 100"                         "$GOLDE
 run_test "invalid: CLAIM with 0 pending rewards"                         "$GOLDEN_DIR/defi_staking.uplc" \
   "$(build_ds_ctx 2 "$DS_VR_DEFAULT" "$DS_DATUM_NOREWARD")" false
 
+# --- Test 88: complex/token_faucet (rate-limited claim) ---
+echo ""
+echo "88. complex/token_faucet (cooldown + payout amount)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/token_faucet.cabol -o test/golden/token_faucet.uplc -O 1 >/dev/null 2>&1
+TF_CLAIMANT="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+# datum: CLAIM-AMOUNT=100, COOLDOWN-PERIOD=1000, LAST-CLAIM-TIME=500
+TF_DATUM="Constr 0 [I 100, I 1000, I 500]"
+# tx validity range entirely AFTER last+cooldown=1500 → past cooldown
+TF_VR_PAST="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+TF_VR_EARLY="Constr 0 [Constr 0 [Constr 1 [I 800], B #01], Constr 0 [Constr 2 [], B #01]]"
+# payout output: 100 ada lovelace (adaPolicy = empty bs, adaName = empty bs)
+TF_PAYOUT_OK="Constr 0 [Constr 0 [Constr 0 [B #${TF_CLAIMANT}], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]"
+TF_PAYOUT_LOW="Constr 0 [Constr 0 [Constr 0 [B #${TF_CLAIMANT}], Constr 1 []], Map [(B #, Map [(B #, I 50)])], Constr 0 [], Constr 1 []]"
+build_tf_ctx () {
+  local sigs="$1"; local vrange="$2"; local payout="$3"
+  local outputs="List [${payout}]"
+  # Redeemer: claimant PKH (single LINKAGE field)
+  build_spending_ctx "$TF_DATUM" "$(build_txinfo "$sigs" "$vrange" "$outputs")" "Constr 0 [B #${TF_CLAIMANT}]"
+}
+run_test "valid: claim past cooldown with full payout"                   "$GOLDEN_DIR/token_faucet.uplc" \
+  "$(build_tf_ctx "List [B #${TF_CLAIMANT}]" "$TF_VR_PAST" "$TF_PAYOUT_OK")" true
+run_test "invalid: before cooldown elapsed"                              "$GOLDEN_DIR/token_faucet.uplc" \
+  "$(build_tf_ctx "List [B #${TF_CLAIMANT}]" "$TF_VR_EARLY" "$TF_PAYOUT_OK")" false
+run_test "invalid: claimant underpaid"                                   "$GOLDEN_DIR/token_faucet.uplc" \
+  "$(build_tf_ctx "List [B #${TF_CLAIMANT}]" "$TF_VR_PAST" "$TF_PAYOUT_LOW")" false
+run_test "invalid: claimant did not sign"                                "$GOLDEN_DIR/token_faucet.uplc" \
+  "$(build_tf_ctx "List []" "$TF_VR_PAST" "$TF_PAYOUT_OK")" false
+
+# --- Test 89: complex/token_voting (CREATE/VOTE/TALLY governance) ---
+echo ""
+echo "89. complex/token_voting (proposal lifecycle)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/token_voting.cabol -o test/golden/token_voting.uplc -O 1 >/dev/null 2>&1
+TV_PROPOSER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+TV_VOTER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+# datum: proposer, quorum=5, deadline=1000, yes=0, no=0, status=ACTIVE
+TV_DATUM_FRESH="Constr 0 [B #${TV_PROPOSER}, I 5, I 1000, I 0, I 0, I 0]"
+TV_DATUM_BADINIT="Constr 0 [B #${TV_PROPOSER}, I 5, I 1000, I 1, I 0, I 0]"
+TV_DATUM_VOTED="Constr 0 [B #${TV_PROPOSER}, I 5, I 1000, I 3, I 2, I 0]"
+TV_DATUM_LOW="Constr 0 [B #${TV_PROPOSER}, I 5, I 1000, I 1, I 1, I 0]"
+# VOTE needs upper bound Finite ≤ deadline → here upper=500 < 1000
+TV_VR_BEFORE="Constr 0 [Constr 0 [Constr 0 [], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
+TV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+build_tv_ctx () {
+  local action="$1"; local claimed="${2:-0}"; local sigs="$3"; local vrange="${4:-$TV_VR_BEFORE}"; local datum="${5:-$TV_DATUM_FRESH}"
+  build_spending_ctx "$datum" "$(build_txinfo "$sigs" "$vrange")" "Constr 0 [I ${action}, I ${claimed}]"
+}
+run_test "valid: CREATE by proposer with zeroed votes"                   "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 0 0 "List [B #${TV_PROPOSER}]")" true
+run_test "invalid: CREATE not signed by proposer"                        "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 0 0 "List [B #${TV_VOTER}]")" false
+run_test "invalid: CREATE with non-zero initial votes"                   "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 0 0 "List [B #${TV_PROPOSER}]" "$TV_VR_BEFORE" "$TV_DATUM_BADINIT")" false
+run_test "valid: VOTE before deadline"                                   "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 1 0 "List [B #${TV_VOTER}]")" true
+run_test "invalid: VOTE after deadline"                                  "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 1 0 "List [B #${TV_VOTER}]" "$TV_VR_AFTER")" false
+run_test "valid: TALLY after deadline, quorum reached, claim PASSED"     "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 2 1 "List [B #${TV_PROPOSER}]" "$TV_VR_AFTER" "$TV_DATUM_VOTED")" true
+run_test "invalid: TALLY claims FAILED but YES > NO"                     "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 2 2 "List [B #${TV_PROPOSER}]" "$TV_VR_AFTER" "$TV_DATUM_VOTED")" false
+run_test "invalid: TALLY below quorum"                                   "$GOLDEN_DIR/token_voting.uplc" \
+  "$(build_tv_ctx 2 1 "List [B #${TV_PROPOSER}]" "$TV_VR_AFTER" "$TV_DATUM_LOW")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

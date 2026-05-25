@@ -6,74 +6,58 @@
       *
       * Rate-Limited Token Faucet
       *
-      * Real-world pattern: Testnet faucets, airdrop distribution,
-      * reward claim mechanisms. Users claim a fixed token amount
-      * per cooldown period. The spending validator guards the faucet
-      * UTxO and enforces rate limiting via datum-tracked timestamps.
-      *
-      * Features exercised:
-      *   - ASSERT MINTED VALUE (verifies exact minting)
-      *   - STRING ... DELIMITED BY (concatenates asset name)
-      *   - VALIDATE SIGNATURE of claimant
-      *   - COMPUTE for cooldown arithmetic
-      *   - ASSERT OUTPUT HAS DATUM (datum continuity)
+      * Users claim a fixed lovelace amount per cooldown period.
+      * The faucet UTxO carries (claim-amount, cooldown-period,
+      * last-claim-time). The validator enforces:
+      *   1. The claimant signed the transaction.
+      *   2. Sufficient time has elapsed since the last claim.
+      *   3. The claimant received the configured claim amount.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-FAUCET-VARS.
-          05 WS-TIME-SINCE-CLAIM PIC S9(18) COMP-5 VALUE 0.
-          05 WS-EXPECTED-ASSET   PIC X(64).
+       01 WS-FAUCET.
+          05 WS-NEXT-CLAIM-TIME  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID-AMOUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-POLICY       PIC X(1) VALUE SPACES.
+          05 WS-ADA-NAME         PIC X(1) VALUE SPACES.
       *
        LINKAGE SECTION.
       *
-      * DATUM: Faucet configuration and state.
+      * DATUM: Faucet configuration + state.
        01 FAUCET-DATUM.
-          05 CLAIM-AMOUNT        PIC S9(18) COMP-5.
-          05 COOLDOWN-PERIOD     PIC S9(18) COMP-5.
-          05 LAST-CLAIM-TIME     PIC S9(18) COMP-5.
+          05 CLAIM-AMOUNT        PIC S9(18) USAGE COMP-5.
+          05 COOLDOWN-PERIOD     PIC S9(18) USAGE COMP-5.
+          05 LAST-CLAIM-TIME     PIC S9(18) USAGE COMP-5.
       *
-      * REDEEMER: Claimant's public key hash.
+      * REDEEMER: Claimant PKH (must be the signer + recipient).
        01 FAUCET-REDEEMER.
           05 CLAIMANT-PKH        PIC X(28).
       *
-      * SCRIPT CONTEXT: Signatories and validity range.
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 SIGNATORIES OCCURS 10 TIMES.
-                15 SIGNATORY     PIC X(28).
-             10 VALID-RANGE.
-                15 LOWER-BOUND   PIC S9(18) COMP-5.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-CLAIM.
       *
-      *    The claimant must sign the transaction.
+      * The claimant must sign the transaction.
            VALIDATE SIGNATURE OF CLAIMANT-PKH.
       *
-      *    Enforce cooldown: enough time must have elapsed.
-           COMPUTE WS-TIME-SINCE-CLAIM =
-              LOWER-BOUND - LAST-CLAIM-TIME.
-           IF WS-TIME-SINCE-CLAIM < COOLDOWN-PERIOD
-              REJECT BECAUSE "Cooldown period has not elapsed"
+      * Cooldown: tx valid range must be past last-claim + cooldown.
+           COMPUTE WS-NEXT-CLAIM-TIME =
+              LAST-CLAIM-TIME + COOLDOWN-PERIOD.
+           VALIDATE TIME-RANGE IS AFTER WS-NEXT-CLAIM-TIME.
+      *
+      * The claimant must receive ≥ CLAIM-AMOUNT lovelace.
+           CALL "value-paid-to-pubkey"
+              USING CLAIMANT-PKH WS-ADA-POLICY WS-ADA-NAME
+              RETURNING WS-PAID-AMOUNT.
+           IF WS-PAID-AMOUNT IS LESS THAN CLAIM-AMOUNT
+              REJECT BECAUSE "Claimant underpaid"
            END-IF.
       *
-      *    Build the expected asset name from the claimant PKH
-      *    and a fixed suffix for this faucet.
-           STRING
-              CLAIMANT-PKH DELIMITED BY SIZE
-              "-FAUCET"    DELIMITED BY SIZE
-              INTO WS-EXPECTED-ASSET
-           END-STRING.
-      *
-      *    Verify the correct token amount is being minted.
-           ASSERT MINTED-VALUE IS CLAIM-AMOUNT.
-      *
-      *    Verify the datum is carried forward with updated time.
-           ASSERT OUTPUT 1 HAS-DATUM LAST-CLAIM-TIME.
-      *
            ACCEPT.
-      *
+
        END CONTRACT RATE-LIMITED-FAUCET.
