@@ -6,23 +6,12 @@
       *
       * Multi-Asset DAO Treasury Contract
       *
-      * Real-world pattern: Organization treasuries for DAOs
-      * (Project Catalyst, Liqwid treasury). Provides controlled
-      * spending with two modes:
-      *   WITHDRAW - Authorized signer withdraws up to daily limit
-      *   APPROVE  - M-of-N multi-sig for large withdrawals
-      *
-      * Uses SEARCH to verify requester is authorized, PERFORM
-      * VARYING to count approval signatures, and COMPUTE for
-      * threshold/limit arithmetic.
-      *
-      * Features exercised:
-      *   - SEARCH through OCCURS table (first real use)
-      *   - PERFORM VARYING with counter accumulator
-      *   - COMPUTE for threshold and limit checks
-      *   - EVALUATE/WHEN for WITHDRAW vs APPROVE
-      *   - CONTAINS check in loop for multi-sig
-      *   - Level 88 for withdrawal status
+      * Two modes:
+      *   WITHDRAW (action=0) - Authorized signer withdraws up to
+      *                         daily limit
+      *   APPROVE  (action=1) - M-of-N multi-sig approval for large
+      *                         withdrawals (≥ APPROVAL-THRESHOLD
+      *                         authorized signers must sign)
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -31,30 +20,23 @@
        WORKING-STORAGE SECTION.
        01 WS-TREASURY-VARS.
           05 WS-APPROVAL-COUNT   PIC 9(2) VALUE 0.
-          05 WS-SIGNER-IDX      PIC 9(2) VALUE 0.
-          05 WS-AUTHORIZED      PIC X(1) VALUE "N".
-             88 IS-AUTHORIZED   VALUE "Y".
-             88 NOT-AUTHORIZED  VALUE "N".
+          05 WS-AUTH-COUNT       PIC 9(2) VALUE 0.
+          05 WS-SIGNER-IDX       PIC 9(2) VALUE 0.
       *
        LINKAGE SECTION.
       *
-      * DATUM: Treasury configuration and state. PKHs are 28 raw bytes.
+      * DATUM: 5 authorized signer PKHs + limits + threshold.
        01 TREASURY-DATUM.
-          05 AUTH-SIGNER-PKH PIC X(28) OCCURS 5 TIMES.
-          05 DAILY-LIMIT         PIC S9(18) COMP-5.
-          05 APPROVAL-THRESHOLD  PIC 9(2).
-          05 PENDING-AMOUNT      PIC S9(18) COMP-5.
-          05 WITHDRAWAL-STATUS   PIC X(10).
-             88 STATUS-PENDING   VALUE "PENDING".
-             88 STATUS-APPROVED  VALUE "APPROVED".
-             88 STATUS-EXECUTED  VALUE "EXECUTED".
+          05 AUTH-SIGNER-PKH     PIC X(28) OCCURS 5 TIMES.
+          05 DAILY-LIMIT         PIC S9(18) USAGE COMP-5.
+          05 APPROVAL-THRESHOLD  PIC S9(18) USAGE COMP-5.
       *
-      * REDEEMER: Action, withdrawal amount, and requester.
+      * REDEEMER: Single-byte action tag + amount + requester PKH.
        01 TREASURY-REDEEMER.
-          05 ACTION              PIC X(10).
-             88 WITHDRAW         VALUE "WITHDRAW".
-             88 APPROVE          VALUE "APPROVE".
-          05 AMOUNT              PIC S9(18) COMP-5.
+          05 ACTION              PIC 9(1).
+             88 WITHDRAW         VALUE 0.
+             88 APPROVE          VALUE 1.
+          05 AMOUNT              PIC S9(18) USAGE COMP-5.
           05 REQUESTER-PKH       PIC X(28).
       *
       * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
@@ -65,55 +47,54 @@
        PROCEDURE DIVISION.
        VALIDATE-TREASURY.
       *
-      *    Verify the requester is an authorized signer by
-      *    searching the authorized signers table.
-           SET NOT-AUTHORIZED TO TRUE.
-           SEARCH AUTHORIZED-SIGNERS
-              VARYING WS-SIGNER-IDX
-              AT END
-                 REJECT BECAUSE "Requester is not authorized"
-              WHEN AUTH-SIGNER-PKH(WS-SIGNER-IDX) = REQUESTER-PKH
-                 SET IS-AUTHORIZED TO TRUE
-           END-SEARCH.
+      * Verify the requester is one of the 5 authorized signers.
+           PERFORM VARYING WS-SIGNER-IDX FROM 1 BY 1
+                   UNTIL WS-SIGNER-IDX > 5
+              IF AUTH-SIGNER-PKH(WS-SIGNER-IDX) = REQUESTER-PKH
+                 ADD 1 TO WS-AUTH-COUNT
+              END-IF
+           END-PERFORM.
+           PERFORM CHECK-REQUESTER-AUTH.
+
+       CHECK-REQUESTER-AUTH.
+           IF WS-AUTH-COUNT < 1
+              REJECT BECAUSE "Requester is not authorized"
+           END-IF.
       *
-      *    The requester must have signed the transaction.
+      * The requester must have signed the tx.
            VALIDATE SIGNATURE OF REQUESTER-PKH.
       *
            EVALUATE TRUE
               WHEN WITHDRAW
-      *          Small withdrawals: single authorized signer.
-      *          Withdrawal amount must be positive.
+      * Small withdrawals: single authorized signer up to limit.
                  IF AMOUNT < 1
                     REJECT BECAUSE "Amount must be positive"
                  END-IF
-      *
-      *          Must not exceed the daily limit.
                  IF AMOUNT > DAILY-LIMIT
                     REJECT BECAUSE "Amount exceeds daily limit"
                  END-IF
-      *
+
               WHEN APPROVE
-      *          Large withdrawals require M-of-N approval.
-      *          Count how many authorized signers signed this tx.
-                 MOVE 0 TO WS-APPROVAL-COUNT
+      * Large withdrawals require ≥ APPROVAL-THRESHOLD authorized
+      * signers present in tx signatories.
                  PERFORM VARYING WS-SIGNER-IDX FROM 1 BY 1
                     UNTIL WS-SIGNER-IDX > 5
-      *             Check if this authorized signer is a signatory.
                     IF SIGNATORIES CONTAINS
                        AUTH-SIGNER-PKH(WS-SIGNER-IDX)
                        ADD 1 TO WS-APPROVAL-COUNT
                     END-IF
                  END-PERFORM
-      *
-      *          Verify we have enough approvals.
-                 IF WS-APPROVAL-COUNT < APPROVAL-THRESHOLD
-                    REJECT BECAUSE "Insufficient approvals"
-                 END-IF
-      *
+                 PERFORM CHECK-THRESHOLD
+
               WHEN OTHER
                  REJECT BECAUSE "Invalid treasury action"
            END-EVALUATE.
       *
            ACCEPT.
-      *
+
+       CHECK-THRESHOLD.
+           IF WS-APPROVAL-COUNT < APPROVAL-THRESHOLD
+              REJECT BECAUSE "Insufficient approvals"
+           END-IF.
+
        END CONTRACT MULTI-ASSET-TREASURY.

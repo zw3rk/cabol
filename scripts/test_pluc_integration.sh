@@ -2431,6 +2431,36 @@ run_test "invalid: 0 sigs"                                               "$GOLDE
 run_test "invalid: 2 sigs"                                               "$GOLDEN_DIR/scalus_preimage.uplc" \
   "$(build_spv_ctx "$SH_PREIMAGE" "List [B #${SPV_SIGNER}, B #${SPV_SIGNER}]")" false
 
+# --- Test 86: complex/treasury (M-of-N DAO treasury) ---
+# WITHDRAW (action=0): single-signer up to DAILY-LIMIT
+# APPROVE  (action=1): ≥ THRESHOLD signers among the 5 authorized.
+# Requester must be in the authorized set + must have signed the tx.
+echo ""
+echo "86. complex/treasury (DAO treasury — WITHDRAW + APPROVE)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/treasury.cabol -o test/golden/treasury.uplc -O 1 >/dev/null 2>&1
+TR_S1="11111111111111111111111111111111111111111111111111111111"
+TR_S2="22222222222222222222222222222222222222222222222222222222"
+TR_S3="33333333333333333333333333333333333333333333333333333333"
+TR_S4="44444444444444444444444444444444444444444444444444444444"
+TR_S5="55555555555555555555555555555555555555555555555555555555"
+TR_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+TR_DATUM='Constr 0 [List [B #'${TR_S1}', B #'${TR_S2}', B #'${TR_S3}', B #'${TR_S4}', B #'${TR_S5}'], I 1000000, I 3]'
+build_tr_ctx () {
+  local action="$1"; local amount="$2"; local requester="$3"; local sigs="$4"
+  local r="Constr 0 [I ${action}, I ${amount}, B #${requester}]"
+  build_spending_ctx "$TR_DATUM" "$(build_txinfo "$sigs")" "$r"
+}
+run_test "valid: WITHDRAW 500 by authorized signer"                      "$GOLDEN_DIR/treasury.uplc" \
+  "$(build_tr_ctx 0 500 "$TR_S1" "List [B #${TR_S1}]")" true
+run_test "invalid: WITHDRAW 2M exceeds daily limit"                      "$GOLDEN_DIR/treasury.uplc" \
+  "$(build_tr_ctx 0 2000000 "$TR_S1" "List [B #${TR_S1}]")" false
+run_test "invalid: WITHDRAW by stranger"                                 "$GOLDEN_DIR/treasury.uplc" \
+  "$(build_tr_ctx 0 500 "$TR_OTHER" "List [B #${TR_OTHER}]")" false
+run_test "valid: APPROVE 3 of 5 authorized sign"                         "$GOLDEN_DIR/treasury.uplc" \
+  "$(build_tr_ctx 1 5000000 "$TR_S1" "List [B #${TR_S1}, B #${TR_S2}, B #${TR_S3}]")" true
+run_test "invalid: APPROVE only 2 of 5 sign (below threshold)"           "$GOLDEN_DIR/treasury.uplc" \
+  "$(build_tr_ctx 1 5000000 "$TR_S1" "List [B #${TR_S1}, B #${TR_S2}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
