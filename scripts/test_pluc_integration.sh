@@ -2280,6 +2280,38 @@ for v in plutustx_vesting pluts_vesting scalus_vesting_validator; do
     "$(build_vv_ctx "List [B #${VV_OTHER}]" "$VV_VR_AFTER")" false
 done
 
+# --- Tests 79-80: pluts/multisig + plutustx/multi_sig ---
+echo ""
+echo "79. pluts/multisig (5-signer datum)"
+nix develop -c dune exec --no-build cabol -- compile examples/pluts/multisig.cabol -o test/golden/pluts_multisig.uplc -O 1 >/dev/null 2>&1
+PM_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+PM_B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+PM_C="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+PM_D="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+PM_E="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+PM_DATUM_T2="Constr 0 [List [B #${PM_A}, B #${PM_B}, B #${PM_C}, B #${PM_D}, B #${PM_E}], I 2]"
+build_pm_ctx () {
+  build_spending_ctx "$PM_DATUM_T2" "$(build_txinfo "$1")"
+}
+run_test "valid: 2 of 5 signers, threshold=2"                            "$GOLDEN_DIR/pluts_multisig.uplc" \
+  "$(build_pm_ctx "List [B #${PM_A}, B #${PM_B}]")" true
+run_test "invalid: 1 of 5 signers, threshold=2"                          "$GOLDEN_DIR/pluts_multisig.uplc" \
+  "$(build_pm_ctx "List [B #${PM_A}]")" false
+
+echo ""
+echo "80. plutustx/multi_sig (3-signer datum)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutustx/multi_sig.cabol -o test/golden/plutustx_multi_sig.uplc -O 1 >/dev/null 2>&1
+PXM_DATUM_T2="Constr 0 [List [B #${PM_A}, B #${PM_B}, B #${PM_C}], I 2]"
+build_pxm_ctx () {
+  build_spending_ctx "$PXM_DATUM_T2" "$(build_txinfo "$1")"
+}
+run_test "valid: 2 of 3 signers"                                         "$GOLDEN_DIR/plutustx_multi_sig.uplc" \
+  "$(build_pxm_ctx "List [B #${PM_A}, B #${PM_B}]")" true
+run_test "valid: 3 of 3 signers"                                         "$GOLDEN_DIR/plutustx_multi_sig.uplc" \
+  "$(build_pxm_ctx "List [B #${PM_A}, B #${PM_B}, B #${PM_C}]")" true
+run_test "invalid: 1 of 3 signers, threshold=2"                          "$GOLDEN_DIR/plutustx_multi_sig.uplc" \
+  "$(build_pxm_ctx "List [B #${PM_A}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

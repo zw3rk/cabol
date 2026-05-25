@@ -4,8 +4,10 @@
        DATE-WRITTEN. "2025-01-21".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * CABOL implementation of plu-ts multisig
-      * Threshold signature validator
+      * plu-ts threshold multisig — modernised to use CONTAINS
+      * over a FIELD-INDEX'd SIGNATORIES list and PERFORM
+      * CHECK-THRESHOLD so the post-loop guard sees the loop's
+      * final count (#157 + #159).
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -14,49 +16,35 @@
        WORKING-STORAGE SECTION.
        01 WS-COUNTERS.
           05 WS-VALID         PIC 9(2) VALUE 0.
-          05 WS-IDX           PIC 9(2).
-          05 WS-IDX2          PIC 9(2).
+          05 WS-IDX           PIC 9(2) VALUE 0.
       *
        LINKAGE SECTION.
       *
-      * DATUM: Multisig configuration
        01 MULTISIG-DATUM.
-          05 SIGNATORIES OCCURS 5 TIMES.
-             10 SIGNATORY     PIC X(28).
-          05 THRESHOLD        PIC 9(2).
+          05 SIGNATORY        PIC X(28) OCCURS 5 TIMES.
+          05 THRESHOLD        PIC S9(18) USAGE COMP-5.
       *
-      * REDEEMER: Unit
        01 MULTISIG-REDEEMER.
           05 FILLER           PIC X(1).
       *
-      * SCRIPT CONTEXT
-       01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 TX-SIGNATORIES OCCURS 10 TIMES.
-                15 TX-SIG     PIC X(56).
+       01 MULTISIG-CONTEXT.
+          05 TX-SIG FIELD-INDEX SIGNATORIES
+                    PIC X(28) OCCURS 10 TIMES.
       *
        PROCEDURE DIVISION.
        VALIDATE-MULTISIG.
-      *
-      * Filter and count valid signatures
-           MOVE 0 TO WS-VALID.
-           
            PERFORM VARYING WS-IDX FROM 1 BY 1
                    UNTIL WS-IDX > 5
-              PERFORM VARYING WS-IDX2 FROM 1 BY 1
-                      UNTIL WS-IDX2 > 10
-                 IF SIGNATORY(WS-IDX) = TX-SIG(WS-IDX2)
-                    ADD 1 TO WS-VALID
-                    EXIT PERFORM
-                 END-IF
-              END-PERFORM
+              IF TX-SIG CONTAINS SIGNATORY(WS-IDX)
+                 ADD 1 TO WS-VALID
+              END-IF
            END-PERFORM.
-      *
-      * Check threshold
-           IF WS-VALID < THRESHOLD
+           PERFORM CHECK-THRESHOLD.
+
+       CHECK-THRESHOLD.
+           IF WS-VALID IS LESS THAN THRESHOLD
               REJECT BECAUSE "Threshold not met"
            END-IF.
-      *
            ACCEPT.
 
        END CONTRACT PLUTS-MULTISIG.
