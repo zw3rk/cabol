@@ -39,8 +39,28 @@ let transform_validate ctx = function
   | ValidateSignature id ->
       (* VALIDATE SIGNATURE: check if the given PKH is in transaction signatories.
          Extracts signatories from txInfo field 8 and iterates with a recursive
-         function via fix combinator using NullList/HeadList/TailList. *)
-      let pkh_to_check = Transform_expr.transform_identifier ctx id in
+         function via fix combinator using NullList/HeadList/TailList.
+
+         The comparison uses PEqualsData against each signatory (already a
+         Data-wrapped bytestring). When [id] is a LINKAGE field the lookup
+         chain already yields Data, but a WORKING-STORAGE bytestring
+         constant lands as a raw bytestring — wrap it with PBData so both
+         sides of the equality are Data-typed. *)
+      let pkh_term = Transform_expr.transform_identifier ctx id in
+      let is_linkage =
+        Field_resolver.find_field_hierarchical
+          ctx.linkage_records ctx.linkage_param_names id <> None
+      in
+      let pkh_to_check =
+        if is_linkage then pkh_term
+        else
+          let pkh_raw  = fresh_var "pkh_raw"  in
+          let pkh_data = fresh_var "pkh_data" in
+          let k        = fresh_cont "pkh_lift" in
+          TLet (pkh_raw, pkh_term,
+            TLetCont (k, [pkh_data], TVar pkh_data,
+              TPrimApp (PBData, [TVar pkh_raw], k)))
+      in
       let context_param = find_txinfo_var ctx.linkage_param_names in
 
       let self_name = "self" in

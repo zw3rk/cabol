@@ -2775,6 +2775,74 @@ run_test "invalid: post-end, claim exceeds FULL-AMOUNT"       "examples/complex/
 run_test "invalid: wrong signer (not beneficiary)"            "examples/complex/vesting_cliff.uplc" \
   "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_OTHER}]" "$VC_VR_POST")" "Constr 0 [I 100]")" false
 
+# --- Tests 103-106: remaining ecosystem vesting + scalus token minting ---
+#
+# These four contracts use only canonical primitives (VALIDATE
+# SIGNATURE + VALIDATE TIME-RANGE for the vesting trio; FIELD-INDEX
+# MINT + INSPECT TALLYING + WS-PKH signature for scalus token).
+# Shared fixture for the three vesting variants:
+ECO_BEN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ECO_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+ECO_DATUM="Constr 0 [B #${ECO_BEN}, I 1000]"
+ECO_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+ECO_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 800], B #01]]"
+
+# --- Test 103: pluts/vesting ---
+echo ""
+echo "103. pluts/vesting (beneficiary sig + deadline)"
+nix develop -c dune exec --no-build cabol -- compile examples/pluts/vesting.cabol -o examples/pluts/vesting.uplc -O 1 >/dev/null 2>&1
+run_test "valid: BEN signs, tx after deadline"               "examples/pluts/vesting.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_AFTER")" "Constr 0 []")" true
+run_test "invalid: tx before deadline"                       "examples/pluts/vesting.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_BEFORE")" "Constr 0 []")" false
+run_test "invalid: stranger signs"                           "examples/pluts/vesting.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_OTHER}]" "$ECO_VR_AFTER")" "Constr 0 []")" false
+
+# --- Test 104: plutustx/vesting ---
+echo ""
+echo "104. plutustx/vesting (beneficiary sig + deadline)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutustx/vesting.cabol -o examples/plutustx/vesting.uplc -O 1 >/dev/null 2>&1
+run_test "valid: BEN signs, tx after deadline"               "examples/plutustx/vesting.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_AFTER")" "Constr 0 []")" true
+run_test "invalid: tx before deadline"                       "examples/plutustx/vesting.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_BEFORE")" "Constr 0 []")" false
+run_test "invalid: stranger signs"                           "examples/plutustx/vesting.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_OTHER}]" "$ECO_VR_AFTER")" "Constr 0 []")" false
+
+# --- Test 105: scalus/vesting_validator ---
+echo ""
+echo "105. scalus/vesting_validator (beneficiary sig + deadline)"
+nix develop -c dune exec --no-build cabol -- compile examples/scalus/vesting_validator.cabol -o examples/scalus/vesting_validator.uplc -O 1 >/dev/null 2>&1
+run_test "valid: BEN signs, tx after deadline"               "examples/scalus/vesting_validator.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_AFTER")" "Constr 0 []")" true
+run_test "invalid: tx before deadline"                       "examples/scalus/vesting_validator.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_BEN}]" "$ECO_VR_BEFORE")" "Constr 0 []")" false
+run_test "invalid: stranger signs"                           "examples/scalus/vesting_validator.uplc" \
+  "$(build_spending_ctx "$ECO_DATUM" "$(build_txinfo "List [B #${ECO_OTHER}]" "$ECO_VR_AFTER")" "Constr 0 []")" false
+
+# --- Test 106: scalus/token_minting (WS-PKH compile-time auth) ---
+echo ""
+echo "106. scalus/token_minting (compile-time auth + MINT/BURN)"
+nix develop -c dune exec --no-build cabol -- compile examples/scalus/token_minting.cabol -o examples/scalus/token_minting.uplc -O 1 >/dev/null 2>&1
+SC_MINTER="deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+SC_STRANGER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+SC_MINT_POS="Map [(B $NFT_POLICY, Map [(B $NFT_NAME, I 10)])]"
+SC_MINT_NEG="Map [(B $NFT_POLICY, Map [(B $NFT_NAME, I -5)])]"
+mk_sc_ctx () {
+  local mint="$1"; local redeemer="$2"; local sigs="${3:-List []}"
+  local ti
+  ti=$(build_txinfo "$sigs" "" "" "$mint")
+  echo "(con data (Constr 0 [$ti, $redeemer, Constr 0 [B $NFT_POLICY]]))"
+}
+run_test "valid: MINT(0) qty 10 with authorised-minter sig" "examples/scalus/token_minting.uplc" \
+  "$(mk_sc_ctx "$SC_MINT_POS" "Constr 0 [I 0]" "List [B #${SC_MINTER}]")" true
+run_test "invalid: MINT(0) without authorised-minter sig"   "examples/scalus/token_minting.uplc" \
+  "$(mk_sc_ctx "$SC_MINT_POS" "Constr 0 [I 0]" "List [B #${SC_STRANGER}]")" false
+run_test "valid: BURN(1) qty -5 (anyone may burn)"          "examples/scalus/token_minting.uplc" \
+  "$(mk_sc_ctx "$SC_MINT_NEG" "Constr 0 [I 1]" "List [B #${SC_STRANGER}]")" true
+run_test "invalid: BURN(1) with positive quantity"          "examples/scalus/token_minting.uplc" \
+  "$(mk_sc_ctx "$SC_MINT_POS" "Constr 0 [I 1]" "List [B #${SC_STRANGER}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
