@@ -802,6 +802,94 @@ and read_input_datum_field_bytes ctx call =
         "read-input-datum-field-bytes requires (script-hash, \
          field-index) and a RETURNING variable")
 
+(** [count-tx-outputs-at-script script-hash] — folds over
+    [txInfo.outputs] counting entries whose payment credential
+    is a ScriptCredential matching [script-hash]. The symmetric
+    counterpart of [count-tx-inputs-at-script]; lets validators
+    enforce "exactly one continuing output" without hardcoding
+    an output index. *)
+and count_tx_outputs_at_script ctx call =
+  match call.using_params, call.returning with
+  | [hash_op], Some result ->
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.count_outputs_at_script_lookup ctx ~hash_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "count-tx-outputs-at-script requires (script-hash) and a \
+         RETURNING variable")
+
+(** [sum-output-value-at-script script-hash policy name] —
+    aggregates the [(policy, name)] asset amount across every
+    output whose payment credential is a ScriptCredential
+    matching [script-hash]. Symmetric to
+    [sum-input-value-at-script]. Lets a validator verify the
+    AGGREGATE asset balance at its own script address after the
+    tx, independent of output-index conventions. *)
+and sum_output_value_at_script ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; policy_op; name_op], Some result ->
+      let hash_data_term   = Transform_expr.lift_operand_to_data ctx hash_op in
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+          ~hash_data_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "sum-output-value-at-script requires (script-hash, policy, \
+         name) and a RETURNING variable")
+
+(** [read-output-datum-field-int script-hash field-index] —
+    finds the first output at [script-hash], asserts its datum
+    is an inline OutputDatum, returns field [field-index] of
+    the inner Constr as an integer. Symmetric to the input
+    variant; lets a validator read the CONTINUING pool's
+    declared new state without hardcoding an output index. *)
+and read_output_datum_field_int ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-output-datum-field-int field-index must be \
+               an integer literal")
+      in
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_output_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:PUnIData,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-output-datum-field-int requires (script-hash, \
+         field-index) and a RETURNING variable")
+
+(** [read-output-datum-field-bytes script-hash field-index] —
+    same as the int variant but unwraps via PUnBData. *)
+and read_output_datum_field_bytes ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-output-datum-field-bytes field-index must \
+               be an integer literal")
+      in
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_output_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:PUnBData,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-output-datum-field-bytes requires (script-hash, \
+         field-index) and a RETURNING variable")
+
 (** [sum-input-value-at-script script-hash policy name] — folds
     over [txInfo.inputs], summing the [(policy, name)] amount in
     each input's [resolved.value] when its payment credential is
@@ -914,6 +1002,10 @@ and transform_call_stmt ctx call =
     ("tx-valid-to",                 tx_valid_to);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
+    ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
+    ("sum-output-value-at-script",  sum_output_value_at_script);
+    ("read-output-datum-field-int",   read_output_datum_field_int);
+    ("read-output-datum-field-bytes", read_output_datum_field_bytes);
     ("read-input-datum-field-int",   read_input_datum_field_int);
     ("read-input-datum-field-bytes", read_input_datum_field_bytes);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)

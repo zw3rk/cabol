@@ -2918,6 +2918,161 @@ run_test "invalid: R-VAL = -2 trips redeemer != -1 reject" \
   "test/golden/negative_literal_test.uplc" \
   "$(build_spending_ctx "$NL_DATUM" "$(build_txinfo "List []")" "Constr 0 [I -2]")" false
 
+# --- Test 110: complex/amm_pool (production-grade constant-product AMM) ---
+#
+# Pool datum (Constr 0, 10 fields):
+#   TOKEN-A-POLICY, TOKEN-A-NAME, TOKEN-B-POLICY, TOKEN-B-NAME,
+#   LP-POLICY, LP-NAME, RESERVE-A, RESERVE-B, LP-SUPPLY, FEE-BPS
+#
+# Initial state: reserves (1000, 2000); LP-SUPPLY = 100; FEE = 30bps
+# (0.3% Uniswap-V2 fee). Tests every action (SWAP A→B, SWAP B→A,
+# DEPOSIT, WITHDRAW) and every reject reason (slippage, hijacked
+# output, tampered datum, siphoned value, ghost mint, wrong-ratio
+# deposit, over-withdraw, duplicate pool output).
+echo ""
+echo "110. complex/amm_pool (constant-product AMM)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/amm_pool.cabol -o examples/complex/amm_pool.uplc -O 1 >/dev/null 2>&1
+AMM_HASH="abababababababababababababababababababababababababababab"
+AMM_POL_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+AMM_NAME_A="5441"
+AMM_POL_B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+AMM_NAME_B="5442"
+AMM_POL_LP="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+AMM_NAME_LP="4c50"
+AMM_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${AMM_HASH}], Constr 1 []]"
+AMM_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+amm_datum () {
+  echo "Constr 0 [B #${AMM_POL_A}, B #${AMM_NAME_A}, B #${AMM_POL_B}, B #${AMM_NAME_B}, B #${AMM_POL_LP}, B #${AMM_NAME_LP}, I ${1}, I ${2}, I ${3}, I 30]"
+}
+AMM_DATUM_INIT=$(amm_datum 1000 2000 100)
+AMM_POOL_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+amm_pool_in () {
+  echo "Constr 0 [$AMM_POOL_REF, Constr 0 [$AMM_SCRIPT_ADDR, Map [(B #${AMM_POL_A}, Map [(B #${AMM_NAME_A}, I ${2})]), (B #${AMM_POL_B}, Map [(B #${AMM_NAME_B}, I ${3})])], Constr 2 [${1}], Constr 1 []]]"
+}
+amm_pool_out () {
+  local addr="${4:-$AMM_SCRIPT_ADDR}"
+  echo "Constr 0 [$addr, Map [(B #${AMM_POL_A}, Map [(B #${AMM_NAME_A}, I ${2})]), (B #${AMM_POL_B}, Map [(B #${AMM_NAME_B}, I ${3})])], Constr 2 [${1}], Constr 1 []]"
+}
+AMM_POOL_IN=$(amm_pool_in "$AMM_DATUM_INIT" 1000 2000)
+amm_ti () {
+  echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+}
+amm_ctx () {
+  echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$AMM_POOL_REF, Constr 0 [$AMM_DATUM_INIT]]]))"
+}
+AMM_MINT_EMPTY="Map []"
+
+# --- Happy: SWAP A→B (100 A in → 181 B out under 0.3% fee) ---
+AMM_DATUM_SWAP=$(amm_datum 1100 1819 100)
+AMM_POOL_OUT_SWAP=$(amm_pool_out "$AMM_DATUM_SWAP" 1100 1819)
+AMM_RED_SWAP_AB="Constr 0 [I 0, I 100, I 0, I 0, I 180]"
+run_test "valid: SWAP A→B (100→181, k preserved)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_SWAP]" "$AMM_MINT_EMPTY")" "$AMM_RED_SWAP_AB")" true
+
+# --- Happy: SWAP B→A (100 B in → 47 A out) ---
+AMM_DATUM_SWAP_BA=$(amm_datum 953 2100 100)
+AMM_POOL_OUT_BA=$(amm_pool_out "$AMM_DATUM_SWAP_BA" 953 2100)
+AMM_RED_SWAP_BA="Constr 0 [I 1, I 0, I 100, I 47, I 0]"
+run_test "valid: SWAP B→A (100→47, k preserved)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_BA]" "$AMM_MINT_EMPTY")" "$AMM_RED_SWAP_BA")" true
+
+# --- Happy: DEPOSIT (in-ratio 100 A + 200 B → 10 LP) ---
+AMM_DATUM_DEP=$(amm_datum 1100 2200 110)
+AMM_POOL_OUT_DEP=$(amm_pool_out "$AMM_DATUM_DEP" 1100 2200)
+AMM_RED_DEP="Constr 0 [I 2, I 100, I 200, I 0, I 10]"
+AMM_MINT_DEP="Map [(B #${AMM_POL_LP}, Map [(B #${AMM_NAME_LP}, I 10)])]"
+run_test "valid: DEPOSIT in pool ratio (100A + 200B → +10 LP)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_DEP]" "$AMM_MINT_DEP")" "$AMM_RED_DEP")" true
+
+# --- Happy: WITHDRAW (burn 10 LP → 100 A + 200 B) ---
+AMM_DATUM_WIT=$(amm_datum 900 1800 90)
+AMM_POOL_OUT_WIT=$(amm_pool_out "$AMM_DATUM_WIT" 900 1800)
+AMM_RED_WIT="Constr 0 [I 3, I 10, I 0, I 100, I 200]"
+AMM_MINT_WIT="Map [(B #${AMM_POL_LP}, Map [(B #${AMM_NAME_LP}, I -10)])]"
+run_test "valid: WITHDRAW (burn 10 LP → 100A, 200B)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_WIT]" "$AMM_MINT_WIT")" "$AMM_RED_WIT")" true
+
+# --- Reject: SWAP slippage (MIN-OUT-B = 200 > dy 181) ---
+AMM_RED_SWAP_SLIP="Constr 0 [I 0, I 100, I 0, I 0, I 200]"
+run_test "invalid: SWAP A→B slippage (MIN-OUT > dy)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_SWAP]" "$AMM_MINT_EMPTY")" "$AMM_RED_SWAP_SLIP")" false
+
+# --- Reject: pool output redirected to user wallet ---
+AMM_POOL_OUT_HIJACK=$(amm_pool_out "$AMM_DATUM_SWAP" 1100 1819 "$AMM_USER_ADDR")
+run_test "invalid: pool output redirected to user address" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_HIJACK]" "$AMM_MINT_EMPTY")" "$AMM_RED_SWAP_AB")" false
+
+# --- Reject: tampered output datum (B-reserve off by one) ---
+AMM_DATUM_BADRES=$(amm_datum 1100 1818 100)
+AMM_POOL_OUT_BADRES=$(amm_pool_out "$AMM_DATUM_BADRES" 1100 1819)
+run_test "invalid: output datum reserve-B tampered (1818)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_BADRES]" "$AMM_MINT_EMPTY")" "$AMM_RED_SWAP_AB")" false
+
+# --- Reject: siphoned value (pool output value B=1500 ≠ datum) ---
+AMM_POOL_OUT_SIPHON=$(amm_pool_out "$AMM_DATUM_SWAP" 1100 1500)
+run_test "invalid: pool value B siphoned (1500 ≠ datum 1819)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_SIPHON]" "$AMM_MINT_EMPTY")" "$AMM_RED_SWAP_AB")" false
+
+# --- Reject: ghost LP mint during swap ---
+AMM_MINT_GHOST="Map [(B #${AMM_POL_LP}, Map [(B #${AMM_NAME_LP}, I 5)])]"
+run_test "invalid: ghost LP mint during swap (expected 0)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_SWAP]" "$AMM_MINT_GHOST")" "$AMM_RED_SWAP_AB")" false
+
+# --- Reject: DEPOSIT wrong ratio (100 A + 300 B, not 1:2) ---
+AMM_DATUM_DEP_BAD=$(amm_datum 1100 2300 110)
+AMM_POOL_OUT_DEP_BAD=$(amm_pool_out "$AMM_DATUM_DEP_BAD" 1100 2300)
+AMM_RED_DEP_BAD="Constr 0 [I 2, I 100, I 300, I 0, I 10]"
+run_test "invalid: DEPOSIT wrong ratio (100A + 300B)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_DEP_BAD]" "$AMM_MINT_DEP")" "$AMM_RED_DEP_BAD")" false
+
+# --- Reject: WITHDRAW exceeds LP-SUPPLY (burn 200 > 100) ---
+AMM_DATUM_WIT_BIG=$(amm_datum 0 0 -100)
+AMM_POOL_OUT_WIT_BIG=$(amm_pool_out "$AMM_DATUM_WIT_BIG" 0 0)
+AMM_RED_WIT_BIG="Constr 0 [I 3, I 200, I 0, I 100, I 200]"
+AMM_MINT_WIT_BIG="Map [(B #${AMM_POL_LP}, Map [(B #${AMM_NAME_LP}, I -200)])]"
+run_test "invalid: WITHDRAW exceeds LP supply (200 > 100)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_WIT_BIG]" "$AMM_MINT_WIT_BIG")" "$AMM_RED_WIT_BIG")" false
+
+# --- Reject: duplicate pool output (count > 1) ---
+AMM_DUP_OUT=$(amm_pool_out "$AMM_DATUM_SWAP" 1100 1819)
+run_test "invalid: duplicate pool output (count > 1)" \
+  "examples/complex/amm_pool.uplc" \
+  "$(amm_ctx "$(amm_ti "List [$AMM_POOL_IN]" "List [$AMM_POOL_OUT_SWAP, $AMM_DUP_OUT]" "$AMM_MINT_EMPTY")" "$AMM_RED_SWAP_AB")" false
+
+# --- Test 111: complex/amm_lp_mint (LP token minting policy) ---
+#
+# Thin policy: requires a pool UTxO at AMM-POOL hash to be spent.
+# The pool spending validator enforces the mint delta separately.
+echo ""
+echo "111. complex/amm_lp_mint (LP minting policy)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/amm_lp_mint.cabol -o examples/complex/amm_lp_mint.uplc -O 1 >/dev/null 2>&1
+LP_ANY_DATUM="Constr 0 []"
+LP_POOL_IN="Constr 0 [$AMM_POOL_REF, Constr 0 [$AMM_SCRIPT_ADDR, Map [], Constr 2 [$LP_ANY_DATUM], Constr 1 []]]"
+LP_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+LP_USER_IN="Constr 0 [$LP_USER_REF, Constr 0 [$AMM_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+LP_MINT_OK="Map [(B #${AMM_POL_LP}, Map [(B #${AMM_NAME_LP}, I 10)])]"
+lp_ctx () {
+  local ti="$1"
+  echo "(con data (Constr 0 [${ti}, Constr 0 [], Constr 0 [B #${AMM_POL_LP}]]))"
+}
+run_test "valid: LP mint with pool UTxO spent" \
+  "examples/complex/amm_lp_mint.uplc" \
+  "$(lp_ctx "$(amm_ti "List [$LP_POOL_IN]" "List []" "$LP_MINT_OK")")" true
+run_test "invalid: LP mint without pool spend" \
+  "examples/complex/amm_lp_mint.uplc" \
+  "$(lp_ctx "$(amm_ti "List [$LP_USER_IN]" "List []" "$LP_MINT_OK")")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

@@ -874,3 +874,332 @@ let read_input_datum_field_lookup ctx
       (bind_primop PUnListData [TVar inputs_d] inputs_l
         (TLet (walker_fn, fix_term,
           TApp (TVar walker_fn, [TVar inputs_l])))))
+
+(** {2 Output-side mirrors of the input-side walkers}
+
+    Symmetric helpers that fold over [txInfo.outputs] instead of
+    [txInfo.inputs]. The CABOL surface exposes them as:
+
+      CALL "count-tx-outputs-at-script" USING hash      RETURNING N.
+      CALL "sum-output-value-at-script" USING hash p n  RETURNING amt.
+      CALL "read-output-datum-field-int"   USING hash i RETURNING v.
+      CALL "read-output-datum-field-bytes" USING hash i RETURNING v.
+
+    Differences from the input-side helpers:
+      - iterate field 2 (outputs) of txInfo, not field 0
+      - outputs are directly [TxOut = Constr 0 [Addr, Value,
+        Datum, RefScript]] — no TxInInfo wrapper, so we skip
+        the [access_field_at in_flds 1 txout_d] step. *)
+
+(** count-tx-outputs-at-script: int count of outputs whose
+    address has a ScriptCredential matching [hash_data_term]. *)
+let count_outputs_at_script_lookup ctx ~hash_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d     = fresh_var "cto_outs_d"  in
+  let outs_l     = fresh_var "cto_outs_l"  in
+  let walker_fn  = fresh_var "cto_walker"  in
+  let self_var   = fresh_var "cto_self"    in
+  let lst_var    = fresh_var "cto_lst"     in
+  let acc_var    = fresh_var "cto_acc"     in
+  let zero_v     = fresh_var "cto_zero"    in
+  let one_v      = fresh_var "cto_one"     in
+
+  let head_out   = fresh_var "cto_head"    in
+  let to_flds    = fresh_var "cto_toflds"  in
+  let addr_d     = fresh_var "cto_addr"    in
+  let addr_flds  = fresh_var "cto_aflds"   in
+  let cred_d     = fresh_var "cto_cred"    in
+  let cred_pair  = fresh_var "cto_cpair"   in
+  let cred_tag   = fresh_var "cto_ctag"    in
+  let cred_flds  = fresh_var "cto_cflds"   in
+  let actual_hash = fresh_var "cto_hash"   in
+  let new_acc    = fresh_var "cto_acc1"    in
+  let tail_lst   = fresh_var "cto_tail"    in
+  let is_empty   = fresh_var "cto_empty"   in
+  let is_script  = fresh_var "cto_isscr"   in
+  let hash_eq    = fresh_var "cto_hashe"   in
+  let one_int    = fresh_var "cto_scrone"  in
+  let hash_var   = fresh_var "cto_hash_b"  in
+
+  let k_empty    = fresh_cont "cto_empk"   in
+  let k_isscr    = fresh_cont "cto_iscr"   in
+  let k_match    = fresh_cont "cto_mtk"    in
+  let k_add      = fresh_cont "cto_addk"   in
+
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let on_hash_match =
+    TLetCont (k_add, [new_acc],
+      recurse_with (TVar new_acc),
+      TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_hash_match, recurse_with (TVar acc_var)),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_out
+      (unpack_constr_fields head_out to_flds
+        (access_field_at to_flds
+           Cabol_common.Plutus_v3.TxOut.address addr_d
+          (unpack_constr_fields addr_d addr_flds
+            (access_field_at addr_flds 0 cred_d
+              (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                (bind_primop PFstPair [TVar cred_pair] cred_tag
+                  (TLet (one_int, mk_value (VInt 1),
+                    TLetCont (k_isscr, [is_script],
+                      TIf (TVar is_script, check_hash,
+                           recurse_with (TVar acc_var)),
+                      TPrimApp (PEq,
+                        [TVar cred_tag; TVar one_int], k_isscr)))))))))) in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (one_v, mk_value (VInt 1),
+      extract_txinfo_field txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+        (bind_primop PUnListData [TVar outs_d] outs_l
+          (TLet (walker_fn, fix_term,
+            TLet (zero_v, mk_value (VInt 0),
+              TApp (TVar walker_fn, [TVar outs_l; TVar zero_v])))))))
+
+(** sum-output-value-at-script: aggregate (policy, name) amount
+    across every output whose address has a ScriptCredential
+    matching [hash_data_term]. *)
+let sum_output_value_at_script_lookup ctx
+    ~hash_data_term ~policy_data_term ~name_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d     = fresh_var "sov_outs_d"  in
+  let outs_l     = fresh_var "sov_outs_l"  in
+  let walker_fn  = fresh_var "sov_walker"  in
+  let self_var   = fresh_var "sov_self"    in
+  let lst_var    = fresh_var "sov_lst"     in
+  let acc_var    = fresh_var "sov_acc"     in
+  let zero_v     = fresh_var "sov_zero"    in
+
+  let hash_var   = fresh_var "sov_hash_b"   in
+  let policy_var = fresh_var "sov_policy_b" in
+  let name_var   = fresh_var "sov_name_b"   in
+  let policy_ref = TVar policy_var in
+  let name_ref   = TVar name_var   in
+
+  let head_out   = fresh_var "sov_head"    in
+  let to_flds    = fresh_var "sov_toflds"  in
+  let addr_d     = fresh_var "sov_addr"    in
+  let addr_flds  = fresh_var "sov_aflds"   in
+  let cred_d     = fresh_var "sov_cred"    in
+  let cred_pair  = fresh_var "sov_cpair"   in
+  let cred_tag   = fresh_var "sov_ctag"    in
+  let cred_flds  = fresh_var "sov_cflds"   in
+  let actual_hash = fresh_var "sov_ahash"  in
+  let value_d    = fresh_var "sov_val"     in
+  let outer_pairs = fresh_var "sov_outer"  in
+  let amt_var    = fresh_var "sov_amt"     in
+  let new_acc    = fresh_var "sov_acc1"    in
+  let tail_lst   = fresh_var "sov_tail"    in
+  let is_empty   = fresh_var "sov_empty"   in
+  let is_script  = fresh_var "sov_isscr"   in
+  let hash_eq    = fresh_var "sov_hashe"   in
+  let one_int    = fresh_var "sov_one_t"   in
+
+  let k_empty    = fresh_cont "sov_empk"   in
+  let k_isscr    = fresh_cont "sov_iscr"   in
+  let k_match    = fresh_cont "sov_mtk"    in
+  let k_add      = fresh_cont "sov_addk"   in
+
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let on_hash_match =
+    access_field_at to_flds
+      Cabol_common.Plutus_v3.TxOut.value value_d
+      (bind_primop PUnMapData [TVar value_d] outer_pairs
+        (TLet (amt_var,
+          value_of_asset_lookup
+            ~policy_data_term:policy_ref ~name_data_term:name_ref
+            (TVar outer_pairs),
+          TLetCont (k_add, [new_acc],
+            recurse_with (TVar new_acc),
+            TPrimApp (PAdd, [TVar acc_var; TVar amt_var], k_add)))))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_hash_match, recurse_with (TVar acc_var)),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_out
+      (unpack_constr_fields head_out to_flds
+        (access_field_at to_flds
+           Cabol_common.Plutus_v3.TxOut.address addr_d
+          (unpack_constr_fields addr_d addr_flds
+            (access_field_at addr_flds 0 cred_d
+              (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                (bind_primop PFstPair [TVar cred_pair] cred_tag
+                  (TLet (one_int, mk_value (VInt 1),
+                    TLetCont (k_isscr, [is_script],
+                      TIf (TVar is_script, check_hash,
+                           recurse_with (TVar acc_var)),
+                      TPrimApp (PEq,
+                        [TVar cred_tag; TVar one_int], k_isscr)))))))))) in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+          (bind_primop PUnListData [TVar outs_d] outs_l
+            (TLet (walker_fn, fix_term,
+              TLet (zero_v, mk_value (VInt 0),
+                TApp (TVar walker_fn,
+                  [TVar outs_l; TVar zero_v]))))))))
+
+(** read-output-datum-field-{int,bytes}: find the FIRST output at
+    [hash_data_term], assert its datum is an inline OutputDatum
+    (Constr 2 [Data]), and return field [field_idx] of the inner
+    Data Constr — unwrapped via [unwrap_op] (PUnIData or PUnBData).
+    Aborts via TError if no output matches or the datum isn't
+    inline. *)
+let read_output_datum_field_lookup ctx
+    ~hash_data_term ~field_idx ~unwrap_op =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d     = fresh_var "rod_outs_d"  in
+  let outs_l     = fresh_var "rod_outs_l"  in
+  let walker_fn  = fresh_var "rod_walker"  in
+  let self_var   = fresh_var "rod_self"    in
+  let lst_var    = fresh_var "rod_lst"     in
+
+  let hash_var   = fresh_var "rod_hash_b"  in
+
+  let head_out   = fresh_var "rod_head"    in
+  let to_flds    = fresh_var "rod_toflds"  in
+  let addr_d     = fresh_var "rod_addr"    in
+  let addr_flds  = fresh_var "rod_aflds"   in
+  let cred_d     = fresh_var "rod_cred"    in
+  let cred_pair  = fresh_var "rod_cpair"   in
+  let cred_tag   = fresh_var "rod_ctag"    in
+  let cred_flds  = fresh_var "rod_cflds"   in
+  let actual_hash = fresh_var "rod_ahash"  in
+  let datum_d    = fresh_var "rod_dat_d"   in
+  let datum_pair = fresh_var "rod_dat_p"   in
+  let datum_tag  = fresh_var "rod_dat_t"   in
+  let datum_flds = fresh_var "rod_dat_f"   in
+  let inline_d   = fresh_var "rod_inl_d"   in
+  let inline_pair = fresh_var "rod_inl_p"  in
+  let inline_flds = fresh_var "rod_inl_f"  in
+  let target_d   = fresh_var "rod_tgt_d"   in
+  let result_var = fresh_var "rod_result"  in
+  let tail_lst   = fresh_var "rod_tail"    in
+  let is_empty   = fresh_var "rod_empty"   in
+  let is_script  = fresh_var "rod_isscr"   in
+  let hash_eq    = fresh_var "rod_hashe"   in
+  let is_inline  = fresh_var "rod_isinl"   in
+  let one_int    = fresh_var "rod_one_t"   in
+  let two_int    = fresh_var "rod_two_t"   in
+
+  let k_empty    = fresh_cont "rod_empk"   in
+  let k_isscr    = fresh_cont "rod_iscr"   in
+  let k_match    = fresh_cont "rod_mtk"    in
+  let k_isinl    = fresh_cont "rod_inlk"   in
+
+  let recurse_tail =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst]))
+  in
+  let on_match =
+    access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
+      (bind_primop PUnConstrData [TVar datum_d] datum_pair
+        (bind_primop PFstPair [TVar datum_pair] datum_tag
+          (TLet (two_int, mk_value (VInt 2),
+            TLetCont (k_isinl, [is_inline],
+              TIf (TVar is_inline,
+                bind_primop PSndPair [TVar datum_pair] datum_flds
+                  (bind_primop PHeadList [TVar datum_flds] inline_d
+                    (bind_primop PUnConstrData [TVar inline_d] inline_pair
+                      (bind_primop PSndPair [TVar inline_pair] inline_flds
+                        (access_field_at inline_flds field_idx target_d
+                          (bind_primop unwrap_op [TVar target_d] result_var
+                            (TVar result_var)))))),
+                mk_error "matched output lacks inline datum"),
+              TPrimApp (PEq, [TVar datum_tag; TVar two_int], k_isinl))))))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_match, recurse_tail),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_out
+      (unpack_constr_fields head_out to_flds
+        (access_field_at to_flds
+           Cabol_common.Plutus_v3.TxOut.address addr_d
+          (unpack_constr_fields addr_d addr_flds
+            (access_field_at addr_flds 0 cred_d
+              (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                (bind_primop PFstPair [TVar cred_pair] cred_tag
+                  (TLet (one_int, mk_value (VInt 1),
+                    TLetCont (k_isscr, [is_script],
+                      TIf (TVar is_script, check_hash, recurse_tail),
+                      TPrimApp (PEq,
+                        [TVar cred_tag; TVar one_int], k_isscr)))))))))) in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+           mk_error "no output found at expected script-hash",
+           inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          walker_body])])])
+  in
+  TLet (hash_var, hash_data_term,
+    extract_txinfo_field txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+      (bind_primop PUnListData [TVar outs_d] outs_l
+        (TLet (walker_fn, fix_term,
+          TApp (TVar walker_fn, [TVar outs_l])))))
