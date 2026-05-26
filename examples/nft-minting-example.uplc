@@ -10,18 +10,18 @@
                        [(lam v3_mint_pair
                           [(lam v3_mint_fields
                              [(lam CURRENT_POLICY_ID
-                                [(lam nil_186
-                                   [(lam idx_d_187
-                                      [(lam ref_list_188
-                                         [(lam hash_d_189
-                                            [(lam ref_fields_190
+                                [(lam nil_182
+                                   [(lam idx_d_183
+                                      [(lam ref_list_184
+                                         [(lam hash_d_185
+                                            [(lam ref_fields_186
                                                [(lam MINT_AUTH_UTXO
                                                   (force
                                                     [(force
                                                        (builtin ifThenElse))
-                                                      [(lam cc_unwrapped_184
+                                                      [(lam cc_unwrapped_180
                                                          [(builtin equalsInteger)
-                                                           cc_unwrapped_184
+                                                           cc_unwrapped_180
                                                            (con integer 0)])
                                                         [(builtin unIData)
                                                           [(force
@@ -32,20 +32,20 @@
                                                               [(builtin unConstrData)
                                                                 MINT_REDEEMER]]]]]
                                                       (delay
-                                                        [(lam count_items_82
-                                                           [(lam pair_106
-                                                              [(lam txfields_104
-                                                                 [(lam fld_101
-                                                                    [(lam fld_list_102
+                                                        [(lam count_items_78
+                                                           [(lam pair_102
+                                                              [(lam txfields_100
+                                                                 [(lam fld_97
+                                                                    [(lam fld_list_98
                                                                     [(lam WS_COUNT
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [(lam eq_result_113
+                                                                    [(lam eq_result_109
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    eq_result_113
+                                                                    eq_result_109
                                                                     (delay
                                                                     (con bool False))
                                                                     (delay
@@ -56,24 +56,24 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam pair_154
-                                                                    [(lam txfields_144
-                                                                    [(lam tl_145
-                                                                    [(lam tl_146
-                                                                    [(lam tl_147
-                                                                    [(lam tl_148
-                                                                    [(lam mint_114
-                                                                    [(lam mentries_115
-                                                                    [(lam count_assets_116
+                                                                    [(lam pair_150
+                                                                    [(lam txfields_140
+                                                                    [(lam tl_141
+                                                                    [(lam tl_142
+                                                                    [(lam tl_143
+                                                                    [(lam tl_144
+                                                                    [(lam mint_110
+                                                                    [(lam mentries_111
+                                                                    [(lam count_assets_112
                                                                     [(lam WS_COUNT
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [(lam eq_result_161
+                                                                    [(lam eq_result_157
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    eq_result_161
+                                                                    eq_result_157
                                                                     (delay
                                                                     (con bool False))
                                                                     (delay
@@ -84,48 +84,48 @@
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam WS_QTY_uw_174
+                                                                    [(lam WS_QTY_uw_170
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [(lam eq_result_180
+                                                                    [(lam eq_result_176
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    eq_result_180
+                                                                    eq_result_176
                                                                     (delay
                                                                     (con bool False))
                                                                     (delay
                                                                     (con bool True))]))
                                                                     [(builtin equalsInteger)
-                                                                    WS_QTY_uw_174
+                                                                    WS_QTY_uw_170
                                                                     (con integer 1)]]
                                                                     (delay
                                                                     (error))
                                                                     (delay
                                                                     (con unit ()))]))
                                                                     [(builtin unIData)
-                                                                    [(lam mentries_162
-                                                                    [(lam elem_164
-                                                                    [(lam inner_map_166
-                                                                    [(lam inner_entries_167
-                                                                    [(lam inner_head_168
+                                                                    [(lam mentries_158
+                                                                    [(lam elem_160
+                                                                    [(lam inner_map_162
+                                                                    [(lam inner_entries_163
+                                                                    [(lam inner_head_164
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    inner_head_168])
+                                                                    inner_head_164])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    inner_entries_167]])
+                                                                    inner_entries_163]])
                                                                     [(builtin unMapData)
-                                                                    inner_map_166]])
+                                                                    inner_map_162]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    elem_164]])
+                                                                    elem_160]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    mentries_162]])
+                                                                    mentries_158]])
                                                                     [(builtin unMapData)
                                                                     [(force
                                                                     (builtin headList))
@@ -142,8 +142,8 @@
                                                                     (builtin sndPair)))
                                                                     [(builtin unConstrData)
                                                                     NFT_CONTEXT]]]]]]]]]]])]))
-                                                                    [count_assets_116
-                                                                    mentries_115
+                                                                    [count_assets_112
+                                                                    mentries_111
                                                                     (con integer 0)]])
                                                                     [(lam f
                                                                     [(lam x
@@ -155,35 +155,35 @@
                                                                     (lam v
                                                                     [x x v])])])
                                                                     (lam self
-                                                                    (lam entries_117
-                                                                    (lam acc_118
-                                                                    [(lam empty_119
+                                                                    (lam entries_113
+                                                                    (lam acc_114
+                                                                    [(lam empty_115
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    empty_119
+                                                                    empty_115
                                                                     (delay
-                                                                    acc_118)
+                                                                    acc_114)
                                                                     (delay
-                                                                    [(lam entry_121
-                                                                    [(lam epol_123
-                                                                    [(lam rest_125
-                                                                    [(lam match_127
+                                                                    [(lam entry_117
+                                                                    [(lam epol_119
+                                                                    [(lam rest_121
+                                                                    [(lam match_123
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    match_127
+                                                                    match_123
                                                                     (delay
-                                                                    [(lam imap_129
-                                                                    [(lam ientries_131
-                                                                    [(lam count_inner_133
-                                                                    [(lam nacc_142
+                                                                    [(lam imap_125
+                                                                    [(lam ientries_127
+                                                                    [(lam count_inner_129
+                                                                    [(lam nacc_138
                                                                     [self
-                                                                    rest_125
-                                                                    nacc_142])
-                                                                    [count_inner_133
-                                                                    ientries_131
-                                                                    acc_118]])
+                                                                    rest_121
+                                                                    nacc_138])
+                                                                    [count_inner_129
+                                                                    ientries_127
+                                                                    acc_114]])
                                                                     [(lam f
                                                                     [(lam x
                                                                     [f
@@ -194,91 +194,91 @@
                                                                     (lam v
                                                                     [x x v])])])
                                                                     (lam inner_self
-                                                                    (lam ilist_134
-                                                                    (lam iacc_135
-                                                                    [(lam iempty_136
+                                                                    (lam ilist_130
+                                                                    (lam iacc_131
+                                                                    [(lam iempty_132
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    iempty_136
+                                                                    iempty_132
                                                                     (delay
-                                                                    iacc_135)
+                                                                    iacc_131)
                                                                     (delay
-                                                                    [(lam itail_138
-                                                                    [(lam niacc_141
+                                                                    [(lam itail_134
+                                                                    [(lam niacc_137
                                                                     [inner_self
-                                                                    itail_138
-                                                                    niacc_141])
+                                                                    itail_134
+                                                                    niacc_137])
                                                                     [(builtin addInteger)
-                                                                    iacc_135
+                                                                    iacc_131
                                                                     (con integer 1)]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    ilist_134]])]))
+                                                                    ilist_130]])]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    ilist_134]])))]])
+                                                                    ilist_130]])))]])
                                                                     [(builtin unMapData)
-                                                                    imap_129]])
+                                                                    imap_125]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    entry_121]])
+                                                                    entry_117]])
                                                                     (delay
                                                                     [self
-                                                                    rest_125
-                                                                    acc_118])]))
+                                                                    rest_121
+                                                                    acc_114])]))
                                                                     [(builtin equalsData)
-                                                                    epol_123
+                                                                    epol_119
                                                                     CURRENT_POLICY_ID]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    entries_117]])
+                                                                    entries_113]])
                                                                     [(force
                                                                     (force
                                                                     (builtin fstPair)))
-                                                                    entry_121]])
+                                                                    entry_117]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    entries_117]])]))
+                                                                    entries_113]])]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    entries_117]])))]])
+                                                                    entries_113]])))]])
                                                                     [(builtin unMapData)
-                                                                    mint_114]])
+                                                                    mint_110]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    tl_148]])
+                                                                    tl_144]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    tl_147]])
+                                                                    tl_143]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    tl_146]])
+                                                                    tl_142]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    tl_145]])
+                                                                    tl_141]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    txfields_144]])
+                                                                    txfields_140]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    pair_154]])
+                                                                    pair_150]])
                                                                     [(builtin unConstrData)
                                                                     NFT_CONTEXT]])]))
-                                                                    [count_items_82
-                                                                    fld_list_102
+                                                                    [count_items_78
+                                                                    fld_list_98
                                                                     (con integer 0)]])
                                                                     [(builtin unListData)
-                                                                    fld_101]])
+                                                                    fld_97]])
                                                                    [(force
                                                                     (builtin headList))
-                                                                    txfields_104]])
+                                                                    txfields_100]])
                                                                 [(force
                                                                    (force
                                                                     (builtin sndPair)))
-                                                                  pair_106]])
+                                                                  pair_102]])
                                                              [(builtin unConstrData)
                                                                NFT_CONTEXT]])
                                                           [(lam f
@@ -291,66 +291,66 @@
                                                                    (lam v
                                                                     [x x v])])])
                                                             (lam self
-                                                              (lam lst_83
-                                                                (lam acc_84
-                                                                  [(lam is_null_90
+                                                              (lam lst_79
+                                                                (lam acc_80
+                                                                  [(lam is_null_86
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    is_null_90
+                                                                    is_null_86
                                                                     (delay
-                                                                    acc_84)
+                                                                    acc_80)
                                                                     (delay
-                                                                    [(lam head_91
-                                                                    [(lam ii_pair_95
-                                                                    [(lam ii_fields_96
-                                                                    [(lam ii_ref_97
-                                                                    [(lam is_eq_92
-                                                                    [(lam tail_93
+                                                                    [(lam head_87
+                                                                    [(lam ii_pair_91
+                                                                    [(lam ii_fields_92
+                                                                    [(lam ii_ref_93
+                                                                    [(lam is_eq_88
+                                                                    [(lam tail_89
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    is_eq_92
+                                                                    is_eq_88
                                                                     (delay
-                                                                    [(lam new_acc_94
+                                                                    [(lam new_acc_90
                                                                     [self
-                                                                    tail_93
-                                                                    new_acc_94])
+                                                                    tail_89
+                                                                    new_acc_90])
                                                                     [(builtin addInteger)
-                                                                    acc_84
+                                                                    acc_80
                                                                     (con integer 1)]])
                                                                     (delay
                                                                     [self
-                                                                    tail_93
-                                                                    acc_84])]))
+                                                                    tail_89
+                                                                    acc_80])]))
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    lst_83]])
+                                                                    lst_79]])
                                                                     [(builtin equalsData)
-                                                                    ii_ref_97
+                                                                    ii_ref_93
                                                                     MINT_AUTH_UTXO]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    ii_fields_96]])
+                                                                    ii_fields_92]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    ii_pair_95]])
+                                                                    ii_pair_91]])
                                                                     [(builtin unConstrData)
-                                                                    head_91]])
+                                                                    head_87]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    lst_83]])]))
+                                                                    lst_79]])]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    lst_83]])))]])
+                                                                    lst_79]])))]])
                                                       (delay
                                                         (force
                                                           [(force
                                                              (builtin ifThenElse))
-                                                            [(lam cc_unwrapped_80
+                                                            [(lam cc_unwrapped_76
                                                                [(builtin equalsInteger)
-                                                                 cc_unwrapped_80
+                                                                 cc_unwrapped_76
                                                                  (con integer 1)])
                                                               [(builtin unIData)
                                                                 [(force
@@ -390,29 +390,25 @@
                                                                     (error))
                                                                     (delay
                                                                     [(lam WS_QTY_uw_66
-                                                                    [(lam WS_QTY_PLUS_ONE
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    [(lam eq_result_76
+                                                                    [(lam eq_result_72
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    eq_result_76
+                                                                    eq_result_72
                                                                     (delay
                                                                     (con bool False))
                                                                     (delay
                                                                     (con bool True))]))
                                                                     [(builtin equalsInteger)
-                                                                    WS_QTY_PLUS_ONE
-                                                                    (con integer 0)]]
+                                                                    WS_QTY_uw_66
+                                                                    (con integer -1)]]
                                                                     (delay
                                                                     (error))
                                                                     (delay
                                                                     (con unit ()))]))
-                                                                    [(builtin addInteger)
-                                                                    WS_QTY_uw_66
-                                                                    (con integer 1)]])
                                                                     [(builtin unIData)
                                                                     [(lam mentries_54
                                                                     [(lam elem_56
@@ -598,15 +594,15 @@
                                                                     (error))]))]))]))
                                                  [(builtin constrData)
                                                    (con integer 0)
-                                                   ref_fields_190]])
+                                                   ref_fields_186]])
                                               [(force (builtin mkCons))
-                                                hash_d_189
-                                                ref_list_188]])
+                                                hash_d_185
+                                                ref_list_184]])
                                            [(builtin bData)
                                              (con bytestring #1234567890123456789012345678901234567890123456789012345678901234)]])
                                         [(force (builtin mkCons))
-                                          idx_d_187
-                                          nil_186]])
+                                          idx_d_183
+                                          nil_182]])
                                      [(builtin iData) (con integer 0)]])
                                   [(builtin mkNilData) (con unit ())]])
                                [(force (builtin headList)) v3_mint_fields]])

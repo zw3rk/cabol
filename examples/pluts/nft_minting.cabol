@@ -25,7 +25,6 @@
        01 WS-MINT.
           05 WS-COUNT             PIC 9(5) VALUE ZERO.
           05 WS-QTY               PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-QTY-PLUS-ONE      PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
        01 MINT-REDEEMER.
@@ -74,8 +73,7 @@
                     REJECT BECAUSE "Must burn exactly one asset"
                  END-IF
                  MOVE SCR-MINTED-QTY(1) TO WS-QTY
-                 COMPUTE WS-QTY-PLUS-ONE = WS-QTY + 1
-                 IF WS-QTY-PLUS-ONE IS NOT EQUAL TO 0
+                 IF WS-QTY IS NOT EQUAL TO -1
                     REJECT BECAUSE "Burn quantity must be -1"
                  END-IF
 

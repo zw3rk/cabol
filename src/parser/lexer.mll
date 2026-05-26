@@ -32,6 +32,29 @@ let get_string () = Buffer.contents string_buffer
 (** Convert string to uppercase for keyword matching *)
 let to_upper s = String.uppercase_ascii s
 
+(** Track the last token emitted to the parser. The [`-` / digit] lex
+    rule reads this to decide whether a [`-`] immediately followed by
+    digits is a negative integer literal (after a non-value-producing
+    token like EQUAL / TO / COMMA / LPAREN — the digit run is consumed
+    as the literal's magnitude) or a binary subtraction operator
+    (after an expression-ending token: IDENTIFIER / INTEGER_LITERAL /
+    RPAREN / STRING_LITERAL / level numbers — the digit run is left
+    alone and the next lex emits it as its own INTEGER_LITERAL).
+
+    Reset to [None] in [from_string] / [from_channel] so successive
+    parses don't carry state across. *)
+let prev_emitted_token : Parser.token option ref = ref None
+
+let is_value_producing_token = function
+  | Some (Parser.IDENTIFIER _ | Parser.INTEGER_LITERAL _
+         | Parser.STRING_LITERAL _ | Parser.RPAREN
+         | Parser.ZERO | Parser.ZEROS | Parser.ZEROES
+         | Parser.SPACES | Parser.TRUE | Parser.FALSE
+         | Parser.LEVEL01 | Parser.LEVEL05 | Parser.LEVEL10
+         | Parser.LEVEL15 | Parser.LEVEL20 | Parser.LEVEL25
+         | Parser.LEVEL77 | Parser.LEVEL88) -> true
+  | _ -> false
+
 (** Decode a hex string of even length over [0-9a-fA-F] to a raw
     byte string. Used by the x"…" hex-literal lex rule so contracts
     can embed binary bytestrings inline — needed for CIP-68
@@ -115,7 +138,47 @@ rule token = parse
   (* Operators and delimiters *)
   | '.'           { DOT }
   | '+'           { PLUS }
-  | '-'           { MINUS }
+  (* Signed integer literal vs binary subtraction. The pattern
+     greedily matches `-` plus optional digit-run. OCamllex's
+     longest-match rule means the `-` alone falls out when no
+     digit follows (e.g. `- ` or `-X`). When digits DO follow:
+
+       - Binary-subtraction context (prev token was an
+         expression-ending value: IDENT / INT / RPAREN / level
+         / TRUE / FALSE / …): push the digits back into the
+         lex buffer and emit MINUS. The next lex re-reads the
+         digits as their own INTEGER_LITERAL.
+       - Otherwise (after EQUAL / TO / COMMA / LPAREN / MOVE /
+         CALL / start-of-input / …): consume the digit run and
+         emit INTEGER_LITERAL(-n).
+
+     Only lex_curr_pos is adjusted on push-back — the resulting
+     positional drift of subsequent token positions by len(digits)
+     is the same trade-off [pic_clause] already accepts for its
+     period push-back. *)
+  | '-' (digit+ as i)? {
+      match i with
+      | None -> MINUS
+      | Some s ->
+          if is_value_producing_token !prev_emitted_token then begin
+            (* Push the digits back into the lex buffer so the next
+               call emits them as their own INTEGER_LITERAL. Rewind
+               both lex_curr_pos (byte index in the buffer) AND
+               lex_curr_p.pos_cnum (the line-relative column used
+               by the parser for $endpos / $startpos reporting) so
+               subsequent token positions stay correct. Digit runs
+               can't contain newlines, so pos_lnum / pos_bol need
+               no adjustment. *)
+            let len = String.length s in
+            lexbuf.lex_curr_pos <- lexbuf.lex_curr_pos - len;
+            lexbuf.lex_curr_p <- {
+              lexbuf.lex_curr_p with
+              pos_cnum = lexbuf.lex_curr_p.pos_cnum - len
+            };
+            MINUS
+          end else
+            INTEGER_LITERAL (- (int_of_string s))
+    }
   | '*'           { MULTIPLY }
   | '/'           { DIVIDE }
   | '='           { EQUAL }
@@ -410,36 +473,48 @@ let pic_mode = ref false
 (** Queue for tokens that need to be returned *)
 let token_queue = Queue.create ()
 
+(** Reset module-level lexer state at the start of a new parse so
+    state from a previous parse (PIC mode, queued tokens, the
+    [`-` / digit] previous-token tracker) doesn't leak across. *)
+let reset_state () =
+  pic_mode := false;
+  Queue.clear token_queue;
+  prev_emitted_token := None
+
 (** Create a lexer from a string *)
 let from_string filename str =
+  reset_state ();
   let lexbuf = Lexing.from_string str in
   lexbuf.lex_curr_p <- { lexbuf.lex_curr_p with pos_fname = filename };
   lexbuf
 
 (** Create a lexer from a channel *)
 let from_channel filename chan =
+  reset_state ();
   let lexbuf = Lexing.from_channel chan in
   lexbuf.lex_curr_p <- { lexbuf.lex_curr_p with pos_fname = filename };
   lexbuf
 
 (** Get the next token *)
 let next_token lexbuf =
-  (* Check if we have queued tokens first *)
-  if not (Queue.is_empty token_queue) then
-    Queue.take token_queue
-  else
-    let tok = 
-      if !pic_mode then begin
-        pic_mode := false;
-        pic_clause lexbuf
-      end else
-        token lexbuf
-    in
-    match tok with
-    | PIC | PICTURE -> 
-        pic_mode := true;
-        tok
-    | _ -> tok
+  let tok =
+    if not (Queue.is_empty token_queue) then
+      Queue.take token_queue
+    else if !pic_mode then begin
+      pic_mode := false;
+      pic_clause lexbuf
+    end else
+      token lexbuf
+  in
+  (* Toggle PIC mode regardless of source (queue or fresh lex) so
+     a PIC token that was queued still arms the next call's
+     pic_clause dispatch. *)
+  (match tok with
+   | PIC | PICTURE -> pic_mode := true
+   | _ -> ());
+  (* Record the emission for the `'-' / digit` lex rule. *)
+  prev_emitted_token := Some tok;
+  tok
 
 (** Convert token to string for debugging *)
 let string_of_token = function
