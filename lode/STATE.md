@@ -1,14 +1,74 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-26 (lexer-level signed-literal fix +
-> 41 example contracts fully tested end-to-end)
+> Last updated: 2026-05-26 (production-grade AMM + output-side
+> primitives — 43 example contracts fully tested end-to-end)
 
 **Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **372 / 372 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **48 / 48 example contracts
+golden UPLC ; **390 / 390 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **50 / 50 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**41 example contracts now fully production-tested in CI**.
+**43 example contracts now fully production-tested in CI**.
+
+Latest round — closes a major production-readiness gap by
+shipping output-side counterparts to every existing input-side
+fold, then exercising them in a full constant-product AMM:
+
+  ─── New CALL primitives (output-side mirrors) ─────────────
+
+  `CALL "count-tx-outputs-at-script"  USING H        RETURNING N`
+  `CALL "sum-output-value-at-script"  USING H POL N  RETURNING V`
+  `CALL "read-output-datum-field-int"    USING H I   RETURNING X`
+  `CALL "read-output-datum-field-bytes"  USING H I   RETURNING X`
+
+  Together with the existing input-side family and the variadic
+  `ASSERT OUTPUT N HAS-DATUM-CONSTR <tag> WITH …`, these unlock
+  full continuing-output validation: aggregate value pinning,
+  unique-output enforcement, structural datum equality, and
+  per-field reads against the post-tx state — all without
+  hardcoding txInfo.outputs indices.
+
+  ─── examples/complex/amm_pool — production-grade AMM ──────
+
+  Uniswap-V2-style x*y=k pool with four redeemer actions
+  (SWAP A→B, SWAP B→A, DEPOSIT, WITHDRAW). Every action runs
+  through five identical continuing-output gates:
+
+    1. count-tx-outputs-at-script(POOL) == 1
+    2. ASSERT OUTPUT 0 AT SCRIPT-HASH POOL
+    3. ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH …10 fields…
+       (immutable config preserved, mutable reserves+LP-supply
+       match the computed transition)
+    4. sum-output-value-at-script(POOL, A) == NEW-RESERVE-A
+       and likewise for B (no value siphoning)
+    5. value-of-mint-asset(LP-POLICY, LP-NAME) == EXPECTED-MINT
+       (0 for swaps, +delta for deposit, -delta for withdraw)
+
+  Per-action invariants on top: SWAP enforces k_new ≥ k_old +
+  MIN-OUT slippage; DEPOSIT requires in-ratio adds via
+  cross-multiplication; WITHDRAW caps LP-burn at LP-SUPPLY and
+  pays proportional A/B.
+
+  ─── examples/complex/amm_lp_mint — companion LP policy ────
+
+  Thin minting policy parameterised by the pool script hash.
+  Gates LP mint/burn on "a pool UTxO must be spent". The pool
+  spending validator does the heavy lifting (mint delta
+  matching the action); the policy doesn't reproduce that
+  logic. Sound because malicious mint without pool spend hits
+  this policy's reject, and any pool spend runs the pool
+  validator's full audit.
+
+  ─── Coverage (tests 110-111, +14 pluc scenarios) ──────────
+
+  AMM (12): 4 happy paths + 8 adversarial cases — slippage,
+            pool hijack, datum tampering, value siphon, ghost
+            mint, wrong-ratio deposit, over-withdraw, duplicate
+            pool output.
+
+  LP policy (2): mint-with-pool / mint-without-pool.
+
+
 
 Lexer enhancement (latest):
 
