@@ -1,10 +1,21 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. MULTI-VALIDATOR.
-       AUTHOR. "CABOL-EXAMPLES".
-       DATE-WRITTEN. "2025-01-21".
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
       *
-      * CABOL implementation of Plutarch multi-validator
-      * Combines spending and minting endpoints
+      * Two-endpoint spending validator: CLAIM and CANCEL.
+      *
+      * Plutarch's multi_validator combines spending and minting
+      * inside one source unit. CABOL contracts are
+      * single-purpose, so this example demonstrates the same
+      * "one validator, many endpoints" idea via an integer
+      * action discriminator on the redeemer:
+      *
+      *   CLAIM  (action=0): tx must be AFTER UNLOCK-TIME and the
+      *                      BENEFICIARY must sign.
+      *   CANCEL (action=1): SELLER may always reclaim the UTxO
+      *                      (e.g. mis-listed escrow) by signing.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -12,52 +23,34 @@
        DATA DIVISION.
        LINKAGE SECTION.
       *
-      * DATUM: Generic data
        01 MULTI-DATUM.
-          05 FILLER           PIC X(1).
+          05 SELLER             PIC X(28).
+          05 BENEFICIARY        PIC X(28).
+          05 UNLOCK-TIME        PIC S9(18) USAGE COMP-5.
       *
-      * REDEEMER: Multi-purpose redeemer
        01 MULTI-REDEEMER.
-          05 ACTION           PIC X(10).
-             88 SPEND-ACTION  VALUE "SPEND".
-             88 MINT-ACTION   VALUE "MINT".
-          05 MINT-AMOUNT      PIC S9(18) COMP-5.
+          05 ACTION             PIC 9(1).
+             88 CLAIM-ACTION    VALUE 0.
+             88 CANCEL-ACTION   VALUE 1.
       *
-      * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 PURPOSE          PIC X(10).
-      *    NB: cannot reuse SPENDING/MINTING as 88-level names — those
-      *    are reserved keywords in CABOL's IDENTIFICATION DIVISION
-      *    (SCRIPT-PURPOSE. SPENDING.). Renamed to SPEND-PURPOSE /
-      *    MINT-PURPOSE here.
-             88 SPEND-PURPOSE VALUE "SPEND".
-             88 MINT-PURPOSE  VALUE "MINT".
+          05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-MULTI.
       *
            EVALUATE TRUE
-              WHEN SPEND-ACTION
-      * Inline VALIDATE-SPEND logic
-      * Must be spending purpose
-                 IF NOT SPEND-PURPOSE
-                    REJECT BECAUSE "wrong purpose for spend"
-                 END-IF
-      * Additional spending validation would go here
-                 
-              WHEN MINT-ACTION
-      * Inline VALIDATE-MINT logic
-      * Must be minting purpose
-                 IF NOT MINT-PURPOSE
-                    REJECT BECAUSE "wrong purpose for mint"
-                 END-IF
-      * Check positive mint
-                 IF MINT-AMOUNT <= 0
-                    REJECT BECAUSE "negative mint"
-                 END-IF
-                 
+              WHEN CLAIM-ACTION
+                 VALIDATE TIME-RANGE IS AFTER UNLOCK-TIME
+                 VALIDATE SIGNATURE OF BENEFICIARY
+
+              WHEN CANCEL-ACTION
+                 VALIDATE SIGNATURE OF SELLER
+
               WHEN OTHER
-                 REJECT BECAUSE "Invalid action"
+                 REJECT BECAUSE "Unknown action"
            END-EVALUATE.
+      *
+           ACCEPT.
 
        END CONTRACT MULTI-VALIDATOR.

@@ -1,52 +1,38 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. STAKE-VALIDATOR.
-       AUTHOR. "CABOL-EXAMPLES".
-       DATE-WRITTEN. "2025-01-21".
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * CABOL implementation of Plutarch stake validator
-      * Using "withdraw zero" pattern
+      * Owner-controlled stake/treasury UTxO.
+      *
+      * Plutarch's classic stake_validator uses the "withdraw zero"
+      * trick (a withdrawal script that always permits) to share
+      * minting authority across multiple endpoints. CABOL's
+      * SCRIPT-PURPOSE today only spans SPENDING and MINTING, so
+      * this example reframes the same intent as a spending
+      * validator: the UTxO can be unlocked only when the
+      * configured DELEGATION-OWNER signs the transaction.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       01 WS-COUNTERS.
-          05 WS-INPUT-COUNT   PIC 9(2) VALUE 0.
-      *
        LINKAGE SECTION.
       *
-      * DATUM: Generic data
        01 STAKE-DATUM.
-          05 FILLER           PIC X(1).
+          05 DELEGATION-OWNER   PIC X(28).
       *
-      * REDEEMER: Generic data
        01 STAKE-REDEEMER.
-          05 FILLER           PIC X(1).
+          05 FILLER             PIC X(1).
       *
-      * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 INPUTS FIELD-INDEX INPUTS OCCURS 10 TIMES.
-             10 INPUT-REF      PIC X(70).
-          05 PURPOSE           PIC X(10).
-             88 REWARDING      VALUE "REWARD".
+          05 FILLER             PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-STAKE.
       *
-      * Must be rewarding purpose
-           IF NOT REWARDING
-              REJECT BECAUSE "invalid stake validation"
-           END-IF.
-      *
-      * Count inputs via LENGTH-OF on the FIELD-INDEX'd OCCURS group
-      * (must have at least one).
-           COMPUTE WS-INPUT-COUNT = LENGTH OF INPUTS.
-           IF WS-INPUT-COUNT = 0
-              REJECT BECAUSE "invalid stake validation"
-           END-IF.
-      *
+           VALIDATE SIGNATURE OF DELEGATION-OWNER.
            ACCEPT.
 
        END CONTRACT STAKE-VALIDATOR.

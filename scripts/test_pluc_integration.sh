@@ -2650,6 +2650,57 @@ run_test "valid: BURN(1) qty -1"                   "examples/nft-minting-example
 run_test "invalid: UPDATE(2) endpoint disabled"    "examples/nft-minting-example.uplc" \
   "$(mk_nft_ctx "$NFT_EX_AUTH" 0 "$NFT_MINT_OK" "Constr 0 [I 2]")" false
 
+# --- Test 96: plutarch/stake_validator (owner-locked treasury) ---
+echo ""
+echo "96. plutarch/stake_validator (owner-locked UTxO)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutarch/stake_validator.cabol -o examples/plutarch/stake_validator.uplc -O 1 >/dev/null 2>&1
+SV_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+SV_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+SV_DATUM="Constr 0 [B #${SV_OWNER}]"
+run_test "valid: DELEGATION-OWNER signs"                     "examples/plutarch/stake_validator.uplc" \
+  "$(build_spending_ctx "$SV_DATUM" "$(build_txinfo "List [B #${SV_OWNER}]")" "Constr 0 []")" true
+run_test "invalid: stranger signs"                           "examples/plutarch/stake_validator.uplc" \
+  "$(build_spending_ctx "$SV_DATUM" "$(build_txinfo "List [B #${SV_OTHER}]")" "Constr 0 []")" false
+
+# --- Test 97: plutarch/multi_validator (CLAIM / CANCEL dispatch) ---
+echo ""
+echo "97. plutarch/multi_validator (CLAIM=0 / CANCEL=1)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutarch/multi_validator.cabol -o examples/plutarch/multi_validator.uplc -O 1 >/dev/null 2>&1
+MV_SELLER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+MV_BENEF="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+MV_DATUM="Constr 0 [B #${MV_SELLER}, B #${MV_BENEF}, I 1000]"
+MV_VR_BEFORE="Constr 0 [Constr 0 [Constr 0 [], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
+MV_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 2 [], B #01]]"
+run_test "valid: CLAIM by BENEFICIARY after unlock"          "examples/plutarch/multi_validator.uplc" \
+  "$(build_spending_ctx "$MV_DATUM" "$(build_txinfo "List [B #${MV_BENEF}]" "$MV_VR_AFTER")" "Constr 0 [I 0]")" true
+run_test "invalid: CLAIM before unlock"                      "examples/plutarch/multi_validator.uplc" \
+  "$(build_spending_ctx "$MV_DATUM" "$(build_txinfo "List [B #${MV_BENEF}]" "$MV_VR_BEFORE")" "Constr 0 [I 0]")" false
+run_test "valid: CANCEL by SELLER"                           "examples/plutarch/multi_validator.uplc" \
+  "$(build_spending_ctx "$MV_DATUM" "$(build_txinfo "List [B #${MV_SELLER}]" "$MV_VR_BEFORE")" "Constr 0 [I 1]")" true
+run_test "invalid: CANCEL by BENEFICIARY (must be SELLER)"   "examples/plutarch/multi_validator.uplc" \
+  "$(build_spending_ctx "$MV_DATUM" "$(build_txinfo "List [B #${MV_BENEF}]" "$MV_VR_BEFORE")" "Constr 0 [I 1]")" false
+
+# --- Test 98: plutustx/auction (English auction BID/CLOSE) ---
+echo ""
+echo "98. plutustx/auction (BID=0 / CLOSE=1 dispatch)"
+nix develop -c dune exec --no-build cabol -- compile examples/plutustx/auction.cabol -o examples/plutustx/auction.uplc -O 1 >/dev/null 2>&1
+AU_SELLER="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+AU_BIDDER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+# Datum: seller, deadline=1000, min-bid=100, current high-bidder + high-bid=200
+AU_DATUM="Constr 0 [B #${AU_SELLER}, I 1000, I 100, B #${AU_BIDDER}, I 200]"
+run_test "valid: BID 300 before deadline"                    "examples/plutustx/auction.uplc" \
+  "$(build_spending_ctx "$AU_DATUM" "$(build_txinfo "List []" "$MV_VR_BEFORE")" "Constr 0 [I 0, I 300]")" true
+run_test "invalid: BID 150 not above HIGH=200"               "examples/plutustx/auction.uplc" \
+  "$(build_spending_ctx "$AU_DATUM" "$(build_txinfo "List []" "$MV_VR_BEFORE")" "Constr 0 [I 0, I 150]")" false
+run_test "invalid: BID after deadline"                       "examples/plutustx/auction.uplc" \
+  "$(build_spending_ctx "$AU_DATUM" "$(build_txinfo "List []" "$MV_VR_AFTER")" "Constr 0 [I 0, I 300]")" false
+run_test "valid: CLOSE after deadline by SELLER"             "examples/plutustx/auction.uplc" \
+  "$(build_spending_ctx "$AU_DATUM" "$(build_txinfo "List [B #${AU_SELLER}]" "$MV_VR_AFTER")" "Constr 0 [I 1, I 0]")" true
+run_test "invalid: CLOSE before deadline"                    "examples/plutustx/auction.uplc" \
+  "$(build_spending_ctx "$AU_DATUM" "$(build_txinfo "List [B #${AU_SELLER}]" "$MV_VR_BEFORE")" "Constr 0 [I 1, I 0]")" false
+run_test "invalid: CLOSE without SELLER signature"           "examples/plutustx/auction.uplc" \
+  "$(build_spending_ctx "$AU_DATUM" "$(build_txinfo "List []" "$MV_VR_AFTER")" "Constr 0 [I 1, I 0]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
