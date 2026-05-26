@@ -1,80 +1,70 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. PLUTS-ORACLE.
-       AUTHOR. "CABOL-EXAMPLES".
-       DATE-WRITTEN. "2025-01-21".
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * CABOL implementation of plu-ts oracle
-      * Provides data feed on-chain
+      * plu-ts-flavored signature-authority oracle with bounded
+      * price updates.
+      *
+      *   UPDATE (action=0): the configured ORACLE-OWNER must sign,
+      *                      the new timestamp must strictly exceed
+      *                      LAST-UPDATED, and the new value must
+      *                      lie within [PRICE-MIN, PRICE-MAX].
+      *   READ   (action=1): unrestricted read endpoint.
+      *
+      * NB: the original example checked an oracle NFT among the
+      * spent input values; that requires a value-of-input-asset
+      * primitive which CABOL doesn't expose today. The
+      * signature-authority + bounded-update model exercises the
+      * canonical CABOL primitives.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-HAS-NFT       PIC X VALUE 'N'.
-       88 HAS-NFT VALUE IS 'Y'.
-          05 WS-IDX           PIC 9(2).
-          05 WS-IDX2          PIC 9(2).
-      *
        LINKAGE SECTION.
       *
-      * DATUM: Oracle state
        01 ORACLE-DATUM.
-          05 ORACLE-NFT       PIC X(64).
-          05 CURRENT-VALUE    PIC S9(18) COMP-5.
-          05 LAST-UPDATE      PIC S9(18) COMP-5.
+          05 ORACLE-OWNER      PIC X(28).
+          05 CURRENT-VALUE     PIC S9(18) USAGE COMP-5.
+          05 LAST-UPDATED      PIC S9(18) USAGE COMP-5.
+          05 PRICE-MIN         PIC S9(18) USAGE COMP-5.
+          05 PRICE-MAX         PIC S9(18) USAGE COMP-5.
       *
-      * REDEEMER: Oracle actions
        01 ORACLE-REDEEMER.
-          05 ACTION           PIC X(10).
-       88 UPDATE VALUE IS "UPDATE".
-       88 READ VALUE IS "READ".
-          05 NEW-VALUE        PIC S9(18) COMP-5.
-          05 NEW-TIMESTAMP    PIC S9(18) COMP-5.
+          05 ACTION            PIC 9(1).
+             88 UPDATE-VALUE   VALUE 0.
+             88 READ-VALUE     VALUE 1.
+          05 NEW-VALUE         PIC S9(18) USAGE COMP-5.
+          05 NEW-TIMESTAMP     PIC S9(18) USAGE COMP-5.
       *
-      * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 INPUTS OCCURS 10 TIMES.
-                15 INPUT-ASSETS OCCURS 5 TIMES.
-                   20 ASSET-ID PIC X(64).
+          05 FILLER            PIC X(1).
       *
        PROCEDURE DIVISION.
-VALIDATE-CONTRACT.
+       VALIDATE-ORACLE.
       *
-           EVALUATE ACTION
-              WHEN "UPDATE"
-      * Check oracle NFT in input
-                 MOVE 'N' TO WS-HAS-NFT
-                 
-                 PERFORM VARYING WS-IDX FROM 1 BY 1
-                         UNTIL WS-IDX > 10 OR WS-HAS-NFT = 'Y'
-                    PERFORM VARYING WS-IDX2 FROM 1 BY 1
-                            UNTIL WS-IDX2 > 5
-                       IF ASSET-ID(WS-IDX, WS-IDX2) = ORACLE-NFT
-                          MOVE 'Y' TO WS-HAS-NFT
-                       END-IF
-                    END-PERFORM
-                 END-PERFORM
-      *
-                 IF NOT WS-HAS-NFT = 'Y'
-                    REJECT BECAUSE "Oracle NFT missing"
+           EVALUATE TRUE
+              WHEN UPDATE-VALUE
+                 VALIDATE SIGNATURE OF ORACLE-OWNER
+                 IF NEW-TIMESTAMP <= LAST-UPDATED
+                    REJECT BECAUSE "Timestamp must increase"
                  END-IF
-      *
-      * Validate timestamp
-                 IF NEW-TIMESTAMP <= LAST-UPDATE
-                    REJECT BECAUSE "Invalid timestamp"
+                 IF NEW-VALUE < PRICE-MIN
+                    REJECT BECAUSE "New value below floor"
                  END-IF
-      *
-      * Note: Would verify output datum in real implementation
-                 
-              WHEN "READ"
-      *          Anyone can read
+                 IF NEW-VALUE > PRICE-MAX
+                    REJECT BECAUSE "New value above ceiling"
+                 END-IF
+
+              WHEN READ-VALUE
                  CONTINUE
-                 
+
               WHEN OTHER
-                 REJECT BECAUSE "Invalid action"
+                 REJECT BECAUSE "Unknown oracle action"
            END-EVALUATE.
+      *
+           ACCEPT.
+
        END CONTRACT PLUTS-ORACLE.

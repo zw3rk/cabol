@@ -2701,6 +2701,56 @@ run_test "invalid: CLOSE before deadline"                    "examples/plutustx/
 run_test "invalid: CLOSE without SELLER signature"           "examples/plutustx/auction.uplc" \
   "$(build_spending_ctx "$AU_DATUM" "$(build_txinfo "List []" "$MV_VR_AFTER")" "Constr 0 [I 1, I 0]")" false
 
+# --- Test 99: opshin/oracle (rate-limited UPDATE / READ) ---
+echo ""
+echo "99. opshin/oracle (signature-auth + rate limit)"
+nix develop -c dune exec --no-build cabol -- compile examples/opshin/oracle.cabol -o examples/opshin/oracle.uplc -O 1 >/dev/null 2>&1
+OR_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+OR_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+# DATUM: owner, current=100, last-updated=1000, min-gap=60
+OR_DATUM_OS="Constr 0 [B #${OR_OWNER}, I 100, I 1000, I 60]"
+run_test "valid: UPDATE by owner, ts past gap"                "examples/opshin/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_OS" "$(build_txinfo "List [B #${OR_OWNER}]")" "Constr 0 [I 0, I 110, I 1100]")" true
+run_test "invalid: UPDATE without owner sig"                  "examples/opshin/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_OS" "$(build_txinfo "List [B #${OR_OTHER}]")" "Constr 0 [I 0, I 110, I 1100]")" false
+run_test "invalid: UPDATE inside rate-limit window"           "examples/opshin/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_OS" "$(build_txinfo "List [B #${OR_OWNER}]")" "Constr 0 [I 0, I 110, I 1030]")" false
+run_test "invalid: UPDATE timestamp goes backwards"           "examples/opshin/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_OS" "$(build_txinfo "List [B #${OR_OWNER}]")" "Constr 0 [I 0, I 110, I 500]")" false
+run_test "valid: READ (no owner sig required)"                "examples/opshin/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_OS" "$(build_txinfo "List []")" "Constr 0 [I 1, I 0, I 0]")" true
+
+# --- Test 100: pluts/oracle (bounded UPDATE / READ) ---
+echo ""
+echo "100. pluts/oracle (signature-auth + value bounds)"
+nix develop -c dune exec --no-build cabol -- compile examples/pluts/oracle.cabol -o examples/pluts/oracle.uplc -O 1 >/dev/null 2>&1
+# DATUM: owner, current=100, last-updated=1000, min=80, max=120
+OR_DATUM_PL="Constr 0 [B #${OR_OWNER}, I 100, I 1000, I 80, I 120]"
+run_test "valid: UPDATE 110 inside bounds"                    "examples/pluts/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_PL" "$(build_txinfo "List [B #${OR_OWNER}]")" "Constr 0 [I 0, I 110, I 1100]")" true
+run_test "invalid: UPDATE 50 below floor"                     "examples/pluts/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_PL" "$(build_txinfo "List [B #${OR_OWNER}]")" "Constr 0 [I 0, I 50, I 1100]")" false
+run_test "invalid: UPDATE 200 above ceiling"                  "examples/pluts/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_PL" "$(build_txinfo "List [B #${OR_OWNER}]")" "Constr 0 [I 0, I 200, I 1100]")" false
+run_test "valid: READ"                                        "examples/pluts/oracle.uplc" \
+  "$(build_spending_ctx "$OR_DATUM_PL" "$(build_txinfo "List []")" "Constr 0 [I 1, I 0, I 0]")" true
+
+# --- Test 101: aiken/fortuna (PoW commitment validator) ---
+echo ""
+echo "101. aiken/fortuna (SHA-256 nonce commitment)"
+nix develop -c dune exec --no-build cabol -- compile examples/aiken/fortuna.cabol -o examples/aiken/fortuna.uplc -O 1 >/dev/null 2>&1
+FT_NONCE="0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
+FT_PROOF=$(printf "%s" "$FT_NONCE" | xxd -r -p | sha256sum | awk '{print $1}')
+FT_WRONG_PROOF="ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+FT_PREV_NONCE="0000000000000000000000000000000000000000000000000000000000000000"
+FT_DATUM="Constr 0 [I 42, B #${FT_PREV_NONCE}]"
+run_test "valid: new nonce + matching SHA-256 proof"          "examples/aiken/fortuna.uplc" \
+  "$(build_spending_ctx "$FT_DATUM" "$(build_txinfo "List []")" "Constr 0 [B #${FT_NONCE}, B #${FT_PROOF}]")" true
+run_test "invalid: proof does not match SHA-256(nonce)"       "examples/aiken/fortuna.uplc" \
+  "$(build_spending_ctx "$FT_DATUM" "$(build_txinfo "List []")" "Constr 0 [B #${FT_NONCE}, B #${FT_WRONG_PROOF}]")" false
+run_test "invalid: nonce unchanged from previous block"       "examples/aiken/fortuna.uplc" \
+  "$(build_spending_ctx "$FT_DATUM" "$(build_txinfo "List []")" "Constr 0 [B #${FT_PREV_NONCE}, B #${FT_PROOF}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

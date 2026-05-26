@@ -1,11 +1,28 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. FORTUNA.
-       AUTHOR. "CABOL-EXAMPLES".
-       DATE-WRITTEN. "2025-01-21".
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * CABOL implementation of Fortuna (simplified)
-      * Proof-of-work style mining on Cardano
+      * Fortuna-flavored proof-of-work commitment validator.
+      *
+      * Real Fortuna uses leading-zero hash mining to gate Bitcoin-
+      * style emission. CABOL doesn't expose the byte-level bit
+      * operations that need, so this example reduces the idea to
+      * the cryptographic commitment that makes a PoW solution
+      * verifiable in the first place:
+      *
+      *   - REDEEMER carries a NEW-NONCE (32 bytes) and a PROOF
+      *     (32 bytes) supplied by the miner.
+      *   - The validator recomputes SHA-256 of NEW-NONCE on chain
+      *     and rejects unless it equals PROOF.
+      *   - To prevent replaying the previous block's nonce, the
+      *     NEW-NONCE must differ from the datum's NONCE.
+      *
+      * Adding a true difficulty (leading-zero) check would require
+      * a bit-counting primitive on bytestrings; the commitment
+      * check is the dominant cost on chain and matches the spirit
+      * of the original example.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -13,41 +30,37 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-MINING.
-          05 WS-HASH          PIC X(64).
-          05 WS-ZEROS         PIC 9(2).
+          05 WS-COMPUTED-HASH  PIC X(32) VALUE SPACES.
       *
        LINKAGE SECTION.
       *
-      * DATUM: Mining state
        01 FORTUNA-DATUM.
-          05 BLOCK-NUMBER     PIC 9(10).
-          05 CURRENT-DIFFICULTY PIC 9(2).
-          05 NONCE            PIC X(32).
+          05 BLOCK-NUMBER      PIC S9(18) USAGE COMP-5.
+          05 NONCE             PIC X(32).
       *
-      * REDEEMER: Mining proof
        01 FORTUNA-REDEEMER.
-          05 NEW-NONCE        PIC X(32).
-          05 PROOF            PIC X(32).
+          05 NEW-NONCE         PIC X(32).
+          05 PROOF             PIC X(32).
       *
-      * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 FILLER           PIC X(1).
+          05 FILLER            PIC X(1).
       *
        PROCEDURE DIVISION.
        VALIDATE-MINING.
       *
-      * In real implementation would:
-      * 1. Compute hash of NONCE + PROOF
-      * 2. Count leading zeros in hash
-      * 3. Verify zeros >= CURRENT-DIFFICULTY
-      * 4. Check output increments BLOCK-NUMBER
-      *
-      * For now, simplified validation
+      *    The miner must propose a fresh nonce.
            IF NEW-NONCE = NONCE
-              REJECT BECAUSE "Nonce must change"
+              REJECT BECAUSE "Nonce must change between blocks"
            END-IF.
       *
-      * Note: Real implementation would need hash functions
-      * and bit manipulation not available in basic CABOL
+      *    Verify the submitted PoW commitment matches SHA-256 of
+      *    the proposed nonce.
+           CALL "sha256" USING NEW-NONCE
+                         RETURNING WS-COMPUTED-HASH.
+           IF WS-COMPUTED-HASH IS NOT EQUAL TO PROOF
+              REJECT BECAUSE "Hash commitment does not verify"
+           END-IF.
       *
+           ACCEPT.
+
        END CONTRACT FORTUNA.

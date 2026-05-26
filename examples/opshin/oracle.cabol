@@ -1,83 +1,73 @@
        IDENTIFICATION DIVISION.
        CONTRACT-ID. OPSHIN-ORACLE.
-       AUTHOR. "CABOL-EXAMPLES".
-       DATE-WRITTEN. "2025-01-21".
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * CABOL implementation of OpShin oracle
-      * Publishes data on-chain for other contracts
+      * OpShin-flavored signature-authority oracle.
+      *
+      * Two actions:
+      *   UPDATE (action=0): the configured ORACLE-OWNER must sign,
+      *                      the new timestamp must strictly exceed
+      *                      the previous one, and at least
+      *                      MIN-UPDATE-GAP must have elapsed since
+      *                      LAST-UPDATED (rate limit).
+      *   READ   (action=1): anyone may consume the oracle datum.
+      *
+      * NB: the original example checked an oracle NFT among the
+      * input values; that requires a value-of-input-asset
+      * primitive which CABOL doesn't expose today. The
+      * signature-authority model gives equivalent security for a
+      * single-key oracle and exercises canonical CABOL primitives.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       01 WS-FLAGS.
-          05 WS-NFT-FOUND     PIC X VALUE 'N'.
-       88 NFT-FOUND VALUE IS 'Y'.
-          05 WS-IDX           PIC 9(2).
-          05 WS-IDX2          PIC 9(2).
+       01 WS-ORACLE.
+          05 WS-EARLIEST-NEXT  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       *
-      * DATUM: Oracle data
        01 ORACLE-DATUM.
-          05 ORACLE-NFT       PIC X(64).
-          05 ORACLE-VALUE     PIC S9(18) COMP-5.
-          05 TIMESTAMP        PIC S9(18) COMP-5.
+          05 ORACLE-OWNER      PIC X(28).
+          05 CURRENT-VALUE     PIC S9(18) USAGE COMP-5.
+          05 LAST-UPDATED      PIC S9(18) USAGE COMP-5.
+          05 MIN-UPDATE-GAP    PIC S9(18) USAGE COMP-5.
       *
-      * REDEEMER: Oracle actions
        01 ORACLE-REDEEMER.
-          05 ACTION           PIC 9(1).
-       88 CONTINUE VALUE IS 0.
-       88 UPDATE VALUE IS 1.
-          05 NEW-VALUE        PIC S9(18) COMP-5.
-          05 NEW-TIMESTAMP    PIC S9(18) COMP-5.
+          05 ACTION            PIC 9(1).
+             88 UPDATE-VALUE   VALUE 0.
+             88 READ-VALUE     VALUE 1.
+          05 NEW-VALUE         PIC S9(18) USAGE COMP-5.
+          05 NEW-TIMESTAMP     PIC S9(18) USAGE COMP-5.
       *
-      * SCRIPT CONTEXT
        01 SCRIPT-CONTEXT.
-          05 TX-INFO.
-             10 INPUTS OCCURS 10 TIMES.
-                15 INPUT-VALUE OCCURS 5 TIMES.
-      *           NB: ASSET is reserved in CABOL (INSPECT ... FOR ANY
-      *           ASSET OF policy_id) so we use ASSET-ID here.
-                   20 ASSET-ID  PIC X(64).
+          05 FILLER            PIC X(1).
       *
        PROCEDURE DIVISION.
-VALIDATE-CONTRACT.
+       VALIDATE-ORACLE.
       *
-           EVALUATE ACTION
-              WHEN 1
-      * Check oracle NFT is present
-                 MOVE 'N' TO WS-NFT-FOUND
-                 
-                 PERFORM VARYING WS-IDX FROM 1 BY 1
-                         UNTIL WS-IDX > 10 OR WS-NFT-FOUND = 'Y'
-                    PERFORM VARYING WS-IDX2 FROM 1 BY 1
-                            UNTIL WS-IDX2 > 5
-                       IF ASSET-ID(WS-IDX, WS-IDX2) = ORACLE-NFT
-                          MOVE 'Y' TO WS-NFT-FOUND
-                       END-IF
-                    END-PERFORM
-                 END-PERFORM
-      *
-                 IF NOT WS-NFT-FOUND = 'Y'
-                    REJECT BECAUSE "Oracle NFT not found"
+           EVALUATE TRUE
+              WHEN UPDATE-VALUE
+                 VALIDATE SIGNATURE OF ORACLE-OWNER
+                 IF NEW-TIMESTAMP <= LAST-UPDATED
+                    REJECT BECAUSE "Timestamp must increase"
                  END-IF
-      *
-      * Check new timestamp is later
-                 IF NEW-TIMESTAMP <= TIMESTAMP
-                    REJECT BECAUSE "Invalid timestamp"
+                 COMPUTE WS-EARLIEST-NEXT =
+                    LAST-UPDATED + MIN-UPDATE-GAP
+                 IF NEW-TIMESTAMP < WS-EARLIEST-NEXT
+                    REJECT BECAUSE "Update too frequent"
                  END-IF
-      *
-      * Note: Would also verify output datum in real implementation
-                 
-              WHEN 0
-      *          Just reading - no validation needed
+
+              WHEN READ-VALUE
                  CONTINUE
-                 
+
               WHEN OTHER
-                 REJECT BECAUSE "Invalid action"
+                 REJECT BECAUSE "Unknown oracle action"
            END-EVALUATE.
       *
+           ACCEPT.
+
        END CONTRACT OPSHIN-ORACLE.
