@@ -2751,6 +2751,30 @@ run_test "invalid: proof does not match SHA-256(nonce)"       "examples/aiken/fo
 run_test "invalid: nonce unchanged from previous block"       "examples/aiken/fortuna.uplc" \
   "$(build_spending_ctx "$FT_DATUM" "$(build_txinfo "List []")" "Constr 0 [B #${FT_PREV_NONCE}, B #${FT_PROOF}]")" false
 
+# --- Test 102: complex/vesting_cliff (two-stage cliff vesting) ---
+echo ""
+echo "102. complex/vesting_cliff (CLIFF / END tier release)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/vesting_cliff.cabol -o examples/complex/vesting_cliff.uplc -O 1 >/dev/null 2>&1
+VC_BEN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+VC_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+# datum: beneficiary, cliff=1000, end=2000, cliff-amount=250, full-amount=1000
+VC_DATUM="Constr 0 [B #${VC_BEN}, I 1000, I 2000, I 250, I 1000]"
+VC_VR_PRE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 800], B #01]]"
+VC_VR_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1800], B #01]]"
+VC_VR_POST="Constr 0 [Constr 0 [Constr 1 [I 2500], B #01], Constr 0 [Constr 2 [], B #01]]"
+run_test "invalid: any claim before cliff"                    "examples/complex/vesting_cliff.uplc" \
+  "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_BEN}]" "$VC_VR_PRE")" "Constr 0 [I 100]")" false
+run_test "valid: between cliff/end, claim ≤ CLIFF-AMOUNT"     "examples/complex/vesting_cliff.uplc" \
+  "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_BEN}]" "$VC_VR_MID")" "Constr 0 [I 250]")" true
+run_test "invalid: between, claim exceeds CLIFF-AMOUNT"       "examples/complex/vesting_cliff.uplc" \
+  "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_BEN}]" "$VC_VR_MID")" "Constr 0 [I 300]")" false
+run_test "valid: post-end, claim full grant"                  "examples/complex/vesting_cliff.uplc" \
+  "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_BEN}]" "$VC_VR_POST")" "Constr 0 [I 1000]")" true
+run_test "invalid: post-end, claim exceeds FULL-AMOUNT"       "examples/complex/vesting_cliff.uplc" \
+  "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_BEN}]" "$VC_VR_POST")" "Constr 0 [I 1500]")" false
+run_test "invalid: wrong signer (not beneficiary)"            "examples/complex/vesting_cliff.uplc" \
+  "$(build_spending_ctx "$VC_DATUM" "$(build_txinfo "List [B #${VC_OTHER}]" "$VC_VR_POST")" "Constr 0 [I 100]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
