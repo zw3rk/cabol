@@ -589,6 +589,61 @@ let sum_input_value_at_script_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar inputs_l; TVar zero_v]))))))))
 
+(** {2 tx-valid-from / tx-valid-to lookups}
+
+    Expose the tx validity range's lower/upper Finite bound as
+    a raw integer. Mirrors the navigation already inlined by
+    [ValidateTimeAfter] / [ValidateTimeBefore], but yields the
+    integer term so caller can use it in arithmetic (interest
+    accrual, linear vesting, exponential decay, …).
+
+    Both helpers assume the relevant bound is [Finite n]; on a
+    NegInf / PosInf chain-supplied range the underlying
+    [PUnConstrData] navigation will error at runtime ("expected
+    constructor with 1 field"). Production validators should
+    refuse anything other than Finite at the wallet/tx layer. *)
+
+let valid_from_lookup ctx =
+  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  bind_primop PUnConstrData [TVar txinfo] "vf_ctx_pair" (
+    bind_primop PSndPair [TVar "vf_ctx_pair"] "vf_ctx_fields" (
+      access_field_at "vf_ctx_fields" vr_idx "vf_vr_data" (
+        bind_primop PUnConstrData [TVar "vf_vr_data"] "vf_vr_pair" (
+          bind_primop PSndPair [TVar "vf_vr_pair"] "vf_vr_fields" (
+            bind_primop PHeadList [TVar "vf_vr_fields"] "vf_lb_data" (
+              bind_primop PUnConstrData [TVar "vf_lb_data"] "vf_lb_pair" (
+                bind_primop PSndPair [TVar "vf_lb_pair"] "vf_lb_fields" (
+                  bind_primop PHeadList [TVar "vf_lb_fields"] "vf_ext_data" (
+                    bind_primop PUnConstrData [TVar "vf_ext_data"] "vf_ext_pair" (
+                      bind_primop PSndPair [TVar "vf_ext_pair"] "vf_ext_fields" (
+                        bind_primop PHeadList [TVar "vf_ext_fields"] "vf_val_data" (
+                          let result_var = fresh_var "vf_int" in
+                          let k = fresh_cont "vf_k" in
+                          TLetCont (k, [result_var], TVar result_var,
+                            TPrimApp (PUnIData, [TVar "vf_val_data"], k))))))))))))))
+
+let valid_to_lookup ctx =
+  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let vr_idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  bind_primop PUnConstrData [TVar txinfo] "vt_ctx_pair" (
+    bind_primop PSndPair [TVar "vt_ctx_pair"] "vt_ctx_fields" (
+      access_field_at "vt_ctx_fields" vr_idx "vt_vr_data" (
+        bind_primop PUnConstrData [TVar "vt_vr_data"] "vt_vr_pair" (
+          bind_primop PSndPair [TVar "vt_vr_pair"] "vt_vr_fields" (
+            bind_primop PTailList [TVar "vt_vr_fields"] "vt_ub_tail" (
+              bind_primop PHeadList [TVar "vt_ub_tail"] "vt_ub_data" (
+                bind_primop PUnConstrData [TVar "vt_ub_data"] "vt_ub_pair" (
+                  bind_primop PSndPair [TVar "vt_ub_pair"] "vt_ub_fields" (
+                    bind_primop PHeadList [TVar "vt_ub_fields"] "vt_ext_data" (
+                      bind_primop PUnConstrData [TVar "vt_ext_data"] "vt_ext_pair" (
+                        bind_primop PSndPair [TVar "vt_ext_pair"] "vt_ext_fields" (
+                          bind_primop PHeadList [TVar "vt_ext_fields"] "vt_val_data" (
+                            let result_var = fresh_var "vt_int" in
+                            let k = fresh_cont "vt_k" in
+                            TLetCont (k, [result_var], TVar result_var,
+                              TPrimApp (PUnIData, [TVar "vt_val_data"], k)))))))))))))))
+
 (** {2 value-spent-of-asset lookup}
 
     Folds over [txInfo.inputs] summing the [(policy, name)]

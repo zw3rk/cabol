@@ -667,6 +667,31 @@ and value_of_mint_asset ctx call =
         "value-of-mint-asset requires (policy, name) and a \
          RETURNING variable")
 
+(** [tx-valid-from] / [tx-valid-to] — return the tx validity
+    range's lower / upper Finite bound as an integer. Take no
+    USING params; bind the integer to RETURNING. Errors at
+    runtime if the bound is NegInf / PosInf (caller should
+    enforce Finite bounds at the wallet layer). *)
+and tx_valid_from ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result, Transform_v3_helpers.valid_from_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "tx-valid-from takes no USING params and requires a \
+         RETURNING variable")
+
+and tx_valid_to ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result, Transform_v3_helpers.valid_to_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "tx-valid-to takes no USING params and requires a \
+         RETURNING variable")
+
 (** [value-spent-of-asset policy name] — folds over
     [txInfo.inputs], summing [(policy, name)] amount across every
     spent input's resolved value. Returns the total. Used to gate
@@ -885,6 +910,8 @@ and transform_call_stmt ctx call =
     ("value-of-mint-asset",         value_of_mint_asset);
     ("value-spent-of-asset",        value_spent_of_asset);
     ("value-paid-to-pubkey",        value_paid_to_pubkey);
+    ("tx-valid-from",               tx_valid_from);
+    ("tx-valid-to",                 tx_valid_to);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("read-input-datum-field-int",   read_input_datum_field_int);

@@ -2864,6 +2864,28 @@ run_test "valid: authority NFT present in inputs"            "examples/complex/n
 run_test "invalid: authority NFT absent from inputs"         "examples/complex/nft_gated_treasury.uplc" \
   "$(build_spending_ctx "$NGT_DATUM" "$NGT_TI_NO_INS" "Constr 0 []")" false
 
+# --- Test 108: complex/linear_vesting (tx-valid-from interpolation) ---
+echo ""
+echo "108. complex/linear_vesting (linear interpolation via tx-valid-from)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/linear_vesting.cabol -o examples/complex/linear_vesting.uplc -O 1 >/dev/null 2>&1
+LV_BEN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+LV_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+# datum: beneficiary, total=1000, cliff=1000, end=2000
+LV_DATUM="Constr 0 [B #${LV_BEN}, I 1000, I 1000, I 2000]"
+mk_lv_vr() { echo "Constr 0 [Constr 0 [Constr 1 [I $1], B #01], Constr 0 [Constr 2 [], B #01]]"; }
+run_test "invalid: before cliff (now=500)"                    "examples/complex/linear_vesting.uplc" \
+  "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_BEN}]" "$(mk_lv_vr 500)")" "Constr 0 [I 100]")" false
+run_test "valid: mid-vest (now=1500), withdraw 400 ≤ 500"    "examples/complex/linear_vesting.uplc" \
+  "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_BEN}]" "$(mk_lv_vr 1500)")" "Constr 0 [I 400]")" true
+run_test "invalid: mid-vest, withdraw 600 > 500 unlocked"    "examples/complex/linear_vesting.uplc" \
+  "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_BEN}]" "$(mk_lv_vr 1500)")" "Constr 0 [I 600]")" false
+run_test "valid: past end (now=2500), full withdraw 1000"    "examples/complex/linear_vesting.uplc" \
+  "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_BEN}]" "$(mk_lv_vr 2500)")" "Constr 0 [I 1000]")" true
+run_test "invalid: past end, withdraw > TOTAL"               "examples/complex/linear_vesting.uplc" \
+  "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_BEN}]" "$(mk_lv_vr 2500)")" "Constr 0 [I 1500]")" false
+run_test "invalid: wrong signer"                              "examples/complex/linear_vesting.uplc" \
+  "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_OTHER}]" "$(mk_lv_vr 2500)")" "Constr 0 [I 100]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
