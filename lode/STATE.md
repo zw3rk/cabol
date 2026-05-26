@@ -1,15 +1,44 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-26 (Hard-bucket sweep complete —
-> 35 example contracts fully tested end-to-end)
+> Last updated: 2026-05-26 (extended primitive surface +
+> 41 example contracts fully tested end-to-end)
 
 **Snapshot:** 64 `.cabol` test contracts ; corresponding
-golden UPLC ; **351 / 351 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **46 / 46 example contracts
+golden UPLC ; **372 / 372 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **48 / 48 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**35 example contracts now fully production-tested in CI**
-(up from 0 at session start).
+**41 example contracts now fully production-tested in CI**.
+
+This round's compiler additions (tests 103-108, three new
+primitives, +21 pluc scenarios):
+
+- VALIDATE SIGNATURE accepts WORKING-STORAGE bytestring
+  PKHs, not just LINKAGE fields. The PKH is lifted via
+  PBData when it doesn't resolve to a LINKAGE descriptor,
+  so the PEqualsData against Data-wrapped signatories
+  type-checks for compile-time-constant minter keys.
+
+- `CALL "value-spent-of-asset" USING POLICY NAME
+   RETURNING WS-AMOUNT` — folds over txInfo.inputs summing
+  the (POLICY, NAME) amount in each input's resolved.value
+  Map. Returns 0 when absent. Canonical NFT-authority gate:
+  reject when the sum is < 1. Demonstrated by
+  examples/complex/nft_gated_treasury.
+
+- `CALL "tx-valid-from" RETURNING WS-NOW` and
+  `CALL "tx-valid-to" RETURNING WS-END` — return the tx
+  validity range's Finite bounds as raw integers, unlocking
+  arithmetic (linear vesting, interest accrual, time-weighted
+  price feeds). Both error at runtime if the bound is
+  NegInf/PosInf; production validators should require Finite
+  bounds at the wallet/tx layer. Demonstrated by
+  examples/complex/linear_vesting.
+
+Production-tested examples this turn:
+  pluts/vesting, plutustx/vesting, scalus/vesting_validator,
+  scalus/token_minting, complex/nft_gated_treasury (new),
+  complex/linear_vesting (new).
 
 Hard-bucket contracts landed this round (tests 88-102, 57
 new pluc scenarios across 15 contracts):
