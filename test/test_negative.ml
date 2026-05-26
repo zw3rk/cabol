@@ -356,6 +356,198 @@ PROCEDURE DIVISION.
 END CONTRACT test.
 |}
 
+(* ---------------------------------------------------------------- *)
+(*                                                                  *)
+(*  Lexer-level signed integer literal disambiguation               *)
+(*                                                                  *)
+(*  Guards against regressions in the `-` rule in lexer.mll: the   *)
+(*  lexer must produce INTEGER_LITERAL(-n) in value positions and  *)
+(*  MINUS + INTEGER_LITERAL(n) (binary subtraction) elsewhere.     *)
+(* ---------------------------------------------------------------- *)
+
+(* Lex [code] as a standalone token stream. The 20-column COBOL
+   comment rule (`*` at col < 20 starts a comment) means we must
+   indent past column 20 if the input contains a literal `*`.
+   The helper prepends a sentinel-indent so [code] starts at
+   column 21 — past the comment threshold but still followed by
+   our raw input. Returns the lexed tokens in order (EOF stripped). *)
+let lex_tokens code =
+  let lexbuf = Lexer.from_string "neg.cabol" (String.make 21 ' ' ^ code) in
+  let rec loop acc =
+    let t = Lexer.next_token lexbuf in
+    if t = Parser.EOF then List.rev acc
+    else loop (t :: acc)
+  in
+  loop []
+
+(* Render a token to a short, readable tag so failing asserts are
+   debuggable. Only the variants this test needs. *)
+let tag_of_token = function
+  | Parser.MINUS -> "MINUS"
+  | Parser.PLUS -> "PLUS"
+  | Parser.MULTIPLY -> "MUL"
+  | Parser.EQUAL -> "EQ"
+  | Parser.LPAREN -> "LP"
+  | Parser.RPAREN -> "RP"
+  | Parser.IDENTIFIER s -> Printf.sprintf "ID(%s)" s
+  | Parser.INTEGER_LITERAL n -> Printf.sprintf "INT(%d)" n
+  | Parser.MOVE -> "MOVE"
+  | Parser.TO -> "TO"
+  | Parser.COMPUTE -> "COMPUTE"
+  | Parser.IF -> "IF"
+  | Parser.IS -> "IS"
+  | Parser.NOT -> "NOT"
+  | Parser.DOT -> "."
+  | _ -> "OTHER"
+
+let assert_tokens ~msg expected code =
+  let actual = List.map tag_of_token (lex_tokens code) in
+  if actual <> expected then
+    assert_failure
+      (Printf.sprintf "%s\n  input:    %s\n  expected: [%s]\n  got:      [%s]"
+         msg code
+         (String.concat "; " expected)
+         (String.concat "; " actual))
+
+let test_lex_neg_literal_after_compute_eq _ =
+  (* COMPUTE X = -5 . — `-5` lex'd as a single INT(-5). *)
+  assert_tokens
+    ~msg:"COMPUTE X = -5 lex'd as INT(-5), not MINUS INT(5)"
+    ["COMPUTE"; "ID(X)"; "EQ"; "INT(-5)"; "."]
+    "COMPUTE X = -5."
+
+let test_lex_neg_literal_after_move _ =
+  assert_tokens
+    ~msg:"MOVE -3 TO X lex'd as MOVE INT(-3) TO ID(X)"
+    ["MOVE"; "INT(-3)"; "TO"; "ID(X)"; "."]
+    "MOVE -3 TO X."
+
+let test_lex_neg_literal_after_comparison _ =
+  (* IF X IS NOT EQUAL TO -1 . *)
+  assert_tokens
+    ~msg:"IF X = -1 — `-1` after TO lex'd as INT(-1)"
+    ["IF"; "ID(X)"; "IS"; "NOT"; "EQ"; "TO"; "INT(-1)"; "."]
+    "IF X IS NOT EQUAL TO -1."
+
+let test_lex_binary_minus_int_int _ =
+  (* 7-3 — INT(7) MINUS INT(3) thanks to push-back. *)
+  assert_tokens
+    ~msg:"7-3 lex'd as INT(7) MINUS INT(3) (binary), not INT(7) INT(-3)"
+    ["INT(7)"; "MINUS"; "INT(3)"]
+    "7-3"
+
+let test_lex_binary_minus_rparen_int _ =
+  (* (Y)-5 — RPAREN MINUS INT(5) via push-back. *)
+  assert_tokens
+    ~msg:"(Y)-5 lex'd as LP ID(Y) RP MINUS INT(5)"
+    ["LP"; "ID(Y)"; "RP"; "MINUS"; "INT(5)"]
+    "(Y)-5"
+
+let test_lex_binary_minus_with_neg_literal _ =
+  (* (Y) - -3 — RPAREN MINUS INT(-3). The first `-` is binary
+     (after RPAREN); the second `-` is unary-literal (after MINUS,
+     which is NOT in is_value_producing_token). *)
+  assert_tokens
+    ~msg:"(Y) - -3 lex'd as LP ID(Y) RP MINUS INT(-3)"
+    ["LP"; "ID(Y)"; "RP"; "MINUS"; "INT(-3)"]
+    "(Y) - -3"
+
+let test_lex_neg_literal_in_arith _ =
+  (* -2 * 5 — INT(-2) MUL INT(5). *)
+  assert_tokens
+    ~msg:"-2 * 5 lex'd as INT(-2) MUL INT(5)"
+    ["INT(-2)"; "MUL"; "INT(5)"]
+    "-2 * 5"
+
+let test_lex_minus_with_space_after _ =
+  (* `- 1` — the digit doesn't immediately follow `-`, so the rule
+     emits MINUS without consuming anything, then INT(1). *)
+  assert_tokens
+    ~msg:"- 1 (with space) lex'd as MINUS INT(1)"
+    ["MINUS"; "INT(1)"]
+    "- 1"
+
+let test_lex_minus_letter _ =
+  (* `-X` — `-` not followed by digit. Bare MINUS then IDENT. *)
+  assert_tokens
+    ~msg:"-X lex'd as MINUS ID(X)"
+    ["MINUS"; "ID(X)"]
+    "-X"
+
+(* Old assert_parses-based tests preserved below for grammar-level
+   coverage; the token-stream tests above pin down EXACTLY what the
+   lexer emits, which is the strongest regression guard. *)
+
+let neg_lit_contract body = Printf.sprintf {|
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. NLT.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-A   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B   PIC S9(18) USAGE COMP-5 VALUE 10.
+       LINKAGE SECTION.
+       01 D-DATUM.
+          05 FILLER PIC X(1).
+       01 D-REDEEMER.
+          05 R-VAL  PIC S9(18) USAGE COMP-5.
+       01 D-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN.
+%s
+           ACCEPT.
+       END CONTRACT NLT.
+|} body
+
+let test_neg_lit_in_move _ =
+  (* MOVE -3 TO X — the canonical failing case before c8edb71. *)
+  assert_parses (neg_lit_contract "           MOVE -3 TO WS-A.")
+
+let test_neg_lit_in_compute_rhs _ =
+  (* COMPUTE = -5 *)
+  assert_parses (neg_lit_contract "           COMPUTE WS-A = -5.")
+
+let test_neg_lit_in_comparison _ =
+  (* IF X = -1 — neg literal on the RHS of a comparison. *)
+  assert_parses (neg_lit_contract
+    "           IF R-VAL IS NOT EQUAL TO -1\n\
+    \              REJECT BECAUSE \"x\"\n\
+    \           END-IF.")
+
+let test_binary_minus_adjacent_digits _ =
+  (* (WS-B)-5 — push-back path: after RPAREN the `-` must be binary,
+     not consumed as part of a negative literal. *)
+  assert_parses (neg_lit_contract
+    "           COMPUTE WS-A = (WS-B)-5.")
+
+let test_binary_minus_with_neg_literal _ =
+  (* (WS-B) - -3 — both forms in one expression. *)
+  assert_parses (neg_lit_contract
+    "           COMPUTE WS-A = (WS-B)- -3.")
+
+let test_binary_minus_int_literals _ =
+  (* 7-3 — INTEGER push-back. The `-3` would be consumed as a
+     negative literal if prev_emitted_token tracking were wrong,
+     turning the expression into "7 -3" (two adjacent operands)
+     and failing to parse. *)
+  assert_parses (neg_lit_contract
+    "           COMPUTE WS-A = 7-3.")
+
+let test_neg_lit_in_arith_expression _ =
+  (* -2 * 5 — neg literal at the start of an arithmetic expression. *)
+  assert_parses (neg_lit_contract
+    "           COMPUTE WS-A = -2 * 5.")
+
+let test_neg_lit_then_binary_subtraction _ =
+  (* -2 -3 (space separating) — neg lit consumed first, then bare
+     MINUS, then another INT. Parses as `-2 - 3`. *)
+  assert_parses (neg_lit_contract
+    "           COMPUTE WS-A = -2 -3.")
+
 let suite =
   "Negative Tests" >::: [
     (* Parse error tests *)
@@ -380,6 +572,26 @@ let suite =
     "NOT ON SIZE ERROR only" >:: test_not_on_size_error_only;
     "nested ON SIZE ERROR" >:: test_nested_on_size_error;
     "EVALUATE with THRU" >:: test_evaluate_with_thru;
+    (* Token-stream verification — strongest guard against
+       regressions in the `-` lex rule. *)
+    "lex: COMPUTE X = -5 → INT(-5)"          >:: test_lex_neg_literal_after_compute_eq;
+    "lex: MOVE -3 TO X → INT(-3)"            >:: test_lex_neg_literal_after_move;
+    "lex: IF ... TO -1 → INT(-1)"            >:: test_lex_neg_literal_after_comparison;
+    "lex: 7-3 → INT MINUS INT (push-back)"   >:: test_lex_binary_minus_int_int;
+    "lex: (Y)-5 → RP MINUS INT (push-back)"  >:: test_lex_binary_minus_rparen_int;
+    "lex: (Y) - -3 → RP MINUS INT(-3)"       >:: test_lex_binary_minus_with_neg_literal;
+    "lex: -2 * 5 → INT(-2) MUL INT"          >:: test_lex_neg_literal_in_arith;
+    "lex: - 1 (space) → MINUS INT"           >:: test_lex_minus_with_space_after;
+    "lex: -X (no digit) → MINUS ID"          >:: test_lex_minus_letter;
+    (* Grammar-level signed-literal acceptance tests *)
+    "neg literal: MOVE -3 TO X"             >:: test_neg_lit_in_move;
+    "neg literal: COMPUTE = -5"             >:: test_neg_lit_in_compute_rhs;
+    "neg literal: IF X = -1"                >:: test_neg_lit_in_comparison;
+    "binary minus: (WS-B)-5"                >:: test_binary_minus_adjacent_digits;
+    "binary minus + neg: (WS-B)- -3"        >:: test_binary_minus_with_neg_literal;
+    "binary minus int literals: 7-3"        >:: test_binary_minus_int_literals;
+    "neg literal in arith: -2 * 5"          >:: test_neg_lit_in_arith_expression;
+    "neg literal then binary minus: -2 -3"  >:: test_neg_lit_then_binary_subtraction;
   ]
 
 let () =

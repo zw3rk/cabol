@@ -74,6 +74,23 @@
               REJECT BECAUSE "-2 * 5 should be -10"
            END-IF.
       *
+      *    7. Binary subtraction with INTEGER-LITERAL on the left
+      *       (no whitespace around `-`). Exercises the lex push-
+      *       back path when [prev_emitted_token] is INTEGER_LITERAL.
+      *       Wrong lex would fail to parse this as binary minus.
+           COMPUTE WS-A = 7-3.
+           IF WS-A IS NOT EQUAL TO 4
+              REJECT BECAUSE "7-3 should be 4"
+           END-IF.
+      *
+      *    8. Negative literal in argument position (after a
+      *       non-value-producing keyword). Used to exercise the
+      *       "after MOVE / TO / EQUAL" branch of the lexer.
+           MOVE -42 TO WS-A.
+           IF WS-A IS NOT EQUAL TO -42
+              REJECT BECAUSE "MOVE -42 failed"
+           END-IF.
+      *
            ACCEPT.
 
        END CONTRACT NEGATIVE-LITERAL-TEST.

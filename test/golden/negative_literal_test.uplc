@@ -92,7 +92,48 @@
                                                              WS_A
                                                              (con integer -10)]]
                                                          (delay (error))
-                                                         (delay (con unit ()))]))
+                                                         (delay
+                                                           [(lam WS_A
+                                                              (force
+                                                                [(force
+                                                                   (builtin ifThenElse))
+                                                                  [(lam eq_result_53
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    eq_result_53
+                                                                    (delay
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (con bool True))]))
+                                                                    [(builtin equalsInteger)
+                                                                    WS_A
+                                                                    (con integer 4)]]
+                                                                  (delay
+                                                                    (error))
+                                                                  (delay
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    [(lam eq_result_58
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    eq_result_58
+                                                                    (delay
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (con bool True))]))
+                                                                    [(builtin equalsInteger)
+                                                                    (con integer -42)
+                                                                    (con integer -42)]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (con unit ()))]))]))
+                                                             [(builtin subtractInteger)
+                                                               (con integer 7)
+                                                               (con integer 3)]])]))
                                                     [(builtin multiplyInteger)
                                                       (con integer -2)
                                                       (con integer 5)]])]))

@@ -2886,6 +2886,38 @@ run_test "invalid: past end, withdraw > TOTAL"               "examples/complex/l
 run_test "invalid: wrong signer"                              "examples/complex/linear_vesting.uplc" \
   "$(build_spending_ctx "$LV_DATUM" "$(build_txinfo "List [B #${LV_OTHER}]" "$(mk_lv_vr 2500)")" "Constr 0 [I 100]")" false
 
+# --- Test 109: signed integer literals (lexer-level disambiguation) ---
+#
+# Each of the six REJECT BECAUSE branches inside the contract checks
+# one corner of the lexer's `'-' (digit+)?` rule. With a correct
+# lexer the constant-folded checks (#1, #2, #4, #5, #6) always pass
+# and only #3 depends on the runtime redeemer R-VAL. With any of
+# the lexer regressions described in c8edb71 (negative-literal
+# rule disabled, binary push-back broken, etc.) the contract either
+# fails to compile or trips one of the asserts — both manifest as a
+# "valid" run that we expect to PASS in CI:
+echo ""
+echo "109. negative_literal_test (lexer signed-literal regression guard)"
+nix develop -c dune exec --no-build cabol -- compile test/contracts/negative_literal_test.cabol -o test/golden/negative_literal_test.uplc -O 1 >/dev/null 2>&1
+# Empty datum + dummy context — only R-VAL gates the only runtime check.
+NL_DATUM="Constr 0 []"
+run_test "valid: R-VAL = -1 (every constant-folded assertion holds)" \
+  "test/golden/negative_literal_test.uplc" \
+  "$(build_spending_ctx "$NL_DATUM" "$(build_txinfo "List []")" "Constr 0 [I -1]")" true
+# Negative paths — exercises 'IF R-VAL IS NOT EQUAL TO -1' specifically.
+# Without the lexer fix this line wouldn't have compiled at all, so
+# reaching the reject branch already proves the negative literal in
+# comparison-RHS position lex'd correctly.
+run_test "invalid: R-VAL = 0 trips redeemer != -1 reject" \
+  "test/golden/negative_literal_test.uplc" \
+  "$(build_spending_ctx "$NL_DATUM" "$(build_txinfo "List []")" "Constr 0 [I 0]")" false
+run_test "invalid: R-VAL = 5 trips redeemer != -1 reject" \
+  "test/golden/negative_literal_test.uplc" \
+  "$(build_spending_ctx "$NL_DATUM" "$(build_txinfo "List []")" "Constr 0 [I 5]")" false
+run_test "invalid: R-VAL = -2 trips redeemer != -1 reject" \
+  "test/golden/negative_literal_test.uplc" \
+  "$(build_spending_ctx "$NL_DATUM" "$(build_txinfo "List []")" "Constr 0 [I -2]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
