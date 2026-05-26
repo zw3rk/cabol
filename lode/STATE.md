@@ -1,17 +1,34 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-26 (extended primitive surface +
+> Last updated: 2026-05-26 (lexer-level signed-literal fix +
 > 41 example contracts fully tested end-to-end)
 
-**Snapshot:** 64 `.cabol` test contracts ; corresponding
+**Snapshot:** 65 `.cabol` test contracts ; corresponding
 golden UPLC ; **372 / 372 pluc-integration tests pass** at
 O3 ; **all dune tests pass** ; **48 / 48 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
 **41 example contracts now fully production-tested in CI**.
 
-This round's compiler additions (tests 103-108, three new
-primitives, +21 pluc scenarios):
+Lexer enhancement (latest):
+
+- Signed integer literals at the lexer level. `MOVE -1 TO X`,
+  `IF Y = -1`, `COMPUTE Z = -2 * 5` all parse cleanly without
+  the old `COMPUTE WS-PLUS-ONE = WS-X + 1` workaround. The
+  rule `'-' (digit+)?` reads the previously emitted token
+  (tracked in `prev_emitted_token`) and:
+  - emits MINUS + (next-lex) INTEGER_LITERAL when prev was
+    expression-ending (identifier, integer, RPAREN, level,
+    TRUE/FALSE, …) — push-back via lex_curr_pos /
+    lex_curr_p.pos_cnum keeps subsequent positions accurate
+  - emits a single INTEGER_LITERAL(-n) otherwise
+  No new menhir conflicts. test/contracts/negative_literal_test
+  locks the matrix in. Two NFT examples (pluts/nft_minting,
+  nft-minting-example) drop the BURN-quantity workaround for
+  the natural `IF WS-QTY IS NOT EQUAL TO -1`.
+
+Compiler additions (tests 103-108, three new primitives, +21
+pluc scenarios):
 
 - VALIDATE SIGNATURE accepts WORKING-STORAGE bytestring
   PKHs, not just LINKAGE fields. The PKH is lifted via
@@ -55,10 +72,10 @@ new pluc scenarios across 15 contracts):
 All on canonical CABOL primitives: integer ACTION tags
 (avoids PIC-X padding mismatches), FIELD-INDEX INPUTS/MINT,
 SELECT UTXO-REFERENCE for compile-time auth UTxOs,
-VALIDATE TIME-RANGE + VALIDATE SIGNATURE, CALL "sha256"
-for PoW commitments. BURN paths use
-COMPUTE WS-QTY-PLUS-ONE = WS-QTY + 1 + check vs 0 because
-the lexer doesn't accept negative integer literals yet.
+VALIDATE TIME-RANGE + VALIDATE SIGNATURE, CALL "sha256" for
+PoW commitments. (BURN-quantity contracts that originally
+needed a COMPUTE WS-QTY-PLUS-ONE workaround now use direct
+`IS NOT EQUAL TO -1` thanks to the signed-literal lexer fix.)
 
 Latest compiler enhancements (session continuation):
 - transform_evaluate: ValueCond OpLiteral → VByteString
