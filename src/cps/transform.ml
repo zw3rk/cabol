@@ -667,6 +667,25 @@ and value_of_mint_asset ctx call =
         "value-of-mint-asset requires (policy, name) and a \
          RETURNING variable")
 
+(** [value-spent-of-asset policy name] — folds over
+    [txInfo.inputs], summing [(policy, name)] amount across every
+    spent input's resolved value. Returns the total. Used to gate
+    validators on "an authority NFT must be spent", e.g. oracles
+    that publish on-chain values gated by NFT ownership. *)
+and value_spent_of_asset ctx call =
+  match call.using_params, call.returning with
+  | [policy_op; name_op], Some result ->
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.value_spent_of_asset_lookup ctx
+          ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-spent-of-asset requires (policy, name) and a \
+         RETURNING variable")
+
 (** [value-paid-to-pubkey pkh policy name] — folds over
     [txInfo.outputs], summing [(policy, name)] amount across every
     entry whose address has a [PubKeyCredential] matching [pkh].
@@ -864,6 +883,7 @@ and transform_call_stmt ctx call =
     (* V3 ScriptContext probes. *)
     ("value-of-output-asset",       value_of_output_asset);
     ("value-of-mint-asset",         value_of_mint_asset);
+    ("value-spent-of-asset",        value_spent_of_asset);
     ("value-paid-to-pubkey",        value_paid_to_pubkey);
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);

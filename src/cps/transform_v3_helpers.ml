@@ -589,6 +589,95 @@ let sum_input_value_at_script_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar inputs_l; TVar zero_v]))))))))
 
+(** {2 value-spent-of-asset lookup}
+
+    Folds over [txInfo.inputs] summing the [(policy, name)]
+    amount carried in each input's [resolved.value] Map. Unlike
+    [sum_input_value_at_script_lookup] there's no credential
+    filter — every input contributes. Returns 0 when the asset
+    is absent from all inputs.
+
+    The canonical use case is "tx must spend at least one unit
+    of authority NFT (policy, name)": call this and gate on
+    [result >= 1]. *)
+let value_spent_of_asset_lookup ctx
+    ~policy_data_term ~name_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d   = fresh_var "vsa_ins_d"   in
+  let inputs_l   = fresh_var "vsa_ins_l"   in
+  let walker_fn  = fresh_var "vsa_walker"  in
+  let self_var   = fresh_var "vsa_self"    in
+  let lst_var    = fresh_var "vsa_lst"     in
+  let acc_var    = fresh_var "vsa_acc"     in
+  let zero_v     = fresh_var "vsa_zero"    in
+
+  (* Bind input Data terms once so per-iteration references stay
+     simple TVars. *)
+  let policy_var = fresh_var "vsa_policy_b" in
+  let name_var   = fresh_var "vsa_name_b"   in
+  let policy_ref = TVar policy_var in
+  let name_ref   = TVar name_var   in
+
+  let head_in    = fresh_var "vsa_head"    in
+  let in_flds    = fresh_var "vsa_iflds"   in
+  let txout_d    = fresh_var "vsa_txout"   in
+  let to_flds    = fresh_var "vsa_toflds"  in
+  let value_d    = fresh_var "vsa_val"     in
+  let outer_pairs = fresh_var "vsa_outer"  in
+  let amt_var    = fresh_var "vsa_amt"     in
+  let new_acc    = fresh_var "vsa_acc1"    in
+  let tail_lst   = fresh_var "vsa_tail"    in
+  let is_empty   = fresh_var "vsa_empty"   in
+
+  let k_empty    = fresh_cont "vsa_empk"   in
+  let k_add      = fresh_cont "vsa_addk"   in
+
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_in
+      (unpack_constr_fields head_in in_flds
+        (* TxInInfo = Constr 0 [TxOutRef, TxOut] ; field 1 is the resolved output *)
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.value value_d
+              (bind_primop PUnMapData [TVar value_d] outer_pairs
+                (TLet (amt_var,
+                  value_of_asset_lookup
+                    ~policy_data_term:policy_ref ~name_data_term:name_ref
+                    (TVar outer_pairs),
+                  TLetCont (k_add, [new_acc],
+                    recurse_with (TVar new_acc),
+                    TPrimApp (PAdd, [TVar acc_var; TVar amt_var], k_add)))))))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (policy_var, policy_data_term,
+    TLet (name_var, name_data_term,
+      extract_txinfo_field txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [TVar inputs_d] inputs_l
+          (TLet (walker_fn, fix_term,
+            TLet (zero_v, mk_value (VInt 0),
+              TApp (TVar walker_fn,
+                [TVar inputs_l; TVar zero_v])))))))
+
 (** {2 read-input-datum-field lookup}
 
     Find the FIRST spending input at [hash_data_term] (matching

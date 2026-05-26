@@ -2843,6 +2843,27 @@ run_test "valid: BURN(1) qty -5 (anyone may burn)"          "examples/scalus/tok
 run_test "invalid: BURN(1) with positive quantity"          "examples/scalus/token_minting.uplc" \
   "$(mk_sc_ctx "$SC_MINT_POS" "Constr 0 [I 1]" "List [B #${SC_STRANGER}]")" false
 
+# --- Test 107: complex/nft_gated_treasury (NFT-authority spend gate) ---
+echo ""
+echo "107. complex/nft_gated_treasury (value-spent-of-asset gate)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/nft_gated_treasury.cabol -o examples/complex/nft_gated_treasury.uplc -O 1 >/dev/null 2>&1
+NGT_POLICY="cafebabecafebabecafebabecafebabecafebabecafebabecafebabe"
+NGT_NAME="deadbeef"
+NGT_DATUM="Constr 0 [B #${NGT_POLICY}, B #${NGT_NAME}]"
+NGT_REF="Constr 0 [B #ababababababababababababababababababababababababababababababab, I 0]"
+NGT_TXOUT_WITH="Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [(B #${NGT_POLICY}, Map [(B #${NGT_NAME}, I 1)])], Constr 0 [], Constr 1 []]"
+NGT_TXOUT_NO="Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [], Constr 0 [], Constr 1 []]"
+NGT_INPUT_WITH="Constr 0 [$NGT_REF, $NGT_TXOUT_WITH]"
+NGT_INPUT_NO="Constr 0 [$NGT_REF, $NGT_TXOUT_NO]"
+NGT_TI_WITH=$(build_txinfo "List []")
+NGT_TI_WITH_INS="${NGT_TI_WITH/List \[\], List \[\]/List [$NGT_INPUT_WITH], List []}"
+NGT_TI_NO=$(build_txinfo "List []")
+NGT_TI_NO_INS="${NGT_TI_NO/List \[\], List \[\]/List [$NGT_INPUT_NO], List []}"
+run_test "valid: authority NFT present in inputs"            "examples/complex/nft_gated_treasury.uplc" \
+  "$(build_spending_ctx "$NGT_DATUM" "$NGT_TI_WITH_INS" "Constr 0 []")" true
+run_test "invalid: authority NFT absent from inputs"         "examples/complex/nft_gated_treasury.uplc" \
+  "$(build_spending_ctx "$NGT_DATUM" "$NGT_TI_NO_INS" "Constr 0 []")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
