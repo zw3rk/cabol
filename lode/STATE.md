@@ -1,15 +1,35 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-25 (post production-readiness sweep —
-> 20 example contracts fully tested end-to-end)
+> Last updated: 2026-05-26 (Hard-bucket sweep complete —
+> 35 example contracts fully tested end-to-end)
 
 **Snapshot:** 64 `.cabol` test contracts ; corresponding
-golden UPLC ; **283 / 283 pluc-integration tests pass** at
+golden UPLC ; **351 / 351 pluc-integration tests pass** at
 O3 ; **all dune tests pass** ; **46 / 46 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**20 example contracts now fully production-tested in CI**
+**35 example contracts now fully production-tested in CI**
 (up from 0 at session start).
+
+Hard-bucket contracts landed this round (tests 88-102, 57
+new pluc scenarios across 15 contracts):
+- complex/token_faucet, complex/token_voting,
+  complex/vesting_cliff
+- aiken/nft_minting, aiken/fortuna
+- opshin/nft_minting, opshin/oracle
+- plutarch/nft_minting, plutarch/stake_validator,
+  plutarch/multi_validator
+- pluts/nft_minting, pluts/oracle
+- plutustx/token_minting, plutustx/auction
+- nft-minting-example
+
+All on canonical CABOL primitives: integer ACTION tags
+(avoids PIC-X padding mismatches), FIELD-INDEX INPUTS/MINT,
+SELECT UTXO-REFERENCE for compile-time auth UTxOs,
+VALIDATE TIME-RANGE + VALIDATE SIGNATURE, CALL "sha256"
+for PoW commitments. BURN paths use
+COMPUTE WS-QTY-PLUS-ONE = WS-QTY + 1 + check vs 0 because
+the lexer doesn't accept negative integer literals yet.
 
 Latest compiler enhancements (session continuation):
 - transform_evaluate: ValueCond OpLiteral → VByteString
