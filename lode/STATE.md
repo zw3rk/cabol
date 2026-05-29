@@ -1,14 +1,58 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-26 (production-grade AMM + output-side
-> primitives — 43 example contracts fully tested end-to-end)
+> Last updated: 2026-05-30 (Tier-1 contract trio shipped from
+> research-prioritised corpus — 46 example contracts fully
+> tested end-to-end)
 
 **Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **390 / 390 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **50 / 50 example contracts
+golden UPLC ; **424 / 424 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **53 / 53 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**43 example contracts now fully production-tested in CI**.
+**46 example contracts now fully production-tested in CI**.
+
+This round — three new categories landed from
+`lode/CONTRACT_RESEARCH.md` Tier-1 picks:
+
+  ─── examples/complex/auction_english.cabol ────────────────
+
+  Ascending-bid auction state machine with BID/CLOSE-WIN/
+  CLOSE-NONE actions, continuing-output bid escrow, refund
+  chain enforcement, and reserve-met gates. Exercises every
+  existing time + value primitive end-to-end.
+
+  ─── examples/complex/auction_dutch.cabol ──────────────────
+
+  Descending-price auction with linear price interpolation
+  via tx-valid-from. Conservative time selection (validator
+  reads earliest-valid time as `now`) keeps buyers honest
+  through tx validity ranges.
+
+  ─── examples/complex/djed_pool.cabol ──────────────────────
+
+  DJED-style algorithmic stablecoin — three tokens (reserve
+  ADA + StableCoin + ReserveCoin), four actions (MINT-SC /
+  BURN-SC / MINT-RC / BURN-RC), exact integer arithmetic via
+  cross-multiplication everywhere, reserve-ratio bounds (MIN
+  + MAX BPS) gating mint/burn paths. Same continuing-output
+  skeleton as the AMM.
+
+Coverage (+34 pluc scenarios): English 4+8, Dutch 4+6,
+DJED 4+8. Suite 390 → 424.
+
+Lessons captured:
+  - `VALUE x""` for `PIC X(1)` produces a TRUE empty bytestring
+    at runtime (`con bytestring #`) and round-trips correctly
+    with pluc's `B #` for Cardano lovelace identification — no
+    lovelace-convenience primitive needed. Documented in
+    CONTRACT_RESEARCH.md to save the next session the probe.
+  - `ASSERT OUTPUT N HAS-DATUM-CONSTR <tag> WITH <fields>` over
+    a 10-field datum is ergonomically pleasant — Djed's full
+    config preservation is one statement.
+  - Cross-multiplication for exact integer arithmetic (avoid
+    division-rounding bugs) is the natural CABOL idiom for any
+    price / ratio check. Pattern established across AMM, Djed,
+    auctions.
 
 Latest round — closes a major production-readiness gap by
 shipping output-side counterparts to every existing input-side
