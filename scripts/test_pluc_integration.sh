@@ -3073,6 +3073,187 @@ run_test "invalid: LP mint without pool spend" \
   "examples/complex/amm_lp_mint.uplc" \
   "$(lp_ctx "$(amm_ti "List [$LP_USER_IN]" "List []" "$LP_MINT_OK")")" false
 
+# --- Test 112: complex/auction_english (ascending-bid auction) ---
+echo ""
+echo "112. complex/auction_english (English auction state machine)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/auction_english.cabol -o examples/complex/auction_english.uplc -O 1 >/dev/null 2>&1
+EN_HASH="abababababababababababababababababababababababababababcd"
+EN_SELLER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+EN_BIDDER1="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+EN_BIDDER2="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+EN_NULL="00000000000000000000000000000000000000000000000000000000"
+EN_POL_X="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+EN_NAME_X="5848"
+EN_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${EN_HASH}], Constr 1 []]"
+EN_SELLER_ADDR="Constr 0 [Constr 0 [B #${EN_SELLER}], Constr 1 []]"
+EN_BIDDER1_ADDR="Constr 0 [Constr 0 [B #${EN_BIDDER1}], Constr 1 []]"
+en_au_datum () { echo "Constr 0 [B #${EN_SELLER}, B #${EN_POL_X}, B #${EN_NAME_X}, I 1, I 100, I 1000, B #${1}, I ${2}]"; }
+EN_DATUM_FRESH=$(en_au_datum "$EN_NULL" 0)
+EN_DATUM_HAS_BID=$(en_au_datum "$EN_BIDDER1" 150)
+EN_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+en_au_in () { echo "Constr 0 [$EN_REF, Constr 0 [$EN_SCRIPT_ADDR, Map [(B #${EN_POL_X}, Map [(B #${EN_NAME_X}, I 1)]), (B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]]"; }
+en_au_out () { local addr="${3:-$EN_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(B #${EN_POL_X}, Map [(B #${EN_NAME_X}, I 1)]), (B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+en_user_out () { local addr="$1"; local lov="$2"; local q="${3:-0}"; if [ "$q" = "0" ]; then echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; else echo "Constr 0 [$addr, Map [(B #${EN_POL_X}, Map [(B #${EN_NAME_X}, I ${q})]), (B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; fi; }
+en_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, Map [], List [], Map [], ${4}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+en_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$EN_REF, Constr 0 [$3]]]))"; }
+EN_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 600], B #01]]"
+EN_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 2 [], B #01]]"
+EN_IN_FRESH=$(en_au_in "$EN_DATUM_FRESH" 0)
+EN_IN_BID=$(en_au_in "$EN_DATUM_HAS_BID" 150)
+EN_DATUM_AFTER1=$(en_au_datum "$EN_BIDDER1" 150)
+EN_DATUM_AFTER2=$(en_au_datum "$EN_BIDDER2" 200)
+EN_OUT_AFTER1=$(en_au_out "$EN_DATUM_AFTER1" 150)
+EN_OUT_AFTER2=$(en_au_out "$EN_DATUM_AFTER2" 200)
+EN_REFUND=$(en_user_out "$EN_BIDDER1_ADDR" 150)
+EN_WIN=$(en_user_out "$EN_BIDDER1_ADDR" 0 1)
+EN_PAY_SELLER=$(en_user_out "$EN_SELLER_ADDR" 150)
+EN_SELLER_BACK=$(en_user_out "$EN_SELLER_ADDR" 0 1)
+
+run_test "valid: BID #1 (first bid 150)" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_FRESH]" "List [$EN_OUT_AFTER1]" "List []" "$EN_VR_BEFORE")" "Constr 0 [I 0, B #${EN_BIDDER1}, I 150]" "$EN_DATUM_FRESH")" true
+run_test "valid: BID #2 (200 over 150, refunds bidder1)" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_BID]" "List [$EN_OUT_AFTER2, $EN_REFUND]" "List []" "$EN_VR_BEFORE")" "Constr 0 [I 0, B #${EN_BIDDER2}, I 200]" "$EN_DATUM_HAS_BID")" true
+run_test "valid: CLOSE-WITH-WINNER" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_BID]" "List [$EN_WIN, $EN_PAY_SELLER]" "List []" "$EN_VR_AFTER")" "Constr 0 [I 1, B #${EN_NULL}, I 0]" "$EN_DATUM_HAS_BID")" true
+run_test "valid: CLOSE-NO-BIDS (seller signs)" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_FRESH]" "List [$EN_SELLER_BACK]" "List [B #${EN_SELLER}]" "$EN_VR_AFTER")" "Constr 0 [I 2, B #${EN_NULL}, I 0]" "$EN_DATUM_FRESH")" true
+run_test "invalid: BID after deadline" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_FRESH]" "List [$EN_OUT_AFTER1]" "List []" "$EN_VR_AFTER")" "Constr 0 [I 0, B #${EN_BIDDER1}, I 150]" "$EN_DATUM_FRESH")" false
+EN_OUT_LOW=$(en_au_out "$(en_au_datum "$EN_BIDDER1" 50)" 50)
+run_test "invalid: BID below reserve" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_FRESH]" "List [$EN_OUT_LOW]" "List []" "$EN_VR_BEFORE")" "Constr 0 [I 0, B #${EN_BIDDER1}, I 50]" "$EN_DATUM_FRESH")" false
+EN_HIGH200=$(en_au_datum "$EN_BIDDER1" 200)
+EN_IN_HIGH=$(en_au_in "$EN_HIGH200" 200)
+EN_TIE=$(en_au_datum "$EN_BIDDER2" 200)
+EN_OUT_TIE=$(en_au_out "$EN_TIE" 200)
+EN_REFUND200=$(en_user_out "$EN_BIDDER1_ADDR" 200)
+run_test "invalid: BID equal to current high" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_HIGH]" "List [$EN_OUT_TIE, $EN_REFUND200]" "List []" "$EN_VR_BEFORE")" "Constr 0 [I 0, B #${EN_BIDDER2}, I 200]" "$EN_HIGH200")" false
+run_test "invalid: BID without refund chain" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_BID]" "List [$EN_OUT_AFTER2]" "List []" "$EN_VR_BEFORE")" "Constr 0 [I 0, B #${EN_BIDDER2}, I 200]" "$EN_DATUM_HAS_BID")" false
+EN_SIPHON="Constr 0 [$EN_SCRIPT_ADDR, Map [(B #, Map [(B #, I 150)])], Constr 2 [${EN_DATUM_AFTER1}], Constr 1 []]"
+run_test "invalid: asset siphoned from auction UTxO" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_FRESH]" "List [$EN_SIPHON]" "List []" "$EN_VR_BEFORE")" "Constr 0 [I 0, B #${EN_BIDDER1}, I 150]" "$EN_DATUM_FRESH")" false
+run_test "invalid: CLOSE-NO-BIDS when bids exist" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_BID]" "List [$EN_SELLER_BACK]" "List [B #${EN_SELLER}]" "$EN_VR_AFTER")" "Constr 0 [I 2, B #${EN_NULL}, I 0]" "$EN_DATUM_HAS_BID")" false
+run_test "invalid: CLOSE-WIN before deadline" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_BID]" "List [$EN_WIN, $EN_PAY_SELLER]" "List []" "$EN_VR_BEFORE")" "Constr 0 [I 1, B #${EN_NULL}, I 0]" "$EN_DATUM_HAS_BID")" false
+EN_SELLER_UNDER=$(en_user_out "$EN_SELLER_ADDR" 100)
+run_test "invalid: CLOSE-WIN seller underpaid" "examples/complex/auction_english.uplc" \
+  "$(en_ctx "$(en_ti "List [$EN_IN_BID]" "List [$EN_WIN, $EN_SELLER_UNDER]" "List []" "$EN_VR_AFTER")" "Constr 0 [I 1, B #${EN_NULL}, I 0]" "$EN_DATUM_HAS_BID")" false
+
+# --- Test 113: complex/auction_dutch (descending-price auction) ---
+echo ""
+echo "113. complex/auction_dutch (Dutch auction linear price decay)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/auction_dutch.cabol -o examples/complex/auction_dutch.uplc -O 1 >/dev/null 2>&1
+DT_HASH="abababababababababababababababababababababababababcdef01"
+DT_SELLER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+DT_BUYER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+DT_POL_X="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+DT_NAME_X="5848"
+DT_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${DT_HASH}], Constr 1 []]"
+DT_SELLER_ADDR="Constr 0 [Constr 0 [B #${DT_SELLER}], Constr 1 []]"
+DT_BUYER_ADDR="Constr 0 [Constr 0 [B #${DT_BUYER}], Constr 1 []]"
+DT_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+DT_DATUM="Constr 0 [B #${DT_SELLER}, B #${DT_POL_X}, B #${DT_NAME_X}, I 1, I 1000, I 2000, I 1000, I 200]"
+DT_IN="Constr 0 [$DT_REF, Constr 0 [$DT_SCRIPT_ADDR, Map [(B #${DT_POL_X}, Map [(B #${DT_NAME_X}, I 1)])], Constr 2 [${DT_DATUM}], Constr 1 []]]"
+dt_user_out () { local addr="$1"; local lov="$2"; local q="${3:-0}"; if [ "$q" = "0" ]; then echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; else echo "Constr 0 [$addr, Map [(B #${DT_POL_X}, Map [(B #${DT_NAME_X}, I ${q})]), (B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; fi; }
+dt_ti () { echo "Constr 0 [List [$DT_IN], List [], ${1}, I 0, Map [], List [], Map [], ${3}, ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+dt_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$DT_REF, Constr 0 [$DT_DATUM]]]))"; }
+DT_VR_START="Constr 0 [Constr 0 [Constr 1 [I 1000], B #01], Constr 0 [Constr 1 [I 1010], B #01]]"
+DT_VR_MID="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1510], B #01]]"
+DT_VR_END="Constr 0 [Constr 0 [Constr 1 [I 2000], B #01], Constr 0 [Constr 1 [I 2010], B #01]]"
+DT_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2500], B #01], Constr 0 [Constr 2 [], B #01]]"
+DT_VR_PRE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 510], B #01]]"
+DT_BUYER_OUT=$(dt_user_out "$DT_BUYER_ADDR" 0 1)
+DT_SELLER_BACK=$(dt_user_out "$DT_SELLER_ADDR" 0 1)
+
+run_test "valid: BUY at NOW=1000 paying 1000" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_BUYER_OUT, $(dt_user_out "$DT_SELLER_ADDR" 1000)]" "List []" "$DT_VR_START")" "Constr 0 [I 0, B #${DT_BUYER}, I 1000]")" true
+run_test "valid: BUY at NOW=1500 paying 600" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_BUYER_OUT, $(dt_user_out "$DT_SELLER_ADDR" 600)]" "List []" "$DT_VR_MID")" "Constr 0 [I 0, B #${DT_BUYER}, I 600]")" true
+run_test "valid: BUY at NOW=2000 paying 200" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_BUYER_OUT, $(dt_user_out "$DT_SELLER_ADDR" 200)]" "List []" "$DT_VR_END")" "Constr 0 [I 0, B #${DT_BUYER}, I 200]")" true
+run_test "valid: CANCEL after END-TIME" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_SELLER_BACK]" "List [B #${DT_SELLER}]" "$DT_VR_AFTER")" "Constr 0 [I 1, B #00, I 0]")" true
+run_test "invalid: BUY before START" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_BUYER_OUT, $(dt_user_out "$DT_SELLER_ADDR" 1000)]" "List []" "$DT_VR_PRE")" "Constr 0 [I 0, B #${DT_BUYER}, I 1000]")" false
+run_test "invalid: BUY underpaying current decayed price" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_BUYER_OUT, $(dt_user_out "$DT_SELLER_ADDR" 500)]" "List []" "$DT_VR_MID")" "Constr 0 [I 0, B #${DT_BUYER}, I 500]")" false
+run_test "invalid: CANCEL before END" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_SELLER_BACK]" "List [B #${DT_SELLER}]" "$DT_VR_MID")" "Constr 0 [I 1, B #00, I 0]")" false
+run_test "invalid: CANCEL without seller sig" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_SELLER_BACK]" "List []" "$DT_VR_AFTER")" "Constr 0 [I 1, B #00, I 0]")" false
+run_test "invalid: BUY but seller underpaid" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$DT_BUYER_OUT, $(dt_user_out "$DT_SELLER_ADDR" 100)]" "List []" "$DT_VR_MID")" "Constr 0 [I 0, B #${DT_BUYER}, I 600]")" false
+run_test "invalid: BUY but buyer received no asset" "examples/complex/auction_dutch.uplc" \
+  "$(dt_ctx "$(dt_ti "List [$(dt_user_out "$DT_BUYER_ADDR" 0), $(dt_user_out "$DT_SELLER_ADDR" 600)]" "List []" "$DT_VR_MID")" "Constr 0 [I 0, B #${DT_BUYER}, I 600]")" false
+
+# --- Test 114: complex/djed_pool (algorithmic stablecoin) ---
+echo ""
+echo "114. complex/djed_pool (DJED-style algorithmic stablecoin)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/djed_pool.cabol -o examples/complex/djed_pool.uplc -O 1 >/dev/null 2>&1
+DJ_HASH="abababababababababababababababababababababababababcdeffe"
+DJ_POL_SC="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+DJ_NAME_SC="5343"
+DJ_POL_RC="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+DJ_NAME_RC="5243"
+DJ_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${DJ_HASH}], Constr 1 []]"
+DJ_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+dj_datum () { echo "Constr 0 [B #${DJ_POL_SC}, B #${DJ_NAME_SC}, B #${DJ_POL_RC}, B #${DJ_NAME_RC}, I 2000000, I ${1}, I ${2}, I ${3}, I 40000, I 80000]"; }
+DJ_DATUM_INIT=$(dj_datum 1000000000 100 100)
+DJ_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+dj_in () { echo "Constr 0 [$DJ_REF, Constr 0 [$DJ_SCRIPT_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]]"; }
+dj_out () { local addr="${3:-$DJ_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+dj_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+dj_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$DJ_REF, Constr 0 [$DJ_DATUM_INIT]]]))"; }
+DJ_IN_INIT=$(dj_in "$DJ_DATUM_INIT" 1000000000)
+DJ_OUT_MINT_SC=$(dj_out "$(dj_datum 1020000000 110 100)" 1020000000)
+DJ_OUT_BURN_SC=$(dj_out "$(dj_datum 900000000 50 100)" 900000000)
+DJ_OUT_MINT_RC=$(dj_out "$(dj_datum 1080000000 100 110)" 1080000000)
+DJ_OUT_BURN_RC=$(dj_out "$(dj_datum 920000000 100 90)" 920000000)
+DJ_MINT_SC10="Map [(B #${DJ_POL_SC}, Map [(B #${DJ_NAME_SC}, I 10)])]"
+DJ_MINT_SC_NEG50="Map [(B #${DJ_POL_SC}, Map [(B #${DJ_NAME_SC}, I -50)])]"
+DJ_MINT_RC10="Map [(B #${DJ_POL_RC}, Map [(B #${DJ_NAME_RC}, I 10)])]"
+DJ_MINT_RC_NEG10="Map [(B #${DJ_POL_RC}, Map [(B #${DJ_NAME_RC}, I -10)])]"
+
+run_test "valid: MINT-SC 10 SC (ratio 500%→464%)" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_MINT_SC]" "$DJ_MINT_SC10")" "Constr 0 [I 0, I 10, I 20000000]")" true
+run_test "valid: BURN-SC 50 SC (ratio rises)" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_BURN_SC]" "$DJ_MINT_SC_NEG50")" "Constr 0 [I 1, I 50, I 100000000]")" true
+run_test "valid: MINT-RC 10 RC (equity-share priced)" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_MINT_RC]" "$DJ_MINT_RC10")" "Constr 0 [I 2, I 10, I 80000000]")" true
+run_test "valid: BURN-RC 10 RC (proportional withdraw)" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_BURN_RC]" "$DJ_MINT_RC_NEG10")" "Constr 0 [I 3, I 10, I 80000000]")" true
+DJ_OUT_BREACH=$(dj_out "$(dj_datum 1200000000 200 100)" 1200000000)
+DJ_MINT_SC100="Map [(B #${DJ_POL_SC}, Map [(B #${DJ_NAME_SC}, I 100)])]"
+run_test "invalid: MINT-SC 100 would breach MIN ratio" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_BREACH]" "$DJ_MINT_SC100")" "Constr 0 [I 0, I 100, I 200000000]")" false
+DJ_OUT_MIS=$(dj_out "$(dj_datum 1019000000 110 100)" 1019000000)
+run_test "invalid: MINT-SC lovelace mismatch (off by 1M)" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_MIS]" "$DJ_MINT_SC10")" "Constr 0 [I 0, I 10, I 19000000]")" false
+DJ_OUT_RC_BAD=$(dj_out "$(dj_datum 360000000 100 20)" 360000000)
+DJ_MINT_RC_NEG80="Map [(B #${DJ_POL_RC}, Map [(B #${DJ_NAME_RC}, I -80)])]"
+run_test "invalid: BURN-RC 80 would breach MIN ratio" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_RC_BAD]" "$DJ_MINT_RC_NEG80")" "Constr 0 [I 3, I 80, I 640000000]")" false
+DJ_OUT_RC_MIS=$(dj_out "$(dj_datum 1079000000 100 110)" 1079000000)
+run_test "invalid: MINT-RC price mismatch (cross-mult fails)" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_RC_MIS]" "$DJ_MINT_RC10")" "Constr 0 [I 2, I 10, I 79000000]")" false
+DJ_OUT_HIJACK=$(dj_out "$(dj_datum 1020000000 110 100)" 1020000000 "$DJ_USER_ADDR")
+run_test "invalid: MINT-SC pool output redirected" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_HIJACK]" "$DJ_MINT_SC10")" "Constr 0 [I 0, I 10, I 20000000]")" false
+DJ_MINT_GHOST="Map [(B #${DJ_POL_SC}, Map [(B #${DJ_NAME_SC}, I 10)]), (B #${DJ_POL_RC}, Map [(B #${DJ_NAME_RC}, I 5)])]"
+run_test "invalid: MINT-SC ghost RC mint" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_MINT_SC]" "$DJ_MINT_GHOST")" "Constr 0 [I 0, I 10, I 20000000]")" false
+DJ_OUT_OVER=$(dj_out "$(dj_datum 600000000 -100 100)" 600000000)
+DJ_MINT_SC_NEG200="Map [(B #${DJ_POL_SC}, Map [(B #${DJ_NAME_SC}, I -200)])]"
+run_test "invalid: BURN-SC exceeds supply (200 > 100)" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_OVER]" "$DJ_MINT_SC_NEG200")" "Constr 0 [I 1, I 200, I 400000000]")" false
+DJ_OUT_RC_HUGE=$(dj_out "$(dj_datum 9000000000 100 1100)" 9000000000)
+DJ_MINT_RC1000="Map [(B #${DJ_POL_RC}, Map [(B #${DJ_NAME_RC}, I 1000)])]"
+run_test "invalid: MINT-RC 1000 breaches MAX ratio" "examples/complex/djed_pool.uplc" \
+  "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_RC_HUGE]" "$DJ_MINT_RC1000")" "Constr 0 [I 2, I 1000, I 8000000000]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
