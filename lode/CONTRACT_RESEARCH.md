@@ -1,0 +1,151 @@
+# Contract Research — Next Targets for the CABOL Corpus
+
+> Last updated: 2026-05-30. Synthesised from four parallel
+> agent surveys (DEX/CFMM, lending/CDP, RWA/tokenisation,
+> staking/NFT/derivatives) cross-referenced against the
+> existing 50-contract CABOL corpus.
+
+## Why this exists
+
+We've shipped a production-grade AMM (`amm_pool` + `amm_lp_mint`)
+that closes the continuing-output gap and exercises every output-
+side primitive added in commit `d762afa`. The natural question:
+what's the next contract — and *category* of contract — that's
+worth modelling in CABOL?
+
+This document captures the research synthesis so the next person
+(or session) can pick up the prioritisation without re-running
+the four agents.
+
+## Categorical gap analysis
+
+Categories the existing CABOL corpus already covers well:
+
+  - AMM / DEX (pool-UTxO model)        — `amm_pool`, `amm_demo`, `batched_pool_v5`
+  - Lending / CDP                      — `cdp_vault`
+  - Vesting (linear + cliff)           — `vesting_cliff`, `linear_vesting`
+  - Multisig                           — `multisig`, `multisig_simple`
+  - DAO treasury + voting              — `treasury`, `token_voting`
+  - Oracle (signature-authority)       — `oracle.cabol` per ecosystem
+  - NFT mint (one-shot, multi-action)  — `nft_minting` per ecosystem
+  - Escrow + arbitration               — `escrow_arbitration`
+  - HTLC / hash-preimage               — `htlc_contract`, `hash_preimage`
+  - PoW commitment                     — `fortuna`
+  - Token faucet                       — `token_faucet`
+
+Categories with NO existing coverage:
+
+  - **Auction over time** (English ascending, Dutch descending)
+  - **Order book** (per-order UTxO state machine, distinct from pool-UTxO)
+  - **Name / identity registry** (table-driven naming state)
+  - **Prediction market / conditional tokens** (outcome resolution + dispute window)
+  - **Tranche / waterfall** (proportional distribution under priority)
+  - **Algorithmic stablecoin** (reserve-ratio bounds, three-token model)
+  - **Permissioned token** (role-based authority + blacklist + pause)
+  - **Numeric convergence in validator** (Newton, binary search)
+  - **Time-accrued interest index** (Compound borrowIndex pattern)
+
+## Strong recommendations — Tier 1 (cheap, broadens corpus)
+
+These are under ~1.5× AMM cost and require no new compiler
+primitives. Each opens a genuinely new category for the corpus.
+
+| Rank | Contract | What it demonstrates | New CABOL feature surfaced |
+|---|---|---|---|
+| 1 | **English + Dutch auction** | State machine over time, bid escrow + refund chain, Dutch price decay via `tx-valid-from` | Exercises every existing time primitive end-to-end in a state-machine setting. May surface need for a `lovelace-paid-to-pubkey` convenience primitive (empty-bytestring policy/name for ADA) |
+| 2 | **JPG Store-style NFT marketplace** | Datum-based listing + royalty payout enforcement | Exercises `sum-output-value-at-script` in a non-pool context (royalty receiver verification) |
+| 3 | **ENS-style name registry** | Table-driven naming state, ownership chain, expiry | Demonstrates CABOL's audit-friendly aesthetic via record-keeping idioms |
+| 4 | **DJED-style algorithmic stablecoin** | Reserve-ratio bounds, three-token model (reserve + stable + reserve-coin), Cardano-native | Pure integer arithmetic; no new primitives. Forces value-at-script-* for lovelace reserves |
+
+## Tier 2 — Showcases CABOL's distinctive pitch (~2× AMM)
+
+| Rank | Contract | Why it fits CABOL | What it forces us to build |
+|---|---|---|---|
+| 5 | **USDC/Paxos-style permissioned token** | Role hierarchy + per-minter quota + blacklist + pause maps 1:1 to COBOL DATA/PROCEDURE divisions. Institutional pitch ("compliance in COBOL") writes itself | Per-address mapping (Merkle proof verify, or N-UTxO design surface) |
+| 6 | **DJED reimplementation (full)** | Cardano-native, formally-verifiable in literature, fully on-chain | (same as #4 but exposed for the institutional pitch angle) |
+| 7 | **Cardano stake-delegation LST** | Exercises native Cardano stake-cert primitives | New: stake-cert reference reads in V3 ScriptContext |
+
+## Tier 3 — Push the language forward (~3× AMM, new primitives)
+
+| Rank | Contract | New primitives needed | Demonstration value |
+|---|---|---|---|
+| 8 | **Morpho Blue isolated market** | `read-reference-input-datum-field-{int,bytes}` (oracle ref-input) + posix-time-scaled rate accumulator + WAD-math helpers | Strongest lending demo (~300 LoC Solidity equivalent). Isolated market = single validator, no orchestration |
+| 9 | **Curve StableSwap-2** | Bounded numeric iteration (Newton's method via PERFORM-VARYING-UNTIL with epsilon tolerance) | Demonstrates iterative solvers in validator |
+| 10 | **Polymarket-style CTF prediction market** | Multi-token mint coordination + dispute-window state | Oracle ref-input (overlaps with #8); clean state machine |
+| 11 | **Opyn-style covered-call option** | Oracle-priced settlement, time-windowed exercise | Reuses oracle ref-input + value-at-script primitives |
+
+## Tier 4 — Ambitious, only if Tier 1–3 leaves something unsaid
+
+| Rank | Contract | Why ambitious |
+|---|---|---|
+| 12 | **Centrifuge tranche waterfall** | Viscerally COBOL-shaped (senior/junior/equity = literal division of proceeds), but epoch accounting + tranche state genuinely complex. Best institutional showcase if everything else is done |
+| 13 | **ERC-3643-equivalent permissioned token** | $28B already tokenised this way; institutional appeal is huge. But needs Merkle-proof verification for the claim tree, and the contract is sprawling |
+| 14 | **GMX-style stripped perp** | Demonstrates per-position state machines + oracle-driven liquidation. ~4× AMM cost; partial implementation feasible |
+
+## Hard skips — agree with all four agents
+
+  - **BlackRock BUIDL, MakerDAO RWA vaults, sUSDe, RealT** —
+    validator is a signature gate; the contract is the off-chain
+    legal stack. Bad showcase for a programming language.
+
+  - **Uniswap V3 / Balancer / Lyra options** — need fixed-point
+    sqrt/pow/ln; ~3–5× cost for marginal value beyond plain AMM.
+
+  - **Lido stETH (full)** — mostly off-chain accounting + needs
+    BLS aggregate verify for the oracle committee. Cardano-native
+    LST (Liqwid-style) is a cleaner fit.
+
+  - **Dark Forest** (zkSNARK), **PoolTogether** (VRF),
+    **dYdX V4 / Hyperliquid** (off-chain matching) — not feasible
+    on UPLC or 95% off-chain.
+
+## Cross-cutting compiler gaps surfaced by the research
+
+These primitives would unblock multiple Tier 2/3 contracts at
+once. Highest leverage first:
+
+  1. **`read-reference-input-datum-field-{int,bytes}`** — symmetric
+     counterpart of `read-input-datum-field-*` but iterating
+     `txInfo.referenceInputs` (V3 field 1) instead of inputs.
+     ~50 LoC in `transform_v3_helpers.ml`. Unblocks Morpho,
+     prediction markets, options, USDM oracle reads.
+
+  2. **`lovelace-paid-to-pubkey` / `lovelace-at-script-output`** —
+     conveniences that hardcode empty bytestrings for ADA's
+     policy/name. Avoids the awkwardness of trying to declare
+     empty-bytestring constants in WORKING-STORAGE. Used by
+     every Cardano-native contract that handles ADA flows.
+
+  3. **Time-scaled accumulator helper** — multiplicative interest
+     accrual `index_new = index_old * (1 + r) ^ Δt` via Taylor
+     approximation. Pattern, not necessarily a builtin; a
+     CABOL-side macro library would suffice.
+
+  4. **WAD/RAY fixed-point helpers** — multiply-divide with
+     known scale factors. Same — library, not builtin.
+
+  5. **Merkle-proof verification** — for whitelists, claim trees,
+     compliance registries. Needed for ERC-3643 / Tokeny-class.
+     `keccak_256` builtin already exists; need a verify-Merkle-path
+     primitive or a CABOL library.
+
+## Immediate plan — concurrent build of Tier 1 #1 and #4
+
+The user's explicit ask is to start with **English+Dutch auction**
+and the **DJED-style stablecoin** in parallel.
+
+Both are:
+  - Under 2× AMM implementation cost
+  - Pure integer arithmetic
+  - No new compiler primitives required (the auction may surface
+    the lovelace-convenience primitive but it isn't blocking)
+  - Cardano-native idioms
+  - Genuinely on-chain logic (not bureaucracy with a signature
+    gate)
+  - Complementary categories — one tests time arithmetic in a
+    state machine over time, the other tests reserve-ratio
+    arithmetic in a multi-token mint/burn state machine
+
+Track outcomes here as the contracts ship; capture any new
+compiler features surfaced during implementation in
+`lode/STATE.md` and the per-contract commit message.
