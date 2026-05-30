@@ -160,7 +160,7 @@ WORKING-STORAGE SECTION.
 ```
 
 Available blockchain types:
-- `PKH` - Public Key Hash (28 bytes)
+- `PKH` - Public Key Hash (28 raw on-chain bytes; 56 characters only when represented as hex text)
 - `POLICY-ID` - Currency Policy ID
 - `TX-HASH` - Transaction Hash (32 bytes)
 - `SCRIPT-HASH` - Script Hash
@@ -168,6 +168,11 @@ Available blockchain types:
 - `DATUM-HASH` - Datum Hash
 - `LOVELACE` - ADA amount in lovelace
 - `TOKEN-AMOUNT` - Native token amount
+
+Hash fields are 28 or 32 raw bytes on chain. CABOL's blockchain shorthand
+types use hex-text storage in source-level records: 28-byte hashes are written
+as `PIC X(56)`, while 32-byte hashes are written as `PIC X(64)`. Use
+`PIC X(28)` only for data that is already decoded into raw bytes.
 - `TIMESTAMP` - POSIX timestamp
 - `SLOT` - Slot number
 - `EPOCH` - Epoch number

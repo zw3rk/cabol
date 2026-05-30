@@ -84,8 +84,9 @@ the generated UPLC header comment.
 ### DATA DIVISION / LINKAGE SECTION
 
 The LINKAGE SECTION defines the on-chain data structures the validator
-receives. For a V3 spending validator, three records are expected: datum,
-redeemer, and context.
+uses. CABOL source still declares datum, redeemer, and context records for
+clarity, but the generated Plutus V3 validator receives a single on-chain
+`ScriptContext` argument and extracts those source-level views from it.
 
 **Datum** — set when funds are locked:
 
@@ -95,7 +96,8 @@ redeemer, and context.
    05 DEADLINE-TIMESTAMP   PIC S9(18) USAGE IS COMP-5.
 ```
 
-- `BENEFICIARY-PKH`: 28-byte public key hash (56 hex chars)
+- `BENEFICIARY-PKH`: 28-byte public key hash represented as 56 hex chars in
+  this source-level record
 - `DEADLINE-TIMESTAMP`: POSIX timestamp in milliseconds (signed integer)
 
 **Redeemer** — unused for this contract:

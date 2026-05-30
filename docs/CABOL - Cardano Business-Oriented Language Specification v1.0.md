@@ -134,20 +134,21 @@ A CABOL program is compiled into a single, complete UPLC program. The strategy t
 
 #### **4.2.1. Program Entry Point**
 
-Every CABOL validator script compiles into a UPLC program with a standard structure. It is a lambda term that accepts the three standard arguments: datum, redeemer, and script context.
+Every CABOL validator script currently targets Plutus V3. At the on-chain UPLC
+boundary it is a lambda term that accepts one `ScriptContext` data argument.
+The familiar datum, redeemer, and context records remain source-level LINKAGE
+SECTION views; the compiler extracts the corresponding pieces from the V3
+`ScriptContext`.
 
 (program 1.1.0  
-  (lam datum\_data  
-    (lam redeemer\_data  
-      (lam context\_data  
-        \-- Compiled body of the PROCEDURE DIVISION begins here  
-        ...  
-      )  
-    )  
+  (lam script\_context\_data  
+    \-- Compiled body of the PROCEDURE DIVISION begins here  
+    ...  
   )  
 )
 
-The names datum\_data, redeemer\_data, and context\_data are bound to the raw Data objects passed to the validator.
+The source-level names for datum, redeemer, and context records are bound after
+the compiler deserializes the raw `script_context_data`.
 
 #### **4.2.2. State Management via CEK Environment**
 
@@ -181,7 +182,12 @@ In the CEK machine, this translates to:
 
 #### **4.2.3. Deserializing Linkage Section Data**
 
-The first task of the compiled UPLC code is to deserialize the raw datum\_data, redeemer\_data, and context\_data into the structured forms defined in the LINKAGE SECTION. This is done using a sequence of unConstrData, unListData, unIData, etc., built-in functions. The result is a set of bound variables corresponding to the named fields in the CABOL source.
+The first task of the compiled UPLC code is to deserialize the raw
+`script_context_data`, extract the source-level datum/redeemer/context views,
+and bind them to the structured forms defined in the LINKAGE SECTION. This is
+done using a sequence of unConstrData, unListData, unIData, etc., built-in
+functions. The result is a set of bound variables corresponding to the named
+fields in the CABOL source.
 
 ### **4.3. Verb-to-UPLC Mapping**
 

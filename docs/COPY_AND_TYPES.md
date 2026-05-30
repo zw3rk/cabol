@@ -105,8 +105,8 @@ CABOL provides USAGE clause extensions for common blockchain data types. These s
 
 | Usage Type | Expands To | Description |
 |------------|------------|-------------|
-| `PKH` | `PIC X(56)` | Public Key Hash (28 bytes = 56 hex chars) |
-| `POLICY-ID` | `PIC X(56)` | Currency/Token Policy ID |
+| `PKH` | `PIC X(56)` | Public Key Hash as source-level hex text (28 raw bytes = 56 hex chars) |
+| `POLICY-ID` | `PIC X(56)` | Currency/Token Policy ID as source-level hex text |
 | `TX-HASH` | `PIC X(64)` | Transaction Hash (32 bytes = 64 hex chars) |
 | `SCRIPT-HASH` | `PIC X(56)` | Script Hash |
 | `ASSET-NAME` | `PIC X(64)` | Asset Name within a policy |
@@ -116,6 +116,11 @@ CABOL provides USAGE clause extensions for common blockchain data types. These s
 | `TIMESTAMP` | `PIC S9(18) COMP-5` | POSIX timestamp in milliseconds |
 | `SLOT` | `PIC 9(10) COMP-5` | Blockchain slot number |
 | `EPOCH` | `PIC 9(5) COMP-5` | Epoch number |
+
+On-chain hashes are bytestrings. These shorthand types use hex-text storage in
+CABOL records so they can be written and inspected directly in source and test
+data. Use explicit `PIC X(28)` or `PIC X(32)` only for fields that are already
+decoded into raw bytes.
 
 ### Usage Examples
 

@@ -22,6 +22,8 @@ let codegen_counter = ref 0
 
 let reset_codegen_counter () = codegen_counter := 0
 
+let plutus_v3_uplc_version = (1, 1, 0)
+
 let fresh_var prefix =
   incr codegen_counter;
   (* Use single letters for internal variables to keep output clean *)
@@ -479,20 +481,20 @@ let rec generate_term env = function
 let generate cps_term = generate_term Env.empty cps_term
 
 let generate_program cps_term =
-  let version = (1, 0, 0) in
-  (* UPLC version 1.0.0 *)
+  let version = plutus_v3_uplc_version in
+  (* Plutus V3 validators use UPLC version 1.1.0. *)
   (* Just generate the term directly - the CPS already has the right structure *)
   { version; term = generate_term Env.empty cps_term }
 
 let generate_program_with_field_info field_info cps_term =
-  let version = (1, 0, 0) in
-  (* UPLC version 1.0.0 *)
+  let version = plutus_v3_uplc_version in
+  (* Plutus V3 validators use UPLC version 1.1.0. *)
   let env = Env.with_field_info field_info Env.empty in
   { version; term = generate_term env cps_term }
 
 let generate_validator_program params body =
-  let version = (1, 0, 0) in
-  (* UPLC version 1.0.0 *)
+  let version = plutus_v3_uplc_version in
+  (* Plutus V3 validators use UPLC version 1.1.0. *)
   (* Use the actual parameters as provided *)
   let validator_params = params in
   (* Build initial environment with parameter bindings *)
@@ -514,8 +516,8 @@ let generate_validator_program params body =
   { version; term = validator_term }
 
 let generate_validator_program_with_field_info field_info params body =
-  let version = (1, 0, 0) in
-  (* UPLC version 1.0.0 *)
+  let version = plutus_v3_uplc_version in
+  (* Plutus V3 validators use UPLC version 1.1.0. *)
   (* Use the actual parameters as provided *)
   let validator_params = params in
   (* Build initial environment with parameter bindings and field info *)

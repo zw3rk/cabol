@@ -6,6 +6,10 @@ This document provides recommended data type patterns for common blockchain conc
 
 ### 1. Public Key Hash (PKH)
 Used for wallet addresses, signatories, beneficiaries, and owner identification.
+On chain this is 28 raw bytes. In CABOL source records, the common convention is
+hex-text storage, so a 28-byte hash is represented as 56 characters. Use
+`PIC X(28)` only when the value has already been decoded into raw bytes.
+
 ```cobol
 05 BENEFICIARY-PKH        PIC X(56).
 05 OWNER-PKH             PIC X(56).
@@ -137,7 +141,7 @@ Using OCCURS clause for repeated elements.
 ## Usage Notes
 
 1. Always use `COMP-5` for large numeric values to ensure efficient storage
-2. Use `PIC X(56)` for all public key hashes and policy IDs (28 bytes = 56 hex chars)
+2. Use `PIC X(56)` for source-level hex public key hashes and policy IDs (28 raw bytes = 56 hex chars)
 3. Use `PIC X(64)` for transaction hashes and asset names (32 bytes = 64 hex chars)
 4. Consider using 88-level items for named conditions on flag fields
 5. Group related fields under higher-level group items (01, 05, 10, etc.)

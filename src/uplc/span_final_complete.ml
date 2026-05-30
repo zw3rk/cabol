@@ -433,7 +433,7 @@ let generate_complete ?(pretty=false) ~loc_map ~synthetic_names term =
   let program_loc = find_loc ctx "_program" in
   let root_span = start_span ctx ~source_loc:program_loc Program in
   ctx.root_span <- Some root_span;
-  emit ctx "(program 1.0.0 ";
+  emit ctx "(program 1.1.0 ";
   let _ = pp_term ctx term in
   emit ctx ")";
   end_span ctx root_span;
