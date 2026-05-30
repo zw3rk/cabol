@@ -3372,6 +3372,79 @@ run_test "invalid: TRANSFER tampers EXPIRY" "examples/complex/name_registry.uplc
 run_test "invalid: RECLAIM without fee paid" "examples/complex/name_registry.uplc" \
   "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RECLAIM")]" "List []" "$NR_VR_AFTER")" "Constr 0 [I 3, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
 
+# --- Test 117: complex/lending_position (oracle ref-input + accrual) ---
+#
+# First contract exercising the new
+# `read-reference-input-datum-field-int` primitive. Per-borrower
+# lending position with simple-interest accrual + oracle-priced
+# health check + partial liquidation.
+echo ""
+echo "117. complex/lending_position (Morpho-style oracle-priced CDP)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/lending_position.cabol -o examples/complex/lending_position.uplc -O 1 >/dev/null 2>&1
+LP_HASH="abababababababababababababababababababababcafe22222222"
+LP_ORACLE_HASH="0123456789abcdef0123456789abcdef0123456789abcdef01234567"
+LP_BORROWER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+LP_AUTHORITY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+LP_LIQUIDATOR="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+LP_POL="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+LP_NAME="5742"
+LP_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${LP_HASH}], Constr 1 []]"
+LP_ORACLE_ADDR="Constr 0 [Constr 1 [B #${LP_ORACLE_HASH}], Constr 1 []]"
+LP_AUTHORITY_ADDR="Constr 0 [Constr 0 [B #${LP_AUTHORITY}], Constr 1 []]"
+LP_LIQUIDATOR_ADDR="Constr 0 [Constr 0 [B #${LP_LIQUIDATOR}], Constr 1 []]"
+lp_datum () { echo "Constr 0 [B #${LP_BORROWER}, B #${LP_POL}, B #${LP_NAME}, B #${LP_AUTHORITY}, I ${1}, I ${2}, I ${3}, I 1000, I 7500, I 500]"; }
+LP_DATUM=$(lp_datum 100 5000 0)
+LP_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+LP_IN="Constr 0 [$LP_REF, Constr 0 [$LP_SCRIPT_ADDR, Map [(B #${LP_POL}, Map [(B #${LP_NAME}, I 100)])], Constr 2 [${LP_DATUM}], Constr 1 []]]"
+LP_ORACLE_REF="Constr 0 [B #deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef, I 0]"
+lp_oracle_in () { local p="$1"; echo "Constr 0 [$LP_ORACLE_REF, Constr 0 [$LP_ORACLE_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I ${p}]], Constr 1 []]]"; }
+lp_out () { local d="$1"; local c="$2"; echo "Constr 0 [$LP_SCRIPT_ADDR, Map [(B #${LP_POL}, Map [(B #${LP_NAME}, I ${c})])], Constr 2 [${d}], Constr 1 []]"; }
+lp_pay_lov () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
+lp_pay_coll () { local addr="$1"; local q="$2"; echo "Constr 0 [$addr, Map [(B #${LP_POL}, Map [(B #${LP_NAME}, I ${q})])], Constr 0 [], Constr 1 []]"; }
+lp_ti () { echo "Constr 0 [List [$LP_IN], ${2}, ${1}, I 0, Map [], List [], Map [], ${4}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lp_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$LP_REF, Constr 0 [$LP_DATUM]]]))"; }
+LP_VR="Constr 0 [Constr 0 [Constr 1 [I 10000000], B #01], Constr 0 [Constr 1 [I 10001000], B #01]]"
+LP_ORACLE_100=$(lp_oracle_in 100)
+LP_ORACLE_5=$(lp_oracle_in 5)
+LP_ORACLE_0=$(lp_oracle_in 0)
+
+LP_DATUM_ADD="Constr 0 [B #${LP_BORROWER}, B #${LP_POL}, B #${LP_NAME}, B #${LP_AUTHORITY}, I 120, I 5158, I 10000000, I 1000, I 7500, I 500]"
+LP_OUT_ADD=$(lp_out "$LP_DATUM_ADD" 120)
+LP_DATUM_REPAY="Constr 0 [B #${LP_BORROWER}, B #${LP_POL}, B #${LP_NAME}, B #${LP_AUTHORITY}, I 100, I 4158, I 10000000, I 1000, I 7500, I 500]"
+LP_OUT_REPAY=$(lp_out "$LP_DATUM_REPAY" 100)
+LP_REPAY_PAY=$(lp_pay_lov "$LP_AUTHORITY_ADDR" 1000)
+LP_DATUM_LIQ="Constr 0 [B #${LP_BORROWER}, B #${LP_POL}, B #${LP_NAME}, B #${LP_AUTHORITY}, I 16, I 4758, I 10000000, I 1000, I 7500, I 500]"
+LP_OUT_LIQ=$(lp_out "$LP_DATUM_LIQ" 16)
+LP_LIQ_AUTH=$(lp_pay_lov "$LP_AUTHORITY_ADDR" 400)
+LP_LIQ_RECV=$(lp_pay_coll "$LP_LIQUIDATOR_ADDR" 84)
+
+run_test "valid: ADD-COLLATERAL +20 (oracle ref-input read OK)" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_ADD]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 0, I 20, B #${LP_LIQUIDATOR}]")" true
+run_test "valid: REPAY 1000 lovelace to authority" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_REPAY, $LP_REPAY_PAY]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 1, I 1000, B #${LP_LIQUIDATOR}]")" true
+run_test "valid: LIQUIDATE 400 when price drops, unhealthy" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_LIQ, $LP_LIQ_AUTH, $LP_LIQ_RECV]" "List [$LP_ORACLE_5]" "List []" "$LP_VR")" "Constr 0 [I 2, I 400, B #${LP_LIQUIDATOR}]")" true
+run_test "invalid: LIQUIDATE while position still healthy" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_LIQ, $LP_LIQ_AUTH, $LP_LIQ_RECV]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 2, I 400, B #${LP_LIQUIDATOR}]")" false
+run_test "invalid: REPAY without paying authority" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_REPAY]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 1, I 1000, B #${LP_LIQUIDATOR}]")" false
+run_test "invalid: REPAY exceeds accrued debt" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_REPAY, $LP_REPAY_PAY]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 1, I 100000, B #${LP_LIQUIDATOR}]")" false
+LP_DATUM_ADD_TAMPER="Constr 0 [B #${LP_BORROWER}, B #${LP_POL}, B #${LP_NAME}, B #${LP_AUTHORITY}, I 200, I 5158, I 10000000, I 1000, I 7500, I 500]"
+LP_OUT_ADD_TAMPER=$(lp_out "$LP_DATUM_ADD_TAMPER" 200)
+run_test "invalid: ADD-COLLATERAL but datum claims excess (200 vs 120)" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_ADD_TAMPER]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 0, I 20, B #${LP_LIQUIDATOR}]")" false
+run_test "invalid: oracle reports price=0" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_ADD]" "List [$LP_ORACLE_0]" "List []" "$LP_VR")" "Constr 0 [I 0, I 20, B #${LP_LIQUIDATOR}]")" false
+run_test "invalid: no oracle reference input present" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_ADD]" "List []" "List []" "$LP_VR")" "Constr 0 [I 0, I 20, B #${LP_LIQUIDATOR}]")" false
+run_test "invalid: LIQUIDATE but liquidator unpaid" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_LIQ, $LP_LIQ_AUTH]" "List [$LP_ORACLE_5]" "List []" "$LP_VR")" "Constr 0 [I 2, I 400, B #${LP_LIQUIDATOR}]")" false
+LP_DATUM_ADD_ZERO="Constr 0 [B #${LP_BORROWER}, B #${LP_POL}, B #${LP_NAME}, B #${LP_AUTHORITY}, I 100, I 5158, I 10000000, I 1000, I 7500, I 500]"
+LP_OUT_ADD_ZERO=$(lp_out "$LP_DATUM_ADD_ZERO" 100)
+run_test "invalid: ADD-COLLATERAL with DELTA=0" "examples/complex/lending_position.uplc" \
+  "$(lp_ctx "$(lp_ti "List [$LP_OUT_ADD_ZERO]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 0, I 0, B #${LP_LIQUIDATOR}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

@@ -868,6 +868,52 @@ and read_output_datum_field_int ctx call =
         "read-output-datum-field-int requires (script-hash, \
          field-index) and a RETURNING variable")
 
+(** [read-reference-input-datum-field-int script-hash field-index] —
+    symmetric to [read-input-datum-field-int] but iterates
+    [txInfo.referenceInputs] (V3 field 1). Used to read oracle
+    state without consuming the oracle UTxO. *)
+and read_reference_input_datum_field_int ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-reference-input-datum-field-int field-index \
+               must be an integer literal")
+      in
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_reference_input_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:PUnIData,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-reference-input-datum-field-int requires \
+         (script-hash, field-index) and a RETURNING variable")
+
+(** [read-reference-input-datum-field-bytes script-hash field-index]
+    — same as the int variant but unwraps via PUnBData. *)
+and read_reference_input_datum_field_bytes ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-reference-input-datum-field-bytes field-index \
+               must be an integer literal")
+      in
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_reference_input_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:PUnBData,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-reference-input-datum-field-bytes requires \
+         (script-hash, field-index) and a RETURNING variable")
+
 (** [read-output-datum-field-bytes script-hash field-index] —
     same as the int variant but unwraps via PUnBData. *)
 and read_output_datum_field_bytes ctx call =
@@ -1006,6 +1052,8 @@ and transform_call_stmt ctx call =
     ("sum-output-value-at-script",  sum_output_value_at_script);
     ("read-output-datum-field-int",   read_output_datum_field_int);
     ("read-output-datum-field-bytes", read_output_datum_field_bytes);
+    ("read-reference-input-datum-field-int",   read_reference_input_datum_field_int);
+    ("read-reference-input-datum-field-bytes", read_reference_input_datum_field_bytes);
     ("read-input-datum-field-int",   read_input_datum_field_int);
     ("read-input-datum-field-bytes", read_input_datum_field_bytes);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)

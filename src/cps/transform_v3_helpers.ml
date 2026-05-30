@@ -875,6 +875,137 @@ let read_input_datum_field_lookup ctx
         (TLet (walker_fn, fix_term,
           TApp (TVar walker_fn, [TVar inputs_l])))))
 
+(** {2 read-reference-input-datum-field lookup}
+
+    Symmetric to [read_input_datum_field_lookup] but iterates
+    [txInfo.referenceInputs] (V3 field 1) instead of
+    [txInfo.inputs] (field 0). Reference inputs share the
+    same TxInInfo structure (Constr 0 [TxOutRef, TxOut]) so
+    everything below the field-selection step is identical to
+    the input variant.
+
+    Canonical use: oracle reads. An oracle UTxO sits at some
+    oracle script; its datum exposes the current price (or
+    other off-chain data). The consumer adds that UTxO as a
+    REFERENCE input (it stays on chain — not spent) and the
+    validator destructures the datum to read the price.
+
+    Compared to spending the oracle UTxO this preserves the
+    oracle's state across many concurrent consumers in the
+    same epoch — exactly the deterministic-fee, parallel-tx
+    pattern Cardano requires. *)
+let read_reference_input_datum_field_lookup ctx
+    ~hash_data_term ~field_idx ~unwrap_op =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d   = fresh_var "rrid_ins_d"   in
+  let inputs_l   = fresh_var "rrid_ins_l"   in
+  let walker_fn  = fresh_var "rrid_walker"  in
+  let self_var   = fresh_var "rrid_self"    in
+  let lst_var    = fresh_var "rrid_lst"     in
+
+  let hash_var   = fresh_var "rrid_hash_b"  in
+
+  let head_in    = fresh_var "rrid_head"    in
+  let in_flds    = fresh_var "rrid_iflds"   in
+  let txout_d    = fresh_var "rrid_txout"   in
+  let to_flds    = fresh_var "rrid_toflds"  in
+  let addr_d     = fresh_var "rrid_addr"    in
+  let addr_flds  = fresh_var "rrid_aflds"   in
+  let cred_d     = fresh_var "rrid_cred"    in
+  let cred_pair  = fresh_var "rrid_cpair"   in
+  let cred_tag   = fresh_var "rrid_ctag"    in
+  let cred_flds  = fresh_var "rrid_cflds"   in
+  let actual_hash = fresh_var "rrid_ahash"  in
+  let datum_d    = fresh_var "rrid_dat_d"   in
+  let datum_pair = fresh_var "rrid_dat_p"   in
+  let datum_tag  = fresh_var "rrid_dat_t"   in
+  let datum_flds = fresh_var "rrid_dat_f"   in
+  let inline_d   = fresh_var "rrid_inl_d"   in
+  let inline_pair = fresh_var "rrid_inl_p"  in
+  let inline_flds = fresh_var "rrid_inl_f"  in
+  let target_d   = fresh_var "rrid_tgt_d"   in
+  let result_var = fresh_var "rrid_result"  in
+  let tail_lst   = fresh_var "rrid_tail"    in
+  let is_empty   = fresh_var "rrid_empty"   in
+  let is_script  = fresh_var "rrid_isscr"   in
+  let hash_eq    = fresh_var "rrid_hashe"   in
+  let is_inline  = fresh_var "rrid_isinl"   in
+  let one_int    = fresh_var "rrid_one_t"   in
+  let two_int    = fresh_var "rrid_two_t"   in
+
+  let k_empty    = fresh_cont "rrid_empk"   in
+  let k_isscr    = fresh_cont "rrid_iscr"   in
+  let k_match    = fresh_cont "rrid_mtk"    in
+  let k_isinl    = fresh_cont "rrid_inlk"   in
+
+  let recurse_tail =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst]))
+  in
+  let on_match =
+    access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
+      (bind_primop PUnConstrData [TVar datum_d] datum_pair
+        (bind_primop PFstPair [TVar datum_pair] datum_tag
+          (TLet (two_int, mk_value (VInt 2),
+            TLetCont (k_isinl, [is_inline],
+              TIf (TVar is_inline,
+                bind_primop PSndPair [TVar datum_pair] datum_flds
+                  (bind_primop PHeadList [TVar datum_flds] inline_d
+                    (bind_primop PUnConstrData [TVar inline_d] inline_pair
+                      (bind_primop PSndPair [TVar inline_pair] inline_flds
+                        (access_field_at inline_flds field_idx target_d
+                          (bind_primop unwrap_op [TVar target_d] result_var
+                            (TVar result_var)))))),
+                mk_error "matched reference input lacks inline datum"),
+              TPrimApp (PEq, [TVar datum_tag; TVar two_int], k_isinl))))))
+  in
+  let check_hash =
+    bind_primop PSndPair [TVar cred_pair] cred_flds
+      (bind_primop PHeadList [TVar cred_flds] actual_hash
+        (TLetCont (k_match, [hash_eq],
+          TIf (TVar hash_eq, on_match, recurse_tail),
+          TPrimApp (PEqualsData,
+            [TVar actual_hash; TVar hash_var], k_match))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                    (bind_primop PFstPair [TVar cred_pair] cred_tag
+                      (TLet (one_int, mk_value (VInt 1),
+                        TLetCont (k_isscr, [is_script],
+                          TIf (TVar is_script, check_hash, recurse_tail),
+                          TPrimApp (PEq,
+                            [TVar cred_tag; TVar one_int], k_isscr))))))))))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty,
+           mk_error "no reference input found at expected script-hash",
+           inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          walker_body])])])
+  in
+  TLet (hash_var, hash_data_term,
+    extract_txinfo_field txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.reference_inputs inputs_d
+      (bind_primop PUnListData [TVar inputs_d] inputs_l
+        (TLet (walker_fn, fix_term,
+          TApp (TVar walker_fn, [TVar inputs_l])))))
+
 (** {2 Output-side mirrors of the input-side walkers}
 
     Symmetric helpers that fold over [txInfo.outputs] instead of
