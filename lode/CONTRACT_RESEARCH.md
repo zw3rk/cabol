@@ -45,17 +45,23 @@ Categories with NO existing coverage:
   - **Numeric convergence in validator** (Newton, binary search)
   - **Time-accrued interest index** (Compound borrowIndex pattern)
 
-## Strong recommendations — Tier 1 (cheap, broadens corpus)
+## Strong recommendations — Tier 1 (cheap, broadens corpus) ✅ ALL SHIPPED
 
 These are under ~1.5× AMM cost and require no new compiler
 primitives. Each opens a genuinely new category for the corpus.
 
-| Rank | Contract | What it demonstrates | New CABOL feature surfaced |
+| Rank | Contract | What it demonstrates | Shipped |
 |---|---|---|---|
-| 1 | **English + Dutch auction** | State machine over time, bid escrow + refund chain, Dutch price decay via `tx-valid-from` | Exercises every existing time primitive end-to-end in a state-machine setting. May surface need for a `lovelace-paid-to-pubkey` convenience primitive (empty-bytestring policy/name for ADA) |
-| 2 | **JPG Store-style NFT marketplace** | Datum-based listing + royalty payout enforcement | Exercises `sum-output-value-at-script` in a non-pool context (royalty receiver verification) |
-| 3 | **ENS-style name registry** | Table-driven naming state, ownership chain, expiry | Demonstrates CABOL's audit-friendly aesthetic via record-keeping idioms |
-| 4 | **DJED-style algorithmic stablecoin** | Reserve-ratio bounds, three-token model (reserve + stable + reserve-coin), Cardano-native | Pure integer arithmetic; no new primitives. Forces value-at-script-* for lovelace reserves |
+| 1 | **English + Dutch auction** | State machine over time, bid escrow + refund chain, Dutch price decay via `tx-valid-from` | ✅ `ea6cb75` |
+| 2 | **JPG Store-style NFT marketplace** | Datum-based listing + royalty payout enforcement | ✅ `cfbed97` |
+| 3 | **ENS-style name registry** | Table-driven naming state, ownership chain, expiry | ✅ `cfbed97` |
+| 4 | **DJED-style algorithmic stablecoin** | Reserve-ratio bounds, three-token model (reserve + stable + reserve-coin), Cardano-native | ✅ `ea6cb75` |
+
+Lesson captured during build: `VALUE x""` on `PIC X(1)` produces
+a true empty bytestring at runtime (`con bytestring #`) and
+round-trips correctly with pluc's `B #` for Cardano lovelace
+identification — no `lovelace-paid-to-pubkey` convenience
+primitive needed. Verified end-to-end.
 
 ## Tier 2 — Showcases CABOL's distinctive pitch (~2× AMM)
 
@@ -67,12 +73,12 @@ primitives. Each opens a genuinely new category for the corpus.
 
 ## Tier 3 — Push the language forward (~3× AMM, new primitives)
 
-| Rank | Contract | New primitives needed | Demonstration value |
+| Rank | Contract | New primitives needed | Status |
 |---|---|---|---|
-| 8 | **Morpho Blue isolated market** | `read-reference-input-datum-field-{int,bytes}` (oracle ref-input) + posix-time-scaled rate accumulator + WAD-math helpers | Strongest lending demo (~300 LoC Solidity equivalent). Isolated market = single validator, no orchestration |
-| 9 | **Curve StableSwap-2** | Bounded numeric iteration (Newton's method via PERFORM-VARYING-UNTIL with epsilon tolerance) | Demonstrates iterative solvers in validator |
-| 10 | **Polymarket-style CTF prediction market** | Multi-token mint coordination + dispute-window state | Oracle ref-input (overlaps with #8); clean state machine |
-| 11 | **Opyn-style covered-call option** | Oracle-priced settlement, time-windowed exercise | Reuses oracle ref-input + value-at-script primitives |
+| 8 | **Morpho-style lending position** (simplified from Blue) | `read-reference-input-datum-field-{int,bytes}` (oracle ref-input) + simple-interest accrual via `tx-valid-from` | ✅ `8059614` — first contract using the new primitive. Time-scaled accrual + oracle health check + partial liquidation. |
+| 9 | **Curve StableSwap-2** | Bounded numeric iteration (Newton's method via PERFORM-VARYING-UNTIL with epsilon tolerance) | Pending. Needs an integer-tolerance comparison idiom; existing PERFORM-VARYING covers the loop structure. |
+| 10 | **Polymarket-style CTF prediction market** | Reuses oracle ref-input from `8059614` + multi-token mint coordination (YES/NO outcome tokens) | Pending. All primitives now in place; ~AMM-cost contract that exercises a different multi-token coordination pattern. |
+| 11 | **Opyn-style covered-call option** | Reuses oracle ref-input from `8059614` + value-at-script primitives | Pending. Smaller scope than prediction market; could be a quick second demonstration of the ref-input primitive. |
 
 ## Tier 4 — Ambitious, only if Tier 1–3 leaves something unsaid
 

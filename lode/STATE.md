@@ -1,29 +1,53 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-30 (Tier-1 complete: AMM + auctions +
-> DJED + NFT marketplace + name registry — 48 example contracts
-> fully tested end-to-end)
+> Last updated: 2026-05-30 (Tier-1 complete + reference-input
+> oracle primitive + first Tier-3 contract shipped — 49 example
+> contracts fully tested end-to-end)
 
 **Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **446 / 446 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **55 / 55 example contracts
+golden UPLC ; **457 / 457 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **56 / 56 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**48 example contracts now fully production-tested in CI**.
+**49 example contracts now fully production-tested in CI**.
 
-UPLC version is now 1.1.0 throughout (Plutus V3 requires it;
-single constant `plutus_v3_uplc_version` in
-`src/uplc/codegen_textual.ml` is the source of truth).
+UPLC version is 1.1.0 throughout (Plutus V3 conformance, single
+constant `plutus_v3_uplc_version` in
+`src/uplc/codegen_textual.ml`).
 
-All four Tier-1 picks from `lode/CONTRACT_RESEARCH.md` shipped:
+All four Tier-1 picks from `lode/CONTRACT_RESEARCH.md` shipped
+plus the first Tier-3:
 
   - English + Dutch auction (`auction_english`, `auction_dutch`)
   - DJED-style algorithmic stablecoin (`djed_pool`)
   - JPG-style NFT marketplace (`nft_marketplace`)
   - ENS-style name registry (`name_registry`)
+  - **Morpho-style lending position with oracle ref-input
+    (`lending_position`) — the first contract to use the new
+    reference-input primitive**
 
-The recurring continuing-output skeleton has crystallised into a
-canonical pattern across the corpus:
+This round's compiler additions (commit 8059614, +11 pluc
+scenarios):
+
+  `CALL "read-reference-input-datum-field-int"   USING H I → V`
+  `CALL "read-reference-input-datum-field-bytes" USING H I → V`
+
+  Iterate `txInfo.referenceInputs` (V3 field 1) instead of
+  `txInfo.inputs`. Finds the first reference input at the supplied
+  script-hash, asserts inline OutputDatum, extracts field I of
+  the inner Constr unwrapped via PUnIData / PUnBData. Aborts via
+  TError if no matching reference input is found or the datum is
+  not inline.
+
+  Canonical use: oracle reads. The oracle UTxO sits at an oracle
+  script; consumers reference (don't spend) it to read the
+  price. eUTxO + deterministic fees mean many concurrent
+  consumers in the same epoch share the oracle without
+  contention.
+
+The canonical continuing-output skeleton is now used by 8
+contracts (AMM, DJED, lending, auction English/Dutch, marketplace,
+name registry, NFT mint policies):
 
   1. count-tx-outputs-at-script == 1
   2. ASSERT OUTPUT 0 AT SCRIPT-HASH POOL
@@ -31,12 +55,12 @@ canonical pattern across the corpus:
   4. sum-output-value-at-script per asset == declared new value
   5. value-of-mint-asset per minted token == expected mint delta
 
-Tier-2/3 picks (Morpho Blue isolated market, Curve StableSwap-2,
-prediction market, USDC-clone permissioned token) remain
-deferred — the next compiler feature to land before any of them
-is `read-reference-input-datum-field-{int,bytes}`, the symmetric
-counterpart of `read-input-datum-field-*` iterating
-`txInfo.referenceInputs` (V3 field 1).
+Remaining Tier-3 picks (Curve StableSwap-2, Polymarket-style
+prediction market, Opyn covered call) can now be built; they
+all reuse the reference-input primitive plus existing
+primitives. Curve StableSwap-2 additionally needs PERFORM-
+VARYING-UNTIL with epsilon convergence — currently expressible
+via loop counter but the integer-tolerance check is awkward.
 
 This round — three new categories landed from
 `lode/CONTRACT_RESEARCH.md` Tier-1 picks:
