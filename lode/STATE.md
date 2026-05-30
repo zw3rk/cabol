@@ -1,15 +1,42 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-30 (Tier-1 contract trio shipped from
-> research-prioritised corpus — 46 example contracts fully
-> tested end-to-end)
+> Last updated: 2026-05-30 (Tier-1 complete: AMM + auctions +
+> DJED + NFT marketplace + name registry — 48 example contracts
+> fully tested end-to-end)
 
 **Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **424 / 424 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **53 / 53 example contracts
+golden UPLC ; **446 / 446 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **55 / 55 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**46 example contracts now fully production-tested in CI**.
+**48 example contracts now fully production-tested in CI**.
+
+UPLC version is now 1.1.0 throughout (Plutus V3 requires it;
+single constant `plutus_v3_uplc_version` in
+`src/uplc/codegen_textual.ml` is the source of truth).
+
+All four Tier-1 picks from `lode/CONTRACT_RESEARCH.md` shipped:
+
+  - English + Dutch auction (`auction_english`, `auction_dutch`)
+  - DJED-style algorithmic stablecoin (`djed_pool`)
+  - JPG-style NFT marketplace (`nft_marketplace`)
+  - ENS-style name registry (`name_registry`)
+
+The recurring continuing-output skeleton has crystallised into a
+canonical pattern across the corpus:
+
+  1. count-tx-outputs-at-script == 1
+  2. ASSERT OUTPUT 0 AT SCRIPT-HASH POOL
+  3. ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH ⟨carried + updated⟩
+  4. sum-output-value-at-script per asset == declared new value
+  5. value-of-mint-asset per minted token == expected mint delta
+
+Tier-2/3 picks (Morpho Blue isolated market, Curve StableSwap-2,
+prediction market, USDC-clone permissioned token) remain
+deferred — the next compiler feature to land before any of them
+is `read-reference-input-datum-field-{int,bytes}`, the symmetric
+counterpart of `read-input-datum-field-*` iterating
+`txInfo.referenceInputs` (V3 field 1).
 
 This round — three new categories landed from
 `lode/CONTRACT_RESEARCH.md` Tier-1 picks:
