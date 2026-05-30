@@ -3254,6 +3254,124 @@ DJ_MINT_RC1000="Map [(B #${DJ_POL_RC}, Map [(B #${DJ_NAME_RC}, I 1000)])]"
 run_test "invalid: MINT-RC 1000 breaches MAX ratio" "examples/complex/djed_pool.uplc" \
   "$(dj_ctx "$(dj_ti "List [$DJ_IN_INIT]" "List [$DJ_OUT_RC_HUGE]" "$DJ_MINT_RC1000")" "Constr 0 [I 2, I 1000, I 8000000000]")" false
 
+# --- Test 115: complex/nft_marketplace (JPG-style NFT listing) ---
+echo ""
+echo "115. complex/nft_marketplace (NFT listing + royalty + market fee)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/nft_marketplace.cabol -o examples/complex/nft_marketplace.uplc -O 1 >/dev/null 2>&1
+NM_HASH="abababababababababababababababababababababababcafe1111"
+NM_SELLER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+NM_ROYALTY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+NM_MARKET="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+NM_BUYER="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+NM_POL_X="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+NM_NAME_X="4e46"
+NM_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${NM_HASH}], Constr 1 []]"
+NM_SELLER_ADDR="Constr 0 [Constr 0 [B #${NM_SELLER}], Constr 1 []]"
+NM_ROYALTY_ADDR="Constr 0 [Constr 0 [B #${NM_ROYALTY}], Constr 1 []]"
+NM_MARKET_ADDR="Constr 0 [Constr 0 [B #${NM_MARKET}], Constr 1 []]"
+NM_BUYER_ADDR="Constr 0 [Constr 0 [B #${NM_BUYER}], Constr 1 []]"
+NM_DATUM="Constr 0 [B #${NM_SELLER}, B #${NM_POL_X}, B #${NM_NAME_X}, I 10000, B #${NM_ROYALTY}, I 500, B #${NM_MARKET}, I 200]"
+NM_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+NM_IN="Constr 0 [$NM_REF, Constr 0 [$NM_SCRIPT_ADDR, Map [(B #${NM_POL_X}, Map [(B #${NM_NAME_X}, I 1)])], Constr 2 [${NM_DATUM}], Constr 1 []]]"
+nm_user_out () { local addr="$1"; local lov="$2"; local q="${3:-0}"; if [ "$q" = "0" ]; then echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; else echo "Constr 0 [$addr, Map [(B #${NM_POL_X}, Map [(B #${NM_NAME_X}, I ${q})]), (B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; fi; }
+nm_ti () { echo "Constr 0 [List [$NM_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+nm_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$NM_REF, Constr 0 [$NM_DATUM]]]))"; }
+NM_SELLER_OUT=$(nm_user_out "$NM_SELLER_ADDR" 9300)
+NM_ROYALTY_OUT=$(nm_user_out "$NM_ROYALTY_ADDR" 500)
+NM_MARKET_OUT=$(nm_user_out "$NM_MARKET_ADDR" 200)
+NM_BUYER_OUT=$(nm_user_out "$NM_BUYER_ADDR" 0 1)
+NM_ASSET_BACK=$(nm_user_out "$NM_SELLER_ADDR" 0 1)
+NM_DATUM_NEW="Constr 0 [B #${NM_SELLER}, B #${NM_POL_X}, B #${NM_NAME_X}, I 8000, B #${NM_ROYALTY}, I 500, B #${NM_MARKET}, I 200]"
+NM_LIST_OUT="Constr 0 [$NM_SCRIPT_ADDR, Map [(B #${NM_POL_X}, Map [(B #${NM_NAME_X}, I 1)])], Constr 2 [${NM_DATUM_NEW}], Constr 1 []]"
+
+run_test "valid: BUY (9300 seller + 500 royalty + 200 market)" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_SELLER_OUT, $NM_ROYALTY_OUT, $NM_MARKET_OUT, $NM_BUYER_OUT]" "List []")" "Constr 0 [I 0, I 0]")" true
+run_test "valid: CANCEL (seller reclaims asset)" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_ASSET_BACK]" "List [B #${NM_SELLER}]")" "Constr 0 [I 1, I 0]")" true
+run_test "valid: UPDATE price 10000→8000" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_LIST_OUT]" "List [B #${NM_SELLER}]")" "Constr 0 [I 2, I 8000]")" true
+NM_SELLER_LOW=$(nm_user_out "$NM_SELLER_ADDR" 8000)
+run_test "invalid: BUY seller underpaid (8000 < 9300)" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_SELLER_LOW, $NM_ROYALTY_OUT, $NM_MARKET_OUT, $NM_BUYER_OUT]" "List []")" "Constr 0 [I 0, I 0]")" false
+run_test "invalid: BUY royalty recipient unpaid" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_SELLER_OUT, $NM_MARKET_OUT, $NM_BUYER_OUT]" "List []")" "Constr 0 [I 0, I 0]")" false
+run_test "invalid: BUY marketplace fee unpaid" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_SELLER_OUT, $NM_ROYALTY_OUT, $NM_BUYER_OUT]" "List []")" "Constr 0 [I 0, I 0]")" false
+run_test "invalid: CANCEL without seller sig" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_ASSET_BACK]" "List []")" "Constr 0 [I 1, I 0]")" false
+run_test "invalid: UPDATE without seller sig" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_LIST_OUT]" "List []")" "Constr 0 [I 2, I 8000]")" false
+NM_NO_ASSET="Constr 0 [$NM_SCRIPT_ADDR, Map [(B #, Map [(B #, I 1)])], Constr 2 [${NM_DATUM_NEW}], Constr 1 []]"
+run_test "invalid: UPDATE strips asset from listing" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_NO_ASSET]" "List [B #${NM_SELLER}]")" "Constr 0 [I 2, I 8000]")" false
+NM_DATUM_TAMPER="Constr 0 [B #${NM_SELLER}, B #${NM_POL_X}, B #${NM_NAME_X}, I 8000, B #${NM_ROYALTY}, I 100, B #${NM_MARKET}, I 200]"
+NM_LIST_TAMPER="Constr 0 [$NM_SCRIPT_ADDR, Map [(B #${NM_POL_X}, Map [(B #${NM_NAME_X}, I 1)])], Constr 2 [${NM_DATUM_TAMPER}], Constr 1 []]"
+run_test "invalid: UPDATE tampers royalty BPS (500→100)" "examples/complex/nft_marketplace.uplc" \
+  "$(nm_ctx "$(nm_ti "List [$NM_LIST_TAMPER]" "List [B #${NM_SELLER}]")" "Constr 0 [I 2, I 8000]")" false
+
+# --- Test 116: complex/name_registry (ENS-style name registry) ---
+echo ""
+echo "116. complex/name_registry (ENS-style name registry)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/name_registry.cabol -o examples/complex/name_registry.uplc -O 1 >/dev/null 2>&1
+NR_HASH="abababababababababababababababababababababcafe11111111"
+NR_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+NR_NEW_OWNER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+NR_RESOLVED="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+NR_NEW_RESOLVED="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+NR_AUTH="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+NR_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+NR_NAME="616c696365313233"   # "alice123"
+NR_ONE_YEAR=31536000
+NR_EXPIRY=10000
+NR_NEW_EXPIRY=$((NR_EXPIRY + NR_ONE_YEAR))
+NR_RECLAIM_EXPIRY=$((20000 + NR_ONE_YEAR))
+NR_TAMPER_EXPIRY=$((NR_NEW_EXPIRY + 100000))
+NR_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${NR_HASH}], Constr 1 []]"
+NR_AUTH_ADDR="Constr 0 [Constr 0 [B #${NR_AUTH}], Constr 1 []]"
+nr_datum () { echo "Constr 0 [B #${NR_NAME}, B #${1}, I ${2}, B #${3}, B #${NR_AUTH}, I 1000000, I ${NR_ONE_YEAR}]"; }
+NR_DATUM=$(nr_datum "$NR_OWNER" "$NR_EXPIRY" "$NR_RESOLVED")
+NR_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+NR_IN="Constr 0 [$NR_REF, Constr 0 [$NR_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${NR_DATUM}], Constr 1 []]]"
+nr_out () { local d="$1"; echo "Constr 0 [$NR_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${d}], Constr 1 []]"; }
+nr_pay () { local addr="$1"; local lov="$2"; echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${lov})])], Constr 0 [], Constr 1 []]"; }
+nr_ti () { echo "Constr 0 [List [$NR_IN], List [], ${1}, I 0, Map [], List [], Map [], ${3}, ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+nr_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$NR_REF, Constr 0 [$NR_DATUM]]]))"; }
+NR_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 5000], B #01], Constr 0 [Constr 1 [I 5500], B #01]]"
+NR_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 20000], B #01], Constr 0 [Constr 2 [], B #01]]"
+NR_FEE=$(nr_pay "$NR_AUTH_ADDR" 1000000)
+NR_FEE_LOW=$(nr_pay "$NR_AUTH_ADDR" 500000)
+DATUM_RENEW=$(nr_datum "$NR_OWNER" "$NR_NEW_EXPIRY" "$NR_RESOLVED")
+DATUM_XFER=$(nr_datum "$NR_NEW_OWNER" "$NR_EXPIRY" "$NR_NEW_RESOLVED")
+DATUM_UPD=$(nr_datum "$NR_OWNER" "$NR_EXPIRY" "$NR_NEW_RESOLVED")
+DATUM_RECLAIM=$(nr_datum "$NR_NEW_OWNER" "$NR_RECLAIM_EXPIRY" "$NR_NEW_RESOLVED")
+DATUM_RENEW_BAD=$(nr_datum "$NR_OWNER" "$NR_TAMPER_EXPIRY" "$NR_RESOLVED")
+DATUM_XFER_TAMPER=$(nr_datum "$NR_NEW_OWNER" "$NR_TAMPER_EXPIRY" "$NR_NEW_RESOLVED")
+
+run_test "valid: RENEW (anyone pays annual fee)" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RENEW"), $NR_FEE]" "List []" "$NR_VR_BEFORE")" "Constr 0 [I 0, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" true
+run_test "valid: TRANSFER (owner → new-owner)" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_XFER")]" "List [B #${NR_OWNER}]" "$NR_VR_BEFORE")" "Constr 0 [I 1, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" true
+run_test "valid: UPDATE-RESOLVED (owner repoints)" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_UPD")]" "List [B #${NR_OWNER}]" "$NR_VR_BEFORE")" "Constr 0 [I 2, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" true
+run_test "valid: RECLAIM after expiry (new owner pays fee)" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RECLAIM"), $NR_FEE]" "List []" "$NR_VR_AFTER")" "Constr 0 [I 3, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" true
+run_test "invalid: RENEW after expiry (use RECLAIM)" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RENEW"), $NR_FEE]" "List []" "$NR_VR_AFTER")" "Constr 0 [I 0, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+run_test "invalid: RENEW fee underpaid" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RENEW"), $NR_FEE_LOW]" "List []" "$NR_VR_BEFORE")" "Constr 0 [I 0, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+run_test "invalid: TRANSFER without owner sig" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_XFER")]" "List []" "$NR_VR_BEFORE")" "Constr 0 [I 1, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+run_test "invalid: TRANSFER signed by stranger" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_XFER")]" "List [B #${NR_OTHER}]" "$NR_VR_BEFORE")" "Constr 0 [I 1, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+run_test "invalid: RECLAIM before expiry" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RECLAIM"), $NR_FEE]" "List []" "$NR_VR_BEFORE")" "Constr 0 [I 3, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+run_test "invalid: RENEW datum claims excessive extension" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RENEW_BAD"), $NR_FEE]" "List []" "$NR_VR_BEFORE")" "Constr 0 [I 0, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+run_test "invalid: TRANSFER tampers EXPIRY" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_XFER_TAMPER")]" "List [B #${NR_OWNER}]" "$NR_VR_BEFORE")" "Constr 0 [I 1, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+run_test "invalid: RECLAIM without fee paid" "examples/complex/name_registry.uplc" \
+  "$(nr_ctx "$(nr_ti "List [$(nr_out "$DATUM_RECLAIM")]" "List []" "$NR_VR_AFTER")" "Constr 0 [I 3, B #${NR_NEW_OWNER}, B #${NR_NEW_RESOLVED}]")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
