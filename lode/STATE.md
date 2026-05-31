@@ -1,15 +1,15 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-31 (Tier-1 complete + reference-input
-> oracle primitive + two Tier-3 contracts — 51 example contracts
-> fully tested end-to-end)
+> Last updated: 2026-05-31 (every Tier-1, -2, -3 pick from
+> CONTRACT_RESEARCH.md shipped — 53 example contracts fully
+> tested end-to-end)
 
 **Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **474 / 474 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **58 / 58 example contracts
+golden UPLC ; **496 / 496 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **61 / 61 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**51 example contracts now fully production-tested in CI**.
+**53 example contracts now fully production-tested in CI**.
 
 UPLC version is 1.1.0 throughout (Plutus V3 conformance, single
 constant `plutus_v3_uplc_version` in
@@ -30,6 +30,14 @@ plus the first Tier-3:
     — second contract using the new primitive, in a fundamentally
     different category (multi-token CTF coordination vs single-
     position lending)**
+  - **Curve StableSwap-2 (`curve_stableswap`) — the n=2 Curve
+    invariant in pure-integer inequality form, sidestepping
+    Newton iteration on chain via a user-supplied DY-NO-FEE
+    that the validator verifies via `f(x, y, D) ≥ 0`**
+  - **Opyn-style covered call option
+    (`opyn_covered_call` + `opyn_otoken_mint`) — three-action
+    lifecycle (WRITE / EXERCISE / REDEEM-EXPIRED) with
+    oToken minting policy delegating to the position validator**
 
 This round's compiler additions (commit 8059614, +11 pluc
 scenarios):
@@ -60,12 +68,19 @@ name registry, NFT mint policies):
   4. sum-output-value-at-script per asset == declared new value
   5. value-of-mint-asset per minted token == expected mint delta
 
-Remaining Tier-3 picks (Curve StableSwap-2, Opyn covered call)
-can now be built; they all reuse the reference-input primitive
-plus existing primitives. Curve StableSwap-2 additionally needs
-PERFORM-VARYING-UNTIL with epsilon convergence — currently
-expressible via loop counter but the integer-tolerance check is
-awkward.
+All Tier-3 picks shipped. Future work would be Tier-2 (e.g.
+USDC-style permissioned token with per-address allowance
+maps; Cardano-native LST with stake-delegation certs) or new
+research-driven categories not yet surveyed (e.g. Cardano-
+native staking/withdrawal validators, Hydra channel state
+machines, decentralised perp DEX models).
+
+For Curve specifically: the inequality form sidesteps Newton
+iteration but doesn't let the pool update D after fees
+accumulate. Production Curve would compute D off-chain via
+Newton/bisection and pass it through the redeemer; the
+validator already has the equation-check infrastructure to
+verify any user-supplied D.
 
 This round — three new categories landed from
 `lode/CONTRACT_RESEARCH.md` Tier-1 picks:

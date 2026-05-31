@@ -76,9 +76,9 @@ primitive needed. Verified end-to-end.
 | Rank | Contract | New primitives needed | Status |
 |---|---|---|---|
 | 8 | **Morpho-style lending position** (simplified from Blue) | `read-reference-input-datum-field-{int,bytes}` (oracle ref-input) + simple-interest accrual via `tx-valid-from` | ✅ `8059614` — first contract using the new primitive. Time-scaled accrual + oracle health check + partial liquidation. |
-| 9 | **Curve StableSwap-2** | Bounded numeric iteration (Newton's method via PERFORM-VARYING-UNTIL with epsilon tolerance) | Pending. Needs an integer-tolerance comparison idiom; existing PERFORM-VARYING covers the loop structure. |
+| 9 | **Curve StableSwap-2** | Inequality form of the n=2 invariant (f(x,y,D) ≥ 0) — sidesteps Newton iteration in the validator by storing D in the datum + verifying via inequality + user-supplied DY-NO-FEE | ✅ `deb983b` — `curve_stableswap`. Pure integer arithmetic; 2 happy + 7 adversarial including invariant breach (DY-NF=10 at D=200 forces f < 0). |
 | 10 | **Polymarket-style CTF prediction market** | Reuses oracle ref-input from `8059614` + multi-token mint coordination (YES/NO outcome tokens) | ✅ `8d96f3c` — `prediction_market` + companion `prediction_market_outcome_mint`. Five lifecycle actions (SPLIT / MERGE / RESOLVE / REDEEM-YES / REDEEM-NO). Together with `lending_position`, proves the ref-input primitive reusable across orthogonal patterns. |
-| 11 | **Opyn-style covered-call option** | Reuses oracle ref-input from `8059614` + value-at-script primitives | Pending. Smaller scope than prediction market; could be a quick second demonstration of the ref-input primitive. |
+| 11 | **Opyn-style covered-call option** | Per-position WRITE / EXERCISE / REDEEM-EXPIRED state machine + oToken policy delegation; reuses canonical continuing-output skeleton | ✅ `deb983b` — `opyn_covered_call` + `opyn_otoken_mint`. 3 happy + 8 adversarial covering every reject path. |
 
 ## Tier 4 — Ambitious, only if Tier 1–3 leaves something unsaid
 
