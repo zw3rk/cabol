@@ -3666,6 +3666,87 @@ run_test "valid: oToken mint with position spent" "examples/complex/opyn_otoken_
 run_test "invalid: oToken mint without position spent" "examples/complex/opyn_otoken_mint.uplc" \
   "$(op_om_ctx "$(op_om_ti "List [$OP_OM_USER_IN]" "$OP_OM_MINT")")" false
 
+# --- Test 123: complex/permissioned_token_control (USDC-style roles) ---
+echo ""
+echo "123. complex/permissioned_token_control (issuer/master/minter + quota + pause)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/permissioned_token_control.cabol -o examples/complex/permissioned_token_control.uplc -O 1 >/dev/null 2>&1
+PT_HASH="abababababababababababababababababababababcafe66666666"
+PT_ISSUER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+PT_MASTER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+PT_MINTER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+PT_NEW_MINTER="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+PT_NEW_MASTER="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+PT_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+PT_TOKEN_POL="1111111111111111111111111111111111111111111111111111111111"
+PT_TOKEN_NAME="544b"
+PT_NULL="00000000000000000000000000000000000000000000000000000000"
+PT_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${PT_HASH}], Constr 1 []]"
+pt_datum () { echo "Constr 0 [B #${PT_ISSUER}, B #${1}, B #${2}, I ${3}, I ${4}, B #${PT_TOKEN_POL}, B #${PT_TOKEN_NAME}]"; }
+PT_DATUM_INIT=$(pt_datum "$PT_MASTER" "$PT_MINTER" 10000 0)
+PT_DATUM_PAUSED=$(pt_datum "$PT_MASTER" "$PT_MINTER" 10000 1)
+PT_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+PT_IN_INIT="Constr 0 [$PT_REF, Constr 0 [$PT_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${PT_DATUM_INIT}], Constr 1 []]]"
+PT_IN_PAUSED="Constr 0 [$PT_REF, Constr 0 [$PT_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${PT_DATUM_PAUSED}], Constr 1 []]]"
+pt_out () { echo "Constr 0 [$PT_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${1}], Constr 1 []]"; }
+pt_ti () { echo "Constr 0 [List [${1}], List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+pt_ctx () { echo "(con data (Constr 0 [${2}, ${3}, Constr 1 [$PT_REF, Constr 0 [$1]]]))"; }
+PT_MINT_500="Map [(B #${PT_TOKEN_POL}, Map [(B #${PT_TOKEN_NAME}, I 500)])]"
+PT_MINT_300="Map [(B #${PT_TOKEN_POL}, Map [(B #${PT_TOKEN_NAME}, I 300)])]"
+PT_MINT_20K="Map [(B #${PT_TOKEN_POL}, Map [(B #${PT_TOKEN_NAME}, I 20000)])]"
+PT_MINT_NONE="Map []"
+PT_OUT_MINT=$(pt_out "$(pt_datum "$PT_MASTER" "$PT_MINTER" 9500 0)")
+PT_OUT_CONFIG=$(pt_out "$(pt_datum "$PT_MASTER" "$PT_NEW_MINTER" 5000 0)")
+PT_OUT_INC=$(pt_out "$(pt_datum "$PT_MASTER" "$PT_MINTER" 12000 0)")
+PT_OUT_PAUSED=$(pt_out "$(pt_datum "$PT_MASTER" "$PT_MINTER" 10000 1)")
+PT_OUT_UNPAUSED=$(pt_out "$(pt_datum "$PT_MASTER" "$PT_MINTER" 10000 0)")
+PT_OUT_ROTATE=$(pt_out "$(pt_datum "$PT_NEW_MASTER" "$PT_MINTER" 10000 0)")
+PT_OUT_OVER=$(pt_out "$(pt_datum "$PT_MASTER" "$PT_MINTER" -10000 0)")
+PT_OUT_MINT_FROM_PAUSED=$(pt_out "$(pt_datum "$PT_MASTER" "$PT_MINTER" 9500 1)")
+
+run_test "valid: MINT-CYCLE 500 (minter signs, quota 10000→9500)" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_MINT]" "$PT_MINT_500" "List [B #${PT_MINTER}]")" "Constr 0 [I 0, I 500, B #${PT_NULL}]")" true
+run_test "valid: CONFIGURE-MINTER (master rotates + sets quota=5000)" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_CONFIG]" "$PT_MINT_NONE" "List [B #${PT_MASTER}]")" "Constr 0 [I 1, I 5000, B #${PT_NEW_MINTER}]")" true
+run_test "valid: INCREASE-QUOTA +2000 (master)" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_INC]" "$PT_MINT_NONE" "List [B #${PT_MASTER}]")" "Constr 0 [I 2, I 2000, B #${PT_NULL}]")" true
+run_test "valid: PAUSE (issuer)" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_PAUSED]" "$PT_MINT_NONE" "List [B #${PT_ISSUER}]")" "Constr 0 [I 3, I 0, B #${PT_NULL}]")" true
+run_test "valid: UNPAUSE (issuer)" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_PAUSED" "$(pt_ti "$PT_IN_PAUSED" "List [$PT_OUT_UNPAUSED]" "$PT_MINT_NONE" "List [B #${PT_ISSUER}]")" "Constr 0 [I 4, I 0, B #${PT_NULL}]")" true
+run_test "valid: ROTATE-MASTER-MINTER (issuer)" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_ROTATE]" "$PT_MINT_NONE" "List [B #${PT_ISSUER}]")" "Constr 0 [I 5, I 0, B #${PT_NEW_MASTER}]")" true
+run_test "invalid: MINT-CYCLE without minter signature" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_MINT]" "$PT_MINT_500" "List [B #${PT_OTHER}]")" "Constr 0 [I 0, I 500, B #${PT_NULL}]")" false
+run_test "invalid: MINT-CYCLE while paused" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_PAUSED" "$(pt_ti "$PT_IN_PAUSED" "List [$PT_OUT_MINT_FROM_PAUSED]" "$PT_MINT_500" "List [B #${PT_MINTER}]")" "Constr 0 [I 0, I 500, B #${PT_NULL}]")" false
+run_test "invalid: MINT-CYCLE exceeds quota (20000 > 10000)" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_OVER]" "$PT_MINT_20K" "List [B #${PT_MINTER}]")" "Constr 0 [I 0, I 20000, B #${PT_NULL}]")" false
+run_test "invalid: MINT-CYCLE delta in tx ≠ claimed delta" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_MINT]" "$PT_MINT_300" "List [B #${PT_MINTER}]")" "Constr 0 [I 0, I 500, B #${PT_NULL}]")" false
+run_test "invalid: PAUSE without issuer signature" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_PAUSED]" "$PT_MINT_NONE" "List [B #${PT_MASTER}]")" "Constr 0 [I 3, I 0, B #${PT_NULL}]")" false
+run_test "invalid: CONFIGURE-MINTER without master signature" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_CONFIG]" "$PT_MINT_NONE" "List [B #${PT_ISSUER}]")" "Constr 0 [I 1, I 5000, B #${PT_NEW_MINTER}]")" false
+run_test "invalid: ROTATE-MASTER-MINTER without issuer signature" "examples/complex/permissioned_token_control.uplc" \
+  "$(pt_ctx "$PT_DATUM_INIT" "$(pt_ti "$PT_IN_INIT" "List [$PT_OUT_ROTATE]" "$PT_MINT_NONE" "List [B #${PT_MASTER}]")" "Constr 0 [I 5, I 0, B #${PT_NEW_MASTER}]")" false
+
+# --- Test 124: complex/permissioned_token_mint (delegated mint + permissionless burn) ---
+echo ""
+echo "124. complex/permissioned_token_mint (control-gated mint, free burn)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/permissioned_token_mint.cabol -o examples/complex/permissioned_token_mint.uplc -O 1 >/dev/null 2>&1
+PT_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+PT_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+PT_USER_IN="Constr 0 [$PT_USER_REF, Constr 0 [$PT_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+PT_BURN_100="Map [(B #${PT_TOKEN_POL}, Map [(B #${PT_TOKEN_NAME}, I -100)])]"
+pt_mint_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+pt_mint_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${PT_TOKEN_POL}]]))"; }
+run_test "valid: positive mint with control UTxO spent" "examples/complex/permissioned_token_mint.uplc" \
+  "$(pt_mint_ctx "$(pt_mint_ti "List [$PT_IN_INIT]" "$PT_MINT_500")")" true
+run_test "invalid: positive mint without control UTxO spent" "examples/complex/permissioned_token_mint.uplc" \
+  "$(pt_mint_ctx "$(pt_mint_ti "List [$PT_USER_IN]" "$PT_MINT_500")")" false
+run_test "valid: burn -100 unconditional (no control spend)" "examples/complex/permissioned_token_mint.uplc" \
+  "$(pt_mint_ctx "$(pt_mint_ti "List [$PT_USER_IN]" "$PT_BURN_100")")" true
+
 # --- Summary ---
 echo ""
 echo "================================"
