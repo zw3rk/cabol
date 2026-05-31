@@ -67,7 +67,7 @@ primitive needed. Verified end-to-end.
 
 | Rank | Contract | Why it fits CABOL | What it forces us to build |
 |---|---|---|---|
-| 5 | **USDC/Paxos-style permissioned token** | Role hierarchy + per-minter quota + blacklist + pause maps 1:1 to COBOL DATA/PROCEDURE divisions. Institutional pitch ("compliance in COBOL") writes itself | Per-address mapping (Merkle proof verify, or N-UTxO design surface) |
+| 5 | **USDC/Paxos-style permissioned token** | Role hierarchy + per-minter quota + pause maps 1:1 to COBOL DATA/PROCEDURE divisions. Institutional pitch ("compliance in COBOL") writes itself | ✅ `0619aa6` — `permissioned_token_control` (6-action state machine over a control UTxO) + `permissioned_token_mint` (gates positive mints on control spend; burns unconditional). Three-tier role hierarchy: ISSUER → MASTER-MINTER → MINTER. Blacklist intentionally omitted — Cardano native tokens have no transfer hooks so on-chain blacklist enforcement isn't possible without putting every token at a script address. |
 | 6 | **DJED reimplementation (full)** | Cardano-native, formally-verifiable in literature, fully on-chain | (same as #4 but exposed for the institutional pitch angle) |
 | 7 | **Cardano stake-delegation LST** | Exercises native Cardano stake-cert primitives | New: stake-cert reference reads in V3 ScriptContext |
 

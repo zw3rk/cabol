@@ -5,11 +5,11 @@
 > tested end-to-end)
 
 **Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **496 / 496 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **61 / 61 example contracts
+golden UPLC ; **512 / 512 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **63 / 63 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**53 example contracts now fully production-tested in CI**.
+**55 example contracts now fully production-tested in CI**.
 
 UPLC version is 1.1.0 throughout (Plutus V3 conformance, single
 constant `plutus_v3_uplc_version` in
@@ -38,6 +38,12 @@ plus the first Tier-3:
     (`opyn_covered_call` + `opyn_otoken_mint`) — three-action
     lifecycle (WRITE / EXERCISE / REDEEM-EXPIRED) with
     oToken minting policy delegating to the position validator**
+  - **USDC/Paxos-style permissioned token
+    (`permissioned_token_control` + `permissioned_token_mint`)
+    — three-tier role hierarchy (ISSUER / MASTER-MINTER /
+    MINTER) with per-minter quota state, global pause flag,
+    and six-action governance state machine. Mint-side gating
+    follows USDC's model: permissioned mint, permissionless burn**
 
 This round's compiler additions (commit 8059614, +11 pluc
 scenarios):
