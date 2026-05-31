@@ -3829,6 +3829,79 @@ run_test "valid: tranche mint with pool UTxO spent" "examples/complex/centrifuge
 run_test "invalid: tranche mint without pool spend" "examples/complex/centrifuge_tranche_mint.uplc" \
   "$(cf_m_ctx "$(cf_m_ti "List [$CF_M_USER_IN]" "$CF_MINT_SR_P100")")" false
 
+# --- Test 127: complex/compliance_registry (ERC-3643 Merkle whitelist) ---
+echo ""
+echo "127. complex/compliance_registry (Merkle-rooted approved holders)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/compliance_registry.cabol -o examples/complex/compliance_registry.uplc -O 1 >/dev/null 2>&1
+CR_HASH="abababababababababababababababababababababcafe88888888"
+CR_ISSUER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+CR_HOLDER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CR_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+CR_TOKEN_POL="1111111111111111111111111111111111111111111111111111111111"
+CR_TOKEN_NAME="544b"
+# Merkle tree (depth 4, 16 leaves): leaf_0 = SHA-256(REAL holder, 28 bytes of 0xaa);
+# all other leaves = SHA-256(28 bytes of 0x00). Proof for position-0 holder.
+CR_ROOT="51d1518ca7b587453c50811f86a7d6404bba27c6febcc08fa26537f638742d9a"
+CR_SIBLING_0="3addfb141cd7c9c4c6543a82191a3707ac29c7a041217782e61d4d91c691aee8"
+CR_SIBLING_1="65c1d29e33004871b9b0ad210d82512f75d49c25514340330368633d013f1fb4"
+CR_SIBLING_2="6a4a94c594c8aa9f435e40249a201c3bc0a22806a9282ac3b686449db2376597"
+CR_SIBLING_3="4b342b31656a4576da51c1bed81fc545c13f948611873d5e55ec074b3477fefb"
+CR_NEW_ROOT="ff00000000000000000000000000000000000000000000000000000000000000"
+CR_NULL_HASH="0000000000000000000000000000000000000000000000000000000000000000"
+CR_WRONG_SIBLING="ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+CR_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${CR_HASH}], Constr 1 []]"
+CR_DATUM_INIT="Constr 0 [B #${CR_ISSUER}, B #${CR_ROOT}, B #${CR_TOKEN_POL}, B #${CR_TOKEN_NAME}]"
+CR_DATUM_NEW="Constr 0 [B #${CR_ISSUER}, B #${CR_NEW_ROOT}, B #${CR_TOKEN_POL}, B #${CR_TOKEN_NAME}]"
+CR_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+CR_IN="Constr 0 [$CR_REF, Constr 0 [$CR_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${CR_DATUM_INIT}], Constr 1 []]]"
+cr_out () { echo "Constr 0 [$CR_SCRIPT_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${1}], Constr 1 []]"; }
+cr_ti () { echo "Constr 0 [List [$CR_IN], List [], ${1}, I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cr_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CR_REF, Constr 0 [$CR_DATUM_INIT]]]))"; }
+CR_RED_VALID="Constr 0 [I 0, B #${CR_HOLDER}, B #${CR_SIBLING_0}, I 0, B #${CR_SIBLING_1}, I 0, B #${CR_SIBLING_2}, I 0, B #${CR_SIBLING_3}, I 0, I 100, B #${CR_NULL_HASH}]"
+CR_RED_INTRUDER="Constr 0 [I 0, B #${CR_OTHER}, B #${CR_SIBLING_0}, I 0, B #${CR_SIBLING_1}, I 0, B #${CR_SIBLING_2}, I 0, B #${CR_SIBLING_3}, I 0, I 100, B #${CR_NULL_HASH}]"
+CR_RED_WRONG_SIB="Constr 0 [I 0, B #${CR_HOLDER}, B #${CR_WRONG_SIBLING}, I 0, B #${CR_SIBLING_1}, I 0, B #${CR_SIBLING_2}, I 0, B #${CR_SIBLING_3}, I 0, I 100, B #${CR_NULL_HASH}]"
+CR_RED_WRONG_DIR="Constr 0 [I 0, B #${CR_HOLDER}, B #${CR_SIBLING_0}, I 1, B #${CR_SIBLING_1}, I 0, B #${CR_SIBLING_2}, I 0, B #${CR_SIBLING_3}, I 0, I 100, B #${CR_NULL_HASH}]"
+CR_RED_UPDATE="Constr 0 [I 1, B #${CR_HOLDER}, B #${CR_NULL_HASH}, I 0, B #${CR_NULL_HASH}, I 0, B #${CR_NULL_HASH}, I 0, B #${CR_NULL_HASH}, I 0, I 0, B #${CR_NEW_ROOT}]"
+CR_MINT_100="Map [(B #${CR_TOKEN_POL}, Map [(B #${CR_TOKEN_NAME}, I 100)])]"
+CR_MINT_50="Map [(B #${CR_TOKEN_POL}, Map [(B #${CR_TOKEN_NAME}, I 50)])]"
+CR_MINT_NONE="Map []"
+CR_OUT_SAME=$(cr_out "$CR_DATUM_INIT")
+CR_OUT_NEW=$(cr_out "$CR_DATUM_NEW")
+
+run_test "valid: ATTEST-AND-MINT with valid Merkle proof" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_SAME]" "$CR_MINT_100" "List [B #${CR_HOLDER}]")" "$CR_RED_VALID")" true
+run_test "valid: UPDATE-ROOT (issuer signs)" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_NEW]" "$CR_MINT_NONE" "List [B #${CR_ISSUER}]")" "$CR_RED_UPDATE")" true
+run_test "invalid: ATTEST with wrong sibling hash at level 0" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_SAME]" "$CR_MINT_100" "List [B #${CR_HOLDER}]")" "$CR_RED_WRONG_SIB")" false
+run_test "invalid: ATTEST with non-approved holder PKH" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_SAME]" "$CR_MINT_100" "List [B #${CR_OTHER}]")" "$CR_RED_INTRUDER")" false
+run_test "invalid: ATTEST without holder signature" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_SAME]" "$CR_MINT_100" "List []")" "$CR_RED_VALID")" false
+run_test "invalid: ATTEST claims 100 but tx mints 50" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_SAME]" "$CR_MINT_50" "List [B #${CR_HOLDER}]")" "$CR_RED_VALID")" false
+run_test "invalid: UPDATE-ROOT without issuer signature" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_NEW]" "$CR_MINT_NONE" "List [B #${CR_OTHER}]")" "$CR_RED_UPDATE")" false
+run_test "invalid: ATTEST with wrong direction bit at level 0" "examples/complex/compliance_registry.uplc" \
+  "$(cr_ctx "$(cr_ti "List [$CR_OUT_SAME]" "$CR_MINT_100" "List [B #${CR_HOLDER}]")" "$CR_RED_WRONG_DIR")" false
+
+# --- Test 128: complex/compliance_registry_mint (delegated permissioned mint) ---
+echo ""
+echo "128. complex/compliance_registry_mint (control-gated mint, free burn)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/compliance_registry_mint.cabol -o examples/complex/compliance_registry_mint.uplc -O 1 >/dev/null 2>&1
+CR_M_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+CR_M_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+CR_M_USER_IN="Constr 0 [$CR_M_USER_REF, Constr 0 [$CR_M_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+CR_M_BURN_50="Map [(B #${CR_TOKEN_POL}, Map [(B #${CR_TOKEN_NAME}, I -50)])]"
+cr_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cr_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${CR_TOKEN_POL}]]))"; }
+run_test "valid: positive mint with registry UTxO spent" "examples/complex/compliance_registry_mint.uplc" \
+  "$(cr_m_ctx "$(cr_m_ti "List [$CR_IN]" "$CR_MINT_100")")" true
+run_test "invalid: positive mint without registry spend" "examples/complex/compliance_registry_mint.uplc" \
+  "$(cr_m_ctx "$(cr_m_ti "List [$CR_M_USER_IN]" "$CR_MINT_100")")" false
+run_test "valid: burn -50 unconditional (no registry spend)" "examples/complex/compliance_registry_mint.uplc" \
+  "$(cr_m_ctx "$(cr_m_ti "List [$CR_M_USER_IN]" "$CR_M_BURN_50")")" true
+
 # --- Summary ---
 echo ""
 echo "================================"

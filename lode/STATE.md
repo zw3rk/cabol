@@ -1,15 +1,35 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-31 (every Tier-1, -2, -3 pick from
-> CONTRACT_RESEARCH.md shipped — 53 example contracts fully
+> Last updated: 2026-06-01 (Tier-4 picks #12 Centrifuge and
+> #13 ERC-3643 / Tokeny shipped — 57 example contracts fully
 > tested end-to-end)
 
-**Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **512 / 512 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **63 / 63 example contracts
+**Snapshot:** 69 `.cabol` test contracts ; corresponding
+golden UPLC ; **541 / 541 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **67 / 67 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**55 example contracts now fully production-tested in CI**.
+**57 example contracts now fully production-tested in CI**.
+
+Tier-4 picks shipped this round:
+
+  - **Centrifuge tranche waterfall** (`centrifuge_tranche_pool`
+    + `centrifuge_tranche_mint`) — senior/junior tranches with
+    NAV-priced junior issuance, par-priced senior issuance,
+    pro-rata senior haircut on undercollateralised exit, and
+    a DISTRIBUTE-LOSS admin action. Cross-multiplication used
+    throughout; no division-rounding bugs.
+
+  - **ERC-3643 / Tokeny-style compliance registry**
+    (`compliance_registry` + `compliance_registry_mint`) —
+    Merkle-rooted approved-holder set, depth-4 fixed tree, walked
+    in pure CABOL via FUNCTION SHA-256 + FUNCTION APPEND-BYTESTRING.
+    Proof-of-existence demo that Merkle-proof verification is
+    already expressible end-to-end on the existing builtin
+    surface — no new compiler primitive needed. Adversarial tests
+    cover wrong sibling, wrong holder, wrong direction bit, mint
+    delta mismatch, missing signature, and unauthorised root
+    update.
 
 UPLC version is 1.1.0 throughout (Plutus V3 conformance, single
 constant `plutus_v3_uplc_version` in

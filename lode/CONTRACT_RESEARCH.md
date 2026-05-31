@@ -84,8 +84,8 @@ primitive needed. Verified end-to-end.
 
 | Rank | Contract | Why ambitious |
 |---|---|---|
-| 12 | **Centrifuge tranche waterfall** | Viscerally COBOL-shaped (senior/junior/equity = literal division of proceeds), but epoch accounting + tranche state genuinely complex. Best institutional showcase if everything else is done |
-| 13 | **ERC-3643-equivalent permissioned token** | $28B already tokenised this way; institutional appeal is huge. But needs Merkle-proof verification for the claim tree, and the contract is sprawling |
+| 12 | **Centrifuge tranche waterfall** | ✅ `a0f1c9e` — `centrifuge_tranche_pool` + `centrifuge_tranche_mint`. Five actions (DEPOSIT-SR / WITHDRAW-SR / DEPOSIT-JR / WITHDRAW-JR / DISTRIBUTE-LOSS). Junior tranche NAV pricing via cross-multiplication; senior pro-rata haircut on undercollateralised exit. |
+| 13 | **ERC-3643-equivalent permissioned token** | ✅ — `compliance_registry` + `compliance_registry_mint`. Depth-4 Merkle-rooted approved-holder set, walked in pure CABOL via FUNCTION SHA-256 + FUNCTION APPEND-BYTESTRING. No new compiler primitives required — proof-of-existence demo that Merkle-proof verification is already expressible end-to-end on the existing builtin surface. 8 pluc scenarios (2 happy + 6 adversarial) green. |
 | 14 | **GMX-style stripped perp** | Demonstrates per-position state machines + oracle-driven liquidation. ~4× AMM cost; partial implementation feasible |
 
 ## Hard skips — agree with all four agents
