@@ -3445,6 +3445,106 @@ LP_OUT_ADD_ZERO=$(lp_out "$LP_DATUM_ADD_ZERO" 100)
 run_test "invalid: ADD-COLLATERAL with DELTA=0" "examples/complex/lending_position.uplc" \
   "$(lp_ctx "$(lp_ti "List [$LP_OUT_ADD_ZERO]" "List [$LP_ORACLE_100]" "List []" "$LP_VR")" "Constr 0 [I 0, I 0, B #${LP_LIQUIDATOR}]")" false
 
+# --- Test 118: complex/prediction_market (CTF binary outcome) ---
+echo ""
+echo "118. complex/prediction_market (binary outcome CTF + oracle resolution)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/prediction_market.cabol -o examples/complex/prediction_market.uplc -O 1 >/dev/null 2>&1
+PM_HASH="abababababababababababababababababababababcafe33333333"
+PM_ORACLE_HASH="0123456789abcdef0123456789abcdef0123456789abcdef01234567"
+PM_OUTCOME_POL="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+PM_YES_NAME="5945"
+PM_NO_NAME="4e4f"
+PM_USER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+PM_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${PM_HASH}], Constr 1 []]"
+PM_ORACLE_ADDR="Constr 0 [Constr 1 [B #${PM_ORACLE_HASH}], Constr 1 []]"
+PM_USER_ADDR="Constr 0 [Constr 0 [B #${PM_USER}], Constr 1 []]"
+pm_datum () { echo "Constr 0 [B #${PM_OUTCOME_POL}, B #${PM_YES_NAME}, B #${PM_NO_NAME}, I ${1}, I ${2}, I ${3}, I 5000, I 100, I ${4}]"; }
+PM_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+pm_out () { echo "Constr 0 [$PM_SCRIPT_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+pm_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
+PM_ORACLE_REF="Constr 0 [B #deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef, I 0]"
+pm_oracle () { echo "Constr 0 [$PM_ORACLE_REF, Constr 0 [$PM_ORACLE_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I ${1}]], Constr 1 []]]"; }
+pm_run () {
+  local d="$1"; local outs="$2"; local refs="$3"; local mint="$4"; local vr="$5"; local r="$6"
+  local input="Constr 0 [$PM_REF, Constr 0 [$PM_SCRIPT_ADDR, Map [(B #, Map [(B #, I 1000)])], Constr 2 [${d}], Constr 1 []]]"
+  local ti="Constr 0 [List [$input], ${refs}, ${outs}, I 0, ${mint}, List [], Map [], ${vr}, List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "(con data (Constr 0 [${ti}, ${r}, Constr 1 [$PM_REF, Constr 0 [$d]]]))"
+}
+PM_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 100], B #01], Constr 0 [Constr 1 [I 200], B #01]]"
+PM_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 6000], B #01], Constr 0 [Constr 1 [I 7000], B #01]]"
+PM_DATUM_INIT=$(pm_datum 1000 1000 1000 0)
+PM_DATUM_YES=$(pm_datum 1000 1000 1000 1)
+PM_DATUM_NO=$(pm_datum 1000 1000 1000 2)
+PM_ORACLE_HIGH=$(pm_oracle 150)
+PM_ORACLE_LOW=$(pm_oracle 50)
+PM_MINT_SPLIT500="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I 500), (B #${PM_NO_NAME}, I 500)])]"
+PM_MINT_MERGE300="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I -300), (B #${PM_NO_NAME}, I -300)])]"
+PM_MINT_REDEEM_YES="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I -200), (B #${PM_NO_NAME}, I 0)])]"
+PM_MINT_REDEEM_NO="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I 0), (B #${PM_NO_NAME}, I -200)])]"
+PM_OUT_SPLIT=$(pm_out "$(pm_datum 1500 1500 1500 0)" 1500)
+PM_OUT_MERGE=$(pm_out "$(pm_datum 700 700 700 0)" 700)
+PM_OUT_RES_YES=$(pm_out "$PM_DATUM_YES" 1000)
+PM_OUT_RES_NO=$(pm_out "$PM_DATUM_NO" 1000)
+PM_OUT_REDEEM_YES=$(pm_out "$(pm_datum 800 800 1000 1)" 800)
+PM_OUT_REDEEM_NO=$(pm_out "$(pm_datum 800 1000 800 2)" 800)
+PM_PAY200=$(pm_pay "$PM_USER_ADDR" 200)
+PM_PAY300=$(pm_pay "$PM_USER_ADDR" 300)
+
+run_test "valid: SPLIT 500 (mint 500 YES + 500 NO)" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_SPLIT]" "List []" "$PM_MINT_SPLIT500" "$PM_VR_BEFORE" "Constr 0 [I 0, I 500]")" true
+run_test "valid: MERGE 300 (burn 300 each, claim 300 lovelace)" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_MERGE, $PM_PAY300]" "List []" "$PM_MINT_MERGE300" "$PM_VR_BEFORE" "Constr 0 [I 1, I 300]")" true
+run_test "valid: RESOLVE (oracle 150 ≥ 100 → YES wins)" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_RES_YES]" "List [$PM_ORACLE_HIGH]" "Map []" "$PM_VR_AFTER" "Constr 0 [I 2, I 0]")" true
+run_test "valid: RESOLVE (oracle 50 < 100 → NO wins)" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_RES_NO]" "List [$PM_ORACLE_LOW]" "Map []" "$PM_VR_AFTER" "Constr 0 [I 2, I 0]")" true
+run_test "valid: REDEEM-YES 200 after YES wins" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_YES" "List [$PM_OUT_REDEEM_YES, $PM_PAY200]" "List []" "$PM_MINT_REDEEM_YES" "$PM_VR_AFTER" "Constr 0 [I 3, I 200]")" true
+run_test "valid: REDEEM-NO 200 after NO wins" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_NO" "List [$PM_OUT_REDEEM_NO, $PM_PAY200]" "List []" "$PM_MINT_REDEEM_NO" "$PM_VR_AFTER" "Constr 0 [I 4, I 200]")" true
+PM_OUT_SPLIT_BAD=$(pm_out "$(pm_datum 1500 1500 1500 1)" 1500)
+run_test "invalid: SPLIT after market resolved" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_YES" "List [$PM_OUT_SPLIT_BAD]" "List []" "$PM_MINT_SPLIT500" "$PM_VR_BEFORE" "Constr 0 [I 0, I 500]")" false
+PM_OUT_OVER=$(pm_out "$(pm_datum -1000 -1000 -1000 0)" -1000)
+PM_MINT_OVER="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I -2000), (B #${PM_NO_NAME}, I -2000)])]"
+run_test "invalid: MERGE 2000 exceeds supply 1000" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_OVER]" "List []" "$PM_MINT_OVER" "$PM_VR_BEFORE" "Constr 0 [I 1, I 2000]")" false
+run_test "invalid: RESOLVE before resolution time" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_RES_YES]" "List [$PM_ORACLE_HIGH]" "Map []" "$PM_VR_BEFORE" "Constr 0 [I 2, I 0]")" false
+run_test "invalid: RESOLVE when already resolved" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_YES" "List [$PM_OUT_RES_YES]" "List [$PM_ORACLE_HIGH]" "Map []" "$PM_VR_AFTER" "Constr 0 [I 2, I 0]")" false
+run_test "invalid: RESOLVE without oracle reference input" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_RES_YES]" "List []" "Map []" "$PM_VR_AFTER" "Constr 0 [I 2, I 0]")" false
+PM_OUT_REDEEM_WRONG=$(pm_out "$(pm_datum 800 800 1000 2)" 800)
+run_test "invalid: REDEEM-YES when NO won" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_NO" "List [$PM_OUT_REDEEM_WRONG, $PM_PAY200]" "List []" "$PM_MINT_REDEEM_YES" "$PM_VR_AFTER" "Constr 0 [I 3, I 200]")" false
+PM_MINT_BAD="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I 500), (B #${PM_NO_NAME}, I 100)])]"
+run_test "invalid: SPLIT mint deltas mismatch (500 YES vs 100 NO)" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_SPLIT]" "List []" "$PM_MINT_BAD" "$PM_VR_BEFORE" "Constr 0 [I 0, I 500]")" false
+PM_OUT_HIGH=$(pm_out "$(pm_datum 1500 1500 1500 0)" 2000)
+run_test "invalid: SPLIT output value tampered (2000 vs 1500)" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_HIGH]" "List []" "$PM_MINT_SPLIT500" "$PM_VR_BEFORE" "Constr 0 [I 0, I 500]")" false
+PM_OUT_HIJACK="Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [(B #, Map [(B #, I 1500)])], Constr 2 [$(pm_datum 1500 1500 1500 0)], Constr 1 []]"
+run_test "invalid: market redirected to user wallet" "examples/complex/prediction_market.uplc" \
+  "$(pm_run "$PM_DATUM_INIT" "List [$PM_OUT_HIJACK]" "List []" "$PM_MINT_SPLIT500" "$PM_VR_BEFORE" "Constr 0 [I 0, I 500]")" false
+
+# --- Test 119: complex/prediction_market_outcome_mint (companion policy) ---
+echo ""
+echo "119. complex/prediction_market_outcome_mint (delegated outcome mint)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/prediction_market_outcome_mint.cabol -o examples/complex/prediction_market_outcome_mint.uplc -O 1 >/dev/null 2>&1
+PM_OM_ANY_DATUM="Constr 0 []"
+PM_OM_MARKET_IN="Constr 0 [$PM_REF, Constr 0 [$PM_SCRIPT_ADDR, Map [], Constr 2 [$PM_OM_ANY_DATUM], Constr 1 []]]"
+PM_OM_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+PM_OM_USER_ADDR_DUMMY="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+PM_OM_USER_IN="Constr 0 [$PM_OM_USER_REF, Constr 0 [$PM_OM_USER_ADDR_DUMMY, Map [], Constr 0 [], Constr 1 []]]"
+PM_OM_MINT="Map [(B #${PM_OUTCOME_POL}, Map [(B #${PM_YES_NAME}, I 10)])]"
+pm_om_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+pm_om_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${PM_OUTCOME_POL}]]))"; }
+run_test "valid: mint outcome tokens with market spend" "examples/complex/prediction_market_outcome_mint.uplc" \
+  "$(pm_om_ctx "$(pm_om_ti "List [$PM_OM_MARKET_IN]" "$PM_OM_MINT")")" true
+run_test "invalid: mint outcome tokens without market spend" "examples/complex/prediction_market_outcome_mint.uplc" \
+  "$(pm_om_ctx "$(pm_om_ti "List [$PM_OM_USER_IN]" "$PM_OM_MINT")")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
