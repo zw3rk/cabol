@@ -3747,6 +3747,88 @@ run_test "invalid: positive mint without control UTxO spent" "examples/complex/p
 run_test "valid: burn -100 unconditional (no control spend)" "examples/complex/permissioned_token_mint.uplc" \
   "$(pt_mint_ctx "$(pt_mint_ti "List [$PT_USER_IN]" "$PT_BURN_100")")" true
 
+# --- Test 125: complex/centrifuge_tranche_pool (waterfall structured-credit pool) ---
+echo ""
+echo "125. complex/centrifuge_tranche_pool (senior/junior waterfall + NAV)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/centrifuge_tranche_pool.cabol -o examples/complex/centrifuge_tranche_pool.uplc -O 1 >/dev/null 2>&1
+CF_HASH="abababababababababababababababababababababcafe77777777"
+CF_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CF_OTHER="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+CF_SR_POL="1111111111111111111111111111111111111111111111111111111111"
+CF_SR_NAME="5352"
+CF_JR_POL="2222222222222222222222222222222222222222222222222222222222"
+CF_JR_NAME="4a52"
+CF_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${CF_HASH}], Constr 1 []]"
+CF_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+cf_datum () { echo "Constr 0 [B #${CF_ADMIN}, B #${CF_SR_POL}, B #${CF_SR_NAME}, B #${CF_JR_POL}, B #${CF_JR_NAME}, I ${1}, I ${2}, I ${3}]"; }
+CF_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+cf_in () { echo "Constr 0 [$CF_REF, Constr 0 [$CF_SCRIPT_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]]"; }
+cf_out () { local addr="${3:-$CF_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+cf_run () {
+  local id="$1"; local ib="$2"; local outs="$3"; local mint="$4"; local sigs="$5"; local r="$6"
+  local input=$(cf_in "$id" "$ib")
+  local ti="Constr 0 [List [$input], List [], ${outs}, I 0, ${mint}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${sigs}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
+  echo "(con data (Constr 0 [${ti}, ${r}, Constr 1 [$CF_REF, Constr 0 [$id]]]))"
+}
+CF_INIT=$(cf_datum 1000 500 500)
+CF_LOSS=$(cf_datum 800 500 500)
+CF_UNDER=$(cf_datum 400 500 500)
+CF_JR_WIPED=$(cf_datum 300 500 500)
+CF_NO_JR=$(cf_datum 1000 1000 0)
+CF_PROFITED=$(cf_datum 1500 500 500)
+CF_MINT_SR_P100="Map [(B #${CF_SR_POL}, Map [(B #${CF_SR_NAME}, I 100)])]"
+CF_MINT_SR_M100="Map [(B #${CF_SR_POL}, Map [(B #${CF_SR_NAME}, I -100)])]"
+CF_MINT_JR_P100="Map [(B #${CF_JR_POL}, Map [(B #${CF_JR_NAME}, I 100)])]"
+CF_MINT_JR_M100="Map [(B #${CF_JR_POL}, Map [(B #${CF_JR_NAME}, I -100)])]"
+CF_MINT_NONE="Map []"
+
+run_test "valid: DEPOSIT-SR 100 (par mint, 500→600)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 1100 600 500)" 1100)]" "$CF_MINT_SR_P100" "List []" "Constr 0 [I 0, I 100, I 100]")" true
+run_test "valid: WITHDRAW-SR 100 at par (pool solvent)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 900 400 500)" 900)]" "$CF_MINT_SR_M100" "List []" "Constr 0 [I 1, I 100, I 100]")" true
+run_test "valid: DEPOSIT-JR 100 at NAV 1.0" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 1100 500 600)" 1100)]" "$CF_MINT_JR_P100" "List []" "Constr 0 [I 2, I 100, I 100]")" true
+run_test "valid: WITHDRAW-JR 100 at NAV 1.0" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 900 500 400)" 900)]" "$CF_MINT_JR_M100" "List []" "Constr 0 [I 3, I 100, I 100]")" true
+run_test "valid: DISTRIBUTE-LOSS 200 (admin signs)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 800 500 500)" 800)]" "$CF_MINT_NONE" "List [B #${CF_ADMIN}]" "Constr 0 [I 4, I 200, I 0]")" true
+run_test "valid: WITHDRAW-JR 100 at NAV 0.6 after loss" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_LOSS" 800 "List [$(cf_out "$(cf_datum 740 500 400)" 740)]" "$CF_MINT_JR_M100" "List []" "Constr 0 [I 3, I 100, I 60]")" true
+run_test "valid: WITHDRAW-SR 100 pro-rata at 0.8 (undercollateralised)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_UNDER" 400 "List [$(cf_out "$(cf_datum 320 400 500)" 320)]" "$CF_MINT_SR_M100" "List []" "Constr 0 [I 1, I 100, I 80]")" true
+run_test "valid: first DEPOSIT-JR 100 at par (jr_supply=0)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_NO_JR" 1000 "List [$(cf_out "$(cf_datum 1100 1000 100)" 1100)]" "$CF_MINT_JR_P100" "List []" "Constr 0 [I 2, I 100, I 100]")" true
+run_test "invalid: DEPOSIT-SR par mismatch (DELTA=200, FLOW=100)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 1100 700 500)" 1100)]" "Map [(B #${CF_SR_POL}, Map [(B #${CF_SR_NAME}, I 200)])]" "List []" "Constr 0 [I 0, I 200, I 100]")" false
+run_test "invalid: WITHDRAW-SR claims par when undercollateralised" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_UNDER" 400 "List [$(cf_out "$(cf_datum 300 400 500)" 300)]" "$CF_MINT_SR_M100" "List []" "Constr 0 [I 1, I 100, I 100]")" false
+run_test "invalid: DEPOSIT-JR NAV mismatch (NAV=2.0, par paid)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_PROFITED" 1500 "List [$(cf_out "$(cf_datum 1600 500 600)" 1600)]" "$CF_MINT_JR_P100" "List []" "Constr 0 [I 2, I 100, I 100]")" false
+run_test "invalid: WITHDRAW-JR when junior wiped (equity ≤ 0)" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_JR_WIPED" 300 "List [$(cf_out "$(cf_datum 300 500 490)" 300)]" "Map [(B #${CF_JR_POL}, Map [(B #${CF_JR_NAME}, I -10)])]" "List []" "Constr 0 [I 3, I 10, I 0]")" false
+run_test "invalid: WITHDRAW-JR 600 exceeds JR-SUPPLY 500" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 400 500 -100)" 400)]" "Map [(B #${CF_JR_POL}, Map [(B #${CF_JR_NAME}, I -600)])]" "List []" "Constr 0 [I 3, I 600, I 600]")" false
+run_test "invalid: DISTRIBUTE-LOSS without admin signature" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 800 500 500)" 800)]" "$CF_MINT_NONE" "List [B #${CF_OTHER}]" "Constr 0 [I 4, I 200, I 0]")" false
+run_test "invalid: DEPOSIT-SR pool redirected to user" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 1100 600 500)" 1100 "$CF_USER_ADDR")]" "$CF_MINT_SR_P100" "List []" "Constr 0 [I 0, I 100, I 100]")" false
+run_test "invalid: DEPOSIT-SR with ghost JR mint" "examples/complex/centrifuge_tranche_pool.uplc" \
+  "$(cf_run "$CF_INIT" 1000 "List [$(cf_out "$(cf_datum 1100 600 500)" 1100)]" "Map [(B #${CF_SR_POL}, Map [(B #${CF_SR_NAME}, I 100)]), (B #${CF_JR_POL}, Map [(B #${CF_JR_NAME}, I 50)])]" "List []" "Constr 0 [I 0, I 100, I 100]")" false
+
+# --- Test 126: complex/centrifuge_tranche_mint (combined SR+JR mint policy) ---
+echo ""
+echo "126. complex/centrifuge_tranche_mint (delegated SR/JR mint)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/centrifuge_tranche_mint.cabol -o examples/complex/centrifuge_tranche_mint.uplc -O 1 >/dev/null 2>&1
+CF_M_INPUT=$(cf_in "$CF_INIT" 1000)
+CF_M_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+CF_M_USER_IN="Constr 0 [$CF_M_USER_REF, Constr 0 [$CF_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+cf_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cf_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${CF_SR_POL}]]))"; }
+run_test "valid: tranche mint with pool UTxO spent" "examples/complex/centrifuge_tranche_mint.uplc" \
+  "$(cf_m_ctx "$(cf_m_ti "List [$CF_M_INPUT]" "$CF_MINT_SR_P100")")" true
+run_test "invalid: tranche mint without pool spend" "examples/complex/centrifuge_tranche_mint.uplc" \
+  "$(cf_m_ctx "$(cf_m_ti "List [$CF_M_USER_IN]" "$CF_MINT_SR_P100")")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
