@@ -77,7 +77,7 @@ primitive needed. Verified end-to-end.
 |---|---|---|---|
 | 8 | **Morpho-style lending position** (simplified from Blue) | `read-reference-input-datum-field-{int,bytes}` (oracle ref-input) + simple-interest accrual via `tx-valid-from` | ✅ `8059614` — first contract using the new primitive. Time-scaled accrual + oracle health check + partial liquidation. |
 | 9 | **Curve StableSwap-2** | Bounded numeric iteration (Newton's method via PERFORM-VARYING-UNTIL with epsilon tolerance) | Pending. Needs an integer-tolerance comparison idiom; existing PERFORM-VARYING covers the loop structure. |
-| 10 | **Polymarket-style CTF prediction market** | Reuses oracle ref-input from `8059614` + multi-token mint coordination (YES/NO outcome tokens) | Pending. All primitives now in place; ~AMM-cost contract that exercises a different multi-token coordination pattern. |
+| 10 | **Polymarket-style CTF prediction market** | Reuses oracle ref-input from `8059614` + multi-token mint coordination (YES/NO outcome tokens) | ✅ `8d96f3c` — `prediction_market` + companion `prediction_market_outcome_mint`. Five lifecycle actions (SPLIT / MERGE / RESOLVE / REDEEM-YES / REDEEM-NO). Together with `lending_position`, proves the ref-input primitive reusable across orthogonal patterns. |
 | 11 | **Opyn-style covered-call option** | Reuses oracle ref-input from `8059614` + value-at-script primitives | Pending. Smaller scope than prediction market; could be a quick second demonstration of the ref-input primitive. |
 
 ## Tier 4 — Ambitious, only if Tier 1–3 leaves something unsaid

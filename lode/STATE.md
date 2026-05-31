@@ -1,15 +1,15 @@
 # CABOL Implementation State
 
-> Last updated: 2026-05-30 (Tier-1 complete + reference-input
-> oracle primitive + first Tier-3 contract shipped — 49 example
-> contracts fully tested end-to-end)
+> Last updated: 2026-05-31 (Tier-1 complete + reference-input
+> oracle primitive + two Tier-3 contracts — 51 example contracts
+> fully tested end-to-end)
 
 **Snapshot:** 65 `.cabol` test contracts ; corresponding
-golden UPLC ; **457 / 457 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **56 / 56 example contracts
+golden UPLC ; **474 / 474 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **58 / 58 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**49 example contracts now fully production-tested in CI**.
+**51 example contracts now fully production-tested in CI**.
 
 UPLC version is 1.1.0 throughout (Plutus V3 conformance, single
 constant `plutus_v3_uplc_version` in
@@ -25,6 +25,11 @@ plus the first Tier-3:
   - **Morpho-style lending position with oracle ref-input
     (`lending_position`) — the first contract to use the new
     reference-input primitive**
+  - **Polymarket-style binary prediction market with oracle
+    resolution (`prediction_market` + `prediction_market_outcome_mint`)
+    — second contract using the new primitive, in a fundamentally
+    different category (multi-token CTF coordination vs single-
+    position lending)**
 
 This round's compiler additions (commit 8059614, +11 pluc
 scenarios):
@@ -55,12 +60,12 @@ name registry, NFT mint policies):
   4. sum-output-value-at-script per asset == declared new value
   5. value-of-mint-asset per minted token == expected mint delta
 
-Remaining Tier-3 picks (Curve StableSwap-2, Polymarket-style
-prediction market, Opyn covered call) can now be built; they
-all reuse the reference-input primitive plus existing
-primitives. Curve StableSwap-2 additionally needs PERFORM-
-VARYING-UNTIL with epsilon convergence — currently expressible
-via loop counter but the integer-tolerance check is awkward.
+Remaining Tier-3 picks (Curve StableSwap-2, Opyn covered call)
+can now be built; they all reuse the reference-input primitive
+plus existing primitives. Curve StableSwap-2 additionally needs
+PERFORM-VARYING-UNTIL with epsilon convergence — currently
+expressible via loop counter but the integer-tolerance check is
+awkward.
 
 This round — three new categories landed from
 `lode/CONTRACT_RESEARCH.md` Tier-1 picks:
