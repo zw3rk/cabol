@@ -3545,6 +3545,127 @@ run_test "valid: mint outcome tokens with market spend" "examples/complex/predic
 run_test "invalid: mint outcome tokens without market spend" "examples/complex/prediction_market_outcome_mint.uplc" \
   "$(pm_om_ctx "$(pm_om_ti "List [$PM_OM_USER_IN]" "$PM_OM_MINT")")" false
 
+# --- Test 120: complex/curve_stableswap (StableSwap-2 with inequality form) ---
+echo ""
+echo "120. complex/curve_stableswap (Curve invariant — inequality form)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/curve_stableswap.cabol -o examples/complex/curve_stableswap.uplc -O 1 >/dev/null 2>&1
+CV_HASH="abababababababababababababababababababababcafe44444444"
+CV_POL_A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CV_NAME_A="5441"
+CV_POL_B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+CV_NAME_B="5442"
+CV_POL_LP="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+CV_NAME_LP="4c50"
+CV_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${CV_HASH}], Constr 1 []]"
+CV_USER_ADDR="Constr 0 [Constr 0 [B #00], Constr 1 []]"
+cv_datum () { echo "Constr 0 [B #${CV_POL_A}, B #${CV_NAME_A}, B #${CV_POL_B}, B #${CV_NAME_B}, B #${CV_POL_LP}, B #${CV_NAME_LP}, I ${1}, I ${2}, I 100, I 1, I 4, I 200]"; }
+CV_DATUM_INIT=$(cv_datum 100 100)
+CV_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+CV_IN="Constr 0 [$CV_REF, Constr 0 [$CV_SCRIPT_ADDR, Map [(B #${CV_POL_A}, Map [(B #${CV_NAME_A}, I 100)]), (B #${CV_POL_B}, Map [(B #${CV_NAME_B}, I 100)])], Constr 2 [${CV_DATUM_INIT}], Constr 1 []]]"
+cv_out () { local d="$1"; local ra="$2"; local rb="$3"; local addr="${4:-$CV_SCRIPT_ADDR}"; echo "Constr 0 [$addr, Map [(B #${CV_POL_A}, Map [(B #${CV_NAME_A}, I ${ra})]), (B #${CV_POL_B}, Map [(B #${CV_NAME_B}, I ${rb})])], Constr 2 [${d}], Constr 1 []]"; }
+cv_ti () { echo "Constr 0 [List [$CV_IN], List [], ${1}, I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cv_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CV_REF, Constr 0 [$CV_DATUM_INIT]]]))"; }
+CV_OUT_SWAP=$(cv_out "$(cv_datum 110 92)" 110 92)
+CV_OUT_SWAP_BA=$(cv_out "$(cv_datum 92 110)" 92 110)
+run_test "valid: SWAP A→B 10 (DY-NF=9 → AMOUNT-OUT=8)" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_SWAP]" "Map []")" "Constr 0 [I 0, I 10, I 8, I 5, I 9]")" true
+run_test "valid: SWAP B→A 10 (symmetric)" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_SWAP_BA]" "Map []")" "Constr 0 [I 1, I 10, I 8, I 5, I 9]")" true
+CV_OUT_INV_BAD=$(cv_out "$(cv_datum 110 91)" 110 91)
+run_test "invalid: SWAP A→B DY-NF=10 breaks invariant at D=200" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_INV_BAD]" "Map []")" "Constr 0 [I 0, I 10, I 9, I 5, I 10]")" false
+run_test "invalid: SWAP A→B AMOUNT-OUT doesn't match fee math" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_SWAP]" "Map []")" "Constr 0 [I 0, I 10, I 9, I 5, I 9]")" false
+run_test "invalid: SWAP A→B slippage breach (MIN-OUT=100 > 8)" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_SWAP]" "Map []")" "Constr 0 [I 0, I 10, I 8, I 100, I 9]")" false
+CV_OUT_TAMPER=$(cv_out "$(cv_datum 110 92)" 110 100)
+run_test "invalid: SWAP A→B pool output value tampered" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_TAMPER]" "Map []")" "Constr 0 [I 0, I 10, I 8, I 5, I 9]")" false
+CV_OUT_HIJACK=$(cv_out "$(cv_datum 110 92)" 110 92 "$CV_USER_ADDR")
+run_test "invalid: SWAP A→B pool redirected to user" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_HIJACK]" "Map []")" "Constr 0 [I 0, I 10, I 8, I 5, I 9]")" false
+CV_GHOST_MINT="Map [(B #${CV_POL_LP}, Map [(B #${CV_NAME_LP}, I 1)])]"
+run_test "invalid: SWAP A→B with ghost LP mint" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_SWAP]" "$CV_GHOST_MINT")" "Constr 0 [I 0, I 10, I 8, I 5, I 9]")" false
+run_test "invalid: SWAP A→B AMOUNT-IN=0" "examples/complex/curve_stableswap.uplc" \
+  "$(cv_ctx "$(cv_ti "List [$CV_OUT_SWAP]" "Map []")" "Constr 0 [I 0, I 0, I 0, I 0, I 0]")" false
+
+# --- Test 121: complex/opyn_covered_call (covered call option) ---
+echo ""
+echo "121. complex/opyn_covered_call (WRITE / EXERCISE / REDEEM-EXPIRED)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/opyn_covered_call.cabol -o examples/complex/opyn_covered_call.uplc -O 1 >/dev/null 2>&1
+OP_HASH="abababababababababababababababababababababcafe55555555"
+OP_WRITER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+OP_EXERCISER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+OP_UNDERLYING_POL="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+OP_UNDERLYING_NAME="5742"
+OP_STRIKE_POL="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+OP_STRIKE_NAME="5553"
+OP_OTOKEN_POL="ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+OP_OTOKEN_NAME="4f54"
+OP_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${OP_HASH}], Constr 1 []]"
+OP_WRITER_ADDR="Constr 0 [Constr 0 [B #${OP_WRITER}], Constr 1 []]"
+OP_EXERCISER_ADDR="Constr 0 [Constr 0 [B #${OP_EXERCISER}], Constr 1 []]"
+op_datum () { echo "Constr 0 [B #${OP_WRITER}, B #${OP_UNDERLYING_POL}, B #${OP_UNDERLYING_NAME}, B #${OP_STRIKE_POL}, B #${OP_STRIKE_NAME}, I 100, I 1000, I ${1}, B #${OP_OTOKEN_POL}, B #${OP_OTOKEN_NAME}, I ${2}]"; }
+OP_DATUM_INIT=$(op_datum 10 10)
+OP_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+OP_IN="Constr 0 [$OP_REF, Constr 0 [$OP_SCRIPT_ADDR, Map [(B #${OP_UNDERLYING_POL}, Map [(B #${OP_UNDERLYING_NAME}, I 10)])], Constr 2 [${OP_DATUM_INIT}], Constr 1 []]]"
+op_out () { local d="$1"; local locked="$2"; echo "Constr 0 [$OP_SCRIPT_ADDR, Map [(B #${OP_UNDERLYING_POL}, Map [(B #${OP_UNDERLYING_NAME}, I ${locked})])], Constr 2 [${d}], Constr 1 []]"; }
+op_pay_strike () { echo "Constr 0 [${1}, Map [(B #${OP_STRIKE_POL}, Map [(B #${OP_STRIKE_NAME}, I ${2})])], Constr 0 [], Constr 1 []]"; }
+op_pay_under () { echo "Constr 0 [${1}, Map [(B #${OP_UNDERLYING_POL}, Map [(B #${OP_UNDERLYING_NAME}, I ${2})])], Constr 0 [], Constr 1 []]"; }
+op_ti () { echo "Constr 0 [List [$OP_IN], List [], ${1}, I 0, ${2}, List [], Map [], ${4}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+op_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$OP_REF, Constr 0 [$OP_DATUM_INIT]]]))"; }
+OP_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 600], B #01]]"
+OP_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 2 [], B #01]]"
+OP_OUT_WRITE=$(op_out "$(op_datum 15 15)" 15)
+OP_OUT_EX=$(op_out "$(op_datum 6 6)" 6)
+OP_WRITER_PAY=$(op_pay_strike "$OP_WRITER_ADDR" 400)
+OP_EX_PAY=$(op_pay_under "$OP_EXERCISER_ADDR" 4)
+OP_WRITER_RECLAIM=$(op_pay_under "$OP_WRITER_ADDR" 10)
+OP_MINT_WRITE5="Map [(B #${OP_OTOKEN_POL}, Map [(B #${OP_OTOKEN_NAME}, I 5)])]"
+OP_MINT_EX="Map [(B #${OP_OTOKEN_POL}, Map [(B #${OP_OTOKEN_NAME}, I -4)])]"
+
+run_test "valid: WRITE 5 (writer adds 5 underlying + mints 5 oTokens)" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_WRITE]" "$OP_MINT_WRITE5" "List [B #${OP_WRITER}]" "$OP_VR_BEFORE")" "Constr 0 [I 0, I 5, B #${OP_EXERCISER}]")" true
+run_test "valid: EXERCISE 4 (pays 400 strike, gets 4 underlying)" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_EX, $OP_WRITER_PAY, $OP_EX_PAY]" "$OP_MINT_EX" "List []" "$OP_VR_BEFORE")" "Constr 0 [I 1, I 4, B #${OP_EXERCISER}]")" true
+run_test "valid: REDEEM-EXPIRED (writer reclaims 10 underlying)" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_WRITER_RECLAIM]" "Map []" "List [B #${OP_WRITER}]" "$OP_VR_AFTER")" "Constr 0 [I 2, I 0, B #${OP_EXERCISER}]")" true
+run_test "invalid: EXERCISE after expiry" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_EX, $OP_WRITER_PAY, $OP_EX_PAY]" "$OP_MINT_EX" "List []" "$OP_VR_AFTER")" "Constr 0 [I 1, I 4, B #${OP_EXERCISER}]")" false
+OP_WRITER_LOW=$(op_pay_strike "$OP_WRITER_ADDR" 200)
+run_test "invalid: EXERCISE writer underpaid strike (200 < 400)" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_EX, $OP_WRITER_LOW, $OP_EX_PAY]" "$OP_MINT_EX" "List []" "$OP_VR_BEFORE")" "Constr 0 [I 1, I 4, B #${OP_EXERCISER}]")" false
+run_test "invalid: EXERCISE exerciser unpaid underlying" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_EX, $OP_WRITER_PAY]" "$OP_MINT_EX" "List []" "$OP_VR_BEFORE")" "Constr 0 [I 1, I 4, B #${OP_EXERCISER}]")" false
+run_test "invalid: WRITE without writer signature" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_WRITE]" "$OP_MINT_WRITE5" "List []" "$OP_VR_BEFORE")" "Constr 0 [I 0, I 5, B #${OP_EXERCISER}]")" false
+run_test "invalid: REDEEM-EXPIRED before expiry" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_WRITER_RECLAIM]" "Map []" "List [B #${OP_WRITER}]" "$OP_VR_BEFORE")" "Constr 0 [I 2, I 0, B #${OP_EXERCISER}]")" false
+run_test "invalid: REDEEM-EXPIRED without writer sig" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_WRITER_RECLAIM]" "Map []" "List []" "$OP_VR_AFTER")" "Constr 0 [I 2, I 0, B #${OP_EXERCISER}]")" false
+run_test "invalid: EXERCISE 100 exceeds oToken supply 10" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_EX, $OP_WRITER_PAY, $OP_EX_PAY]" "$OP_MINT_EX" "List []" "$OP_VR_BEFORE")" "Constr 0 [I 1, I 100, B #${OP_EXERCISER}]")" false
+OP_MINT_BAD="Map [(B #${OP_OTOKEN_POL}, Map [(B #${OP_OTOKEN_NAME}, I -2)])]"
+run_test "invalid: EXERCISE 4 but only burn 2 oTokens" "examples/complex/opyn_covered_call.uplc" \
+  "$(op_ctx "$(op_ti "List [$OP_OUT_EX, $OP_WRITER_PAY, $OP_EX_PAY]" "$OP_MINT_BAD" "List []" "$OP_VR_BEFORE")" "Constr 0 [I 1, I 4, B #${OP_EXERCISER}]")" false
+
+# --- Test 122: complex/opyn_otoken_mint (companion oToken policy) ---
+echo ""
+echo "122. complex/opyn_otoken_mint (delegated oToken mint)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/opyn_otoken_mint.cabol -o examples/complex/opyn_otoken_mint.uplc -O 1 >/dev/null 2>&1
+OP_OM_ANY_DATUM="Constr 0 []"
+OP_OM_POSITION_IN="Constr 0 [$OP_REF, Constr 0 [$OP_SCRIPT_ADDR, Map [], Constr 2 [$OP_OM_ANY_DATUM], Constr 1 []]]"
+OP_OM_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+OP_OM_USER_IN="Constr 0 [$OP_OM_USER_REF, Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [], Constr 0 [], Constr 1 []]]"
+OP_OM_MINT="Map [(B #${OP_OTOKEN_POL}, Map [(B #${OP_OTOKEN_NAME}, I 10)])]"
+op_om_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+op_om_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${OP_OTOKEN_POL}]]))"; }
+run_test "valid: oToken mint with position spent" "examples/complex/opyn_otoken_mint.uplc" \
+  "$(op_om_ctx "$(op_om_ti "List [$OP_OM_POSITION_IN]" "$OP_OM_MINT")")" true
+run_test "invalid: oToken mint without position spent" "examples/complex/opyn_otoken_mint.uplc" \
+  "$(op_om_ctx "$(op_om_ti "List [$OP_OM_USER_IN]" "$OP_OM_MINT")")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
