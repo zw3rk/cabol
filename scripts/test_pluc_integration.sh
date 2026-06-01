@@ -4579,6 +4579,54 @@ run_test "invalid: WITHDRAW without admin signature" "examples/complex/flash_loa
 run_test "invalid: WITHDRAW amount exceeds pool" "examples/complex/flash_loan_pool.uplc" \
   "$(fl_ctx "$(fl_ti "List [$FL_OUT_WD]" "$FL_SIG_ADMIN")" "$FL_RED_WD_TOOBIG")" false
 
+# --- Test 145: joint_escrow (2-party joint custody + timeout) ---
+#
+# Two-party escrow that releases on both-party signature OR
+# refunds to sender after a timeout deadline. Distinct from
+# escrow_arbitration (3-party with arbiter) and htlc_swap
+# (hash-locked).
+echo ""
+echo "145. complex/joint_escrow (2-party joint custody + timeout)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/joint_escrow.cabol -o examples/complex/joint_escrow.uplc -O 1 >/dev/null 2>&1
+JE_HASH="abababababababababababababababababababababcafe00000ab1"
+JE_SEND="11111111111111111111111111111111111111111111111111111111"
+JE_RECV="22222222222222222222222222222222222222222222222222222222"
+JE_OTH="33333333333333333333333333333333333333333333333333333333"
+JE_SEND_ADDR="Constr 0 [Constr 0 [B #${JE_SEND}], Constr 1 []]"
+JE_RECV_ADDR="Constr 0 [Constr 0 [B #${JE_RECV}], Constr 1 []]"
+JE_ADDR="Constr 0 [Constr 1 [B #${JE_HASH}], Constr 1 []]"
+JE_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+JE_DATUM="Constr 0 [B #${JE_SEND}, B #${JE_RECV}, I 5000000, I 1000]"
+JE_IN="Constr 0 [$JE_REF, Constr 0 [$JE_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${JE_DATUM}], Constr 1 []]]"
+je_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
+JE_OUT_R=$(je_pay "$JE_RECV_ADDR" 5000000)
+JE_OUT_S=$(je_pay "$JE_SEND_ADDR" 5000000)
+JE_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 100], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
+JE_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 2000], B #01]]"
+je_ti () { echo "Constr 0 [List [$JE_IN], List [], ${1}, I 0, Map [], List [], Map [], ${2}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+je_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$JE_REF, Constr 0 [$JE_DATUM]]]))"; }
+JE_RED_REL="Constr 0 [I 0]"
+JE_RED_TIM="Constr 0 [I 1]"
+JE_SIGS_BOTH="List [B #${JE_SEND}, B #${JE_RECV}]"
+JE_SIGS_SEND="List [B #${JE_SEND}]"
+JE_SIGS_RECV="List [B #${JE_RECV}]"
+JE_SIGS_OTH="List [B #${JE_OTH}]"
+
+run_test "valid: JOINT-RELEASE both parties sign" "examples/complex/joint_escrow.uplc" \
+  "$(je_ctx "$(je_ti "List [$JE_OUT_R]" "$JE_VR_BEFORE" "$JE_SIGS_BOTH")" "$JE_RED_REL")" true
+run_test "invalid: JOINT-RELEASE only sender signs" "examples/complex/joint_escrow.uplc" \
+  "$(je_ctx "$(je_ti "List [$JE_OUT_R]" "$JE_VR_BEFORE" "$JE_SIGS_SEND")" "$JE_RED_REL")" false
+run_test "invalid: JOINT-RELEASE only receiver signs" "examples/complex/joint_escrow.uplc" \
+  "$(je_ctx "$(je_ti "List [$JE_OUT_R]" "$JE_VR_BEFORE" "$JE_SIGS_RECV")" "$JE_RED_REL")" false
+run_test "invalid: JOINT-RELEASE without paying receiver" "examples/complex/joint_escrow.uplc" \
+  "$(je_ctx "$(je_ti "List []" "$JE_VR_BEFORE" "$JE_SIGS_BOTH")" "$JE_RED_REL")" false
+run_test "valid: TIMEOUT-REFUND after deadline sender signs" "examples/complex/joint_escrow.uplc" \
+  "$(je_ctx "$(je_ti "List [$JE_OUT_S]" "$JE_VR_AFTER" "$JE_SIGS_SEND")" "$JE_RED_TIM")" true
+run_test "invalid: TIMEOUT-REFUND before deadline reached" "examples/complex/joint_escrow.uplc" \
+  "$(je_ctx "$(je_ti "List [$JE_OUT_S]" "$JE_VR_BEFORE" "$JE_SIGS_SEND")" "$JE_RED_TIM")" false
+run_test "invalid: TIMEOUT-REFUND without sender signature" "examples/complex/joint_escrow.uplc" \
+  "$(je_ctx "$(je_ti "List [$JE_OUT_S]" "$JE_VR_AFTER" "$JE_SIGS_OTH")" "$JE_RED_TIM")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
