@@ -4526,6 +4526,59 @@ run_test "invalid: FANOUT before CONTEST-DEADLINE passes" "examples/complex/hydr
 run_test "invalid: CONTEST after CONTEST-DEADLINE closed" "examples/complex/hydra_channel.uplc" \
   "$(hy_ctx_closed "$(hy_ti_closed "List [$HY_OUT_V2]" "$HY_VR_FANOUT")" "$HY_RED_CONTEST_V2")" false
 
+# --- Test 144: flash_loan_pool (atomic flash loan) ---
+#
+# Classic DeFi flash-loan primitive in UTxO style: borrowing
+# AMOUNT is "free" within the same transaction so long as the
+# continuing pool output restores POOL-BALANCE + FEE. If the
+# borrower fails to repay, the validator rejects and the entire
+# tx is undone — no callback machinery required (Cardano's
+# atomic UTxO model handles it).
+echo ""
+echo "144. complex/flash_loan_pool (atomic flash loan + admin withdraw)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/flash_loan_pool.cabol -o examples/complex/flash_loan_pool.uplc -O 1 >/dev/null 2>&1
+FL_HASH="abababababababababababababababababababababcafefff1000100"
+FL_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+FL_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+FL_ADDR="Constr 0 [Constr 1 [B #${FL_HASH}], Constr 1 []]"
+FL_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+FL_DATUM_INIT="Constr 0 [B #${FL_ADMIN}, I 30, I 1000000]"
+FL_DATUM_FLASHED="Constr 0 [B #${FL_ADMIN}, I 30, I 1000030]"
+FL_DATUM_WD="Constr 0 [B #${FL_ADMIN}, I 30, I 500000]"
+FL_DATUM_NOFEE_OUT="Constr 0 [B #${FL_ADMIN}, I 30, I 1000000]"
+FL_DATUM_TOOBIG_OUT="Constr 0 [B #${FL_ADMIN}, I 30, I 1006000]"
+FL_IN="Constr 0 [$FL_REF, Constr 0 [$FL_ADDR, Map [(B #, Map [(B #, I 1000000)])], Constr 2 [${FL_DATUM_INIT}], Constr 1 []]]"
+fl_out () { echo "Constr 0 [$FL_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+fl_ti () { echo "Constr 0 [List [$FL_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+fl_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$FL_REF, Constr 0 [$FL_DATUM_INIT]]]))"; }
+FL_OUT_FLASH=$(fl_out "$FL_DATUM_FLASHED" 1000030)
+FL_OUT_WD=$(fl_out "$FL_DATUM_WD" 500000)
+FL_OUT_NOFEE=$(fl_out "$FL_DATUM_NOFEE_OUT" 1000000)
+FL_OUT_TOOBIG=$(fl_out "$FL_DATUM_TOOBIG_OUT" 1006000)
+FL_RED_FLASH="Constr 0 [I 0, I 10000, I 30]"
+FL_RED_FLASH_NOFEE="Constr 0 [I 0, I 10000, I 0]"
+FL_RED_FLASH_TOOBIG="Constr 0 [I 0, I 2000000, I 6000]"
+FL_RED_WD="Constr 0 [I 1, I 500000, I 0]"
+FL_RED_WD_TOOBIG="Constr 0 [I 1, I 2000000, I 0]"
+FL_SIG_ADMIN="List [B #${FL_ADMIN}]"
+FL_SIG_OTHER="List [B #${FL_OTHER}]"
+FL_SIG_EMPTY="List []"
+
+run_test "valid: FLASH 10k lovelace, repay 10030 (fee 30bps)" "examples/complex/flash_loan_pool.uplc" \
+  "$(fl_ctx "$(fl_ti "List [$FL_OUT_FLASH]" "$FL_SIG_EMPTY")" "$FL_RED_FLASH")" true
+run_test "valid: WITHDRAW 500k admin signs" "examples/complex/flash_loan_pool.uplc" \
+  "$(fl_ctx "$(fl_ti "List [$FL_OUT_WD]" "$FL_SIG_ADMIN")" "$FL_RED_WD")" true
+run_test "invalid: FLASH without paying FEE" "examples/complex/flash_loan_pool.uplc" \
+  "$(fl_ctx "$(fl_ti "List [$FL_OUT_NOFEE]" "$FL_SIG_EMPTY")" "$FL_RED_FLASH_NOFEE")" false
+run_test "invalid: FLASH amount exceeds pool reserves" "examples/complex/flash_loan_pool.uplc" \
+  "$(fl_ctx "$(fl_ti "List [$FL_OUT_TOOBIG]" "$FL_SIG_EMPTY")" "$FL_RED_FLASH_TOOBIG")" false
+run_test "invalid: FLASH with no continuing pool output" "examples/complex/flash_loan_pool.uplc" \
+  "$(fl_ctx "$(fl_ti "List []" "$FL_SIG_EMPTY")" "$FL_RED_FLASH")" false
+run_test "invalid: WITHDRAW without admin signature" "examples/complex/flash_loan_pool.uplc" \
+  "$(fl_ctx "$(fl_ti "List [$FL_OUT_WD]" "$FL_SIG_OTHER")" "$FL_RED_WD")" false
+run_test "invalid: WITHDRAW amount exceeds pool" "examples/complex/flash_loan_pool.uplc" \
+  "$(fl_ctx "$(fl_ti "List [$FL_OUT_WD]" "$FL_SIG_ADMIN")" "$FL_RED_WD_TOOBIG")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
