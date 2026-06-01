@@ -348,6 +348,8 @@ type script_purpose =
   | Minting    (* ScriptInfo Constr 0: minting policy *)
   | Certifying (* ScriptInfo Constr 2: certificate validator *)
   | Rewarding  (* ScriptInfo Constr 3: reward-withdrawal validator *)
+  | Voting     (* ScriptInfo Constr 4: Conway voting validator *)
+  | Proposing  (* ScriptInfo Constr 5: Conway proposing validator *)
 
 type identification_division = {
   contract_id : identifier;

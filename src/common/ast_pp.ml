@@ -546,6 +546,8 @@ let show_identification_division id =
     | Minting    -> Printf.sprintf "SCRIPT-PURPOSE. MINTING."    :: sections
     | Certifying -> Printf.sprintf "SCRIPT-PURPOSE. CERTIFYING." :: sections
     | Rewarding  -> Printf.sprintf "SCRIPT-PURPOSE. REWARDING."  :: sections
+    | Voting     -> Printf.sprintf "SCRIPT-PURPOSE. VOTING."     :: sections
+    | Proposing  -> Printf.sprintf "SCRIPT-PURPOSE. PROPOSING."  :: sections
     | Spending -> sections  (* Default — parser assumes Spending if omitted *)
   in
   Printf.sprintf "IDENTIFICATION DIVISION.\n%s"

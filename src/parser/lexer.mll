@@ -222,6 +222,8 @@ rule token = parse
       | "MINTING" -> MINTING
       | "CERTIFYING" -> CERTIFYING
       | "REWARDING" -> REWARDING
+      | "VOTING" -> VOTING
+      | "PROPOSING" -> PROPOSING
 
       (* ENVIRONMENT DIVISION keywords *)
       | "ENVIRONMENT" -> ENVIRONMENT
@@ -533,6 +535,8 @@ let string_of_token = function
   | Parser.MINTING -> "MINTING"
   | Parser.CERTIFYING -> "CERTIFYING"
   | Parser.REWARDING -> "REWARDING"
+  | Parser.VOTING -> "VOTING"
+  | Parser.PROPOSING -> "PROPOSING"
   | Parser.ENVIRONMENT -> "ENVIRONMENT"
   | Parser.CONFIGURATION -> "CONFIGURATION"
   | Parser.SECTION -> "SECTION"

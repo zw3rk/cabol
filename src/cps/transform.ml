@@ -1662,6 +1662,8 @@ let wrap_reference_input_lookups ~txinfo_var bindings body =
     SpendingScript  = Constr 1 [TxOutRef, Maybe Datum]
     CertifyingScript= Constr 2 [Integer, TxCert]
     RewardingScript = Constr 3 [Credential]
+    VotingScript    = Constr 4 [Voter]
+    ProposingScript = Constr 5 [Integer, ProposalProcedure]
 
     LINKAGE names are bound directly at extraction points (not via aliases)
     so that field_info lookups in codegen resolve correctly even after
@@ -1743,6 +1745,35 @@ let generate_v3_preamble (purpose : script_purpose) linkage_param_names
         bind_primop PSndPair [TVar "v3_rew_pair"] "v3_rew_fields" (
           bind_primop PHeadList [TVar "v3_rew_fields"] "CURRENT-STAKE-CRED"
             body
+        )
+      )
+    | Voting ->
+      (* VotingScript = Constr 4 [Voter]
+         Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
+         CommitteeVoter / DRepVoter / StakePoolVoter). The contract can
+         match on the outer tag or read the inner credential. *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_vote_pair" (
+        bind_primop PSndPair [TVar "v3_vote_pair"] "v3_vote_fields" (
+          bind_primop PHeadList [TVar "v3_vote_fields"] "CURRENT-VOTER"
+            body
+        )
+      )
+    | Proposing ->
+      (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
+         Bind CURRENT-PROPOSAL-INDEX (UnIData'd integer, the index
+         into txInfo.proposalProcedures) and CURRENT-PROPOSAL (the
+         raw Data Constr; ProposalProcedure carries deposit, return
+         address, governance action). *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_prop_pair" (
+        bind_primop PSndPair [TVar "v3_prop_pair"] "v3_prop_fields" (
+          bind_primop PHeadList [TVar "v3_prop_fields"] "v3_prop_idx_data" (
+            bind_primop PUnIData [TVar "v3_prop_idx_data"] "CURRENT-PROPOSAL-INDEX" (
+              bind_primop PTailList [TVar "v3_prop_fields"] "v3_prop_tail" (
+                bind_primop PHeadList [TVar "v3_prop_tail"] "CURRENT-PROPOSAL"
+                  body
+              )
+            )
+          )
         )
       )
   in

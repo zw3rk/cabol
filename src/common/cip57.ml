@@ -224,12 +224,16 @@ let purpose_string = function
   | Minting    -> "mint"
   | Certifying -> "publish"
   | Rewarding  -> "withdraw"
+  | Voting     -> "vote"
+  | Proposing  -> "propose"
 
 let needs_datum = function
   | Spending   -> true
   | Minting    -> false
   | Certifying -> false
   | Rewarding  -> false
+  | Voting     -> false
+  | Proposing  -> false
 
 (** Build the [validators] array entry for a CABOL program. *)
 let validator_entry ~program ~compiled_code_hex ~hash_hex =

@@ -4378,6 +4378,28 @@ run_test "invalid: bridge mint 1000 without bridge UTxO spend" "examples/complex
 run_test "valid: bridge burn -500 unconditional" "examples/complex/bridge_mint.uplc" \
   "$(br_m_ctx "$(br_m_ti "List [$BR_USER_IN]" "$BR_BURN_NEG")")" true
 
+# --- Test 140: complex/conway_dao_voting (DRep VotingScript) ---
+echo ""
+echo "140. complex/conway_dao_voting (token-gated Conway DRep vote)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/conway_dao_voting.cabol -o examples/complex/conway_dao_voting.uplc -O 1 >/dev/null 2>&1
+DREP_HASH="abababababababababababababababababababababcafecccccccccc"
+GOV_POLICY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+GOV_NAME="474f5654"
+GOV_USER_PKH="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+GOV_INPUT_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+GOV_INPUT_ADDR="Constr 0 [Constr 0 [B #${GOV_USER_PKH}], Constr 1 []]"
+GOV_INPUT_WITH="Constr 0 [$GOV_INPUT_REF, Constr 0 [$GOV_INPUT_ADDR, Map [(B #${GOV_POLICY}, Map [(B #${GOV_NAME}, I 1)])], Constr 0 [], Constr 1 []]]"
+GOV_INPUT_WITHOUT="Constr 0 [$GOV_INPUT_REF, Constr 0 [$GOV_INPUT_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]"
+gov_ti () { echo "Constr 0 [List [$1], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+GOV_VOTER="Constr 2 [Constr 1 [B #${DREP_HASH}]]"
+GOV_RED="Constr 0 [B #${GOV_POLICY}, B #${GOV_NAME}]"
+gov_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 4 [$GOV_VOTER]]))"; }
+
+run_test "valid: DRep vote with controlling token spent" "examples/complex/conway_dao_voting.uplc" \
+  "$(gov_ctx "$(gov_ti "$GOV_INPUT_WITH")" "$GOV_RED")" true
+run_test "invalid: DRep vote without controlling token" "examples/complex/conway_dao_voting.uplc" \
+  "$(gov_ctx "$(gov_ti "$GOV_INPUT_WITHOUT")" "$GOV_RED")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
