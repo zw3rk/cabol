@@ -4173,6 +4173,50 @@ run_test "invalid: delegation cert without admin signature" "examples/complex/ca
 run_test "invalid: delegation cert signed by non-admin" "examples/complex/cardano_lst_cert.uplc" \
   "$(lst_c_ctx "$(lst_c_ti "List [B #${LST_OTHER}]")")" false
 
+# --- Test 135: complex/htlc_swap (hash-locked time-locked swap) ---
+#
+# Classic cross-chain atomic-swap primitive. Two redemption paths:
+# RECEIVER can CLAIM by revealing the preimage before DEADLINE;
+# SENDER can REFUND after DEADLINE if no preimage was ever revealed.
+echo ""
+echo "135. complex/htlc_swap (hash-locked + time-locked atomic swap)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/htlc_swap.cabol -o examples/complex/htlc_swap.uplc -O 1 >/dev/null 2>&1
+HTLC_SENDER="11111111111111111111111111111111111111111111111111111111"
+HTLC_RECEIVER="22222222222222222222222222222222222222222222222222222222"
+HTLC_OTHER="33333333333333333333333333333333333333333333333333333333"
+HTLC_PREIMAGE="73656372657400000000000000000000000000000000000000000000000000ff"
+HTLC_WRONG="73656372657400000000000000000000000000000000000000000000000000fe"
+HTLC_HASH=$(nix develop -c python3 -c "import hashlib; print(hashlib.sha256(bytes.fromhex('${HTLC_PREIMAGE}')).hexdigest())" 2>&1 | tail -1)
+HTLC_DEADLINE=1000
+HTLC_SCRIPT_HASH="abababababababababababababababababababababcafe11111111"
+HTLC_ADDR="Constr 0 [Constr 1 [B #${HTLC_SCRIPT_HASH}], Constr 1 []]"
+HTLC_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+HTLC_DATUM="Constr 0 [B #${HTLC_SENDER}, B #${HTLC_RECEIVER}, B #${HTLC_HASH}, I ${HTLC_DEADLINE}]"
+HTLC_IN="Constr 0 [$HTLC_REF, Constr 0 [$HTLC_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HTLC_DATUM}], Constr 1 []]]"
+HTLC_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
+HTLC_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 2000], B #01]]"
+HTLC_VR_SPANS="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 1500], B #01]]"
+htlc_ti () { echo "Constr 0 [List [$HTLC_IN], List [], List [], I 0, Map [], List [], Map [], ${1}, ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+htlc_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$HTLC_REF, Constr 0 [$HTLC_DATUM]]]))"; }
+HTLC_RED_CLAIM="Constr 0 [I 0, B #${HTLC_PREIMAGE}]"
+HTLC_RED_CLAIM_BAD="Constr 0 [I 0, B #${HTLC_WRONG}]"
+HTLC_RED_REFUND="Constr 0 [I 1, B #${HTLC_PREIMAGE}]"
+
+run_test "valid: CLAIM before deadline with valid preimage" "examples/complex/htlc_swap.uplc" \
+  "$(htlc_ctx "$(htlc_ti "$HTLC_VR_BEFORE" "List [B #${HTLC_RECEIVER}]")" "$HTLC_RED_CLAIM")" true
+run_test "valid: REFUND after deadline (sender signs)" "examples/complex/htlc_swap.uplc" \
+  "$(htlc_ctx "$(htlc_ti "$HTLC_VR_AFTER" "List [B #${HTLC_SENDER}]")" "$HTLC_RED_REFUND")" true
+run_test "invalid: CLAIM with wrong preimage" "examples/complex/htlc_swap.uplc" \
+  "$(htlc_ctx "$(htlc_ti "$HTLC_VR_BEFORE" "List [B #${HTLC_RECEIVER}]")" "$HTLC_RED_CLAIM_BAD")" false
+run_test "invalid: CLAIM tx-valid-to spans past DEADLINE" "examples/complex/htlc_swap.uplc" \
+  "$(htlc_ctx "$(htlc_ti "$HTLC_VR_SPANS" "List [B #${HTLC_RECEIVER}]")" "$HTLC_RED_CLAIM")" false
+run_test "invalid: CLAIM without receiver signature" "examples/complex/htlc_swap.uplc" \
+  "$(htlc_ctx "$(htlc_ti "$HTLC_VR_BEFORE" "List [B #${HTLC_OTHER}]")" "$HTLC_RED_CLAIM")" false
+run_test "invalid: REFUND before deadline reached" "examples/complex/htlc_swap.uplc" \
+  "$(htlc_ctx "$(htlc_ti "$HTLC_VR_BEFORE" "List [B #${HTLC_SENDER}]")" "$HTLC_RED_REFUND")" false
+run_test "invalid: REFUND without sender signature" "examples/complex/htlc_swap.uplc" \
+  "$(htlc_ctx "$(htlc_ti "$HTLC_VR_AFTER" "List [B #${HTLC_OTHER}]")" "$HTLC_RED_REFUND")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
