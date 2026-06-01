@@ -4217,6 +4217,71 @@ run_test "invalid: REFUND before deadline reached" "examples/complex/htlc_swap.u
 run_test "invalid: REFUND without sender signature" "examples/complex/htlc_swap.uplc" \
   "$(htlc_ctx "$(htlc_ti "$HTLC_VR_AFTER" "List [B #${HTLC_OTHER}]")" "$HTLC_RED_REFUND")" false
 
+# --- Test 136-137: CIP-68 reference NFT (datum-carrying NFT) ---
+#
+# Reference validator (SPENDING) + companion mint policy (MINTING).
+# CIP-68 pairs a "reference" token (label 100) at a script with a
+# "user" token (label 222) held by the owner. Wallets resolve the
+# user-token metadata by looking up the reference's datum, so an
+# admin update propagates everywhere without touching user UTxOs.
+echo ""
+echo "136. complex/cip68_reference (admin-only metadata updates)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/cip68_reference.cabol -o examples/complex/cip68_reference.uplc -O 1 >/dev/null 2>&1
+CIP_HASH="abababababababababababababababababababababcafeaaaaaaaa"
+CIP_POLICY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+CIP_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CIP_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+CIP_REF_NAME="000643b0424f524f"
+CIP_USER_NAME="000de140424f524f"
+CIP_NAME_OLD="4f4c44494d414745"
+CIP_NAME_NEW="4e4557494d414745"
+CIP_IMG_OLD="0000000000000000000000000000000000000000000000000000000000000001"
+CIP_IMG_NEW="0000000000000000000000000000000000000000000000000000000000000002"
+CIP_ADDR="Constr 0 [Constr 1 [B #${CIP_HASH}], Constr 1 []]"
+CIP_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+CIP_DATUM_OLD="Constr 0 [B #${CIP_ADMIN}, B #${CIP_NAME_OLD}, B #${CIP_IMG_OLD}, I 7]"
+CIP_DATUM_NEW="Constr 0 [B #${CIP_ADMIN}, B #${CIP_NAME_NEW}, B #${CIP_IMG_NEW}, I 8]"
+CIP_DATUM_BAD_VER="Constr 0 [B #${CIP_ADMIN}, B #${CIP_NAME_NEW}, B #${CIP_IMG_NEW}, I 99]"
+CIP_IN_REF="Constr 0 [$CIP_REF, Constr 0 [$CIP_ADDR, Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I 1)])], Constr 2 [$CIP_DATUM_OLD], Constr 1 []]]"
+CIP_OUT_REF="Constr 0 [$CIP_ADDR, Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I 1)])], Constr 2 [$CIP_DATUM_NEW], Constr 1 []]"
+CIP_OUT_REF_BV="Constr 0 [$CIP_ADDR, Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I 1)])], Constr 2 [$CIP_DATUM_BAD_VER], Constr 1 []]"
+CIP_RED_UPDATE="Constr 0 [I 0, B #${CIP_NAME_NEW}, B #${CIP_IMG_NEW}]"
+cip_ref_ti () { echo "Constr 0 [List [$CIP_IN_REF], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cip_ref_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CIP_REF, Constr 0 [$CIP_DATUM_OLD]]]))"; }
+
+run_test "valid: UPDATE-METADATA admin signs (version bump)" "examples/complex/cip68_reference.uplc" \
+  "$(cip_ref_ctx "$(cip_ref_ti "List [$CIP_OUT_REF]" "List [B #${CIP_ADMIN}]")" "$CIP_RED_UPDATE")" true
+run_test "invalid: UPDATE-METADATA without admin signature" "examples/complex/cip68_reference.uplc" \
+  "$(cip_ref_ctx "$(cip_ref_ti "List [$CIP_OUT_REF]" "List [B #${CIP_OTHER}]")" "$CIP_RED_UPDATE")" false
+run_test "invalid: UPDATE-METADATA wrong version bump" "examples/complex/cip68_reference.uplc" \
+  "$(cip_ref_ctx "$(cip_ref_ti "List [$CIP_OUT_REF_BV]" "List [B #${CIP_ADMIN}]")" "$CIP_RED_UPDATE")" false
+run_test "invalid: UPDATE-METADATA no continuing reference output" "examples/complex/cip68_reference.uplc" \
+  "$(cip_ref_ctx "$(cip_ref_ti "List []" "List [B #${CIP_ADMIN}]")" "$CIP_RED_UPDATE")" false
+
+echo ""
+echo "137. complex/cip68_mint (reference + user token pair policy)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/cip68_mint.cabol -o examples/complex/cip68_mint.uplc -O 1 >/dev/null 2>&1
+CIP_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+CIP_USER_ADDR="Constr 0 [Constr 0 [B #${CIP_OTHER}], Constr 1 []]"
+CIP_USER_IN="Constr 0 [$CIP_USER_REF, Constr 0 [$CIP_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+CIP_MINT_PAIR="Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I 1), (B #${CIP_USER_NAME}, I 1)])]"
+CIP_MINT_REF_ONLY="Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I 1)])]"
+CIP_MINT_USER_BURN="Map [(B #${CIP_POLICY}, Map [(B #${CIP_USER_NAME}, I -1)])]"
+CIP_MINT_REF_BURN="Map [(B #${CIP_POLICY}, Map [(B #${CIP_REF_NAME}, I -1)])]"
+CIP_RED_MINT="Constr 0 [I 0]"
+CIP_RED_BURN="Constr 0 [I 1]"
+cip_m_ti () { echo "Constr 0 [List [$CIP_USER_IN], List [], List [], I 0, ${1}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cip_m_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 0 [B #${CIP_POLICY}]]))"; }
+
+run_test "valid: MINT-PAIR (one reference + one user)" "examples/complex/cip68_mint.uplc" \
+  "$(cip_m_ctx "$(cip_m_ti "$CIP_MINT_PAIR")" "$CIP_RED_MINT")" true
+run_test "invalid: MINT-PAIR with only reference token" "examples/complex/cip68_mint.uplc" \
+  "$(cip_m_ctx "$(cip_m_ti "$CIP_MINT_REF_ONLY")" "$CIP_RED_MINT")" false
+run_test "valid: BURN-USER unconditional" "examples/complex/cip68_mint.uplc" \
+  "$(cip_m_ctx "$(cip_m_ti "$CIP_MINT_USER_BURN")" "$CIP_RED_BURN")" true
+run_test "invalid: BURN-USER attempts to burn reference token" "examples/complex/cip68_mint.uplc" \
+  "$(cip_m_ctx "$(cip_m_ti "$CIP_MINT_REF_BURN")" "$CIP_RED_BURN")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
