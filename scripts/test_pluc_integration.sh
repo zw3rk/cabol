@@ -4627,6 +4627,60 @@ run_test "invalid: TIMEOUT-REFUND before deadline reached" "examples/complex/joi
 run_test "invalid: TIMEOUT-REFUND without sender signature" "examples/complex/joint_escrow.uplc" \
   "$(je_ctx "$(je_ti "List [$JE_OUT_S]" "$JE_VR_AFTER" "$JE_SIGS_OTH")" "$JE_RED_TIM")" false
 
+# --- Test 146: subscription (recurring payment + cancel) ---
+#
+# Provider claims discrete N-period payments at a time; subscriber
+# can CANCEL at any time and reclaim the unclaimed pool balance.
+# Distinct from existing linear_vesting / vesting_cliff in that
+# the schedule is period-discrete and there is a cancel escape.
+echo ""
+echo "146. complex/subscription (recurring payment + cancel)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/subscription.cabol -o examples/complex/subscription.uplc -O 1 >/dev/null 2>&1
+S_HASH="abababababababababababababababababababababcafe55ab15001f"
+S_PROV="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+S_SUBR="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+S_OTH="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+S_PROV_ADDR="Constr 0 [Constr 0 [B #${S_PROV}], Constr 1 []]"
+S_SUBR_ADDR="Constr 0 [Constr 0 [B #${S_SUBR}], Constr 1 []]"
+S_ADDR="Constr 0 [Constr 1 [B #${S_HASH}], Constr 1 []]"
+S_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+# Datum: PROV, SUBR, PERIOD-LENGTH=100, AMOUNT-PER-PERIOD=50, LAST-CLAIM=1000, POOL-BALANCE=500
+S_DATUM_INIT="Constr 0 [B #${S_PROV}, B #${S_SUBR}, I 100, I 50, I 1000, I 500]"
+# After CLAIM 2: LAST-CLAIM=1200, POOL-BALANCE=400
+S_DATUM_AFTER="Constr 0 [B #${S_PROV}, B #${S_SUBR}, I 100, I 50, I 1200, I 400]"
+S_IN="Constr 0 [$S_REF, Constr 0 [$S_ADDR, Map [(B #, Map [(B #, I 500)])], Constr 2 [${S_DATUM_INIT}], Constr 1 []]]"
+s_out () { echo "Constr 0 [$S_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+s_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
+S_OUT_CLAIM=$(s_out "$S_DATUM_AFTER" 400)
+S_PAY_PROV=$(s_pay "$S_PROV_ADDR" 100)
+S_PAY_SUBR=$(s_pay "$S_SUBR_ADDR" 500)
+S_VR_2P="Constr 0 [Constr 0 [Constr 1 [I 1200], B #01], Constr 0 [Constr 1 [I 1250], B #01]]"
+S_VR_15="Constr 0 [Constr 0 [Constr 1 [I 1150], B #01], Constr 0 [Constr 1 [I 1200], B #01]]"
+S_VR_ANY="Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 1 [I 9999], B #01]]"
+s_ti () { echo "Constr 0 [List [$S_IN], List [], ${1}, I 0, Map [], List [], Map [], ${2}, ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+s_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$S_REF, Constr 0 [$S_DATUM_INIT]]]))"; }
+S_RED_C2="Constr 0 [I 0, I 2]"
+S_RED_C3="Constr 0 [I 0, I 3]"
+S_RED_C0="Constr 0 [I 0, I 0]"
+S_RED_CN="Constr 0 [I 1, I 0]"
+
+run_test "valid: CLAIM N=2 with 2 periods elapsed" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List [$S_OUT_CLAIM, $S_PAY_PROV]" "$S_VR_2P" "List [B #${S_PROV}]")" "$S_RED_C2")" true
+run_test "invalid: CLAIM N=2 with only 1.5 periods elapsed" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List [$S_OUT_CLAIM, $S_PAY_PROV]" "$S_VR_15" "List [B #${S_PROV}]")" "$S_RED_C2")" false
+run_test "invalid: CLAIM without provider signature" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List [$S_OUT_CLAIM, $S_PAY_PROV]" "$S_VR_2P" "List [B #${S_OTH}]")" "$S_RED_C2")" false
+run_test "invalid: CLAIM N=3 (would need 3 periods elapsed)" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List [$S_OUT_CLAIM, $S_PAY_PROV]" "$S_VR_2P" "List [B #${S_PROV}]")" "$S_RED_C3")" false
+run_test "invalid: CLAIM N=0 (must be positive)" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List [$S_OUT_CLAIM, $S_PAY_PROV]" "$S_VR_2P" "List [B #${S_PROV}]")" "$S_RED_C0")" false
+run_test "valid: CANCEL subscriber reclaims pool balance" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List [$S_PAY_SUBR]" "$S_VR_ANY" "List [B #${S_SUBR}]")" "$S_RED_CN")" true
+run_test "invalid: CANCEL without subscriber signature" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List [$S_PAY_SUBR]" "$S_VR_ANY" "List [B #${S_OTH}]")" "$S_RED_CN")" false
+run_test "invalid: CANCEL without paying subscriber" "examples/complex/subscription.uplc" \
+  "$(s_ctx "$(s_ti "List []" "$S_VR_ANY" "List [B #${S_SUBR}]")" "$S_RED_CN")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
