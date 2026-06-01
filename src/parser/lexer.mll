@@ -220,6 +220,8 @@ rule token = parse
       | "SCRIPT-PURPOSE" -> SCRIPT_PURPOSE
       | "SPENDING" -> SPENDING
       | "MINTING" -> MINTING
+      | "CERTIFYING" -> CERTIFYING
+      | "REWARDING" -> REWARDING
 
       (* ENVIRONMENT DIVISION keywords *)
       | "ENVIRONMENT" -> ENVIRONMENT
@@ -529,6 +531,8 @@ let string_of_token = function
   | Parser.SCRIPT_PURPOSE -> "SCRIPT-PURPOSE"
   | Parser.SPENDING -> "SPENDING"
   | Parser.MINTING -> "MINTING"
+  | Parser.CERTIFYING -> "CERTIFYING"
+  | Parser.REWARDING -> "REWARDING"
   | Parser.ENVIRONMENT -> "ENVIRONMENT"
   | Parser.CONFIGURATION -> "CONFIGURATION"
   | Parser.SECTION -> "SECTION"

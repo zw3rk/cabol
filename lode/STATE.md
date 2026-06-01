@@ -1,16 +1,49 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-01 (entire CONTRACT_RESEARCH.md Tier 1
-> through Tier 4 shipped, including the on-chain piece of Lido
-> as a BLS_POP aggregate-sig oracle — 59 example contracts fully
-> tested end-to-end)
+> Last updated: 2026-06-01 (Tiers 1–4 shipped + Phase 2 of the
+> post-Tier-4 plan: CertifyingScript + RewardingScript purposes
+> added to the compiler, Cardano-native LST suite live — 63
+> example contracts fully tested end-to-end)
 
-**Snapshot:** 71 `.cabol` test contracts ; corresponding
-golden UPLC ; **564 / 564 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **69 / 69 example contracts
+**Snapshot:** 75 `.cabol` test contracts ; corresponding
+golden UPLC ; **580 / 580 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **65 / 65 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**59 example contracts now fully production-tested in CI**.
+**63 example contracts now fully production-tested in CI**.
+
+Compiler additions this round (CertifyingScript + RewardingScript
+support across lexer, parser, AST, preamble, CIP-57 blueprint):
+
+  - **AST**: `script_purpose` variant extended with `Certifying`
+    and `Rewarding`.
+  - **Lexer**: `CERTIFYING` and `REWARDING` tokens added.
+  - **Parser**: `SCRIPT-PURPOSE. CERTIFYING.` /
+    `SCRIPT-PURPOSE. REWARDING.` accepted.
+  - **V3 preamble** (`transform.ml:1719-1745`): destructures
+    ScriptInfo for the new purposes —
+      * Certifying (Constr 2 [Integer, TxCert]) binds
+        `CURRENT-CERT-INDEX` (UnIData'd integer) and
+        `CURRENT-CERTIFICATE` (raw Data Constr).
+      * Rewarding (Constr 3 [Credential]) binds
+        `CURRENT-STAKE-CRED` (raw Data Constr).
+  - **CIP-57 blueprint** (`cip57.ml`): new purposes map to
+    `"publish"` and `"withdraw"` per the CIP-57 enum; neither
+    has a datum field.
+
+LST suite shipped:
+
+  - **Cardano-native LST** (`cardano_lst_pool` +
+    `cardano_lst_mint` + `cardano_lst_reward` + `cardano_lst_cert`)
+    — four coordinated scripts implementing a Liqwid-style LST:
+    DEPOSIT / WITHDRAW / ABSORB-REWARD pool state machine with
+    exact-integer NAV cross-multiplication (1:1 genesis anchor,
+    NAV-tracked supply after); LST mint policy delegating to the
+    pool spend; reward-withdrawal validator requiring the pool to
+    be spent in the same tx (so reward absorption is enforced by
+    the pool validator); delegation-cert validator gated on admin
+    signature. First CABOL contracts exercising the new
+    CertifyingScript and RewardingScript purposes end-to-end.
 
 BLS aggregate verify shipped this round (no compiler work —
 existing UPLC builtin surface was already exposed through CABOL

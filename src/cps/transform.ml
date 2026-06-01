@@ -1657,9 +1657,11 @@ let wrap_reference_input_lookups ~txinfo_var bindings body =
 (** Generate V3 preamble that destructures the single ScriptContext Data
     parameter into LINKAGE bindings for the contract body.
 
-    ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
-    SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-    MintingScript  = Constr 0 [CurrencySymbol]
+    ScriptContext   = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+    MintingScript   = Constr 0 [CurrencySymbol]
+    SpendingScript  = Constr 1 [TxOutRef, Maybe Datum]
+    CertifyingScript= Constr 2 [Integer, TxCert]
+    RewardingScript = Constr 3 [Credential]
 
     LINKAGE names are bound directly at extraction points (not via aliases)
     so that field_info lookups in codegen resolve correctly even after
@@ -1711,6 +1713,35 @@ let generate_v3_preamble (purpose : script_purpose) linkage_param_names
       bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_mint_pair" (
         bind_primop PSndPair [TVar "v3_mint_pair"] "v3_mint_fields" (
           bind_primop PHeadList [TVar "v3_mint_fields"] "CURRENT-POLICY-ID"
+            body
+        )
+      )
+    | Certifying ->
+      (* CertifyingScript = Constr 2 [Integer cert_index, TxCert]
+         Bind CURRENT-CERT-INDEX as a raw (already-unwrapped) integer
+         so contracts can use it directly in arithmetic / comparison.
+         Bind CURRENT-CERTIFICATE as raw Data (the cert Constr); the
+         contract can destructure it with the usual Data primops. *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_cert_pair" (
+        bind_primop PSndPair [TVar "v3_cert_pair"] "v3_cert_fields" (
+          bind_primop PHeadList [TVar "v3_cert_fields"] "v3_cert_idx_data" (
+            bind_primop PUnIData [TVar "v3_cert_idx_data"] "CURRENT-CERT-INDEX" (
+              bind_primop PTailList [TVar "v3_cert_fields"] "v3_cert_tail" (
+                bind_primop PHeadList [TVar "v3_cert_tail"] "CURRENT-CERTIFICATE"
+                  body
+              )
+            )
+          )
+        )
+      )
+    | Rewarding ->
+      (* RewardingScript = Constr 3 [Credential]
+         Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
+         tag + hash payload) so contracts can extract the script-hash
+         or pubkey-hash and assert equality against an expected value. *)
+      bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_rew_pair" (
+        bind_primop PSndPair [TVar "v3_rew_pair"] "v3_rew_fields" (
+          bind_primop PHeadList [TVar "v3_rew_fields"] "CURRENT-STAKE-CRED"
             body
         )
       )

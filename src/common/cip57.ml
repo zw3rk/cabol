@@ -220,12 +220,16 @@ let linkage_record_schema (name, _loc, entries) : json =
     Spending validators have datum + redeemer; minting policies
     have redeemer only. *)
 let purpose_string = function
-  | Spending -> "spend"
-  | Minting -> "mint"
+  | Spending   -> "spend"
+  | Minting    -> "mint"
+  | Certifying -> "publish"
+  | Rewarding  -> "withdraw"
 
 let needs_datum = function
-  | Spending -> true
-  | Minting -> false
+  | Spending   -> true
+  | Minting    -> false
+  | Certifying -> false
+  | Rewarding  -> false
 
 (** Build the [validators] array entry for a CABOL program. *)
 let validator_entry ~program ~compiled_code_hex ~hash_hex =

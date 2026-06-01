@@ -324,6 +324,8 @@ type select_stmt =
 type script_purpose =
   | Spending   (** ScriptInfo Constr 1: spending validator *)
   | Minting    (** ScriptInfo Constr 0: minting policy *)
+  | Certifying (** ScriptInfo Constr 2: certificate validator *)
+  | Rewarding  (** ScriptInfo Constr 3: reward-withdrawal validator *)
 
 type identification_division = {
   contract_id : identifier;

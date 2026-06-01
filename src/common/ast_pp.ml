@@ -543,7 +543,9 @@ let show_identification_division id =
   (* Add SCRIPT-PURPOSE if non-default (Minting) *)
   let sections =
     match id.script_purpose with
-    | Minting -> Printf.sprintf "SCRIPT-PURPOSE. MINTING." :: sections
+    | Minting    -> Printf.sprintf "SCRIPT-PURPOSE. MINTING."    :: sections
+    | Certifying -> Printf.sprintf "SCRIPT-PURPOSE. CERTIFYING." :: sections
+    | Rewarding  -> Printf.sprintf "SCRIPT-PURPOSE. REWARDING."  :: sections
     | Spending -> sections  (* Default — parser assumes Spending if omitted *)
   in
   Printf.sprintf "IDENTIFICATION DIVISION.\n%s"

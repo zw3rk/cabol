@@ -4051,6 +4051,128 @@ run_test "invalid: ROTATE-COMMITTEE silently mutates digest" "examples/complex/l
 run_test "invalid: ROTATE-COMMITTEE silently bumps report-count" "examples/complex/lido_oracle.uplc" \
   "$(lo_ctx "$(lo_ti "List [$LO_OUT_ROT_BC]" "$LO_SIGS_ADMIN")" "$LO_RED_ROT")" false
 
+# --- Tests 131-134: Cardano-native LST (4 scripts coordinated) ---
+#
+# Spending pool + delegation cert + reward withdrawal + LST mint
+# policy. First CABOL contracts exercising the new CertifyingScript
+# and RewardingScript purposes added this round.
+echo ""
+echo "131. complex/cardano_lst_pool (NAV pool, DEPOSIT/WITHDRAW/ABSORB)"
+for f in cardano_lst_pool cardano_lst_mint cardano_lst_reward cardano_lst_cert; do
+  nix develop -c dune exec --no-build cabol -- compile examples/complex/$f.cabol -o examples/complex/$f.uplc -O 1 >/dev/null 2>&1
+done
+LST_HASH="abababababababababababababababababababababcafe99999999"
+LST_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+LST_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+LST_POLICY="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+LST_NAME="73744144"  # "stAD"
+LST_ADDR="Constr 0 [Constr 1 [B #${LST_HASH}], Constr 1 []]"
+LST_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+lst_d () { echo "Constr 0 [B #${LST_ADMIN}, B #${LST_POLICY}, B #${LST_NAME}, I ${1}, I ${2}]"; }
+lst_in () { echo "Constr 0 [$LST_REF, Constr 0 [$LST_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]]"; }
+lst_out () { echo "Constr 0 [$LST_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+lst_mint () { echo "Map [(B #${LST_POLICY}, Map [(B #${LST_NAME}, I ${1})])]"; }
+LST_MINT_NONE="Map []"
+lst_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_ctx () { echo "(con data (Constr 0 [${2}, ${3}, Constr 1 [$LST_REF, Constr 0 [$1]]]))"; }
+
+# Genesis deposit (1:1 anchor)
+LST_DG=$(lst_d 0 0)
+LST_DG_A=$(lst_d 1000000 1000000)
+LST_DG_IN=$(lst_in "$LST_DG" 0)
+LST_DG_OUT=$(lst_out "$LST_DG_A" 1000000)
+LST_RED_GEN="Constr 0 [I 0, I 1000000, I 1000000, I 0]"
+LST_RED_GEN_BAD="Constr 0 [I 0, I 1000000, I 999999, I 0]"
+LST_DG_A_BAD=$(lst_d 1000000 999999)
+LST_DG_OUT_BAD=$(lst_out "$LST_DG_A_BAD" 1000000)
+
+# Post-genesis deposit at NAV 1.1
+LST_D2=$(lst_d 11000000 10000000)
+LST_D2_IN=$(lst_in "$LST_D2" 11000000)
+LST_D2_A=$(lst_d 12100000 11000000)
+LST_D2_OUT=$(lst_out "$LST_D2_A" 12100000)
+LST_RED_D2="Constr 0 [I 0, I 1100000, I 1000000, I 0]"
+# Adversarial: NAV-violating mint amount
+LST_D2_A_BAD=$(lst_d 12100000 11000001)
+LST_D2_OUT_NAV=$(lst_out "$LST_D2_A_BAD" 12100000)
+LST_RED_D2_NAV="Constr 0 [I 0, I 1100000, I 1000001, I 0]"
+
+# Withdraw at NAV 1.1: burn 1M LST → receive 1.1M lovelace
+LST_D2_AW=$(lst_d 9900000 9000000)
+LST_D2_OUT_W=$(lst_out "$LST_D2_AW" 9900000)
+LST_RED_W="Constr 0 [I 1, I 1100000, I 1000000, I 0]"
+
+# ABSORB-REWARD: 500k → BALANCE grows, SUPPLY unchanged
+LST_D3=$(lst_d 10000000 10000000)
+LST_D3_IN=$(lst_in "$LST_D3" 10000000)
+LST_D3_A=$(lst_d 10500000 10000000)
+LST_D3_OUT=$(lst_out "$LST_D3_A" 10500000)
+LST_RED_ABS="Constr 0 [I 2, I 0, I 0, I 500000]"
+# Adversarial: ABSORB silently bumps SUPPLY
+LST_D3_A_BAD=$(lst_d 10500000 10000001)
+LST_D3_OUT_BS=$(lst_out "$LST_D3_A_BAD" 10500000)
+
+run_test "valid: GENESIS DEPOSIT 1:1 (supply=0, anchor)" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_DG" "$(lst_ti "List [$LST_DG_IN]" "List [$LST_DG_OUT]" "$(lst_mint 1000000)" "List []")" "$LST_RED_GEN")" true
+run_test "valid: DEPOSIT 1.1M at NAV 1.1 (supply > 0)" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_D2" "$(lst_ti "List [$LST_D2_IN]" "List [$LST_D2_OUT]" "$(lst_mint 1000000)" "List []")" "$LST_RED_D2")" true
+run_test "valid: WITHDRAW 1M LST at NAV 1.1 (receive 1.1M lovelace)" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_D2" "$(lst_ti "List [$LST_D2_IN]" "List [$LST_D2_OUT_W]" "$(lst_mint -1000000)" "List []")" "$LST_RED_W")" true
+run_test "valid: ABSORB-REWARD raises BALANCE only" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_D3" "$(lst_ti "List [$LST_D3_IN]" "List [$LST_D3_OUT]" "$LST_MINT_NONE" "List []")" "$LST_RED_ABS")" true
+run_test "invalid: GENESIS DEPOSIT with mismatched 1:1" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_DG" "$(lst_ti "List [$LST_DG_IN]" "List [$LST_DG_OUT_BAD]" "$(lst_mint 999999)" "List []")" "$LST_RED_GEN_BAD")" false
+run_test "invalid: DEPOSIT mints off-NAV (off by 1 LST)" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_D2" "$(lst_ti "List [$LST_D2_IN]" "List [$LST_D2_OUT_NAV]" "$(lst_mint 1000001)" "List []")" "$LST_RED_D2_NAV")" false
+run_test "invalid: DEPOSIT mint delta != redeemer DELTA-LST" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_D2" "$(lst_ti "List [$LST_D2_IN]" "List [$LST_D2_OUT]" "$(lst_mint 500000)" "List []")" "$LST_RED_D2")" false
+run_test "invalid: ABSORB silently bumps supply" "examples/complex/cardano_lst_pool.uplc" \
+  "$(lst_ctx "$LST_D3" "$(lst_ti "List [$LST_D3_IN]" "List [$LST_D3_OUT_BS]" "$LST_MINT_NONE" "List []")" "$LST_RED_ABS")" false
+
+# --- Test 132: cardano_lst_mint (gated by pool spend) ---
+echo ""
+echo "132. complex/cardano_lst_mint (LST mint/burn gated by pool spend)"
+LST_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+LST_USER_ADDR="Constr 0 [Constr 0 [B #${LST_OTHER}], Constr 1 []]"
+LST_USER_IN="Constr 0 [$LST_USER_REF, Constr 0 [$LST_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+LST_POOL_IN="Constr 0 [$LST_REF, Constr 0 [$LST_ADDR, Map [(B #, Map [(B #, I 11000000)])], Constr 2 [$LST_D2], Constr 1 []]]"
+lst_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${LST_POLICY}]]))"; }
+
+run_test "valid: LST mint with pool spend" "examples/complex/cardano_lst_mint.uplc" \
+  "$(lst_m_ctx "$(lst_m_ti "List [$LST_POOL_IN]" "$(lst_mint 1000000)")")" true
+run_test "valid: LST burn with pool spend" "examples/complex/cardano_lst_mint.uplc" \
+  "$(lst_m_ctx "$(lst_m_ti "List [$LST_POOL_IN]" "$(lst_mint -500000)")")" true
+run_test "invalid: LST mint without pool spend" "examples/complex/cardano_lst_mint.uplc" \
+  "$(lst_m_ctx "$(lst_m_ti "List [$LST_USER_IN]" "$(lst_mint 1000000)")")" false
+
+# --- Test 133: cardano_lst_reward (gated by pool spend) ---
+echo ""
+echo "133. complex/cardano_lst_reward (reward absorption requires pool spend)"
+LST_REW_CRED="Constr 1 [B #${LST_HASH}]"
+lst_r_ti () { echo "Constr 0 [${1}, List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_r_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 3 [$LST_REW_CRED]]))"; }
+
+run_test "valid: reward withdrawal with pool spend" "examples/complex/cardano_lst_reward.uplc" \
+  "$(lst_r_ctx "$(lst_r_ti "List [$LST_POOL_IN]")")" true
+run_test "invalid: reward withdrawal without pool spend" "examples/complex/cardano_lst_reward.uplc" \
+  "$(lst_r_ctx "$(lst_r_ti "List [$LST_USER_IN]")")" false
+
+# --- Test 134: cardano_lst_cert (admin-signed delegation cert) ---
+echo ""
+echo "134. complex/cardano_lst_cert (delegation cert validator, admin-signed)"
+LST_CERT_RED="Constr 0 [B #${LST_ADMIN}]"
+LST_CERT_BODY="Constr 0 [Constr 0 [B #${LST_HASH}]]"
+lst_c_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+lst_c_ctx () { echo "(con data (Constr 0 [${1}, $LST_CERT_RED, Constr 2 [I 0, $LST_CERT_BODY]]))"; }
+
+run_test "valid: delegation cert with admin signature" "examples/complex/cardano_lst_cert.uplc" \
+  "$(lst_c_ctx "$(lst_c_ti "List [B #${LST_ADMIN}]")")" true
+run_test "invalid: delegation cert without admin signature" "examples/complex/cardano_lst_cert.uplc" \
+  "$(lst_c_ctx "$(lst_c_ti "List []")")" false
+run_test "invalid: delegation cert signed by non-admin" "examples/complex/cardano_lst_cert.uplc" \
+  "$(lst_c_ctx "$(lst_c_ti "List [B #${LST_OTHER}]")")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
