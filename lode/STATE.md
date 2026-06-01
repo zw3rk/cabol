@@ -1,15 +1,30 @@
 # CABOL Implementation State
 
 > Last updated: 2026-06-01 (entire CONTRACT_RESEARCH.md Tier 1
-> through Tier 4 shipped except the BLS-blocked Lido stETH hard
-> skip — 58 example contracts fully tested end-to-end)
+> through Tier 4 shipped, including the on-chain piece of Lido
+> as a BLS_POP aggregate-sig oracle — 59 example contracts fully
+> tested end-to-end)
 
-**Snapshot:** 70 `.cabol` test contracts ; corresponding
-golden UPLC ; **554 / 554 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **68 / 68 example contracts
+**Snapshot:** 71 `.cabol` test contracts ; corresponding
+golden UPLC ; **564 / 564 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **69 / 69 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**58 example contracts now fully production-tested in CI**.
+**59 example contracts now fully production-tested in CI**.
+
+BLS aggregate verify shipped this round (no compiler work —
+existing UPLC builtin surface was already exposed through CABOL
+FUNCTION syntax in src/cps/transform_expr.ml:587-620):
+
+  - **Lido-style oracle committee** (`lido_oracle`) — single
+    pairing-equation check against the committee's aggregated
+    BLS_POP public key, plus continuing-output state machine for
+    POST-REPORT + ROTATE-COMMITTEE. Real py_ecc fixtures
+    (deterministic 3-committee aggregation, valid 3-of-3 +
+    adversarial 2-of-3 sig) in scripts/generate_bls_fixture.py.
+    On-chain pairing check costs ~1.2B CPU per POST-REPORT;
+    ROTATE-COMMITTEE is ~30M (just a signature verify + datum
+    shape check).
 
 Tier-4 picks shipped this round:
 

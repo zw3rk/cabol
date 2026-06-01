@@ -97,9 +97,12 @@ primitive needed. Verified end-to-end.
   - **Uniswap V3 / Balancer / Lyra options** — need fixed-point
     sqrt/pow/ln; ~3–5× cost for marginal value beyond plain AMM.
 
-  - **Lido stETH (full)** — mostly off-chain accounting + needs
-    BLS aggregate verify for the oracle committee. Cardano-native
-    LST (Liqwid-style) is a cleaner fit.
+  - **Lido stETH (full)** — mostly off-chain accounting; the
+    on-chain BLS aggregate-verify piece is now shipped as
+    `lido_oracle` (BLS_POP aggregate-sig oracle committee with
+    POST-REPORT and ROTATE-COMMITTEE). Full Lido staking
+    accounting is genuinely off-chain heavy and would need a
+    Cardano-native LST treatment (separate workstream).
 
   - **Dark Forest** (zkSNARK), **PoolTogether** (VRF),
     **dYdX V4 / Hyperliquid** (off-chain matching) — not feasible
