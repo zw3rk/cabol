@@ -3902,6 +3902,84 @@ run_test "invalid: positive mint without registry spend" "examples/complex/compl
 run_test "valid: burn -50 unconditional (no registry spend)" "examples/complex/compliance_registry_mint.uplc" \
   "$(cr_m_ctx "$(cr_m_ti "List [$CR_M_USER_IN]" "$CR_M_BURN_50")")" true
 
+# --- Test 129: complex/gmx_perp (GMX-style stripped perpetual) ---
+echo ""
+echo "129. complex/gmx_perp (oracle-priced perp position, LONG + SHORT)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/gmx_perp.cabol -o examples/complex/gmx_perp.uplc -O 1 >/dev/null 2>&1
+GP_HASH="abababababababababababababababababababababcafe55555555"
+GP_ORACLE_HASH="0123456789abcdef0123456789abcdef0123456789abcdef01234567"
+GP_TRADER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+GP_HOUSE="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+GP_LIQ="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+GP_SCRIPT_ADDR="Constr 0 [Constr 1 [B #${GP_HASH}], Constr 1 []]"
+GP_ORACLE_ADDR="Constr 0 [Constr 1 [B #${GP_ORACLE_HASH}], Constr 1 []]"
+GP_TRADER_ADDR="Constr 0 [Constr 0 [B #${GP_TRADER}], Constr 1 []]"
+GP_HOUSE_ADDR="Constr 0 [Constr 0 [B #${GP_HOUSE}], Constr 1 []]"
+GP_LIQ_ADDR="Constr 0 [Constr 0 [B #${GP_LIQ}], Constr 1 []]"
+# datum: trader, house, side, notional=10M, entry=100, t-coll=1M, h-coll=10M, maint=500bps, liq-fee=100k
+gp_datum () { echo "Constr 0 [B #${GP_TRADER}, B #${GP_HOUSE}, I ${1}, I 10000000, I 100, I 1000000, I 10000000, I 500, I 100000]"; }
+GP_DATUM_LONG=$(gp_datum 0)
+GP_DATUM_SHORT=$(gp_datum 1)
+GP_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+gp_in () { echo "Constr 0 [$GP_REF, Constr 0 [$GP_SCRIPT_ADDR, Map [(B #, Map [(B #, I 11000000)])], Constr 2 [${1}], Constr 1 []]]"; }
+GP_ORACLE_REF="Constr 0 [B #deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef, I 0]"
+gp_oracle_in () { echo "Constr 0 [$GP_ORACLE_REF, Constr 0 [$GP_ORACLE_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I ${1}]], Constr 1 []]]"; }
+gp_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
+gp_ti () { local in=$(gp_in "$1"); echo "Constr 0 [List [$in], ${4}, ${2}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${3}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+gp_ctx () { echo "(con data (Constr 0 [${2}, ${3}, Constr 1 [$GP_REF, Constr 0 [$1]]]))"; }
+
+GP_O110=$(gp_oracle_in 110)
+GP_O95=$(gp_oracle_in 95)
+GP_O94=$(gp_oracle_in 94)
+GP_O90=$(gp_oracle_in 90)
+GP_O106=$(gp_oracle_in 106)
+GP_O200=$(gp_oracle_in 200)
+GP_O100=$(gp_oracle_in 100)
+# redeemer: action, payout-trader, liquidator-pkh
+GP_RED_C_2M="Constr 0 [I 0, I 2000000, B #${GP_LIQ}]"
+GP_RED_C_500K="Constr 0 [I 0, I 500000, B #${GP_LIQ}]"
+GP_RED_C_11M="Constr 0 [I 0, I 11000000, B #${GP_LIQ}]"
+GP_RED_LIQ="Constr 0 [I 1, I 0, B #${GP_LIQ}]"
+GP_RED_BAD="Constr 0 [I 0, I 2000001, B #${GP_LIQ}]"
+GP_PT_2M=$(gp_pay "$GP_TRADER_ADDR" 2000000)
+GP_PH_9M=$(gp_pay "$GP_HOUSE_ADDR" 9000000)
+GP_PT_500K=$(gp_pay "$GP_TRADER_ADDR" 500000)
+GP_PH_10500K=$(gp_pay "$GP_HOUSE_ADDR" 10500000)
+GP_PT_11M=$(gp_pay "$GP_TRADER_ADDR" 11000000)
+GP_PH_0=$(gp_pay "$GP_HOUSE_ADDR" 0)
+GP_PLIQ_FEE=$(gp_pay "$GP_LIQ_ADDR" 100000)
+GP_PH_10_9M=$(gp_pay "$GP_HOUSE_ADDR" 10900000)
+GP_SIG_T="List [B #${GP_TRADER}]"
+GP_SIG_LIQ="List [B #${GP_LIQ}]"
+GP_SIG_EMPTY="List []"
+
+run_test "valid: LONG CLOSE @110 (profit; trader gets 2M, house 9M)" "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PT_2M, $GP_PH_9M]"     "$GP_SIG_T"     "List [$GP_O110]")" "$GP_RED_C_2M")" true
+run_test "valid: LONG CLOSE @95 (loss but healthy; equity == maint)" "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PT_500K, $GP_PH_10500K]" "$GP_SIG_T"  "List [$GP_O95]")"  "$GP_RED_C_500K")" true
+run_test "valid: LONG CLOSE @200 (PnL capped at house collateral)"  "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PT_11M, $GP_PH_0]"     "$GP_SIG_T"     "List [$GP_O200]")" "$GP_RED_C_11M")" true
+run_test "valid: SHORT CLOSE @90 (profit; symmetric to LONG @110)"  "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_SHORT" "$(gp_ti "$GP_DATUM_SHORT" "List [$GP_PT_2M, $GP_PH_9M]"     "$GP_SIG_T"     "List [$GP_O90]")"  "$GP_RED_C_2M")" true
+run_test "valid: LONG LIQUIDATE @94 (anyone-can-liquidate)"         "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PLIQ_FEE, $GP_PH_10_9M]" "$GP_SIG_LIQ" "List [$GP_O94]")"  "$GP_RED_LIQ")" true
+run_test "valid: SHORT LIQUIDATE @106"                              "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_SHORT" "$(gp_ti "$GP_DATUM_SHORT" "List [$GP_PLIQ_FEE, $GP_PH_10_9M]" "$GP_SIG_LIQ" "List [$GP_O106]")" "$GP_RED_LIQ")" true
+run_test "invalid: CLOSE PAYOUT off by +1"                          "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PT_2M, $GP_PH_9M]"     "$GP_SIG_T"     "List [$GP_O110]")" "$GP_RED_BAD")" false
+run_test "invalid: CLOSE without trader signature"                  "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PT_2M, $GP_PH_9M]"     "$GP_SIG_EMPTY" "List [$GP_O110]")" "$GP_RED_C_2M")" false
+run_test "invalid: LIQUIDATE while position still healthy (@100)"   "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PLIQ_FEE, $GP_PH_10_9M]" "$GP_SIG_LIQ" "List [$GP_O100]")" "$GP_RED_LIQ")" false
+run_test "invalid: LIQUIDATE without paying LIQ-FEE"                "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PH_10_9M]"             "$GP_SIG_LIQ"   "List [$GP_O94]")"  "$GP_RED_LIQ")" false
+run_test "invalid: LIQUIDATE without liquidator signature"          "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PLIQ_FEE, $GP_PH_10_9M]" "$GP_SIG_EMPTY" "List [$GP_O94]")" "$GP_RED_LIQ")" false
+run_test "invalid: CLOSE without paying house"                      "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PT_2M]"                "$GP_SIG_T"     "List [$GP_O110]")" "$GP_RED_C_2M")" false
+run_test "invalid: no oracle reference input present"               "examples/complex/gmx_perp.uplc" \
+  "$(gp_ctx "$GP_DATUM_LONG"  "$(gp_ti "$GP_DATUM_LONG"  "List [$GP_PT_2M, $GP_PH_9M]"     "$GP_SIG_T"     "List []")"          "$GP_RED_C_2M")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

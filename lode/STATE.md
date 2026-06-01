@@ -1,15 +1,15 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-01 (Tier-4 picks #12 Centrifuge and
-> #13 ERC-3643 / Tokeny shipped — 57 example contracts fully
-> tested end-to-end)
+> Last updated: 2026-06-01 (entire CONTRACT_RESEARCH.md Tier 1
+> through Tier 4 shipped except the BLS-blocked Lido stETH hard
+> skip — 58 example contracts fully tested end-to-end)
 
-**Snapshot:** 69 `.cabol` test contracts ; corresponding
-golden UPLC ; **541 / 541 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **67 / 67 example contracts
+**Snapshot:** 70 `.cabol` test contracts ; corresponding
+golden UPLC ; **554 / 554 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **68 / 68 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**57 example contracts now fully production-tested in CI**.
+**58 example contracts now fully production-tested in CI**.
 
 Tier-4 picks shipped this round:
 
@@ -30,6 +30,18 @@ Tier-4 picks shipped this round:
     cover wrong sibling, wrong holder, wrong direction bit, mint
     delta mismatch, missing signature, and unauthorised root
     update.
+
+  - **GMX-style stripped perpetual** (`gmx_perp`) — bilateral,
+    fully-collateralised LONG/SHORT position priced against an
+    oracle reference input. CLOSE-BY-TRADER verifies a
+    cross-multiplied PnL equation; LIQUIDATE checks a
+    cross-multiplied maintenance-margin inequality and pays a
+    keeper bounty. Same "user supplies solution, validator
+    verifies equation" idiom as Curve and Centrifuge NAV. 6 happy
+    + 7 adversarial scenarios. Lido stETH (full) remains a hard
+    skip — needs BLS aggregate verify exposed as a CABOL
+    primitive, which is substantial compiler work for one
+    contract.
 
 UPLC version is 1.1.0 throughout (Plutus V3 conformance, single
 constant `plutus_v3_uplc_version` in

@@ -86,7 +86,7 @@ primitive needed. Verified end-to-end.
 |---|---|---|
 | 12 | **Centrifuge tranche waterfall** | ✅ `a0f1c9e` — `centrifuge_tranche_pool` + `centrifuge_tranche_mint`. Five actions (DEPOSIT-SR / WITHDRAW-SR / DEPOSIT-JR / WITHDRAW-JR / DISTRIBUTE-LOSS). Junior tranche NAV pricing via cross-multiplication; senior pro-rata haircut on undercollateralised exit. |
 | 13 | **ERC-3643-equivalent permissioned token** | ✅ — `compliance_registry` + `compliance_registry_mint`. Depth-4 Merkle-rooted approved-holder set, walked in pure CABOL via FUNCTION SHA-256 + FUNCTION APPEND-BYTESTRING. No new compiler primitives required — proof-of-existence demo that Merkle-proof verification is already expressible end-to-end on the existing builtin surface. 8 pluc scenarios (2 happy + 6 adversarial) green. |
-| 14 | **GMX-style stripped perp** | Demonstrates per-position state machines + oracle-driven liquidation. ~4× AMM cost; partial implementation feasible |
+| 14 | **GMX-style stripped perp** | ✅ — `gmx_perp`. Bilateral, fully-collateralised LONG/SHORT perpetual position priced against an oracle ref-input. CLOSE-BY-TRADER verifies a cross-multiplied PnL equation (no integer division); LIQUIDATE checks a cross-multiplied maintenance-margin inequality and pays a keeper bounty. Symmetric LONG/SHORT support via `EVALUATE TRUE WHEN IS-LONG ... WHEN IS-SHORT ...` on the equity delta. 6 happy + 7 adversarial pluc scenarios. Same trust-shape as Opyn covered call but with continuous PnL instead of binary payoff. |
 
 ## Hard skips — agree with all four agents
 
