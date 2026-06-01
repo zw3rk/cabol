@@ -4400,6 +4400,68 @@ run_test "valid: DRep vote with controlling token spent" "examples/complex/conwa
 run_test "invalid: DRep vote without controlling token" "examples/complex/conway_dao_voting.uplc" \
   "$(gov_ctx "$(gov_ti "$GOV_INPUT_WITHOUT")" "$GOV_RED")" false
 
+# --- Test 141-142: bonding curve sale + mint ---
+#
+# Linear bonding curve: price(supply) = SLOPE * supply + BASE.
+# Closed-form cost via the linear-sequence sum, cross-multiplied
+# to keep the validator division-free. Test fixtures use
+# SLOPE=1, BASE=1000, so the BUY/SELL prices are exact integers
+# (sum of arithmetic progression).
+echo ""
+echo "141. complex/bonding_curve_sale (linear curve BUY + SELL)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/bonding_curve_sale.cabol -o examples/complex/bonding_curve_sale.uplc -O 1 >/dev/null 2>&1
+BC_HASH="abababababababababababababababababababababcafedddddddd"
+BC_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+BC_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+BC_POL="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+BC_NAME="42544358"
+BC_ADDR="Constr 0 [Constr 1 [B #${BC_HASH}], Constr 1 []]"
+BC_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+# State at supply=10, pool=10045
+BC_DATUM_10="Constr 0 [B #${BC_ADMIN}, B #${BC_POL}, B #${BC_NAME}, I 1, I 1000, I 10, I 10045]"
+# State at supply=15, pool=15105 (after BUY 5)
+BC_DATUM_15="Constr 0 [B #${BC_ADMIN}, B #${BC_POL}, B #${BC_NAME}, I 1, I 1000, I 15, I 15105]"
+BC_IN_10="Constr 0 [$BC_REF, Constr 0 [$BC_ADDR, Map [(B #, Map [(B #, I 10045)])], Constr 2 [${BC_DATUM_10}], Constr 1 []]]"
+BC_IN_15="Constr 0 [$BC_REF, Constr 0 [$BC_ADDR, Map [(B #, Map [(B #, I 15105)])], Constr 2 [${BC_DATUM_15}], Constr 1 []]]"
+bc_out () { echo "Constr 0 [$BC_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+bc_mint () { echo "Map [(B #${BC_POL}, Map [(B #${BC_NAME}, I ${1})])]"; }
+bc_ti () { echo "Constr 0 [${1}, List [], ${2}, I 0, ${3}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+bc_ctx_buy () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$BC_REF, Constr 0 [$BC_DATUM_10]]]))"; }
+bc_ctx_sell () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$BC_REF, Constr 0 [$BC_DATUM_15]]]))"; }
+
+BC_OUT_BUY=$(bc_out "$BC_DATUM_15" 15105)
+BC_OUT_SELL=$(bc_out "$BC_DATUM_10" 10045)
+BC_RED_BUY_OK="Constr 0 [I 0, I 5, I 5060]"
+BC_RED_BUY_BAD="Constr 0 [I 0, I 5, I 5061]"
+BC_RED_SELL_OK="Constr 0 [I 1, I 5, I 5060]"
+BC_RED_SELL_BIG="Constr 0 [I 1, I 100, I 5060]"
+
+run_test "valid: BUY 5 tokens (sum 10..14 + 5*1000 = 5060)" "examples/complex/bonding_curve_sale.uplc" \
+  "$(bc_ctx_buy "$(bc_ti "List [$BC_IN_10]" "List [$BC_OUT_BUY]" "$(bc_mint 5)")" "$BC_RED_BUY_OK")" true
+run_test "valid: SELL 5 tokens at supply=15 (refund 5060)" "examples/complex/bonding_curve_sale.uplc" \
+  "$(bc_ctx_sell "$(bc_ti "List [$BC_IN_15]" "List [$BC_OUT_SELL]" "$(bc_mint -5)")" "$BC_RED_SELL_OK")" true
+run_test "invalid: BUY off-curve price (off by 1)" "examples/complex/bonding_curve_sale.uplc" \
+  "$(bc_ctx_buy "$(bc_ti "List [$BC_IN_10]" "List [$BC_OUT_BUY]" "$(bc_mint 5)")" "$BC_RED_BUY_BAD")" false
+run_test "invalid: BUY mint mismatch (claim 5 mint 4)" "examples/complex/bonding_curve_sale.uplc" \
+  "$(bc_ctx_buy "$(bc_ti "List [$BC_IN_10]" "List [$BC_OUT_BUY]" "$(bc_mint 4)")" "$BC_RED_BUY_OK")" false
+run_test "invalid: SELL exceeds outstanding supply" "examples/complex/bonding_curve_sale.uplc" \
+  "$(bc_ctx_sell "$(bc_ti "List [$BC_IN_15]" "List [$BC_OUT_SELL]" "$(bc_mint -100)")" "$BC_RED_SELL_BIG")" false
+
+# --- Test 142: bonding_curve_mint ---
+echo ""
+echo "142. complex/bonding_curve_mint (gated on pool spend)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/bonding_curve_mint.cabol -o examples/complex/bonding_curve_mint.uplc -O 1 >/dev/null 2>&1
+BC_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+BC_USER_ADDR="Constr 0 [Constr 0 [B #${BC_OTHER}], Constr 1 []]"
+BC_USER_IN="Constr 0 [$BC_USER_REF, Constr 0 [$BC_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+bc_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+bc_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${BC_POL}]]))"; }
+
+run_test "valid: token mint with pool UTxO spend" "examples/complex/bonding_curve_mint.uplc" \
+  "$(bc_m_ctx "$(bc_m_ti "List [$BC_IN_10]" "$(bc_mint 5)")")" true
+run_test "invalid: token mint without pool spend" "examples/complex/bonding_curve_mint.uplc" \
+  "$(bc_m_ctx "$(bc_m_ti "List [$BC_USER_IN]" "$(bc_mint 5)")")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
