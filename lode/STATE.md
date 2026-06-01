@@ -1,16 +1,22 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-01 (Tiers 1–4 shipped + Phase 2 of the
-> post-Tier-4 plan: CertifyingScript + RewardingScript purposes
-> added to the compiler, Cardano-native LST suite live — 63
-> example contracts fully tested end-to-end)
+> Last updated: 2026-06-01 (Tiers 1–4 shipped + post-Tier-4 plan
+> all three phases complete: BLS-Lido oracle, Cardano-native LST
+> with new V3 script purposes, then a fresh tier picking out
+> HTLC, CIP-68, Wormhole-style bridge, VotingScript +
+> ProposingScript purposes + Conway DRep, bonding curve, and
+> a Hydra channel skeleton — 75 example contracts fully tested
+> end-to-end)
 
-**Snapshot:** 75 `.cabol` test contracts ; corresponding
-golden UPLC ; **580 / 580 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **65 / 65 example contracts
+**Snapshot:** 87 `.cabol` test contracts ; corresponding
+golden UPLC ; **624 / 624 pluc-integration tests pass** at
+O3 ; **all dune tests pass** ; **77 / 77 example contracts
 compile** (`examples/`) ; **5 / 5 property tests pass**
 (determinism / O1-O3 idempotence / corpus totality) ;
-**63 example contracts now fully production-tested in CI**.
+**75 example contracts now fully production-tested in CI**.
+
+All six V3 script purposes are now wired end-to-end:
+SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
 
 Compiler additions this round (CertifyingScript + RewardingScript
 support across lexer, parser, AST, preamble, CIP-57 blueprint):

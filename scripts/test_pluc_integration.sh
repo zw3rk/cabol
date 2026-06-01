@@ -4462,6 +4462,70 @@ run_test "valid: token mint with pool UTxO spend" "examples/complex/bonding_curv
 run_test "invalid: token mint without pool spend" "examples/complex/bonding_curve_mint.uplc" \
   "$(bc_m_ctx "$(bc_m_ti "List [$BC_USER_IN]" "$(bc_mint 5)")")" false
 
+# --- Test 143: hydra_channel (CLOSE / CONTEST / FANOUT) ---
+#
+# Stripped Hydra Head — the on-chain endgame for a 3-party
+# off-chain payment channel. CLOSE locks in the latest mutually-
+# signed snapshot and starts a contestation window. CONTEST lets
+# anyone post a newer signed snapshot during the window. FANOUT
+# consumes the channel UTxO after the window closes; UTxO
+# distribution to participants happens via the tx outputs and is
+# off-scope for the demo.
+echo ""
+echo "143. complex/hydra_channel (Hydra-style 3-party CLOSE/CONTEST/FANOUT)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/hydra_channel.cabol -o examples/complex/hydra_channel.uplc -O 1 >/dev/null 2>&1
+HY_HASH="abababababababababababababababababababababcafeeeeeeeeeee"
+HY_ID="11223344556677889900aabbccddeeff11223344556677889900aabb"
+HY_PK0="b533d8ad9fcfbdde0b481c1b334ddc3c53412fd614564e7e5afd020368d382c3"
+HY_PK1="bc7cbcb5636375fa1d82434d466724d92377f53b980695dd49d26d0ce12205a5"
+HY_PK2="65e8f9b0bc6eae124169f0576f97362d295a8cf5f770b45e14357ce647d33eec"
+HY_DIG1="1111111111111111111111111111111111111111111111111111111111111111"
+HY_DIG2="2222222222222222222222222222222222222222222222222222222222222222"
+HY_Z32="0000000000000000000000000000000000000000000000000000000000000000"
+HY_Z64="00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+HY_V1S0="667e28293384ce1728c23bf2bd1d208af61f0911ce13e8e94295427f72b64cc1be399fdee78e406cfab7229d2c12b5a7b53b00f4099dc195017492aad3307400"
+HY_V1S1="9a1c5e1142549930501d08a4200fb6d12145a774aaece6e2893f2f02be332ecd6ab2dc60c5cf3cbcb39e47a27ecbd38c812fd1d990db99a7ace22eaed5271f02"
+HY_V1S2="2a71e67c59b0595a2f78f17c0b660e6a83a2dad8fcc31e32c0733240dab23d01a95681c97946aeb62524052c68cbb581c22bb785f9759e7e8117ab0c75996b01"
+HY_V2S0="8e7717b76a34fae81f3148d27922cf93d5c4889c26d565a98ea0e8d31cd24db6da3670ddb9ae8b2cc35d802f4a93bbd9a4fb3fbfa07fc5bc1305b365c074a803"
+HY_V2S1="526bfaba693c1763392cd2a8a19da6a874201406ee19878bd18b2540826e31f36e2a94b316997ec380b8f44ab103c5f3b12d511393cb2adecc603beb3b65ff0c"
+HY_V2S2="a6cc459ff57661bb5193f666bc294c90b95fc5647588b7fad5e1e1683ef327261a32277aff4524d6730e82edc0346442a0acffe3e40fc1e7520a566daa10d402"
+HY_ADDR="Constr 0 [Constr 1 [B #${HY_HASH}], Constr 1 []]"
+HY_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+HY_DATUM_OPEN="Constr 0 [B #${HY_ID}, B #${HY_PK0}, B #${HY_PK1}, B #${HY_PK2}, I 0, I 0, B #${HY_Z32}, I 0]"
+HY_DATUM_CLOSED_V1="Constr 0 [B #${HY_ID}, B #${HY_PK0}, B #${HY_PK1}, B #${HY_PK2}, I 1, I 1, B #${HY_DIG1}, I 600]"
+HY_DATUM_CLOSED_V2="Constr 0 [B #${HY_ID}, B #${HY_PK0}, B #${HY_PK1}, B #${HY_PK2}, I 1, I 2, B #${HY_DIG2}, I 600]"
+HY_IN_OPEN="Constr 0 [$HY_REF, Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HY_DATUM_OPEN}], Constr 1 []]]"
+HY_IN_CLOSED="Constr 0 [$HY_REF, Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HY_DATUM_CLOSED_V1}], Constr 1 []]]"
+HY_OUT_V1="Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HY_DATUM_CLOSED_V1}], Constr 1 []]"
+HY_OUT_V2="Constr 0 [$HY_ADDR, Map [(B #, Map [(B #, I 5000000)])], Constr 2 [${HY_DATUM_CLOSED_V2}], Constr 1 []]"
+HY_VR_CLOSE="Constr 0 [Constr 0 [Constr 1 [I 400], B #01], Constr 0 [Constr 1 [I 500], B #01]]"
+HY_VR_CONTEST="Constr 0 [Constr 0 [Constr 1 [I 550], B #01], Constr 0 [Constr 1 [I 599], B #01]]"
+HY_VR_FANOUT="Constr 0 [Constr 0 [Constr 1 [I 601], B #01], Constr 0 [Constr 1 [I 700], B #01]]"
+hy_ti_open () { echo "Constr 0 [List [$HY_IN_OPEN], List [], ${1}, I 0, Map [], List [], Map [], ${2}, List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+hy_ti_closed () { echo "Constr 0 [List [$HY_IN_CLOSED], List [], ${1}, I 0, Map [], List [], Map [], ${2}, List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+hy_ctx_open () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$HY_REF, Constr 0 [$HY_DATUM_OPEN]]]))"; }
+hy_ctx_closed () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$HY_REF, Constr 0 [$HY_DATUM_CLOSED_V1]]]))"; }
+HY_RED_CLOSE_V1="Constr 0 [I 0, I 1, B #${HY_DIG1}, B #${HY_V1S0}, B #${HY_V1S1}, B #${HY_V1S2}]"
+HY_RED_CONTEST_V2="Constr 0 [I 1, I 2, B #${HY_DIG2}, B #${HY_V2S0}, B #${HY_V2S1}, B #${HY_V2S2}]"
+HY_RED_FANOUT="Constr 0 [I 2, I 0, B #${HY_Z32}, B #${HY_Z64}, B #${HY_Z64}, B #${HY_Z64}]"
+HY_RED_CLOSE_BAD="Constr 0 [I 0, I 1, B #${HY_DIG1}, B #${HY_V2S0}, B #${HY_V1S1}, B #${HY_V1S2}]"
+HY_RED_CONTEST_STALE="Constr 0 [I 1, I 1, B #${HY_DIG1}, B #${HY_V1S0}, B #${HY_V1S1}, B #${HY_V1S2}]"
+
+run_test "valid: CLOSE with 3-of-3 valid party sigs" "examples/complex/hydra_channel.uplc" \
+  "$(hy_ctx_open "$(hy_ti_open "List [$HY_OUT_V1]" "$HY_VR_CLOSE")" "$HY_RED_CLOSE_V1")" true
+run_test "valid: CONTEST with newer snapshot (v2)" "examples/complex/hydra_channel.uplc" \
+  "$(hy_ctx_closed "$(hy_ti_closed "List [$HY_OUT_V2]" "$HY_VR_CONTEST")" "$HY_RED_CONTEST_V2")" true
+run_test "valid: FANOUT after CONTEST-DEADLINE" "examples/complex/hydra_channel.uplc" \
+  "$(hy_ctx_closed "$(hy_ti_closed "List []" "$HY_VR_FANOUT")" "$HY_RED_FANOUT")" true
+run_test "invalid: CLOSE with one bad participant sig" "examples/complex/hydra_channel.uplc" \
+  "$(hy_ctx_open "$(hy_ti_open "List [$HY_OUT_V1]" "$HY_VR_CLOSE")" "$HY_RED_CLOSE_BAD")" false
+run_test "invalid: CONTEST with stale snapshot version" "examples/complex/hydra_channel.uplc" \
+  "$(hy_ctx_closed "$(hy_ti_closed "List [$HY_OUT_V1]" "$HY_VR_CONTEST")" "$HY_RED_CONTEST_STALE")" false
+run_test "invalid: FANOUT before CONTEST-DEADLINE passes" "examples/complex/hydra_channel.uplc" \
+  "$(hy_ctx_closed "$(hy_ti_closed "List []" "$HY_VR_CONTEST")" "$HY_RED_FANOUT")" false
+run_test "invalid: CONTEST after CONTEST-DEADLINE closed" "examples/complex/hydra_channel.uplc" \
+  "$(hy_ctx_closed "$(hy_ti_closed "List [$HY_OUT_V2]" "$HY_VR_FANOUT")" "$HY_RED_CONTEST_V2")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
