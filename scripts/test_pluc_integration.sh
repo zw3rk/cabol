@@ -4282,6 +4282,102 @@ run_test "valid: BURN-USER unconditional" "examples/complex/cip68_mint.uplc" \
 run_test "invalid: BURN-USER attempts to burn reference token" "examples/complex/cip68_mint.uplc" \
   "$(cip_m_ctx "$(cip_m_ti "$CIP_MINT_REF_BURN")" "$CIP_RED_BURN")" false
 
+# --- Test 138-139: bridge_attest + bridge_mint (Wormhole-style) ---
+#
+# N-of-N threshold ed25519 oracle. Pairs with lido_oracle as
+# "different sig scheme, same on-chain shape" — Lido uses BLS
+# aggregate; this uses discrete threshold sigs (matches real
+# Wormhole / LayerZero attester / Axelar TSS designs).
+echo ""
+echo "138. complex/bridge_attest (Wormhole-style N-of-N ed25519)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/bridge_attest.cabol -o examples/complex/bridge_attest.uplc -O 1 >/dev/null 2>&1
+BR_HASH="abababababababababababababababababababababcafebbbbbbbb"
+BR_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+BR_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+BR_GK0="8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c"
+BR_GK1="8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+BR_GK2="ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+BR_MSG="deadbeef00000000000000000000000000000000000000000000000000000000"
+BR_MSG_SHA="561c9f2cc0e720388ff4e57611e7bce3d0b3d5b44563b15486646372b0f4ffc9"
+BR_SIG0="d084f4f7a48159611b8378a157d933e635f09241456f328a6e7658dc25c1b45aefa9beff7ab796d15a5077e42721b8ebab974e3d7bc714735255fa67fbb90300"
+BR_SIG1="11fa486f98fdda4b774b23b65c58f8072c7c72914194903aceedcd90003437cc52d2993eb2e1a4d79b83d7e655fd8f0502d265bb03078541cab8a509063b8b03"
+BR_SIG2="2aa37d03904af395dce9410131b0be122c33f4281a9355572d36d4ceecce3a11cb5b08d47daee0923176b5a02682a03a47ff59f5cc17a1fe7a60e2f2ee89a50b"
+BR_SIG0_OFF="0a85d8ba7f48b5d10e92e7ab352ab73a9b1c747ebea4fb5f58f2795b816dec22400f11637fb00af216c52929863fa5b10e88fdda47ba145c178f160fe860730b"
+BR_Z32="0000000000000000000000000000000000000000000000000000000000000000"
+BR_Z64="00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+BR_NEW_GK0="1111111111111111111111111111111111111111111111111111111111111111"
+BR_NEW_GK1="2222222222222222222222222222222222222222222222222222222222222222"
+BR_NEW_GK2="3333333333333333333333333333333333333333333333333333333333333333"
+BR_ADDR="Constr 0 [Constr 1 [B #${BR_HASH}], Constr 1 []]"
+BR_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+BR_DATUM_INIT="Constr 0 [B #${BR_ADMIN}, I 2, B #${BR_GK0}, B #${BR_GK1}, B #${BR_GK2}, B #${BR_Z32}, I 5]"
+BR_DATUM_ATT="Constr 0 [B #${BR_ADMIN}, I 2, B #${BR_GK0}, B #${BR_GK1}, B #${BR_GK2}, B #${BR_MSG_SHA}, I 6]"
+BR_DATUM_ROT="Constr 0 [B #${BR_ADMIN}, I 3, B #${BR_NEW_GK0}, B #${BR_NEW_GK1}, B #${BR_NEW_GK2}, B #${BR_Z32}, I 5]"
+BR_DATUM_ATT_BAD_T="Constr 0 [B #${BR_ADMIN}, I 1, B #${BR_GK0}, B #${BR_GK1}, B #${BR_GK2}, B #${BR_MSG_SHA}, I 6]"
+BR_DATUM_ATT_BAD_N="Constr 0 [B #${BR_ADMIN}, I 2, B #${BR_GK0}, B #${BR_GK1}, B #${BR_GK2}, B #${BR_MSG_SHA}, I 99]"
+BR_IN="Constr 0 [$BR_REF, Constr 0 [$BR_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${BR_DATUM_INIT}], Constr 1 []]]"
+br_out () { echo "Constr 0 [$BR_ADDR, Map [(B #, Map [(B #, I 2000000)])], Constr 2 [${1}], Constr 1 []]"; }
+br_ti () { echo "Constr 0 [List [$BR_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+br_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$BR_REF, Constr 0 [$BR_DATUM_INIT]]]))"; }
+BR_OUT_ATT=$(br_out "$BR_DATUM_ATT")
+BR_OUT_ROT=$(br_out "$BR_DATUM_ROT")
+BR_OUT_ATT_BAD_T=$(br_out "$BR_DATUM_ATT_BAD_T")
+BR_OUT_ATT_BAD_N=$(br_out "$BR_DATUM_ATT_BAD_N")
+BR_RED_A3="Constr 0 [I 0, B #${BR_MSG}, I 1, B #${BR_SIG0}, I 1, B #${BR_SIG1}, I 1, B #${BR_SIG2}, I 0, B #${BR_Z32}, B #${BR_Z32}, B #${BR_Z32}]"
+BR_RED_A2="Constr 0 [I 0, B #${BR_MSG}, I 1, B #${BR_SIG0}, I 1, B #${BR_SIG1}, I 0, B #${BR_Z64}, I 0, B #${BR_Z32}, B #${BR_Z32}, B #${BR_Z32}]"
+BR_RED_A1="Constr 0 [I 0, B #${BR_MSG}, I 1, B #${BR_SIG0}, I 0, B #${BR_Z64}, I 0, B #${BR_Z64}, I 0, B #${BR_Z32}, B #${BR_Z32}, B #${BR_Z32}]"
+BR_RED_FAKE="Constr 0 [I 0, B #${BR_MSG}, I 1, B #${BR_SIG0_OFF}, I 1, B #${BR_SIG1}, I 0, B #${BR_Z64}, I 0, B #${BR_Z32}, B #${BR_Z32}, B #${BR_Z32}]"
+BR_RED_SWAP="Constr 0 [I 0, B #${BR_MSG}, I 0, B #${BR_Z64}, I 1, B #${BR_SIG0}, I 1, B #${BR_SIG2}, I 0, B #${BR_Z32}, B #${BR_Z32}, B #${BR_Z32}]"
+BR_RED_ROT="Constr 0 [I 1, B #${BR_MSG}, I 0, B #${BR_Z64}, I 0, B #${BR_Z64}, I 0, B #${BR_Z64}, I 3, B #${BR_NEW_GK0}, B #${BR_NEW_GK1}, B #${BR_NEW_GK2}]"
+BR_RED_ROT_T0="Constr 0 [I 1, B #${BR_MSG}, I 0, B #${BR_Z64}, I 0, B #${BR_Z64}, I 0, B #${BR_Z64}, I 0, B #${BR_NEW_GK0}, B #${BR_NEW_GK1}, B #${BR_NEW_GK2}]"
+BR_DATUM_ROT_T0="Constr 0 [B #${BR_ADMIN}, I 0, B #${BR_NEW_GK0}, B #${BR_NEW_GK1}, B #${BR_NEW_GK2}, B #${BR_Z32}, I 5]"
+BR_OUT_ROT_T0=$(br_out "$BR_DATUM_ROT_T0")
+BR_SIGS_ADMIN="List [B #${BR_ADMIN}]"
+BR_SIGS_OTHER="List [B #${BR_OTHER}]"
+BR_SIGS_EMPTY="List []"
+
+run_test "valid: ATTEST 3-of-3 (above threshold)" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ATT]" "$BR_SIGS_EMPTY")" "$BR_RED_A3")" true
+run_test "valid: ATTEST 2-of-3 (meets threshold=2)" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ATT]" "$BR_SIGS_EMPTY")" "$BR_RED_A2")" true
+run_test "invalid: ATTEST 1-of-3 (below threshold)" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ATT]" "$BR_SIGS_EMPTY")" "$BR_RED_A1")" false
+run_test "invalid: ATTEST guardian 0 sig over wrong message" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ATT]" "$BR_SIGS_EMPTY")" "$BR_RED_FAKE")" false
+run_test "invalid: ATTEST guardian 0 sig placed at index 1 (pk mismatch)" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ATT]" "$BR_SIGS_EMPTY")" "$BR_RED_SWAP")" false
+run_test "invalid: ATTEST mutates threshold in continuing datum" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ATT_BAD_T]" "$BR_SIGS_EMPTY")" "$BR_RED_A3")" false
+run_test "invalid: ATTEST skips nonce" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ATT_BAD_N]" "$BR_SIGS_EMPTY")" "$BR_RED_A3")" false
+run_test "valid: ROTATE-GUARDIANS admin signs" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ROT]" "$BR_SIGS_ADMIN")" "$BR_RED_ROT")" true
+run_test "invalid: ROTATE-GUARDIANS without admin sig" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ROT]" "$BR_SIGS_OTHER")" "$BR_RED_ROT")" false
+run_test "invalid: ROTATE-GUARDIANS with threshold=0" "examples/complex/bridge_attest.uplc" \
+  "$(br_ctx "$(br_ti "List [$BR_OUT_ROT_T0]" "$BR_SIGS_ADMIN")" "$BR_RED_ROT_T0")" false
+
+# --- Test 139: bridge_mint (positive mint gated on bridge spend) ---
+echo ""
+echo "139. complex/bridge_mint (gated on bridge UTxO spend)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/bridge_mint.cabol -o examples/complex/bridge_mint.uplc -O 1 >/dev/null 2>&1
+BR_BT_POLICY="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+BR_BT_NAME="4254"  # "BT"
+BR_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+BR_USER_ADDR="Constr 0 [Constr 0 [B #${BR_OTHER}], Constr 1 []]"
+BR_USER_IN="Constr 0 [$BR_USER_REF, Constr 0 [$BR_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+BR_MINT_POS="Map [(B #${BR_BT_POLICY}, Map [(B #${BR_BT_NAME}, I 1000)])]"
+BR_BURN_NEG="Map [(B #${BR_BT_POLICY}, Map [(B #${BR_BT_NAME}, I -500)])]"
+br_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+br_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${BR_BT_POLICY}]]))"; }
+
+run_test "valid: bridge mint 1000 with bridge UTxO spend" "examples/complex/bridge_mint.uplc" \
+  "$(br_m_ctx "$(br_m_ti "List [$BR_IN]" "$BR_MINT_POS")")" true
+run_test "invalid: bridge mint 1000 without bridge UTxO spend" "examples/complex/bridge_mint.uplc" \
+  "$(br_m_ctx "$(br_m_ti "List [$BR_USER_IN]" "$BR_MINT_POS")")" false
+run_test "valid: bridge burn -500 unconditional" "examples/complex/bridge_mint.uplc" \
+  "$(br_m_ctx "$(br_m_ti "List [$BR_USER_IN]" "$BR_BURN_NEG")")" true
+
 # --- Summary ---
 echo ""
 echo "================================"
