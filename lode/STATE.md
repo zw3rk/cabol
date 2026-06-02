@@ -1,22 +1,50 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-01 (Tiers 1–4 shipped + post-Tier-4 plan
-> all three phases complete: BLS-Lido oracle, Cardano-native LST
-> with new V3 script purposes, then a fresh tier picking out
-> HTLC, CIP-68, Wormhole-style bridge, VotingScript +
-> ProposingScript purposes + Conway DRep, bonding curve, and
-> a Hydra channel skeleton — 75 example contracts fully tested
-> end-to-end)
+> Last updated: 2026-06-03 (Tiers 1–4 shipped + the full
+> post-Tier-4 plan + five quick wins + post-QW bug fixes &
+> compiler extensions. All six V3 script purposes wired
+> end-to-end; nested-Constr Data destructuring (incl. raw-Data
+> field projection) shipped; the COMPUTE direct-assignment unwrap
+> bug fixed at root — workarounds removed from crowdsale_pool,
+> multisig_rotation, and bonding_curve_sale.)
 
-**Snapshot:** 87 `.cabol` test contracts ; corresponding
-golden UPLC ; **624 / 624 pluc-integration tests pass** at
-O3 ; **all dune tests pass** ; **77 / 77 example contracts
-compile** (`examples/`) ; **5 / 5 property tests pass**
-(determinism / O1-O3 idempotence / corpus totality) ;
-**75 example contracts now fully production-tested in CI**.
+**Snapshot:** 49 example contracts in `examples/complex/` +
+2 at top-level + ~50 unit/regression test contracts in
+`test/contracts/` ; **669 / 669 pluc-integration tests pass**
+at O3 ; **all dune tests pass** ; **42 contracts in
+`examples/complex/` production-tested end-to-end in CI** ;
+**5 / 5 property tests pass** (determinism / O1-O3 idempotence
+/ corpus totality).
 
 All six V3 script purposes are now wired end-to-end:
 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
+
+Latest commits (since 2026-06-01)
+---------------------------------
+Round 5 — quick wins (suite 631 → 668):
+
+  - `2b34518`  QW1 — joint_escrow (2-party + timeout)
+  - `fe5bc30`  QW2 — subscription (period claims + cancel)
+  - `7b25ad8`  QW3 — crowdsale_pool + crowdsale_mint
+  - `eca9d18`  QW4 — multisig_rotation (3-key vault + ROTATE)
+  - `bcc9377`  QW5 — data-constr destructuring CALLs +
+                     conway_dao_propose (PROPOSING demo)
+
+Post-QW — bug fixes + compiler extensions (suite 668 → 669):
+
+  - `830e47d`  FIX1 — root-cause fix for COMPUTE direct-assignment
+                     UnIData/UnBData missing wrap; reverts the
+                     `0 + LINKAGE` workarounds in crowdsale_pool
+                     and multisig_rotation.
+  - `2e4a07c`  EXT1 — CALL "data-constr-field-data"; the new
+                     fourth Data-Constr destructuring CALL.
+                     Extends conway_dao_propose to drill into
+                     CURRENT-PROPOSAL → GovAction tag check
+                     (TreasuryWithdrawals).
+  - `42103e4`  FIX2 — investigation; the "nested arithmetic
+                     parser limit" turned out not to exist.
+                     Reverted bonding_curve_sale to the natural
+                     inline COMPUTE form.
 
 Compiler additions this round (CertifyingScript + RewardingScript
 support across lexer, parser, AST, preamble, CIP-57 blueprint):

@@ -1,6 +1,97 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-05-14
+> Last updated: 2026-06-03
+
+## Status
+
+The major correctness, debt-cleanup, and feature-coverage work
+is genuinely done. All six Plutus V3 script purposes
+(SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING)
+are wired end-to-end with at least one production-tested
+contract per purpose. The full Tier-1 through Tier-4 + Tier-5
+contract corpus is in CI at 669/669. See `STATE.md` for the
+current snapshot.
+
+This document is now primarily a forward-looking record of
+**deferred items** and **future contract categories** —
+real work that's still on the table but not blocking anything
+shipped.
+
+## Deferred items (multi-session, not blocking)
+
+### Compiler ergonomics
+
+- **EXT2 — threshold-sig helper CALL.** A fixed-arity CALL like
+  `count-signatures-in` would save ~10 lines per use site in
+  `bridge_attest`, `hydra_channel`, `multisig_rotation`. The
+  existing `IF PRESENT-i = 1 / VALIDATE SIGNATURE OF SIGNER-i /
+  ADD 1 TO WS-VOTES` pattern works clearly; this is sugar.
+- **Map iteration / Map lookup.** Conway `GovAction.TreasuryWithdrawals`
+  carries a `Map<RewardAccount, Coin>` we can't inspect; same
+  for `txInfo.withdrawals`. Requires a new generic CALL or a
+  CABOL idiom for ranging over Plutus Maps.
+- **GAP-L10 — per-occurrence source-map distinction** for
+  repeated identifier uses. Mechanical but high-volume;
+  deferred until a "go to references" workflow demands it.
+- **DEBT-D2 — Desugaring pass refactor.** Major refactor, low
+  value at current scale.
+
+### Hydra fleshout
+
+The current `hydra_channel` contract covers the on-chain endgame
+(CLOSE / CONTEST / FANOUT) with 3-of-3 unanimous signatures.
+Multi-session work to bring it closer to the real protocol:
+
+- **INIT phase script** — handle initial participant commits.
+- **COMMIT phase script** — lock each participant's UTxOs.
+- **Threshold-of-N signing** instead of strictly N-of-N.
+- **FANOUT enforcing per-participant outputs** so the validator
+  ratifies the distribution rather than trusting the tx builder.
+
+## Future contract categories (not yet shipped)
+
+The corpus already covers AMM, stablecoin, auctions, marketplaces,
+lending, prediction markets, options, perps, RWA tranches,
+compliance registries, oracles (BLS aggregate + ed25519
+threshold), LST, HTLC, CIP-68 NFT, bonding curve, Hydra channel
+on-chain endgame, Conway voting + proposing, flash loan,
+subscription, crowdsale, multi-sig with rotation, joint-custody
+escrow, and a few more. What's left as meaningful new
+categories:
+
+- **Cross-script flash swap** — atomic two-AMM arbitrage in one
+  tx (we have `flash_loan_pool` but only single-pool).
+- **NFT-collateralized lending** — borrow against a CIP-68 NFT
+  as collateral.
+- **TWAP oracle** — time-weighted average price oracle.
+  Genuinely awkward on UTxO without accumulator state; skipped
+  earlier as low-value.
+- **CIP-27 royalty marketplace** — royalty enforcement on top of
+  the existing `nft_marketplace`. Skipped earlier as low
+  real-world adoption.
+- **Subscription with usage tiers** — extend the current
+  `subscription` contract with per-period gating against a
+  usage counter.
+- **Plutonomy / DAO treasury flow** — proposal + vote + execute
+  multi-tx coordination that exercises `conway_dao_voting` +
+  `conway_dao_propose` together with `treasury`. Multi-script
+  story.
+- **Decentralised orderbook / per-UTxO limit orders** —
+  considered earlier and skipped as not novel beyond what the
+  AMM and bonding curve already show.
+
+## Open compiler-quirk audit items
+
+- **154 Menhir reduce/reduce conflicts** documented as benign
+  and pre-existing. No one has audited whether all 154 truly are
+  benign vs. masking a real grammar issue. Lower priority since
+  nothing in CI surfaces a parser bug.
+- **No perf benchmarking via pluc** beyond the CPU/mem numbers
+  printed by individual integration tests. A comparative
+  O0/O1/O3 table per contract would help guide optimization
+  effort but isn't urgent.
+- **Equivalence testing** (Aiken / Plutarch comparison) — only
+  5 property tests today. Could expand significantly.
 
 ## Completed Work
 

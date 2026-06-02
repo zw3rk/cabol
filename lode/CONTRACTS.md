@@ -1,6 +1,19 @@
 # Contract Modelling Roadmap (Stage 4+)
 
-*Drafted 2026-05-20. Roadmap status updated 2026-05-23.*
+*Drafted 2026-05-20. Roadmap status updated 2026-06-03.*
+
+> Status as of 2026-06-03: ALL roadmap stages shipped. The
+> corpus has expanded well past the original draft — 49
+> contracts in `examples/complex/` covering AMM, stablecoin,
+> auctions, marketplaces, lending, prediction markets, options,
+> perps, RWA tranches, compliance, BLS aggregate-sig oracle,
+> Cardano-native LST (4-script suite), HTLC, CIP-68 NFT,
+> threshold-ed25519 bridge, Conway DRep voting + proposing,
+> bonding curve, Hydra channel endgame, flash loan,
+> subscription, crowdsale, multisig with rotation, joint
+> escrow. See `lode/ROADMAP.md` for forward-looking categories
+> still on the table.
+
 
 The CABOL compiler has shipped a deployable constant-product
 AMM (`amm_stage2.cabol`) and a companion LP-token minting
