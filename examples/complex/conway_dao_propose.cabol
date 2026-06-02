@@ -39,6 +39,15 @@
           05 WS-MIN-DEPOSIT      PIC S9(18) USAGE COMP-5 VALUE 1000000.
           05 WS-PROPOSAL-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-PROPOSAL-DEPOSIT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GOV-ACTION-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DATA-BOUND.
+      *    The next variable is bound by
+      *    CALL "data-constr-field-data" RETURNING WS-GOV-ACTION,
+      *    which marks the name as a raw Data value. The PIC X
+      *    declaration here is just a placeholder so the parser
+      *    accepts the name in WORKING-STORAGE; the runtime value
+      *    holds a Data Constr, not a bytestring.
+          05 WS-GOV-ACTION       PIC X(1).
       *
        LINKAGE SECTION.
        01 PROP-DATUM.
@@ -72,6 +81,20 @@
            IF WS-PROPOSAL-DEPOSIT < WS-MIN-DEPOSIT
               REJECT BECAUSE
                  "proposal deposit below MIN-DEPOSIT guardrail"
+           END-IF.
+      *
+      *    Drill into the GovAction (field 2 of ProposalProcedure):
+      *    require the action to be TreasuryWithdrawals (Constr 2)
+      *    so we only sponsor treasury withdrawals.
+           CALL "data-constr-field-data"
+              USING CURRENT-PROPOSAL 2
+              RETURNING WS-GOV-ACTION.
+           CALL "data-constr-tag"
+              USING WS-GOV-ACTION
+              RETURNING WS-GOV-ACTION-TAG.
+           IF WS-GOV-ACTION-TAG IS NOT EQUAL TO 2
+              REJECT BECAUSE
+                 "this proposer only sponsors TreasuryWithdrawals"
            END-IF.
       *
            ACCEPT.

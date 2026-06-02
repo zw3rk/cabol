@@ -806,6 +806,7 @@ let lift_operand_to_data ctx op =
         || id = "CURRENT-STAKE-CRED"
         || id = "CURRENT-VOTER"
         || id = "CURRENT-PROPOSAL"
+        || Utils.is_data_bound id
         || List.mem id ctx.select_utxo_names
         || List.mem id ctx.select_script_names
         || Field_resolver.find_field_hierarchical

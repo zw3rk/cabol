@@ -903,6 +903,50 @@ and data_constr_field_int ctx call =
 and data_constr_field_bytes ctx call =
   data_constr_field_walker ~unwrap_op:PUnBData ~kind_label:"bytes" ctx call
 
+(** [data-constr-field-data data-var field-index] — projects the
+    Nth field of a Data Constr value as a raw Data value (no
+    unwrap). Used to drill into nested Constrs: extract the
+    GovAction from inside a ProposalProcedure, the Credential from
+    inside a Voter, etc. The returning variable is registered as a
+    Data-bound name so subsequent uses (as USING arg to another
+    data-constr-* CALL or in PEqualsData comparison) skip the
+    re-lift in [Transform_expr.lift_operand_to_data]. *)
+and data_constr_field_data ctx call =
+  match call.using_params, call.returning with
+  | [data_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "data-constr-field-data field-index must be an \
+               integer literal")
+      in
+      if field_idx < 0 then
+        Error.raise (InvalidCallUsage
+          "data-constr-field-data field-index must be \
+           non-negative");
+      Utils.mark_data_bound result;
+      let data_term = Transform_expr.lift_operand_to_data ctx data_op in
+      let pair_var   = fresh_var "dcfd_pair"  in
+      let fields_var = fresh_var "dcfd_flds"  in
+      let rec walk current_var n =
+        if n = 0 then
+          let head_var = fresh_var "dcfd_head" in
+          bind_primop PHeadList [TVar current_var] head_var (
+            TLet (result, TVar head_var, mk_value VUnit))
+        else
+          let tail_var = fresh_var "dcfd_tail" in
+          bind_primop PTailList [TVar current_var] tail_var (
+            walk tail_var (n - 1))
+      in
+      bind_primop PUnConstrData [data_term] pair_var (
+        bind_primop PSndPair [TVar pair_var] fields_var (
+          walk fields_var field_idx))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "data-constr-field-data requires (data-var, field-index) \
+         and a RETURNING variable")
+
 (** [count-tx-outputs-at-script script-hash] — folds over
     [txInfo.outputs] counting entries whose payment credential
     is a ScriptCredential matching [script-hash]. The symmetric
@@ -1164,6 +1208,7 @@ and transform_call_stmt ctx call =
     ("data-constr-tag",          data_constr_tag);
     ("data-constr-field-int",    data_constr_field_int);
     ("data-constr-field-bytes",  data_constr_field_bytes);
+    ("data-constr-field-data",   data_constr_field_data);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

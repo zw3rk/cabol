@@ -24,6 +24,21 @@ let current_stmt_loc : Cabol_common.Ast.loc option ref = ref None
 let fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t =
   Hashtbl.create 256
 
+(** Names bound to raw Data values by CALL "data-constr-field-data".
+    Subsequent references to these names — typically as the USING
+    argument of another data-constr-* CALL — must not be re-lifted
+    via PIData / PBData by [lift_operand_to_data]; they already are
+    Data. Populated by the CALL builder, consulted by the operand
+    lifter, reset alongside [reset_var_counter] between
+    compilations. *)
+let data_bound_names : (string, unit) Hashtbl.t = Hashtbl.create 16
+
+let mark_data_bound name =
+  Hashtbl.replace data_bound_names name ()
+
+let is_data_bound name =
+  Hashtbl.mem data_bound_names name
+
 let fresh_var prefix =
   incr var_counter;
   let name = Printf.sprintf "%s_%d" prefix !var_counter in
@@ -35,6 +50,7 @@ let fresh_var prefix =
 let reset_var_counter () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
+  Hashtbl.clear data_bound_names;
   current_stmt_loc := None
 
 (** Run [body ()] with [current_stmt_loc] temporarily set to [loc].

@@ -20,6 +20,18 @@ val current_stmt_loc : Cabol_common.Ast.loc option ref
     source position. *)
 val fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t
 
+(** Names bound to raw Data values by
+    CALL "data-constr-field-data" RETURNING <name>. Consulted by
+    {!Transform_expr.lift_operand_to_data} to skip the PIData /
+    PBData re-lift when one of these names appears as a USING
+    argument to a downstream Data-consuming CALL or in a
+    PEqualsData comparison. Populated via [mark_data_bound],
+    queried via [is_data_bound]; cleared by [reset_var_counter]
+    between compilations. *)
+val data_bound_names : (string, unit) Hashtbl.t
+val mark_data_bound : string -> unit
+val is_data_bound : string -> bool
+
 (** Run [body ()] with [current_stmt_loc] temporarily set to [loc].
     Restores the previous value (even on exception) so nested
     statement transforms compose correctly. *)

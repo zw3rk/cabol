@@ -11,7 +11,7 @@
                           [(lam v3_prop_fields
                              [(lam v3_prop_tail
                                 [(lam CURRENT_PROPOSAL
-                                   [(lam ignore_55
+                                   [(lam ignore_74
                                       [(lam dct_pair_34
                                          [(lam dct_tag_35
                                             (force
@@ -41,7 +41,53 @@
                                                                   (delay
                                                                     (error))
                                                                   (delay
+                                                                    [(lam dcfd_pair_55
+                                                                    [(lam dcfd_flds_56
+                                                                    [(lam dcfd_tail_57
+                                                                    [(lam dcfd_tail_58
+                                                                    [(lam dcfd_head_59
+                                                                    [(lam dct_pair_65
+                                                                    [(lam dct_tag_66
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    [(lam eq_result_73
+                                                                    (force
+                                                                    [(force
+                                                                    (builtin ifThenElse))
+                                                                    eq_result_73
+                                                                    (delay
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (con bool True))]))
+                                                                    [(builtin equalsInteger)
+                                                                    dct_tag_66
+                                                                    (con integer 2)]]
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
                                                                     (con unit ()))]))
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin fstPair)))
+                                                                    dct_pair_65]])
+                                                                    [(builtin unConstrData)
+                                                                    dcfd_head_59]])
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    dcfd_tail_58]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    dcfd_tail_57]])
+                                                                    [(force
+                                                                    (builtin tailList))
+                                                                    dcfd_flds_56]])
+                                                                    [(force
+                                                                    (force
+                                                                    (builtin sndPair)))
+                                                                    dcfd_pair_55]])
+                                                                    [(builtin unConstrData)
+                                                                    CURRENT_PROPOSAL]])]))
                                                              [(builtin unIData)
                                                                dcf_head_45]])
                                                           [(force
