@@ -4815,6 +4815,36 @@ run_test "invalid: ROTATE with NEW-THRESHOLD=0" "examples/complex/multisig_rotat
 run_test "invalid: SPEND silently rotates signers in continuing datum" "examples/complex/multisig_rotation.uplc" \
   "$(mr_ctx "$(mr_ti "List [$MR_OUT_SNEAK, $MR_PAY]" "$MR_SIGS_2OF3")" "$MR_RED_SPEND")" false
 
+# --- Test 150: conway_dao_propose (Conway ProposingScript demo) ---
+#
+# Exercises the new Data-Constr destructuring CALLs added this
+# round (data-constr-tag, data-constr-field-int,
+# data-constr-field-bytes). The ProposingScript inspects
+# CURRENT-PROPOSAL — opaque Data Constr ProposalProcedure — to
+# enforce a minimum deposit anti-spam guardrail and a sanity
+# check on the Constr tag.
+echo ""
+echo "150. complex/conway_dao_propose (Conway ProposingScript + Data destructuring)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/conway_dao_propose.cabol -o examples/complex/conway_dao_propose.uplc -O 1 >/dev/null 2>&1
+CDP_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CDP_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+CDP_PROP_OK="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CDP_ADMIN}], Constr 1 []], Constr 6 []]"
+CDP_PROP_LOW="Constr 0 [I 500000, Constr 0 [Constr 0 [B #${CDP_ADMIN}], Constr 1 []], Constr 6 []]"
+CDP_PROP_BAD_TAG="Constr 5 [I 2000000, Constr 0 [Constr 0 [B #${CDP_ADMIN}], Constr 1 []], Constr 6 []]"
+cdp_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cdp_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [B #${CDP_ADMIN}], Constr 5 [I 0, ${2}]]))"; }
+CDP_SIG_A="List [B #${CDP_ADMIN}]"
+CDP_SIG_O="List [B #${CDP_OTHER}]"
+
+run_test "valid: proposal with admin sig + 2M deposit + Constr 0 shape" "examples/complex/conway_dao_propose.uplc" \
+  "$(cdp_ctx "$(cdp_ti "$CDP_SIG_A")" "$CDP_PROP_OK")" true
+run_test "invalid: proposal deposit below MIN-DEPOSIT (500k vs 1M)" "examples/complex/conway_dao_propose.uplc" \
+  "$(cdp_ctx "$(cdp_ti "$CDP_SIG_A")" "$CDP_PROP_LOW")" false
+run_test "invalid: proposal with malformed Constr 5 shape" "examples/complex/conway_dao_propose.uplc" \
+  "$(cdp_ctx "$(cdp_ti "$CDP_SIG_A")" "$CDP_PROP_BAD_TAG")" false
+run_test "invalid: proposal without admin signature" "examples/complex/conway_dao_propose.uplc" \
+  "$(cdp_ctx "$(cdp_ti "$CDP_SIG_O")" "$CDP_PROP_OK")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

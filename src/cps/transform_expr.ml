@@ -793,7 +793,19 @@ let lift_operand_to_data ctx op =
   let already_data =
     match op with
     | Cabol_common.Ast.OpIdentifier id ->
+        (* Preamble-bound Data names from V3 ScriptInfo destructuring.
+           CURRENT-POLICY-ID (Minting), CURRENT-CERTIFICATE
+           (Certifying), CURRENT-STAKE-CRED (Rewarding), CURRENT-VOTER
+           (Voting), CURRENT-PROPOSAL (Proposing) all hold raw Data
+           Constr or Data Bytestring values. CURRENT-CERT-INDEX and
+           CURRENT-PROPOSAL-INDEX are bound as already-unwrapped raw
+           integers (the preamble applies UnIData), so they are NOT
+           in this list. *)
         id = "CURRENT-POLICY-ID"
+        || id = "CURRENT-CERTIFICATE"
+        || id = "CURRENT-STAKE-CRED"
+        || id = "CURRENT-VOTER"
+        || id = "CURRENT-PROPOSAL"
         || List.mem id ctx.select_utxo_names
         || List.mem id ctx.select_script_names
         || Field_resolver.find_field_hierarchical

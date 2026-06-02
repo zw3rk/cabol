@@ -802,6 +802,80 @@ and read_input_datum_field_bytes ctx call =
         "read-input-datum-field-bytes requires (script-hash, \
          field-index) and a RETURNING variable")
 
+(** [data-constr-tag data-var] — projects the Constr tag of a Data
+    Constr value as a raw integer. The argument is typically a
+    preamble-bound Data name like CURRENT-PROPOSAL,
+    CURRENT-CERTIFICATE, CURRENT-STAKE-CRED, or CURRENT-VOTER, or
+    a Data field of a LINKAGE record. Codegen emits
+    PFstPair (PUnConstrData data). *)
+and data_constr_tag ctx call =
+  match call.using_params, call.returning with
+  | [data_op], Some result ->
+      let data_term = Transform_expr.lift_operand_to_data ctx data_op in
+      let pair_var = fresh_var "dct_pair" in
+      let tag_var  = fresh_var "dct_tag"  in
+      bind_primop PUnConstrData [data_term] pair_var (
+        bind_primop PFstPair [TVar pair_var] tag_var (
+          TLet (result, TVar tag_var, mk_value VUnit)))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "data-constr-tag requires (data-var) and a RETURNING \
+         integer variable")
+
+(** Walk N TailLists into a Data list and project HEAD into a
+    raw unwrapped value via [unwrap_op] (PUnIData / PUnBData). *)
+and data_constr_field_walker ~unwrap_op ~kind_label ctx call =
+  match call.using_params, call.returning with
+  | [data_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              (Printf.sprintf
+                "data-constr-field-%s field-index must be an \
+                 integer literal" kind_label))
+      in
+      if field_idx < 0 then
+        Error.raise (InvalidCallUsage
+          (Printf.sprintf
+            "data-constr-field-%s field-index must be \
+             non-negative" kind_label));
+      let data_term = Transform_expr.lift_operand_to_data ctx data_op in
+      let pair_var   = fresh_var "dcf_pair"  in
+      let fields_var = fresh_var "dcf_flds"  in
+      let rec walk current_var n =
+        if n = 0 then
+          let head_var   = fresh_var "dcf_head"   in
+          let unwrap_var = fresh_var "dcf_unwrap" in
+          bind_primop PHeadList [TVar current_var] head_var (
+            bind_primop unwrap_op [TVar head_var] unwrap_var (
+              TLet (result, TVar unwrap_var, mk_value VUnit)))
+        else
+          let tail_var = fresh_var "dcf_tail" in
+          bind_primop PTailList [TVar current_var] tail_var (
+            walk tail_var (n - 1))
+      in
+      bind_primop PUnConstrData [data_term] pair_var (
+        bind_primop PSndPair [TVar pair_var] fields_var (
+          walk fields_var field_idx))
+  | _ ->
+      Error.raise (InvalidCallUsage
+        (Printf.sprintf
+          "data-constr-field-%s requires (data-var, field-index) \
+           and a RETURNING variable" kind_label))
+
+(** [data-constr-field-int data-var field-index] — projects the
+    Nth field of a Data Constr value as a raw integer. Assumes the
+    field is a Data Integer; runtime errors otherwise. *)
+and data_constr_field_int ctx call =
+  data_constr_field_walker ~unwrap_op:PUnIData ~kind_label:"int" ctx call
+
+(** [data-constr-field-bytes data-var field-index] — projects the
+    Nth field of a Data Constr value as a raw bytestring. Assumes
+    the field is a Data Bytestring; runtime errors otherwise. *)
+and data_constr_field_bytes ctx call =
+  data_constr_field_walker ~unwrap_op:PUnBData ~kind_label:"bytes" ctx call
+
 (** [count-tx-outputs-at-script script-hash] — folds over
     [txInfo.outputs] counting entries whose payment credential
     is a ScriptCredential matching [script-hash]. The symmetric
@@ -1056,6 +1130,13 @@ and transform_call_stmt ctx call =
     ("read-reference-input-datum-field-bytes", read_reference_input_datum_field_bytes);
     ("read-input-datum-field-int",   read_input_datum_field_int);
     ("read-input-datum-field-bytes", read_input_datum_field_bytes);
+    (* Generic Data Constr destructuring — for inspecting the
+       contents of preamble-bound Data names (CURRENT-PROPOSAL,
+       CURRENT-VOTER, CURRENT-CERTIFICATE, CURRENT-STAKE-CRED) or
+       arbitrary Data fields on LINKAGE records. *)
+    ("data-constr-tag",          data_constr_tag);
+    ("data-constr-field-int",    data_constr_field_int);
+    ("data-constr-field-bytes",  data_constr_field_bytes);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in
