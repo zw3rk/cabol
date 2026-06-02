@@ -55,10 +55,6 @@
           05 WS-EXPECTED-MINT    PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-EQN.
           05 WS-LHS              PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-DOUBLE-SUPPLY    PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-IDX-RANGE        PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-LINEAR-PART      PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-INNER            PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-RHS              PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-CHECK.
           05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
@@ -150,11 +146,10 @@
       *                        (SLOPE * (2*SUPPLY + DELTA-TOKENS - 1)
       *                         + 2 * BASE-PRICE)
            COMPUTE WS-LHS = 2 * DELTA-LOVELACE.
-           COMPUTE WS-DOUBLE-SUPPLY = 2 * SUPPLY.
-           COMPUTE WS-IDX-RANGE = WS-DOUBLE-SUPPLY + DELTA-TOKENS - 1.
-           COMPUTE WS-LINEAR-PART = SLOPE * WS-IDX-RANGE.
-           COMPUTE WS-INNER = WS-LINEAR-PART + 2 * BASE-PRICE.
-           COMPUTE WS-RHS = DELTA-TOKENS * WS-INNER.
+           COMPUTE WS-RHS =
+              DELTA-TOKENS *
+              (SLOPE * (2 * SUPPLY + DELTA-TOKENS - 1)
+               + 2 * BASE-PRICE).
            IF WS-LHS IS NOT EQUAL TO WS-RHS
               REJECT BECAUSE
                  "BUY price does not match curve"
@@ -177,11 +172,10 @@
       *                        (SLOPE * (2*SUPPLY - DELTA-TOKENS - 1)
       *                         + 2 * BASE-PRICE)
            COMPUTE WS-LHS = 2 * DELTA-LOVELACE.
-           COMPUTE WS-DOUBLE-SUPPLY = 2 * SUPPLY.
-           COMPUTE WS-IDX-RANGE = WS-DOUBLE-SUPPLY - DELTA-TOKENS - 1.
-           COMPUTE WS-LINEAR-PART = SLOPE * WS-IDX-RANGE.
-           COMPUTE WS-INNER = WS-LINEAR-PART + 2 * BASE-PRICE.
-           COMPUTE WS-RHS = DELTA-TOKENS * WS-INNER.
+           COMPUTE WS-RHS =
+              DELTA-TOKENS *
+              (SLOPE * (2 * SUPPLY - DELTA-TOKENS - 1)
+               + 2 * BASE-PRICE).
            IF WS-LHS IS NOT EQUAL TO WS-RHS
               REJECT BECAUSE
                  "SELL price does not match curve"
