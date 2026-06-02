@@ -4756,6 +4756,65 @@ run_test "valid: crowdsale burn -10 unconditional" "examples/complex/crowdsale_m
 run_test "invalid: crowdsale mint without pool spend" "examples/complex/crowdsale_mint.uplc" \
   "$(cs_m_ctx "$(cs_m_ti "List [$CS_USER_IN]" "$(cs_mint 50)")")" false
 
+# --- Test 149: multisig_rotation (3-of-N vault + key rotation) ---
+#
+# Distinct from the existing treasury contract (fixed signer set
+# with daily-limit + threshold approval): this one threads a
+# NONCE-bumped rotation through the signer set, so compromised or
+# retired keys can be replaced without tearing down the vault.
+echo ""
+echo "149. complex/multisig_rotation (threshold-spend + key rotation)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/multisig_rotation.cabol -o examples/complex/multisig_rotation.uplc -O 1 >/dev/null 2>&1
+MR_HASH="abababababababababababababababababababababcafe111111ab17"
+MR_S0="11111111111111111111111111111111111111111111111111111111"
+MR_S1="22222222222222222222222222222222222222222222222222222222"
+MR_S2="33333333333333333333333333333333333333333333333333333333"
+MR_RECV="44444444444444444444444444444444444444444444444444444444"
+MR_S0N="55555555555555555555555555555555555555555555555555555555"
+MR_S1N="66666666666666666666666666666666666666666666666666666666"
+MR_S2N="77777777777777777777777777777777777777777777777777777777"
+MR_Z28="00000000000000000000000000000000000000000000000000000000"
+MR_ADDR="Constr 0 [Constr 1 [B #${MR_HASH}], Constr 1 []]"
+MR_RECV_ADDR="Constr 0 [Constr 0 [B #${MR_RECV}], Constr 1 []]"
+MR_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+MR_DATUM_INIT="Constr 0 [B #${MR_S0}, B #${MR_S1}, B #${MR_S2}, I 2, I 5, I 10000000]"
+MR_DATUM_SPEND="Constr 0 [B #${MR_S0}, B #${MR_S1}, B #${MR_S2}, I 2, I 5, I 9000000]"
+MR_DATUM_ROT="Constr 0 [B #${MR_S0N}, B #${MR_S1N}, B #${MR_S2N}, I 3, I 6, I 10000000]"
+MR_DATUM_ROT_T0="Constr 0 [B #${MR_S0N}, B #${MR_S1N}, B #${MR_S2N}, I 0, I 6, I 10000000]"
+MR_DATUM_SPEND_SNEAK="Constr 0 [B #${MR_S0N}, B #${MR_S1N}, B #${MR_S2N}, I 2, I 5, I 9000000]"
+MR_IN="Constr 0 [$MR_REF, Constr 0 [$MR_ADDR, Map [(B #, Map [(B #, I 10000000)])], Constr 2 [${MR_DATUM_INIT}], Constr 1 []]]"
+mr_out () { echo "Constr 0 [$MR_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+mr_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
+MR_OUT_S=$(mr_out "$MR_DATUM_SPEND" 9000000)
+MR_OUT_R=$(mr_out "$MR_DATUM_ROT" 10000000)
+MR_OUT_T0=$(mr_out "$MR_DATUM_ROT_T0" 10000000)
+MR_OUT_SNEAK=$(mr_out "$MR_DATUM_SPEND_SNEAK" 9000000)
+MR_PAY=$(mr_pay "$MR_RECV_ADDR" 1000000)
+mr_ti () { echo "Constr 0 [List [$MR_IN], List [], ${1}, I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${2}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+mr_ctx () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$MR_REF, Constr 0 [$MR_DATUM_INIT]]]))"; }
+MR_RED_SPEND="Constr 0 [I 0, I 1, I 1, I 0, I 1000000, B #${MR_RECV}, B #${MR_Z28}, B #${MR_Z28}, B #${MR_Z28}, I 0]"
+MR_RED_SPEND_LOW="Constr 0 [I 0, I 1, I 0, I 0, I 1000000, B #${MR_RECV}, B #${MR_Z28}, B #${MR_Z28}, B #${MR_Z28}, I 0]"
+MR_RED_ROT="Constr 0 [I 1, I 1, I 1, I 0, I 0, B #${MR_Z28}, B #${MR_S0N}, B #${MR_S1N}, B #${MR_S2N}, I 3]"
+MR_RED_ROT_T0="Constr 0 [I 1, I 1, I 1, I 0, I 0, B #${MR_Z28}, B #${MR_S0N}, B #${MR_S1N}, B #${MR_S2N}, I 0]"
+MR_SIGS_2OF3="List [B #${MR_S0}, B #${MR_S1}]"
+MR_SIGS_1OF3="List [B #${MR_S0}]"
+MR_SIGS_EMPTY="List []"
+
+run_test "valid: SPEND 1M lovelace with 2-of-3 signers" "examples/complex/multisig_rotation.uplc" \
+  "$(mr_ctx "$(mr_ti "List [$MR_OUT_S, $MR_PAY]" "$MR_SIGS_2OF3")" "$MR_RED_SPEND")" true
+run_test "valid: ROTATE with 2-of-3 sigs installs new signer triple" "examples/complex/multisig_rotation.uplc" \
+  "$(mr_ctx "$(mr_ti "List [$MR_OUT_R]" "$MR_SIGS_2OF3")" "$MR_RED_ROT")" true
+run_test "invalid: SPEND with only 1-of-3 (below threshold=2)" "examples/complex/multisig_rotation.uplc" \
+  "$(mr_ctx "$(mr_ti "List [$MR_OUT_S, $MR_PAY]" "$MR_SIGS_1OF3")" "$MR_RED_SPEND_LOW")" false
+run_test "invalid: SPEND claims PRESENT-0=1 without actual signature" "examples/complex/multisig_rotation.uplc" \
+  "$(mr_ctx "$(mr_ti "List [$MR_OUT_S, $MR_PAY]" "$MR_SIGS_EMPTY")" "$MR_RED_SPEND")" false
+run_test "invalid: SPEND without paying recipient" "examples/complex/multisig_rotation.uplc" \
+  "$(mr_ctx "$(mr_ti "List [$MR_OUT_S]" "$MR_SIGS_2OF3")" "$MR_RED_SPEND")" false
+run_test "invalid: ROTATE with NEW-THRESHOLD=0" "examples/complex/multisig_rotation.uplc" \
+  "$(mr_ctx "$(mr_ti "List [$MR_OUT_T0]" "$MR_SIGS_2OF3")" "$MR_RED_ROT_T0")" false
+run_test "invalid: SPEND silently rotates signers in continuing datum" "examples/complex/multisig_rotation.uplc" \
+  "$(mr_ctx "$(mr_ti "List [$MR_OUT_SNEAK, $MR_PAY]" "$MR_SIGS_2OF3")" "$MR_RED_SPEND")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
