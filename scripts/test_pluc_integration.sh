@@ -4681,6 +4681,81 @@ run_test "invalid: CANCEL without subscriber signature" "examples/complex/subscr
 run_test "invalid: CANCEL without paying subscriber" "examples/complex/subscription.uplc" \
   "$(s_ctx "$(s_ti "List []" "$S_VR_ANY" "List [B #${S_SUBR}]")" "$S_RED_CN")" false
 
+# --- Test 147-148: crowdsale pool + mint ---
+#
+# Time-bounded fixed-price token sale. Sale parameters baked into
+# the validator at compile time as WORKING-STORAGE constants;
+# datum carries only the mutable ADMIN-PKH + (TOKENS-SOLD,
+# LOVELACE-RAISED) accumulators. Companion mint policy gates
+# positive mints on the pool UTxO being spent so the pool
+# validator's price + hard-cap checks run in the same tx.
+echo ""
+echo "147. complex/crowdsale_pool (time-bounded fixed-price sale)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/crowdsale_pool.cabol -o examples/complex/crowdsale_pool.uplc -O 1 >/dev/null 2>&1
+CS_HASH="abababababababababababababababababababababcafe5011550100"
+CS_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CS_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+CS_TOK_POL="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+CS_TOK_NAME="544b7878"
+CS_ADDR="Constr 0 [Constr 1 [B #${CS_HASH}], Constr 1 []]"
+CS_ADMIN_ADDR="Constr 0 [Constr 0 [B #${CS_ADMIN}], Constr 1 []]"
+CS_REF="Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]"
+CS_DATUM_INIT="Constr 0 [B #${CS_ADMIN}, I 0, I 0]"
+CS_DATUM_AFTER="Constr 0 [B #${CS_ADMIN}, I 50, I 5000]"
+CS_DATUM_END="Constr 0 [B #${CS_ADMIN}, I 50, I 5000]"
+CS_IN_INIT="Constr 0 [$CS_REF, Constr 0 [$CS_ADDR, Map [(B #, Map [(B #, I 0)])], Constr 2 [${CS_DATUM_INIT}], Constr 1 []]]"
+CS_IN_END="Constr 0 [$CS_REF, Constr 0 [$CS_ADDR, Map [(B #, Map [(B #, I 5000)])], Constr 2 [${CS_DATUM_END}], Constr 1 []]]"
+cs_out () { echo "Constr 0 [$CS_ADDR, Map [(B #, Map [(B #, I ${2})])], Constr 2 [${1}], Constr 1 []]"; }
+cs_pay () { echo "Constr 0 [${1}, Map [(B #, Map [(B #, I ${2})])], Constr 0 [], Constr 1 []]"; }
+cs_mint () { echo "Map [(B #${CS_TOK_POL}, Map [(B #${CS_TOK_NAME}, I ${1})])]"; }
+CS_MINT_NONE="Map []"
+CS_OUT_CONT=$(cs_out "$CS_DATUM_AFTER" 5000)
+CS_PAY_5K=$(cs_pay "$CS_ADMIN_ADDR" 5000)
+CS_VR_IN="Constr 0 [Constr 0 [Constr 1 [I 1500], B #01], Constr 0 [Constr 1 [I 1600], B #01]]"
+CS_VR_BEFORE="Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 800], B #01]]"
+CS_VR_AFTER="Constr 0 [Constr 0 [Constr 1 [I 2500], B #01], Constr 0 [Constr 1 [I 2600], B #01]]"
+cs_ti_init () { echo "Constr 0 [List [$CS_IN_INIT], List [], ${1}, I 0, ${2}, List [], Map [], ${3}, ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cs_ti_end () { echo "Constr 0 [List [$CS_IN_END], List [], ${1}, I 0, ${2}, List [], Map [], ${3}, ${4}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cs_ctx_init () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CS_REF, Constr 0 [$CS_DATUM_INIT]]]))"; }
+cs_ctx_end () { echo "(con data (Constr 0 [${1}, ${2}, Constr 1 [$CS_REF, Constr 0 [$CS_DATUM_END]]]))"; }
+CS_RED_C="Constr 0 [I 0, I 50, I 5000]"
+CS_RED_CBP="Constr 0 [I 0, I 50, I 4999]"
+CS_RED_CBIG="Constr 0 [I 0, I 11000, I 1100000]"
+CS_RED_WD="Constr 0 [I 1, I 0, I 0]"
+
+run_test "valid: CONTRIBUTE 50 tokens for 5000 lovelace within window" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_init "$(cs_ti_init "List [$CS_OUT_CONT]" "$(cs_mint 50)" "$CS_VR_IN" "List []")" "$CS_RED_C")" true
+run_test "valid: WITHDRAW after end admin signs" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_end "$(cs_ti_end "List [$CS_PAY_5K]" "$CS_MINT_NONE" "$CS_VR_AFTER" "List [B #${CS_ADMIN}]")" "$CS_RED_WD")" true
+run_test "invalid: CONTRIBUTE off-curve price (5000 expected vs 4999)" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_init "$(cs_ti_init "List [$CS_OUT_CONT]" "$(cs_mint 50)" "$CS_VR_IN" "List []")" "$CS_RED_CBP")" false
+run_test "invalid: CONTRIBUTE before sale window opens" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_init "$(cs_ti_init "List [$CS_OUT_CONT]" "$(cs_mint 50)" "$CS_VR_BEFORE" "List []")" "$CS_RED_C")" false
+run_test "invalid: CONTRIBUTE after sale window closes" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_init "$(cs_ti_init "List [$CS_OUT_CONT]" "$(cs_mint 50)" "$CS_VR_AFTER" "List []")" "$CS_RED_C")" false
+run_test "invalid: CONTRIBUTE exceeds HARD-CAP-TOKENS" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_init "$(cs_ti_init "List [$CS_OUT_CONT]" "$(cs_mint 11000)" "$CS_VR_IN" "List []")" "$CS_RED_CBIG")" false
+run_test "invalid: WITHDRAW before sale ends" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_end "$(cs_ti_end "List [$CS_PAY_5K]" "$CS_MINT_NONE" "$CS_VR_IN" "List [B #${CS_ADMIN}]")" "$CS_RED_WD")" false
+run_test "invalid: WITHDRAW without admin signature" "examples/complex/crowdsale_pool.uplc" \
+  "$(cs_ctx_end "$(cs_ti_end "List [$CS_PAY_5K]" "$CS_MINT_NONE" "$CS_VR_AFTER" "List [B #${CS_OTHER}]")" "$CS_RED_WD")" false
+
+echo ""
+echo "148. complex/crowdsale_mint (mint gated by pool spend)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/crowdsale_mint.cabol -o examples/complex/crowdsale_mint.uplc -O 1 >/dev/null 2>&1
+CS_USER_REF="Constr 0 [B #babe000000000000000000000000000000000000000000000000cafe, I 0]"
+CS_USER_ADDR="Constr 0 [Constr 0 [B #${CS_OTHER}], Constr 1 []]"
+CS_USER_IN="Constr 0 [$CS_USER_REF, Constr 0 [$CS_USER_ADDR, Map [], Constr 0 [], Constr 1 []]]"
+cs_m_ti () { echo "Constr 0 [${1}, List [], List [], I 0, ${2}, List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+cs_m_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [], Constr 0 [B #${CS_TOK_POL}]]))"; }
+
+run_test "valid: crowdsale mint with pool UTxO spent" "examples/complex/crowdsale_mint.uplc" \
+  "$(cs_m_ctx "$(cs_m_ti "List [$CS_IN_INIT]" "$(cs_mint 50)")")" true
+run_test "valid: crowdsale burn -10 unconditional" "examples/complex/crowdsale_mint.uplc" \
+  "$(cs_m_ctx "$(cs_m_ti "List [$CS_USER_IN]" "$(cs_mint -10)")")" true
+run_test "invalid: crowdsale mint without pool spend" "examples/complex/crowdsale_mint.uplc" \
+  "$(cs_m_ctx "$(cs_m_ti "List [$CS_USER_IN]" "$(cs_mint 50)")")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
