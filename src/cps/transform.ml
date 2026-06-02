@@ -234,7 +234,34 @@ and transform_stmt_body ctx stmt =
          doesn't matter semantically (each extra reads the same
          primary value); shadowing keeps them all in scope for
          the rest of the procedure body. *)
-      let expr_term = Transform_expr.transform_arith_expr ctx expr in
+      let raw_term = Transform_expr.transform_arith_expr ctx expr in
+      (* When the COMPUTE expression is a single-leaf AEOperand
+         that resolves to a Data value (LINKAGE field), the
+         expression transform returns the raw Data without
+         applying UnIData / UnBData — AEBinary and CondCompare
+         handle the unwrap on bound operands via maybe_unwrap_int,
+         but a bare AEOperand short-circuits past that. Detect
+         this here and wrap so the destination ends up holding a
+         raw integer / bytestring rather than Data Integer /
+         Data Bytestring. Without this, contracts had to write
+         the `COMPUTE WS = 0 + LINKAGE-INT` workaround that
+         surfaced in QW3 (crowdsale_pool) and QW4
+         (multisig_rotation). *)
+      let expr_term =
+        match expr.node with
+        | AEOperand _
+          when Transform_expr.is_linkage_field_expr ctx expr ->
+            let bound = fresh_var "compute_raw" in
+            let unwrap_op =
+              if Transform_expr.is_bytestring_expr ctx expr
+              then PUnBData else PUnIData
+            in
+            let unwrapped = fresh_var "compute_unwrap" in
+            TLet (bound, raw_term,
+              bind_primop unwrap_op [TVar bound] unwrapped
+                (TVar unwrapped))
+        | _ -> raw_term
+      in
       let chain =
         List.fold_right
           (fun extra acc -> TLet (extra, TVar dest, acc))

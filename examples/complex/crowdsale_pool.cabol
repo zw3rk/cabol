@@ -125,7 +125,7 @@
               REJECT BECAUSE "hard cap exceeded"
            END-IF.
       *
-           COMPUTE WS-PRICE-LHS = 0 + DELTA-LOVELACE.
+           COMPUTE WS-PRICE-LHS = DELTA-LOVELACE.
            COMPUTE WS-PRICE-RHS = DELTA-TOKENS * WS-PRICE-PER-TOKEN.
            IF WS-PRICE-LHS IS NOT EQUAL TO WS-PRICE-RHS
               REJECT BECAUSE

@@ -163,15 +163,12 @@
            END-IF.
       *
       *    Continuing vault: same signers / threshold / nonce,
-      *    balance decremented. Forcing arithmetic on the LINKAGE
-      *    fields ensures they round-trip through UnIData on the
-      *    way out (see project memory: COMPUTE-without-arithmetic
-      *    bug).
+      *    balance decremented.
            MOVE SIGNER-0 TO WS-EXPECTED-S0.
            MOVE SIGNER-1 TO WS-EXPECTED-S1.
            MOVE SIGNER-2 TO WS-EXPECTED-S2.
-           COMPUTE WS-EXPECTED-THRESH = 0 + THRESHOLD.
-           COMPUTE WS-NEW-NONCE       = 0 + NONCE.
+           COMPUTE WS-EXPECTED-THRESH = THRESHOLD.
+           COMPUTE WS-NEW-NONCE       = NONCE.
            COMPUTE WS-NEW-BALANCE     = POOL-BALANCE - AMOUNT.
       *
       *    ===================== ROTATE =====================
@@ -186,8 +183,8 @@
            MOVE NEW-SIGNER-0 TO WS-EXPECTED-S0.
            MOVE NEW-SIGNER-1 TO WS-EXPECTED-S1.
            MOVE NEW-SIGNER-2 TO WS-EXPECTED-S2.
-           COMPUTE WS-EXPECTED-THRESH = 0 + NEW-THRESHOLD.
+           COMPUTE WS-EXPECTED-THRESH = NEW-THRESHOLD.
            COMPUTE WS-NEW-NONCE       = NONCE + 1.
-           COMPUTE WS-NEW-BALANCE     = 0 + POOL-BALANCE.
+           COMPUTE WS-NEW-BALANCE     = POOL-BALANCE.
       *
        END CONTRACT MULTISIG-ROTATION.
