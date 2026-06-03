@@ -144,9 +144,119 @@ and transform_operand ctx = function
   | OpInteger n -> mk_value (VInt n)
   | OpBool b -> mk_value (VBool b)
   | OpArrayAccess (arr, indices) -> (
-      (* Check if arr is a sub-field of an OCCURS group.
-         If so, split access: group → array index → sub-field extraction.
-         Otherwise, use the existing flat array access. *)
+      (* MAP-OF dispatch (#163): if [arr] was declared with a
+         MAP-OF KEY-TYPE TO VALUE-TYPE clause, the parenthesised
+         indices are a KEY lookup, not OCCURS positional access.
+         Emit a fix-combinator walker that scans the map's
+         entries, returning the matching value (or runtime error
+         on a missing key). Key lifting and value unwrap are
+         driven by the declared key/value types. *)
+      match List.assoc_opt arr ctx.map_fields with
+      | Some md ->
+          let key_op = match indices with
+            | [k] -> k
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "MAP-OF lookup currently requires exactly one \
+                   key argument")
+          in
+          let map_term = transform_identifier ctx arr in
+          let raw_key  = transform_operand ctx key_op in
+          (* Lift the key operand to Data. Skip the lift if the
+             operand is already-Data (LINKAGE field, CURRENT-*,
+             data-bound name); the same already_data check used by
+             lift_operand_to_data, repeated here because that
+             function is defined later in this file and the let-rec
+             chain doesn't include it. *)
+          let key_already_data =
+            match key_op with
+            | Cabol_common.Ast.OpIdentifier id ->
+                id = "CURRENT-POLICY-ID"
+                || id = "CURRENT-CERTIFICATE"
+                || id = "CURRENT-STAKE-CRED"
+                || id = "CURRENT-VOTER"
+                || id = "CURRENT-PROPOSAL"
+                || Utils.is_data_bound id
+                || List.mem id ctx.select_utxo_names
+                || List.mem id ctx.select_script_names
+                || Field_resolver.find_field_hierarchical
+                     ctx.linkage_records ctx.linkage_param_names id <> None
+            | Cabol_common.Ast.OpArrayAccess _ -> true
+            | _ -> false
+          in
+          let key_data =
+            if key_already_data then raw_key
+            else
+              let lift_op = match md.key_type with
+                | MapBytestring -> PBData
+                | MapInteger -> PIData
+                | MapData -> PBData  (* unreachable for well-typed *)
+              in
+              let lifted = fresh_var "mapk" in
+              bind_primop lift_op [raw_key] lifted (TVar lifted)
+          in
+          let walker_fn = fresh_var "map_walker" in
+          let entries_var = fresh_var "map_entries" in
+          let lst_param = fresh_var "mw_lst" in
+          let key_param = fresh_var "mw_key" in
+          let k_null = fresh_cont "mw_null" in
+          let null_result = fresh_var "mw_null_r" in
+          let k_head = fresh_cont "mw_head" in
+          let k_eq   = fresh_cont "mw_eq"   in
+          let k_tail = fresh_cont "mw_tail" in
+          let k_kdata = fresh_cont "mw_kd" in
+          let k_vdata = fresh_cont "mw_vd" in
+          let is_null = fresh_var "mw_isnull" in
+          let head_val = fresh_var "mw_head" in
+          let entry_k = fresh_var "mw_ek" in
+          let entry_v = fresh_var "mw_ev" in
+          let is_eq = fresh_var "mw_iseq" in
+          let tail_val = fresh_var "mw_tail" in
+          let check_body =
+            TLetCont (k_null, [null_result], TVar null_result,
+              TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+                TIf (
+                  TLet ("zero", mk_value (VInt 0),
+                    TPrimApp (PEq, [TVar is_null; TVar "zero"], k_null)),
+                  TError "MAP key not found",
+                  TLetCont (k_head, [head_val],
+                    TLetCont (k_kdata, [entry_k],
+                      TLetCont (k_eq, [is_eq],
+                        TIf (TVar is_eq,
+                          TLetCont (k_vdata, [entry_v],
+                            TVar entry_v,
+                            TPrimApp (PSndPair, [TVar head_val], k_vdata)),
+                          TLetCont (k_tail, [tail_val],
+                            TApp (TVar walker_fn,
+                              [TVar tail_val; TVar key_param]),
+                            TPrimApp (PTailList, [TVar lst_param], k_tail))),
+                        TPrimApp (PEqualsData,
+                          [TVar entry_k; TVar key_param], k_eq)),
+                      TPrimApp (PFstPair, [TVar head_val], k_kdata)),
+                    TPrimApp (PHeadList, [TVar lst_param], k_head)))))
+          in
+          let walker_fix =
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar "self";
+                TApp (mk_value (VBuiltin "lambda"), [
+                  TVar lst_param;
+                  TApp (mk_value (VBuiltin "lambda"), [
+                    TVar key_param;
+                    TLet (walker_fn, TVar "self", check_body)])])])])
+          in
+          (* The walker returns the matching SndPair as raw Data.
+             Consumers (CondCompare, COMPUTE, MOVE) already apply
+             the right unwrap via is_linkage_field_expr — which
+             returns true for any AEOperand(OpArrayAccess) and
+             routes through maybe_unwrap_int / maybe_unwrap_bs.
+             Trying to unwrap here too would double-unwrap. *)
+          let _ = md.value_type in
+          bind_primop PUnMapData [map_term] entries_var (
+            TLet (walker_fn, walker_fix,
+              TApp (TApp (TVar walker_fn, [TVar entries_var]),
+                            [key_data])))
+      | None ->
       match Field_resolver.find_occurs_parent
               ctx.linkage_records ctx.linkage_param_names arr with
       | Some occurs_info ->

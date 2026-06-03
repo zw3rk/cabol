@@ -130,6 +130,17 @@ type value_or_condition =
   | Condition of condition node
   | RangeCond of operand * operand  (** WHEN low THRU high *)
 
+(** Element type of a Plutus Map declared via MAP-OF KEY TO VALUE *)
+type map_type =
+  | MapBytestring
+  | MapInteger
+  | MapData
+
+type map_decl = {
+  key_type : map_type;
+  value_type : map_type;
+}
+
 type data_description = {
   level : level_number;
   name : identifier;
@@ -139,6 +150,7 @@ type data_description = {
   value : operand option;
   redefines : identifier option; (* REDEFINES clause *)
   field_index : int option; (* FIELD-INDEX clause: explicit txInfo field position *)
+  map_of : map_decl option;  (* MAP-OF KEY TO VALUE clause *)
   subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)

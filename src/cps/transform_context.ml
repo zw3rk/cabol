@@ -50,6 +50,11 @@ type context = {
       inline at the call site so that ADD / MOVE / etc. mutations
       threaded through TLet shadows survive across the PERFORM into
       subsequent statements. *)
+  map_fields : (identifier * map_decl) list;
+  (** Identifiers declared with [MAP-OF KEY-TYPE TO VALUE-TYPE].
+      Used by OpArrayAccess lowering to dispatch onto a Plutus
+      Map walker rather than an OCCURS positional access, and by
+      FOR EACH iteration to decide which leaf-unwrap to apply. *)
   current_loop_exit_flag : var option;
   (** When transforming the body of a PERFORM whose static body
       contains EXIT PERFORM, set to [Some flag_var] — the CPS var
@@ -78,6 +83,7 @@ let empty_context =
     select_script_names = [];
     local_overrides = [];
     paragraph_bodies = [];
+    map_fields = [];
     current_loop_exit_flag = None;
   }
 

@@ -1469,6 +1469,33 @@ let transform_data_division data_div =
   in
   let redefines = ws_redefines @ linkage_redefines in
 
+  (* Collect MAP-OF-declared identifiers from both WORKING-STORAGE
+     and LINKAGE. Recurses into subordinates so a level-05
+     MAP-OF inside a level-01 group is captured. *)
+  let collect_map_fields entries =
+    let rec scan acc entries =
+      List.fold_left (fun acc e ->
+        match e.node with
+        | DataDescription d ->
+            let acc =
+              match d.map_of with
+              | Some md -> (d.name, md) :: acc
+              | None -> acc
+            in
+            scan acc d.subordinates
+        | ConditionName _ -> acc
+      ) acc entries
+    in
+    scan [] entries
+  in
+  let ws_map_fields = collect_map_fields data_div.node.working_storage in
+  let linkage_map_fields =
+    List.fold_left (fun acc (_name, _loc, entries) ->
+      collect_map_fields entries @ acc
+    ) [] data_div.node.linkage_records
+  in
+  let map_fields = ws_map_fields @ linkage_map_fields in
+
   let ctx =
     {
       empty_context with
@@ -1478,6 +1505,7 @@ let transform_data_division data_div =
       condition_values;
       redefines;
       working_storage_entries = data_div.node.working_storage;
+      map_fields;
     }
   in
 

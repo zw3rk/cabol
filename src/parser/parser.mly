@@ -37,7 +37,7 @@ let opt_value = function
 %token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
-%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE
+%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
@@ -259,9 +259,10 @@ data_description_entry_non_01:
     pic = option(pic_clause)
     usage = option(usage_clause)
     occurs = option(occurs_clause)
+    map_of = option(map_of_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; subordinates = [] })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; map_of; subordinates = [] })
               $startpos(name) $endpos }
 
 level_number_non_01:
@@ -284,10 +285,20 @@ data_description_entry:
     pic = option(pic_clause)
     usage = option(usage_clause)
     occurs = option(occurs_clause)
+    map_of = option(map_of_clause)
     value = option(value_clause)
     DOT
-    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; subordinates = [] })
+    { mk_node (DataDescription { level; name; picture = pic; usage; occurs; value; redefines; field_index; map_of; subordinates = [] })
               $startpos(name) $endpos }
+
+map_of_clause:
+  | MAP_OF k = map_type TO v = map_type
+    { { key_type = k; value_type = v } }
+
+map_type:
+  | BYTESTRING { MapBytestring }
+  | INTEGER    { MapInteger }
+  | DATA       { MapData }
 
 condition_name_entry:
   | LEVEL88 name = condition_name VALUE IS lit = STRING_LITERAL DOT

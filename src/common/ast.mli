@@ -126,6 +126,25 @@ type value_or_condition =
 
 (** {1 Data Descriptions} *)
 
+(** Element type of a Plutus Map declared via [MAP-OF KEY TO VALUE].
+    Each end is one of:
+      BYTESTRING — Data Bytestring (PIC X-like)
+      INTEGER    — Data Integer (PIC S9 COMP-5-like)
+      DATA       — raw Data (Constr, Map, List, etc.) *)
+type map_type =
+  | MapBytestring
+  | MapInteger
+  | MapData
+
+(** [map_decl] captures the (key, value) types of a MAP-OF
+    declaration. v1 supports the flat product; future extension
+    could allow nested maps as the value side
+    ([MAP-OF BYTESTRING TO MAP-OF BYTESTRING TO INTEGER] etc.). *)
+type map_decl = {
+  key_type : map_type;
+  value_type : map_type;
+}
+
 type data_description = {
   level : level_number;
   name : identifier;
@@ -135,6 +154,7 @@ type data_description = {
   value : operand option;
   redefines : identifier option; (* REDEFINES clause *)
   field_index : int option; (* FIELD-INDEX clause: explicit txInfo field position *)
+  map_of : map_decl option;  (** MAP-OF KEY-TYPE TO VALUE-TYPE clause *)
   subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)

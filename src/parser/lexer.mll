@@ -284,6 +284,9 @@ rule token = parse
       | "FROM" -> FROM
       | "UNTIL" -> UNTIL
       | "END-PERFORM" -> END_PERFORM
+      | "MAP-OF" -> MAP_OF
+      | "BYTESTRING" -> BYTESTRING
+      | "INTEGER" -> INTEGER
       | "EXIT" -> EXIT
       | "CONTINUE" -> CONTINUE
       | "MOVE" -> MOVE
@@ -589,6 +592,9 @@ let string_of_token = function
   | Parser.FROM -> "FROM"
   | Parser.UNTIL -> "UNTIL"
   | Parser.END_PERFORM -> "END-PERFORM"
+  | Parser.MAP_OF -> "MAP-OF"
+  | Parser.BYTESTRING -> "BYTESTRING"
+  | Parser.INTEGER -> "INTEGER"
   | Parser.EXIT -> "EXIT"
   | Parser.CONTINUE -> "CONTINUE"
   | Parser.MOVE -> "MOVE"
