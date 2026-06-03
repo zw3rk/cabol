@@ -126,6 +126,14 @@ let rec collect_stmt_locs value_map acc stmt =
           List.fold_left (collect_stmt_locs value_map) acc'' body
       | PerformUntil { until; body } ->
           let acc' = collect_condition_locs value_map acc until in
+          List.fold_left (collect_stmt_locs value_map) acc' body
+      | PerformVaryingMap { key_var; value_var; map_name; body } ->
+          let acc' =
+            (key_var, stmt.loc)
+            :: (value_var, stmt.loc)
+            :: (map_name, stmt.loc)
+            :: acc
+          in
           List.fold_left (collect_stmt_locs value_map) acc' body)
       
   | DisplayStmt op ->

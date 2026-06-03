@@ -176,6 +176,11 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
             List.iter check_statement body
         | PerformUntil { until; body } ->
             check_condition until;
+            List.iter check_statement body
+        | PerformVaryingMap { key_var; value_var; map_name; body } ->
+            check_identifier key_var stmt.loc;
+            check_identifier value_var stmt.loc;
+            check_identifier map_name stmt.loc;
             List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
     | MoveCorresponding (src, dest) ->

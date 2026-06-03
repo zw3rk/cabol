@@ -109,7 +109,8 @@ let extract_folding_ranges (ast : program) =
             (* Simple PERFORM / PERFORM THRU don't need folding *)
             ()
         | PerformVarying { body; _ }
-        | PerformUntil { body; _ } ->
+        | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ } ->
             (* Fold PERFORM blocks with body *)
             if stmt.loc.line_start < stmt.loc.line_end then
               add_range_if_multiline stmt.loc;

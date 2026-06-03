@@ -350,6 +350,12 @@ and show_perform_stmt = function
         (show_condition until.node)
         (String.concat "\n        "
            (List.map (fun s -> show_statement s.node) body))
+  | PerformVaryingMap { key_var; value_var; map_name; body } ->
+      Printf.sprintf
+        "PERFORM VARYING %s, %s IN %s\n        %s\n    END-PERFORM"
+        key_var value_var map_name
+        (String.concat "\n        "
+           (List.map (fun s -> show_statement s.node) body))
 
 (** Show data description *)
 let rec show_data_description dd =

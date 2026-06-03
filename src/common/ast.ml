@@ -335,6 +335,15 @@ and perform_stmt =
       until : condition node;
       body : statement node list;
     }
+  | PerformVaryingMap of {
+      key_var : identifier;
+      value_var : identifier;
+      map_name : identifier;
+      body : statement node list;
+    }
+    (** [PERFORM VARYING <key>, <val> IN <map-name> ... END-PERFORM] —
+        binds key_var and value_var to each entry's key and value as
+        raw Data, iterates once per entry. *)
 
 type sentence = statement node list
 (** Sentence is a list of statements terminated by period *)

@@ -18,6 +18,14 @@ module Error = Transform_error
 
 let fresh_var = Utils.fresh_var
 let fresh_cont = Utils.fresh_cont
+
+(** Bind a primop result to a variable via a fresh identity
+    continuation. Mirrors the helper of the same name in
+    [transform.ml] / [transform_v3_helpers.ml]; replicated here so
+    PERFORM transforms don't have to import transform.ml. *)
+let bind_primop op args result_var body =
+  let k = fresh_cont "perf" in
+  TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 let mk_var = Utils.mk_var
 let mk_value = Utils.mk_value
 
@@ -199,6 +207,8 @@ let collect_body_mutations stmts =
     | PerformStmt (PerformVarying { body; _ }) ->
         List.fold_left collect acc body
     | PerformStmt (PerformUntil { body; _ }) ->
+        List.fold_left collect acc body
+    | PerformStmt (PerformVaryingMap { body; _ }) ->
         List.fold_left collect acc body
     | _ -> acc
   in
@@ -479,6 +489,136 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       TApp (mk_var loop_var, accumulator_inits))
   end
 
+(** [transform_perform_varying_map] — iterate the entries of a
+    Plutus Map. The map name must be declared with MAP-OF;
+    [ctx.map_fields] supplies the key/value types so the per-
+    iteration bindings of [key_var] and [value_var] can be
+    unwrapped at the right type (raw bytestring for BYTESTRING,
+    raw int for INTEGER, raw Data otherwise — registered via
+    [Utils.mark_data_bound] in the DATA case so subsequent
+    references skip the re-lift).
+
+    Loop-accumulator threading mirrors [transform_perform_varying]:
+    mutated WS variables are detected via
+    [collect_body_mutations], shadowed in [local_overrides], and
+    threaded through the fix combinator as additional lambda
+    parameters so updates persist across iterations. *)
+let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
+    ctx ~rest_stmts ~key_var ~value_var ~map_name body =
+  let map_decl =
+    match List.assoc_opt map_name ctx.map_fields with
+    | Some md -> md
+    | None ->
+        Error.raise (UnsupportedPattern
+          (Printf.sprintf
+            "PERFORM VARYING %s, %s IN %s — %s must be declared \
+             MAP-OF KEY TO VALUE"
+            key_var value_var map_name map_name))
+  in
+  (* Resolve the map identifier to its raw Data term BEFORE we
+     install the local_overrides for key_var/value_var, otherwise
+     a map_name colliding with a body-mutated accumulator would
+     resolve to the lambda param. *)
+  let map_term = Transform_expr.transform_identifier ctx map_name in
+
+  let mutated = collect_body_mutations body in
+  let accumulators =
+    List.filter (fun v -> v <> key_var && v <> value_var) mutated in
+  let inner_overrides =
+    (key_var, key_var)
+    :: (value_var, value_var)
+    :: List.map (fun acc -> (acc, acc)) accumulators
+    @ ctx.local_overrides
+  in
+  (* Mark key_var / value_var as Data-bound when the declaration
+     types them as DATA, so a downstream CALL "data-constr-tag"
+     etc. on them skips the PIData re-lift. *)
+  (match map_decl.key_type with
+   | MapData -> Utils.mark_data_bound key_var
+   | _ -> ());
+  (match map_decl.value_type with
+   | MapData -> Utils.mark_data_bound value_var
+   | _ -> ());
+
+  let body_ctx = {
+    ctx with
+    local_overrides = inner_overrides;
+    current_loop_exit_flag = None;  (* EXIT PERFORM unsupported in v1 *)
+  } in
+  let rest_term =
+    if rest_stmts = [] then mk_value VUnit
+    else transform_stmts body_ctx rest_stmts
+  in
+  let accumulator_inits =
+    List.map (make_accumulator_init ctx) accumulators
+  in
+  let body_term = transform_stmts body_ctx body in
+
+  let loop_var = fresh_var "mloop"   in
+  let lst_var  = fresh_var "mlst"    in
+  let entries_var = fresh_var "mentries" in
+
+  let unwrap_op_for = function
+    | MapBytestring -> Some PUnBData
+    | MapInteger -> Some PUnIData
+    | MapData -> None
+  in
+  let bind_key raw_k body =
+    match unwrap_op_for map_decl.key_type with
+    | None -> TLet (key_var, TVar raw_k, body)
+    | Some op -> bind_primop op [TVar raw_k] key_var body
+  in
+  let bind_val raw_v body =
+    match unwrap_op_for map_decl.value_type with
+    | None -> TLet (value_var, TVar raw_v, body)
+    | Some op -> bind_primop op [TVar raw_v] value_var body
+  in
+
+  let recursive_call =
+    TApp (mk_var "self",
+      TVar "mtail" :: List.map mk_var accumulators)
+  in
+  let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+
+  let head_var = fresh_var "mhead" in
+  let raw_k    = fresh_var "mraw_k" in
+  let raw_v    = fresh_var "mraw_v" in
+  let is_empty = fresh_var "mempty" in
+  let is_zero  = fresh_var "miszero" in
+
+  let iter_body =
+    bind_primop PListLength [TVar lst_var] is_empty (
+      TLet ("mzero", mk_value (VInt 0),
+        bind_primop PEq [TVar is_empty; TVar "mzero"] is_zero (
+          TIf (TVar is_zero,
+            rest_term,
+            bind_primop PHeadList [TVar lst_var] head_var (
+              bind_primop PFstPair [TVar head_var] raw_k (
+                bind_primop PSndPair [TVar head_var] raw_v (
+                  bind_key raw_k (
+                    bind_val raw_v (
+                      bind_primop PTailList [TVar lst_var] "mtail"
+                        body_with_recurse)))))))))
+  in
+  let wrapped_body = List.fold_right (fun acc inner ->
+    TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
+  ) accumulators iter_body in
+
+  let fix_term =
+    TApp (mk_value (VBuiltin "fix"), [
+      TApp (mk_value (VBuiltin "lambda"), [
+        mk_var "self";
+        TApp (mk_value (VBuiltin "lambda"), [
+          mk_var lst_var;
+          wrapped_body
+        ])
+      ])
+    ])
+  in
+  TLet (loop_var, fix_term,
+    bind_primop PUnMapData [map_term] entries_var (
+      TApp (mk_var loop_var, TVar entries_var :: accumulator_inits)))
+
 (** Top-level PERFORM dispatcher (no rest threading — used when the
     PERFORM is the only / final statement of its enclosing list). *)
 let transform_perform_stmt (transform_stmts : transform_stmts_fn)
@@ -491,6 +631,9 @@ let transform_perform_stmt (transform_stmts : transform_stmts_fn)
       transform_perform_varying transform_stmts ctx ~rest_stmts:[] varying from by until body
   | PerformUntil { until; body } ->
       transform_perform_until transform_stmts ctx ~rest_stmts:[] until body
+  | PerformVaryingMap { key_var; value_var; map_name; body } ->
+      transform_perform_varying_map transform_stmts ctx ~rest_stmts:[]
+        ~key_var ~value_var ~map_name body
 
 (** PERFORM dispatcher WITH rest threading (#157). [rest_stmts] are
     the statements that follow the PERFORM in the enclosing list.
@@ -523,3 +666,6 @@ let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
         varying from by until body
   | PerformUntil { until; body } ->
       transform_perform_until transform_stmts ctx ~rest_stmts until body
+  | PerformVaryingMap { key_var; value_var; map_name; body } ->
+      transform_perform_varying_map transform_stmts ctx ~rest_stmts
+        ~key_var ~value_var ~map_name body

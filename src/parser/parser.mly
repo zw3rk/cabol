@@ -523,6 +523,13 @@ perform_statement:
                                               by = mk_node by_val $startpos(by_val) $endpos(by_val);
                                               until = until_cond;
                                               body })) $startpos $endpos }
+  | PERFORM VARYING key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
+    IN map_name = IDENTIFIER
+    body = nonempty_list(statement)
+    END_PERFORM
+    { mk_node (PerformStmt (PerformVaryingMap {
+        key_var; value_var = val_var; map_name; body
+      })) $startpos $endpos }
   | PERFORM UNTIL until_cond = condition
     body = nonempty_list(statement)
     END_PERFORM
