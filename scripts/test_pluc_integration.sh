@@ -4848,6 +4848,50 @@ run_test "invalid: proposal without admin signature" "examples/complex/conway_da
 run_test "invalid: GovAction is InfoAction not TreasuryWithdrawals" "examples/complex/conway_dao_propose.uplc" \
   "$(cdp_ctx "$(cdp_ti "$CDP_SIG_A")" "$CDP_PROP_WRONG_ACTION")" false
 
+# --- Test 151: conway_treasury_propose (Map-driven Conway demo) ---
+#
+# Exercises the full Map compiler surface shipped this round:
+# MAP-OF declaration, data-constr-field-data drill-down,
+# PERFORM VARYING K, V IN map iteration with both per-recipient
+# cap and aggregate-cap enforcement. Real workflow that a DRep
+# proposing treasury withdrawals would need.
+echo ""
+echo "151. complex/conway_treasury_propose (Conway TreasuryWithdrawals proposer with Map iteration)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/conway_treasury_propose.cabol -o examples/complex/conway_treasury_propose.uplc -O 1 >/dev/null 2>&1
+CTP_ADMIN="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CTP_OTHER="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+CTP_RA1="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+CTP_RA2="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+CTP_RA3="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+CTP_WITHDRAW_OK="Map [(B #${CTP_RA1}, I 500000), (B #${CTP_RA2}, I 500000)]"
+CTP_GOV_OK="Constr 2 [$CTP_WITHDRAW_OK, Constr 1 []]"
+CTP_PROP_OK="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], $CTP_GOV_OK]"
+CTP_WITHDRAW_BIG="Map [(B #${CTP_RA1}, I 2000000), (B #${CTP_RA2}, I 500000)]"
+CTP_GOV_BIG="Constr 2 [$CTP_WITHDRAW_BIG, Constr 1 []]"
+CTP_PROP_BIG="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], $CTP_GOV_BIG]"
+CTP_WITHDRAW_AGG="Map [(B #${CTP_RA1}, I 900000), (B #${CTP_RA2}, I 900000), (B #${CTP_RA3}, I 900000), (B #1111111111111111111111111111111111111111111111111111111a, I 900000), (B #2222222222222222222222222222222222222222222222222222222a, I 900000), (B #3333333333333333333333333333333333333333333333333333333a, I 900000)]"
+CTP_GOV_AGG="Constr 2 [$CTP_WITHDRAW_AGG, Constr 1 []]"
+CTP_PROP_AGG="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], $CTP_GOV_AGG]"
+CTP_PROP_INFO="Constr 0 [I 2000000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], Constr 6 []]"
+CTP_PROP_LOW="Constr 0 [I 500000, Constr 0 [Constr 0 [B #${CTP_ADMIN}], Constr 1 []], $CTP_GOV_OK]"
+ctp_ti () { echo "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], B #01], Constr 0 [Constr 2 [], B #01]], ${1}, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; }
+ctp_ctx () { echo "(con data (Constr 0 [${1}, Constr 0 [B #${CTP_ADMIN}], Constr 5 [I 0, ${2}]]))"; }
+CTP_SIG_A="List [B #${CTP_ADMIN}]"
+CTP_SIG_O="List [B #${CTP_OTHER}]"
+
+run_test "valid: 2 recipients × 500k each, total 1M, deposit 2M" "examples/complex/conway_treasury_propose.uplc" \
+  "$(ctp_ctx "$(ctp_ti "$CTP_SIG_A")" "$CTP_PROP_OK")" true
+run_test "invalid: single 2M payment over WS-PER-CAP" "examples/complex/conway_treasury_propose.uplc" \
+  "$(ctp_ctx "$(ctp_ti "$CTP_SIG_A")" "$CTP_PROP_BIG")" false
+run_test "invalid: 6 × 900k = 5.4M over WS-MAX-AGG" "examples/complex/conway_treasury_propose.uplc" \
+  "$(ctp_ctx "$(ctp_ti "$CTP_SIG_A")" "$CTP_PROP_AGG")" false
+run_test "invalid: GovAction is InfoAction not TreasuryWithdrawals" "examples/complex/conway_treasury_propose.uplc" \
+  "$(ctp_ctx "$(ctp_ti "$CTP_SIG_A")" "$CTP_PROP_INFO")" false
+run_test "invalid: deposit below MIN-DEPOSIT" "examples/complex/conway_treasury_propose.uplc" \
+  "$(ctp_ctx "$(ctp_ti "$CTP_SIG_A")" "$CTP_PROP_LOW")" false
+run_test "invalid: proposal without admin signature" "examples/complex/conway_treasury_propose.uplc" \
+  "$(ctp_ctx "$(ctp_ti "$CTP_SIG_O")" "$CTP_PROP_OK")" false
+
 # --- Summary ---
 echo ""
 echo "================================"
