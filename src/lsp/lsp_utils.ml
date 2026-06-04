@@ -220,14 +220,17 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | ValidateSignature id | ValidateTimeAfter id | ValidateTimeBefore id -> 
              check_identifier id stmt.loc)
     | AssertStmt atype ->
-        (match atype with
+        let rec check_assert = function
+         | AssertWithReason (atype, _) -> check_assert atype
          | AssertOutputHasValue (_, id) | AssertOutputHasDatum (_, id)
          | AssertOutputMatches (_, id) | AssertOutputAtScriptHash (_, id)
          | AssertMintedValue id
          | AssertTxInputAtScriptHash id ->
              check_identifier id stmt.loc
          | AssertOutputDatumConstr (_, _, ops) ->
-             List.iter check_operand ops)
+             List.iter check_operand ops
+        in
+        check_assert atype
     | InspectStmt { target; tallying; for_what } ->
         check_identifier target stmt.loc;
         check_identifier tallying stmt.loc;

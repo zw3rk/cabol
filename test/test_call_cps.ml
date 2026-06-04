@@ -154,12 +154,72 @@ END CONTRACT test-unknown.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_assert_because_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-assert-because.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           BECAUSE "pool continuation missing".
+        ACCEPT.
+
+END CONTRACT test-assert-because.
+|} in
+  match Parse.parse_string ~filename:"test_assert_because.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let rec contains_reason = function
+        | Cps_ast.TError msg -> msg = "pool continuation missing"
+        | Cps_ast.TLet (_, e1, e2) -> contains_reason e1 || contains_reason e2
+        | Cps_ast.TLetCont (_, _, e1, e2) ->
+            contains_reason e1 || contains_reason e2
+        | Cps_ast.TIf (_, t, f) -> contains_reason t || contains_reason f
+        | Cps_ast.TApp (fn, args) ->
+            contains_reason fn || List.exists contains_reason args
+        | Cps_ast.TPrimApp (_, args, _) -> List.exists contains_reason args
+        | Cps_ast.TContApp (_, args) -> List.exists contains_reason args
+        | Cps_ast.TRecord fields ->
+            List.exists (fun (_, term) -> contains_reason term) fields
+        | Cps_ast.TSelect (term, _) -> contains_reason term
+        | Cps_ast.TCase (term, arms, default) ->
+            contains_reason term
+            || List.exists (fun (_, body) -> contains_reason body) arms
+            || Option.fold ~none:false ~some:contains_reason default
+        | Cps_ast.THalt term -> contains_reason term
+        | _ -> false
+      in
+      assert_bool
+        "ASSERT ... BECAUSE should lower custom failure reason"
+        (contains_reason cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
     "test_call_blake2b_cps" >:: test_call_blake2b_cps;
     "test_call_get_time_cps" >:: test_call_get_time_cps;
     "test_call_unknown_function" >:: test_call_unknown_function;
+    "test_assert_because_cps" >:: test_assert_because_cps;
   ]
 
 let () =

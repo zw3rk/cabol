@@ -162,7 +162,9 @@ let show_validate_type = function
   | ValidateTimeBefore id -> Printf.sprintf "TIME-RANGE IS BEFORE %s" id
 
 (** Show assert type *)
-let show_assert_type = function
+let rec show_assert_type = function
+  | AssertWithReason (atype, reason) ->
+      Printf.sprintf "%s BECAUSE \"%s\"" (show_assert_type atype) reason
   | AssertOutputHasValue (n, id) -> Printf.sprintf "OUTPUT %d HAS-VALUE %s" n id
   | AssertOutputHasDatum (n, id) -> Printf.sprintf "OUTPUT %d HAS-DATUM %s" n id
   | AssertOutputMatches (n, id) -> Printf.sprintf "OUTPUT %d MATCHES %s" n id

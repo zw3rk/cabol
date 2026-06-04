@@ -457,6 +457,55 @@ MAIN.
 END CONTRACT BAD-UNIT.
 |}
 
+let test_assert_because_requires_string _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-ASSERT-REASON.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+DATA DIVISION.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT BECAUSE.
+    ACCEPT.
+END CONTRACT BAD-ASSERT-REASON.
+|}
+
+let test_function_helper_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected helper FUNCTION arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-FUNCTION-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 X PIC S9(18) USAGE COMP-5 VALUE 0.
+   05 PKH PIC X(28) VALUE
+      x"abababababababababababababababababababababababababababab".
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE FUNCTION VALUE-PAID-TO-PUBKEY(PKH) TO X.
+    ACCEPT.
+END CONTRACT BAD-FUNCTION-ARITY.
+|}
+
 let test_lex_neg_literal_after_move _ =
   assert_tokens
     ~msg:"MOVE -3 TO X lex'd as MOVE INT(-3) TO ID(X)"
@@ -637,6 +686,8 @@ let suite =
     "neg literal then binary minus: -2 -3"  >:: test_neg_lit_then_binary_subtraction;
     "bad numeric separator rejected"        >:: test_bad_numeric_separator_rejected;
     "unknown unit usage rejected"           >:: test_unknown_unit_usage_rejected;
+    "ASSERT BECAUSE requires string"        >:: test_assert_because_requires_string;
+    "helper FUNCTION arity rejected"        >:: test_function_helper_arity_rejected;
   ]
 
 let () =

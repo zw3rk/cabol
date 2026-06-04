@@ -627,6 +627,58 @@ and transform_operand ctx = function
       let unary_fn op kname  = primop_term op kname 1 in
       let binary_fn op kname = primop_term op kname 2 in
       let ternary_fn op kname = primop_term op kname 3 in
+      let lift_data_arg op =
+        let raw = transform_operand ctx op in
+        let already_data =
+          match op with
+          | Cabol_common.Ast.OpIdentifier id ->
+              id = "CURRENT-POLICY-ID"
+              || id = "CURRENT-CERTIFICATE"
+              || id = "CURRENT-STAKE-CRED"
+              || id = "CURRENT-VOTER"
+              || id = "CURRENT-PROPOSAL"
+              || Utils.is_data_bound id
+              || List.mem id ctx.select_utxo_names
+              || List.mem id ctx.select_script_names
+              || Field_resolver.find_field_hierarchical
+                   ctx.linkage_records ctx.linkage_param_names id <> None
+          | Cabol_common.Ast.OpQualified (field, record) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field [record] <> None
+          | Cabol_common.Ast.OpArrayAccess (_, _)
+          | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
+          | _ -> false
+        in
+        if already_data then raw
+        else
+          let is_bytestring =
+            match op with
+            | Cabol_common.Ast.OpLiteral _ -> true
+            | Cabol_common.Ast.OpIdentifier id ->
+                (match find_pic ctx id with
+                 | Some pic -> String.contains pic 'X'
+                            || String.contains pic 'A'
+                 | None -> false)
+            | Cabol_common.Ast.OpQualified (field, _) ->
+                (match find_pic ctx field with
+                 | Some pic -> String.contains pic 'X'
+                            || String.contains pic 'A'
+                 | None -> false)
+            | _ -> false
+          in
+          let primop =
+            if is_bytestring then PBData else PIData
+          in
+          let lifted = fresh_var "lift" in
+          bind_primop primop [raw] lifted (TVar lifted)
+      in
+      let expect_args label expected body =
+        if List.length args = expected then body ()
+        else
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
+               label expected))
+      in
       let fn_upper = String.uppercase_ascii fname in
       (match fn_upper with
        (* Cryptographic hashes. *)
@@ -728,6 +780,61 @@ and transform_operand ctx = function
                               -> binary_fn PBls12_381_mulMlResult   "bls_mml"
        | "BLS12-381-FINALVERIFY" | "BLS12_381_FINALVERIFY"
                               -> binary_fn PBls12_381_finalVerify   "bls_fv"
+       | "VALUE-PAID-TO-PUBKEY" | "VALUE_PAID_TO_PUBKEY" ->
+           expect_args "VALUE-PAID-TO-PUBKEY" 3 (fun () ->
+             match args with
+             | [pkh_op; policy_op; name_op] ->
+                 Transform_v3_helpers.value_paid_to_pubkey_lookup ctx
+                   ~pkh_data_term:(lift_data_arg pkh_op)
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> assert false)
+       | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" ->
+           expect_args "VALUE-SPENT-OF-ASSET" 2 (fun () ->
+             match args with
+             | [policy_op; name_op] ->
+                 Transform_v3_helpers.value_spent_of_asset_lookup ctx
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> assert false)
+       | "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT" ->
+           expect_args "COUNT-TX-INPUTS-AT-SCRIPT" 1 (fun () ->
+             match args with
+             | [hash_op] ->
+                 Transform_v3_helpers.count_inputs_at_script_lookup ctx
+                   ~hash_data_term:(lift_data_arg hash_op)
+             | _ -> assert false)
+       | "COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT_TX_OUTPUTS_AT_SCRIPT" ->
+           expect_args "COUNT-TX-OUTPUTS-AT-SCRIPT" 1 (fun () ->
+             match args with
+             | [hash_op] ->
+                 Transform_v3_helpers.count_outputs_at_script_lookup ctx
+                   ~hash_data_term:(lift_data_arg hash_op)
+             | _ -> assert false)
+       | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT" ->
+           expect_args "SUM-INPUT-VALUE-AT-SCRIPT" 3 (fun () ->
+             match args with
+             | [hash_op; policy_op; name_op] ->
+                 Transform_v3_helpers.sum_input_value_at_script_lookup ctx
+                   ~hash_data_term:(lift_data_arg hash_op)
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> assert false)
+       | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT" ->
+           expect_args "SUM-OUTPUT-VALUE-AT-SCRIPT" 3 (fun () ->
+             match args with
+             | [hash_op; policy_op; name_op] ->
+                 Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+                   ~hash_data_term:(lift_data_arg hash_op)
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> assert false)
+       | "TX-VALID-FROM" | "TX_VALID_FROM" ->
+           expect_args "TX-VALID-FROM" 0 (fun () ->
+             Transform_v3_helpers.valid_from_lookup ctx)
+       | "TX-VALID-TO" | "TX_VALID_TO" ->
+           expect_args "TX-VALID-TO" 0 (fun () ->
+             Transform_v3_helpers.valid_to_lookup ctx)
        | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" ->
            (* outputs[N].value lookup. N must be a literal integer.
               Operands are bytestring-shaped keys; if they're

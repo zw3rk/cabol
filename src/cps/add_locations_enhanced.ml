@@ -183,7 +183,8 @@ let rec collect_stmt_locs value_map acc stmt =
       in
       (id, stmt.loc) :: acc
   | AssertStmt atype ->
-      let acc' = match atype with
+      let rec collect acc = function
+        | AssertWithReason (atype, _) -> collect acc atype
         | AssertOutputHasValue (_, id)
         | AssertOutputAtScriptHash (_, id)
         | AssertOutputHasDatum (_, id)
@@ -199,7 +200,7 @@ let rec collect_stmt_locs value_map acc stmt =
               | OpIdentifier id -> (id, stmt.loc) :: acc
               | _ -> acc) acc ops
       in
-      acc'
+      collect acc atype
   | StringStmt { sources; target; _ } ->
       let acc' = (target, stmt.loc) :: acc in
       List.fold_left (fun a (op, _) ->

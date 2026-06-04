@@ -704,23 +704,33 @@ validate_statement:
     { mk_node (ValidateStmt (ValidateTimeBefore id)) $startpos $endpos }
 
 assert_statement:
-  | ASSERT OUTPUT n = INTEGER_LITERAL HAS_VALUE id = IDENTIFIER
-    { mk_node (AssertStmt (AssertOutputHasValue (n, id))) $startpos $endpos }
-  | ASSERT OUTPUT n = INTEGER_LITERAL HAS_DATUM id = IDENTIFIER
-    { mk_node (AssertStmt (AssertOutputHasDatum (n, id))) $startpos $endpos }
-  | ASSERT OUTPUT n = INTEGER_LITERAL MATCHES id = IDENTIFIER
-    { mk_node (AssertStmt (AssertOutputMatches (n, id))) $startpos $endpos }
-  | ASSERT OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
-    { mk_node (AssertStmt (AssertOutputAtScriptHash (n, id))) $startpos $endpos }
-  | ASSERT OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
-    { mk_node (AssertStmt (AssertOutputDatumConstr (n, tag, []))) $startpos $endpos }
-  | ASSERT OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
+  | ASSERT atype = assert_clause reason = option(because_clause)
+    {
+      let atype = match reason with
+        | Some msg -> AssertWithReason (atype, msg)
+        | None -> atype
+      in
+      mk_node (AssertStmt atype) $startpos $endpos
+    }
+
+assert_clause:
+  | OUTPUT n = INTEGER_LITERAL HAS_VALUE id = IDENTIFIER
+    { AssertOutputHasValue (n, id) }
+  | OUTPUT n = INTEGER_LITERAL HAS_DATUM id = IDENTIFIER
+    { AssertOutputHasDatum (n, id) }
+  | OUTPUT n = INTEGER_LITERAL MATCHES id = IDENTIFIER
+    { AssertOutputMatches (n, id) }
+  | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
+    { AssertOutputAtScriptHash (n, id) }
+  | OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
+    { AssertOutputDatumConstr (n, tag, []) }
+  | OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
       WITH_KW ops = separated_nonempty_list(COMMA_DELIM, operand)
-    { mk_node (AssertStmt (AssertOutputDatumConstr (n, tag, ops))) $startpos $endpos }
-  | ASSERT MINTED_VALUE IS id = IDENTIFIER
-    { mk_node (AssertStmt (AssertMintedValue id)) $startpos $endpos }
-  | ASSERT TX_INPUT AT SCRIPT_HASH id = IDENTIFIER
-    { mk_node (AssertStmt (AssertTxInputAtScriptHash id)) $startpos $endpos }
+    { AssertOutputDatumConstr (n, tag, ops) }
+  | MINTED_VALUE IS id = IDENTIFIER
+    { AssertMintedValue id }
+  | TX_INPUT AT SCRIPT_HASH id = IDENTIFIER
+    { AssertTxInputAtScriptHash id }
 
 reject_statement:
   | REJECT reason = option(because_clause)

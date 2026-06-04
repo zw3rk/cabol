@@ -218,7 +218,13 @@ let lift_identifier_to_data ctx id result_var body =
     let op = if bs then PBData else PIData in
     bind_primop op [raw] result_var body
 
-let transform_assert ctx = function
+let transform_assert ctx atype =
+  let failure reason default =
+    TError (match reason with Some msg -> msg | None -> default)
+  in
+  let rec transform_assert_with_reason reason = function
+  | AssertWithReason (atype, msg) ->
+      transform_assert_with_reason (Some msg) atype
   | AssertOutputHasValue (n, id) ->
       let expected_val_var = fresh_var "aexpval" in
       let txinfo = find_txinfo_var ctx.linkage_param_names in
@@ -238,7 +244,9 @@ let transform_assert ctx = function
                   (TLetCont (k_eq, [cmp_result],
                     TIf (TVar cmp_result,
                       mk_value VUnit,
-                      TError (Printf.sprintf "ASSERT OUTPUT %d HAS VALUE %s failed" n id)),
+                      failure reason
+                        (Printf.sprintf
+                          "ASSERT OUTPUT %d HAS VALUE %s failed" n id)),
                     TPrimApp (PEqualsData, [TVar out_value; TVar expected_val_var], k_eq))))))))
 
   | AssertOutputHasDatum (n, id) ->
@@ -266,8 +274,9 @@ let transform_assert ctx = function
                         (TLetCont (k_eq, [cmp_result],
                           TIf (TVar cmp_result,
                             mk_value VUnit,
-                            TError (Printf.sprintf
-                              "ASSERT OUTPUT %d HAS DATUM %s failed" n id)),
+                            failure reason
+                              (Printf.sprintf
+                                "ASSERT OUTPUT %d HAS DATUM %s failed" n id)),
                           TPrimApp (PEqualsData,
                             [TVar actual_datum; TVar expected_datum_var], k_eq)))))))))))
 
@@ -286,7 +295,9 @@ let transform_assert ctx = function
               (TLetCont (k_eq, [cmp_result],
                 TIf (TVar cmp_result,
                   mk_value VUnit,
-                  TError (Printf.sprintf "ASSERT OUTPUT %d MATCHES %s failed" n id)),
+                  failure reason
+                    (Printf.sprintf
+                      "ASSERT OUTPUT %d MATCHES %s failed" n id)),
                 TPrimApp (PEqualsData,
                   [TVar output_data; TVar expected_output_var], k_eq))))))
 
@@ -396,9 +407,10 @@ let transform_assert ctx = function
                               (TLetCont (k_eq, [cmp_result],
                                 TIf (TVar cmp_result,
                                   mk_value VUnit,
-                                  TError (Printf.sprintf
-                                    "ASSERT OUTPUT %d HAS-DATUM-CONSTR \
-                                     %d failed" n tag)),
+                                  failure reason
+                                    (Printf.sprintf
+                                      "ASSERT OUTPUT %d HAS-DATUM-CONSTR \
+                                       %d failed" n tag)),
                                 TPrimApp (PEqualsData,
                                   [TVar actual_datum; TVar expected],
                                   k_eq))))))))))))))
@@ -414,7 +426,8 @@ let transform_assert ctx = function
           (TLetCont (k_eq, [cmp_result],
             TIf (TVar cmp_result,
               mk_value VUnit,
-              TError (Printf.sprintf "ASSERT MINTED VALUE %s failed" id)),
+              failure reason
+                (Printf.sprintf "ASSERT MINTED VALUE %s failed" id)),
             TPrimApp (PEqualsData, [TVar mint_data; TVar expected_mint_var], k_eq))))
 
   | AssertOutputAtScriptHash (n, id) ->
@@ -446,8 +459,9 @@ let transform_assert ctx = function
       let k_tag        = fresh_cont "ash_tag" in
       let k_hash       = fresh_cont "ash_hash" in
       let fail_term =
-        TError (Printf.sprintf
-          "ASSERT OUTPUT %d AT SCRIPT-HASH %s failed" n id)
+        failure reason
+          (Printf.sprintf
+            "ASSERT OUTPUT %d AT SCRIPT-HASH %s failed" n id)
       in
       let hash_match_branch =
         bind_primop PSndPair [TVar pc_pair] pc_fields
@@ -520,8 +534,9 @@ let transform_assert ctx = function
       let k_isscr         = fresh_cont "atin_isscrk" in
       let k_hash          = fresh_cont "atin_hashk"  in
       let fail_term =
-        TError (Printf.sprintf
-          "ASSERT TX-INPUT AT SCRIPT-HASH %s failed" id)
+        failure reason
+          (Printf.sprintf
+            "ASSERT TX-INPUT AT SCRIPT-HASH %s failed" id)
       in
       let recurse =
         bind_primop PTailList [TVar lst_var] tail_lst
@@ -572,6 +587,8 @@ let transform_assert ctx = function
           (bind_primop PUnListData [TVar inputs_data] inputs_list
             (TLet (walker_fn, fix_term,
               TApp (TVar walker_fn, [TVar inputs_list])))))
+  in
+  transform_assert_with_reason None atype
 
 (** {2 INSPECT statement transforms} *)
 

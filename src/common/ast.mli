@@ -308,6 +308,7 @@ and validate_type =
   | ValidateTimeBefore of identifier
 
 and assert_type =
+  | AssertWithReason of assert_type * literal
   | AssertOutputHasValue of integer * identifier
   | AssertOutputAtScriptHash of integer * identifier
     (** ASSERT OUTPUT N AT SCRIPT-HASH id — verifies the output's
