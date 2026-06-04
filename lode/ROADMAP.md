@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-04
+> Last updated: 2026-06-05
 
 ## Status
 
@@ -28,12 +28,14 @@ larger protocol track, but DAO treasury is the better next product
 slice because it exercises recently-shipped compiler surface without
 requiring several new protocol-specific scripts first.
 
-The next language-UX track should start from
-`lode/UX_REVIEW.md`: typed intrinsic aliases for common helper
-`CALL`s, a real raw-`Data` storage type, and continuing-output
-assertion sugar are the highest-leverage additions found in the
-current contract corpus. These should be additive first; breaking
-syntax cleanup still requires explicit review.
+The first language-UX track from `lode/UX_REVIEW.md` has shipped:
+typed intrinsic aliases for common helper `CALL`s, a real raw-`Data`
+storage type, continuing-output assertion sugar, assertion reasons,
+threshold signature syntax, numeric separators, `USAGE BPS`, optional
+dummy context records, and ignored `EVALUATE MATCHING` binders. The
+remaining high-leverage UX ideas are larger design items: named output
+datum construction / matching and filtered reference-input selectors.
+Breaking syntax cleanup still requires explicit review.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -44,6 +46,12 @@ syntax cleanup still requires explicit review.
 
 ### Recently shipped (was deferred)
 
+- **CABOL syntax UX round.** Shipped in commits `112ba2b`,
+  `2b6d921`, `97f0197`, and `298bc7e`: numeric separators,
+  `USAGE DATA`, `USAGE BPS`, optional dummy context records,
+  helper `FUNCTION` aliases, `ASSERT ... BECAUSE`,
+  `ASSERT CONTINUING OUTPUT ...`, `VALIDATE SIGNATURES ... AT LEAST`,
+  and ignored `EVALUATE MATCHING` binders.
 - **EXT2 — threshold-sig helper CALL.** Shipped as
   `CALL "count-signatures-in" USING present signer ... RETURNING n`.
   The USING list is fixed-arity by pair count: each present flag
@@ -137,6 +145,11 @@ categories:
   states, 6 reduce/reduce states, 162 reduce/reduce conflicts
   total. Re-audit when new grammar surface touches conditions,
   boolean `SET`, or arithmetic `ON SIZE ERROR`.
+- **Deferred UX design items:** named output datum construction /
+  matching (`ASSERT OUTPUT ... HAS-DATUM LIKE ... WITH FIELD = VALUE`)
+  and filtered reference-input selectors (`SELECT ... HAVING VALUE ...`
+  / `WHERE DATUM-FIELD ...`) remain intentionally unimplemented after
+  the 2026-06-05 syntax UX round.
 - **Performance coverage:** full integration benchmarking and the
   representative O0/O1/O3 table exist. The next improvement would
   be expanding the representative set, not creating the mechanism.

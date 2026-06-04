@@ -3,6 +3,14 @@
 > Created: 2026-06-05. Scope: current `examples/complex/` and
 > `test/contracts/` contracts plus the live parser surface in
 > `src/parser/parser.mly`.
+>
+> Status update: the additive UX items in commits `112ba2b`,
+> `2b6d921`, `97f0197`, and `298bc7e` shipped numeric separators,
+> `USAGE DATA`, `USAGE BPS`, optional dummy context records,
+> helper `FUNCTION` aliases, `ASSERT ... BECAUSE`, continuing-output
+> assertions, threshold signature validation, and ignored
+> `EVALUATE MATCHING` binders. The named-datum assertion and
+> reference-input filter ideas remain deferred by design.
 
 ## Summary
 
@@ -75,6 +83,8 @@ Representative friction:
 
 ### 1. Add a first-class continuing-output assertion
 
+Status: shipped in `97f0197`.
+
 Today, the common state-machine check is assembled by hand:
 
 ```cobol
@@ -112,6 +122,9 @@ compiler risk if lowered to existing statements.
 
 ### 2. Promote stable helper `CALL`s into typed intrinsics
 
+Status: shipped in `2b6d921` for the common ScriptContext query
+helpers, while retaining string-literal `CALL` as the escape hatch.
+
 String-literal calls are a good escape hatch but a poor primary
 surface. The corpus already treats helpers like builtins. They
 should parse like builtins too:
@@ -137,6 +150,8 @@ Priority: high. Start with the top seven helpers from the count
 table, because they cover most of the benefit.
 
 ### 3. Add a real Plutus `Data` storage type
+
+Status: shipped in `112ba2b` as `USAGE DATA`.
 
 The current raw-Data convention is difficult to explain and easy to
 misread:
@@ -168,6 +183,10 @@ surface and actual runtime value.
 
 ### 4. Make `Constr` destructuring declarative
 
+Status: `EVALUATE MATCHING` already existed; `298bc7e` added
+ignored binders (`_`) and the shipped `USAGE DATA` surface covers
+raw Data bind declarations without fake PICs.
+
 Generic helpers are useful, but contracts should not have to spell
 tag/field plumbing for common checks:
 
@@ -198,6 +217,10 @@ contracts.
 
 ### 5. Add named output datum construction / matching
 
+Status: deferred. This was explicitly left out of the current UX
+implementation round because the record-update semantics need a
+separate design review.
+
 `ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH A, B, C, ...` is compact,
 but it is order-sensitive and opaque once records have many fields.
 The repeated CDP assertions are the best example.
@@ -219,6 +242,10 @@ Priority: medium-high. It prevents positional mistakes and makes
 reviewing state transitions much easier.
 
 ### 6. Improve reference-input selectors
+
+Status: deferred. `SELECT ... HAVING VALUE ...` and
+`WHERE DATUM-FIELD ...` were explicitly left out of the current UX
+implementation round pending a selector-predicate design.
 
 The current selector finds the first reference input at a script
 hash. That is acceptable for demos but awkward for real collections
@@ -248,6 +275,9 @@ Priority: medium-high for production workflows.
 
 ### 7. Reduce numeric and unit boilerplate
 
+Status: shipped in `112ba2b` for numeric separators and `USAGE BPS`
+(`LOVELACE`, `SLOT`, and `TOKEN-AMOUNT` already existed).
+
 `PIC S9(18) USAGE COMP-5 VALUE 1000000` is accurate but noisy, and
 large constants are hard to scan.
 
@@ -265,6 +295,8 @@ is either under-documented or not ergonomic enough.
 Priority: medium. Good beginner UX, low semantic risk.
 
 ### 8. Remove mandatory dummy context records where possible
+
+Status: shipped in `112ba2b`.
 
 Many contracts still carry:
 
@@ -284,6 +316,10 @@ Priority: medium. This is a small cleanup but visible in nearly
 every example.
 
 ### 9. Add threshold-signature syntax over signer groups
+
+Status: shipped in `97f0197` for both
+`VALIDATE SIGNATURES OF ... AT LEAST ...` and the present-flag
+`WHERE ... AT LEAST ...` form.
 
 `CALL "count-signatures-in"` is a useful helper, but its fixed pair
 list is not a pleasant final form:
@@ -315,6 +351,8 @@ the 3-signer examples.
 
 ### 10. Allow `ASSERT ... BECAUSE`
 
+Status: shipped in `2b6d921`.
+
 `REJECT BECAUSE` gives good local diagnostics. Assertions currently
 encode intent but not always the domain-specific failure message.
 Add optional reasons:
@@ -329,16 +367,16 @@ contract logic.
 
 ## Suggested Order
 
-1. Intrinsic aliases for stable helper calls.
-2. `USAGE DATA` / real raw-Data variables.
-3. Continuing-output assertion sugar.
-4. `EVALUATE MATCHING` binder improvements.
-5. Named datum update/assertion syntax.
-6. Reference-input filters.
-7. Numeric separators and unit aliases.
-8. Optional context records.
-9. Threshold-signature group syntax.
-10. `ASSERT ... BECAUSE`.
+1. Shipped: intrinsic aliases for stable helper calls.
+2. Shipped: `USAGE DATA` / real raw-Data variables.
+3. Shipped: continuing-output assertion sugar.
+4. Shipped: `EVALUATE MATCHING` binder improvements.
+5. Deferred: named datum update/assertion syntax.
+6. Deferred: reference-input filters.
+7. Shipped: numeric separators and unit aliases.
+8. Shipped: optional context records.
+9. Shipped: threshold-signature group syntax.
+10. Shipped: `ASSERT ... BECAUSE`.
 
 This order front-loads small additive parser/compiler changes that
 can be tested against the existing corpus. The bigger design items

@@ -1,16 +1,20 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-03 (Tiers 1–4 shipped + the full
+> Last updated: 2026-06-05 (Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
 > end-to-end; nested-Constr Data destructuring (incl. raw-Data
 > field projection) shipped; the COMPUTE direct-assignment unwrap
 > bug fixed at root — workarounds removed from crowdsale_pool,
 > multisig_rotation, and bonding_curve_sale. CIP-0171 source
-> manifest generation is now available via `cabol cip171`.)
+> manifest generation is available via `cabol cip171`; the 2026-06-05
+> syntax UX round added helper `FUNCTION` aliases, `USAGE DATA`,
+> continuing-output assertions, threshold signatures, assertion
+> reasons, numeric separators, `USAGE BPS`, optional dummy context
+> records, and ignored matching binders.)
 
 **Snapshot:** 51 example contracts in `examples/complex/` +
-2 at top-level + ~50 unit/regression test contracts in
+2 at top-level + 108 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -22,7 +26,17 @@ SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
 
 Latest commits (since 2026-06-01)
 ---------------------------------
-Current 2026-06-04 maintenance round:
+Current 2026-06-05 syntax / maintenance round:
+
+  - Syntax UX round shipped across `112ba2b`, `2b6d921`,
+    `97f0197`, and `298bc7e`: numeric separators; `USAGE DATA`;
+    `USAGE BPS`; optional dummy context records; helper
+    `FUNCTION` aliases for common ScriptContext queries;
+    `ASSERT ... BECAUSE`; `ASSERT CONTINUING OUTPUT ...` with
+    `COUNT`, `HAS-DATUM-CONSTR`, and aggregate `HAS-VALUE`
+    clauses; `VALIDATE SIGNATURES ... AT LEAST ...` with optional
+    `WHERE` present flags; and `_` ignored binders for
+    `EVALUATE MATCHING`.
 
   - CIP-0171 source-verification manifest generation shipped as
     `cabol cip171` (alias: `cabol manifest`). The command emits the
