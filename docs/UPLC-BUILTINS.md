@@ -64,6 +64,14 @@ This document describes all UPLC (Untyped Plutus Core) builtin functions availab
 - `verifyEcdsaSecp256k1Signature` - ECDSA secp256k1 verification: ByteString → ByteString → ByteString → Bool
 - `verifySchnorrSecp256k1Signature` - Schnorr secp256k1 verification: ByteString → ByteString → ByteString → Bool
 
+### CABOL V3 Signature Helpers
+
+- `CALL "count-signatures-in" USING present signer ... RETURNING n`
+  counts transaction signatories from fixed `(present-flag, signer-pkh)`
+  pairs. For each flag equal to `1`, the corresponding signer must be
+  present in `txInfo.signatories`; otherwise the validator rejects.
+  The returned integer is the number of present-and-valid pairs.
+
 ### BLS12-381 Operations
 
 #### G1 Element Operations

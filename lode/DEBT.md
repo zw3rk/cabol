@@ -189,6 +189,18 @@ at the type level. Nothing actionable remains on this debt entry.
 
 ### DEBT-D6: Menhir Parser Conflicts (Audited 2026-05-19)
 
+**Superseded audit 2026-06-04.** Fresh `dune build @check`
+reports 3 shift/reduce conflict states and 6 reduce/reduce
+conflict states (162 reduce/reduce conflicts total). The current
+`src/parser/parser.conflicts` file emits 8 representative explained
+blocks. They are documented in `docs/PARSER-CONFLICTS.md`:
+NOT inside nested `ON SIZE ERROR` handlers, condition atom vs
+operand ambiguity for TRUE/FALSE/IDENTIFIER, and boolean `SET`
+vs operand `SET`. Current tests do not surface ambiguous behavior.
+Re-audit when grammar work touches those areas.
+
+Historical 2026-05 audit:
+
 `menhir --explain` reports four distinct conflicts in
 `parser.mly`. All four are benign and intentional under the
 default resolution; the audit walks each one with the

@@ -19,16 +19,19 @@ let opt_value = function
   | None -> []
 %}
 
-(* Parser conflicts documentation:
-   3 shift/reduce on NOT — bare ADD/SUBTRACT/COMPUTE without END-xxx
-   vs NOT ON SIZE ERROR in scoped form. Shift (default) is correct:
-   NOT always starts NOT ON SIZE ERROR when inside an error handler.
+(* Parser conflicts documentation (audited 2026-06-04):
+   Menhir currently reports 3 shift/reduce conflict states and
+   6 reduce/reduce conflict states (162 reduce/reduce conflicts
+   total). --explain emits 8 representative conflict blocks.
 
-   20 reduce/reduce on IDENTIFIER after IF LPAREN — condition_term vs
-   operand. First production (condition_term) is correct: a standalone
-   IDENTIFIER in condition context is a level 88 boolean condition name.
-   When followed by a comparison operator, the condition_term production
-   wraps it into CondCompare via arithmetic_expression. *)
+   - 3 shift/reduce states on NOT inside nested ON SIZE ERROR clauses.
+     Shift is correct: NOT binds to the innermost open NOT ON SIZE
+     ERROR handler.
+   - Reduce/reduce states around TRUE/FALSE/IDENTIFIER as either
+     condition_term atoms or operands, plus SET id TO TRUE/FALSE as
+     either the boolean SET form or the operand SET form. Menhir's
+     first-production choice preserves the intended COBOL condition
+     and boolean SET spelling. *)
 
 /* Token declarations */
 %token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF SCRIPT_PURPOSE SPENDING MINTING CERTIFYING REWARDING VOTING PROPOSING

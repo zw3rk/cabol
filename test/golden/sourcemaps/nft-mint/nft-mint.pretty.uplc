@@ -1,4 +1,4 @@
-(program 1.0.0 (lam ctx
+(program 1.1.0 (lam ctx
   [(lam v3_ctx_pair
     [(lam v3_ctx_fields
       [(lam NFT_CONTEXT
@@ -34,10 +34,10 @@
                                                                 [(lam WS_MINTED_ASSET_COUNT
                                                                   (force [(force (builtin ifThenElse)) [(lam eq_result_80
                                                                       (force [(force (builtin ifThenElse)) eq_result_80 (delay (con bool False)) (delay (con bool True))]))
-                                                                      [(builtin equalsInteger) WS_MINTED_ASSET_COUNT (con integer 1)]] (delay (error)) (delay [(lam WS_MINTED_ASSET_QTY_int_93
+                                                                      [(builtin equalsInteger) WS_MINTED_ASSET_COUNT (con integer 1)]] (delay (error)) (delay [(lam WS_MINTED_ASSET_QTY_uw_93
                                                                       (force [(force (builtin ifThenElse)) [(lam eq_result_99
                                                                           (force [(force (builtin ifThenElse)) eq_result_99 (delay (con bool False)) (delay (con bool True))]))
-                                                                          [(builtin equalsInteger) WS_MINTED_ASSET_QTY_int_93 (con integer 1)]] (delay (error)) (delay (con unit ()))]))
+                                                                          [(builtin equalsInteger) WS_MINTED_ASSET_QTY_uw_93 (con integer 1)]] (delay (error)) (delay (con unit ()))]))
                                                                       [(builtin unIData) [(lam mentries_81
                                                                           [(lam elem_83
                                                                             [(lam inner_map_85

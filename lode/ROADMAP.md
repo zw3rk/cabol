@@ -17,23 +17,50 @@ This document is now primarily a forward-looking record of
 real work that's still on the table but not blocking anything
 shipped.
 
+## Near-term product direction
+
+The next flagship workflow should be the **Plutonomy / DAO
+treasury flow**: connect proposal creation, voting, and treasury
+execution into a multi-script story. This builds directly on the
+new VOTING / PROPOSING purposes, Map iteration, and the existing
+`conway_dao_*` + `treasury` contracts. Hydra fleshout remains a
+larger protocol track, but DAO treasury is the better next product
+slice because it exercises recently-shipped compiler surface without
+requiring several new protocol-specific scripts first.
+
 ## Deferred items (multi-session, not blocking)
 
 ### Compiler ergonomics
 
-- **EXT2 — threshold-sig helper CALL.** A fixed-arity CALL like
-  `count-signatures-in` would save ~10 lines per use site in
-  `bridge_attest`, `hydra_channel`, `multisig_rotation`. The
-  existing `IF PRESENT-i = 1 / VALIDATE SIGNATURE OF SIGNER-i /
-  ADD 1 TO WS-VOTES` pattern works clearly; this is sugar.
-- **GAP-L10 — per-occurrence source-map distinction** for
-  repeated identifier uses. Mechanical but high-volume;
-  deferred until a "go to references" workflow demands it.
 - **DEBT-D2 — Desugaring pass refactor.** Major refactor, low
   value at current scale.
 
 ### Recently shipped (was deferred)
 
+- **EXT2 — threshold-sig helper CALL.** Shipped as
+  `CALL "count-signatures-in" USING present signer ... RETURNING n`.
+  The USING list is fixed-arity by pair count: each present flag
+  of `1` requires the corresponding signer to appear in
+  `txInfo.signatories`, then increments the returned count.
+  `multisig_rotation` now uses the helper, and
+  `test/contracts/count_signatures_in_test.cabol` covers the
+  focused shape.
+- **GAP-L10 repeated-use source-map distinction.** The source-map
+  printer now receives split use-site locations and advances a
+  per-name use-location queue for source-level `Var` spans. This
+  fixes the old "same identifier in two statements maps to one
+  statement forever" behavior without a full CPS AST location
+  refactor. Intra-statement token-level distinction can still be
+  improved later if an editor workflow needs it.
+- **O0/O1/O3 execution-unit visibility.** `scripts/bench_opt_levels.sh`
+  and `make bench-opt-levels` compile/evaluate representative
+  contracts at O0, O1, and O3. `bench/opt-levels-baseline.txt`
+  records the current table.
+- **Parser conflict audit.** `docs/PARSER-CONFLICTS.md` now matches
+  the current Menhir output: 3 shift/reduce states, 6
+  reduce/reduce states, 162 reduce/reduce conflicts total, with
+  8 representative explained blocks documented as intentional /
+  benign under current tests.
 - **Map iteration / Map lookup.** Shipped in commits
   `015042d` (MAP-OF + MAP-NAME(KEY) lookup), `3d1fa94`
   (PERFORM VARYING K, V IN MAP iteration), and `6b92777`
@@ -99,14 +126,13 @@ categories:
 
 ## Open compiler-quirk audit items
 
-- **154 Menhir reduce/reduce conflicts** documented as benign
-  and pre-existing. No one has audited whether all 154 truly are
-  benign vs. masking a real grammar issue. Lower priority since
-  nothing in CI surfaces a parser bug.
-- **No perf benchmarking via pluc** beyond the CPU/mem numbers
-  printed by individual integration tests. A comparative
-  O0/O1/O3 table per contract would help guide optimization
-  effort but isn't urgent.
+- **Parser conflicts:** current state is audited: 3 shift/reduce
+  states, 6 reduce/reduce states, 162 reduce/reduce conflicts
+  total. Re-audit when new grammar surface touches conditions,
+  boolean `SET`, or arithmetic `ON SIZE ERROR`.
+- **Performance coverage:** full integration benchmarking and the
+  representative O0/O1/O3 table exist. The next improvement would
+  be expanding the representative set, not creating the mechanism.
 - **Equivalence testing** (Aiken / Plutarch comparison) — only
   5 property tests today. Could expand significantly.
 
@@ -152,7 +178,9 @@ All Priority 1 (Correctness), Priority 2 (Debt Cleanup), and Priority 3 (Stub Im
 - **Roundtrip testing (GAP-L2)** — 27 roundtrip tests, ~15 fixes to ast_pp.ml for parseable output
 - **Dynamic CALL (GAP-M8)** — Compile-time dispatch via `equalsByteString` comparison chain
 - **cabol run** — Compile + evaluate via pluc with temp file and `--` arg forwarding
-- **Menhir conflicts** — Grammar restructured, 4 remaining conflicts documented as inherent LR(1) limitations
+- **Menhir conflicts** — Current parser conflict state is audited
+  in `docs/PARSER-CONFLICTS.md`; the old "4 remaining conflicts"
+  note is superseded by the 2026-06-04 Menhir warning counts.
 - **test_replace_directive.cabol** — Rewritten from V2 to V3 syntax, now compiles correctly
 
 ### Correctness Fixes & UPLC Optimization

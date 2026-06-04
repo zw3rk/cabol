@@ -1,0 +1,46 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. COUNT-SIGNATURES-IN-TEST.
+       AUTHOR. "CABOL-TEST".
+       DATE-WRITTEN. "2026-06-04".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Regression coverage for CALL "count-signatures-in".
+      * The helper counts present-flagged transaction signatories
+      * and rejects if a present flag claims a missing signature.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-VOTES       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 TEST-DATUM.
+          05 SIGNER-0       PIC X(28).
+          05 SIGNER-1       PIC X(28).
+          05 SIGNER-2       PIC X(28).
+          05 THRESHOLD      PIC S9(18) USAGE COMP-5.
+      *
+       01 TEST-REDEEMER.
+          05 PRESENT-0      PIC 9(1).
+          05 PRESENT-1      PIC 9(1).
+          05 PRESENT-2      PIC 9(1).
+      *
+       01 TEST-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-COUNT.
+           CALL "count-signatures-in"
+              USING PRESENT-0 SIGNER-0
+                    PRESENT-1 SIGNER-1
+                    PRESENT-2 SIGNER-2
+              RETURNING WS-VOTES.
+           IF WS-VOTES < THRESHOLD
+              REJECT BECAUSE "signature threshold not met"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT COUNT-SIGNATURES-IN-TEST.

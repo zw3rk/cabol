@@ -79,7 +79,7 @@ let compile_to_uplc ~filename content : (ok, error) result =
          [advance_position]. *)
       let uplc_text, enhanced_mappings =
         Cabol_uplc.Span_final_complete.generate_complete
-          ~pretty:true ~loc_map ~synthetic_names
+          ~pretty:true ~use_locs ~loc_map ~synthetic_names
           uplc_prog.Cabol_uplc.Uplc_ast.term
       in
       let mappings =

@@ -328,7 +328,7 @@ let build_enhanced_loc_map program =
     ) acc para.node.sentences
   ) [] proc.paragraphs in
 
-  program_locs @ data_locs @ proc_locs
+  program_locs @ data_locs @ List.rev proc_locs
 
 (** Split version: returns (decl_locs, use_locs).
     decl_locs covers program-level + data-division entries (the
@@ -363,4 +363,4 @@ let build_split_loc_map program =
       List.fold_left (collect_stmt_locs value_map) acc' stmts
     ) acc para.node.sentences
   ) [] proc.paragraphs in
-  (program_locs @ data_locs, proc_locs)
+  (program_locs @ data_locs, List.rev proc_locs)

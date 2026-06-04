@@ -26,6 +26,7 @@ type enhanced_mapping = Span_flatten_stack.mapping_entry
     to its declaration. *)
 val generate_complete :
   ?pretty:bool ->
+  ?use_locs:(string * Cabol_common.Ast.loc) list ->
   loc_map:(string * Cabol_common.Ast.loc) list ->
   synthetic_names:(string, unit) Hashtbl.t ->
   term ->

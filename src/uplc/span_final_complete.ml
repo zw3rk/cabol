@@ -67,6 +67,8 @@ type context = {
   mutable position: position;
   mutable span_stack: span list;
   loc_map: (string * Ast.loc) list;
+  use_locs: (string, Ast.loc list) Hashtbl.t;
+  use_loc_indices: (string, int) Hashtbl.t;
   synthetic_names: (string, unit) Hashtbl.t;
   pretty: bool;
   mutable indent: int;
@@ -79,11 +81,24 @@ type context = {
     human-readable (used by the LSP's cabol.compileToUplc side
     view). When false the printer emits a single line — that's
     what the source-map golden tests expect. *)
-let create_context ?(pretty=false) loc_map synthetic_names = {
+let build_use_locs_table use_locs =
+  let tbl = Hashtbl.create 128 in
+  List.iter (fun (name, loc) ->
+    let prev = match Hashtbl.find_opt tbl name with
+      | Some locs -> locs
+      | None -> []
+    in
+    Hashtbl.replace tbl name (prev @ [loc])
+  ) use_locs;
+  tbl
+
+let create_context ?(pretty=false) loc_map use_locs synthetic_names = {
   buffer = Buffer.create 1024;
   position = { line = 1; column = 0 };
   span_stack = [];
   loc_map;
+  use_locs = build_use_locs_table use_locs;
+  use_loc_indices = Hashtbl.create 128;
   synthetic_names;
   pretty;
   indent = 0;
@@ -98,6 +113,56 @@ let create_context ?(pretty=false) loc_map synthetic_names = {
 let loc_kind_for ctx name =
   if Hashtbl.mem ctx.synthetic_names name then LocUseSite
   else LocDecl
+
+let unsanitise_name name =
+  String.map (function '_' -> '-' | c -> c) name
+
+(** Find location helper.
+
+    The UPLC pretty-printer emits sanitised identifiers (hyphens →
+    underscores), but the location map keys come from the CABOL AST
+    where identifiers carry their original hyphens. Look up the name
+    as-is first; if that fails, try the un-sanitised form
+    (underscore → hyphen). Without this, every LINKAGE / WS
+    identifier looks unlocated in the span tree and the propagated
+    mappings degenerate to the program-level loc. *)
+let find_loc ctx name =
+  match List.assoc_opt name ctx.loc_map with
+  | Some _ as l -> l
+  | None when String.contains name '_' ->
+      let unsanitised = unsanitise_name name in
+      List.assoc_opt unsanitised ctx.loc_map
+  | None -> None
+
+let find_use_locs ctx name =
+  match Hashtbl.find_opt ctx.use_locs name with
+  | Some locs -> Some (name, locs)
+  | None when String.contains name '_' ->
+      let unsanitised = unsanitise_name name in
+      (match Hashtbl.find_opt ctx.use_locs unsanitised with
+       | Some locs -> Some (unsanitised, locs)
+       | None -> None)
+  | None -> None
+
+let next_use_loc ctx name =
+  match find_use_locs ctx name with
+  | None -> None
+  | Some (key, locs) ->
+      let len = List.length locs in
+      if len = 0 then None
+      else
+        let idx = match Hashtbl.find_opt ctx.use_loc_indices key with
+          | Some i -> i
+          | None -> 0
+        in
+        let bounded = min idx (len - 1) in
+        if idx < len - 1 then Hashtbl.replace ctx.use_loc_indices key (idx + 1);
+        Some (List.nth locs bounded)
+
+let var_loc_and_kind ctx name =
+  match next_use_loc ctx name with
+  | Some loc -> (Some loc, LocUseSite)
+  | None -> (find_loc ctx name, loc_kind_for ctx name)
 
 (** Emit a newline followed by [ctx.indent] two-space units. No-op
     when [ctx.pretty] is false (single-line mode). [advance_position]
@@ -169,8 +234,7 @@ let end_span ctx span =
 let rec pp_term ctx term =
   match term with
   | Var (Name (s, _)) ->
-      let loc = find_loc ctx s in
-      let kind = loc_kind_for ctx s in
+      let loc, kind = var_loc_and_kind ctx s in
       let span = start_span ctx ~source_loc:loc ~loc_kind:kind (Variable s) in
       emit ctx s;
       end_span ctx span;
@@ -393,31 +457,12 @@ let rec pp_term ctx term =
       end_span ctx span;
       span
 
-(** Find location helper.
-
-    The UPLC pretty-printer emits sanitised identifiers (hyphens →
-    underscores), but the location map keys come from the CABOL AST
-    where identifiers carry their original hyphens. Look up the name
-    as-is first; if that fails, try the un-sanitised form
-    (underscore → hyphen). Without this, every LINKAGE / WS
-    identifier looks unlocated in the span tree and the propagated
-    mappings degenerate to the program-level loc. *)
-and find_loc ctx name =
-  match List.assoc_opt name ctx.loc_map with
-  | Some _ as l -> l
-  | None when String.contains name '_' ->
-      let unsanitised =
-        String.map (function '_' -> '-' | c -> c) name
-      in
-      List.assoc_opt unsanitised ctx.loc_map
-  | None -> None
-
 (** Check if GOBACK return *)
 and is_goback_return ctx name =
   find_loc ctx (goback_return_marker name) <> None
 
 (** Generate UPLC with complete mappings *)
-let generate_complete ?(pretty=false) ~loc_map ~synthetic_names term =
+let generate_complete ?(pretty=false) ?(use_locs=[]) ~loc_map ~synthetic_names term =
   (* Debug: Print location map *)
   if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
     Printf.eprintf "\n=== Location Map ===\n";
@@ -427,7 +472,7 @@ let generate_complete ?(pretty=false) ~loc_map ~synthetic_names term =
     Printf.eprintf "\n";
   end;
 
-  let ctx = create_context ~pretty loc_map synthetic_names in
+  let ctx = create_context ~pretty loc_map use_locs synthetic_names in
   
   (* Root span with program location *)
   let program_loc = find_loc ctx "_program" in

@@ -67,7 +67,7 @@ let compile_file_to (compile_opts : compile_options) file output_file =
             in
             let text, enhanced_mappings =
               Cabol_uplc.Span_final_complete.generate_complete
-                ~loc_map ~synthetic_names
+                ~use_locs ~loc_map ~synthetic_names
                 uplc_prog.Cabol_uplc.Uplc_ast.term
             in
             let mappings = Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced_mappings in

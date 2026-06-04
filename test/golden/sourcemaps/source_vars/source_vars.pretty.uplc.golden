@@ -1,4 +1,4 @@
-(program 1.0.0 (lam ctx
+(program 1.1.0 (lam ctx
   [(lam v3_ctx_pair
     [(lam v3_ctx_fields
       [(lam v3_ctx_tail1
@@ -11,10 +11,10 @@
                     [(lam v3_md_pair
                       [(lam v3_md_fields
                         [(lam CONTRACT_DATUM
-                          [(lam MY_TEMP_VAR_int_1
+                          [(lam MY_TEMP_VAR_uw_1
                             [(lam add_result_4
                               (force [(force (builtin ifThenElse)) [(builtin lessThanInteger) (con integer 1000) add_result_4] (delay (error)) (delay (con unit ()))]))
-                              [(builtin addInteger) MY_TEMP_VAR_int_1 (con integer 100)]])
+                              [(builtin addInteger) MY_TEMP_VAR_uw_1 (con integer 100)]])
                             [(builtin unIData) [(force (builtin headList)) [(force (builtin tailList)) [(force (builtin tailList)) [(force (force (builtin sndPair))) [(builtin unConstrData) CONTRACT_DATUM]]]]]]])
                           [(force (builtin headList)) v3_md_fields]])
                         [(force (force (builtin sndPair))) v3_md_pair]])

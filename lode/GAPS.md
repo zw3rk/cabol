@@ -20,23 +20,28 @@ on investigation (commit `42103e4`) and was a memory artifact.
 
 Active open items (none currently CRITICAL or HIGH):
 
-  - **MEDIUM — EXT2** threshold-sig helper CALL. Sugar; the
-    hand-rolled IF PRESENT-i / VALIDATE / ADD pattern works
-    clearly. See `lode/ROADMAP.md` deferred items for context.
-  - **LOW — GAP-L10** — per-occurrence source-map distinction
-    for repeated identifier uses.
+  - **LOW — GAP-L10B** — optional intra-statement/token-level
+    source-map precision. The repeated-identifier-across-statements
+    case is resolved by use-site queues; this remaining refinement
+    would distinguish multiple uses of the same identifier inside
+    one statement if an editor workflow needs it.
   - **LOW — DEBT-D2** — desugaring pass refactor.
-  - **LOW — 154 Menhir reduce/reduce conflicts** unaudited but
-    documented as benign; no test surfaces a parser bug.
 
 Recently shipped (was MEDIUM):
 
+  - **EXT2 threshold-sig helper CALL.** Shipped as
+    `CALL "count-signatures-in" USING present signer ... RETURNING n`.
+    `multisig_rotation` uses it, and
+    `count_signatures_in_test.cabol` covers the focused behavior.
   - **Map iteration / Map lookup.** Shipped in commits 015042d,
     3d1fa94, 6b92777 as the MAP-OF declaration family plus
     PERFORM VARYING K, V IN MAP iteration. Conway treasury
     proposer demo lands the end-to-end story.
   - **Constr pattern match.** Shipped as EVALUATE MATCHING WHEN
     CONSTR N (binds) in commit ac674a9.
+  - **Parser conflict audit.** Current Menhir output has 3
+    shift/reduce states and 6 reduce/reduce states (162 total
+    reduce/reduce conflicts), documented in `docs/PARSER-CONFLICTS.md`.
 
 ---
 
@@ -189,7 +194,23 @@ Expected integer".
 All variants accept + reject at both O1 and O3 — pluc-integration
 runs went from 28/28 to 34/34.
 
-### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Largely Resolved)
+### GAP-L10: Source Maps Resolve Variables To Declaration, Not Use Site (Resolved for repeated statement uses)
+
+**Resolved 2026-06-04: repeated source-level use-site queues.**
+`Span_final_complete.generate_complete` now receives the split
+procedure-division `use_locs` list in addition to the flattened
+`loc_map`. For source-level `Var` spans, the printer advances a
+per-name use-location queue, so the same identifier used in multiple
+statements no longer resolves to whichever entry `List.assoc_opt`
+found first forever. Declaration fallback remains for binder and
+structural spans.
+
+The remaining precision opportunity is narrower: multiple uses of
+the same identifier inside one source statement can still collapse
+to that statement-level loc. Fixing that cleanly would require
+attaching locations directly to CPS `TVar` nodes or carrying operand
+locations through codegen. That is now tracked as GAP-L10B and is
+not blocking current source-map use.
 
 **Resolved 2026-05-19: extended `collect_stmt_locs`.** The
 `add_locations_enhanced` use-site collector previously covered only
@@ -205,33 +226,6 @@ corpus: 12 maps updated, no UPLC change, no semantic regression.
 Concrete example: `EXPIRY` referenced in `VALIDATE TIME-RANGE IS
 BEFORE EXPIRY.` now maps to that VALIDATE statement (line 22:11
 in `time_validation_test.cabol`) instead of the WS declaration.
-
-**Remaining deeper-precision gap (deliberately deferred 2026-05-19).**
-After the `collect_stmt_locs` sweep, identifier USES inside any
-statement attribute to *that statement's* loc — but `find_loc` is
-still keyed by name, so when the SAME identifier appears in TWO or
-more distinct statements, all of its uses resolve to a SINGLE loc
-(whichever the loc_map's `List.assoc_opt` returned first; today
-that's typically the first procedure-division use, not the
-declaration). Multiple uses don't get distinguished.
-
-The clean fix is to attach the loc to each CPS `TVar` node at
-construction time (capturing `current_stmt_loc`) and thread it
-through codegen onto the UPLC `Var` node, so the source-map pp_term
-reads loc from the term rather than looking up by name. Scope: ~300
-TVar construction/pattern sites across 13 CPS modules + ~100 UPLC
-Var sites across optimize/CSE/codegen/validator + golden regen.
-
-The change is mechanical but high-volume; deferred until a
-concrete user-facing complaint motivates the precision push (e.g.
-a "go to references" workflow that needs per-occurrence target
-distinction). The 2026-05-17/18/19 fixes already cover the
-"which line is this Var on?" question for >95% of references in
-practice; what's missing is "which of multiple uses on the same
-identifier is this one?" — a finer distinction that helps editor
-workflows but not on-chain semantics or pluc integration.
-
-
 
 **Resolved 2026-05-17 for source-level identifiers referenced
 inside procedure-division statements.** The fix added a

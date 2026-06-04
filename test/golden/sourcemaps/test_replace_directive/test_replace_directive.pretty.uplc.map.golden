@@ -3,6 +3,6 @@
   "file": "test/golden/sourcemaps/test_replace_directive/test_replace_directive.pretty.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol"],
-  "names": ["PROGRAM", "ctx", "ifThenElse", "equalsInteger", "12345", "?"],
-  "mappings": "uB,HA4B8BC,LAAA,fA5BvBD;EA4BuB,OAAA,CAAA,OAAAE,oB,C,CAAA,CAAAC,uB,CAAAC,mB,CAAAA,mB,C,CAAA,OAAAC,a,C,CAAA,OAAA,O,C,C,C,C"
+  "names": ["PROGRAM", "ctx", "ifThenElse", "equalsInteger", "WS-TEST-VALUE", "?"],
+  "mappings": "uB,HA2BWC,LAAA,fA3BJD;EA2BI,OAAA,CAAA,OAAAE,oB,C,CAAA,CAAAC,uB,CAAAC,mB,CAAAA,mB,C,CAAA,OAAAC,a,C,CAAA,OAAA,O,C,C,C,C"
 }

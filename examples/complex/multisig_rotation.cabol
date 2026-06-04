@@ -95,18 +95,11 @@
        VALIDATE-VAULT.
       *
       *    Tally present-flagged signatures up to the threshold.
-           IF PRESENT-0 = 1
-              VALIDATE SIGNATURE OF SIGNER-0
-              ADD 1 TO WS-VOTES
-           END-IF.
-           IF PRESENT-1 = 1
-              VALIDATE SIGNATURE OF SIGNER-1
-              ADD 1 TO WS-VOTES
-           END-IF.
-           IF PRESENT-2 = 1
-              VALIDATE SIGNATURE OF SIGNER-2
-              ADD 1 TO WS-VOTES
-           END-IF.
+           CALL "count-signatures-in"
+              USING PRESENT-0 SIGNER-0
+                    PRESENT-1 SIGNER-1
+                    PRESENT-2 SIGNER-2
+              RETURNING WS-VOTES.
            IF WS-VOTES < THRESHOLD
               REJECT BECAUSE
                  "threshold of signatures not met"

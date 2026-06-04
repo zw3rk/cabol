@@ -21,6 +21,27 @@ SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
 
 Latest commits (since 2026-06-01)
 ---------------------------------
+Current 2026-06-04 maintenance round:
+
+  - Local verification hygiene restored: `dune build @check`
+    succeeds after isolating the `test/integration` Dune stanzas
+    by module.
+  - EXT2 threshold-sig helper shipped as
+    `CALL "count-signatures-in" USING present signer ...
+    RETURNING n`; `multisig_rotation` now uses it and
+    `count_signatures_in_test.cabol` covers the focused behavior.
+  - Source-map repeated-use precision improved: the source-map
+    printer now consumes split use-site queues for source-level
+    `Var` spans instead of pinning every repeated identifier use to
+    one `List.assoc_opt` result.
+  - `scripts/bench_opt_levels.sh` / `make bench-opt-levels` add a
+    representative O0/O1/O3 pluc cost table with baseline at
+    `bench/opt-levels-baseline.txt`.
+  - Parser conflict audit refreshed: current Menhir output is 3
+    shift/reduce states and 6 reduce/reduce states (162 total
+    reduce/reduce conflicts), documented in
+    `docs/PARSER-CONFLICTS.md`.
+
 Round 5 — quick wins (suite 631 → 668):
 
   - `2b34518`  QW1 — joint_escrow (2-party + timeout)

@@ -229,6 +229,14 @@ bench-check: ## Fail if any scenario regressed > BENCH_THRESHOLD_PCT (default 5%
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/bench.sh --check
 
+bench-opt-levels: ## Compare representative pluc costs at O0/O1/O3
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/bench_opt_levels.sh
+
+bench-opt-levels-save: ## Save representative O0/O1/O3 cost baseline
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/bench_opt_levels.sh --save
+
 # ─── Cross-language equivalence targets ────────────────────────────────
 
 compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
