@@ -37,7 +37,7 @@ let opt_value = function
 %token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
-%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER
+%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
@@ -479,11 +479,32 @@ evaluate_statement:
       mk_node (EvaluateStmt { expr;
                               when_clauses = clauses;
                               when_other = other }) $startpos $endpos }
+  | EVALUATE MATCHING scrutinee = IDENTIFIER
+    arms_pair = when_constr_arm_list
+    END_EVALUATE
+    { let (arms, other) = arms_pair in
+      mk_node (EvaluateMatchingStmt { scrutinee; arms;
+                                      when_other = other })
+              $startpos $endpos }
 
 evaluate_expr:
   | id = IDENTIFIER { id }
   | TRUE { "TRUE" }
   | FALSE { "FALSE" }
+
+when_constr_arm:
+  | WHEN CONSTR tag = INTEGER_LITERAL
+    LPAREN binds = separated_list(COMMA_DELIM, IDENTIFIER) RPAREN
+    stmts = nonempty_list(statement)
+    { { arm_tag = tag; arm_binds = binds; arm_stmts = stmts } }
+
+when_constr_arm_list:
+  | a = when_constr_arm rest = when_constr_arm_list
+    { let (arms, other) = rest in (a :: arms, other) }
+  | wo = when_other_clause
+    { ([], Some wo) }
+  | a = when_constr_arm
+    { ([a], None) }
 
 when_clause:
   | WHEN v = value_or_condition stmts = nonempty_list(statement)

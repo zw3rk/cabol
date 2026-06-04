@@ -113,6 +113,16 @@ let rec collect_stmt_locs value_map acc stmt =
       let acc' = List.fold_left (fun acc (_, stmts) ->
         List.fold_left (collect_stmt_locs value_map) acc stmts) acc when_clauses in
       Option.fold ~none:acc' ~some:(List.fold_left (collect_stmt_locs value_map) acc') when_other
+
+  | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+      let acc' = (scrutinee, stmt.loc) :: acc in
+      let acc'' = List.fold_left (fun acc arm ->
+        let acc_binds = List.fold_left
+          (fun a id -> (id, stmt.loc) :: a) acc arm.arm_binds
+        in
+        List.fold_left (collect_stmt_locs value_map) acc_binds arm.arm_stmts
+      ) acc' arms in
+      Option.fold ~none:acc'' ~some:(List.fold_left (collect_stmt_locs value_map) acc'') when_other
       
   | PerformStmt perform -> (
       match perform with

@@ -4892,6 +4892,59 @@ run_test "invalid: deposit below MIN-DEPOSIT" "examples/complex/conway_treasury_
 run_test "invalid: proposal without admin signature" "examples/complex/conway_treasury_propose.uplc" \
   "$(ctp_ctx "$(ctp_ti "$CTP_SIG_O")" "$CTP_PROP_OK")" false
 
+# --- Test 152: multi_shape_vault (EVALUATE MATCHING pattern match) ---
+#
+# Exercises the new EVALUATE MATCHING / WHEN CONSTR construct.
+# One spending validator consuming three datum shapes:
+#   Constr 0 — TIME-LOCK (owner_pk, unlock_time)
+#   Constr 1 — HASH-LOCK (receiver_pk, sha256_digest)
+#   Constr 2 — REVOKE    (admin_pk)
+# Each arm rebinds the matching fields with PIC-driven unwrap.
+echo ""
+echo "152. complex/multi_shape_vault (EVALUATE MATCHING pattern match over Constr arms)"
+nix develop -c dune exec --no-build cabol -- compile examples/complex/multi_shape_vault.cabol -o examples/complex/multi_shape_vault.uplc -O 1 >/dev/null 2>&1
+MSV_OWNER="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+MSV_RECV="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+MSV_ADMIN="cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+MSV_OTHER="dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+MSV_PRE="73656372657400000000000000000000000000000000000000000000000000ff"
+MSV_DIG=$(nix develop -c python3 -c "import hashlib; print(hashlib.sha256(bytes.fromhex('${MSV_PRE}')).hexdigest())" 2>&1 | tail -1)
+MSV_WRONG_DIG="0000000000000000000000000000000000000000000000000000000000000001"
+MSV_REF='Constr 0 [B #cafe000000000000000000000000000000000000000000000000babe, I 0]'
+MSV_ADDR='Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []]'
+MSV_VR='Constr 0 [Constr 0 [Constr 1 [I 500], B #01], Constr 0 [Constr 1 [I 600], B #01]]'
+MSV_D_TL_UN="Constr 0 [B #${MSV_OWNER}, I 100]"
+MSV_D_TL_LK="Constr 0 [B #${MSV_OWNER}, I 9999]"
+MSV_D_HL_OK="Constr 1 [B #${MSV_RECV}, B #${MSV_DIG}]"
+MSV_D_HL_WR="Constr 1 [B #${MSV_RECV}, B #${MSV_WRONG_DIG}]"
+MSV_D_RV="Constr 2 [B #${MSV_ADMIN}]"
+MSV_D_UNK="Constr 5 []"
+msv_ctx () { local d="$1"; local sigs="$2"; local pre="$3"; local in="Constr 0 [$MSV_REF, Constr 0 [$MSV_ADDR, Map [], Constr 2 [$d], Constr 1 []]]"; local ti="Constr 0 [List [$in], List [], List [], I 0, Map [], List [], Map [], $MSV_VR, $sigs, Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"; echo "(con data (Constr 0 [$ti, Constr 0 [B #${pre}], Constr 1 [$MSV_REF, Constr 0 [$d]]]))"; }
+MSV_ZERO_PRE="0000000000000000000000000000000000000000000000000000000000000000"
+MSV_BAD_PRE="0000000000000000000000000000000000000000000000000000000000000000aa"
+MSV_S_OWN="List [B #${MSV_OWNER}]"
+MSV_S_RCV="List [B #${MSV_RECV}]"
+MSV_S_ADM="List [B #${MSV_ADMIN}]"
+MSV_S_OTH="List [B #${MSV_OTHER}]"
+MSV_S_NIL="List []"
+
+run_test "valid: TIME-LOCK unlocked, owner signs" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_TL_UN" "$MSV_S_OWN" "$MSV_ZERO_PRE")" true
+run_test "valid: HASH-LOCK receiver + valid preimage" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_HL_OK" "$MSV_S_RCV" "$MSV_PRE")" true
+run_test "valid: REVOKE admin signs" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_RV" "$MSV_S_ADM" "$MSV_ZERO_PRE")" true
+run_test "invalid: TIME-LOCK still locked" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_TL_LK" "$MSV_S_OWN" "$MSV_ZERO_PRE")" false
+run_test "invalid: HASH-LOCK wrong preimage" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_HL_OK" "$MSV_S_RCV" "$MSV_BAD_PRE")" false
+run_test "invalid: HASH-LOCK datum digest doesn't match preimage" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_HL_WR" "$MSV_S_RCV" "$MSV_PRE")" false
+run_test "invalid: REVOKE without admin signature" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_RV" "$MSV_S_OTH" "$MSV_ZERO_PRE")" false
+run_test "invalid: unrecognised Constr 5 (WHEN OTHER reject)" "examples/complex/multi_shape_vault.uplc" \
+  "$(msv_ctx "$MSV_D_UNK" "$MSV_S_NIL" "$MSV_ZERO_PRE")" false
+
 # --- Summary ---
 echo ""
 echo "================================"

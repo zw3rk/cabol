@@ -181,6 +181,15 @@ type statement =
       when_clauses : (value_or_condition node * statement node list) list;
       when_other : statement node list option;
     }
+  | EvaluateMatchingStmt of {
+      scrutinee : identifier;
+      arms : when_constr_arm list;
+      when_other : statement node list option;
+    }
+    (** [EVALUATE MATCHING <data-var>] — Constr pattern match.
+        Each arm carries an integer tag, a list of identifier
+        binds for the matching fields, and a body. Sugar over the
+        [data-constr-tag] + [data-constr-field-*] CALL family. *)
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
   | MoveCorresponding of identifier * identifier
@@ -227,6 +236,14 @@ type statement =
   | CallStmt of call_stmt
   | ExitPerformStmt
   | ContinueStmt
+
+and when_constr_arm = {
+  arm_tag : integer;
+  arm_binds : identifier list;
+  arm_stmts : statement node list;
+}
+(** One [WHEN CONSTR N (bind, ...) stmts] arm of an
+    [EVALUATE MATCHING] block. *)
 
 and inspect_for =
   | InspectIdentifier of identifier

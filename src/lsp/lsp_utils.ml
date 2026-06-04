@@ -161,6 +161,13 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
           List.iter check_statement stmts
         ) when_clauses;
         Option.iter (List.iter check_statement) when_other
+    | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+        check_identifier scrutinee stmt.loc;
+        List.iter (fun arm ->
+          List.iter (fun id -> check_identifier id stmt.loc) arm.arm_binds;
+          List.iter check_statement arm.arm_stmts
+        ) arms;
+        Option.iter (List.iter check_statement) when_other
     | PerformStmt perform -> (
         match perform with
         | PerformParagraph para ->

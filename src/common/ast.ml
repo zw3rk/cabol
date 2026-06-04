@@ -175,6 +175,23 @@ type statement =
       when_clauses : (value_or_condition node * statement node list) list;
       when_other : statement node list option;
     }
+  | EvaluateMatchingStmt of {
+      scrutinee : identifier;
+      arms : when_constr_arm list;
+      when_other : statement node list option;
+    }
+    (** [EVALUATE MATCHING <data-var>
+            WHEN CONSTR <tag> (<bind>, <bind>, ...) <stmts>
+            WHEN CONSTR <tag> (<bind>, ...) <stmts>
+            WHEN OTHER <stmts>
+          END-EVALUATE.]
+
+        Sugar over [data-constr-tag] + [data-constr-field-*] CALL
+        chains: the scrutinee is destructured as a Data Constr,
+        the matching arm's fields are extracted by position and
+        bound to the named identifiers. Each bind's leaf type
+        comes from its declared PIC (UnBData for PIC X, UnIData
+        for PIC S9/COMP-5, no-op for MAP-OF / data-bound names). *)
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
   | MoveCorresponding of identifier * identifier (* src_record, dest_record *)
@@ -231,6 +248,14 @@ type statement =
         lode/GAPS.md GAP-L9 for the semantic limitation. *)
   | ContinueStmt
     (** CONTINUE — COBOL no-op statement. *)
+
+and when_constr_arm = {
+  arm_tag : integer;
+  arm_binds : identifier list;
+  arm_stmts : statement node list;
+}
+(** One [WHEN CONSTR N (bind, ...) stmts] arm of an
+    [EVALUATE MATCHING] block. *)
 
 and inspect_for =
   | InspectIdentifier of identifier

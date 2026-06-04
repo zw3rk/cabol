@@ -212,6 +212,26 @@ let rec show_statement = function
       Printf.sprintf "EVALUATE %s\n%s%s\nEND-EVALUATE" expr
         (String.concat "\n" when_strs)
         other_str
+  | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+      let arm_strs = List.map (fun arm ->
+        Printf.sprintf "    WHEN CONSTR %d (%s)\n        %s"
+          arm.arm_tag
+          (String.concat ", " arm.arm_binds)
+          (String.concat "\n        "
+             (List.map (fun s -> show_statement s.node) arm.arm_stmts))
+      ) arms in
+      let other_str =
+        match when_other with
+        | None -> ""
+        | Some stmts ->
+            Printf.sprintf "\n    WHEN OTHER\n        %s"
+              (String.concat "\n        "
+                 (List.map (fun s -> show_statement s.node) stmts))
+      in
+      Printf.sprintf "EVALUATE MATCHING %s\n%s%s\nEND-EVALUATE"
+        scrutinee
+        (String.concat "\n" arm_strs)
+        other_str
   | PerformStmt perform -> show_perform_stmt perform
   | MoveStmt (from, to_var) ->
       Printf.sprintf "MOVE %s TO %s" (show_operand from.node) (show_operand to_var)

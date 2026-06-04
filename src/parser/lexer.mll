@@ -287,6 +287,8 @@ rule token = parse
       | "MAP-OF" -> MAP_OF
       | "BYTESTRING" -> BYTESTRING
       | "INTEGER" -> INTEGER
+      | "MATCHING" -> MATCHING
+      | "CONSTR" -> CONSTR
       | "EXIT" -> EXIT
       | "CONTINUE" -> CONTINUE
       | "MOVE" -> MOVE
@@ -595,6 +597,8 @@ let string_of_token = function
   | Parser.MAP_OF -> "MAP-OF"
   | Parser.BYTESTRING -> "BYTESTRING"
   | Parser.INTEGER -> "INTEGER"
+  | Parser.MATCHING -> "MATCHING"
+  | Parser.CONSTR -> "CONSTR"
   | Parser.EXIT -> "EXIT"
   | Parser.CONTINUE -> "CONTINUE"
   | Parser.MOVE -> "MOVE"

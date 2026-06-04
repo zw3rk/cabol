@@ -279,6 +279,8 @@ and transform_stmt_body ctx stmt =
       TError msg
   | EvaluateStmt { expr; when_clauses; when_other } ->
       transform_evaluate ctx expr when_clauses when_other
+  | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+      transform_evaluate_matching ctx scrutinee arms when_other
   | PerformStmt perform ->
       transform_perform_stmt ctx perform
   | InspectStmt { target; tallying; for_what } ->
@@ -1273,6 +1275,105 @@ and transform_stmts ctx stmts =
 (** Transform EVALUATE statement — see {!Transform_evaluate}. *)
 and transform_evaluate ctx expr when_clauses when_other =
   Transform_evaluate.transform_evaluate transform_stmts ctx expr when_clauses when_other
+
+(** [transform_evaluate_matching ctx scrutinee arms when_other] lowers
+    [EVALUATE MATCHING <data-var>
+        WHEN CONSTR <tag> (<bind>, ...) <stmts>
+        ...
+        WHEN OTHER <stmts>
+     END-EVALUATE].
+
+    The scrutinee is expected to be a Data Constr (a LINKAGE field, a
+    preamble-bound CURRENT-* name, or a name registered via
+    [data-constr-field-data]). The tag is extracted via
+    [PUnConstrData] + [PFstPair]; each arm dispatches on the tag and
+    binds the matching Constr fields by position.
+
+    Each bind's leaf type is inferred from its declared PIC:
+      - PIC X / PIC A → PUnBData (bytestring)
+      - PIC 9 / PIC S9 → PUnIData (integer)
+      - MAP-OF / not declared → no unwrap, marked via
+        [Utils.mark_data_bound] so subsequent references treat it
+        as raw Data. *)
+and transform_evaluate_matching ctx scrutinee arms when_other =
+  let scrutinee_term = Transform_expr.transform_identifier ctx scrutinee in
+  let pair_var   = fresh_var "em_pair"  in
+  let tag_var    = fresh_var "em_tag"   in
+  let fields_var = fresh_var "em_flds"  in
+
+  (* Pick the right unwrap op for a bind based on its declared PIC,
+     or default to no-unwrap (raw Data) + mark_data_bound when the
+     name is declared MAP-OF / unrecognised. *)
+  let unwrap_for_bind name =
+    match List.assoc_opt name ctx.map_fields with
+    | Some _ ->
+        Utils.mark_data_bound name;
+        None
+    | None ->
+      match Transform_expr.find_pic ctx name with
+      | Some pic
+        when String.contains pic 'X' || String.contains pic 'A' ->
+          Some PUnBData
+      | Some pic when String.contains pic '9' ->
+          Some PUnIData
+      | _ ->
+          (* No PIC and not a Map. Treat as raw Data; future
+             references go through the already-data path via
+             mark_data_bound. *)
+          Utils.mark_data_bound name;
+          None
+  in
+
+  (* Build the arm body: walk N TailLists into [fields_var], extract
+     each leaf via PHeadList, unwrap to the right type, and bind to
+     the user-named identifier, then evaluate the arm's statements. *)
+  let build_arm_body binds stmts =
+    let rec walk current_var binds =
+      match binds with
+      | [] -> transform_stmts ctx stmts
+      | name :: rest ->
+        let head_var = fresh_var "em_head" in
+        let tail_var = fresh_var "em_tail" in
+        bind_primop PHeadList [TVar current_var] head_var (
+          (match unwrap_for_bind name with
+           | None ->
+               TLet (name, TVar head_var,
+                 (if rest = [] then transform_stmts ctx stmts
+                  else
+                    bind_primop PTailList [TVar current_var] tail_var
+                      (walk tail_var rest)))
+           | Some op ->
+               bind_primop op [TVar head_var] name
+                 (if rest = [] then transform_stmts ctx stmts
+                  else
+                    bind_primop PTailList [TVar current_var] tail_var
+                      (walk tail_var rest))))
+    in
+    walk fields_var binds
+  in
+
+  let other_body =
+    match when_other with
+    | Some stmts -> transform_stmts ctx stmts
+    | None ->
+        TError "EVALUATE MATCHING: no arm matched (no WHEN OTHER)"
+  in
+
+  let arm_chain =
+    List.fold_right (fun arm rest ->
+      let cmp_result = fresh_var "em_iseq" in
+      bind_primop PEq
+        [TVar tag_var; mk_value (VInt arm.arm_tag)] cmp_result
+        (TIf (TVar cmp_result,
+              build_arm_body arm.arm_binds arm.arm_stmts,
+              rest))
+    ) arms other_body
+  in
+
+  bind_primop PUnConstrData [scrutinee_term] pair_var (
+    bind_primop PFstPair [TVar pair_var] tag_var (
+      bind_primop PSndPair [TVar pair_var] fields_var
+        arm_chain))
 
 (** Transform PERFORM statement — see {!Transform_perform}. *)
 and transform_perform_stmt ctx pstmt =
