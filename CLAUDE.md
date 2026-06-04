@@ -35,6 +35,21 @@ generic Data destructuring CALL family (`data-constr-tag`,
 `data-constr-field-{int,bytes,data}`), and BLS12-381 + ed25519 +
 secp256k1 signature primitives via FUNCTION syntax.
 
+## Git conventions
+
+**Do NOT add `Co-authored-by:` trailers** (or any analogous
+attribution line — "Generated-by:", "Assisted-by:", emoji
+robot footers, etc.) to git commit messages. This applies to
+every agent: Claude, Codex, Cursor, or anything else.
+
+Commits authored on behalf of the user are attributed only to
+the configured git identity. Agent involvement is implicit and
+does not need a trailer. This is a hard rule — if a default
+commit-template or harness setting would inject such a trailer,
+override it.
+
+The same applies to PR descriptions and changelog entries.
+
 ## Project Overview
 
 This document provides comprehensive instructions for implementing CABOL (Cardano Business Oriented Language), a domain-specific language designed for the Cardano blockchain ecosystem. The implementation will compile CABOL source code into UPLC (Untyped Plutus Core) using OCaml.
