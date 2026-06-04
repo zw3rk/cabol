@@ -1,5 +1,40 @@
 # CLAUDE.md - CABOL Implementation Project
 
+## Read first — current state of play
+
+The implementation has moved significantly past the "early stages"
+described later in this file. Before treating the staged sections
+below as the current shape of the project, read the live snapshots:
+
+- `lode/STATE.md` — feature status matrix and current corpus snapshot
+  (suite count, contract count, recently-shipped commits). **Always
+  authoritative over this document.**
+- `lode/ROADMAP.md` — deferred items, "recently shipped (was
+  deferred)", and the future-contract-categories backlog.
+- `lode/GAPS.md` — active open items by severity (CRITICAL / HIGH /
+  MEDIUM / LOW). Most CRITICAL and HIGH items are already resolved
+  at HEAD; check before acting on assumptions about missing features.
+- `lode/SESSION-2026-06-04.md` (and any later `lode/SESSION-*.md`) —
+  end-of-session handoff documents listing what shipped, what's open,
+  and recommended next steps. The most recent session document is the
+  best place to land cold.
+- `lode/CONTRACT_RESEARCH.md` and `lode/CONTRACTS.md` — historical
+  contract picking documents; both are now annotated with shipped
+  status.
+- `lode/ARCHITECTURE.md` and `lode/DEBT.md` — architecture overview
+  and known design debt.
+
+The language surface is also substantially richer than the original
+implementation stages suggest. All six Plutus V3 script purposes are
+wired (SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING).
+The compiler has shipped Map support (`MAP-OF` declarations,
+`MAP-NAME(KEY)` lookup, `PERFORM VARYING K, V IN MAP` and
+equivalent `FOR EACH K, V IN MAP` iteration), Constr pattern matching
+(`EVALUATE MATCHING WHEN CONSTR N (binds) ... WHEN OTHER ...`), a
+generic Data destructuring CALL family (`data-constr-tag`,
+`data-constr-field-{int,bytes,data}`), and BLS12-381 + ed25519 +
+secp256k1 signature primitives via FUNCTION syntax.
+
 ## Project Overview
 
 This document provides comprehensive instructions for implementing CABOL (Cardano Business Oriented Language), a domain-specific language designed for the Cardano blockchain ecosystem. The implementation will compile CABOL source code into UPLC (Untyped Plutus Core) using OCaml.
