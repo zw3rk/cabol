@@ -38,10 +38,15 @@ shipped.
   `015042d` (MAP-OF + MAP-NAME(KEY) lookup), `3d1fa94`
   (PERFORM VARYING K, V IN MAP iteration), and `6b92777`
   (conway_treasury_propose demo). Self-documenting MAP-OF
-  declaration form chosen over inline type annotations;
-  PERFORM-VARYING-style iteration over a separate FOR EACH
-  construct. Per-iteration unwrap uses the declared key/value
-  types. Conway treasury demo proves the end-to-end story.
+  declaration form. Two equivalent iteration spellings:
+    - `PERFORM VARYING K, V IN MAP ... END-PERFORM` — the
+      preferred COBOL-native form (extends the existing
+      PERFORM VARYING family).
+    - `FOR EACH K, V IN MAP ... END-FOR` — modern-syntax
+      alias added as a parser-level desugaring to the same
+      `PerformVaryingMap` AST. Both produce identical UPLC.
+  Per-iteration unwrap uses the declared key/value types.
+  Conway treasury demo proves the end-to-end story.
 - **Constr pattern matching.** Shipped in `ac674a9` as
   EVALUATE MATCHING WHEN CONSTR N (binds) — sugar over the
   data-constr-tag + data-constr-field-* CALL family with

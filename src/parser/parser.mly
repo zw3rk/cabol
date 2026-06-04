@@ -37,7 +37,7 @@ let opt_value = function
 %token DATA WORKING_STORAGE LINKAGE
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
-%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR
+%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR EACH END_FOR
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
@@ -425,6 +425,7 @@ statement:
   | s = if_statement { s }
   | s = evaluate_statement { s }
   | s = perform_statement { s }
+  | s = for_each_statement { s }
   | s = move_statement { s }
   | s = add_statement { s }
   | s = subtract_statement { s }
@@ -556,6 +557,20 @@ perform_statement:
     END_PERFORM
     { mk_node (PerformStmt (PerformUntil { until = until_cond;
                                             body })) $startpos $endpos }
+
+(* FOR EACH alias for the PERFORM-VARYING-IN-MAP iteration form.
+   The PERFORM idiom is documented as the COBOL-native preferred
+   surface; this alias gives modern-syntax users an equivalent
+   spelling. Both forms parse to the same PerformVaryingMap AST
+   and share the transform_perform_varying_map lowering. *)
+for_each_statement:
+  | FOR EACH key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
+    IN map_name = IDENTIFIER
+    body = nonempty_list(statement)
+    END_FOR
+    { mk_node (PerformStmt (PerformVaryingMap {
+        key_var; value_var = val_var; map_name; body
+      })) $startpos $endpos }
 
 (* EXIT PERFORM: parsed as an early-loop-termination marker.
    The current CPS translation lowers it to a no-op (VUnit) — the

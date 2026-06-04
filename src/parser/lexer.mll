@@ -289,6 +289,8 @@ rule token = parse
       | "INTEGER" -> INTEGER
       | "MATCHING" -> MATCHING
       | "CONSTR" -> CONSTR
+      | "EACH" -> EACH
+      | "END-FOR" -> END_FOR
       | "EXIT" -> EXIT
       | "CONTINUE" -> CONTINUE
       | "MOVE" -> MOVE
@@ -599,6 +601,8 @@ let string_of_token = function
   | Parser.INTEGER -> "INTEGER"
   | Parser.MATCHING -> "MATCHING"
   | Parser.CONSTR -> "CONSTR"
+  | Parser.EACH -> "EACH"
+  | Parser.END_FOR -> "END-FOR"
   | Parser.EXIT -> "EXIT"
   | Parser.CONTINUE -> "CONTINUE"
   | Parser.MOVE -> "MOVE"
