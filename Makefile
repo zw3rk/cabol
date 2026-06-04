@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -211,6 +211,9 @@ test-o3-correctness: ## Verify O3 optimizations preserve accept/reject behavior
 test-blueprints: ## Generate + parse-validate CIP-57 blueprints for every contract
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_blueprints.sh
+
+test-cip171: ## Generate + validate CIP-0171 source-verification manifest
+	@./scripts/test_cip171.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)
 	@echo "Running LSP regression tests..."

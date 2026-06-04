@@ -55,6 +55,19 @@ type blueprint_options = {
   verbose : bool;
 }
 
+(** Options for the [cip171] subcommand. *)
+type cip171_options = {
+  input_file : string;
+  output : output_dest;
+  copy_dirs : string list;
+  source_url : string option;
+  commit_hash : string option;
+  source_path : string option;
+  compiler_version : string option;
+  constructor_id : int;
+  verbose : bool;
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
@@ -66,5 +79,7 @@ type command =
   | Preprocess of string * string list  (* filename, copy_dirs *)
   | Blueprint of blueprint_options
     (** Emit a CIP-57 Plutus blueprint JSON. *)
+  | Cip171 of cip171_options
+    (** Emit a CIP-0171 source-verification manifest JSON. *)
 
 val parse_args : unit -> command

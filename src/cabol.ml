@@ -510,6 +510,157 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
       in
       write_output opts.output (Cabol_common.Cip57.to_string blueprint ^ "\n")
 
+let read_text_file filename =
+  let ic = open_in filename in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
+let capture_command cmd =
+  let tmp = Filename.temp_file "cabol_cmd_" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove tmp with _ -> ())
+    (fun () ->
+      let full_cmd =
+        Printf.sprintf "%s > %s 2>/dev/null" cmd (Filename.quote tmp)
+      in
+      let rc = Sys.command full_cmd in
+      if rc = 0 && Sys.file_exists tmp then
+        let out = read_text_file tmp |> String.trim in
+        if out = "" then None else Some out
+      else
+        None)
+
+let git_output args =
+  let cwd = Filename.quote (Sys.getcwd ()) in
+  capture_command (Printf.sprintf "git -C %s %s" cwd args)
+
+let has_prefix s prefix =
+  let s_len = String.length s and p_len = String.length prefix in
+  s_len >= p_len && String.sub s 0 p_len = prefix
+
+let has_suffix s suffix =
+  let s_len = String.length s and suffix_len = String.length suffix in
+  s_len >= suffix_len
+  && String.sub s (s_len - suffix_len) suffix_len = suffix
+
+let strip_suffix s suffix =
+  if has_suffix s suffix then
+    String.sub s 0 (String.length s - String.length suffix)
+  else
+    s
+
+let strip_trailing_slash s =
+  if s <> "/" && has_suffix s "/" then
+    String.sub s 0 (String.length s - 1)
+  else
+    s
+
+let strip_leading_dot_slash s =
+  if has_prefix s "./" then String.sub s 2 (String.length s - 2) else s
+
+let find_char_opt c s =
+  try Some (String.index s c) with Not_found -> None
+
+let normalize_source_url url =
+  let url = String.trim url in
+  let url =
+    if has_prefix url "git@" then
+      match find_char_opt '@' url, find_char_opt ':' url with
+      | Some at_pos, Some colon_pos when at_pos < colon_pos ->
+          let host =
+            String.sub url (at_pos + 1) (colon_pos - at_pos - 1)
+          in
+          let path =
+            String.sub url (colon_pos + 1)
+              (String.length url - colon_pos - 1)
+          in
+          "https://" ^ host ^ "/" ^ path
+      | _ -> url
+    else
+      url
+  in
+  strip_suffix url ".git"
+
+let default_source_path input_file =
+  let input_path =
+    if Filename.is_relative input_file then
+      Filename.concat (Sys.getcwd ()) input_file
+    else
+      input_file
+  in
+  match git_output "rev-parse --show-toplevel" with
+  | Some root ->
+      let root = strip_trailing_slash root in
+      let prefix = root ^ "/" in
+      if has_prefix input_path prefix then
+        String.sub input_path (String.length prefix)
+          (String.length input_path - String.length prefix)
+        |> strip_leading_dot_slash
+      else
+        strip_leading_dot_slash input_file
+  | None -> strip_leading_dot_slash input_file
+
+let default_source_url () =
+  match git_output "config --get remote.origin.url" with
+  | Some url -> Some (normalize_source_url url)
+  | None -> None
+
+let default_commit_hash () = git_output "rev-parse HEAD"
+
+let cip171_command (opts : Cli_args.cip171_options) =
+  reset_all_counters ();
+  match Parse.parse_and_validate_file ~copy_dirs:opts.copy_dirs opts.input_file with
+  | Error err -> Parse.print_error err; exit 1
+  | Ok _program ->
+      let source_url =
+        match opts.source_url with
+        | Some url -> normalize_source_url url
+        | None ->
+            match default_source_url () with
+            | Some url -> url
+            | None ->
+                failwith
+                  "CIP-0171 sourceUrl unavailable; pass --source-url URL"
+      in
+      let commit_hash =
+        match opts.commit_hash with
+        | Some hash -> hash
+        | None ->
+            match default_commit_hash () with
+            | Some hash -> hash
+            | None ->
+                failwith
+                  "CIP-0171 commitHash unavailable; pass --commit-hash HEX"
+      in
+      let source_path =
+        match opts.source_path with
+        | Some path -> Some path
+        | None -> Some (default_source_path opts.input_file)
+      in
+      let compiler_version =
+        match opts.compiler_version with
+        | Some version -> version
+        | None -> Cabol_common.Cip171.default_compiler_version
+      in
+      if opts.verbose then begin
+        Printf.eprintf "CIP-0171 sourceUrl: %s\n" source_url;
+        Printf.eprintf "CIP-0171 commitHash: %s\n" commit_hash;
+        Option.iter (Printf.eprintf "CIP-0171 sourcePath: %s\n") source_path;
+        Printf.eprintf "CIP-0171 compilerVersion: %s\n" compiler_version;
+        Printf.eprintf "CIP-0171 constructorId: %d\n" opts.constructor_id
+      end;
+      let manifest =
+        Cabol_common.Cip171.build_manifest
+          ~constructor_id:opts.constructor_id
+          ~source_url
+          ~commit_hash
+          ?source_path
+          ~compiler_version
+          ()
+      in
+      write_output opts.output (Cabol_common.Cip57.to_string manifest ^ "\n")
+
 let main () =
   try
     match Cli_args.parse_args () with
@@ -522,6 +673,7 @@ let main () =
     | Run opts -> run_command opts
     | Preprocess (filename, copy_dirs) -> preprocess_command filename copy_dirs
     | Blueprint opts -> blueprint_command opts
+    | Cip171 opts -> cip171_command opts
   with
   | Failure msg ->
       Printf.eprintf "Error: %s\n" msg;

@@ -61,6 +61,18 @@ cabol blueprint contract.cabol -o contract.plutus.json
 # cardano-cli, blueprint-validator, blockfrost, wallet tooling.
 ```
 
+### Generate a CIP-0171 source manifest
+```bash
+cabol cip171 contract.cabol -o contract.cip171.json \
+  --source-url https://github.com/zw3rk/cabol
+
+uplx cip171 encode contract.cip171.json --out contract.metadata.cbor.hex
+# The manifest records sourceUrl, commitHash, sourcePath, compilerVersion,
+# and CABOL's explicit constructorId. By default, cabol reads sourceUrl from
+# git remote.origin.url, commitHash from git HEAD, and sourcePath from the
+# repo-relative input path. Override any field with the corresponding flag.
+```
+
 ### Watch mode (auto-recompile on save)
 ```bash
 cabol watch --watch src/contracts/ --output-dir out/
@@ -105,6 +117,8 @@ Commands:
   batch       Compile multiple files matching a pattern
   watch       Watch directories and compile on changes
   preprocess  Show preprocessed source (after COPY expansion)
+  blueprint   Emit a CIP-57 Plutus blueprint JSON
+  cip171      Emit a CIP-0171 source-verification manifest JSON
 
 Options:
   -o FILE                  Output to FILE (use '-' for stdout)
@@ -123,6 +137,11 @@ Options:
   --parallel               Run batch compilations in parallel
   --watch DIR              Watch directory for changes
   --output-dir DIR         Output directory for batch/watch modes
+  --source-url URL         CIP-0171 source repository URL
+  --commit-hash HEX        CIP-0171 source commit hash
+  --source-path PATH       CIP-0171 source path inside the repository
+  --compiler-version VER   CIP-0171 compiler version string
+  --constructor-id N       CIP-0171 compiler constructor id
   -help                    Display this list of options
   --help                   Display this list of options
 ```
@@ -180,6 +199,7 @@ scripts/test_pluc_integration.sh
 |--------|-------------|
 | `scripts/make_envelope.sh` | Convert `.flat` to cardano-cli JSON text envelope |
 | `scripts/test_pluc_integration.sh` | Integration tests with mock ScriptContext |
+| `scripts/test_cip171.sh` | Validate CIP-0171 manifest generation and optional uplx encoding |
 | `scripts/compile_all_contracts.sh` | Batch compile all test contracts |
 | `scripts/regression_test.sh` | Run regression test suite |
 

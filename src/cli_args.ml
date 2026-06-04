@@ -54,6 +54,18 @@ type blueprint_options = {
   verbose : bool;
 }
 
+type cip171_options = {
+  input_file : string;
+  output : output_dest;
+  copy_dirs : string list;
+  source_url : string option;
+  commit_hash : string option;
+  source_path : string option;
+  compiler_version : string option;
+  constructor_id : int;
+  verbose : bool;
+}
+
 type command =
   | Parse of string * string list  (* filename, copy_dirs *)
   | Ast of string * string list    (* filename, copy_dirs *)
@@ -64,6 +76,7 @@ type command =
   | Run of run_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
   | Blueprint of blueprint_options
+  | Cip171 of cip171_options
 
 let parse_args () =
   let command = ref None in
@@ -83,6 +96,11 @@ let parse_args () =
   let watch_dirs = ref [] in
   let output_dir = ref "" in
   let _input_pattern = ref "" in
+  let source_url = ref None in
+  let commit_hash = ref None in
+  let source_path = ref None in
+  let compiler_version = ref None in
+  let constructor_id = ref Cabol_common.Cip171.default_constructor_id in
   
   let set_command cmd =
     match !command with
@@ -125,6 +143,16 @@ let parse_args () =
      "DIR Watch directory for changes");
     ("--output-dir", Arg.String (fun s -> output_dir := s),
      "DIR Output directory for batch/watch modes");
+    ("--source-url", Arg.String (fun s -> source_url := Some s),
+     "URL CIP-0171 source repository URL");
+    ("--commit-hash", Arg.String (fun s -> commit_hash := Some s),
+     "HEX CIP-0171 source commit hash (20-byte SHA-1 or 32-byte SHA-256)");
+    ("--source-path", Arg.String (fun s -> source_path := Some s),
+     "PATH CIP-0171 source path inside the repository");
+    ("--compiler-version", Arg.String (fun s -> compiler_version := Some s),
+     "VERSION CIP-0171 compiler version string");
+    ("--constructor-id", Arg.Int (fun n -> constructor_id := n),
+     "N CIP-0171 compiler constructor id");
   ] in
   
   let usage_msg =
@@ -139,6 +167,7 @@ let parse_args () =
      \ \ watch       Watch directories and compile on changes\n\
      \ \ preprocess  Show preprocessed source (after COPY expansion)\n\
      \ \ blueprint   Emit a CIP-57 Plutus blueprint JSON\n\
+     \ \ cip171      Emit a CIP-0171 source-verification manifest JSON\n\
      \n\
      Options:"
   in
@@ -201,6 +230,19 @@ let parse_args () =
         verbose = !verbose;
       } in
       Blueprint opts
+  | "cip171" | "manifest" ->
+      let opts = {
+        input_file = !input_file;
+        output = output_dest;
+        copy_dirs = List.rev !copy_dirs;
+        source_url = !source_url;
+        commit_hash = !commit_hash;
+        source_path = !source_path;
+        compiler_version = !compiler_version;
+        constructor_id = !constructor_id;
+        verbose = !verbose;
+      } in
+      Cip171 opts
   | "compile" ->
       let opts = {
         input_file = !input_file;

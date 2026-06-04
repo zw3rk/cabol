@@ -6,7 +6,8 @@
 > end-to-end; nested-Constr Data destructuring (incl. raw-Data
 > field projection) shipped; the COMPUTE direct-assignment unwrap
 > bug fixed at root — workarounds removed from crowdsale_pool,
-> multisig_rotation, and bonding_curve_sale.)
+> multisig_rotation, and bonding_curve_sale. CIP-0171 source
+> manifest generation is now available via `cabol cip171`.)
 
 **Snapshot:** 51 example contracts in `examples/complex/` +
 2 at top-level + ~50 unit/regression test contracts in
@@ -23,6 +24,16 @@ Latest commits (since 2026-06-01)
 ---------------------------------
 Current 2026-06-04 maintenance round:
 
+  - CIP-0171 source-verification manifest generation shipped as
+    `cabol cip171` (alias: `cabol manifest`). The command emits the
+    JSON manifest consumed by `uplx cip171 encode`: explicit CABOL
+    `constructorId` 6, `compiler: "CABOL"`, `sourceUrl`,
+    `commitHash`, `sourcePath`, and `compilerVersion`. Defaults are
+    pulled from `git remote.origin.url`, `git rev-parse HEAD`, and
+    the repo-relative source path; every field has a CLI override.
+    `scripts/test_cip171.sh` validates the JSON and, when the
+    adjacent `uplx` binary is available, round-trips through
+    `uplx cip171 encode` + `inspect`.
   - Local verification hygiene restored: `dune build @check`
     succeeds after isolating the `test/integration` Dune stanzas
     by module.
@@ -752,6 +763,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | Source map visualizer | DONE | Single consolidated variant |
 | Watch mode | DONE | `cabol watch` via find + entr for auto-recompilation |
 | `cabol run` | DONE | Compile + evaluate via pluc with `--` arg forwarding |
+| `cabol cip171` | DONE | Emits CIP-0171 source-verification manifest JSON for uplx metadata encoding |
 | Type checker | DONE | PIC-type classification, MOVE/arithmetic type warnings |
 | Makefile | DONE | Self-documenting with build/test/dev targets |
 
@@ -768,6 +780,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | pluc integration tests | 49 | End-to-end UPLC evaluation via pluc (ASSERTs, AMM Stage-1/2 swap math, multi-asset value lookup, script-hash address check) |
 | O3 correctness tests | 49 | Optimized contracts accept/reject parity (includes overflow-safe fold check) |
 | CIP-57 blueprint tests | 53 | Blueprint generation + CBOR round-trip per contract |
+| CIP-0171 manifest test | 1 | Manifest JSON validation + optional uplx encode/inspect compatibility |
 | Cross-language equivalence | 4 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI) |
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |

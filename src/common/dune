@@ -1,4 +1,4 @@
 (library
  (name cabol_common)
  (public_name cabol.common)
- (modules ast ast_pp ast_printer simple_source_map optimization_level type_expansion plutus_v3 cip57))
+ (modules ast ast_pp ast_printer simple_source_map optimization_level type_expansion plutus_v3 cip57 cip171))
