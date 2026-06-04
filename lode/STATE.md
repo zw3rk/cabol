@@ -8,10 +8,10 @@
 > bug fixed at root — workarounds removed from crowdsale_pool,
 > multisig_rotation, and bonding_curve_sale.)
 
-**Snapshot:** 49 example contracts in `examples/complex/` +
+**Snapshot:** 51 example contracts in `examples/complex/` +
 2 at top-level + ~50 unit/regression test contracts in
-`test/contracts/` ; **669 / 669 pluc-integration tests pass**
-at O3 ; **all dune tests pass** ; **42 contracts in
+`test/contracts/` ; **683 / 683 pluc-integration tests pass**
+at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
 **5 / 5 property tests pass** (determinism / O1-O3 idempotence
 / corpus totality).
@@ -45,6 +45,30 @@ Post-QW — bug fixes + compiler extensions (suite 668 → 669):
                      parser limit" turned out not to exist.
                      Reverted bonding_curve_sale to the natural
                      inline COMPUTE form.
+
+Map-support round (suite 669 → 683):
+
+  - `015042d`  MAP3 — MAP-OF declarations + MAP-NAME(KEY) lookup
+                     syntax. New `map_type` AST variant and
+                     `map_decl` record; OpArrayAccess dispatch on
+                     ctx.map_fields emits a fix-combinator walker
+                     over the Map's entries.
+  - `3d1fa94`  MAP4 — PERFORM VARYING KEY, VAL IN MAP iteration.
+                     Naturally extends the existing
+                     PERFORM VARYING family rather than adding a
+                     foreign FOR EACH keyword. Per-iteration
+                     key/value unwrap respects the declared
+                     MAP-OF types.
+  - `6b92777`  MAP5 — conway_treasury_propose demo exercising
+                     the full Map surface: data-constr-field-data
+                     drill-down + PERFORM VARYING IN MAP iteration
+                     + per-recipient + aggregate cap enforcement.
+  - `ac674a9`  MAP7 — EVALUATE MATCHING WHEN CONSTR N (binds)
+                     pattern match. Sugar over the
+                     data-constr-tag + data-constr-field-* CALL
+                     family. Bind unwrap inferred from declared
+                     PIC type. multi_shape_vault demo handles
+                     three datum shapes in one validator.
 
 Compiler additions this round (CertifyingScript + RewardingScript
 support across lexer, parser, AST, preamble, CIP-57 blueprint):

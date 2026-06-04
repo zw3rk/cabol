@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-03
+> Last updated: 2026-06-04
 
 ## Status
 
@@ -26,15 +26,27 @@ shipped.
   `bridge_attest`, `hydra_channel`, `multisig_rotation`. The
   existing `IF PRESENT-i = 1 / VALIDATE SIGNATURE OF SIGNER-i /
   ADD 1 TO WS-VOTES` pattern works clearly; this is sugar.
-- **Map iteration / Map lookup.** Conway `GovAction.TreasuryWithdrawals`
-  carries a `Map<RewardAccount, Coin>` we can't inspect; same
-  for `txInfo.withdrawals`. Requires a new generic CALL or a
-  CABOL idiom for ranging over Plutus Maps.
 - **GAP-L10 — per-occurrence source-map distinction** for
   repeated identifier uses. Mechanical but high-volume;
   deferred until a "go to references" workflow demands it.
 - **DEBT-D2 — Desugaring pass refactor.** Major refactor, low
   value at current scale.
+
+### Recently shipped (was deferred)
+
+- **Map iteration / Map lookup.** Shipped in commits
+  `015042d` (MAP-OF + MAP-NAME(KEY) lookup), `3d1fa94`
+  (PERFORM VARYING K, V IN MAP iteration), and `6b92777`
+  (conway_treasury_propose demo). Self-documenting MAP-OF
+  declaration form chosen over inline type annotations;
+  PERFORM-VARYING-style iteration over a separate FOR EACH
+  construct. Per-iteration unwrap uses the declared key/value
+  types. Conway treasury demo proves the end-to-end story.
+- **Constr pattern matching.** Shipped in `ac674a9` as
+  EVALUATE MATCHING WHEN CONSTR N (binds) — sugar over the
+  data-constr-tag + data-constr-field-* CALL family with
+  PIC-driven leaf-unwrap. multi_shape_vault demo lands a
+  three-shape datum in one validator.
 
 ### Hydra fleshout
 

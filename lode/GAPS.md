@@ -1,6 +1,6 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-03
+> Last updated: 2026-06-04
 
 ## Severity Levels
 
@@ -23,15 +23,20 @@ Active open items (none currently CRITICAL or HIGH):
   - **MEDIUM — EXT2** threshold-sig helper CALL. Sugar; the
     hand-rolled IF PRESENT-i / VALIDATE / ADD pattern works
     clearly. See `lode/ROADMAP.md` deferred items for context.
-  - **MEDIUM — Map iteration / Map lookup CALLs.** Needed to
-    drill into Conway `GovAction.TreasuryWithdrawals` payouts
-    or `txInfo.withdrawals` programmatically. No current
-    contract is blocked; flagged for when one demands it.
   - **LOW — GAP-L10** — per-occurrence source-map distinction
     for repeated identifier uses.
   - **LOW — DEBT-D2** — desugaring pass refactor.
   - **LOW — 154 Menhir reduce/reduce conflicts** unaudited but
     documented as benign; no test surfaces a parser bug.
+
+Recently shipped (was MEDIUM):
+
+  - **Map iteration / Map lookup.** Shipped in commits 015042d,
+    3d1fa94, 6b92777 as the MAP-OF declaration family plus
+    PERFORM VARYING K, V IN MAP iteration. Conway treasury
+    proposer demo lands the end-to-end story.
+  - **Constr pattern match.** Shipped as EVALUATE MATCHING WHEN
+    CONSTR N (binds) in commit ac674a9.
 
 ---
 
