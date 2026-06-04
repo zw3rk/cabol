@@ -1713,6 +1713,23 @@ let transform_data_division data_div =
   in
   let map_fields = ws_map_fields @ linkage_map_fields in
 
+  (* USAGE DATA names hold raw Plutus Data values. Register them in
+     the same table used by data-constr-field-data and MAP-OF DATA
+     iteration so operand lifting/comparison does not wrap or unwrap
+     them as bytestrings or integers. *)
+  let rec mark_data_usage entries =
+    List.iter (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d ->
+          if d.usage = Some Data then Utils.mark_data_bound d.name;
+          mark_data_usage d.subordinates
+      | ConditionName _ -> ())
+      entries
+  in
+  mark_data_usage data_div.node.working_storage;
+  List.iter (fun (_name, _loc, entries) -> mark_data_usage entries)
+    data_div.node.linkage_records;
+
   let ctx =
     {
       empty_context with
@@ -2074,7 +2091,7 @@ let wrap_reference_input_lookups ~txinfo_var bindings body =
 let generate_v3_preamble (purpose : script_purpose) linkage_param_names
                           ?(ref_input_bindings = []) body =
   let assignments = assign_linkage_roles linkage_param_names in
-  let ctx_var = find_role_name assignments LContext "v3txInfo" in
+  let ctx_var = find_role_name assignments LContext "v3ctx" in
   let rdr_var = find_role_name assignments LRedeemer "v3redeemer" in
   let datum_var = find_role_name assignments LDatum "v3datum" in
 

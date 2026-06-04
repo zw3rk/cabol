@@ -11,6 +11,7 @@ let assert_parse_fails ?(msg="Expected parse error") code =
   | Ok _ -> assert_failure msg
   | Error _ -> ()
   | exception Parse.ParseError _ -> ()
+  | exception Failure _ -> ()
 
 (* Helper: assert that parsing succeeds *)
 let assert_parses code =
@@ -416,6 +417,46 @@ let test_lex_neg_literal_after_compute_eq _ =
     ["COMPUTE"; "ID(X)"; "EQ"; "INT(-5)"; "."]
     "COMPUTE X = -5."
 
+let test_lex_integer_separators _ =
+  assert_tokens
+    ~msg:"integer separators are removed before INTEGER_LITERAL emission"
+    ["COMPUTE"; "ID(X)"; "EQ"; "INT(1000000)"; "."]
+    "COMPUTE X = 1_000_000."
+
+let test_lex_negative_integer_separators _ =
+  assert_tokens
+    ~msg:"negative integer separators are removed before INTEGER_LITERAL emission"
+    ["COMPUTE"; "ID(X)"; "EQ"; "INT(-1000000)"; "."]
+    "COMPUTE X = -1_000_000."
+
+let test_bad_numeric_separator_rejected _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-SEPARATOR.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 X PIC S9(18) USAGE COMP-5 VALUE 1__000.
+PROCEDURE DIVISION.
+MAIN.
+   ACCEPT.
+END CONTRACT BAD-SEPARATOR.
+|}
+
+let test_unknown_unit_usage_rejected _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-UNIT.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 X USAGE BASIS-POINTS VALUE 10_000.
+PROCEDURE DIVISION.
+MAIN.
+   ACCEPT.
+END CONTRACT BAD-UNIT.
+|}
+
 let test_lex_neg_literal_after_move _ =
   assert_tokens
     ~msg:"MOVE -3 TO X lex'd as MOVE INT(-3) TO ID(X)"
@@ -577,6 +618,8 @@ let suite =
     "lex: COMPUTE X = -5 → INT(-5)"          >:: test_lex_neg_literal_after_compute_eq;
     "lex: MOVE -3 TO X → INT(-3)"            >:: test_lex_neg_literal_after_move;
     "lex: IF ... TO -1 → INT(-1)"            >:: test_lex_neg_literal_after_comparison;
+    "lex: 1_000_000 → INT(1000000)"          >:: test_lex_integer_separators;
+    "lex: -1_000_000 → INT(-1000000)"        >:: test_lex_negative_integer_separators;
     "lex: 7-3 → INT MINUS INT (push-back)"   >:: test_lex_binary_minus_int_int;
     "lex: (Y)-5 → RP MINUS INT (push-back)"  >:: test_lex_binary_minus_rparen_int;
     "lex: (Y) - -3 → RP MINUS INT(-3)"       >:: test_lex_binary_minus_with_neg_literal;
@@ -592,6 +635,8 @@ let suite =
     "binary minus int literals: 7-3"        >:: test_binary_minus_int_literals;
     "neg literal in arith: -2 * 5"          >:: test_neg_lit_in_arith_expression;
     "neg literal then binary minus: -2 -3"  >:: test_neg_lit_then_binary_subtraction;
+    "bad numeric separator rejected"        >:: test_bad_numeric_separator_rejected;
+    "unknown unit usage rejected"           >:: test_unknown_unit_usage_rejected;
   ]
 
 let () =

@@ -54,6 +54,7 @@ type blockchain_usage =
   | Timestamp        (** POSIX timestamp - PIC S9(18) COMP-5 *)
   | Slot             (** Slot number - PIC 9(10) COMP-5 *)
   | Epoch            (** Epoch number - PIC 9(5) COMP-5 *)
+  | Bps              (** Basis points - PIC S9(18) COMP-5 *)
   | StakeCredential  (** Stake Credential - PIC X(56) *)
   | RewardAddress    (** Reward Address - PIC X(57) *)
 
@@ -62,6 +63,7 @@ type usage =
   | Display 
   | Comp5 
   | Binary
+  | Data
   | Blockchain of blockchain_usage  (** New blockchain-specific types *)
 
 (** {1 Expressions and Conditions} *)

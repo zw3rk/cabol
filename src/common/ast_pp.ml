@@ -31,6 +31,7 @@ let show_blockchain_usage = function
   | Timestamp -> "TIMESTAMP"
   | Slot -> "SLOT"
   | Epoch -> "EPOCH"
+  | Bps -> "BPS"
   | StakeCredential -> "STAKE-CREDENTIAL"
   | RewardAddress -> "REWARD-ADDRESS"
 
@@ -39,6 +40,7 @@ let show_usage = function
   | Display -> "DISPLAY"
   | Comp5 -> "COMP-5"
   | Binary -> "BINARY"
+  | Data -> "DATA"
   | Blockchain bu -> show_blockchain_usage bu
 
 (** Show arithmetic operator *)

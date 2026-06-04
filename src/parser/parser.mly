@@ -358,6 +358,7 @@ usage_type:
   | DISPLAY { Display }
   | COMP_5 { Comp5 }
   | BINARY { Binary }
+  | DATA { Data }
   | STAKE_CREDENTIAL { Blockchain StakeCredential }
   | REWARD_ADDRESS { Blockchain RewardAddress }
   | id = IDENTIFIER {
@@ -374,6 +375,7 @@ usage_type:
       | "TIMESTAMP" -> Blockchain Timestamp
       | "SLOT" -> Blockchain Slot
       | "EPOCH" -> Blockchain Epoch
+      | "BPS" -> Blockchain Bps
       | "STAKE-CREDENTIAL" -> Blockchain StakeCredential
       | "REWARD-ADDRESS" -> Blockchain RewardAddress
       | _ -> failwith (Printf.sprintf "Unknown usage type: %s" id)

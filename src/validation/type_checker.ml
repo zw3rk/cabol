@@ -13,6 +13,7 @@ open Cabol_common.Ast
 type field_type =
   | Numeric        (** PIC 9(...), S9(...), V9(...) — integer/decimal *)
   | Alphanumeric   (** PIC X(...) — string/bytestring *)
+  | RawData        (** Plutus Data value *)
   | Group          (** No PIC clause — composite record with subordinates *)
   | Condition      (** Level 88 — condition name *)
 
@@ -63,6 +64,7 @@ let classify_data_desc (desc : data_description) : field_type =
         (* Resolve blockchain type → PIC string, then classify *)
         let (pic, _usage) = Cabol_common.Type_expansion.blockchain_to_picture_and_usage bt in
         classify_pic pic
+    | Some Data -> RawData
     | Some Comp5 | Some Binary ->
         (* COMP-5 / BINARY without PIC — assume numeric *)
         (match desc.picture with
@@ -157,6 +159,9 @@ let expect_numeric tbl loc (context : string) (op : operand) =
   | Some Alphanumeric ->
       add_warning loc "TYPE001"
         (Printf.sprintf "%s: operand is alphanumeric, expected numeric" context)
+  | Some RawData ->
+      add_warning loc "TYPE003"
+        (Printf.sprintf "%s: operand is raw Plutus Data, expected numeric" context)
   | Some Group ->
       add_warning loc "TYPE002"
         (Printf.sprintf "%s: operand is a group item, expected numeric" context)

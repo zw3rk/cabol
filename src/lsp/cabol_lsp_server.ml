@@ -603,6 +603,7 @@ class cabol_lsp_server =
                                            | Ast.Display -> "DISPLAY"
                                            | Ast.Comp5 -> "COMP-5"
                                            | Ast.Binary -> "BINARY"
+                                           | Ast.Data -> "DATA"
                                            | Ast.Blockchain bu -> Ast.string_of_blockchain_usage bu
                                          in
                                          Printf.sprintf "\nUsage: %s" usage_str

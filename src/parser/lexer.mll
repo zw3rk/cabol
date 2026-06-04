@@ -90,7 +90,7 @@ let digit = ['0'-'9']
 let letter = ['A'-'Z' 'a'-'z']
 let alphanumeric = letter | digit | '-' | '_'
 let identifier = letter alphanumeric*
-let integer = digit+
+let integer = digit ('_'? digit)*
 
 (* Picture string pattern - matches complete picture strings after PIC/PICTURE *)
 (* This includes all valid COBOL picture characters and repetition counts *)
@@ -156,7 +156,7 @@ rule token = parse
      positional drift of subsequent token positions by len(digits)
      is the same trade-off [pic_clause] already accepts for its
      period push-back. *)
-  | '-' (digit+ as i)? {
+  | '-' (integer as i)? {
       match i with
       | None -> MINUS
       | Some s ->
@@ -177,7 +177,7 @@ rule token = parse
             };
             MINUS
           end else
-            INTEGER_LITERAL (- (int_of_string s))
+            INTEGER_LITERAL (- (int_of_string (String.concat "" (String.split_on_char '_' s))))
     }
   | '*'           { MULTIPLY }
   | '/'           { DIVIDE }
@@ -203,7 +203,9 @@ rule token = parse
   | '\''          { reset_string_buffer(); string_single lexbuf }
   
   (* Integer literals *)
-  | integer as i  { INTEGER_LITERAL (int_of_string i) }
+  | integer as i  {
+      INTEGER_LITERAL (int_of_string (String.concat "" (String.split_on_char '_' i)))
+    }
   
   (* Keywords and identifiers *)
   | identifier as id {

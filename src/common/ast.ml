@@ -59,6 +59,7 @@ type blockchain_usage =
   | Timestamp        (** POSIX timestamp - PIC S9(18) COMP-5 *)
   | Slot             (** Slot number - PIC 9(10) COMP-5 *)
   | Epoch            (** Epoch number - PIC 9(5) COMP-5 *)
+  | Bps              (** Basis points - PIC S9(18) COMP-5 *)
   | StakeCredential  (** Stake Credential - PIC X(56) *)
   | RewardAddress    (** Reward Address - PIC X(57) *)
 
@@ -67,6 +68,7 @@ type usage =
   | Display 
   | Comp5 
   | Binary
+  | Data
   | Blockchain of blockchain_usage  (** New blockchain-specific types *)
 
 (** Arithmetic operators *)
@@ -462,6 +464,7 @@ let string_of_blockchain_usage = function
   | Timestamp -> "TIMESTAMP"
   | Slot -> "SLOT"
   | Epoch -> "EPOCH"
+  | Bps -> "BPS"
   | StakeCredential -> "STAKE-CREDENTIAL"
   | RewardAddress -> "REWARD-ADDRESS"
 
@@ -469,6 +472,7 @@ let string_of_usage = function
   | Display -> "DISPLAY"
   | Comp5 -> "COMP-5"
   | Binary -> "BINARY"
+  | Data -> "DATA"
   | Blockchain bu -> string_of_blockchain_usage bu
 
 let string_of_arithmetic_op = function

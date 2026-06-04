@@ -78,6 +78,7 @@ let validate_data_entry collector entry =
            else if not (Str.string_match (Str.regexp "[9XSV()0-9]+") pic 0) then
              ErrorCollector.add_warning collector entry.loc "DATA004"
                (Printf.sprintf "Unusual PICTURE clause: %s" pic)
+       | None when desc.usage = Some Data -> ()
        | None when desc.level <> Level01 && desc.redefines = None ->
            (* Group items (no PIC) are ok at level 01 or with REDEFINES *)
            ErrorCollector.add_warning collector entry.loc "DATA005"
@@ -192,8 +193,12 @@ let validate_linkage collector linkage_records =
   | [] ->
       ErrorCollector.add_info collector dummy_loc "LINK001"
         "No LINKAGE SECTION - contract has no parameters"
-  | [(_datum_name, _, _datum_entries); (_redeemer_name, _, _redeemer_entries); (_context_name, _, _context_entries)] ->
-      (* Standard 3-parameter Plutus contract *)
+  | [_]
+  | [_; _]
+  | [_; _; _] ->
+      (* Standard Plutus contract shapes. The context record is
+         optional: the V3 preamble destructures ScriptContext
+         internally and binds CURRENT-* names directly. *)
       ()
   | _ ->
       ErrorCollector.add_warning collector dummy_loc "LINK002"

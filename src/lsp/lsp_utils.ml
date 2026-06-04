@@ -438,6 +438,7 @@ let build_document_symbols (prog : program) =
                    | Display -> "DISPLAY"
                    | Comp5 -> "COMP-5"
                    | Binary -> "BINARY"
+                   | Data -> "DATA"
                    | Blockchain bu -> Cabol_common.Ast.string_of_blockchain_usage bu
                  in
                  parts := usage_str :: !parts

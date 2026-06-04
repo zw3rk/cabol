@@ -67,6 +67,7 @@ let scalar_default (desc : Cabol_common.Ast.data_description) =
   in
   match desc.usage with
   | Some Cabol_common.Ast.Binary -> empty_bs ()
+  | Some Cabol_common.Ast.Data -> empty_bs ()
   | _ -> (
       match desc.value with
       | Some (Cabol_common.Ast.OpInteger n) -> Transform_utils.mk_value (Cps_ast.VInt n)
