@@ -317,8 +317,15 @@ and call_target =
 
 and validate_type =
   | ValidateSignature of identifier
+  | ValidateSignatureThreshold of signature_threshold
   | ValidateTimeAfter of identifier
   | ValidateTimeBefore of identifier
+
+and signature_threshold = {
+  threshold_signers : identifier list;
+  threshold_present_flags : identifier list option;
+  threshold_at_least : operand;
+}
 
 and assert_type =
   | AssertWithReason of assert_type * literal
@@ -348,6 +355,12 @@ and assert_type =
         for cross-script coordination: "this validator's tx must
         also consume a UTxO at the named script" (Phase 3 order →
         pool matching). *)
+  | AssertContinuingOutput of integer * identifier * continuing_assert_clause list
+
+and continuing_assert_clause =
+  | ContinuingCount of operand
+  | ContinuingDatumConstr of integer * operand list
+  | ContinuingValue of operand * operand * operand
 
 and perform_stmt =
   | PerformParagraph of identifier

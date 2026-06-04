@@ -158,13 +158,49 @@ let show_inspect_for = function
 (** Show validate type *)
 let show_validate_type = function
   | ValidateSignature id -> Printf.sprintf "SIGNATURE OF %s" id
+  | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
+      let where =
+        match threshold_present_flags with
+        | None -> ""
+        | Some flags -> Printf.sprintf " WHERE %s" (String.concat ", " flags)
+      in
+      Printf.sprintf "SIGNATURES OF %s%s AT LEAST %s"
+        (String.concat ", " threshold_signers)
+        where
+        (show_operand threshold_at_least)
   | ValidateTimeAfter id -> Printf.sprintf "TIME-RANGE IS AFTER %s" id
   | ValidateTimeBefore id -> Printf.sprintf "TIME-RANGE IS BEFORE %s" id
+
+(** Show continuing output assertion clause *)
+let show_continuing_assert_clause = function
+  | ContinuingCount expected ->
+      Printf.sprintf "COUNT %s" (show_operand expected)
+  | ContinuingDatumConstr (tag, []) ->
+      Printf.sprintf "HAS-DATUM-CONSTR %d" tag
+  | ContinuingDatumConstr (tag, ops) ->
+      Printf.sprintf "HAS-DATUM-CONSTR %d WITH %s" tag
+        (String.concat ", " (List.map show_operand ops))
+  | ContinuingValue (policy, name, expected) ->
+      Printf.sprintf "HAS-VALUE %s %s IS %s"
+        (show_operand policy)
+        (show_operand name)
+        (show_operand expected)
 
 (** Show assert type *)
 let rec show_assert_type = function
   | AssertWithReason (atype, reason) ->
       Printf.sprintf "%s BECAUSE \"%s\"" (show_assert_type atype) reason
+  | AssertContinuingOutput (n, id, clauses) ->
+      let clause_text =
+        match clauses with
+        | [] -> ""
+        | _ ->
+            " "
+            ^ String.concat " "
+                (List.map show_continuing_assert_clause clauses)
+      in
+      Printf.sprintf "CONTINUING OUTPUT %d AT SCRIPT-HASH %s%s"
+        n id clause_text
   | AssertOutputHasValue (n, id) -> Printf.sprintf "OUTPUT %d HAS-VALUE %s" n id
   | AssertOutputHasDatum (n, id) -> Printf.sprintf "OUTPUT %d HAS-DATUM %s" n id
   | AssertOutputMatches (n, id) -> Printf.sprintf "OUTPUT %d MATCHES %s" n id

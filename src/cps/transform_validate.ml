@@ -103,6 +103,150 @@ let transform_validate ctx = function
                     check_body])])])]),
             TApp (mk_var check_fn, [TVar "sig_list"; pkh_to_check]))))
 
+  | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
+      let present_flags =
+        match threshold_present_flags with
+        | None -> None
+        | Some flags ->
+            if List.length flags <> List.length threshold_signers then
+              Error.raise (UnsupportedPattern
+                "VALIDATE SIGNATURES WHERE list must have the same \
+                 length as the signer list");
+            Some flags
+      in
+      let signer_pairs =
+        match present_flags with
+        | None -> List.map (fun signer -> (None, signer)) threshold_signers
+        | Some flags ->
+            List.map2 (fun flag signer -> (Some flag, signer))
+              flags threshold_signers
+      in
+      let txinfo = find_txinfo_var ctx.linkage_param_names in
+      let sig_data = fresh_var "sig_data" in
+      let sig_list = fresh_var "sig_list" in
+      let initial_count = fresh_var "sig_count" in
+      let threshold_var = fresh_var "sig_threshold" in
+      let threshold_raw = Transform_expr.transform_operand ctx threshold_at_least in
+      let threshold_term =
+        let threshold_node =
+          Cabol_common.Ast.{
+            loc = { filename = ""; line_start = 0; col_start = 0;
+                    line_end = 0; col_end = 0 };
+            node = AEOperand threshold_at_least;
+          }
+        in
+        match threshold_at_least with
+        | OpIdentifier _ | OpQualified _ | OpArrayAccess _
+        | OpQualifiedArray _ when
+            Transform_expr.is_linkage_field_expr ctx threshold_node ->
+            let raw_var = fresh_var "sig_threshold_raw" in
+            let unwrapped = fresh_var "sig_threshold_unwrap" in
+            TLet (raw_var, threshold_raw,
+              bind_primop PUnIData [TVar raw_var] unwrapped
+                (TVar unwrapped))
+        | _ -> threshold_raw
+      in
+      let signature_present_lookup signer =
+        let pkh_to_check =
+          Transform_expr.lift_operand_to_data ctx (OpIdentifier signer)
+        in
+        let self_name = "self" in
+        let sigs_param = fresh_var "sigs" in
+        let pkh_param = fresh_var "pkh" in
+        let check_fn = fresh_var "threshold_sig_check" in
+        let check_body =
+          let k_null = fresh_cont "sig_null" in
+          let is_empty = fresh_var "sig_empty" in
+          let k_head = fresh_cont "sig_head" in
+          let current_sig = fresh_var "sig_current" in
+          let k_cmp = fresh_cont "sig_cmp" in
+          let is_match = fresh_var "sig_match" in
+          let k_tail = fresh_cont "sig_tail" in
+          let rest_sigs = fresh_var "sig_rest" in
+          TLetCont (k_null, [is_empty],
+            TIf (TVar is_empty,
+              mk_value (VBool false),
+              TLetCont (k_head, [current_sig],
+                TLetCont (k_cmp, [is_match],
+                  TIf (TVar is_match,
+                    mk_value (VBool true),
+                    TLetCont (k_tail, [rest_sigs],
+                      TApp (TVar self_name, [TVar rest_sigs; TVar pkh_param]),
+                      TPrimApp (PTailList, [TVar sigs_param], k_tail))),
+                  TPrimApp (PEqualsData,
+                    [TVar current_sig; TVar pkh_param], k_cmp)),
+                TPrimApp (PHeadList, [TVar sigs_param], k_head))),
+            TPrimApp (PNullList, [TVar sigs_param], k_null))
+        in
+        TLet (check_fn,
+          TApp (mk_value (VBuiltin "fix"), [
+            TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+              TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
+                TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
+                  check_body])])])]),
+          TApp (mk_var check_fn, [TVar sig_list; pkh_to_check]))
+      in
+      let present_flag_term flag =
+        let flag_node =
+          Cabol_common.Ast.{
+            loc = { filename = ""; line_start = 0; col_start = 0;
+                    line_end = 0; col_end = 0 };
+            node = AEOperand (OpIdentifier flag);
+          }
+        in
+        let raw = Transform_expr.transform_identifier ctx flag in
+        let raw_var = fresh_var "sig_present_raw" in
+        TLet (raw_var, raw,
+          Transform_expr.maybe_unwrap_int
+            (Transform_expr.is_linkage_field_expr ctx flag_node)
+            raw_var (fun flag_ref -> TVar flag_ref))
+      in
+      let rec count_signers acc_var = function
+        | [] ->
+            let is_low = fresh_var "sig_low" in
+            let k_low = fresh_cont "sig_threshold" in
+            TLet (threshold_var, threshold_term,
+              TLetCont (k_low, [is_low],
+                TIf (TVar is_low,
+                  TError "Insufficient signatures",
+                  mk_value VUnit),
+                TPrimApp (PLt,
+                  [TVar acc_var; TVar threshold_var], k_low)))
+        | (present_flag, signer) :: rest ->
+            let is_signed = fresh_var "sig_found" in
+            let k_add = fresh_cont "sig_add" in
+            let next_acc = fresh_var "sig_count" in
+            let add_signed =
+              TLetCont (k_add, [next_acc],
+                count_signers next_acc rest,
+                TPrimApp (PAdd, [TVar acc_var; mk_value (VInt 1)], k_add))
+            in
+            let signed_branch =
+              TLet (is_signed, signature_present_lookup signer,
+                TIf (TVar is_signed, add_signed,
+                  match present_flag with
+                  | None -> count_signers acc_var rest
+                  | Some _ -> TError "Signature not found"))
+            in
+            (match present_flag with
+             | None -> signed_branch
+             | Some flag ->
+                 let flag_ref = fresh_var "sig_present" in
+                 let k_present = fresh_cont "sig_present" in
+                 TLet (flag_ref, present_flag_term flag,
+                   TLetCont (k_present, [is_signed],
+                     TIf (TVar is_signed,
+                       signed_branch,
+                       count_signers acc_var rest),
+                     TPrimApp (PEq,
+                       [TVar flag_ref; mk_value (VInt 1)], k_present))))
+      in
+      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.signatories
+        sig_data
+        (bind_primop PUnListData [TVar sig_data] sig_list
+          (TLet (initial_count, mk_value (VInt 0),
+            count_signers initial_count signer_pairs)))
+
   | ValidateTimeAfter id ->
       (* VALIDATE TIME-RANGE IS AFTER: check if tx valid range starts after timestamp.
          Extracts validRange (txInfo field 7) and navigates:
@@ -225,6 +369,76 @@ let transform_assert ctx atype =
   let rec transform_assert_with_reason reason = function
   | AssertWithReason (atype, msg) ->
       transform_assert_with_reason (Some msg) atype
+  | AssertContinuingOutput (n, id, clauses) ->
+      let int_operand op =
+        let raw = Transform_expr.transform_operand ctx op in
+        let op_node =
+          Cabol_common.Ast.{
+            loc = { filename = ""; line_start = 0; col_start = 0;
+                    line_end = 0; col_end = 0 };
+            node = AEOperand op;
+          }
+        in
+        match op with
+        | OpIdentifier _ | OpQualified _ | OpArrayAccess _
+        | OpQualifiedArray _ when
+            Transform_expr.is_linkage_field_expr ctx op_node ->
+            let raw_var = fresh_var "cont_raw" in
+            let unwrapped = fresh_var "cont_unwrap" in
+            TLet (raw_var, raw,
+              bind_primop PUnIData [TVar raw_var] unwrapped
+                (TVar unwrapped))
+        | _ -> raw
+      in
+      let compare_int actual_term expected_op default_msg next =
+        let actual = fresh_var "cont_actual" in
+        let expected = fresh_var "cont_expected" in
+        let cmp = fresh_var "cont_eq" in
+        let k_cmp = fresh_cont "cont_eq" in
+        TLet (actual, actual_term,
+          TLet (expected, int_operand expected_op,
+            TLetCont (k_cmp, [cmp],
+              TIf (TVar cmp, next, failure reason default_msg),
+              TPrimApp (PEq, [TVar actual; TVar expected], k_cmp))))
+      in
+      let sequence check next =
+        TLet (fresh_var "assert_unit", check, next)
+      in
+      let script_hash_term =
+        Transform_expr.lift_operand_to_data ctx (OpIdentifier id)
+      in
+      let clause_check clause next =
+        match clause with
+        | ContinuingCount expected ->
+            compare_int
+              (Transform_v3_helpers.count_outputs_at_script_lookup ctx
+                ~hash_data_term:script_hash_term)
+              expected
+              (Printf.sprintf
+                "ASSERT CONTINUING OUTPUT %d COUNT failed" n)
+              next
+        | ContinuingDatumConstr (tag, ops) ->
+            sequence
+              (transform_assert_with_reason reason
+                (AssertOutputDatumConstr (n, tag, ops)))
+              next
+        | ContinuingValue (policy, name, expected) ->
+            compare_int
+              (Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+                ~hash_data_term:script_hash_term
+                ~policy_data_term:(Transform_expr.lift_operand_to_data ctx policy)
+                ~name_data_term:(Transform_expr.lift_operand_to_data ctx name))
+              expected
+              (Printf.sprintf
+                "ASSERT CONTINUING OUTPUT %d HAS-VALUE failed" n)
+              next
+      in
+      let clause_chain =
+        List.fold_right clause_check clauses (mk_value VUnit)
+      in
+      sequence
+        (transform_assert_with_reason reason (AssertOutputAtScriptHash (n, id)))
+        clause_chain
   | AssertOutputHasValue (n, id) ->
       let expected_val_var = fresh_var "aexpval" in
       let txinfo = find_txinfo_var ctx.linkage_param_names in

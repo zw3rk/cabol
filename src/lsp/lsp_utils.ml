@@ -218,7 +218,13 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | ValidateStmt vtype ->
         (match vtype with
          | ValidateSignature id | ValidateTimeAfter id | ValidateTimeBefore id -> 
-             check_identifier id stmt.loc)
+             check_identifier id stmt.loc
+         | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
+             List.iter (fun id -> check_identifier id stmt.loc) threshold_signers;
+             Option.iter
+               (List.iter (fun id -> check_identifier id stmt.loc))
+               threshold_present_flags;
+             check_operand threshold_at_least)
     | AssertStmt atype ->
         let rec check_assert = function
          | AssertWithReason (atype, _) -> check_assert atype
@@ -229,6 +235,14 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
              check_identifier id stmt.loc
          | AssertOutputDatumConstr (_, _, ops) ->
              List.iter check_operand ops
+         | AssertContinuingOutput (_, id, clauses) ->
+             check_identifier id stmt.loc;
+             List.iter (function
+               | ContinuingCount op -> check_operand op
+               | ContinuingDatumConstr (_, ops) -> List.iter check_operand ops
+               | ContinuingValue (policy, name, expected) ->
+                   List.iter check_operand [policy; name; expected])
+               clauses
         in
         check_assert atype
     | InspectStmt { target; tallying; for_what } ->

@@ -321,11 +321,14 @@ rule token = parse
       | "OF" -> OF
       | "VALIDATE" -> VALIDATE
       | "SIGNATURE" -> SIGNATURE
+      | "SIGNATURES" -> SIGNATURES
       | "TIME-RANGE" -> TIME_RANGE
       | "AFTER" -> AFTER
       | "BEFORE" -> BEFORE
       | "ASSERT" -> ASSERT
+      | "CONTINUING" -> CONTINUING
       | "OUTPUT" -> OUTPUT
+      | "COUNT" -> COUNT
       | "HAS-VALUE" -> HAS_VALUE
       | "HAS-DATUM" -> HAS_DATUM
       | "HAS-DATUM-CONSTR" -> HAS_DATUM_CONSTR
@@ -355,6 +358,7 @@ rule token = parse
       | "FUNCTION" -> FUNCTION
       | "ALL" -> ALL
       | "THRU" | "THROUGH" -> THRU
+      | "WHERE" -> WHERE
       | "ON" -> ON
       | "ERROR" -> ERROR
       | "END-ADD" -> END_ADD
@@ -363,7 +367,8 @@ rule token = parse
       | "SEARCH" -> SEARCH
       | "END-SEARCH" -> END_SEARCH
       | "AT" -> AT
-      
+      | "LEAST" -> LEAST
+
       (* If not a keyword, it's an identifier *)
       | _ -> IDENTIFIER id
     }
@@ -633,11 +638,14 @@ let string_of_token = function
   | Parser.OF -> "OF"
   | Parser.VALIDATE -> "VALIDATE"
   | Parser.SIGNATURE -> "SIGNATURE"
+  | Parser.SIGNATURES -> "SIGNATURES"
   | Parser.TIME_RANGE -> "TIME-RANGE"
   | Parser.AFTER -> "AFTER"
   | Parser.BEFORE -> "BEFORE"
   | Parser.ASSERT -> "ASSERT"
+  | Parser.CONTINUING -> "CONTINUING"
   | Parser.OUTPUT -> "OUTPUT"
+  | Parser.COUNT -> "COUNT"
   | Parser.HAS_VALUE -> "HAS-VALUE"
   | Parser.HAS_DATUM -> "HAS-DATUM"
   | Parser.HAS_DATUM_CONSTR -> "HAS-DATUM-CONSTR"
@@ -688,6 +696,8 @@ let string_of_token = function
   | Parser.END_SEARCH -> "END-SEARCH"
   | Parser.AT -> "AT"
   | Parser.THRU -> "THRU"
+  | Parser.WHERE -> "WHERE"
+  | Parser.LEAST -> "LEAST"
   | Parser.ON -> "ON"
   | Parser.ERROR -> "ERROR"
   | Parser.END_ADD -> "END-ADD"

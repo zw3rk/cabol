@@ -304,8 +304,15 @@ and call_target =
 
 and validate_type =
   | ValidateSignature of identifier
+  | ValidateSignatureThreshold of signature_threshold
   | ValidateTimeAfter of identifier
   | ValidateTimeBefore of identifier
+
+and signature_threshold = {
+  threshold_signers : identifier list;
+  threshold_present_flags : identifier list option;
+  threshold_at_least : operand;
+}
 
 and assert_type =
   | AssertWithReason of assert_type * literal
@@ -324,6 +331,12 @@ and assert_type =
     (** ASSERT TX-INPUT AT SCRIPT-HASH <id> — at least one
         txInfo.inputs entry has a Script payment credential whose
         hash matches the Data ByteString bound to <id>. *)
+  | AssertContinuingOutput of integer * identifier * continuing_assert_clause list
+
+and continuing_assert_clause =
+  | ContinuingCount of operand
+  | ContinuingDatumConstr of integer * operand list
+  | ContinuingValue of operand * operand * operand
 
 and perform_stmt =
   | PerformParagraph of identifier

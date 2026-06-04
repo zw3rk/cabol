@@ -506,6 +506,62 @@ MAIN.
 END CONTRACT BAD-FUNCTION-ARITY.
 |}
 
+let test_threshold_where_length_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected threshold signature WHERE length failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-THRESHOLD-WHERE.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 S0 PIC X(28) VALUE
+      x"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".
+   05 S1 PIC X(28) VALUE
+      x"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".
+   05 P0 PIC 9 VALUE 1.
+   05 N  PIC 9 VALUE 1.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    VALIDATE SIGNATURES OF S0, S1 WHERE P0 AT LEAST N.
+    ACCEPT.
+END CONTRACT BAD-THRESHOLD-WHERE.
+|}
+
+let test_continuing_count_requires_operand _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-CONTINUING-COUNT.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+DATA DIVISION.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT COUNT.
+    ACCEPT.
+END CONTRACT BAD-CONTINUING-COUNT.
+|}
+
 let test_lex_neg_literal_after_move _ =
   assert_tokens
     ~msg:"MOVE -3 TO X lex'd as MOVE INT(-3) TO ID(X)"
@@ -688,6 +744,8 @@ let suite =
     "unknown unit usage rejected"           >:: test_unknown_unit_usage_rejected;
     "ASSERT BECAUSE requires string"        >:: test_assert_because_requires_string;
     "helper FUNCTION arity rejected"        >:: test_function_helper_arity_rejected;
+    "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
+    "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
   ]
 
 let () =

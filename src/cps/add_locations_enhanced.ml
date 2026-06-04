@@ -177,11 +177,21 @@ let rec collect_stmt_locs value_map acc stmt =
        | OpIdentifier id -> (id, stmt.loc) :: acc''
        | _ -> acc'')
   | ValidateStmt vtype ->
-      let id = match vtype with
+      let ids = match vtype with
         | ValidateSignature id | ValidateTimeAfter id | ValidateTimeBefore id ->
-            id
+            [id]
+        | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
+            let present =
+              match threshold_present_flags with Some flags -> flags | None -> []
+            in
+            let threshold_ids =
+              match threshold_at_least with
+              | OpIdentifier id -> [id]
+              | _ -> []
+            in
+            threshold_signers @ present @ threshold_ids
       in
-      (id, stmt.loc) :: acc
+      List.fold_left (fun acc id -> (id, stmt.loc) :: acc) acc ids
   | AssertStmt atype ->
       let rec collect acc = function
         | AssertWithReason (atype, _) -> collect acc atype
@@ -191,6 +201,23 @@ let rec collect_stmt_locs value_map acc stmt =
         | AssertOutputMatches (_, id)
         | AssertMintedValue id
         | AssertTxInputAtScriptHash id -> (id, stmt.loc) :: acc
+        | AssertContinuingOutput (_, id, clauses) ->
+            let acc = (id, stmt.loc) :: acc in
+            List.fold_left (fun acc clause ->
+              match clause with
+              | ContinuingCount op ->
+                  (match op with OpIdentifier id -> (id, stmt.loc) :: acc | _ -> acc)
+              | ContinuingDatumConstr (_, ops) ->
+                  List.fold_left (fun acc op ->
+                    match op with
+                    | OpIdentifier id -> (id, stmt.loc) :: acc
+                    | _ -> acc) acc ops
+              | ContinuingValue (policy, name, expected) ->
+                  List.fold_left (fun acc op ->
+                    match op with
+                    | OpIdentifier id -> (id, stmt.loc) :: acc
+                    | _ -> acc) acc [policy; name; expected]
+            ) acc clauses
         | AssertOutputDatumConstr (_, _, ops) ->
             (* Variadic Constr datum uses operands rather than a
                single named identifier. Collect identifiers from

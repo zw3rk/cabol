@@ -44,10 +44,10 @@ let opt_value = function
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
-%token VALIDATE SIGNATURE TIME_RANGE AFTER BEFORE ASSERT OUTPUT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
+%token VALIDATE SIGNATURE SIGNATURES TIME_RANGE AFTER BEFORE ASSERT CONTINUING OUTPUT COUNT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
 %token HAS_DATUM_CONSTR WITH_KW
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
-%token SEARCH END_SEARCH AT THRU
+%token SEARCH END_SEARCH AT THRU WHERE LEAST
 %token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
@@ -698,10 +698,26 @@ inspect_replacing_mode:
 validate_statement:
   | VALIDATE SIGNATURE OF id = IDENTIFIER
     { mk_node (ValidateStmt (ValidateSignature id)) $startpos $endpos }
+  | VALIDATE SIGNATURES OF signers = identifier_csv
+      flags = option(signature_where_clause)
+      AT LEAST threshold = operand
+    {
+      mk_node (ValidateStmt (ValidateSignatureThreshold {
+        threshold_signers = signers;
+        threshold_present_flags = flags;
+        threshold_at_least = threshold;
+      })) $startpos $endpos
+    }
   | VALIDATE TIME_RANGE IS AFTER id = IDENTIFIER
     { mk_node (ValidateStmt (ValidateTimeAfter id)) $startpos $endpos }
   | VALIDATE TIME_RANGE IS BEFORE id = IDENTIFIER
     { mk_node (ValidateStmt (ValidateTimeBefore id)) $startpos $endpos }
+
+signature_where_clause:
+  | WHERE flags = identifier_csv { flags }
+
+identifier_csv:
+  | ids = separated_nonempty_list(COMMA_DELIM, IDENTIFIER) { ids }
 
 assert_statement:
   | ASSERT atype = assert_clause reason = option(because_clause)
@@ -714,6 +730,9 @@ assert_statement:
     }
 
 assert_clause:
+  | CONTINUING OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
+      clauses = list(continuing_assert_clause)
+    { AssertContinuingOutput (n, id, clauses) }
   | OUTPUT n = INTEGER_LITERAL HAS_VALUE id = IDENTIFIER
     { AssertOutputHasValue (n, id) }
   | OUTPUT n = INTEGER_LITERAL HAS_DATUM id = IDENTIFIER
@@ -731,6 +750,17 @@ assert_clause:
     { AssertMintedValue id }
   | TX_INPUT AT SCRIPT_HASH id = IDENTIFIER
     { AssertTxInputAtScriptHash id }
+
+continuing_assert_clause:
+  | COUNT expected = operand
+    { ContinuingCount expected }
+  | HAS_DATUM_CONSTR tag = INTEGER_LITERAL
+    { ContinuingDatumConstr (tag, []) }
+  | HAS_DATUM_CONSTR tag = INTEGER_LITERAL
+      WITH_KW ops = separated_nonempty_list(COMMA_DELIM, operand)
+    { ContinuingDatumConstr (tag, ops) }
+  | HAS_VALUE policy = operand name = operand IS expected = operand
+    { ContinuingValue (policy, name, expected) }
 
 reject_statement:
   | REJECT reason = option(because_clause)
