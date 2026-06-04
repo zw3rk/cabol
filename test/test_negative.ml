@@ -562,6 +562,27 @@ MAIN.
 END CONTRACT BAD-CONTINUING-COUNT.
 |}
 
+let test_matching_ignore_binder_no_trailing_comma _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-MATCHING-BINDS.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 RAW-DATUM USAGE DATA.
+PROCEDURE DIVISION.
+MAIN.
+    EVALUATE MATCHING RAW-DATUM
+      WHEN CONSTR 0 (_,)
+        ACCEPT
+      WHEN OTHER
+        ACCEPT
+    END-EVALUATE.
+    ACCEPT.
+END CONTRACT BAD-MATCHING-BINDS.
+|}
+
 let test_lex_neg_literal_after_move _ =
   assert_tokens
     ~msg:"MOVE -3 TO X lex'd as MOVE INT(-3) TO ID(X)"
@@ -746,6 +767,7 @@ let suite =
     "helper FUNCTION arity rejected"        >:: test_function_helper_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
+    "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;
   ]
 
 let () =

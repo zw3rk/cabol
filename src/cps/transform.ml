@@ -1447,6 +1447,12 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
     let rec walk current_var binds =
       match binds with
       | [] -> transform_stmts ctx stmts
+      | "_" :: rest ->
+        if rest = [] then transform_stmts ctx stmts
+        else
+          let tail_var = fresh_var "em_tail" in
+          bind_primop PTailList [TVar current_var] tail_var
+            (walk tail_var rest)
       | name :: rest ->
         let head_var = fresh_var "em_head" in
         let tail_var = fresh_var "em_tail" in

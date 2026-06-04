@@ -118,7 +118,8 @@ let rec collect_stmt_locs value_map acc stmt =
       let acc' = (scrutinee, stmt.loc) :: acc in
       let acc'' = List.fold_left (fun acc arm ->
         let acc_binds = List.fold_left
-          (fun a id -> (id, stmt.loc) :: a) acc arm.arm_binds
+          (fun a id -> if id = "_" then a else (id, stmt.loc) :: a)
+          acc arm.arm_binds
         in
         List.fold_left (collect_stmt_locs value_map) acc_binds arm.arm_stmts
       ) acc' arms in

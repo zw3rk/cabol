@@ -189,6 +189,7 @@ rule token = parse
   | '('           { LPAREN }
   | ')'           { RPAREN }
   | ','           { COMMA_DELIM }
+  | '_'           { UNDERSCORE }
   
   (* Hex bytestring literals: x"abcd" / X"abcd" / x'abcd' / X'abcd'.
      Listed BEFORE the identifier rule so a bare `x` followed by a
@@ -706,6 +707,7 @@ let string_of_token = function
   | Parser.CALL -> "CALL"
   | Parser.USING -> "USING"
   | Parser.COMMA_DELIM -> ","
+  | Parser.UNDERSCORE -> "_"
   | Parser.IDENTIFIER s -> Printf.sprintf "IDENTIFIER(%s)" s
   | Parser.STRING_LITERAL s -> Printf.sprintf "STRING(%S)" s
   | Parser.INTEGER_LITERAL i -> Printf.sprintf "INTEGER(%d)" i

@@ -50,6 +50,7 @@ let opt_value = function
 %token SEARCH END_SEARCH AT THRU WHERE LEAST
 %token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
+%token UNDERSCORE
 %token LEVEL77 LEVEL01 LEVEL05 LEVEL10 LEVEL15 LEVEL20 LEVEL25 LEVEL88
 %token <string> IDENTIFIER
 %token <string> STRING_LITERAL
@@ -500,9 +501,13 @@ evaluate_expr:
 
 when_constr_arm:
   | WHEN CONSTR tag = INTEGER_LITERAL
-    LPAREN binds = separated_list(COMMA_DELIM, IDENTIFIER) RPAREN
+    LPAREN binds = separated_list(COMMA_DELIM, constr_bind) RPAREN
     stmts = nonempty_list(statement)
     { { arm_tag = tag; arm_binds = binds; arm_stmts = stmts } }
+
+constr_bind:
+  | id = IDENTIFIER { id }
+  | UNDERSCORE { "_" }
 
 when_constr_arm_list:
   | a = when_constr_arm rest = when_constr_arm_list
