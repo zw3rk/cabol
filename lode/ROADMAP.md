@@ -28,6 +28,13 @@ larger protocol track, but DAO treasury is the better next product
 slice because it exercises recently-shipped compiler surface without
 requiring several new protocol-specific scripts first.
 
+The next language-UX track should start from
+`lode/UX_REVIEW.md`: typed intrinsic aliases for common helper
+`CALL`s, a real raw-`Data` storage type, and continuing-output
+assertion sugar are the highest-leverage additions found in the
+current contract corpus. These should be additive first; breaking
+syntax cleanup still requires explicit review.
+
 ## Deferred items (multi-session, not blocking)
 
 ### Compiler ergonomics
