@@ -62,6 +62,10 @@ predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
 `VALIDITY-RANGE END IS BEFORE ...`. Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
+They can also assert
+`MINT CONTAINING ASSET CURRENT-POLICY-ID ... TOTAL-QUANTITY ...`
+against exact token-name quantities in `txInfoMint`, with literal or
+decoder-backed asset-name and integer quantity operands.
 Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
 literal values or decoder-backed integer fields, and
 `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
@@ -101,7 +105,7 @@ test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
-output-count, and output asset-total
+mint asset-total, output-count, and output asset-total
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
@@ -198,6 +202,9 @@ pinned proof dependencies.
   `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
   with selected script-hash constants and decoder-backed policy-id,
   asset-name, and integer quantity fields.
+  Mint asset-total theorems can assert
+  `MINT CONTAINING ASSET CURRENT-POLICY-ID ... TOTAL-QUANTITY ...`
+  with decoder-backed asset-name and integer quantity fields.
   Spending datum fields and redeemer fields, including
   nested group fields, are decoder-backed, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`

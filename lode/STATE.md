@@ -86,8 +86,9 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster/Theorems.lean`. The generated Lean now uses the
     current V3 `ScriptContext` API, emits reusable predicate helpers
     for selected UTxO consumption, current-policy mint asset counts,
-    current-policy mint quantity, validity-range start-after checks,
-    and validity-range end-before checks, then
+    current-policy mint quantity, exact current-policy mint asset
+    quantities, validity-range start-after checks, and
+    validity-range end-before checks, then
     writes theorem declarations discharged with `by blaster`. The
     theorem language also accepts `IF SCRIPT ACCEPTS THEN TRUE.`
     for proof-pipeline smoke obligations, and minting theorems can
@@ -120,7 +121,10 @@ Current 2026-06-05 syntax / maintenance round:
     `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
     TOTAL-QUANTITY ...` over matching output values, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
-    fields, and decoded integer expected quantities. Spending datum fields from
+    fields, and decoded integer expected quantities. Minting theorems
+    can assert `MINT CONTAINING ASSET CURRENT-POLICY-ID ...
+    TOTAL-QUANTITY ...` over `txInfoMint` with decoder-backed
+    asset-name fields and decoded integer expected quantities. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
@@ -136,7 +140,7 @@ Current 2026-06-05 syntax / maintenance round:
     available on PATH, typechecks the rich predicate-bearing vesting,
     decoder-backed input-UTxO, reference-input-UTxO,
     current-spending-UTxO,
-    outputs-at-script-hash, and output asset-total
+    mint asset-total, outputs-at-script-hash, and output asset-total
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the

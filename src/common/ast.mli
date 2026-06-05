@@ -465,6 +465,7 @@ and blaster_predicate =
   | BlasterCurrentVoterStakePoolKeyHashIs of operand
   | BlasterMintCurrentPolicyAssetCount of operand
   | BlasterMintCurrentPolicyTotalQuantity of operand
+  | BlasterMintCurrentPolicyAssetTotalQuantity of operand * operand
 
 type verification_division = {
   blaster_theorems : blaster_theorem node list;

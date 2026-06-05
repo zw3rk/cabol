@@ -151,6 +151,11 @@ let show_predicate = function
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY %s"
         (show_operand expected)
+  | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
+      Printf.sprintf
+        "MINT CONTAINING ASSET CURRENT-POLICY-ID %s TOTAL-QUANTITY %s"
+        (show_operand asset_name)
+        (show_operand expected)
 
 let show_conclusion = function
   | BlasterAcceptsImplies [] -> "SCRIPT ACCEPTS THEN TRUE"
@@ -602,6 +607,9 @@ let placeholders_for_predicate = function
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [])
+  | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
+      ([], [], token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [], [])
 
 let placeholders_for_theorem theorem =
   match theorem.conclusion with
@@ -988,6 +996,11 @@ def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=
   | some cs => cabolTotalQuantityInValue cs ctx.scriptContextTxInfo.txInfoMint
   | none => 0
 
+def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=
+  match ownCurrencySymbol ctx with
+  | some cs => cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint
+  | none => 0
+
 def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=
   ownCurrencySymbol ctx = some expected
 
@@ -1136,6 +1149,11 @@ let predicate_expr ~program = function
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       Printf.sprintf
         "cabolMintCurrentPolicyTotalQuantity ctx = %s"
+        (lean_integer_operand expected)
+  | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
+      Printf.sprintf
+        "cabolMintCurrentPolicyAssetTotalQuantity (%s) ctx = %s"
+        (lean_token_name_operand asset_name)
         (lean_integer_operand expected)
 
 let conclusion_expr ~program = function

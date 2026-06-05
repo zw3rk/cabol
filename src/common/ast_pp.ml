@@ -675,6 +675,11 @@ let show_blaster_predicate = function
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY %s"
         (show_operand expected)
+  | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
+      Printf.sprintf
+        "MINT CONTAINING ASSET CURRENT-POLICY-ID %s TOTAL-QUANTITY %s"
+        (show_operand asset_name)
+        (show_operand expected)
 
 let show_blaster_conclusion = function
   | BlasterAcceptsImplies [] ->

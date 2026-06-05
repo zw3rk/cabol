@@ -127,6 +127,94 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-POLICY-ID-THEOREM-TEST.
 |}
 
+let minting_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-MINTS-EXPECTED-ASSET.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET CURRENT-POLICY-ID
+              EXPECTED-ASSET-NAME OF MINT-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF MINT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-ASSET-TOTAL-THEOREM-TEST.
+|}
+
+let minting_asset_total_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-ASSET-TOTAL-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 FILLER PIC X(1).
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-MINTS-POOL-TOKEN.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET CURRENT-POLICY-ID "POOL"
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-ASSET-TOTAL-LITERAL-THEOREM-TEST.
+|}
+
+let minting_asset_total_bad_name_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-ASSET-TOTAL-BAD-NAME-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC S9(18) USAGE COMP-5.
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-MINTS-BAD-ASSET.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET CURRENT-POLICY-ID
+              EXPECTED-ASSET-NAME OF MINT-REDEEMER
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-ASSET-TOTAL-BAD-NAME-THEOREM-TEST.
+|}
+
 let input_utxo_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-INPUT-UTXO-REDEEMER-THEOREM-TEST.
@@ -2123,6 +2211,59 @@ let test_generator_rejects_outputs_at_script_hash_asset_integer_name_field _ =
        "Blaster theorem field EXPECTED-ASSET-NAME OF POOL-REDEEMER is used as TokenName, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_mint_current_policy_asset_total_redeemer_fields _ =
+  let program = parse minting_asset_total_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_mint_asset_total.single-cbor.hex"
+  in
+  assert_contains rendered
+    "MINT CONTAINING ASSET CURRENT-POLICY-ID EXPECTED-ASSET-NAME OF MINT-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF MINT-REDEEMER";
+  assert_contains spec
+    "def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_mint_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_quantity_of_mint_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec "match cabolRedeemerIntegerPathField [1] ctx with";
+  assert_contains lean
+    "cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_mint_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_quantity_of_mint_redeemer"
+
+let test_generated_mint_current_policy_asset_total_literal _ =
+  let program = parse minting_asset_total_literal_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_mint_asset_total_literal.single-cbor.hex"
+  in
+  assert_contains rendered
+    "MINT CONTAINING ASSET CURRENT-POLICY-ID \"POOL\" TOTAL-QUANTITY 1";
+  assert_contains spec
+    "def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolMintCurrentPolicyAssetTotalQuantity (\"POOL\") ctx = 1";
+  assert_not_contains spec "opaque cabolTokenName_";
+  assert_not_contains spec "opaque cabolInteger_1"
+
+let test_generator_rejects_mint_asset_total_integer_name_field _ =
+  let program = parse minting_asset_total_bad_name_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-ASSET-NAME OF MINT-REDEEMER is used as TokenName, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_policy_id_field _ =
   let program = parse minting_policy_id_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -2596,6 +2737,12 @@ let suite =
       test_generated_outputs_at_script_hash_asset_total_redeemer_fields;
     "generator_rejects_outputs_at_script_hash_asset_integer_name_field" >::
       test_generator_rejects_outputs_at_script_hash_asset_integer_name_field;
+    "generated_mint_current_policy_asset_total_redeemer_fields" >::
+      test_generated_mint_current_policy_asset_total_redeemer_fields;
+    "generated_mint_current_policy_asset_total_literal" >::
+      test_generated_mint_current_policy_asset_total_literal;
+    "generator_rejects_mint_asset_total_integer_name_field" >::
+      test_generator_rejects_mint_asset_total_integer_name_field;
     "generated_spec_lowers_current_policy_id_field" >::
       test_generated_spec_lowers_current_policy_id_field;
     "generated_current_policy_id_literal_has_no_placeholder" >::
