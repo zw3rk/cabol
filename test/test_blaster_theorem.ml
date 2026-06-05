@@ -99,6 +99,88 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-THEOREM-TEST.
 |}
 
+let minting_policy_id_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-POLICY-ID-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POLICY-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+01 POLICY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-USES-EXPECTED-POLICY.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-POLICY-ID IS EXPECTED-POLICY-ID OF POLICY-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-POLICY-ID-THEOREM-TEST.
+|}
+
+let minting_policy_id_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-POLICY-ID-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POLICY-REDEEMER.
+   05 FILLER PIC X(1).
+01 POLICY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-USES-LITERAL-POLICY.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-POLICY-ID IS "abcd".
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-POLICY-ID-LITERAL-THEOREM-TEST.
+|}
+
+let minting_policy_id_integer_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-POLICY-ID-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POLICY-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC S9(18) USAGE COMP-5.
+01 POLICY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-USES-BAD-POLICY-FIELD.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-POLICY-ID IS EXPECTED-POLICY-ID OF POLICY-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-POLICY-ID-BAD-FIELD-THEOREM-TEST.
+|}
+
 let nested_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-NESTED-DATUM-THEOREM-TEST.
@@ -676,6 +758,48 @@ let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   assert_contains lean "cabolMintCurrentPolicyAssetCount ctx = 1";
   assert_contains lean "cabolMintCurrentPolicyTotalQuantity ctx = 1"
 
+let test_generated_spec_lowers_current_policy_id_field _ =
+  let program = parse minting_policy_id_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_mint_policy_id.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-POLICY-ID IS EXPECTED-POLICY-ID OF POLICY-REDEEMER";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_policy_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "ownCurrencySymbol ctx = some expected";
+  assert_contains lean
+    "cabolCurrentPolicyIdIs (cabolBytes_expected_policy_id_of_policy_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_policy_id_of_policy_redeemer"
+
+let test_generated_current_policy_id_literal_has_no_placeholder _ =
+  let program = parse minting_policy_id_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_mint_policy_id_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolBytes";
+  assert_contains lean "cabolCurrentPolicyIdIs (\"abcd\") ctx"
+
+let test_generator_rejects_current_policy_id_integer_field _ =
+  let program = parse minting_policy_id_integer_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-POLICY-ID OF POLICY-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_purpose_mismatch _ =
   let mismatched_theorem =
     String.concat "\n" [
@@ -735,6 +859,12 @@ let suite =
       test_generated_manifest_records_blaster_pins;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
+    "generated_spec_lowers_current_policy_id_field" >::
+      test_generated_spec_lowers_current_policy_id_field;
+    "generated_current_policy_id_literal_has_no_placeholder" >::
+      test_generated_current_policy_id_literal_has_no_placeholder;
+    "generator_rejects_current_policy_id_integer_field" >::
+      test_generator_rejects_current_policy_id_integer_field;
     "generator_rejects_purpose_mismatch" >::
       test_generator_rejects_purpose_mismatch;
   ]

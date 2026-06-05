@@ -449,6 +449,7 @@ and blaster_predicate =
   | BlasterValidityRangeStartAfter of operand
   | BlasterValidityRangeEndBefore of operand
   | BlasterInputsContainCount of identifier * operand
+  | BlasterCurrentPolicyIdIs of operand
   | BlasterMintCurrentPolicyAssetCount of operand
   | BlasterMintCurrentPolicyTotalQuantity of operand
 

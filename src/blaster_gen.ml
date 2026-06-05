@@ -104,6 +104,8 @@ let show_predicate = function
       Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
   | BlasterInputsContainCount (id, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s" id (show_operand expected)
+  | BlasterCurrentPolicyIdIs expected ->
+      Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
         (show_operand expected)
@@ -173,6 +175,9 @@ let placeholder_integer_name label =
 let placeholder_pubkey_name label =
   "cabolPubKeyHash_" ^ lower_lean_name label
 
+let placeholder_bytes_name label =
+  "cabolBytes_" ^ lower_lean_name label
+
 let placeholder_utxo_name label =
   "cabolUtxoRef_" ^ lower_lean_name label
 
@@ -182,14 +187,37 @@ let placeholder_integer_operand_name operand =
 let placeholder_pubkey_operand_name operand =
   placeholder_pubkey_name (show_operand operand)
 
+let placeholder_bytes_operand_name operand =
+  placeholder_bytes_name (show_operand operand)
+
 let lean_integer_operand operand =
   match operand with
   | OpInteger n -> string_of_int n
   | _ -> placeholder_integer_operand_name operand ^ " ctx"
 
+let lean_bytes_operand operand =
+  match operand with
+  | OpLiteral s -> lean_string s
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
+           (show_operand operand))
+  | _ -> placeholder_bytes_operand_name operand ^ " ctx"
+
 let integer_placeholders_of_operand operand =
   match operand with
   | OpInteger _ -> []
+  | _ -> [operand]
+
+let bytes_placeholders_of_operand operand =
+  match operand with
+  | OpLiteral _ -> []
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
+           (show_operand operand))
   | _ -> [operand]
 
 type lean_field_kind =
@@ -382,42 +410,47 @@ let unique xs =
   List.sort_uniq String.compare xs
 
 let placeholders_for_predicate = function
-  | BlasterTransactionSignedBy operand -> ([operand], [], [])
-  | BlasterValidityRangeStartAfter operand -> ([], integer_placeholders_of_operand operand, [])
-  | BlasterValidityRangeEndBefore operand -> ([], integer_placeholders_of_operand operand, [])
+  | BlasterTransactionSignedBy operand -> ([operand], [], [], [])
+  | BlasterValidityRangeStartAfter operand ->
+      ([], [], integer_placeholders_of_operand operand, [])
+  | BlasterValidityRangeEndBefore operand ->
+      ([], [], integer_placeholders_of_operand operand, [])
   | BlasterInputsContainCount (id, expected) ->
-      ([], integer_placeholders_of_operand expected, [id])
+      ([], [], integer_placeholders_of_operand expected, [id])
+  | BlasterCurrentPolicyIdIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [])
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
-      ([], integer_placeholders_of_operand expected, [])
+      ([], [], integer_placeholders_of_operand expected, [])
 
 let placeholders_for_theorem theorem =
   match theorem.conclusion with
   | BlasterAcceptsImplies predicates ->
       List.fold_left
-        (fun (pkhs, ints, utxos) pred ->
-           let p, i, u = placeholders_for_predicate pred in
-           (p @ pkhs, i @ ints, u @ utxos))
-        ([], [], []) predicates
+        (fun (pkhs, bytes, ints, utxos) pred ->
+           let p, b, i, u = placeholders_for_predicate pred in
+           (p @ pkhs, b @ bytes, i @ ints, u @ utxos))
+        ([], [], [], []) predicates
 
 let placeholders_for_program program =
   program.verification.node.blaster_theorems
   |> List.fold_left
-       (fun (pkhs, ints, utxos) theorem ->
-          let p, i, u = placeholders_for_theorem theorem.node in
-          (p @ pkhs, i @ ints, u @ utxos))
-       ([], [], [])
-  |> fun (pkhs, ints, utxos) ->
+       (fun (pkhs, bytes, ints, utxos) theorem ->
+          let p, b, i, u = placeholders_for_theorem theorem.node in
+          (p @ pkhs, b @ bytes, i @ ints, u @ utxos))
+       ([], [], [], [])
+  |> fun (pkhs, bytes, ints, utxos) ->
       let unique_operands xs =
         List.sort_uniq
           (fun a b -> String.compare (show_operand a) (show_operand b))
           xs
       in
-      (unique_operands pkhs, unique_operands ints, unique utxos)
+      (unique_operands pkhs, unique_operands bytes,
+       unique_operands ints, unique utxos)
 
 let spec_source ~program =
   validate_theorem_purposes program;
-  let pkhs, ints, utxos = placeholders_for_program program in
+  let pkhs, bytes, ints, utxos = placeholders_for_program program in
   let known_utxos = selected_utxo_refs program |> List.map fst in
   let unresolved_utxos =
     List.filter (fun name -> not (List.mem name known_utxos)) utxos
@@ -447,6 +480,33 @@ let spec_source ~program =
              Printf.sprintf
                "opaque %s : ScriptContext -> PubKeyHash"
                (placeholder_pubkey_operand_name operand))
+    |> String.concat "\n"
+  in
+  let bytes_decls =
+    bytes
+    |> List.map (fun operand ->
+         match theorem_field_for_operand program operand with
+         | Some {
+             theorem_field_source;
+             theorem_field_path;
+             theorem_field_kind = Some LeanBytes;
+             _;
+           } ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+               (placeholder_bytes_operand_name operand)
+               (lean_path_accessor theorem_field_source LeanBytes)
+               (lean_nat_list theorem_field_path)
+         | Some { theorem_field_kind = Some kind; _ } ->
+             failwith
+               (Printf.sprintf
+                  "Blaster theorem field %s is used as bytes, but field is %s"
+                  (show_operand operand)
+                  (show_lean_field_kind kind))
+         | Some { theorem_field_kind = None; _ } | None ->
+             Printf.sprintf
+               "opaque %s : ScriptContext -> CurrencySymbol"
+               (placeholder_bytes_operand_name operand))
     |> String.concat "\n"
   in
   let int_decls =
@@ -491,7 +551,8 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let generated_decls =
-    [ pkh_decls; int_decls; selected_utxo_decls; unresolved_utxo_decls ]
+    [ pkh_decls; bytes_decls; int_decls; selected_utxo_decls;
+      unresolved_utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -602,6 +663,9 @@ def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=
   | some cs => cabolTotalQuantityInValue cs ctx.scriptContextTxInfo.txInfoMint
   | none => 0
 
+def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=
+  ownCurrencySymbol ctx = some expected
+
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
   | some range => isEntirelyAfter deadline range = true
@@ -637,6 +701,10 @@ let predicate_expr ~program = function
         "cabolConsumedUtxoCount %s ctx = %s"
         ref_name
         (lean_integer_operand expected)
+  | BlasterCurrentPolicyIdIs expected ->
+      Printf.sprintf
+        "cabolCurrentPolicyIdIs (%s) ctx"
+        (lean_bytes_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf
         "cabolMintCurrentPolicyAssetCount ctx = %s"

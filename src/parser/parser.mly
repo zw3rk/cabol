@@ -517,6 +517,9 @@ blaster_predicate:
           expect_keyword "CURRENT-POLICY-ID" contained;
           BlasterMintCurrentPolicyTotalQuantity expected
     }
+  | current_policy = IDENTIFIER IS expected = operand
+    { expect_keyword "CURRENT-POLICY-ID" current_policy;
+      BlasterCurrentPolicyIdIs expected }
 
 blaster_field_operand:
   | id = IDENTIFIER { OpIdentifier id }

@@ -225,6 +225,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster redeemer theorem fixture generation${NC}"
 
+policy_src="test/contracts/blaster_policy_id_theorem_test.cabol"
+policy_uplc="$TMPDIR/blaster_policy_id_theorem_test.uplc"
+policy_project="$TMPDIR/blaster-policy-id"
+policy_spec="$policy_project/CabolBlaster/Spec.lean"
+policy_theorems="$policy_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$policy_src" -o "$policy_uplc" --blaster "$policy_project" >/dev/null
+
+for path in \
+  "$policy_project/lakefile.lean" \
+  "$policy_project/lean-toolchain" \
+  "$policy_project/CabolBlaster.lean" \
+  "$policy_project/artifacts/blaster_policy_id_theorem_test.uplc" \
+  "$policy_project/artifacts/blaster_policy_id_theorem_test.flat" \
+  "$policy_project/artifacts/blaster_policy_id_theorem_test.single-cbor.hex" \
+  "$policy_spec" \
+  "$policy_theorems" \
+  "$policy_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster policy-id artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_policy_id_of_policy_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentPolicyIdIs' \
+  'ownCurrencySymbol ctx = some expected'
+do
+  if ! grep -qF "$expected" "$policy_spec"; then
+    echo -e "${RED}missing policy-id Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$policy_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem mint_success_uses_expected_policy' \
+  'cabolCurrentPolicyIdIs (cabolBytes_expected_policy_id_of_policy_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$policy_theorems"; then
+    echo -e "${RED}missing policy-id Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$policy_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster policy-id theorem fixture generation${NC}"
+
 if [ -z "$LAKE" ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0
