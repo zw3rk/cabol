@@ -37,11 +37,12 @@ if [ ! -f "$BLUEPRINT" ]; then
   exit 1
 fi
 
-# Validators to extract — title suffix ".spend" for spending validators
+# Validators to extract — title suffix matches the Aiken handler (.spend, .mint).
 VALIDATORS=(
   "always_accept.always_accept.spend"
   "always_reject.always_reject.spend"
   "multisig.multisig.spend"
+  "nft_minting.nft_minting.mint"
   "vesting.vesting.spend"
 )
 

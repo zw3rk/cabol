@@ -30,6 +30,7 @@ let find_project_root () =
 let project_root = find_project_root ()
 
 let cabol_golden_dir = Filename.concat project_root "test/golden"
+let cabol_aiken_examples_dir = Filename.concat project_root "examples/aiken"
 let aiken_compiled_dir = Filename.concat project_root "comparison/compiled"
 
 (* ── Evaluator result type ─────────────────────────────────────────── *)
@@ -149,7 +150,8 @@ let hex_of_bytes bytes =
  *   4: mint, 5: certs, 6: withdrawals, 7: validity_range,
  *   8: signatories, 9: redeemers, 10: datums, 11: id,
  *   12: votes, 13: proposals, 14: treasury, 15: donation *)
-let build_txinfo ~signatories ~validity_range =
+let build_txinfo ?(inputs = "List []") ?(outputs = "List []") ?(mint = "Map []")
+    ~signatories ~validity_range () =
   let sigs_str = match signatories with
     | [] -> "List []"
     | sigs ->
@@ -157,9 +159,9 @@ let build_txinfo ~signatories ~validity_range =
       Printf.sprintf "List [%s]" (String.concat ", " items)
   in
   Printf.sprintf
-    "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], %s, %s, \
+    "Constr 0 [%s, List [], %s, I 0, %s, List [], Map [], %s, %s, \
      Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0]"
-    validity_range sigs_str
+    inputs outputs mint validity_range sigs_str
 
 (* Build a V3 ValidityRange Data value.
  * ValidityRange = Constr 0 [LowerBound, UpperBound]
@@ -179,6 +181,14 @@ let build_validity_range ~lower =
 let build_spending_ctx ~datum ~txinfo =
   let script_info = Printf.sprintf
     "Constr 1 [Constr 0 [B #00, I 0], Constr 0 [%s]]" datum in
+  Printf.sprintf "(con data (Constr 0 [%s, Constr 0 [], %s]))"
+    txinfo script_info
+
+(* Build a Minting ScriptContext Data value.
+ * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+ * ScriptInfo(Minting) = Constr 0 [CurrencySymbol] *)
+let build_minting_ctx ~policy_id ~txinfo =
+  let script_info = Printf.sprintf "Constr 0 [B #%s]" policy_id in
   Printf.sprintf "(con data (Constr 0 [%s, Constr 0 [], %s]))"
     txinfo script_info
 
@@ -207,7 +217,7 @@ let vesting_to_ctx scenario =
     scenario.beneficiary_pkh scenario.deadline in
   let vrange = build_validity_range ~lower:scenario.range_start in
   let txinfo = build_txinfo
-    ~signatories:scenario.signatories ~validity_range:vrange in
+    ~signatories:scenario.signatories ~validity_range:vrange () in
   build_spending_ctx ~datum ~txinfo
 
 (* Pretty-print a vesting scenario for error reporting *)
@@ -319,7 +329,7 @@ let multisig_to_ctx scenario =
     signer_items scenario.threshold in
   let vrange = build_validity_range ~lower:0 in
   let txinfo = build_txinfo
-    ~signatories:scenario.tx_signatories ~validity_range:vrange in
+    ~signatories:scenario.tx_signatories ~validity_range:vrange () in
   build_spending_ctx ~datum ~txinfo
 
 let string_of_multisig_scenario s =
@@ -376,11 +386,163 @@ let arb_multisig_accept_scenario : multisig_scenario arbitrary =
 let arb_multisig_reject_scenario : multisig_scenario arbitrary =
   make ~print:string_of_multisig_scenario gen_multisig_reject_scenario
 
+(* ── NFT minting policy test ──────────────────────────────────────── *)
+
+type nft_mint_asset = {
+  asset_name : string;
+  quantity : int;
+}
+
+type nft_minting_scenario = {
+  auth_inputs : int;
+  minted_assets : nft_mint_asset list;
+}
+
+let nft_auth_hash =
+  "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
+
+let nft_wrong_auth_hash =
+  "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+
+let nft_policy_id =
+  "cafebabecafebabecafebabecafebabecafebabecafebabecafebabe"
+
+let nft_asset_names = [ "deadbeef"; "beef"; "cafe" ]
+
+let nft_minting_oracle scenario =
+  match scenario.minted_assets with
+  | [asset] when scenario.auth_inputs = 1 && asset.quantity = 1 -> Accept
+  | _ -> Reject
+
+let build_txout_ref hash index =
+  Printf.sprintf "Constr 0 [B #%s, I %d]" hash index
+
+let dummy_txout =
+  "Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [], Constr 0 [], Constr 1 []]"
+
+let build_txin hash index =
+  Printf.sprintf "Constr 0 [%s, %s]" (build_txout_ref hash index) dummy_txout
+
+let list_data items =
+  match items with
+  | [] -> "List []"
+  | _ -> Printf.sprintf "List [%s]" (String.concat ", " items)
+
+let nft_inputs scenario =
+  let rec auth_inputs n =
+    if n <= 0 then []
+    else build_txin nft_auth_hash 0 :: auth_inputs (n - 1)
+  in
+  let inputs =
+    match scenario.auth_inputs with
+    | 0 -> [ build_txin nft_wrong_auth_hash 0 ]
+    | n -> auth_inputs n
+  in
+  list_data inputs
+
+let nft_mint_value scenario =
+  match scenario.minted_assets with
+  | [] -> "Map []"
+  | assets ->
+    let asset_pairs =
+      assets
+      |> List.map (fun asset ->
+        Printf.sprintf "(B #%s, I %d)" asset.asset_name asset.quantity)
+      |> String.concat ", "
+    in
+    Printf.sprintf "Map [(B #%s, Map [%s])]" nft_policy_id asset_pairs
+
+let nft_minting_to_ctx scenario =
+  let vrange = build_validity_range ~lower:0 in
+  let txinfo = build_txinfo
+    ~inputs:(nft_inputs scenario)
+    ~mint:(nft_mint_value scenario)
+    ~signatories:[]
+    ~validity_range:vrange () in
+  build_minting_ctx ~policy_id:nft_policy_id ~txinfo
+
+let string_of_nft_mint_asset asset =
+  Printf.sprintf "{name=%s, quantity=%d}" asset.asset_name asset.quantity
+
+let string_of_nft_minting_scenario s =
+  Printf.sprintf "{auth_inputs=%d, minted=[%s]}"
+    s.auth_inputs
+    (s.minted_assets
+     |> List.map string_of_nft_mint_asset
+     |> String.concat "; ")
+
+let gen_nft_mint_asset_names count =
+  nft_asset_names
+  |> List.filteri (fun idx _ -> idx < count)
+  |> List.map (fun asset_name -> asset_name)
+
+let gen_nft_minting_scenario : nft_minting_scenario Gen.t =
+  let open Gen in
+  let* auth_inputs = int_range 0 2 in
+  let* asset_count = int_range 0 3 in
+  let names = gen_nft_mint_asset_names asset_count in
+  let* quantities = list_repeat asset_count (int_range (-1) 5) in
+  let minted_assets =
+    List.map2
+      (fun asset_name quantity -> { asset_name; quantity })
+      names quantities
+  in
+  return { auth_inputs; minted_assets }
+
+let gen_nft_minting_accept_scenario : nft_minting_scenario Gen.t =
+  Gen.return {
+    auth_inputs = 1;
+    minted_assets = [{ asset_name = "deadbeef"; quantity = 1 }];
+  }
+
+let gen_nft_minting_missing_auth_scenario : nft_minting_scenario Gen.t =
+  Gen.return {
+    auth_inputs = 0;
+    minted_assets = [{ asset_name = "deadbeef"; quantity = 1 }];
+  }
+
+let gen_nft_minting_wrong_quantity_scenario : nft_minting_scenario Gen.t =
+  let open Gen in
+  let* quantity = oneofl [-1; 0; 2; 5] in
+  return {
+    auth_inputs = 1;
+    minted_assets = [{ asset_name = "deadbeef"; quantity }];
+  }
+
+let gen_nft_minting_two_assets_scenario : nft_minting_scenario Gen.t =
+  Gen.return {
+    auth_inputs = 1;
+    minted_assets = [
+      { asset_name = "deadbeef"; quantity = 1 };
+      { asset_name = "beef"; quantity = 1 };
+    ];
+  }
+
+let arb_nft_minting_scenario : nft_minting_scenario arbitrary =
+  make ~print:string_of_nft_minting_scenario gen_nft_minting_scenario
+
+let arb_nft_minting_accept_scenario : nft_minting_scenario arbitrary =
+  make ~print:string_of_nft_minting_scenario gen_nft_minting_accept_scenario
+
+let arb_nft_minting_missing_auth_scenario : nft_minting_scenario arbitrary =
+  make ~print:string_of_nft_minting_scenario gen_nft_minting_missing_auth_scenario
+
+let arb_nft_minting_wrong_quantity_scenario : nft_minting_scenario arbitrary =
+  make ~print:string_of_nft_minting_scenario gen_nft_minting_wrong_quantity_scenario
+
+let arb_nft_minting_two_assets_scenario : nft_minting_scenario arbitrary =
+  make ~print:string_of_nft_minting_scenario gen_nft_minting_two_assets_scenario
+
 (* ── Test runner ───────────────────────────────────────────────────── *)
 
 (* Evaluate a CABOL contract with pluc *)
 let eval_cabol_contract name ctx =
   let uplc_file = Filename.concat cabol_golden_dir
+    (Printf.sprintf "%s.uplc" name) in
+  eval_pluc uplc_file ctx
+
+let eval_cabol_aiken_example name ctx =
+  let uplc_file = Filename.concat cabol_aiken_examples_dir
     (Printf.sprintf "%s.uplc" name) in
   eval_pluc uplc_file ctx
 
@@ -396,7 +558,7 @@ let eval_aiken_contract name ctx =
 let test_always_accept _ctx =
   let dummy_ctx =
     let vrange = build_validity_range ~lower:0 in
-    let txinfo = build_txinfo ~signatories:[] ~validity_range:vrange in
+    let txinfo = build_txinfo ~signatories:[] ~validity_range:vrange () in
     build_spending_ctx ~datum:"Constr 0 [I 42]" ~txinfo
   in
   let cabol_result = eval_cabol_contract "always_accept" dummy_ctx in
@@ -412,7 +574,7 @@ let test_always_accept _ctx =
 let test_always_reject _ctx =
   let dummy_ctx =
     let vrange = build_validity_range ~lower:0 in
-    let txinfo = build_txinfo ~signatories:[] ~validity_range:vrange in
+    let txinfo = build_txinfo ~signatories:[] ~validity_range:vrange () in
     build_spending_ctx ~datum:"Constr 0 [I 42]" ~txinfo
   in
   let cabol_result = eval_cabol_contract "minimal" dummy_ctx in
@@ -506,6 +668,54 @@ let test_multisig_reject_equivalence =
       arb_multisig_reject_scenario
       check_multisig_equivalence)
 
+let check_nft_minting_equivalence scenario =
+  let ctx = nft_minting_to_ctx scenario in
+  let oracle_result = nft_minting_oracle scenario in
+  let cabol_result = eval_cabol_aiken_example "nft_minting" ctx in
+  let aiken_result = eval_aiken_contract "nft_minting" ctx in
+  let cabol_ok = result_eq cabol_result oracle_result in
+  let aiken_ok = result_eq aiken_result oracle_result in
+  let cross_ok = result_eq cabol_result aiken_result in
+  if not (cabol_ok && aiken_ok && cross_ok) then begin
+    Printf.eprintf "\n=== NFT MINTING EQUIVALENCE FAILURE ===\n";
+    Printf.eprintf "Scenario: %s\n" (string_of_nft_minting_scenario scenario);
+    Printf.eprintf "Oracle:   %s\n" (string_of_result oracle_result);
+    Printf.eprintf "CABOL:    %s\n" (string_of_result cabol_result);
+    Printf.eprintf "Aiken:    %s\n" (string_of_result aiken_result);
+    Printf.eprintf "=======================================\n%!"
+  end;
+  cabol_ok && aiken_ok && cross_ok
+
+let test_nft_minting_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:50 ~name:"nft_minting_equivalence"
+      arb_nft_minting_scenario
+      check_nft_minting_equivalence)
+
+let test_nft_minting_accept_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:10 ~name:"nft_minting_accept_one_shot"
+      arb_nft_minting_accept_scenario
+      check_nft_minting_equivalence)
+
+let test_nft_minting_missing_auth_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:10 ~name:"nft_minting_reject_missing_auth"
+      arb_nft_minting_missing_auth_scenario
+      check_nft_minting_equivalence)
+
+let test_nft_minting_wrong_quantity_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:20 ~name:"nft_minting_reject_wrong_quantity"
+      arb_nft_minting_wrong_quantity_scenario
+      check_nft_minting_equivalence)
+
+let test_nft_minting_two_assets_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:10 ~name:"nft_minting_reject_two_assets"
+      arb_nft_minting_two_assets_scenario
+      check_nft_minting_equivalence)
+
 (* ── Check prerequisites ──────────────────────────────────────────── *)
 
 let check_prerequisites _ctx =
@@ -515,9 +725,11 @@ let check_prerequisites _ctx =
     Filename.concat cabol_golden_dir "minimal.uplc", "CABOL minimal (always_reject)";
     Filename.concat cabol_golden_dir "aiken_multisig.uplc", "CABOL Aiken-style multisig";
     Filename.concat cabol_golden_dir "vesting.uplc", "CABOL vesting";
+    Filename.concat cabol_aiken_examples_dir "nft_minting.uplc", "CABOL Aiken NFT minting";
     Filename.concat aiken_compiled_dir "always_accept_aiken.uplc", "Aiken always_accept";
     Filename.concat aiken_compiled_dir "always_reject_aiken.uplc", "Aiken always_reject";
     Filename.concat aiken_compiled_dir "multisig_aiken.uplc", "Aiken multisig";
+    Filename.concat aiken_compiled_dir "nft_minting_aiken.uplc", "Aiken NFT minting";
     Filename.concat aiken_compiled_dir "vesting_aiken.uplc", "Aiken vesting";
   ] in
   List.iter (fun (path, desc) ->
@@ -542,6 +754,11 @@ let suite = "Equivalence Tests" >::: [
   test_multisig_equivalence;
   test_multisig_accept_equivalence;
   test_multisig_reject_equivalence;
+  test_nft_minting_equivalence;
+  test_nft_minting_accept_equivalence;
+  test_nft_minting_missing_auth_equivalence;
+  test_nft_minting_wrong_quantity_equivalence;
+  test_nft_minting_two_assets_equivalence;
 ]
 
 let () = run_test_tt_main suite
