@@ -127,6 +127,65 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-POLICY-ID-THEOREM-TEST.
 |}
 
+let input_utxo_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUT-UTXO-REDEEMER-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CLAIM-REDEEMER.
+   05 AUTH-UTXO.
+      10 AUTH-TX-HASH PIC X(64) USAGE TX-HASH.
+      10 AUTH-TX-INDEX PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 CLAIM-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-CONSUMES-REDEEMER-UTXO.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS CONTAIN AUTH-UTXO OF CLAIM-REDEEMER
+           COUNT EXPECTED-COUNT OF CLAIM-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUT-UTXO-REDEEMER-THEOREM-TEST.
+|}
+
+let input_utxo_bad_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CLAIM-REDEEMER.
+   05 AUTH-UTXO PIC X(56) USAGE POLICY-ID.
+01 CLAIM-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-CONSUMES-BAD-UTXO.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS CONTAIN AUTH-UTXO OF CLAIM-REDEEMER COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
+|}
+
 let minting_policy_id_literal_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ID-LITERAL-THEOREM-TEST.
@@ -1414,6 +1473,41 @@ let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   assert_contains lean "cabolMintCurrentPolicyAssetCount ctx = 1";
   assert_contains lean "cabolMintCurrentPolicyTotalQuantity ctx = 1"
 
+let test_generated_spec_lowers_redeemer_utxo_ref_field _ =
+  let program = parse input_utxo_redeemer_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_input_utxo_redeemer.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS CONTAIN AUTH-UTXO OF CLAIM-REDEEMER COUNT EXPECTED-COUNT OF CLAIM-REDEEMER";
+  assert_contains spec
+    "def cabolTxOutRefFromData : Data -> Option TxOutRef";
+  assert_contains spec
+    "def cabolRedeemerTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=";
+  assert_contains spec
+    "def cabolUtxoRef_auth_utxo_of_claim_redeemer (ctx : ScriptContext) : TxOutRef :=";
+  assert_contains spec
+    "match cabolRedeemerTxOutRefPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_claim_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolConsumedUtxoCount (cabolUtxoRef_auth_utxo_of_claim_redeemer ctx) ctx = cabolInteger_expected_count_of_claim_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolUtxoRef_auth_utxo_of_claim_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_claim_redeemer"
+
+let test_generator_rejects_input_utxo_ref_bytes_field _ =
+  let program = parse input_utxo_bad_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field AUTH-UTXO OF CLAIM-REDEEMER is used as TxOutRef, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_policy_id_field _ =
   let program = parse minting_policy_id_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -1859,6 +1953,10 @@ let suite =
       test_generated_manifest_records_blaster_pins;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
+    "generated_spec_lowers_redeemer_utxo_ref_field" >::
+      test_generated_spec_lowers_redeemer_utxo_ref_field;
+    "generator_rejects_input_utxo_ref_bytes_field" >::
+      test_generator_rejects_input_utxo_ref_bytes_field;
     "generated_spec_lowers_current_policy_id_field" >::
       test_generated_spec_lowers_current_policy_id_field;
     "generated_current_policy_id_literal_has_no_placeholder" >::

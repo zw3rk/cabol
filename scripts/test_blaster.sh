@@ -276,6 +276,70 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster policy-id theorem fixture generation${NC}"
 
+input_utxo_src="test/contracts/blaster_input_utxo_redeemer_theorem_test.cabol"
+input_utxo_uplc="$TMPDIR/blaster_input_utxo_redeemer_theorem_test.uplc"
+input_utxo_project="$TMPDIR/blaster-input-utxo-redeemer"
+input_utxo_spec="$input_utxo_project/CabolBlaster/Spec.lean"
+input_utxo_theorems="$input_utxo_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$input_utxo_src" -o "$input_utxo_uplc" --blaster "$input_utxo_project" >/dev/null
+
+for path in \
+  "$input_utxo_project/lakefile.lean" \
+  "$input_utxo_project/lean-toolchain" \
+  "$input_utxo_project/CabolBlaster.lean" \
+  "$input_utxo_project/artifacts/blaster_input_utxo_redeemer_theorem_test.uplc" \
+  "$input_utxo_project/artifacts/blaster_input_utxo_redeemer_theorem_test.flat" \
+  "$input_utxo_project/artifacts/blaster_input_utxo_redeemer_theorem_test.single-cbor.hex" \
+  "$input_utxo_spec" \
+  "$input_utxo_theorems" \
+  "$input_utxo_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster input-utxo artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolTxOutRefFromData' \
+  'def cabolRedeemerTxOutRefPathField' \
+  'def cabolUtxoRef_auth_utxo_of_claim_redeemer' \
+  'match cabolRedeemerTxOutRefPathField [0] ctx with' \
+  'def cabolInteger_expected_count_of_claim_redeemer' \
+  'match cabolRedeemerIntegerPathField [1] ctx with'
+do
+  if ! grep -qF "$expected" "$input_utxo_spec"; then
+    echo -e "${RED}missing input-utxo Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_utxo_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolUtxoRef_auth_utxo_of_claim_redeemer' \
+  'opaque cabolInteger_expected_count_of_claim_redeemer'
+do
+  if grep -qF "$forbidden" "$input_utxo_spec"; then
+    echo -e "${RED}unexpected input-utxo Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$input_utxo_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem mint_success_consumes_redeemer_utxo' \
+  'cabolConsumedUtxoCount (cabolUtxoRef_auth_utxo_of_claim_redeemer ctx) ctx = cabolInteger_expected_count_of_claim_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$input_utxo_theorems"; then
+    echo -e "${RED}missing input-utxo Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_utxo_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster input-utxo theorem fixture generation${NC}"
+
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
 cert_project="$TMPDIR/blaster-cert-index"
@@ -698,6 +762,14 @@ fi
 )
 
 echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
+
+(
+  cd "$input_utxo_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake input-utxo spec build${NC}"
 
 (
   cd "$proof_project"

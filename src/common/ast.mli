@@ -448,7 +448,7 @@ and blaster_predicate =
   | BlasterTransactionSignedBy of operand
   | BlasterValidityRangeStartAfter of operand
   | BlasterValidityRangeEndBefore of operand
-  | BlasterInputsContainCount of identifier * operand
+  | BlasterInputsContainCount of operand * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand
   | BlasterCurrentCertIndexIs of operand

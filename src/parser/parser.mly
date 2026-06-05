@@ -501,7 +501,7 @@ blaster_predicate:
   | validity_range = IDENTIFIER end_kw IS BEFORE deadline = operand
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndBefore deadline }
-  | container = IDENTIFIER contain_kw contained = IDENTIFIER
+  | container = IDENTIFIER contain_kw contained = blaster_field_operand
     tail = blaster_contains_tail
     {
       match tail with
@@ -510,11 +510,19 @@ blaster_predicate:
           BlasterInputsContainCount (contained, expected)
       | `MintAssetCount expected ->
           expect_keyword "MINT" container;
-          expect_keyword "CURRENT-POLICY-ID" contained;
+          (match contained with
+           | OpIdentifier id -> expect_keyword "CURRENT-POLICY-ID" id
+           | _ ->
+               failwith
+                 "Expected CURRENT-POLICY-ID after MINT CONTAINS");
           BlasterMintCurrentPolicyAssetCount expected
       | `MintTotalQuantity expected ->
           expect_keyword "MINT" container;
-          expect_keyword "CURRENT-POLICY-ID" contained;
+          (match contained with
+           | OpIdentifier id -> expect_keyword "CURRENT-POLICY-ID" id
+           | _ ->
+               failwith
+                 "Expected CURRENT-POLICY-ID after MINT CONTAINS");
           BlasterMintCurrentPolicyTotalQuantity expected
     }
   | current = IDENTIFIER IS expected = operand

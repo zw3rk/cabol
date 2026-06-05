@@ -73,7 +73,11 @@ against decoder-backed bytes fields or literal hashes. Voting
 predicates can assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
 `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
 `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against decoder-backed
-bytes fields or literal hashes.
+bytes fields or literal hashes. `INPUTS CONTAIN ... COUNT ...`
+accepts either a compile-time `SELECT UTXO-REFERENCE` binding or a
+qualified datum/redeemer group whose first two serialized fields are
+bytes tx-id and integer output index; the latter is lowered to a
+decoder-backed `TxOutRef` accessor instead of an opaque reference.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -82,8 +86,9 @@ The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
 has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
-vesting `CabolBlaster.Spec`, then runs `lake update && lake build` on
-`blaster_true_theorem_test`, which currently reaches Blaster's
+vesting `CabolBlaster.Spec`, typechecks the decoder-backed
+input-UTxO `CabolBlaster.Spec`, then runs `lake update && lake build`
+on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
 vesting/minting theorem proofs remain follow-up work. CI should use
 `make test-blaster-strict` once the Lake build is allowed to fetch the
@@ -164,7 +169,9 @@ pinned proof dependencies.
   theorem annotations and `--blaster` Lake project generation exist,
   including V3 `ScriptContext` theorem declarations and concrete
   helper predicates for selected UTxO and current-policy mint
-  assertions. Spending datum fields and redeemer fields, including
+  assertions. `INPUTS CONTAIN ... COUNT ...` can now target selected
+  UTxO constants or decoder-backed datum/redeemer `TxOutRef` groups.
+  Spending datum fields and redeemer fields, including
   nested group fields, are decoder-backed, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.

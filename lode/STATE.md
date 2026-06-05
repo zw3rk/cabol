@@ -104,7 +104,10 @@ Current 2026-06-05 syntax / maintenance round:
     assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
     `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
-    decoder-backed bytes fields or literal hashes. Spending datum fields from
+    decoder-backed bytes fields or literal hashes. `INPUTS CONTAIN ...
+    COUNT ...` can target either selected UTxO constants or
+    decoder-backed datum/redeemer `TxOutRef` groups whose first two
+    serialized fields are bytes tx-id and integer output index. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
@@ -117,8 +120,9 @@ Current 2026-06-05 syntax / maintenance round:
     fall back to generated opaque placeholders until broader
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
-    available on PATH, typechecks the rich predicate-bearing vesting
-    `CabolBlaster.Spec` before fully building a generated
+    available on PATH, typechecks both the rich predicate-bearing
+    vesting and decoder-backed input-UTxO `CabolBlaster.Spec`
+    projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
     generated smoke theorem valid. Generated Lake projects now pin Lean
     4.24.0 plus exact `PlutusCoreBlaster`,

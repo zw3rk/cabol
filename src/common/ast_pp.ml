@@ -622,9 +622,9 @@ let show_blaster_predicate = function
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeEndBefore operand ->
       Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
-  | BlasterInputsContainCount (id, expected) ->
+  | BlasterInputsContainCount (target, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
-        id (show_operand expected)
+        (show_operand target) (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)

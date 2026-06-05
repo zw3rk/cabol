@@ -102,8 +102,9 @@ let show_predicate = function
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeEndBefore operand ->
       Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
-  | BlasterInputsContainCount (id, expected) ->
-      Printf.sprintf "INPUTS CONTAIN %s COUNT %s" id (show_operand expected)
+  | BlasterInputsContainCount (target, expected) ->
+      Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
+        (show_operand target) (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
@@ -212,6 +213,9 @@ let placeholder_pubkey_operand_name operand =
 let placeholder_bytes_operand_name operand =
   placeholder_bytes_name (show_operand operand)
 
+let placeholder_utxo_operand_name operand =
+  placeholder_utxo_name (show_operand operand)
+
 let lean_integer_operand operand =
   match operand with
   | OpInteger n -> string_of_int n
@@ -226,6 +230,16 @@ let lean_bytes_operand operand =
            "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
            (show_operand operand))
   | _ -> placeholder_bytes_operand_name operand ^ " ctx"
+
+let selected_utxo_operand_name program = function
+  | OpIdentifier id when Option.is_some (find_selected_utxo program id) ->
+      Some ("cabolUtxoRef_" ^ lower_lean_name id)
+  | _ -> None
+
+let lean_utxo_operand program operand =
+  match selected_utxo_operand_name program operand with
+  | Some name -> name
+  | None -> "(" ^ placeholder_utxo_operand_name operand ^ " ctx)"
 
 let integer_placeholders_of_operand operand =
   match operand with
@@ -245,6 +259,7 @@ let bytes_placeholders_of_operand operand =
 type lean_field_kind =
   | LeanBytes
   | LeanInteger
+  | LeanTxOutRef
 
 type theorem_field_source =
   | SourceDatum
@@ -261,6 +276,7 @@ type theorem_field = {
 let show_lean_field_kind = function
   | LeanBytes -> "bytes"
   | LeanInteger -> "integer"
+  | LeanTxOutRef -> "tx-out-ref"
 
 let usage_field_kind = function
   | Display -> None
@@ -294,6 +310,19 @@ let data_children entries =
        | ConditionName _ -> None
        | DataDescription desc -> Some desc)
 
+let child_kind_at position children =
+  children
+  |> List.mapi (fun sibling_idx desc ->
+       let child_position = Option.value desc.field_index ~default:sibling_idx in
+       (child_position, data_description_field_kind desc))
+  |> List.find_map (fun (child_position, kind) ->
+       if child_position = position then kind else None)
+
+let tx_out_ref_group_kind children =
+  match child_kind_at 0 children, child_kind_at 1 children with
+  | Some LeanBytes, Some LeanInteger -> Some LeanTxOutRef
+  | _ -> None
+
 let rec fields_of_descriptions qualifiers base_path descriptions =
   descriptions
   |> List.mapi (fun sibling_idx desc ->
@@ -309,7 +338,20 @@ let rec fields_of_descriptions qualifiers base_path descriptions =
              theorem_field_kind = data_description_field_kind desc;
            }]
        | children ->
-           fields_of_descriptions (desc.name :: qualifiers) path children)
+           let group_field =
+             match tx_out_ref_group_kind children with
+             | None -> []
+             | Some kind ->
+                 [{
+                   theorem_field_name = desc.name;
+                   theorem_field_qualifiers = qualifiers;
+                   theorem_field_source = SourceDatum;
+                   theorem_field_path = path;
+                   theorem_field_kind = Some kind;
+                 }]
+           in
+           group_field
+           @ fields_of_descriptions (desc.name :: qualifiers) path children)
   |> List.concat
 
 let fields_at_path source record_name base_path entries =
@@ -425,8 +467,10 @@ let lean_path_accessor source kind =
   match source, kind with
   | SourceDatum, LeanBytes -> "cabolDatumBytesPathField"
   | SourceDatum, LeanInteger -> "cabolDatumIntegerPathField"
+  | SourceDatum, LeanTxOutRef -> "cabolDatumTxOutRefPathField"
   | SourceRedeemer, LeanBytes -> "cabolRedeemerBytesPathField"
   | SourceRedeemer, LeanInteger -> "cabolRedeemerIntegerPathField"
+  | SourceRedeemer, LeanTxOutRef -> "cabolRedeemerTxOutRefPathField"
 
 let unique xs =
   List.sort_uniq String.compare xs
@@ -437,8 +481,8 @@ let placeholders_for_predicate = function
       ([], [], integer_placeholders_of_operand operand, [])
   | BlasterValidityRangeEndBefore operand ->
       ([], [], integer_placeholders_of_operand operand, [])
-  | BlasterInputsContainCount (id, expected) ->
-      ([], [], integer_placeholders_of_operand expected, [id])
+  | BlasterInputsContainCount (target, expected) ->
+      ([], [], integer_placeholders_of_operand expected, [target])
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [])
   | BlasterCurrentCertificateConstrTagIs expected ->
@@ -484,14 +528,15 @@ let placeholders_for_program program =
           xs
       in
       (unique_operands pkhs, unique_operands bytes,
-       unique_operands ints, unique utxos)
+       unique_operands ints, unique_operands utxos)
 
 let spec_source ~program =
   validate_theorem_purposes program;
   let pkhs, bytes, ints, utxos = placeholders_for_program program in
-  let known_utxos = selected_utxo_refs program |> List.map fst in
-  let unresolved_utxos =
-    List.filter (fun name -> not (List.mem name known_utxos)) utxos
+  let selected_utxo_needed name =
+    List.exists
+      (function OpIdentifier id -> id = name | _ -> false)
+      utxos
   in
   let pkh_decls =
     pkhs
@@ -576,21 +621,42 @@ let spec_source ~program =
   in
   let selected_utxo_decls =
     selected_utxo_refs program
-    |> List.filter (fun (name, _) -> List.mem name utxos)
+    |> List.filter (fun (name, _) -> selected_utxo_needed name)
     |> List.map (fun (name, ref_id) -> lean_utxo_ref_literal name ref_id)
     |> String.concat "\n"
   in
-  let unresolved_utxo_decls =
-    unresolved_utxos
-    |> List.map (fun id ->
-         Printf.sprintf
-           "opaque %s : TxOutRef"
-           (placeholder_utxo_name id))
+  let utxo_decls =
+    utxos
+    |> List.filter (fun operand ->
+         Option.is_none (selected_utxo_operand_name program operand))
+    |> List.map (fun operand ->
+         match theorem_field_for_operand program operand with
+         | Some {
+             theorem_field_source;
+             theorem_field_path;
+             theorem_field_kind = Some LeanTxOutRef;
+             _;
+           } ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : TxOutRef :=\n  match %s %s ctx with\n  | some value => value\n  | none => { txOutRefId := \"\", txOutRefIdx := 0 }"
+               (placeholder_utxo_operand_name operand)
+               (lean_path_accessor theorem_field_source LeanTxOutRef)
+               (lean_nat_list theorem_field_path)
+         | Some { theorem_field_kind = Some kind; _ } ->
+             failwith
+               (Printf.sprintf
+                  "Blaster theorem field %s is used as TxOutRef, but field is %s"
+                  (show_operand operand)
+                  (show_lean_field_kind kind))
+         | Some { theorem_field_kind = None; _ } | None ->
+             Printf.sprintf
+               "opaque %s : ScriptContext -> TxOutRef"
+               (placeholder_utxo_operand_name operand))
     |> String.concat "\n"
   in
   let generated_decls =
     [ pkh_decls; bytes_decls; int_decls; selected_utxo_decls;
-      unresolved_utxo_decls ]
+      utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -642,6 +708,19 @@ def cabolDatumIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option 
 def cabolDatumIntegerField (idx : Nat) (ctx : ScriptContext) : Option Integer :=
   cabolDatumIntegerPathField [idx] ctx
 
+def cabolTxOutRefFromData : Data -> Option TxOutRef
+  | Data.Constr _ fields =>
+      match fields[0]?, fields[1]? with
+      | some (Data.B txId), some (Data.I idx) =>
+          some { txOutRefId := txId, txOutRefIdx := idx }
+      | _, _ => none
+  | _ => none
+
+def cabolDatumTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match cabolDatumPathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none
+
 def cabolRedeemerPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
   cabolDataPathField path ctx.scriptContextRedeemer
 
@@ -663,6 +742,11 @@ def cabolRedeemerIntegerPathField (path : List Nat) (ctx : ScriptContext) : Opti
 
 def cabolRedeemerIntegerField (idx : Nat) (ctx : ScriptContext) : Option Integer :=
   cabolRedeemerIntegerPathField [idx] ctx
+
+def cabolRedeemerTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match cabolRedeemerPathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none
 
 def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0
@@ -774,15 +858,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolValidityRangeEndBefore (%s) ctx"
         (lean_integer_operand operand)
-  | BlasterInputsContainCount (id, expected) ->
-      let ref_name =
-        match find_selected_utxo program id with
-        | Some _ -> "cabolUtxoRef_" ^ lower_lean_name id
-        | None -> placeholder_utxo_name id
-      in
+  | BlasterInputsContainCount (target, expected) ->
       Printf.sprintf
         "cabolConsumedUtxoCount %s ctx = %s"
-        ref_name
+        (lean_utxo_operand program target)
         (lean_integer_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf
