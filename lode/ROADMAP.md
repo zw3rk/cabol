@@ -54,7 +54,8 @@ records and remain generated opaque placeholders for nested fields,
 redeemer fields, and other script-purpose-specific inputs until
 broader Lean decoder generation is added. `make test-blaster`
 validates generated artifacts and will run `lake update && lake
-build` once Lean/Lake is available in the developer environment.
+build`; reload the Nix dev shell so `elan` is on PATH before using
+the Lake portion locally.
 
 ## Deferred items (multi-session, not blocking)
 

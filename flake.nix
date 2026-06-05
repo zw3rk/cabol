@@ -54,6 +54,7 @@
 
             # Build tools
             gnumake
+            elan
 
             # Version control
             git
@@ -91,6 +92,7 @@
             echo "  - dune: OCaml build system"
             echo "  - utop: Enhanced OCaml REPL"
             echo "  - make: Build automation"
+            echo "  - elan/lake: Lean toolchain manager for Blaster verification"
             echo "  - python3 (+ pynacl, coincurve, cryptography, py-ecc): test-fixture signing"
             echo ""
             echo "Run 'make help' for available build targets"

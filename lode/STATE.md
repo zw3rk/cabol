@@ -84,9 +84,11 @@ Current 2026-06-05 syntax / maintenance round:
     generated opaque placeholders until broader linkage-record
     decoder generation lands. `make test-blaster` now checks the
     generated Blaster project surface and runs `lake update &&
-    lake build` when `lake` is available on PATH; current local
-    verification skipped the Lake step because no `lake` executable
-    is installed in the shell.
+    lake build` when `lake` is available on PATH. The Nix dev shell
+    includes `elan` for the generated `lean-toolchain` after the
+    environment is reloaded; current local verification in the old
+    shell skipped the Lake step because no `lake` executable was
+    installed yet.
 
 Round 5 — quick wins (suite 631 → 668):
 
