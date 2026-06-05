@@ -39,6 +39,15 @@ selectors. Syntax decision recorded 2026-06-05: keep
 `SCRIPT-HASH` bindings in reference-input selectors. Breaking syntax
 cleanup still requires explicit review.
 
+Blaster decision recorded 2026-06-05: CABOL contracts may carry
+source-level verification obligations in a `VERIFICATION DIVISION`
+under a `BLASTER SECTION`. These annotations are metadata and must
+not change generated UPLC. The first supported form is an
+acceptance-implies theorem, for example `IF SCRIPT ACCEPTS THEN ...`,
+with explicit ledger-context assumptions and purpose selection.
+`cabol compile --blaster DIR` generates the corresponding Lake
+project scaffold next to the compiled UPLC artifacts.
+
 ## Deferred items (multi-session, not blocking)
 
 ### Compiler ergonomics
@@ -110,10 +119,12 @@ cleanup still requires explicit review.
   current architecture becomes a drag on real feature work.
 - **Future contract categories.** Keep the backlog below as a source
   of representative production shapes, not as release blockers.
-- **Blaster / Cardano High Assurance investigation.** Evaluate
-  whether CABOL's generated UPLC can be imported into the Lean 4
-  Blaster pipeline and used to verify the CABOL corpus or selected
-  pluc fixtures. Relevant public references:
+- **Blaster / Cardano High Assurance proof lowering.** Initial
+  in-contract theorem annotations and `--blaster` Lake project
+  generation exist. Deferred follow-up: lower CABOL theorem
+  predicates into executable `CardanoLedgerApiBlaster` Lean theorem
+  bodies, run at least one tiny `lake build`, and decide how proof
+  fixtures enter CI. Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .
 
@@ -160,13 +171,15 @@ CABOL fit:
 Open implementation questions before wiring CI:
 
 - Confirm the exact `#import_uplc` format tag CABOL should feed
-  (`single_cbor_hex`, textual UPLC, flat bytes, or double-CBOR hex)
   against the current `PlutusCoreBlaster` command implementation.
+  The initial `--blaster` scaffold emits a single-CBOR hex artifact
+  and uses `single_cbor_hex`.
 - Pin a Lean/Lake environment. Public `CardanoLedgerApiBlaster`
   currently documents Lean 4.24.0 and depends on `PlutusCoreBlaster`
-  plus `Lean-blaster`; add these to Nix only after a tiny local proof
-  compiles.
-- Decide whether the generated proof fixtures live under
+  plus `Lean-blaster`. The generated scaffold pins
+  `leanprover/lean4:v4.24.0`, but Nix/CI integration should wait
+  until a tiny local proof compiles.
+- Decide whether committed proof fixtures live under
   `comparison/blaster/` or a new `test/blaster/` tree. Prefer a
   focused spike first: one CABOL `.uplc` artifact, one Lean file, one
   `lake build`/`lake exe` command, no corpus-wide runner yet.

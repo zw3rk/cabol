@@ -15,6 +15,7 @@ type compile_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  blaster_dir : string option;
 }
 
 type batch_options = {
@@ -101,6 +102,7 @@ let parse_args () =
   let source_path = ref None in
   let compiler_version = ref None in
   let constructor_id = ref Cabol_common.Cip171.default_constructor_id in
+  let blaster_dir = ref None in
   
   let set_command cmd =
     match !command with
@@ -153,6 +155,8 @@ let parse_args () =
      "VERSION CIP-0171 compiler version string");
     ("--constructor-id", Arg.Int (fun n -> constructor_id := n),
      "N CIP-0171 compiler constructor id");
+    ("--blaster", Arg.String (fun s -> blaster_dir := Some s),
+     "DIR Generate a Blaster/Lake verification scaffold in DIR");
   ] in
   
   let usage_msg =
@@ -263,6 +267,7 @@ let parse_args () =
         copy_dirs = List.rev !copy_dirs;  (* Reverse to maintain order *)
         validate = !validate;
         verbose = !verbose;
+        blaster_dir = !blaster_dir;
       } in
       Compile opts
   | "batch" ->

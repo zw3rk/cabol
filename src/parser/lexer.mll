@@ -271,6 +271,13 @@ rule token = parse
       | "SPACES" -> SPACES
       | "REDEFINES" -> REDEFINES
       | "FIELD-INDEX" -> FIELD_INDEX
+
+      (* VERIFICATION DIVISION keywords *)
+      | "VERIFICATION" -> VERIFICATION
+      | "BLASTER" -> BLASTER
+      | "THEOREM" -> THEOREM
+      | "END-THEOREM" -> END_THEOREM
+      | "ASSUME" -> ASSUME
       
       (* PROCEDURE DIVISION keywords *)
       | "PROCEDURE" -> PROCEDURE
@@ -573,6 +580,11 @@ let string_of_token = function
   | Parser.DATA -> "DATA"
   | Parser.WORKING_STORAGE -> "WORKING-STORAGE"
   | Parser.LINKAGE -> "LINKAGE"
+  | Parser.VERIFICATION -> "VERIFICATION"
+  | Parser.BLASTER -> "BLASTER"
+  | Parser.THEOREM -> "THEOREM"
+  | Parser.END_THEOREM -> "END-THEOREM"
+  | Parser.ASSUME -> "ASSUME"
   | Parser.PICTURE -> "PICTURE"
   | Parser.PIC -> "PIC"
   | Parser.USAGE -> "USAGE"

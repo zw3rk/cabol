@@ -457,10 +457,35 @@ type data_division = {
 type procedure_division = { paragraphs : paragraph node list }
 (** PROCEDURE DIVISION *)
 
+type blaster_theorem = {
+  theorem_name : identifier;
+  theorem_purpose : script_purpose option;
+  assume_valid_context : bool;
+  conclusion : blaster_conclusion;
+}
+
+and blaster_conclusion =
+  | BlasterAcceptsImplies of blaster_predicate list
+
+and blaster_predicate =
+  | BlasterTransactionSignedBy of identifier
+  | BlasterValidityRangeStartAfter of identifier
+  | BlasterInputsContainCount of identifier * operand
+  | BlasterMintCurrentPolicyAssetCount of operand
+  | BlasterMintCurrentPolicyTotalQuantity of operand
+
+type verification_division = {
+  blaster_theorems : blaster_theorem node list;
+}
+(** VERIFICATION DIVISION — source-level proof obligations.
+    These annotations are metadata for off-chain verification and
+    must not affect generated UPLC. *)
+
 type program = {
   identification : identification_division node;
   environment : environment_division node;
   data : data_division node;
+  verification : verification_division node;
   procedure : procedure_division node;
   end_contract_name : identifier;
 }

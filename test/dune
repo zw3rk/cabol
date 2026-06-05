@@ -86,6 +86,11 @@
  (modules test_negative))
 
 (test
+ (name test_blaster_theorem)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
+ (modules test_blaster_theorem))
+
+(test
  (name test_roundtrip)
  (libraries cabol_parser cabol_common ounit2)
  (modules test_roundtrip)

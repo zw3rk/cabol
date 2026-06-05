@@ -163,6 +163,7 @@ let run_batch opts =
     copy_dirs = opts.copy_dirs;
     validate = opts.validate;
     verbose = opts.verbose;
+    blaster_dir = None;
   } in
   
   (* Compile each file *)

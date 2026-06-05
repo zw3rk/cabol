@@ -607,6 +607,62 @@ let show_data_division dd =
        ) records);
   Buffer.contents buf
 
+let show_script_purpose = function
+  | Spending -> "SPENDING"
+  | Minting -> "MINTING"
+  | Certifying -> "CERTIFYING"
+  | Rewarding -> "REWARDING"
+  | Voting -> "VOTING"
+  | Proposing -> "PROPOSING"
+
+let show_blaster_predicate = function
+  | BlasterTransactionSignedBy id ->
+      Printf.sprintf "TRANSACTION SIGNED BY %s" id
+  | BlasterValidityRangeStartAfter id ->
+      Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" id
+  | BlasterInputsContainCount (id, expected) ->
+      Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
+        id (show_operand expected)
+  | BlasterMintCurrentPolicyAssetCount expected ->
+      Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
+        (show_operand expected)
+  | BlasterMintCurrentPolicyTotalQuantity expected ->
+      Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY %s"
+        (show_operand expected)
+
+let show_blaster_conclusion = function
+  | BlasterAcceptsImplies predicates ->
+      Printf.sprintf "IF SCRIPT ACCEPTS\n       THEN %s."
+        (String.concat "\n        AND "
+           (List.map show_blaster_predicate predicates))
+
+let show_blaster_theorem theorem =
+  let purpose =
+    match theorem.theorem_purpose with
+    | None -> ""
+    | Some purpose ->
+        Printf.sprintf "   FOR %s.\n" (show_script_purpose purpose)
+  in
+  let assume =
+    if theorem.assume_valid_context then
+      "   ASSUME VALID LEDGER CONTEXT.\n"
+    else
+      ""
+  in
+  Printf.sprintf "THEOREM %s.\n%s%s   %s\nEND-THEOREM."
+    theorem.theorem_name
+    purpose
+    assume
+    (show_blaster_conclusion theorem.conclusion)
+
+let show_verification_division vd =
+  match vd.blaster_theorems with
+  | [] -> ""
+  | theorems ->
+      Printf.sprintf "VERIFICATION DIVISION.\nBLASTER SECTION.\n%s\n"
+        (String.concat "\n"
+           (List.map (fun t -> show_blaster_theorem t.node) theorems))
+
 (** Show procedure division *)
 let show_procedure_division pd =
   Printf.sprintf "PROCEDURE DIVISION.\n%s"
@@ -660,9 +716,14 @@ let show_program prog =
   let id_div = show_identification_division prog.identification.node in
   let env_div = show_environment_division prog.environment.node in
   let data_div = show_data_division prog.data.node in
+  let verification_div = show_verification_division prog.verification.node in
   let proc_div = show_procedure_division prog.procedure.node in
   let end_contract = Printf.sprintf "\nEND CONTRACT %s." prog.end_contract_name in
-  Printf.sprintf "%s\n\n%s\n%s\n%s%s" id_div env_div data_div proc_div end_contract
+  let verification_part =
+    if verification_div = "" then "" else verification_div ^ "\n"
+  in
+  Printf.sprintf "%s\n\n%s\n%s\n%s%s%s"
+    id_div env_div data_div verification_part proc_div end_contract
 
 (** Main entry point - show contract (which is just a program) *)
 let show_contract = show_program

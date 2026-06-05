@@ -15,6 +15,7 @@ type compile_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  blaster_dir : string option;
 }
 
 type batch_options = {

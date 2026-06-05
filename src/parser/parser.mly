@@ -17,6 +17,10 @@ let mk_node node startpos endpos =
 let opt_value = function
   | Some v -> v
   | None -> []
+
+let expect_keyword expected actual =
+  if String.uppercase_ascii actual <> expected then
+    failwith (Printf.sprintf "Expected %s, got %s" expected actual)
 %}
 
 (* Parser conflicts documentation (audited 2026-06-04):
@@ -38,6 +42,7 @@ let opt_value = function
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
 %token DATA WORKING_STORAGE LINKAGE
+%token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR EACH END_FOR
@@ -74,10 +79,25 @@ program:
   | id_div = identification_division
     env_div = option(environment_division)
     data_div = option(data_division)
+    verify_before = option(verification_division)
     proc_div = procedure_division
+    verify_after = option(verification_division)
     END CONTRACT end_name = IDENTIFIER DOT
     EOF
-    { { identification = id_div;
+    { let empty_verification =
+          mk_node { blaster_theorems = [] } Lexing.dummy_pos Lexing.dummy_pos
+        in
+      let verification =
+        match verify_before, verify_after with
+        | None, None -> empty_verification
+        | Some v, None | None, Some v -> v
+        | Some v1, Some v2 ->
+            { v1 with node = {
+                blaster_theorems =
+                  v1.node.blaster_theorems @ v2.node.blaster_theorems
+              } }
+      in
+      { identification = id_div;
         environment = (match env_div with 
                        | Some e -> e 
                        | None -> mk_node { decimal_point_is_comma = false;
@@ -86,6 +106,7 @@ program:
         data = (match data_div with 
                 | Some d -> { d with node = Hierarchy_builder.process_data_division d.node }
                 | None -> mk_node { working_storage = []; linkage_records = [] } Lexing.dummy_pos Lexing.dummy_pos);
+        verification;
         procedure = proc_div;
         end_contract_name = end_name } }
 
@@ -423,6 +444,114 @@ field_index_clause:
       | None -> failwith (Printf.sprintf
           "Unknown FIELD-INDEX name: %s" name)
     }
+
+/* VERIFICATION DIVISION */
+verification_division:
+  | VERIFICATION DIVISION DOT
+    blaster = option(blaster_section)
+    { mk_node { blaster_theorems = opt_value blaster } $startpos $endpos }
+
+blaster_section:
+  | BLASTER SECTION DOT
+    theorems = list(blaster_theorem)
+    { theorems }
+
+blaster_theorem:
+  | THEOREM name = IDENTIFIER DOT
+    purpose = option(blaster_for_clause)
+    assume = option(blaster_assume_clause)
+    conclusion = blaster_conclusion
+    END_THEOREM DOT
+    { mk_node {
+        theorem_name = name;
+        theorem_purpose = purpose;
+        assume_valid_context = Option.value assume ~default:false;
+        conclusion;
+      } $startpos $endpos }
+
+blaster_for_clause:
+  | FOR purpose = blaster_purpose DOT { purpose }
+
+blaster_purpose:
+  | SPENDING   { Spending }
+  | MINTING    { Minting }
+  | CERTIFYING { Certifying }
+  | REWARDING  { Rewarding }
+  | VOTING     { Voting }
+  | PROPOSING  { Proposing }
+
+blaster_assume_clause:
+  | ASSUME valid_kw ledger_kw context_kw DOT { true }
+
+blaster_conclusion:
+  | IF script_kw accepts_kw then_kw
+    preds = separated_nonempty_list(AND, blaster_predicate)
+    DOT
+    { BlasterAcceptsImplies preds }
+
+blaster_predicate:
+  | transaction = IDENTIFIER signed_kw BY id = IDENTIFIER
+    { expect_keyword "TRANSACTION" transaction;
+      BlasterTransactionSignedBy id }
+  | validity_range = IDENTIFIER start_kw IS AFTER id = IDENTIFIER
+    { expect_keyword "VALIDITY-RANGE" validity_range;
+      BlasterValidityRangeStartAfter id }
+  | container = IDENTIFIER contain_kw contained = IDENTIFIER
+    tail = blaster_contains_tail
+    {
+      match tail with
+      | `Inputs expected ->
+          expect_keyword "INPUTS" container;
+          BlasterInputsContainCount (contained, expected)
+      | `MintAssetCount expected ->
+          expect_keyword "MINT" container;
+          expect_keyword "CURRENT-POLICY-ID" contained;
+          BlasterMintCurrentPolicyAssetCount expected
+      | `MintTotalQuantity expected ->
+          expect_keyword "MINT" container;
+          expect_keyword "CURRENT-POLICY-ID" contained;
+          BlasterMintCurrentPolicyTotalQuantity expected
+    }
+
+blaster_contains_tail:
+  | COUNT expected = operand
+    { `Inputs expected }
+  | metric = IDENTIFIER expected = operand
+    {
+      match String.uppercase_ascii metric with
+      | "ASSET-COUNT" -> `MintAssetCount expected
+      | "TOTAL-QUANTITY" -> `MintTotalQuantity expected
+      | _ -> failwith (Printf.sprintf
+          "Expected ASSET-COUNT or TOTAL-QUANTITY, got %s" metric)
+    }
+
+valid_kw:
+  | id = IDENTIFIER { expect_keyword "VALID" id }
+
+ledger_kw:
+  | id = IDENTIFIER { expect_keyword "LEDGER" id }
+
+context_kw:
+  | id = IDENTIFIER { expect_keyword "CONTEXT" id }
+
+script_kw:
+  | id = IDENTIFIER { expect_keyword "SCRIPT" id }
+
+accepts_kw:
+  | id = IDENTIFIER { expect_keyword "ACCEPTS" id }
+
+then_kw:
+  | id = IDENTIFIER { expect_keyword "THEN" id }
+
+signed_kw:
+  | id = IDENTIFIER { expect_keyword "SIGNED" id }
+
+start_kw:
+  | id = IDENTIFIER { expect_keyword "START" id }
+
+contain_kw:
+  | CONTAINS { () }
+  | id = IDENTIFIER { expect_keyword "CONTAIN" id }
 
 /* PROCEDURE DIVISION */
 procedure_division:

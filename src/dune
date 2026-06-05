@@ -3,7 +3,7 @@
 (executable
  (public_name cabol)
  (name cabol)
- (modules cabol cli_args batch_compile)
+ (modules cabol cli_args batch_compile blaster_gen)
  (libraries cabol.parser cabol.common cabol.cps cabol.uplc cabol.validation unix))
 
 (executable

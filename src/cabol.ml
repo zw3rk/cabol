@@ -55,6 +55,58 @@ let write_output output_dest content =
       close_out oc;
       Printf.eprintf "Wrote %s\n" filename
 
+(** Run [pluc --echo --output-format flat] on the given textual UPLC
+    string and return the resulting flat-encoded bytes. We use a
+    temporary file rather than a pipe because pluc reads its input
+    file by name; the textual UPLC is usually small (<100kb) so the
+    round-trip overhead is negligible.
+
+    Raises [Failure] if [pluc] isn't on PATH or the conversion
+    fails — downstream artifact generation can't be completed
+    without the flat encoding, so we don't silently degrade. *)
+let pluc_flat_encode uplc_text =
+  let tmp_in = Filename.temp_file "cabol_bp_" ".uplc" in
+  let tmp_out = Filename.temp_file "cabol_bp_" ".flat" in
+  let oc = open_out tmp_in in
+  output_string oc uplc_text;
+  close_out oc;
+  let cmd =
+    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
+      (Filename.quote tmp_in) (Filename.quote tmp_out)
+  in
+  let rc = Sys.command cmd in
+  let bytes =
+    if rc = 0 && Sys.file_exists tmp_out then begin
+      let ic = open_in_bin tmp_out in
+      let n = in_channel_length ic in
+      let b = Bytes.create n in
+      really_input ic b 0 n;
+      close_in ic;
+      b
+    end else
+      Bytes.empty
+  in
+  (try Sys.remove tmp_in with _ -> ());
+  (try Sys.remove tmp_out with _ -> ());
+  if rc <> 0 then
+    failwith (Printf.sprintf
+      "pluc --output-format flat failed (exit %d). \
+       Ensure pluc is on PATH (e.g. via `nix develop`)." rc);
+  bytes
+
+let maybe_generate_blaster opts program uplc_text =
+  match opts.Cli_args.blaster_dir with
+  | None -> ()
+  | Some output_dir ->
+      if program.Cabol_common.Ast.verification.node.blaster_theorems = [] then
+        Printf.eprintf
+          "No Blaster theorems declared; skipped %s\n" output_dir
+      else begin
+        let flat_bytes = pluc_flat_encode uplc_text in
+        Blaster_gen.generate ~program ~uplc_text ~flat_bytes ~output_dir;
+        Printf.eprintf "Wrote Blaster project %s\n" output_dir
+      end
+
 (** Reset all global counters to ensure deterministic output.
     Without this, running multiple compilations in the same process
     (e.g. batch mode) would produce divergent variable names. *)
@@ -226,6 +278,7 @@ let compile_command (opts : Cli_args.compile_options) =
         
         (* Write UPLC output *)
         write_output opts.output uplc_text;
+        maybe_generate_blaster opts program uplc_text;
         
         (* Generate and write source map *)
         let map_filename = match opts.source_map_file with
@@ -260,7 +313,8 @@ let compile_command (opts : Cli_args.compile_options) =
           else
             Cabol_uplc.Uplc_pp.string_of_program uplc_prog
         in
-        write_output opts.output uplc_content
+        write_output opts.output uplc_content;
+        maybe_generate_blaster opts program uplc_content
       end;
       
       exit 0
@@ -425,45 +479,6 @@ let run_command (opts : Cli_args.run_options) =
         let rc = Sys.command cmd in
         exit rc
       )
-
-(** Run [pluc --echo --output-format flat] on the given textual UPLC
-    string and return the resulting flat-encoded bytes. We use a
-    temporary file rather than a pipe because pluc reads its input
-    file by name; the textual UPLC is usually small (<100kb) so the
-    round-trip overhead is negligible.
-
-    Raises [Failure] if [pluc] isn't on PATH or the conversion
-    fails — the CIP-57 blueprint can't be completed without the
-    flat encoding, so we don't silently degrade. *)
-let pluc_flat_encode uplc_text =
-  let tmp_in = Filename.temp_file "cabol_bp_" ".uplc" in
-  let tmp_out = Filename.temp_file "cabol_bp_" ".flat" in
-  let oc = open_out tmp_in in
-  output_string oc uplc_text;
-  close_out oc;
-  let cmd =
-    Printf.sprintf "pluc --echo --output-format flat %s > %s 2>/dev/null"
-      (Filename.quote tmp_in) (Filename.quote tmp_out)
-  in
-  let rc = Sys.command cmd in
-  let bytes =
-    if rc = 0 && Sys.file_exists tmp_out then begin
-      let ic = open_in_bin tmp_out in
-      let n = in_channel_length ic in
-      let b = Bytes.create n in
-      really_input ic b 0 n;
-      close_in ic;
-      b
-    end else
-      Bytes.empty
-  in
-  (try Sys.remove tmp_in with _ -> ());
-  (try Sys.remove tmp_out with _ -> ());
-  if rc <> 0 then
-    failwith (Printf.sprintf
-      "pluc --output-format flat failed (exit %d). \
-       Ensure pluc is on PATH (e.g. via `nix develop`)." rc);
-  bytes
 
 let blueprint_command (opts : Cli_args.blueprint_options) =
   reset_all_counters ();

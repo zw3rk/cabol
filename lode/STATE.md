@@ -11,10 +11,11 @@
 > syntax UX round added helper `FUNCTION` aliases, `USAGE DATA`,
 > continuing-output assertions, threshold signatures, assertion
 > reasons, numeric separators, `USAGE BPS`, optional dummy context
-> records, and ignored matching binders.)
+> records, ignored matching binders, and the first Blaster theorem
+> annotation / project-generation scaffold.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 108 unit/regression test contracts in
+2 at top-level + 111 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -66,6 +67,15 @@ Current 2026-06-05 syntax / maintenance round:
     shift/reduce states and 6 reduce/reduce states (162 total
     reduce/reduce conflicts), documented in
     `docs/PARSER-CONFLICTS.md`.
+  - Blaster theorem annotations are now accepted in a
+    `VERIFICATION DIVISION` / `BLASTER SECTION` inside `.cabol`
+    contracts. `cabol compile --blaster DIR` emits a focused
+    Lake project scaffold with textual UPLC, flat bytes,
+    single-CBOR hex, `manifest.json`, and
+    `CabolBlaster/Theorems.lean`. The generated Lean currently
+    records source-level theorem statements and intended theorem
+    shape; executable predicate lowering to
+    CardanoLedgerApiBlaster remains deferred.
 
 Round 5 — quick wins (suite 631 → 668):
 
