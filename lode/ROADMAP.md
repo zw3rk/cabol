@@ -49,8 +49,10 @@ with explicit ledger-context assumptions and purpose selection.
 project scaffold next to the compiled UPLC artifacts. The current
 generator targets Blaster's V3 `ScriptContext` API and emits
 `Spec.lean` helpers plus theorem declarations; datum/redeemer-field
-references remain generated opaque placeholders until Lean decoder
-generation is added for CABOL linkage records.
+references are decoder-backed for flat spending `*-DATUM` linkage
+records and remain generated opaque placeholders for nested fields,
+redeemer fields, and other script-purpose-specific inputs until
+broader Lean decoder generation is added.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -127,10 +129,12 @@ generation is added for CABOL linkage records.
   theorem annotations and `--blaster` Lake project generation exist,
   including V3 `ScriptContext` theorem declarations and concrete
   helper predicates for selected UTxO and current-policy mint
-  assertions. Deferred follow-up: generate Lean datum/redeemer
-  decoders for CABOL linkage records, replace opaque field
-  placeholders with decoder-backed expressions, run at least one
-  tiny `lake build`, and decide how proof fixtures enter CI.
+  assertions. Flat spending datum fields are decoder-backed.
+  Deferred follow-up: generate Lean decoders for nested datum
+  records, redeemers, and other script-purpose-specific inputs,
+  replace the remaining opaque field placeholders with
+  decoder-backed expressions, run at least one tiny `lake build`,
+  and decide how proof fixtures enter CI.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .

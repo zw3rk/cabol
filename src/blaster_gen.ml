@@ -122,6 +122,17 @@ let split_once c s =
       let right = String.sub s (i + 1) (String.length s - i - 1) in
       Some (left, right)
 
+let string_has_prefix ~prefix s =
+  let prefix_len = String.length prefix in
+  String.length s >= prefix_len
+  && String.sub s 0 prefix_len = prefix
+
+let string_has_suffix ~suffix s =
+  let suffix_len = String.length suffix in
+  let len = String.length s in
+  len >= suffix_len
+  && String.sub s (len - suffix_len) suffix_len = suffix
+
 let selected_utxo_refs program =
   program.environment.node.reference_inputs
   |> List.filter_map (function
@@ -174,6 +185,76 @@ let integer_placeholders_of_operand operand =
   | OpIdentifier id -> [id]
   | _ -> [show_operand operand]
 
+type lean_field_kind =
+  | LeanBytes
+  | LeanInteger
+
+let show_lean_field_kind = function
+  | LeanBytes -> "bytes"
+  | LeanInteger -> "integer"
+
+let usage_field_kind = function
+  | Display -> None
+  | Comp5 | Binary -> Some LeanInteger
+  | Data -> None
+  | Blockchain (PKH | PolicyId | TxHash | ScriptHash | AssetName
+               | DatumHash | StakeCredential | RewardAddress) ->
+      Some LeanBytes
+  | Blockchain (Lovelace | TokenAmount | Timestamp | Slot | Epoch | Bps) ->
+      Some LeanInteger
+
+let picture_field_kind picture =
+  let picture = String.uppercase_ascii picture in
+  if string_has_prefix ~prefix:"X" picture then Some LeanBytes
+  else if string_has_prefix ~prefix:"S9" picture
+          || string_has_prefix ~prefix:"9" picture then
+    Some LeanInteger
+  else
+    None
+
+let data_description_field_kind desc =
+  match desc.usage with
+  | Some usage -> usage_field_kind usage
+  | None ->
+      Option.bind desc.picture picture_field_kind
+
+let rec flatten_data_entries entries =
+  entries
+  |> List.concat_map (fun entry ->
+       match entry.node with
+       | ConditionName _ -> []
+       | DataDescription desc ->
+           match desc.subordinates with
+           | [] -> [desc]
+           | nested -> flatten_data_entries nested)
+
+let datum_record_fields program =
+  match program.identification.node.script_purpose with
+  | Spending ->
+      let records = program.data.node.linkage_records in
+      let datum_record =
+        match List.find_opt (fun (name, _, _) ->
+             let name = String.uppercase_ascii name in
+             name = "DATUM" || string_has_suffix ~suffix:"-DATUM" name)
+             records with
+        | Some _ as found -> found
+        | None ->
+            match records with
+            | first :: _ -> Some first
+            | [] -> None
+      in
+      (match datum_record with
+       | None -> []
+       | Some (_, _, entries) ->
+           flatten_data_entries entries
+           |> List.mapi (fun idx (desc : data_description) ->
+                (desc.name, idx, data_description_field_kind desc)))
+  | Minting | Certifying | Rewarding | Voting | Proposing -> []
+
+let datum_field_kind program id =
+  datum_record_fields program
+  |> List.find_opt (fun (name, _, _) -> name = id)
+
 let unique xs =
   List.sort_uniq String.compare xs
 
@@ -214,17 +295,43 @@ let spec_source ~program =
   let pkh_decls =
     pkhs
     |> List.map (fun id ->
-         Printf.sprintf
-           "opaque %s : ScriptContext -> PubKeyHash"
-           (placeholder_pubkey_name id))
+         match datum_field_kind program id with
+         | Some (_, idx, Some LeanBytes) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  match cabolDatumBytesField %d ctx with\n  | some value => value\n  | none => \"\""
+               (placeholder_pubkey_name id)
+               idx
+         | Some (_, _, Some kind) ->
+             failwith
+               (Printf.sprintf
+                  "Blaster theorem field %s is used as PubKeyHash, but datum field is %s"
+                  id
+                  (show_lean_field_kind kind))
+         | Some (_, _, None) | None ->
+             Printf.sprintf
+               "opaque %s : ScriptContext -> PubKeyHash"
+               (placeholder_pubkey_name id))
     |> String.concat "\n"
   in
   let int_decls =
     ints
     |> List.map (fun id ->
-         Printf.sprintf
-           "opaque %s : ScriptContext -> Integer"
-           (placeholder_integer_name id))
+         match datum_field_kind program id with
+         | Some (_, idx, Some LeanInteger) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : Integer :=\n  match cabolDatumIntegerField %d ctx with\n  | some value => value\n  | none => 0"
+               (placeholder_integer_name id)
+               idx
+         | Some (_, _, Some kind) ->
+             failwith
+               (Printf.sprintf
+                  "Blaster theorem field %s is used as Integer, but datum field is %s"
+                  id
+                  (show_lean_field_kind kind))
+         | Some (_, _, None) | None ->
+             Printf.sprintf
+               "opaque %s : ScriptContext -> Integer"
+               (placeholder_integer_name id))
     |> String.concat "\n"
   in
   let selected_utxo_decls =
@@ -257,10 +364,30 @@ open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.Integer (Integer)
 
-%s
+def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=
+  match ctx.scriptContextScriptInfo with
+  | .SpendingScript _ datum => datum
+  | _ => none
+
+def cabolDatumField (idx : Nat) (ctx : ScriptContext) : Option Data :=
+  match cabolSpendingDatum ctx with
+  | some (Data.Constr _ fields) => fields[idx]?
+  | _ => none
+
+def cabolDatumBytesField (idx : Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match cabolDatumField idx ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def cabolDatumIntegerField (idx : Nat) (ctx : ScriptContext) : Option Integer :=
+  match cabolDatumField idx ctx with
+  | some (Data.I value) => some value
+  | _ => none
 
 def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0
+
+%s
 
 def cabolTokenCountInValue (cs : CurrencySymbol) (value : Value) : Integer :=
   match value with

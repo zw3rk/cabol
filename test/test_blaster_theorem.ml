@@ -177,11 +177,18 @@ let test_theorem_does_not_change_uplc _ =
 
 let test_generated_spending_theorem_uses_v3_context _ =
   let program = parse (base_contract spending_theorem) in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
   let lean =
     Cabol_blaster.Blaster_gen.lean_source
       ~program
       ~artifact_hex:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
+  assert_contains spec
+    "def cabolPubKeyHash_beneficiary_pkh (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec "match cabolDatumBytesField 0 ctx with";
+  assert_contains spec
+    "def cabolInteger_deadline_timestamp (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolDatumIntegerField 1 ctx with";
   assert_contains lean "import CabolBlaster.Spec";
   assert_contains lean "forall (ctx : ScriptContext),";
   assert_contains lean "validScriptContext ctx ->";

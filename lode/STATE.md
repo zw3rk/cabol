@@ -77,10 +77,12 @@ Current 2026-06-05 syntax / maintenance round:
     current V3 `ScriptContext` API, emits reusable predicate helpers
     for selected UTxO consumption, current-policy mint asset counts,
     current-policy mint quantity, and validity range checks, and
-    writes theorem declarations discharged with `by blaster`.
-    Datum/redeemer field decoding is still represented by generated
-    opaque placeholders until CABOL emits Lean decoders for linkage
-    records.
+    writes theorem declarations discharged with `by blaster`. Flat
+    spending datum fields from `*-DATUM` linkage records are decoded
+    into generated Lean accessors; nested fields, redeemer fields,
+    and non-spending purpose-specific fields still fall back to
+    generated opaque placeholders until broader linkage-record
+    decoder generation lands.
 
 Round 5 — quick wins (suite 631 → 668):
 
