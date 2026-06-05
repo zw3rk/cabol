@@ -81,7 +81,8 @@ plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
 The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
 has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
-will run `lake update && lake build` on
+will run Lake when available: it typechecks the rich predicate-bearing
+vesting `CabolBlaster.Spec`, then runs `lake update && lake build` on
 `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
 vesting/minting theorem proofs remain follow-up work. CI should use

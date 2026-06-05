@@ -117,9 +117,10 @@ Current 2026-06-05 syntax / maintenance round:
     fall back to generated opaque placeholders until broader
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
-    available on PATH, fully builds a generated
+    available on PATH, typechecks the rich predicate-bearing vesting
+    `CabolBlaster.Spec` before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
-    generated theorem valid. Generated Lake projects now pin Lean
+    generated smoke theorem valid. Generated Lake projects now pin Lean
     4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
     `lakefile.lean` and `manifest.json`. Predicate-bearing

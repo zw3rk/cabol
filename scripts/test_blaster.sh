@@ -692,6 +692,14 @@ if [ -z "$LAKE" ]; then
 fi
 
 (
+  cd "$project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
+
+(
   cd "$proof_project"
   "$LAKE" update
   "$LAKE" build
