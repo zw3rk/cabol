@@ -429,6 +429,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential theorem fixture generation${NC}"
 
+voter_src="test/contracts/blaster_voter_drep_theorem_test.cabol"
+voter_uplc="$TMPDIR/blaster_voter_drep_theorem_test.uplc"
+voter_project="$TMPDIR/blaster-voter-drep"
+voter_spec="$voter_project/CabolBlaster/Spec.lean"
+voter_theorems="$voter_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$voter_src" -o "$voter_uplc" --blaster "$voter_project" >/dev/null
+
+for path in \
+  "$voter_project/lakefile.lean" \
+  "$voter_project/lean-toolchain" \
+  "$voter_project/CabolBlaster.lean" \
+  "$voter_project/artifacts/blaster_voter_drep_theorem_test.uplc" \
+  "$voter_project/artifacts/blaster_voter_drep_theorem_test.flat" \
+  "$voter_project/artifacts/blaster_voter_drep_theorem_test.single-cbor.hex" \
+  "$voter_spec" \
+  "$voter_theorems" \
+  "$voter_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter DRep artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_drep_script_hash_of_vote_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentVoterDRepScriptHashIs' \
+  '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
+do
+  if ! grep -qF "$expected" "$voter_spec"; then
+    echo -e "${RED}missing voter DRep Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_expected_drep_script' \
+  'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$voter_theorems"; then
+    echo -e "${RED}missing voter DRep Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter DRep theorem fixture generation${NC}"
+
 if [ -z "$LAKE" ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0

@@ -533,6 +533,12 @@ blaster_predicate:
       expect_keyword "CURRENT-STAKE-CRED" current;
       BlasterCurrentStakeCredentialScriptHashIs expected
     }
+  | current = IDENTIFIER drep = IDENTIFIER SCRIPT_HASH IS expected = operand
+    {
+      expect_keyword "CURRENT-VOTER" current;
+      expect_keyword "DREP" drep;
+      BlasterCurrentVoterDRepScriptHashIs expected
+    }
 
 blaster_field_operand:
   | id = IDENTIFIER { OpIdentifier id }

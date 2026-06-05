@@ -66,6 +66,8 @@ Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
 literal values or decoder-backed integer fields. Proposing predicates
 can assert `CURRENT-PROPOSAL-INDEX IS ...` the same way. Rewarding
 predicates can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...`
+against decoder-backed bytes fields or literal hashes. Voting
+predicates can assert `CURRENT-VOTER DREP SCRIPT-HASH IS ...`
 against decoder-backed bytes fields or literal hashes.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0

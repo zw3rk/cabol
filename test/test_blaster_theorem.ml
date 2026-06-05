@@ -427,6 +427,88 @@ END-THEOREM.
 END CONTRACT BLASTER-STAKE-CRED-BAD-FIELD-THEOREM-TEST.
 |}
 
+let voting_drep_script_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-DREP-SCRIPT-HASH PIC X(56).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-EXPECTED-DREP-SCRIPT.
+   FOR VOTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP SCRIPT-HASH IS EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-THEOREM-TEST.
+|}
+
+let voting_drep_script_hash_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-LITERAL-DREP-SCRIPT.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP SCRIPT-HASH IS "abcd".
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-LITERAL-THEOREM-TEST.
+|}
+
+let voting_drep_script_hash_integer_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-DREP-SCRIPT-HASH PIC S9(18) USAGE COMP-5.
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-DREP-SCRIPT.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP SCRIPT-HASH IS EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
+|}
+
 let nested_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-NESTED-DATUM-THEOREM-TEST.
@@ -1173,6 +1255,49 @@ let test_generator_rejects_current_stake_credential_integer_field _ =
        "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as bytes, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_voter_drep_script_hash _ =
+  let program = parse voting_drep_script_hash_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_drep.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-VOTER DREP SCRIPT-HASH IS EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER";
+  assert_contains spec
+    "def cabolBytes_expected_drep_script_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentVoterDRepScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected";
+  assert_contains lean
+    "cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_drep_script_hash_of_vote_redeemer"
+
+let test_generated_current_voter_drep_script_hash_literal_has_no_placeholder _ =
+  let program = parse voting_drep_script_hash_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_drep_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolBytes";
+  assert_contains lean
+    "cabolCurrentVoterDRepScriptHashIs (\"abcd\") ctx"
+
+let test_generator_rejects_current_voter_drep_script_hash_integer_field _ =
+  let program = parse voting_drep_script_hash_integer_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_purpose_mismatch _ =
   let mismatched_theorem =
     String.concat "\n" [
@@ -1256,6 +1381,12 @@ let suite =
       test_generated_current_stake_credential_literal_has_no_placeholder;
     "generator_rejects_current_stake_credential_integer_field" >::
       test_generator_rejects_current_stake_credential_integer_field;
+    "generated_spec_lowers_current_voter_drep_script_hash" >::
+      test_generated_spec_lowers_current_voter_drep_script_hash;
+    "generated_current_voter_drep_script_hash_literal_has_no_placeholder" >::
+      test_generated_current_voter_drep_script_hash_literal_has_no_placeholder;
+    "generator_rejects_current_voter_drep_script_hash_integer_field" >::
+      test_generator_rejects_current_voter_drep_script_hash_integer_field;
     "generator_rejects_purpose_mismatch" >::
       test_generator_rejects_purpose_mismatch;
   ]

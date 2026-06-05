@@ -113,6 +113,9 @@ let show_predicate = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
+  | BlasterCurrentVoterDRepScriptHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER DREP SCRIPT-HASH IS %s"
+        (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
         (show_operand expected)
@@ -432,6 +435,8 @@ let placeholders_for_predicate = function
       ([], [], integer_placeholders_of_operand expected, [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [])
+  | BlasterCurrentVoterDRepScriptHashIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [])
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       ([], [], integer_placeholders_of_operand expected, [])
@@ -694,6 +699,11 @@ def cabolCurrentStakeCredentialScriptHashIs (expected : ScriptHash) (ctx : Scrip
   | .RewardingScript (.ScriptCredential sh) => sh = expected
   | _ => False
 
+def cabolCurrentVoterDRepScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected
+  | _ => False
+
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
   | some range => isEntirelyAfter deadline range = true
@@ -744,6 +754,10 @@ let predicate_expr ~program = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
+        (lean_bytes_operand expected)
+  | BlasterCurrentVoterDRepScriptHashIs expected ->
+      Printf.sprintf
+        "cabolCurrentVoterDRepScriptHashIs (%s) ctx"
         (lean_bytes_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf
