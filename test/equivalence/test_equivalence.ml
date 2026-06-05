@@ -221,13 +221,13 @@ let string_of_vesting_scenario s =
  * Biased to exercise both accept and reject paths:
  *   - 50% chance beneficiary is included in signatories
  *   - Deadline and range_start drawn from overlapping ranges *)
+let gen_pkh =
+  let open Gen in
+  let+ bytes = list_repeat 4 (int_range 0 255) in
+  hex_of_bytes bytes
+
 let gen_vesting_scenario : vesting_scenario Gen.t =
   let open Gen in
-  (* Generate a 4-byte PKH as hex string *)
-  let gen_pkh =
-    let+ bytes = list_repeat 4 (int_range 0 255) in
-    hex_of_bytes bytes
-  in
   let* beneficiary_pkh = gen_pkh in
   let* deadline = int_range 0 10000 in
   let* range_start = int_range 0 10000 in
@@ -242,6 +242,53 @@ let gen_vesting_scenario : vesting_scenario Gen.t =
 
 let arb_vesting_scenario : vesting_scenario arbitrary =
   make ~print:string_of_vesting_scenario gen_vesting_scenario
+
+let gen_vesting_accept_scenario : vesting_scenario Gen.t =
+  let open Gen in
+  let* beneficiary_pkh = gen_pkh in
+  let* deadline = int_range 0 10000 in
+  let* delta = int_range 1 10000 in
+  let* extra_count = int_range 0 2 in
+  let* extra_sigs = list_repeat extra_count gen_pkh in
+  return {
+    beneficiary_pkh;
+    deadline;
+    range_start = deadline + delta;
+    signatories = beneficiary_pkh :: extra_sigs;
+  }
+
+let gen_vesting_missing_signature_scenario : vesting_scenario Gen.t =
+  let open Gen in
+  let* beneficiary_pkh = gen_pkh in
+  let* deadline = int_range 0 10000 in
+  let* delta = int_range 1 10000 in
+  return {
+    beneficiary_pkh;
+    deadline;
+    range_start = deadline + delta;
+    signatories = [];
+  }
+
+let gen_vesting_before_deadline_scenario : vesting_scenario Gen.t =
+  let open Gen in
+  let* beneficiary_pkh = gen_pkh in
+  let* deadline = int_range 1 10000 in
+  let* range_start = int_range 0 deadline in
+  return {
+    beneficiary_pkh;
+    deadline;
+    range_start;
+    signatories = [beneficiary_pkh];
+  }
+
+let arb_vesting_accept_scenario : vesting_scenario arbitrary =
+  make ~print:string_of_vesting_scenario gen_vesting_accept_scenario
+
+let arb_vesting_missing_signature_scenario : vesting_scenario arbitrary =
+  make ~print:string_of_vesting_scenario gen_vesting_missing_signature_scenario
+
+let arb_vesting_before_deadline_scenario : vesting_scenario arbitrary =
+  make ~print:string_of_vesting_scenario gen_vesting_before_deadline_scenario
 
 (* ── Test runner ───────────────────────────────────────────────────── *)
 
@@ -292,27 +339,50 @@ let test_always_reject _ctx =
     ~msg:"CABOL and Aiken reject should agree"
 
 (* Property test: vesting contract equivalence *)
+let check_vesting_equivalence scenario =
+  let ctx = vesting_to_ctx scenario in
+  let oracle_result = vesting_oracle scenario in
+  let cabol_result = eval_cabol_contract "vesting" ctx in
+  let aiken_result = eval_aiken_contract "vesting" ctx in
+  (* Three-way comparison: CABOL == Aiken == Oracle *)
+  let cabol_ok = result_eq cabol_result oracle_result in
+  let aiken_ok = result_eq aiken_result oracle_result in
+  let cross_ok = result_eq cabol_result aiken_result in
+  if not (cabol_ok && aiken_ok && cross_ok) then begin
+    Printf.eprintf "\n=== EQUIVALENCE FAILURE ===\n";
+    Printf.eprintf "Scenario: %s\n" (string_of_vesting_scenario scenario);
+    Printf.eprintf "Oracle:   %s\n" (string_of_result oracle_result);
+    Printf.eprintf "CABOL:    %s\n" (string_of_result cabol_result);
+    Printf.eprintf "Aiken:    %s\n" (string_of_result aiken_result);
+    Printf.eprintf "===========================\n%!"
+  end;
+  cabol_ok && aiken_ok && cross_ok
+
 let test_vesting_equivalence =
   QCheck_ounit.to_ounit2_test
     (Test.make ~count:100 ~name:"vesting_equivalence" arb_vesting_scenario
-      (fun scenario ->
-        let ctx = vesting_to_ctx scenario in
-        let oracle_result = vesting_oracle scenario in
-        let cabol_result = eval_cabol_contract "vesting" ctx in
-        let aiken_result = eval_aiken_contract "vesting" ctx in
-        (* Three-way comparison: CABOL == Aiken == Oracle *)
-        let cabol_ok = result_eq cabol_result oracle_result in
-        let aiken_ok = result_eq aiken_result oracle_result in
-        let cross_ok = result_eq cabol_result aiken_result in
-        if not (cabol_ok && aiken_ok && cross_ok) then begin
-          Printf.eprintf "\n=== EQUIVALENCE FAILURE ===\n";
-          Printf.eprintf "Scenario: %s\n" (string_of_vesting_scenario scenario);
-          Printf.eprintf "Oracle:   %s\n" (string_of_result oracle_result);
-          Printf.eprintf "CABOL:    %s\n" (string_of_result cabol_result);
-          Printf.eprintf "Aiken:    %s\n" (string_of_result aiken_result);
-          Printf.eprintf "===========================\n%!"
-        end;
-        cabol_ok && aiken_ok && cross_ok))
+      check_vesting_equivalence)
+
+let test_vesting_accept_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:30
+      ~name:"vesting_accept_when_signed_after_deadline"
+      arb_vesting_accept_scenario
+      check_vesting_equivalence)
+
+let test_vesting_missing_signature_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:30
+      ~name:"vesting_reject_without_beneficiary_signature"
+      arb_vesting_missing_signature_scenario
+      check_vesting_equivalence)
+
+let test_vesting_before_deadline_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:30
+      ~name:"vesting_reject_before_deadline"
+      arb_vesting_before_deadline_scenario
+      check_vesting_equivalence)
 
 (* ── Check prerequisites ──────────────────────────────────────────── *)
 
@@ -342,6 +412,9 @@ let suite = "Equivalence Tests" >::: [
   "always_accept"   >:: test_always_accept;
   "always_reject"   >:: test_always_reject;
   test_vesting_equivalence;
+  test_vesting_accept_equivalence;
+  test_vesting_missing_signature_equivalence;
+  test_vesting_before_deadline_equivalence;
 ]
 
 let () = run_test_tt_main suite

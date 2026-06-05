@@ -19,23 +19,20 @@ shipped.
 
 ## Near-term product direction
 
-The next flagship workflow should be the **Plutonomy / DAO
-treasury flow**: connect proposal creation, voting, and treasury
-execution into a multi-script story. This builds directly on the
-new VOTING / PROPOSING purposes, Map iteration, and the existing
-`conway_dao_*` + `treasury` contracts. Hydra fleshout remains a
-larger protocol track, but DAO treasury is the better next product
-slice because it exercises recently-shipped compiler surface without
-requiring several new protocol-specific scripts first.
+The current flagship workflow is the **Plutonomy / DAO treasury
+flow**. The first concrete slice now connects proposal creation,
+token-gated DRep voting, and proposal-coupled treasury execution
+through `conway_treasury_propose`, `conway_dao_voting`, and
+`plutonomy_treasury_execute`. Hydra fleshout remains a larger
+protocol track.
 
 The first language-UX track from `lode/UX_REVIEW.md` has shipped:
 typed intrinsic aliases for common helper `CALL`s, a real raw-`Data`
 storage type, continuing-output assertion sugar, assertion reasons,
 threshold signature syntax, numeric separators, `USAGE BPS`, optional
-dummy context records, and ignored `EVALUATE MATCHING` binders. The
-remaining high-leverage UX ideas are larger design items: named output
-datum construction / matching and filtered reference-input selectors.
-Breaking syntax cleanup still requires explicit review.
+dummy context records, ignored `EVALUATE MATCHING` binders, named
+output datum construction / matching, and filtered reference-input
+selectors. Breaking syntax cleanup still requires explicit review.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -95,6 +92,26 @@ Breaking syntax cleanup still requires explicit review.
   PIC-driven leaf-unwrap. multi_shape_vault demo lands a
   three-shape datum in one validator.
 
+### Deferred todo list
+
+- **DAO treasury workflow follow-ups.** The current product slice
+  connects treasury-withdrawal proposal creation, token-gated DRep
+  voting, and proposal-coupled treasury execution. Deferred follow-up:
+  package the multi-tx scenario into a single executable walkthrough
+  or fixture driver once the test harness can express cross-script
+  transaction choreography cleanly.
+- **Hydra fleshout.** See dedicated section below.
+- **Compiler debt.** Keep DEBT-D2 and GAP-L10B deferred until the
+  current architecture becomes a drag on real feature work.
+- **Future contract categories.** Keep the backlog below as a source
+  of representative production shapes, not as release blockers.
+- **Blaster / Cardano High Assurance investigation.** Evaluate
+  whether CABOL's generated UPLC can be imported into the Lean 4
+  Blaster pipeline and used to verify the CABOL corpus or selected
+  pluc fixtures. Relevant public references:
+  https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
+  https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .
+
 ### Hydra fleshout
 
 The current `hydra_channel` contract covers the on-chain endgame
@@ -131,10 +148,10 @@ categories:
 - **Subscription with usage tiers** — extend the current
   `subscription` contract with per-period gating against a
   usage counter.
-- **Plutonomy / DAO treasury flow** — proposal + vote + execute
-  multi-tx coordination that exercises `conway_dao_voting` +
-  `conway_dao_propose` together with `treasury`. Multi-script
-  story.
+- **Plutonomy / DAO treasury walkthrough driver** — the first
+  contract slice exists; what remains is an executable multi-tx
+  fixture/walkthrough that runs proposal creation, voting, and
+  treasury execution as one story.
 - **Decentralised orderbook / per-UTxO limit orders** —
   considered earlier and skipped as not novel beyond what the
   AMM and bonding curve already show.
@@ -156,7 +173,8 @@ categories:
   representative O0/O1/O3 table exist. The next improvement would
   be expanding the representative set, not creating the mechanism.
 - **Equivalence testing** (Aiken / Plutarch comparison) — only
-  5 property tests today. Could expand significantly.
+  a small Aiken-backed suite today. It now has targeted vesting
+  accept/reject regimes, but should still expand beyond vesting.
 
 ## Completed Work
 

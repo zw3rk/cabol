@@ -13,7 +13,7 @@
 > reasons, numeric separators, `USAGE BPS`, optional dummy context
 > records, and ignored matching binders.)
 
-**Snapshot:** 51 example contracts in `examples/complex/` +
+**Snapshot:** 52 example contracts in `examples/complex/` +
 2 at top-level + 108 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
@@ -795,7 +795,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | O3 correctness tests | 49 | Optimized contracts accept/reject parity (includes overflow-safe fold check) |
 | CIP-57 blueprint tests | 53 | Blueprint generation + CBOR round-trip per contract |
 | CIP-0171 manifest test | 1 | Manifest JSON validation + optional uplx encode/inspect compatibility |
-| Cross-language equivalence | 4 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI) |
+| Cross-language equivalence | 7 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI), including targeted vesting accept/reject regimes |
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |
