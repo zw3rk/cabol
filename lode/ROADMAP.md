@@ -146,10 +146,13 @@ categories:
   total. Re-audit when new grammar surface touches conditions,
   boolean `SET`, or arithmetic `ON SIZE ERROR`.
 - **Deferred UX design items:** named output datum construction /
-  matching (`ASSERT OUTPUT ... HAS-DATUM LIKE ... WITH FIELD = VALUE`)
-  and filtered reference-input selectors (`SELECT ... HAVING VALUE ...`
-  / `WHERE DATUM-FIELD ...`) remain intentionally unimplemented after
-  the 2026-06-05 syntax UX round.
+  matching should use the COBOL-style
+  `ASSERT OUTPUT ... HAS-DATUM FROM record REPLACING field BY value`
+  form, with unchanged fields omitted by default. Filtered
+  reference-input selectors should avoid SQL-flavored `HAVING` /
+  `WHERE` and prefer `CONTAINING ASSET ...` plus
+  `WITH DATUM-FIELD ... EQUAL TO ...`. Both remain intentionally
+  unimplemented after the 2026-06-05 syntax UX round.
 - **Performance coverage:** full integration benchmarking and the
   representative O0/O1/O3 table exist. The next improvement would
   be expanding the representative set, not creating the mechanism.

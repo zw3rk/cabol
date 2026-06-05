@@ -225,46 +225,47 @@ separate design review.
 but it is order-sensitive and opaque once records have many fields.
 The repeated CDP assertions are the best example.
 
-Possible syntax:
+Preferred syntax:
 
 ```cobol
-ASSERT OUTPUT 0 HAS-DATUM LIKE VAULT-DATUM
-   WITH COLLATERAL = WS-NEW-COLL
-        DEBT       = WS-CUR-DEBT
-        OPENED-AT  = OPENED-AT.
+ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+   REPLACING COLLATERAL BY WS-NEW-COLL
+             DEBT       BY WS-CUR-DEBT.
 ```
 
-By default, omitted fields pass through from the input datum. That
-would remove most boilerplate in state-machine branches while making
-intent explicit.
+By default, omitted fields pass through unchanged from the source
+record/datum. Authors should not need to write identity replacements
+like `OPENED-AT BY OPENED-AT`; only changed or intentionally asserted
+fields should appear in `REPLACING`.
 
 Priority: medium-high. It prevents positional mistakes and makes
 reviewing state transitions much easier.
 
 ### 6. Improve reference-input selectors
 
-Status: deferred. `SELECT ... HAVING VALUE ...` and
+Status: deferred. SQL-flavored `SELECT ... HAVING VALUE ...` and
 `WHERE DATUM-FIELD ...` were explicitly left out of the current UX
-implementation round pending a selector-predicate design.
+implementation round pending a COBOL-inspired selector-predicate
+design.
 
 The current selector finds the first reference input at a script
 hash. That is acceptable for demos but awkward for real collections
 or oracle sets.
 
-Possible syntax:
+Preferred asset-filter syntax:
 
 ```cobol
 SELECT METADATA ASSIGN TO REFERENCE-INPUT
    AT SCRIPT-HASH META-SCRIPT
-   HAVING VALUE REF-POLICY REF-NAME.
+   CONTAINING ASSET REF-POLICY REF-NAME.
 ```
 
-or:
+Preferred datum-predicate syntax:
 
 ```cobol
 SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
    AT SCRIPT-HASH ORACLE-SCRIPT
-   WHERE DATUM-FIELD 0 IS ROUND-ID.
+   WITH DATUM-FIELD 0 EQUAL TO ROUND-ID.
 ```
 
 Lowering can extend the existing reference-input walker with a value
@@ -385,9 +386,11 @@ domain helpers.
 
 ## Compatibility Notes
 
-- Prefer additive syntax first. Keep current contracts compiling.
-- Any breaking simplification should be proposed separately and
-  explicitly approved before implementation.
+- CABOL is not released yet. Prefer the cleanest coherent language
+  surface over long-term compatibility with every provisional spelling.
+- Breaking simplifications are acceptable during this design phase
+  after explicit review.
 - Every UX feature should land with at least one real contract
-  converted to the new spelling plus a regression contract proving
-  old and new spellings compile to equivalent behavior.
+  converted to the new spelling plus positive, negative, and behavioral
+  regression tests. Regression tests should protect semantics; they do
+  not have to preserve obsolete syntax.
