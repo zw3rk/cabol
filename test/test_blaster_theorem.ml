@@ -198,7 +198,13 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
-  assert_contains lean "by\n  blaster"
+  assert_contains lean "by\n  blaster (timeout: 10)"
+
+let test_generated_root_module _ =
+  assert_contains Cabol_blaster.Blaster_gen.root_source
+    "import CabolBlaster.Spec";
+  assert_contains Cabol_blaster.Blaster_gen.root_source
+    "import CabolBlaster.Theorems"
 
 let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   let program = parse minting_contract in
@@ -251,6 +257,7 @@ let suite =
     "theorem_does_not_change_uplc" >:: test_theorem_does_not_change_uplc;
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
+    "generated_root_module" >:: test_generated_root_module;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
     "generator_rejects_purpose_mismatch" >::

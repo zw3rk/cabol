@@ -83,12 +83,14 @@ Current 2026-06-05 syntax / maintenance round:
     and non-spending purpose-specific fields still fall back to
     generated opaque placeholders until broader linkage-record
     decoder generation lands. `make test-blaster` now checks the
-    generated Blaster project surface and runs `lake update &&
-    lake build` when `lake` is available on PATH. The Nix dev shell
+    generated Blaster project surface and, when `lake` is available
+    on PATH, runs `lake update && lake build CabolBlaster.Spec`.
+    Full theorem proving is intentionally explicit via
+    `BLASTER_PROVE=1 make test-blaster`; generated theorem
+    declarations use `blaster (timeout: 10)` so solver failures are
+    bounded once the tactic reaches the backend. The Nix dev shell
     includes `elan` for the generated `lean-toolchain` after the
-    environment is reloaded; current local verification in the old
-    shell skipped the Lake step because no `lake` executable was
-    installed yet.
+    environment is reloaded.
 
 Round 5 — quick wins (suite 631 → 668):
 

@@ -54,8 +54,10 @@ records and remain generated opaque placeholders for nested fields,
 redeemer fields, and other script-purpose-specific inputs until
 broader Lean decoder generation is added. `make test-blaster`
 validates generated artifacts and will run `lake update && lake
-build`; reload the Nix dev shell so `elan` is on PATH before using
-the Lake portion locally.
+build CabolBlaster.Spec`; full theorem proof builds are explicit via
+`BLASTER_PROVE=1 make test-blaster` until generated theorem shapes
+are proven reliable enough for the default target. Reload the Nix dev
+shell so `elan` is on PATH before using the Lake portion locally.
 
 ## Deferred items (multi-session, not blocking)
 

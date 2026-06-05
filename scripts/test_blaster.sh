@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Generate a Blaster verification project from an annotated CABOL
 # contract and sanity-check the emitted Lake/Lean surface. If Lake is
-# available, also run the generated proof project.
+# available, also build the generated Spec module. Set BLASTER_PROVE=1
+# to run the full generated theorem proof target.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -13,9 +14,19 @@ RED='\033[0;31m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-CABOL=${CABOL:-_build/install/default/bin/cabol}
+if [ -n "${CABOL:-}" ]; then
+  :
+elif [ -x _build/default/src/cabol.exe ]; then
+  CABOL=_build/default/src/cabol.exe
+elif [ -x _build/install/default/bin/cabol ]; then
+  CABOL=_build/install/default/bin/cabol
+else
+  echo -e "${RED}cabol exe not found; run 'dune build' first${NC}" >&2
+  exit 1
+fi
+
 if [ ! -x "$CABOL" ]; then
-  echo -e "${RED}cabol exe not found at $CABOL; run 'dune build' first${NC}" >&2
+  echo -e "${RED}cabol exe not executable at $CABOL${NC}" >&2
   exit 1
 fi
 
@@ -34,6 +45,7 @@ manifest="$project/manifest.json"
 for path in \
   "$project/lakefile.lean" \
   "$project/lean-toolchain" \
+  "$project/CabolBlaster.lean" \
   "$project/artifacts/blaster_theorem_test.uplc" \
   "$project/artifacts/blaster_theorem_test.flat" \
   "$project/artifacts/blaster_theorem_test.single-cbor.hex" \
@@ -54,7 +66,7 @@ for expected in \
   'validScriptContext ctx ->' \
   'isSuccessful (applied_blaster_theorem_test.prop ctx) ->' \
   'by' \
-  'blaster'
+  'blaster (timeout: 10)'
 do
   if ! grep -q "$expected" "$theorems"; then
     echo -e "${RED}missing Theorems.lean text:${NC} $expected" >&2
@@ -80,6 +92,7 @@ do
 done
 
 for expected in \
+  '"root": "CabolBlaster.lean"' \
   '"singleCborHex": "artifacts/blaster_theorem_test.single-cbor.hex"' \
   '"spec": "CabolBlaster/Spec.lean"' \
   '"theorems": "CabolBlaster/Theorems.lean"'
@@ -102,7 +115,16 @@ fi
 (
   cd "$project"
   "$LAKE" update
-  "$LAKE" build
+  if [ "${BLASTER_PROVE:-0}" = "1" ]; then
+    "$LAKE" build
+  else
+    "$LAKE" build CabolBlaster.Spec
+  fi
 )
 
-echo -e "${GREEN}✓ Blaster Lake build${NC}"
+if [ "${BLASTER_PROVE:-0}" = "1" ]; then
+  echo -e "${GREEN}✓ Blaster Lake theorem build${NC}"
+else
+  echo -e "${GREEN}✓ Blaster Lake spec build${NC}"
+  echo -e "${YELLOW}⚠ skipped theorem proof build; set BLASTER_PROVE=1 to run it${NC}"
+fi

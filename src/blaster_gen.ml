@@ -482,7 +482,7 @@ theorem %s :
   forall (ctx : ScriptContext),
 %s    isSuccessful (%s.prop ctx) ->
     %s := by
-  blaster
+  blaster (timeout: 10)
 |}
     theorem.theorem_name
     (show_conclusion theorem.conclusion)
@@ -506,6 +506,11 @@ require Blaster from git
 
 @[default_target]
 lean_lib «CabolBlaster» where
+|}
+
+let root_source =
+  {|import CabolBlaster.Spec
+import CabolBlaster.Theorems
 |}
 
 let lean_source ~program ~artifact_hex =
@@ -564,6 +569,7 @@ let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
     "singleCborHex": %S
   },
   "lean": {
+    "root": "CabolBlaster.lean",
     "spec": "CabolBlaster/Spec.lean",
     "theorems": "CabolBlaster/Theorems.lean"
   },
@@ -613,6 +619,8 @@ let generate ~program ~uplc_text ~flat_bytes ~output_dir =
     write_text_file (Filename.concat output_dir "lakefile.lean") lakefile;
     write_text_file (Filename.concat output_dir "lean-toolchain")
       "leanprover/lean4:v4.24.0\n";
+    write_text_file (Filename.concat output_dir "CabolBlaster.lean")
+      root_source;
     write_text_file uplc_path uplc_text;
     write_binary_file flat_path flat_bytes;
     write_text_file cbor_path (cbor_hex ^ "\n");
