@@ -450,7 +450,9 @@ and blaster_predicate =
   | BlasterValidityRangeEndBefore of operand
   | BlasterInputsContainCount of identifier * operand
   | BlasterCurrentPolicyIdIs of operand
+  | BlasterCurrentCertificateConstrTagIs of operand
   | BlasterCurrentCertIndexIs of operand
+  | BlasterCurrentProposalActionConstrTagIs of operand
   | BlasterCurrentProposalIndexIs of operand
   | BlasterCurrentStakeCredentialScriptHashIs of operand
   | BlasterCurrentVoterCommitteeScriptHashIs of operand

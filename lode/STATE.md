@@ -94,8 +94,11 @@ Current 2026-06-05 syntax / maintenance round:
     assert `CURRENT-POLICY-ID IS ...` against decoder-backed redeemer
     bytes fields or literal policy ids. Certifying theorems can assert
     `CURRENT-CERT-INDEX IS ...` against literal values or
-    decoder-backed integer fields, and proposing theorems can assert
-    `CURRENT-PROPOSAL-INDEX IS ...` the same way. Rewarding theorems
+    decoder-backed integer fields, and
+    `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
+    decoder-backed integer fields. Proposing theorems can assert
+    `CURRENT-PROPOSAL-INDEX IS ...` and
+    `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. Rewarding theorems
     can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. Voting theorems can
     assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,

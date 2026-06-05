@@ -106,8 +106,14 @@ let show_predicate = function
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s" id (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
+  | BlasterCurrentCertificateConstrTagIs expected ->
+      Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
+        (show_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s" (show_operand expected)
+  | BlasterCurrentProposalActionConstrTagIs expected ->
+      Printf.sprintf "CURRENT-PROPOSAL ACTION CONSTR-TAG IS %s"
+        (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s" (show_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
@@ -435,7 +441,11 @@ let placeholders_for_predicate = function
       ([], [], integer_placeholders_of_operand expected, [id])
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [])
+  | BlasterCurrentCertificateConstrTagIs expected ->
+      ([], [], integer_placeholders_of_operand expected, [])
   | BlasterCurrentCertIndexIs expected ->
+      ([], [], integer_placeholders_of_operand expected, [])
+  | BlasterCurrentProposalActionConstrTagIs expected ->
       ([], [], integer_placeholders_of_operand expected, [])
   | BlasterCurrentProposalIndexIs expected ->
       ([], [], integer_placeholders_of_operand expected, [])
@@ -694,9 +704,24 @@ def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=
 def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=
   ownCurrencySymbol ctx = some expected
 
+def cabolDataConstrTagIs (expected : Integer) (data : Data) : Prop :=
+  match data with
+  | Data.Constr tag _ => tag = expected
+  | _ => False
+
+def cabolCurrentCertificateConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)
+  | _ => False
+
 def cabolCurrentCertIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .CertifyingScript idx _ => idx = expected
+  | _ => False
+
+def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction
   | _ => False
 
 def cabolCurrentProposalIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=
@@ -763,9 +788,17 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentPolicyIdIs (%s) ctx"
         (lean_bytes_operand expected)
+  | BlasterCurrentCertificateConstrTagIs expected ->
+      Printf.sprintf
+        "cabolCurrentCertificateConstrTagIs (%s) ctx"
+        (lean_integer_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf
         "cabolCurrentCertIndexIs (%s) ctx"
+        (lean_integer_operand expected)
+  | BlasterCurrentProposalActionConstrTagIs expected ->
+      Printf.sprintf
+        "cabolCurrentProposalActionConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf

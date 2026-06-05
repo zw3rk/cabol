@@ -300,6 +300,7 @@ rule token = parse
       | "INTEGER" -> INTEGER
       | "MATCHING" -> MATCHING
       | "CONSTR" -> CONSTR
+      | "CONSTR-TAG" -> CONSTR_TAG
       | "EACH" -> EACH
       | "END-FOR" -> END_FOR
       | "EXIT" -> EXIT
@@ -624,6 +625,7 @@ let string_of_token = function
   | Parser.INTEGER -> "INTEGER"
   | Parser.MATCHING -> "MATCHING"
   | Parser.CONSTR -> "CONSTR"
+  | Parser.CONSTR_TAG -> "CONSTR-TAG"
   | Parser.EACH -> "EACH"
   | Parser.END_FOR -> "END-FOR"
   | Parser.EXIT -> "EXIT"

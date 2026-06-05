@@ -628,8 +628,14 @@ let show_blaster_predicate = function
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)
+  | BlasterCurrentCertificateConstrTagIs expected ->
+      Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
+        (show_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s"
+        (show_operand expected)
+  | BlasterCurrentProposalActionConstrTagIs expected ->
+      Printf.sprintf "CURRENT-PROPOSAL ACTION CONSTR-TAG IS %s"
         (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s"
