@@ -98,7 +98,9 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-PROPOSAL-INDEX IS ...` the same way. Rewarding theorems
     can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. Voting theorems can
-    assert `CURRENT-VOTER DREP SCRIPT-HASH IS ...` against
+    assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
+    `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
+    `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`

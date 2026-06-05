@@ -113,8 +113,14 @@ let show_predicate = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
+  | BlasterCurrentVoterCommitteeScriptHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER COMMITTEE SCRIPT-HASH IS %s"
+        (show_operand expected)
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf "CURRENT-VOTER DREP SCRIPT-HASH IS %s"
+        (show_operand expected)
+  | BlasterCurrentVoterStakePoolKeyHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER STAKE-POOL KEY-HASH IS %s"
         (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
@@ -435,7 +441,11 @@ let placeholders_for_predicate = function
       ([], [], integer_placeholders_of_operand expected, [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [])
+  | BlasterCurrentVoterCommitteeScriptHashIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [])
   | BlasterCurrentVoterDRepScriptHashIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [])
+  | BlasterCurrentVoterStakePoolKeyHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [])
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
@@ -699,9 +709,19 @@ def cabolCurrentStakeCredentialScriptHashIs (expected : ScriptHash) (ctx : Scrip
   | .RewardingScript (.ScriptCredential sh) => sh = expected
   | _ => False
 
+def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected
+  | _ => False
+
 def cabolCurrentVoterDRepScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected
+  | _ => False
+
+def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript (.StakePoolVoter pkh) => pkh = expected
   | _ => False
 
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
@@ -755,9 +775,17 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
         (lean_bytes_operand expected)
+  | BlasterCurrentVoterCommitteeScriptHashIs expected ->
+      Printf.sprintf
+        "cabolCurrentVoterCommitteeScriptHashIs (%s) ctx"
+        (lean_bytes_operand expected)
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterDRepScriptHashIs (%s) ctx"
+        (lean_bytes_operand expected)
+  | BlasterCurrentVoterStakePoolKeyHashIs expected ->
+      Printf.sprintf
+        "cabolCurrentVoterStakePoolKeyHashIs (%s) ctx"
         (lean_bytes_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf

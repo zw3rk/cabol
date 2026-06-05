@@ -480,6 +480,108 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep theorem fixture generation${NC}"
 
+committee_src="test/contracts/blaster_voter_committee_theorem_test.cabol"
+committee_uplc="$TMPDIR/blaster_voter_committee_theorem_test.uplc"
+committee_project="$TMPDIR/blaster-voter-committee"
+committee_spec="$committee_project/CabolBlaster/Spec.lean"
+committee_theorems="$committee_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$committee_src" -o "$committee_uplc" --blaster "$committee_project" >/dev/null
+
+for path in \
+  "$committee_project/lakefile.lean" \
+  "$committee_project/lean-toolchain" \
+  "$committee_project/CabolBlaster.lean" \
+  "$committee_project/artifacts/blaster_voter_committee_theorem_test.uplc" \
+  "$committee_project/artifacts/blaster_voter_committee_theorem_test.flat" \
+  "$committee_project/artifacts/blaster_voter_committee_theorem_test.single-cbor.hex" \
+  "$committee_spec" \
+  "$committee_theorems" \
+  "$committee_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter committee artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_committee_script_hash_of_vote_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentVoterCommitteeScriptHashIs' \
+  '| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected'
+do
+  if ! grep -qF "$expected" "$committee_spec"; then
+    echo -e "${RED}missing voter committee Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_expected_committee_script' \
+  'cabolCurrentVoterCommitteeScriptHashIs (cabolBytes_expected_committee_script_hash_of_vote_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$committee_theorems"; then
+    echo -e "${RED}missing voter committee Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter committee theorem fixture generation${NC}"
+
+stake_pool_src="test/contracts/blaster_voter_stake_pool_theorem_test.cabol"
+stake_pool_uplc="$TMPDIR/blaster_voter_stake_pool_theorem_test.uplc"
+stake_pool_project="$TMPDIR/blaster-voter-stake-pool"
+stake_pool_spec="$stake_pool_project/CabolBlaster/Spec.lean"
+stake_pool_theorems="$stake_pool_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$stake_pool_src" -o "$stake_pool_uplc" --blaster "$stake_pool_project" >/dev/null
+
+for path in \
+  "$stake_pool_project/lakefile.lean" \
+  "$stake_pool_project/lean-toolchain" \
+  "$stake_pool_project/CabolBlaster.lean" \
+  "$stake_pool_project/artifacts/blaster_voter_stake_pool_theorem_test.uplc" \
+  "$stake_pool_project/artifacts/blaster_voter_stake_pool_theorem_test.flat" \
+  "$stake_pool_project/artifacts/blaster_voter_stake_pool_theorem_test.single-cbor.hex" \
+  "$stake_pool_spec" \
+  "$stake_pool_theorems" \
+  "$stake_pool_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter stake-pool artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentVoterStakePoolKeyHashIs' \
+  '| .VotingScript (.StakePoolVoter pkh) => pkh = expected'
+do
+  if ! grep -qF "$expected" "$stake_pool_spec"; then
+    echo -e "${RED}missing voter stake-pool Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_pool_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_expected_stake_pool' \
+  'cabolCurrentVoterStakePoolKeyHashIs (cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$stake_pool_theorems"; then
+    echo -e "${RED}missing voter stake-pool Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_pool_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter stake-pool theorem fixture generation${NC}"
+
 if [ -z "$LAKE" ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0

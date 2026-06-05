@@ -509,6 +509,170 @@ END-THEOREM.
 END CONTRACT BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
 |}
 
+let voting_committee_script_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-COMMITTEE-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-COMMITTEE-SCRIPT-HASH PIC X(56).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-EXPECTED-COMMITTEE-SCRIPT.
+   FOR VOTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER COMMITTEE SCRIPT-HASH IS EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-COMMITTEE-THEOREM-TEST.
+|}
+
+let voting_committee_script_hash_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-COMMITTEE-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-LITERAL-COMMITTEE-SCRIPT.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER COMMITTEE SCRIPT-HASH IS "abcd".
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-COMMITTEE-LITERAL-THEOREM-TEST.
+|}
+
+let voting_committee_script_hash_integer_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-COMMITTEE-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-COMMITTEE-SCRIPT-HASH PIC S9(18) USAGE COMP-5.
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-COMMITTEE-SCRIPT.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER COMMITTEE SCRIPT-HASH IS EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-COMMITTEE-BAD-FIELD-THEOREM-TEST.
+|}
+
+let voting_stake_pool_key_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-STAKE-POOL-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-STAKE-POOL-KEY-HASH PIC X(56).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-EXPECTED-STAKE-POOL.
+   FOR VOTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER STAKE-POOL KEY-HASH IS EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-STAKE-POOL-THEOREM-TEST.
+|}
+
+let voting_stake_pool_key_hash_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-STAKE-POOL-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-LITERAL-STAKE-POOL.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER STAKE-POOL KEY-HASH IS "abcd".
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-STAKE-POOL-LITERAL-THEOREM-TEST.
+|}
+
+let voting_stake_pool_key_hash_integer_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-STAKE-POOL-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-STAKE-POOL-KEY-HASH PIC S9(18) USAGE COMP-5.
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-STAKE-POOL.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER STAKE-POOL KEY-HASH IS EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-STAKE-POOL-BAD-FIELD-THEOREM-TEST.
+|}
+
 let nested_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-NESTED-DATUM-THEOREM-TEST.
@@ -1298,6 +1462,92 @@ let test_generator_rejects_current_voter_drep_script_hash_integer_field _ =
        "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_voter_committee_script_hash _ =
+  let program = parse voting_committee_script_hash_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_committee.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-VOTER COMMITTEE SCRIPT-HASH IS EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER";
+  assert_contains spec
+    "def cabolBytes_expected_committee_script_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected";
+  assert_contains lean
+    "cabolCurrentVoterCommitteeScriptHashIs (cabolBytes_expected_committee_script_hash_of_vote_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_committee_script_hash_of_vote_redeemer"
+
+let test_generated_current_voter_committee_script_hash_literal_has_no_placeholder _ =
+  let program = parse voting_committee_script_hash_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_committee_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolBytes";
+  assert_contains lean
+    "cabolCurrentVoterCommitteeScriptHashIs (\"abcd\") ctx"
+
+let test_generator_rejects_current_voter_committee_script_hash_integer_field _ =
+  let program = parse voting_committee_script_hash_integer_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_spec_lowers_current_voter_stake_pool_key_hash _ =
+  let program = parse voting_stake_pool_key_hash_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_stake_pool.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-VOTER STAKE-POOL KEY-HASH IS EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER";
+  assert_contains spec
+    "def cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .VotingScript (.StakePoolVoter pkh) => pkh = expected";
+  assert_contains lean
+    "cabolCurrentVoterStakePoolKeyHashIs (cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer"
+
+let test_generated_current_voter_stake_pool_key_hash_literal_has_no_placeholder _ =
+  let program = parse voting_stake_pool_key_hash_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_stake_pool_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolBytes";
+  assert_contains lean
+    "cabolCurrentVoterStakePoolKeyHashIs (\"abcd\") ctx"
+
+let test_generator_rejects_current_voter_stake_pool_key_hash_integer_field _ =
+  let program = parse voting_stake_pool_key_hash_integer_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_purpose_mismatch _ =
   let mismatched_theorem =
     String.concat "\n" [
@@ -1387,6 +1637,18 @@ let suite =
       test_generated_current_voter_drep_script_hash_literal_has_no_placeholder;
     "generator_rejects_current_voter_drep_script_hash_integer_field" >::
       test_generator_rejects_current_voter_drep_script_hash_integer_field;
+    "generated_spec_lowers_current_voter_committee_script_hash" >::
+      test_generated_spec_lowers_current_voter_committee_script_hash;
+    "generated_current_voter_committee_script_hash_literal_has_no_placeholder" >::
+      test_generated_current_voter_committee_script_hash_literal_has_no_placeholder;
+    "generator_rejects_current_voter_committee_script_hash_integer_field" >::
+      test_generator_rejects_current_voter_committee_script_hash_integer_field;
+    "generated_spec_lowers_current_voter_stake_pool_key_hash" >::
+      test_generated_spec_lowers_current_voter_stake_pool_key_hash;
+    "generated_current_voter_stake_pool_key_hash_literal_has_no_placeholder" >::
+      test_generated_current_voter_stake_pool_key_hash_literal_has_no_placeholder;
+    "generator_rejects_current_voter_stake_pool_key_hash_integer_field" >::
+      test_generator_rejects_current_voter_stake_pool_key_hash_integer_field;
     "generator_rejects_purpose_mismatch" >::
       test_generator_rejects_purpose_mismatch;
   ]

@@ -637,8 +637,14 @@ let show_blaster_predicate = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
+  | BlasterCurrentVoterCommitteeScriptHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER COMMITTEE SCRIPT-HASH IS %s"
+        (show_operand expected)
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf "CURRENT-VOTER DREP SCRIPT-HASH IS %s"
+        (show_operand expected)
+  | BlasterCurrentVoterStakePoolKeyHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER STAKE-POOL KEY-HASH IS %s"
         (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"

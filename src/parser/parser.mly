@@ -40,7 +40,7 @@ let expect_keyword expected actual =
 /* Token declarations */
 %token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF SCRIPT_PURPOSE SPENDING MINTING CERTIFYING REWARDING VOTING PROPOSING
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
-%token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
+%token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH KEY_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
 %token DATA WORKING_STORAGE LINKAGE
 %token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
@@ -533,11 +533,22 @@ blaster_predicate:
       expect_keyword "CURRENT-STAKE-CRED" current;
       BlasterCurrentStakeCredentialScriptHashIs expected
     }
-  | current = IDENTIFIER drep = IDENTIFIER SCRIPT_HASH IS expected = operand
+  | current = IDENTIFIER role = IDENTIFIER SCRIPT_HASH IS expected = operand
     {
       expect_keyword "CURRENT-VOTER" current;
-      expect_keyword "DREP" drep;
-      BlasterCurrentVoterDRepScriptHashIs expected
+      match String.uppercase_ascii role with
+      | "COMMITTEE" -> BlasterCurrentVoterCommitteeScriptHashIs expected
+      | "DREP" -> BlasterCurrentVoterDRepScriptHashIs expected
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected COMMITTEE or DREP after CURRENT-VOTER, got %s"
+            role)
+    }
+  | current = IDENTIFIER stake_pool = IDENTIFIER KEY_HASH IS expected = operand
+    {
+      expect_keyword "CURRENT-VOTER" current;
+      expect_keyword "STAKE-POOL" stake_pool;
+      BlasterCurrentVoterStakePoolKeyHashIs expected
     }
 
 blaster_field_operand:

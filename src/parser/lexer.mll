@@ -243,6 +243,7 @@ rule token = parse
       | "ASSIGN" -> ASSIGN
       | "TO" -> TO
       | "SCRIPT-HASH" -> SCRIPT_HASH
+      | "KEY-HASH" -> KEY_HASH
       | "UTXO-REFERENCE" -> UTXO_REFERENCE
       | "REFERENCE-INPUT" -> REFERENCE_INPUT
       | "TX-INPUT" -> TX_INPUT
@@ -574,6 +575,7 @@ let string_of_token = function
   | Parser.ASSIGN -> "ASSIGN"
   | Parser.TO -> "TO"
   | Parser.SCRIPT_HASH -> "SCRIPT-HASH"
+  | Parser.KEY_HASH -> "KEY-HASH"
   | Parser.UTXO_REFERENCE -> "UTXO-REFERENCE"
   | Parser.REFERENCE_INPUT -> "REFERENCE-INPUT"
   | Parser.TX_INPUT -> "TX-INPUT"
