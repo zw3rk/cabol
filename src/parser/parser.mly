@@ -507,8 +507,14 @@ blaster_predicate:
     {
       match tail with
       | `Inputs expected ->
-          expect_keyword "INPUTS" container;
-          BlasterInputsContainCount (contained, expected)
+          (match String.uppercase_ascii container with
+           | "INPUTS" -> BlasterInputsContainCount (contained, expected)
+           | "REFERENCE-INPUTS" ->
+               BlasterReferenceInputsContainCount (contained, expected)
+           | _ ->
+               failwith (Printf.sprintf
+                 "Expected INPUTS or REFERENCE-INPUTS before CONTAIN, got %s"
+                 container))
       | `MintAssetCount expected ->
           expect_keyword "MINT" container;
           (match contained with

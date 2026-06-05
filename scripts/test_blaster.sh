@@ -340,6 +340,62 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster input-utxo theorem fixture generation${NC}"
 
+reference_input_utxo_src="test/contracts/blaster_reference_input_utxo_theorem_test.cabol"
+reference_input_utxo_uplc="$TMPDIR/blaster_reference_input_utxo_theorem_test.uplc"
+reference_input_utxo_project="$TMPDIR/blaster-reference-input-utxo"
+reference_input_utxo_spec="$reference_input_utxo_project/CabolBlaster/Spec.lean"
+reference_input_utxo_theorems="$reference_input_utxo_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$reference_input_utxo_src" -o "$reference_input_utxo_uplc" --blaster "$reference_input_utxo_project" >/dev/null
+
+for path in \
+  "$reference_input_utxo_project/lakefile.lean" \
+  "$reference_input_utxo_project/lean-toolchain" \
+  "$reference_input_utxo_project/CabolBlaster.lean" \
+  "$reference_input_utxo_project/artifacts/blaster_reference_input_utxo_theorem_test.uplc" \
+  "$reference_input_utxo_project/artifacts/blaster_reference_input_utxo_theorem_test.flat" \
+  "$reference_input_utxo_project/artifacts/blaster_reference_input_utxo_theorem_test.single-cbor.hex" \
+  "$reference_input_utxo_spec" \
+  "$reference_input_utxo_theorems" \
+  "$reference_input_utxo_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster reference-input-utxo artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999", txOutRefIdx := 2 }' \
+  'def cabolReferenceInputUtxoCount' \
+  'ctx.scriptContextTxInfo.txInfoReferenceInputs'
+do
+  if ! grep -qF "$expected" "$reference_input_utxo_spec"; then
+    echo -e "${RED}missing reference-input-utxo Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_utxo_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF 'opaque cabolUtxoRef_oracle_utxo' "$reference_input_utxo_spec"; then
+  echo -e "${RED}unexpected reference-input-utxo Spec.lean opaque reference${NC}" >&2
+  sed 's/^/  /' "$reference_input_utxo_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  'theorem spend_success_reads_oracle_reference' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx = 1'
+do
+  if ! grep -qF "$expected" "$reference_input_utxo_theorems"; then
+    echo -e "${RED}missing reference-input-utxo Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_utxo_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster reference-input-utxo theorem fixture generation${NC}"
+
 spending_utxo_src="test/contracts/blaster_spending_utxo_theorem_test.cabol"
 spending_utxo_uplc="$TMPDIR/blaster_spending_utxo_theorem_test.uplc"
 spending_utxo_project="$TMPDIR/blaster-spending-utxo"
@@ -940,6 +996,14 @@ echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake input-utxo spec build${NC}"
+
+(
+  cd "$reference_input_utxo_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake reference-input-utxo spec build${NC}"
 
 (
   cd "$spending_utxo_project"

@@ -472,6 +472,7 @@ and blaster_predicate =
   | BlasterValidityRangeStartAfter of operand
   | BlasterValidityRangeEndBefore of operand
   | BlasterInputsContainCount of operand * operand
+  | BlasterReferenceInputsContainCount of operand * operand
   | BlasterOutputsAtScriptHashCount of operand * operand
   | BlasterOutputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand

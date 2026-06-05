@@ -105,6 +105,9 @@ let show_predicate = function
   | BlasterInputsContainCount (target, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
         (show_operand target) (show_operand expected)
+  | BlasterReferenceInputsContainCount (target, expected) ->
+      Printf.sprintf "REFERENCE-INPUTS CONTAIN %s COUNT %s"
+        (show_operand target) (show_operand expected)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
@@ -565,6 +568,8 @@ let placeholders_for_predicate = function
       ([], [], [], integer_placeholders_of_operand operand, [], [])
   | BlasterInputsContainCount (target, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [target], [])
+  | BlasterReferenceInputsContainCount (target, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [target], [])
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash)
@@ -915,6 +920,9 @@ def cabolRedeemerTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Opt
 def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0
 
+def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
+  if utxoConsumed ref ctx.scriptContextTxInfo.txInfoReferenceInputs then 1 else 0
+
 %s
 
 def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer
@@ -1061,6 +1069,11 @@ let predicate_expr ~program = function
   | BlasterInputsContainCount (target, expected) ->
       Printf.sprintf
         "cabolConsumedUtxoCount %s ctx = %s"
+        (lean_utxo_operand program target)
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsContainCount (target, expected) ->
+      Printf.sprintf
+        "cabolReferenceInputUtxoCount %s ctx = %s"
         (lean_utxo_operand program target)
         (lean_integer_operand expected)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->

@@ -78,6 +78,9 @@ accepts either a compile-time `SELECT UTXO-REFERENCE` binding or a
 qualified datum/redeemer group whose first two serialized fields are
 bytes tx-id and integer output index; the latter is lowered to a
 decoder-backed `TxOutRef` accessor instead of an opaque reference.
+`REFERENCE-INPUTS CONTAIN ... COUNT ...` uses the same operand forms
+against `txInfoReferenceInputs`, for oracle/reference-input
+properties.
 Spending predicates can also assert `CURRENT-SPENDING-UTXO IS ...`
 against the same selected or decoder-backed `TxOutRef` operands.
 Output predicates can assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...`
@@ -97,7 +100,8 @@ has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
-input-UTxO, current-spending-UTxO, output-count, and output asset-total
+input-UTxO, reference-input-UTxO, current-spending-UTxO,
+output-count, and output asset-total
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
@@ -182,6 +186,8 @@ pinned proof dependencies.
   helper predicates for selected UTxO and current-policy mint
   assertions. `INPUTS CONTAIN ... COUNT ...` can now target selected
   UTxO constants or decoder-backed datum/redeemer `TxOutRef` groups.
+  `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same selected
+  or decoder-backed `TxOutRef` operand forms.
   Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...` against
   the same `TxOutRef` operand forms.
   Output-count theorems can assert

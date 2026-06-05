@@ -186,6 +186,106 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
 |}
 
+let reference_input_utxo_selected_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUT-UTXO-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT ORACLE-UTXO ASSIGN TO
+        UTXO-REFERENCE "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999#2".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ORACLE-DATUM.
+   05 FILLER PIC X(1).
+01 ORACLE-REDEEMER.
+   05 FILLER PIC X(1).
+01 ORACLE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-READS-ORACLE-REFERENCE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS CONTAIN ORACLE-UTXO COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUT-UTXO-THEOREM-TEST.
+|}
+
+let reference_input_utxo_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUT-UTXO-REDEEMER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ORACLE-DATUM.
+   05 FILLER PIC X(1).
+01 ORACLE-REDEEMER.
+   05 ORACLE-UTXO.
+      10 ORACLE-TX-HASH PIC X(64) USAGE TX-HASH.
+      10 ORACLE-TX-INDEX PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 ORACLE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-READS-REDEEMER-ORACLE-REFERENCE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS CONTAIN ORACLE-UTXO OF ORACLE-REDEEMER
+           COUNT EXPECTED-COUNT OF ORACLE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUT-UTXO-REDEEMER-THEOREM-TEST.
+|}
+
+let reference_input_utxo_bad_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ORACLE-DATUM.
+   05 FILLER PIC X(1).
+01 ORACLE-REDEEMER.
+   05 ORACLE-UTXO PIC X(56) USAGE POLICY-ID.
+01 ORACLE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-READS-BAD-ORACLE-REFERENCE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS CONTAIN ORACLE-UTXO OF ORACLE-REDEEMER COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
+|}
+
 let spending_current_utxo_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SPENDING-UTXO-REDEEMER-THEOREM-TEST.
@@ -1809,6 +1909,58 @@ let test_generator_rejects_input_utxo_ref_bytes_field _ =
        "Blaster theorem field AUTH-UTXO OF CLAIM-REDEEMER is used as TxOutRef, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_reference_input_utxo_selected_binding _ =
+  let program = parse reference_input_utxo_selected_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_reference_input_utxo.single-cbor.hex"
+  in
+  assert_contains rendered
+    "REFERENCE-INPUTS CONTAIN ORACLE-UTXO COUNT 1";
+  assert_contains spec
+    "def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := \"aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999\", txOutRefIdx := 2 }";
+  assert_contains spec
+    "def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "ctx.scriptContextTxInfo.txInfoReferenceInputs";
+  assert_contains lean
+    "cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx = 1";
+  assert_not_contains spec "opaque cabolUtxoRef_oracle_utxo"
+
+let test_generated_reference_input_utxo_redeemer_field _ =
+  let program = parse reference_input_utxo_redeemer_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_reference_input_utxo_redeemer.single-cbor.hex"
+  in
+  assert_contains rendered
+    "REFERENCE-INPUTS CONTAIN ORACLE-UTXO OF ORACLE-REDEEMER COUNT EXPECTED-COUNT OF ORACLE-REDEEMER";
+  assert_contains spec
+    "def cabolUtxoRef_oracle_utxo_of_oracle_redeemer (ctx : ScriptContext) : TxOutRef :=";
+  assert_contains spec
+    "match cabolRedeemerTxOutRefPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_oracle_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolReferenceInputUtxoCount (cabolUtxoRef_oracle_utxo_of_oracle_redeemer ctx) ctx = cabolInteger_expected_count_of_oracle_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolUtxoRef_oracle_utxo_of_oracle_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_oracle_redeemer"
+
+let test_generator_rejects_reference_input_utxo_ref_bytes_field _ =
+  let program = parse reference_input_utxo_bad_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field ORACLE-UTXO OF ORACLE-REDEEMER is used as TxOutRef, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_spending_utxo_field _ =
   let program = parse spending_current_utxo_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -2420,6 +2572,12 @@ let suite =
       test_generated_spec_lowers_redeemer_utxo_ref_field;
     "generator_rejects_input_utxo_ref_bytes_field" >::
       test_generator_rejects_input_utxo_ref_bytes_field;
+    "generated_reference_input_utxo_selected_binding" >::
+      test_generated_reference_input_utxo_selected_binding;
+    "generated_reference_input_utxo_redeemer_field" >::
+      test_generated_reference_input_utxo_redeemer_field;
+    "generator_rejects_reference_input_utxo_ref_bytes_field" >::
+      test_generator_rejects_reference_input_utxo_ref_bytes_field;
     "generated_spec_lowers_current_spending_utxo_field" >::
       test_generated_spec_lowers_current_spending_utxo_field;
     "generated_current_spending_utxo_selected_binding" >::

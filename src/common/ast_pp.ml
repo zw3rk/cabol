@@ -625,6 +625,9 @@ let show_blaster_predicate = function
   | BlasterInputsContainCount (target, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
         (show_operand target) (show_operand expected)
+  | BlasterReferenceInputsContainCount (target, expected) ->
+      Printf.sprintf "REFERENCE-INPUTS CONTAIN %s COUNT %s"
+        (show_operand target) (show_operand expected)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)

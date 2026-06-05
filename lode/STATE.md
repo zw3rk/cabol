@@ -108,6 +108,9 @@ Current 2026-06-05 syntax / maintenance round:
     COUNT ...` can target either selected UTxO constants or
     decoder-backed datum/redeemer `TxOutRef` groups whose first two
     serialized fields are bytes tx-id and integer output index.
+    `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same
+    selected or decoder-backed `TxOutRef` operands against
+    `txInfoReferenceInputs`.
     Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...`
     against the same `TxOutRef` operands. Theorem predicates can also
     assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...` over
@@ -131,7 +134,8 @@ Current 2026-06-05 syntax / maintenance round:
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
-    decoder-backed input-UTxO, current-spending-UTxO,
+    decoder-backed input-UTxO, reference-input-UTxO,
+    current-spending-UTxO,
     outputs-at-script-hash, and output asset-total
     `CabolBlaster.Spec`
     projects before fully building a generated
