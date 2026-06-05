@@ -346,6 +346,7 @@ and assert_type =
         empty for nullary constructors (e.g. NoOutputDatum-style
         sentinel comparisons). *)
   | AssertOutputHasDatum of integer * identifier
+  | AssertOutputDatumFrom of integer * identifier * datum_replacement list
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier
   | AssertTxInputAtScriptHash of identifier
@@ -361,6 +362,11 @@ and continuing_assert_clause =
   | ContinuingCount of operand
   | ContinuingDatumConstr of integer * operand list
   | ContinuingValue of operand * operand * operand
+
+and datum_replacement = {
+  replace_field : identifier;
+  replace_value : operand;
+}
 
 and perform_stmt =
   | PerformParagraph of identifier
@@ -396,13 +402,17 @@ type paragraph = { name : identifier; sentences : sentence list }
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
-  | SelectReferenceInput of identifier * literal
+  | SelectReferenceInput of identifier * literal * reference_input_filter list
     (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "hash".
         Declares that the V3 preamble must locate one entry in
         [txInfo.reference_inputs] whose address has the given
         script-credential hash and bind its inline datum to [name].
         The CABOL author also declares a LINKAGE record of the
         same [name] to describe the datum's shape. *)
+
+and reference_input_filter =
+  | ReferenceInputContainingAsset of operand * operand
+  | ReferenceInputDatumFieldEquals of integer * operand
 
 (** Script purpose determines the Plutus V3 ScriptInfo constructor *)
 type script_purpose =

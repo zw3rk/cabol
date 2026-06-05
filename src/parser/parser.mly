@@ -44,9 +44,9 @@ let opt_value = function
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
-%token VALIDATE SIGNATURE SIGNATURES TIME_RANGE AFTER BEFORE ASSERT CONTINUING OUTPUT COUNT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE
+%token VALIDATE SIGNATURE SIGNATURES TIME_RANGE AFTER BEFORE ASSERT CONTINUING OUTPUT COUNT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE DATUM_FIELD
 %token HAS_DATUM_CONSTR WITH_KW
-%token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS IN AND OR TRUE FALSE FUNCTION ALL
+%token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS CONTAINING IN AND OR TRUE FALSE FUNCTION ALL
 %token SEARCH END_SEARCH AT THRU WHERE LEAST
 %token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
@@ -199,8 +199,14 @@ select_utxo_statement:
 
 select_reference_input_statement:
   | SELECT id = IDENTIFIER ASSIGN TO REFERENCE_INPUT
-      AT SCRIPT_HASH hash = STRING_LITERAL DOT
-    { SelectReferenceInput (id, hash) }
+      AT SCRIPT_HASH hash = STRING_LITERAL filters = list(reference_input_filter) DOT
+    { SelectReferenceInput (id, hash, filters) }
+
+reference_input_filter:
+  | CONTAINING ASSET policy = operand name = operand
+    { ReferenceInputContainingAsset (policy, name) }
+  | WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
+    { ReferenceInputDatumFieldEquals (idx, expected) }
 
 /* DATA DIVISION */
 data_division:
@@ -742,6 +748,9 @@ assert_clause:
     { AssertOutputHasValue (n, id) }
   | OUTPUT n = INTEGER_LITERAL HAS_DATUM id = IDENTIFIER
     { AssertOutputHasDatum (n, id) }
+  | OUTPUT n = INTEGER_LITERAL HAS_DATUM FROM source = IDENTIFIER
+      replacements = option(datum_replacement_clause)
+    { AssertOutputDatumFrom (n, source, opt_value replacements) }
   | OUTPUT n = INTEGER_LITERAL MATCHES id = IDENTIFIER
     { AssertOutputMatches (n, id) }
   | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
@@ -766,6 +775,14 @@ continuing_assert_clause:
     { ContinuingDatumConstr (tag, ops) }
   | HAS_VALUE policy = operand name = operand IS expected = operand
     { ContinuingValue (policy, name, expected) }
+
+datum_replacement_clause:
+  | REPLACING replacements = nonempty_list(datum_replacement)
+    { replacements }
+
+datum_replacement:
+  | field = IDENTIFIER BY value = operand
+    { { replace_field = field; replace_value = value } }
 
 reject_statement:
   | REJECT reason = option(because_clause)

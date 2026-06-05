@@ -1918,7 +1918,7 @@ let bind_script_hash var_name hash_hex body =
           else self (tailList lst))
       in walker txInfo.reference_inputs
     ]} *)
-let bind_reference_input_lookup ~txinfo_var ~name ~hash_hex body =
+let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
   let module H = Transform_v3_helpers in
   let target_bytes = hex_to_bytes hash_hex in
 
@@ -1966,9 +1966,55 @@ let bind_reference_input_lookup ~txinfo_var ~name ~hash_hex body =
       let is_inline = fresh_var "ri_isinl" in
       let k_inline  = fresh_cont "ri_inlk" in
       let d_flds   = fresh_var "ri_dflds" in
+      let inline_d = fresh_var "ri_inline" in
+      let rec apply_filters to_flds inline_d filters success =
+        match filters with
+        | [] -> success
+        | ReferenceInputContainingAsset (policy_op, name_op) :: rest ->
+            let value_d = fresh_var "ri_value" in
+            let value_pairs = fresh_var "ri_value_pairs" in
+            let amount = fresh_var "ri_asset_amount" in
+            let is_positive = fresh_var "ri_asset_present" in
+            let k_positive = fresh_cont "ri_asset_present" in
+            H.access_field_at to_flds
+              Cabol_common.Plutus_v3.TxOut.value value_d
+              (bind_primop PUnMapData [TVar value_d] value_pairs
+                (TLet (amount,
+                  H.value_of_asset_lookup
+                    ~policy_data_term:
+                      (Transform_expr.lift_operand_to_data ctx policy_op)
+                    ~name_data_term:
+                      (Transform_expr.lift_operand_to_data ctx name_op)
+                    (TVar value_pairs),
+                  TLetCont (k_positive, [is_positive],
+                    TIf (TVar is_positive,
+                      apply_filters to_flds inline_d rest success,
+                      recurse),
+                    TPrimApp (PLt,
+                      [mk_value (VInt 0); TVar amount], k_positive)))))
+        | ReferenceInputDatumFieldEquals (idx, expected_op) :: rest ->
+            let inline_pair = fresh_var "ri_inline_pair" in
+            let inline_fields = fresh_var "ri_inline_fields" in
+            let actual = fresh_var "ri_datum_field" in
+            let matches = fresh_var "ri_datum_match" in
+            let k_match = fresh_cont "ri_datum_match" in
+            bind_primop PUnConstrData [TVar inline_d] inline_pair
+              (bind_primop PSndPair [TVar inline_pair] inline_fields
+                (H.access_field_at inline_fields idx actual
+                  (TLetCont (k_match, [matches],
+                    TIf (TVar matches,
+                      apply_filters to_flds inline_d rest success,
+                      recurse),
+                    TPrimApp (PEqualsData,
+                      [TVar actual;
+                       Transform_expr.lift_operand_to_data ctx expected_op],
+                      k_match)))))
+      in
       let success_branch =
         bind_primop PSndPair [TVar d_pair] d_flds
-          (bind_primop PHeadList [TVar d_flds] name body)
+          (bind_primop PHeadList [TVar d_flds] inline_d
+            (apply_filters to_flds inline_d filters
+              (TLet (name, TVar inline_d, body))))
       in
       let tag_eq_2 =
         TLetCont (k_inline, [is_inline],
@@ -2070,9 +2116,9 @@ let bind_reference_input_lookup ~txinfo_var ~name ~hash_hex body =
 
     The walks reference [txinfo_var] so this MUST be called from
     inside the V3 preamble (where txInfo is bound), not before it. *)
-let wrap_reference_input_lookups ~txinfo_var bindings body =
-  List.fold_right (fun (name, hash_hex) acc ->
-    bind_reference_input_lookup ~txinfo_var ~name ~hash_hex acc
+let wrap_reference_input_lookups ctx ~txinfo_var bindings body =
+  List.fold_right (fun (name, hash_hex, filters) acc ->
+    bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters acc
   ) bindings body
 
 (** Generate V3 preamble that destructures the single ScriptContext Data
@@ -2094,7 +2140,7 @@ let wrap_reference_input_lookups ~txinfo_var bindings body =
     declared via SELECT ... ASSIGN TO REFERENCE-INPUT. The preamble
     synthesises a walker per binding inside the txInfo destructuring
     chain so each binding sees txInfo in scope. *)
-let generate_v3_preamble (purpose : script_purpose) linkage_param_names
+let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
                           ?(ref_input_bindings = []) body =
   let assignments = assign_linkage_roles linkage_param_names in
   let ctx_var = find_role_name assignments LContext "v3ctx" in
@@ -2107,7 +2153,7 @@ let generate_v3_preamble (purpose : script_purpose) linkage_param_names
      is in scope — i.e. wrap body now, then let the preamble's chain
      plug the wrapped term in as before. *)
   let body =
-    wrap_reference_input_lookups ~txinfo_var:ctx_var ref_input_bindings body
+    wrap_reference_input_lookups ctx ~txinfo_var:ctx_var ref_input_bindings body
   in
 
   (* ScriptInfo destructuring (purpose-specific) *)
@@ -2277,24 +2323,11 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   in
   let ctx = { ctx with paragraph_names; select_utxo_names; select_script_names } in
 
-  (* Transform procedure division *)
+  (* Transform procedure division. WORKING-STORAGE and SELECT constant
+     bindings are wrapped outside the V3 preamble below so synthesized
+     preamble code (notably filtered REFERENCE-INPUT walkers) can use
+     named constants such as REF-POLICY / REF-NAME. *)
   let body = transform_procedure ctx prog.procedure in
-
-  (* Wrap body with working storage variable initialization *)
-  let body_with_ws =
-    List.fold_left
-      (fun acc_body (var_name, init_val) -> TLet (var_name, init_val, acc_body))
-      body ws_vars
-  in
-
-  (* Wrap with SELECT UTXO-REFERENCE bindings from ENVIRONMENT DIVISION *)
-  let body_with_selects =
-    let selects =
-      prog.environment.node.reference_inputs @
-      prog.environment.node.reference_scripts
-    in
-    wrap_select_stmts selects body_with_ws
-  in
 
   (* Plutus V3: single "ctx" parameter with ScriptContext destructuring preamble.
 
@@ -2323,11 +2356,12 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
      in scope to iterate [reference_inputs]). *)
   let ref_input_bindings =
     List.filter_map (function
-      | Cabol_common.Ast.SelectReferenceInput (n, h) -> Some (n, h)
+      | Cabol_common.Ast.SelectReferenceInput (n, h, filters) ->
+          Some (n, h, filters)
       | _ -> None)
       prog.environment.node.reference_inputs
   in
-  let ref_input_names = List.map fst ref_input_bindings in
+  let ref_input_names = List.map (fun (n, _, _) -> n) ref_input_bindings in
 
   (* The V3 preamble destructures [ctx] positionally into LINKAGE
      param names that aren't reference-input records. Reference-input
@@ -2340,8 +2374,24 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   in
   let v3_body =
     Utils.with_stmt_loc preamble_loc (fun () ->
-      generate_v3_preamble purpose positional_linkage_names
-        ~ref_input_bindings body_with_selects)
+      generate_v3_preamble ctx purpose positional_linkage_names
+        ~ref_input_bindings body)
+  in
+
+  (* Wrap with SELECT constants and working storage after generating
+     the V3 preamble, so both the preamble and the procedure body can
+     see those names. *)
+  let v3_body_with_selects =
+    let selects =
+      prog.environment.node.reference_inputs @
+      prog.environment.node.reference_scripts
+    in
+    wrap_select_stmts selects v3_body
+  in
+  let v3_body =
+    List.fold_left
+      (fun acc_body (var_name, init_val) -> TLet (var_name, init_val, acc_body))
+      v3_body_with_selects ws_vars
   in
   (* Pin the LINKAGE level-01 names themselves at [preamble_loc].
      The preamble binds them via destructuring, so every UPLC use

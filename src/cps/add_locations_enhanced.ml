@@ -202,6 +202,14 @@ let rec collect_stmt_locs value_map acc stmt =
         | AssertOutputMatches (_, id)
         | AssertMintedValue id
         | AssertTxInputAtScriptHash id -> (id, stmt.loc) :: acc
+        | AssertOutputDatumFrom (_, source, replacements) ->
+            let acc = (source, stmt.loc) :: acc in
+            List.fold_left (fun acc r ->
+              let acc = (r.replace_field, stmt.loc) :: acc in
+              match r.replace_value with
+              | OpIdentifier id -> (id, stmt.loc) :: acc
+              | _ -> acc)
+              acc replacements
         | AssertContinuingOutput (_, id, clauses) ->
             let acc = (id, stmt.loc) :: acc in
             List.fold_left (fun acc clause ->

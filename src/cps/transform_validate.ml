@@ -494,6 +494,84 @@ let transform_assert ctx atype =
                           TPrimApp (PEqualsData,
                             [TVar actual_datum; TVar expected_datum_var], k_eq)))))))))))
 
+  | AssertOutputDatumFrom (n, source, replacements) ->
+      let same a b =
+        String.uppercase_ascii a = String.uppercase_ascii b
+      in
+      let rec find_group_in_entries name entries =
+        List.find_map (fun (entry : data_entry node) ->
+          match entry.node with
+          | DataDescription d when same d.name name ->
+              Some d.subordinates
+          | DataDescription d ->
+              find_group_in_entries name d.subordinates
+          | ConditionName _ -> None)
+          entries
+      in
+      let source_entries =
+        match List.find_opt (fun (name, _, _) -> same name source)
+                ctx.linkage_records with
+        | Some (_, _, entries) -> Some entries
+        | None ->
+            (match find_group_in_entries source ctx.working_storage_entries with
+             | Some _ as entries -> entries
+             | None ->
+                 List.find_map
+                   (fun (_, _, entries) -> find_group_in_entries source entries)
+                   ctx.linkage_records)
+      in
+      let source_entries =
+        match source_entries with
+        | Some entries -> entries
+        | None ->
+            Error.raise (UnsupportedPattern
+              (Printf.sprintf
+                "ASSERT OUTPUT HAS-DATUM FROM %s: source record not found"
+                source))
+      in
+      let rec leaf_names entries =
+        List.concat_map (fun (entry : data_entry node) ->
+          match entry.node with
+          | DataDescription d ->
+              if d.subordinates = [] then [d.name]
+              else leaf_names d.subordinates
+          | ConditionName _ -> [])
+          entries
+      in
+      let leaves = leaf_names source_entries in
+      if leaves = [] then
+        Error.raise (UnsupportedPattern
+          (Printf.sprintf
+            "ASSERT OUTPUT HAS-DATUM FROM %s: source record has no leaf fields"
+            source));
+      let replacement_for field =
+        let matches = List.filter (fun r -> same r.replace_field field) replacements in
+        match matches with
+        | [] -> None
+        | [r] -> Some r.replace_value
+        | _ ->
+            Error.raise (UnsupportedPattern
+              (Printf.sprintf
+                "ASSERT OUTPUT HAS-DATUM FROM %s: duplicate replacement for %s"
+                source field))
+      in
+      List.iter (fun r ->
+        if not (List.exists (same r.replace_field) leaves) then
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf
+              "ASSERT OUTPUT HAS-DATUM FROM %s: replacement field %s not found"
+              source r.replace_field)))
+        replacements;
+      let fields =
+        List.map (fun field ->
+          match replacement_for field with
+          | Some op -> op
+          | None -> OpQualified (field, source))
+          leaves
+      in
+      transform_assert_with_reason reason
+        (AssertOutputDatumConstr (n, 0, fields))
+
   | AssertOutputMatches (n, id) ->
       let expected_output_var = fresh_var "aexpout" in
       let txinfo = find_txinfo_var ctx.linkage_param_names in

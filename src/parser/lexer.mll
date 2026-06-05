@@ -347,6 +347,7 @@ rule token = parse
       | "CONTRACT" -> CONTRACT
       | "NOT" -> NOT
       | "CONTAINS" -> CONTAINS
+      | "CONTAINING" -> CONTAINING
       | "EQUAL" -> EQUAL
       | "LESS" -> LESS
       | "GREATER" -> GREATER
@@ -368,6 +369,7 @@ rule token = parse
       | "SEARCH" -> SEARCH
       | "END-SEARCH" -> END_SEARCH
       | "AT" -> AT
+      | "DATUM-FIELD" -> DATUM_FIELD
       | "LEAST" -> LEAST
 
       (* If not a keyword, it's an identifier *)
@@ -661,6 +663,7 @@ let string_of_token = function
   | Parser.END -> "END"
   | Parser.CONTRACT -> "CONTRACT"
   | Parser.CONTAINS -> "CONTAINS"
+  | Parser.CONTAINING -> "CONTAINING"
   | Parser.DOT -> "."
   | Parser.PLUS -> "+"
   | Parser.MINUS -> "-"
@@ -696,6 +699,7 @@ let string_of_token = function
   | Parser.SEARCH -> "SEARCH"
   | Parser.END_SEARCH -> "END-SEARCH"
   | Parser.AT -> "AT"
+  | Parser.DATUM_FIELD -> "DATUM-FIELD"
   | Parser.THRU -> "THRU"
   | Parser.WHERE -> "WHERE"
   | Parser.LEAST -> "LEAST"

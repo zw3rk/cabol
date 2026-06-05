@@ -583,6 +583,81 @@ MAIN.
 END CONTRACT BAD-MATCHING-BINDS.
 |}
 
+let test_datum_replacing_requires_by _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-DATUM-REPLACING.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 X PIC S9(18) USAGE COMP-5 VALUE 1.
+LINKAGE SECTION.
+01 D.
+   05 A PIC S9(18) USAGE COMP-5.
+01 R.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    ASSERT OUTPUT 0 HAS-DATUM FROM D REPLACING A X.
+    ACCEPT.
+END CONTRACT BAD-DATUM-REPLACING.
+|}
+
+let test_datum_replacing_unknown_field_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected unknown replacement field failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-DATUM-FIELD.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 X PIC S9(18) USAGE COMP-5 VALUE 1.
+LINKAGE SECTION.
+01 D.
+   05 A PIC S9(18) USAGE COMP-5.
+01 R.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    ASSERT OUTPUT 0 HAS-DATUM FROM D REPLACING MISSING BY X.
+    ACCEPT.
+END CONTRACT BAD-DATUM-FIELD.
+|}
+
+let test_reference_input_datum_filter_requires_equal_to _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-REF-FILTER.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+       AT SCRIPT-HASH "abababababababababababababababababababababababababababab"
+       WITH DATUM-FIELD 0 ROUND-ID.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 ROUND-ID PIC S9(18) USAGE COMP-5 VALUE 1.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 ROUND PIC S9(18) USAGE COMP-5.
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+END CONTRACT BAD-REF-FILTER.
+|}
+
 let test_lex_neg_literal_after_move _ =
   assert_tokens
     ~msg:"MOVE -3 TO X lex'd as MOVE INT(-3) TO ID(X)"
@@ -768,6 +843,9 @@ let suite =
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;
+    "datum REPLACING requires BY"           >:: test_datum_replacing_requires_by;
+    "datum REPLACING unknown field"         >:: test_datum_replacing_unknown_field_rejected;
+    "reference input datum filter syntax"   >:: test_reference_input_datum_filter_requires_equal_to;
   ]
 
 let () =

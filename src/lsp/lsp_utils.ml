@@ -43,7 +43,7 @@ let extract_symbols (prog : program) =
   let extract_select_stmt = function
     | SelectScript (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectUtxo (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
-    | SelectReferenceInput (name, _) ->
+    | SelectReferenceInput (name, _, _) ->
         add_symbol name SymbolKind.Variable (dummy_loc)
   in
   
@@ -235,6 +235,12 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | AssertMintedValue id
          | AssertTxInputAtScriptHash id ->
              check_identifier id stmt.loc
+         | AssertOutputDatumFrom (_, source, replacements) ->
+             check_identifier source stmt.loc;
+             List.iter (fun r ->
+               check_identifier r.replace_field stmt.loc;
+               check_operand r.replace_value)
+               replacements
          | AssertOutputDatumConstr (_, _, ops) ->
              List.iter check_operand ops
          | AssertContinuingOutput (_, id, clauses) ->
@@ -619,7 +625,7 @@ let build_document_symbols (prog : program) =
             let stmt_range = env_range in
             make_symbol (Printf.sprintf "REFERENCE-UTXO %s: %s" name ref)
               SymbolKind.File stmt_range []
-        | SelectReferenceInput (name, hash) ->
+        | SelectReferenceInput (name, hash, _) ->
             let stmt_range = env_range in
             make_symbol
               (Printf.sprintf "REFERENCE-INPUT %s @ SCRIPT %s" name hash)
@@ -639,7 +645,7 @@ let build_document_symbols (prog : program) =
             let stmt_range = env_range in
             make_symbol (Printf.sprintf "INPUT-UTXO %s: %s" name ref)
               SymbolKind.File stmt_range []
-        | SelectReferenceInput (name, hash) ->
+        | SelectReferenceInput (name, hash, _) ->
             let stmt_range = env_range in
             make_symbol
               (Printf.sprintf "INPUT-REFERENCE %s @ SCRIPT %s" name hash)

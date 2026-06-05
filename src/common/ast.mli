@@ -325,6 +325,7 @@ and assert_type =
         checks the output's inline datum equals
         [Constr tag [<ops lifted to Data>]]. *)
   | AssertOutputHasDatum of integer * identifier
+  | AssertOutputDatumFrom of integer * identifier * datum_replacement list
   | AssertOutputMatches of integer * identifier
   | AssertMintedValue of identifier
   | AssertTxInputAtScriptHash of identifier
@@ -337,6 +338,11 @@ and continuing_assert_clause =
   | ContinuingCount of operand
   | ContinuingDatumConstr of integer * operand list
   | ContinuingValue of operand * operand * operand
+
+and datum_replacement = {
+  replace_field : identifier;
+  replace_value : operand;
+}
 
 and perform_stmt =
   | PerformParagraph of identifier
@@ -374,11 +380,15 @@ type paragraph = { name : identifier; sentences : sentence list }
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
-  | SelectReferenceInput of identifier * literal
+  | SelectReferenceInput of identifier * literal * reference_input_filter list
     (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "hash" —
         binds [name] to the inline datum of the reference UTxO whose
         address has the given script-credential hash. Author declares
         a LINKAGE record of the same name for field-access shape. *)
+
+and reference_input_filter =
+  | ReferenceInputContainingAsset of operand * operand
+  | ReferenceInputDatumFieldEquals of integer * operand
 
 (** {1 Program Divisions} *)
 

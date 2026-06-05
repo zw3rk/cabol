@@ -186,6 +186,10 @@ let show_continuing_assert_clause = function
         (show_operand name)
         (show_operand expected)
 
+(** Show datum replacement clause *)
+let show_datum_replacement r =
+  Printf.sprintf "%s BY %s" r.replace_field (show_operand r.replace_value)
+
 (** Show assert type *)
 let rec show_assert_type = function
   | AssertWithReason (atype, reason) ->
@@ -203,6 +207,17 @@ let rec show_assert_type = function
         n id clause_text
   | AssertOutputHasValue (n, id) -> Printf.sprintf "OUTPUT %d HAS-VALUE %s" n id
   | AssertOutputHasDatum (n, id) -> Printf.sprintf "OUTPUT %d HAS-DATUM %s" n id
+  | AssertOutputDatumFrom (n, source, replacements) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | _ ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map show_datum_replacement replacements)
+      in
+      Printf.sprintf "OUTPUT %d HAS-DATUM FROM %s%s"
+        n source replacement_text
   | AssertOutputMatches (n, id) -> Printf.sprintf "OUTPUT %d MATCHES %s" n id
   | AssertOutputAtScriptHash (n, id) ->
       Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s" n id
@@ -499,16 +514,26 @@ let show_select_utxo (name, ref_id) =
   Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE \"%s\"." name ref_id
 
 (** Show SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "hash". *)
-let show_select_reference_input (name, hash) =
+let show_reference_input_filter = function
+  | ReferenceInputContainingAsset (policy, name) ->
+      Printf.sprintf " CONTAINING ASSET %s %s"
+        (show_operand policy) (show_operand name)
+  | ReferenceInputDatumFieldEquals (idx, expected) ->
+      Printf.sprintf " WITH DATUM-FIELD %d EQUAL TO %s"
+        idx (show_operand expected)
+
+let show_select_reference_input (name, hash, filters) =
   Printf.sprintf
-    "SELECT %s ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \"%s\"." name hash
+    "SELECT %s ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \"%s\"%s."
+    name hash
+    (String.concat "" (List.map show_reference_input_filter filters))
 
 (** Expand a select_stmt into the right helper *)
 let show_select_stmt = function
   | SelectScript (name, hash) -> show_select_script (name, hash)
   | SelectUtxo (name, ref_id) -> show_select_utxo (name, ref_id)
-  | SelectReferenceInput (name, hash) ->
-      show_select_reference_input (name, hash)
+  | SelectReferenceInput (name, hash, filters) ->
+      show_select_reference_input (name, hash, filters)
 
 (** Show environment division *)
 let show_environment_division ed =
