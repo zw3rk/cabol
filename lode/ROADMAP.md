@@ -33,7 +33,11 @@ storage type, continuing-output assertion sugar, assertion reasons,
 threshold signature syntax, numeric separators, `USAGE BPS`, optional
 dummy context records, ignored `EVALUATE MATCHING` binders, named
 output datum construction / matching, and filtered reference-input
-selectors. Breaking syntax cleanup still requires explicit review.
+selectors. Syntax decision recorded 2026-06-05: keep
+`HAS-DATUM FROM ... REPLACING ... BY ...` and
+`CONTAINING ASSET ... WITH DATUM-FIELD ...`; prefer named
+`SCRIPT-HASH` bindings in reference-input selectors. Breaking syntax
+cleanup still requires explicit review.
 
 ## Deferred items (multi-session, not blocking)
 

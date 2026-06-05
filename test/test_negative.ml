@@ -701,6 +701,39 @@ MAIN.
 END CONTRACT BAD-REF-FILTER.
 |}
 
+let test_reference_input_unknown_script_hash_binding_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected unknown reference-input SCRIPT-HASH binding to be rejected"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-REF-HASH-BINDING.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+       AT SCRIPT-HASH ORACLE-SCRIPT
+       WITH DATUM-FIELD 0 EQUAL TO ROUND-ID.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS.
+   05 ROUND-ID PIC S9(18) USAGE COMP-5 VALUE 1.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 FEED-ROUND PIC S9(18) USAGE COMP-5.
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+END CONTRACT BAD-REF-HASH-BINDING.
+|}
+
 let test_lex_neg_literal_after_move _ =
   assert_tokens
     ~msg:"MOVE -3 TO X lex'd as MOVE INT(-3) TO ID(X)"
@@ -891,6 +924,7 @@ let suite =
     "continuing datum constr surface removed" >:: test_continuing_datum_constr_surface_removed;
     "datum REPLACING unknown field"         >:: test_datum_replacing_unknown_field_rejected;
     "reference input datum filter syntax"   >:: test_reference_input_datum_filter_requires_equal_to;
+    "reference input unknown script hash binding" >:: test_reference_input_unknown_script_hash_binding_rejected;
   ]
 
 let () =

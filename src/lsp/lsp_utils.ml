@@ -635,7 +635,10 @@ let build_document_symbols (prog : program) =
         | SelectReferenceInput (name, hash, _) ->
             let stmt_range = env_range in
             make_symbol
-              (Printf.sprintf "REFERENCE-INPUT %s @ SCRIPT %s" name hash)
+              (Printf.sprintf "REFERENCE-INPUT %s @ SCRIPT %s" name
+                 (match hash with
+                  | ScriptHashLiteral h -> h
+                  | ScriptHashBinding id -> id))
               SymbolKind.File stmt_range []
       ) env_div.node.reference_scripts in
       children := scripts @ !children
@@ -655,7 +658,10 @@ let build_document_symbols (prog : program) =
         | SelectReferenceInput (name, hash, _) ->
             let stmt_range = env_range in
             make_symbol
-              (Printf.sprintf "INPUT-REFERENCE %s @ SCRIPT %s" name hash)
+              (Printf.sprintf "INPUT-REFERENCE %s @ SCRIPT %s" name
+                 (match hash with
+                  | ScriptHashLiteral h -> h
+                  | ScriptHashBinding id -> id))
               SymbolKind.File stmt_range []
       ) env_div.node.reference_inputs in
       children := inputs @ !children

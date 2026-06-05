@@ -199,8 +199,14 @@ select_utxo_statement:
 
 select_reference_input_statement:
   | SELECT id = IDENTIFIER ASSIGN TO REFERENCE_INPUT
-      AT SCRIPT_HASH hash = STRING_LITERAL filters = list(reference_input_filter) DOT
+      AT SCRIPT_HASH hash = script_hash_target filters = list(reference_input_filter) DOT
     { SelectReferenceInput (id, hash, filters) }
+
+script_hash_target:
+  | hash = STRING_LITERAL
+    { ScriptHashLiteral hash }
+  | id = IDENTIFIER
+    { ScriptHashBinding id }
 
 reference_input_filter:
   | CONTAINING ASSET policy = operand name = operand

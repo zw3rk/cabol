@@ -2354,10 +2354,28 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
   (* Collect REFERENCE-INPUT bindings from the ENVIRONMENT division.
      These get synthesised inside the V3 preamble (they need txInfo
      in scope to iterate [reference_inputs]). *)
+  let selected_script_hashes =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectScript (name, hash) -> Some (name, hash)
+      | _ -> None)
+      prog.environment.node.reference_scripts
+  in
+  let resolve_script_hash_target = function
+    | Cabol_common.Ast.ScriptHashLiteral hash -> hash
+    | Cabol_common.Ast.ScriptHashBinding name ->
+        (match List.assoc_opt name selected_script_hashes with
+         | Some hash -> hash
+         | None ->
+             Error.raise (InvalidCallUsage
+               (Printf.sprintf
+                  "SELECT REFERENCE-INPUT AT SCRIPT-HASH %s requires a \
+                   matching SELECT %s ASSIGN TO SCRIPT-HASH declaration"
+                  name name)))
+  in
   let ref_input_bindings =
     List.filter_map (function
-      | Cabol_common.Ast.SelectReferenceInput (n, h, filters) ->
-          Some (n, h, filters)
+      | Cabol_common.Ast.SelectReferenceInput (n, target, filters) ->
+          Some (n, resolve_script_hash_target target, filters)
       | _ -> None)
       prog.environment.node.reference_inputs
   in

@@ -404,13 +404,17 @@ type paragraph = { name : identifier; sentences : sentence list }
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
-  | SelectReferenceInput of identifier * literal * reference_input_filter list
-    (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH "hash".
+  | SelectReferenceInput of identifier * script_hash_target * reference_input_filter list
+    (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH <target>.
         Declares that the V3 preamble must locate one entry in
         [txInfo.reference_inputs] whose address has the given
         script-credential hash and bind its inline datum to [name].
         The CABOL author also declares a LINKAGE record of the
         same [name] to describe the datum's shape. *)
+
+and script_hash_target =
+  | ScriptHashLiteral of literal
+  | ScriptHashBinding of identifier
 
 and reference_input_filter =
   | ReferenceInputContainingAsset of operand * operand

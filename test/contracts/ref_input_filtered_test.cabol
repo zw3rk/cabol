@@ -5,9 +5,13 @@
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT ORACLE-SCRIPT ASSIGN TO
+              SCRIPT-HASH
+              "abababababababababababababababababababababababababababab".
        REFERENCE-INPUT-CONTROL.
            SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
-              AT SCRIPT-HASH "abababababababababababababababababababababababababababab"
+              AT SCRIPT-HASH ORACLE-SCRIPT
               CONTAINING ASSET REF-POLICY REF-NAME
               WITH DATUM-FIELD 0 EQUAL TO ROUND-ID.
 

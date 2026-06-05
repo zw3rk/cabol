@@ -529,10 +529,14 @@ let show_reference_input_filter = function
       Printf.sprintf " WITH DATUM-FIELD %d EQUAL TO %s"
         idx (show_operand expected)
 
+let show_script_hash_target = function
+  | ScriptHashLiteral hash -> Printf.sprintf "\"%s\"" hash
+  | ScriptHashBinding id -> id
+
 let show_select_reference_input (name, hash, filters) =
   Printf.sprintf
-    "SELECT %s ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \"%s\"%s."
-    name hash
+    "SELECT %s ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH %s%s."
+    name (show_script_hash_target hash)
     (String.concat "" (List.map show_reference_input_filter filters))
 
 (** Expand a select_stmt into the right helper *)

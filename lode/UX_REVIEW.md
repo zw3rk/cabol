@@ -249,7 +249,12 @@ available inside `ASSERT CONTINUING OUTPUT ...`.
 
 Status: shipped. SQL-flavored `SELECT ... HAVING VALUE ...` and
 `WHERE DATUM-FIELD ...` were avoided in favor of COBOL-style
-post-selector clauses.
+post-selector clauses. Decision recorded 2026-06-05: do not reopen
+the core spelling. The settled surface is
+`ASSERT OUTPUT ... HAS-DATUM FROM ... REPLACING ... BY ...` and
+`SELECT ... CONTAINING ASSET ... WITH DATUM-FIELD ...`; reference
+input selectors should prefer named `SELECT ... ASSIGN TO SCRIPT-HASH`
+bindings over inline script-hash literals when the hash is reused.
 
 An unfiltered selector still finds the first reference input at a
 script hash. Filtered selectors keep walking until all supplied
@@ -266,6 +271,10 @@ SELECT METADATA ASSIGN TO REFERENCE-INPUT
 Preferred datum-predicate syntax:
 
 ```cobol
+SELECT ORACLE-SCRIPT ASSIGN TO
+   SCRIPT-HASH
+   "abababababababababababababababababababababababababababab".
+
 SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
    AT SCRIPT-HASH ORACLE-SCRIPT
    WITH DATUM-FIELD 0 EQUAL TO ROUND-ID.
