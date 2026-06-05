@@ -397,6 +397,62 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster spending-utxo theorem fixture generation${NC}"
 
+outputs_script_src="test/contracts/blaster_outputs_at_script_theorem_test.cabol"
+outputs_script_uplc="$TMPDIR/blaster_outputs_at_script_theorem_test.uplc"
+outputs_script_project="$TMPDIR/blaster-outputs-at-script"
+outputs_script_spec="$outputs_script_project/CabolBlaster/Spec.lean"
+outputs_script_theorems="$outputs_script_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$outputs_script_src" -o "$outputs_script_uplc" --blaster "$outputs_script_project" >/dev/null
+
+for path in \
+  "$outputs_script_project/lakefile.lean" \
+  "$outputs_script_project/lean-toolchain" \
+  "$outputs_script_project/CabolBlaster.lean" \
+  "$outputs_script_project/artifacts/blaster_outputs_at_script_theorem_test.uplc" \
+  "$outputs_script_project/artifacts/blaster_outputs_at_script_theorem_test.flat" \
+  "$outputs_script_project/artifacts/blaster_outputs_at_script_theorem_test.single-cbor.hex" \
+  "$outputs_script_spec" \
+  "$outputs_script_theorems" \
+  "$outputs_script_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster outputs-at-script artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolOutputsAtScriptHashCount' \
+  'if hasScriptAddress scriptHash output then 1 else 0'
+do
+  if ! grep -qF "$expected" "$outputs_script_spec"; then
+    echo -e "${RED}missing outputs-at-script Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_script_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF 'opaque cabolScriptHash_pool_script' "$outputs_script_spec"; then
+  echo -e "${RED}unexpected outputs-at-script Spec.lean opaque reference${NC}" >&2
+  sed 's/^/  /' "$outputs_script_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  'theorem spend_success_preserves_pool_output' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = 1'
+do
+  if ! grep -qF "$expected" "$outputs_script_theorems"; then
+    echo -e "${RED}missing outputs-at-script Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_script_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster outputs-at-script theorem fixture generation${NC}"
+
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
 cert_project="$TMPDIR/blaster-cert-index"
@@ -835,6 +891,14 @@ echo -e "${GREEN}✓ Blaster Lake input-utxo spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake spending-utxo spec build${NC}"
+
+(
+  cd "$outputs_script_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec build${NC}"
 
 (
   cd "$proof_project"

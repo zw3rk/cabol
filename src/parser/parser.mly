@@ -525,6 +525,10 @@ blaster_predicate:
                  "Expected CURRENT-POLICY-ID after MINT CONTAINS");
           BlasterMintCurrentPolicyTotalQuantity expected
     }
+  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    COUNT expected = operand
+    { expect_keyword "OUTPUTS" outputs;
+      BlasterOutputsAtScriptHashCount (script_hash, expected) }
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with

@@ -105,6 +105,9 @@ let show_predicate = function
   | BlasterInputsContainCount (target, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
         (show_operand target) (show_operand expected)
+  | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
+      Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
+        (show_operand script_hash) (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -172,6 +175,15 @@ let selected_utxo_refs program =
 let find_selected_utxo program name =
   selected_utxo_refs program |> List.assoc_opt name
 
+let selected_script_hashes program =
+  program.environment.node.reference_scripts
+  |> List.filter_map (function
+       | SelectScript (name, hash) -> Some (name, hash)
+       | SelectUtxo _ | SelectReferenceInput _ -> None)
+
+let find_selected_script_hash program name =
+  selected_script_hashes program |> List.assoc_opt name
+
 let lean_utxo_ref_literal name ref_id =
   match split_once '#' ref_id with
   | Some (tx_id, idx) ->
@@ -203,6 +215,9 @@ let placeholder_pubkey_name label =
 let placeholder_bytes_name label =
   "cabolBytes_" ^ lower_lean_name label
 
+let placeholder_script_hash_name label =
+  "cabolScriptHash_" ^ lower_lean_name label
+
 let placeholder_utxo_name label =
   "cabolUtxoRef_" ^ lower_lean_name label
 
@@ -214,6 +229,9 @@ let placeholder_pubkey_operand_name operand =
 
 let placeholder_bytes_operand_name operand =
   placeholder_bytes_name (show_operand operand)
+
+let placeholder_script_hash_operand_name operand =
+  placeholder_script_hash_name (show_operand operand)
 
 let placeholder_utxo_operand_name operand =
   placeholder_utxo_name (show_operand operand)
@@ -238,6 +256,24 @@ let selected_utxo_operand_name program = function
       Some ("cabolUtxoRef_" ^ lower_lean_name id)
   | _ -> None
 
+let selected_script_hash_operand_name program = function
+  | OpIdentifier id when Option.is_some (find_selected_script_hash program id) ->
+      Some ("cabolScriptHash_" ^ lower_lean_name id)
+  | _ -> None
+
+let lean_script_hash_operand program operand =
+  match operand with
+  | OpLiteral s -> lean_string s
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as ScriptHash, but integer literals are not bytes"
+           (show_operand operand))
+  | _ ->
+      (match selected_script_hash_operand_name program operand with
+       | Some name -> name
+       | None -> "(" ^ placeholder_script_hash_operand_name operand ^ " ctx)")
+
 let lean_utxo_operand program operand =
   match selected_utxo_operand_name program operand with
   | Some name -> name
@@ -255,6 +291,16 @@ let bytes_placeholders_of_operand operand =
       failwith
         (Printf.sprintf
            "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
+           (show_operand operand))
+  | _ -> [operand]
+
+let script_hash_placeholders_of_operand operand =
+  match operand with
+  | OpLiteral _ -> []
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as ScriptHash, but integer literals are not bytes"
            (show_operand operand))
   | _ -> [operand]
 
@@ -478,65 +524,71 @@ let unique xs =
   List.sort_uniq String.compare xs
 
 let placeholders_for_predicate = function
-  | BlasterTransactionSignedBy operand -> ([operand], [], [], [])
+  | BlasterTransactionSignedBy operand -> ([operand], [], [], [], [])
   | BlasterValidityRangeStartAfter operand ->
-      ([], [], integer_placeholders_of_operand operand, [])
+      ([], [], integer_placeholders_of_operand operand, [], [])
   | BlasterValidityRangeEndBefore operand ->
-      ([], [], integer_placeholders_of_operand operand, [])
+      ([], [], integer_placeholders_of_operand operand, [], [])
   | BlasterInputsContainCount (target, expected) ->
-      ([], [], integer_placeholders_of_operand expected, [target])
+      ([], [], integer_placeholders_of_operand expected, [target], [])
+  | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
+      ([], [], integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash)
   | BlasterCurrentPolicyIdIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [])
+      ([], bytes_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentSpendingUtxoIs expected ->
-      ([], [], [], [expected])
+      ([], [], [], [expected], [])
   | BlasterCurrentCertificateConstrTagIs expected ->
-      ([], [], integer_placeholders_of_operand expected, [])
+      ([], [], integer_placeholders_of_operand expected, [], [])
   | BlasterCurrentCertIndexIs expected ->
-      ([], [], integer_placeholders_of_operand expected, [])
+      ([], [], integer_placeholders_of_operand expected, [], [])
   | BlasterCurrentProposalActionConstrTagIs expected ->
-      ([], [], integer_placeholders_of_operand expected, [])
+      ([], [], integer_placeholders_of_operand expected, [], [])
   | BlasterCurrentProposalIndexIs expected ->
-      ([], [], integer_placeholders_of_operand expected, [])
+      ([], [], integer_placeholders_of_operand expected, [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [])
+      ([], bytes_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [])
+      ([], bytes_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterDRepScriptHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [])
+      ([], bytes_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterStakePoolKeyHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [])
+      ([], bytes_placeholders_of_operand expected, [], [], [])
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
-      ([], [], integer_placeholders_of_operand expected, [])
+      ([], [], integer_placeholders_of_operand expected, [], [])
 
 let placeholders_for_theorem theorem =
   match theorem.conclusion with
   | BlasterAcceptsImplies predicates ->
       List.fold_left
-        (fun (pkhs, bytes, ints, utxos) pred ->
-           let p, b, i, u = placeholders_for_predicate pred in
-           (p @ pkhs, b @ bytes, i @ ints, u @ utxos))
-        ([], [], [], []) predicates
+        (fun (pkhs, bytes, ints, utxos, scripts) pred ->
+           let p, b, i, u, s = placeholders_for_predicate pred in
+           (p @ pkhs, b @ bytes, i @ ints, u @ utxos, s @ scripts))
+        ([], [], [], [], []) predicates
 
 let placeholders_for_program program =
   program.verification.node.blaster_theorems
   |> List.fold_left
-       (fun (pkhs, bytes, ints, utxos) theorem ->
-          let p, b, i, u = placeholders_for_theorem theorem.node in
-          (p @ pkhs, b @ bytes, i @ ints, u @ utxos))
-       ([], [], [], [])
-  |> fun (pkhs, bytes, ints, utxos) ->
+       (fun (pkhs, bytes, ints, utxos, scripts) theorem ->
+          let p, b, i, u, s = placeholders_for_theorem theorem.node in
+          (p @ pkhs, b @ bytes, i @ ints, u @ utxos, s @ scripts))
+       ([], [], [], [], [])
+  |> fun (pkhs, bytes, ints, utxos, scripts) ->
       let unique_operands xs =
         List.sort_uniq
           (fun a b -> String.compare (show_operand a) (show_operand b))
           xs
       in
       (unique_operands pkhs, unique_operands bytes,
-       unique_operands ints, unique_operands utxos)
+       unique_operands ints, unique_operands utxos,
+       unique_operands scripts)
 
 let spec_source ~program =
   validate_theorem_purposes program;
-  let pkhs, bytes, ints, utxos = placeholders_for_program program in
+  let pkhs, bytes, ints, utxos, script_hashes =
+    placeholders_for_program program
+  in
   let selected_utxo_needed name =
     List.exists
       (function OpIdentifier id -> id = name | _ -> false)
@@ -594,6 +646,45 @@ let spec_source ~program =
              Printf.sprintf
                "opaque %s : ScriptContext -> CurrencySymbol"
                (placeholder_bytes_operand_name operand))
+    |> String.concat "\n"
+  in
+  let script_hash_decls =
+    script_hashes
+    |> List.map (fun operand ->
+         match selected_script_hash_operand_name program operand, operand with
+         | Some name, OpIdentifier id ->
+             let hash =
+               match find_selected_script_hash program id with
+               | Some hash -> hash
+               | None -> assert false
+             in
+             Printf.sprintf "def %s : ScriptHash := %s"
+               name
+               (lean_string hash)
+         | Some _, _ -> assert false
+         | None, _ ->
+             match theorem_field_for_operand program operand with
+             | Some {
+                 theorem_field_source;
+                 theorem_field_path;
+                 theorem_field_kind = Some LeanBytes;
+                 _;
+               } ->
+                 Printf.sprintf
+                   "def %s (ctx : ScriptContext) : ScriptHash :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+                   (placeholder_script_hash_operand_name operand)
+                   (lean_path_accessor theorem_field_source LeanBytes)
+                   (lean_nat_list theorem_field_path)
+             | Some { theorem_field_kind = Some kind; _ } ->
+                 failwith
+                   (Printf.sprintf
+                      "Blaster theorem field %s is used as ScriptHash, but field is %s"
+                      (show_operand operand)
+                      (show_lean_field_kind kind))
+             | Some { theorem_field_kind = None; _ } | None ->
+                 Printf.sprintf
+                   "opaque %s : ScriptContext -> ScriptHash"
+                   (placeholder_script_hash_operand_name operand))
     |> String.concat "\n"
   in
   let int_decls =
@@ -659,8 +750,8 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let generated_decls =
-    [ pkh_decls; bytes_decls; int_decls; selected_utxo_decls;
-      utxo_decls ]
+    [ pkh_decls; bytes_decls; script_hash_decls; int_decls;
+      selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -756,6 +847,12 @@ def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0
 
 %s
+
+def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasScriptAddress scriptHash output then 1 else 0)
+      + cabolOutputsAtScriptHashCount scriptHash rest
 
 def cabolTokenCountInValue (cs : CurrencySymbol) (value : Value) : Integer :=
   match value with
@@ -871,6 +968,11 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolConsumedUtxoCount %s ctx = %s"
         (lean_utxo_operand program target)
+        (lean_integer_operand expected)
+  | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
+      Printf.sprintf
+        "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_script_hash_operand program script_hash)
         (lean_integer_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf

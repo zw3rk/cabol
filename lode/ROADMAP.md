@@ -80,6 +80,9 @@ bytes tx-id and integer output index; the latter is lowered to a
 decoder-backed `TxOutRef` accessor instead of an opaque reference.
 Spending predicates can also assert `CURRENT-SPENDING-UTXO IS ...`
 against the same selected or decoder-backed `TxOutRef` operands.
+Output predicates can assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...`
+against `txInfoOutputs`, with selected `SCRIPT-HASH` constants or
+decoder-backed datum/redeemer bytes fields for the script hash.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -175,6 +178,10 @@ pinned proof dependencies.
   UTxO constants or decoder-backed datum/redeemer `TxOutRef` groups.
   Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...` against
   the same `TxOutRef` operand forms.
+  Output-count theorems can assert
+  `OUTPUTS AT SCRIPT-HASH ... COUNT ...` with selected script-hash
+  constants or decoder-backed
+  datum/redeemer bytes fields.
   Spending datum fields and redeemer fields, including
   nested group fields, are decoder-backed, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`

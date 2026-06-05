@@ -283,6 +283,105 @@ END-THEOREM.
 END CONTRACT BLASTER-SPENDING-UTXO-BAD-FIELD-THEOREM-TEST.
 |}
 
+let outputs_at_script_selected_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-POOL-OUTPUT.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-THEOREM-TEST.
+|}
+
+let outputs_at_script_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-REDEEMER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-SCRIPT-HASH PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-REDEEMER-SCRIPT-OUTPUT.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER
+           COUNT EXPECTED-COUNT OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-REDEEMER-THEOREM-TEST.
+|}
+
+let outputs_at_script_bad_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-SCRIPT-HASH PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-BAD-SCRIPT-OUTPUT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-BAD-FIELD-THEOREM-TEST.
+|}
+
 let minting_policy_id_literal_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ID-LITERAL-THEOREM-TEST.
@@ -1650,6 +1749,61 @@ let test_generator_rejects_current_spending_utxo_bytes_field _ =
        "Blaster theorem field EXPECTED-UTXO OF SPEND-REDEEMER is used as TxOutRef, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_outputs_at_script_hash_selected_binding _ =
+  let program = parse outputs_at_script_selected_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_outputs_at_script.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1";
+  assert_contains spec
+    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer";
+  assert_contains spec
+    "if hasScriptAddress scriptHash output then 1 else 0";
+  assert_contains lean
+    "cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = 1";
+  assert_not_contains spec "opaque cabolScriptHash_pool_script";
+  assert_not_contains spec "opaque cabolInteger_1"
+
+let test_generated_outputs_at_script_hash_redeemer_field _ =
+  let program = parse outputs_at_script_redeemer_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_outputs_at_script_redeemer.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER";
+  assert_contains spec
+    "def cabolScriptHash_expected_script_hash_of_pool_redeemer (ctx : ScriptContext) : ScriptHash :=";
+  assert_contains spec
+    "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [1] ctx with";
+  assert_contains lean
+    "cabolOutputsAtScriptHashCount (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolScriptHash_expected_script_hash_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_pool_redeemer"
+
+let test_generator_rejects_outputs_at_script_hash_integer_field _ =
+  let program = parse outputs_at_script_bad_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-SCRIPT-HASH OF POOL-REDEEMER is used as ScriptHash, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_policy_id_field _ =
   let program = parse minting_policy_id_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -2105,6 +2259,12 @@ let suite =
       test_generated_current_spending_utxo_selected_binding;
     "generator_rejects_current_spending_utxo_bytes_field" >::
       test_generator_rejects_current_spending_utxo_bytes_field;
+    "generated_outputs_at_script_hash_selected_binding" >::
+      test_generated_outputs_at_script_hash_selected_binding;
+    "generated_outputs_at_script_hash_redeemer_field" >::
+      test_generated_outputs_at_script_hash_redeemer_field;
+    "generator_rejects_outputs_at_script_hash_integer_field" >::
+      test_generator_rejects_outputs_at_script_hash_integer_field;
     "generated_spec_lowers_current_policy_id_field" >::
       test_generated_spec_lowers_current_policy_id_field;
     "generated_current_policy_id_literal_has_no_placeholder" >::

@@ -109,7 +109,11 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed datum/redeemer `TxOutRef` groups whose first two
     serialized fields are bytes tx-id and integer output index.
     Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...`
-    against the same `TxOutRef` operands. Spending datum fields from
+    against the same `TxOutRef` operands. Theorem predicates can also
+    assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...` over
+    `txInfoOutputs`, using either selected `SCRIPT-HASH` constants or
+    decoder-backed datum/redeemer bytes fields for the script hash and
+    literal or decoded integer counts. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
@@ -122,8 +126,9 @@ Current 2026-06-05 syntax / maintenance round:
     fall back to generated opaque placeholders until broader
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
-    available on PATH, typechecks both the rich predicate-bearing
-    vesting, decoder-backed input-UTxO, and current-spending-UTxO
+    available on PATH, typechecks the rich predicate-bearing vesting,
+    decoder-backed input-UTxO, current-spending-UTxO, and
+    outputs-at-script-hash
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
