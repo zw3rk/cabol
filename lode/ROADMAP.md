@@ -117,6 +117,60 @@ cleanup still requires explicit review.
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .
 
+#### Blaster spike findings (2026-06-05)
+
+Decision: keep the Blaster path open and treat it as a verification
+backend for selected CABOL-generated UPLC, not as a replacement for
+the current pluc and CABOL-vs-Aiken test layers.
+
+What the public material establishes:
+
+- IO's Cardano High Assurance pipeline is explicitly language
+  independent at the UPLC boundary: compile from Plinth, Aiken,
+  Plutarch, or another language, import the resulting UPLC into Lean
+  4, state the property, and run Blaster.
+- `PlutusCoreBlaster` is the Lean 4 UPLC / CEK formalization. It
+  includes UPLC terms, builtins, constr/case, CEK execution, cost
+  modeling, and import support for textual UPLC / CBOR / double-CBOR
+  style formats.
+- `CardanoLedgerApiBlaster` provides V1/V2/V3 ledger API models and
+  validity predicates. Its README shows the intended workflow:
+  `#import_uplc`, then `#prep_uplc applied validator
+  spendingInputs|mintingInputs fuel`, then Lean theorems using
+  `validSpendingContext` / `validMintingContext` and `by blaster`.
+- V3 support includes all six script purposes, matching CABOL's
+  current purpose surface.
+
+CABOL fit:
+
+- CABOL already has the artifact path Blaster needs. The compiler
+  emits textual UPLC; `pluc --echo --output-format flat` produces
+  flat bytes; `src/common/cip57.ml` and `scripts/make_envelope.sh`
+  already double-CBOR-wrap flat bytes for blueprint / cardano-cli
+  use.
+- The first useful proof targets should be small and ledger-aware:
+  `vesting` or `aiken_multisig` for `spendingInputs`, and
+  `examples/aiken/nft_minting.cabol` for `mintingInputs`.
+- The Lean property layer should mirror the existing pluc fixtures:
+  prove successful execution implies the intended predicate over the
+  typed `ScriptContext`, and use counterexample mode to search for
+  missing guards. Counterexamples should be converted back into CABOL
+  pluc regression fixtures when practical.
+
+Open implementation questions before wiring CI:
+
+- Confirm the exact `#import_uplc` format tag CABOL should feed
+  (`single_cbor_hex`, textual UPLC, flat bytes, or double-CBOR hex)
+  against the current `PlutusCoreBlaster` command implementation.
+- Pin a Lean/Lake environment. Public `CardanoLedgerApiBlaster`
+  currently documents Lean 4.24.0 and depends on `PlutusCoreBlaster`
+  plus `Lean-blaster`; add these to Nix only after a tiny local proof
+  compiles.
+- Decide whether the generated proof fixtures live under
+  `comparison/blaster/` or a new `test/blaster/` tree. Prefer a
+  focused spike first: one CABOL `.uplc` artifact, one Lean file, one
+  `lake build`/`lake exe` command, no corpus-wide runner yet.
+
 ### Hydra fleshout
 
 The current `hydra_channel` contract covers the on-chain endgame
@@ -178,9 +232,11 @@ categories:
   representative O0/O1/O3 table exist. The next improvement would
   be expanding the representative set, not creating the mechanism.
 - **Equivalence testing** (Aiken / Plutarch comparison) — still
-  a small Aiken-backed suite today. It now has targeted vesting and
-  multisig accept/reject regimes; the next expansion should add a
-  minting-policy reference rather than another spending-only validator.
+  a small Aiken-backed suite today. It now has targeted vesting,
+  multisig, and NFT minting accept/reject regimes. The next
+  expansion should be either a Plutarch-backed comparison or a
+  richer state-machine validator rather than another trivial
+  spending-only reference.
 
 ## Completed Work
 
