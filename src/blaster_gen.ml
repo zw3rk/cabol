@@ -100,6 +100,8 @@ let show_predicate = function
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
+  | BlasterValidityRangeEndBefore operand ->
+      Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
   | BlasterInputsContainCount (id, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s" id (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
@@ -382,6 +384,7 @@ let unique xs =
 let placeholders_for_predicate = function
   | BlasterTransactionSignedBy operand -> ([operand], [], [])
   | BlasterValidityRangeStartAfter operand -> ([], integer_placeholders_of_operand operand, [])
+  | BlasterValidityRangeEndBefore operand -> ([], integer_placeholders_of_operand operand, [])
   | BlasterInputsContainCount (id, expected) ->
       ([], integer_placeholders_of_operand expected, [id])
   | BlasterMintCurrentPolicyAssetCount expected
@@ -603,6 +606,11 @@ def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Pr
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
   | some range => isEntirelyAfter deadline range = true
   | none => False
+
+def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
+  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  | some range => isEntirelyBefore deadline range = true
+  | none => False
 |}
     generated_decls
 
@@ -614,6 +622,10 @@ let predicate_expr ~program = function
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf
         "cabolValidityRangeStartAfter (%s) ctx"
+        (lean_integer_operand operand)
+  | BlasterValidityRangeEndBefore operand ->
+      Printf.sprintf
+        "cabolValidityRangeEndBefore (%s) ctx"
         (lean_integer_operand operand)
   | BlasterInputsContainCount (id, expected) ->
       let ref_name =

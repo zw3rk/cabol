@@ -86,7 +86,8 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster/Theorems.lean`. The generated Lean now uses the
     current V3 `ScriptContext` API, emits reusable predicate helpers
     for selected UTxO consumption, current-policy mint asset counts,
-    current-policy mint quantity, and validity range checks, and
+    current-policy mint quantity, validity-range start-after checks,
+    and validity-range end-before checks, then
     writes theorem declarations discharged with `by blaster`. The
     theorem language also accepts `IF SCRIPT ACCEPTS THEN TRUE.`
     for proof-pipeline smoke obligations. Spending datum fields from

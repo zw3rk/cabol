@@ -470,6 +470,7 @@ and blaster_conclusion =
 and blaster_predicate =
   | BlasterTransactionSignedBy of operand
   | BlasterValidityRangeStartAfter of operand
+  | BlasterValidityRangeEndBefore of operand
   | BlasterInputsContainCount of identifier * operand
   | BlasterMintCurrentPolicyAssetCount of operand
   | BlasterMintCurrentPolicyTotalQuantity of operand

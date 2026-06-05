@@ -259,6 +259,66 @@ END-THEOREM.
 END CONTRACT BLASTER-QUALIFIED-DATUM-REDEEMER-THEOREM-TEST.
 |}
 
+let validity_end_before_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALIDITY-END-BEFORE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 WINDOW-DATUM.
+   05 OPEN-AFTER-TIMESTAMP PIC S9(18) USAGE COMP-5.
+   05 CLOSE-BEFORE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 WINDOW-REDEEMER.
+   05 FILLER PIC X(1).
+01 WINDOW-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALIDITY-RANGE-IS-INSIDE-WINDOW.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER OPEN-AFTER-TIMESTAMP
+       AND VALIDITY-RANGE END IS BEFORE CLOSE-BEFORE-TIMESTAMP.
+END-THEOREM.
+
+END CONTRACT BLASTER-VALIDITY-END-BEFORE-THEOREM-TEST.
+|}
+
+let validity_end_before_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALIDITY-END-BEFORE-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LIT-DATUM.
+   05 FILLER PIC X(1).
+01 LIT-REDEEMER.
+   05 FILLER PIC X(1).
+01 LIT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALIDITY-RANGE-ENDS-BEFORE-LITERAL.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE END IS BEFORE 1700000000.
+END-THEOREM.
+
+END CONTRACT BLASTER-VALIDITY-END-BEFORE-LITERAL-THEOREM-TEST.
+|}
+
 let missing_qualified_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MISSING-QUALIFIED-FIELD-THEOREM-TEST.
@@ -520,6 +580,38 @@ let test_generated_spec_decodes_qualified_fields _ =
   assert_not_contains spec
     "opaque cabolInteger_deadline_timestamp_of_claim_of_qual_dr_redeemer"
 
+let test_generated_spec_lowers_validity_range_end_before _ =
+  let program = parse validity_end_before_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_validity_end_before.single-cbor.hex"
+  in
+  assert_contains rendered
+    "VALIDITY-RANGE END IS BEFORE CLOSE-BEFORE-TIMESTAMP";
+  assert_contains spec
+    "def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| some range => isEntirelyBefore deadline range = true";
+  assert_contains spec
+    "match cabolDatumIntegerPathField [1] ctx with";
+  assert_contains lean
+    "cabolValidityRangeEndBefore (cabolInteger_close_before_timestamp ctx) ctx"
+
+let test_generated_validity_range_end_before_literal _ =
+  let program = parse validity_end_before_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_validity_end_before_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_1700000000";
+  assert_contains lean
+    "cabolValidityRangeEndBefore (1700000000) ctx"
+
 let test_generator_rejects_missing_qualified_field _ =
   let program = parse missing_qualified_field_contract in
   assert_raises
@@ -598,6 +690,10 @@ let suite =
       test_generator_rejects_ambiguous_datum_redeemer_field;
     "generated_spec_decodes_qualified_fields" >::
       test_generated_spec_decodes_qualified_fields;
+    "generated_spec_lowers_validity_range_end_before" >::
+      test_generated_spec_lowers_validity_range_end_before;
+    "generated_validity_range_end_before_literal" >::
+      test_generated_validity_range_end_before_literal;
     "generator_rejects_missing_qualified_field" >::
       test_generator_rejects_missing_qualified_field;
     "generated_root_module" >:: test_generated_root_module;

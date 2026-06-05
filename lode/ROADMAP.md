@@ -57,7 +57,9 @@ recorded 2026-06-05: Blaster theorem predicates use standard COBOL
 datum/redeemer field names; do not introduce a separate theorem-only
 qualification syntax unless this becomes insufficient. Other
 script-purpose-specific inputs remain generated opaque placeholders
-until broader Lean decoder generation is added. `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
+until broader Lean decoder generation is added. Validity-window
+predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
+`VALIDITY-RANGE END IS BEFORE ...`. `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run `lake update && lake build` on

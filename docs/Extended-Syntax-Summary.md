@@ -87,13 +87,16 @@ This document summarizes the extended CABOL syntax features that have been imple
      IF SCRIPT ACCEPTS
         THEN TRANSACTION SIGNED BY BENEFICIARY-PKH OF CLAIM-DATUM
          AND VALIDITY-RANGE START IS AFTER CLAIM-AFTER-TIMESTAMP
-             OF CLAIM OF CLAIM-REDEEMER.
+             OF CLAIM OF CLAIM-REDEEMER
+         AND VALIDITY-RANGE END IS BEFORE EXPIRY-TIMESTAMP
+             OF CLAIM-DATUM.
   END-THEOREM.
   ```
 - **Status**: `cabol compile --blaster DIR` emits a Lake project
   with UPLC artifacts, generated `Spec.lean`, and generated
   `Theorems.lean`; theorem predicates can use COBOL `OF`
-  qualification to disambiguate datum/redeemer fields; `make
+  qualification to disambiguate datum/redeemer fields and can state
+  validity-window lower and upper bounds; `make
   test-blaster` proves the smoke theorem when `lake` is available
 
 ## Partially Implemented Features

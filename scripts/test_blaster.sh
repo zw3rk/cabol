@@ -85,6 +85,10 @@ for expected in \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolInteger_deadline_timestamp' \
   'match cabolDatumIntegerPathField [1] ctx with' \
+  'def cabolInteger_expiry_timestamp' \
+  'match cabolDatumIntegerPathField [2] ctx with' \
+  'def cabolValidityRangeEndBefore' \
+  'isEntirelyBefore deadline range = true' \
   'def cabolValidityRangeStartAfter'
 do
   if ! grep -qF "$expected" "$spec"; then

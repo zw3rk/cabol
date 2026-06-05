@@ -620,6 +620,8 @@ let show_blaster_predicate = function
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
+  | BlasterValidityRangeEndBefore operand ->
+      Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
   | BlasterInputsContainCount (id, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
         id (show_operand expected)

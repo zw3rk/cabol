@@ -498,6 +498,9 @@ blaster_predicate:
   | validity_range = IDENTIFIER start_kw IS AFTER deadline = operand
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeStartAfter deadline }
+  | validity_range = IDENTIFIER end_kw IS BEFORE deadline = operand
+    { expect_keyword "VALIDITY-RANGE" validity_range;
+      BlasterValidityRangeEndBefore deadline }
   | container = IDENTIFIER contain_kw contained = IDENTIFIER
     tail = blaster_contains_tail
     {
@@ -558,6 +561,9 @@ signed_kw:
 
 start_kw:
   | id = IDENTIFIER { expect_keyword "START" id }
+
+end_kw:
+  | END { () }
 
 contain_kw:
   | CONTAINS { () }
