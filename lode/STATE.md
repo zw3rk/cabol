@@ -795,7 +795,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | O3 correctness tests | 49 | Optimized contracts accept/reject parity (includes overflow-safe fold check) |
 | CIP-57 blueprint tests | 53 | Blueprint generation + CBOR round-trip per contract |
 | CIP-0171 manifest test | 1 | Manifest JSON validation + optional uplx encode/inspect compatibility |
-| Cross-language equivalence | 7 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI), including targeted vesting accept/reject regimes |
+| Cross-language equivalence | 10 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI), including targeted vesting and multisig accept/reject regimes |
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |

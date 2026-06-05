@@ -290,6 +290,92 @@ let arb_vesting_missing_signature_scenario : vesting_scenario arbitrary =
 let arb_vesting_before_deadline_scenario : vesting_scenario arbitrary =
   make ~print:string_of_vesting_scenario gen_vesting_before_deadline_scenario
 
+(* ── Multisig contract test ────────────────────────────────────────── *)
+
+type multisig_scenario = {
+  authorized_signers : string list; (* exactly 5 hex-encoded PKHs *)
+  threshold : int;
+  tx_signatories : string list;
+}
+
+let count_authorized_present scenario =
+  List.fold_left
+    (fun acc signer ->
+      if List.exists (fun tx_signer -> tx_signer = signer) scenario.tx_signatories
+      then acc + 1
+      else acc)
+    0 scenario.authorized_signers
+
+let multisig_oracle scenario =
+  if count_authorized_present scenario >= scenario.threshold then Accept else Reject
+
+let multisig_to_ctx scenario =
+  let signer_items =
+    scenario.authorized_signers
+    |> List.map (fun s -> Printf.sprintf "B #%s" s)
+    |> String.concat ", "
+  in
+  let datum = Printf.sprintf "Constr 0 [List [%s], I %d]"
+    signer_items scenario.threshold in
+  let vrange = build_validity_range ~lower:0 in
+  let txinfo = build_txinfo
+    ~signatories:scenario.tx_signatories ~validity_range:vrange in
+  build_spending_ctx ~datum ~txinfo
+
+let string_of_multisig_scenario s =
+  Printf.sprintf
+    "{authorized=[%s], threshold=%d, tx_signers=[%s], present=%d}"
+    (String.concat "," s.authorized_signers)
+    s.threshold
+    (String.concat "," s.tx_signatories)
+    (count_authorized_present s)
+
+let gen_multisig_scenario : multisig_scenario Gen.t =
+  let open Gen in
+  let* authorized_signers = list_repeat 5 gen_pkh in
+  let* threshold = int_range 0 6 in
+  let* include_flags = list_repeat 5 bool in
+  let included =
+    List.filter_map
+      (fun (signer, include_signer) ->
+        if include_signer then Some signer else None)
+      (List.combine authorized_signers include_flags)
+  in
+  let* extra_count = int_range 0 3 in
+  let* extra_sigs = list_repeat extra_count gen_pkh in
+  return { authorized_signers; threshold; tx_signatories = included @ extra_sigs }
+
+let gen_multisig_accept_scenario : multisig_scenario Gen.t =
+  let open Gen in
+  let* authorized_signers = list_repeat 5 gen_pkh in
+  let threshold = 3 in
+  let tx_signatories =
+    match authorized_signers with
+    | a :: b :: c :: _ -> [a; b; c]
+    | _ -> authorized_signers
+  in
+  return { authorized_signers; threshold; tx_signatories }
+
+let gen_multisig_reject_scenario : multisig_scenario Gen.t =
+  let open Gen in
+  let* authorized_signers = list_repeat 5 gen_pkh in
+  let threshold = 4 in
+  let tx_signatories =
+    match authorized_signers with
+    | a :: b :: c :: _ -> [a; b; c]
+    | _ -> authorized_signers
+  in
+  return { authorized_signers; threshold; tx_signatories }
+
+let arb_multisig_scenario : multisig_scenario arbitrary =
+  make ~print:string_of_multisig_scenario gen_multisig_scenario
+
+let arb_multisig_accept_scenario : multisig_scenario arbitrary =
+  make ~print:string_of_multisig_scenario gen_multisig_accept_scenario
+
+let arb_multisig_reject_scenario : multisig_scenario arbitrary =
+  make ~print:string_of_multisig_scenario gen_multisig_reject_scenario
+
 (* ── Test runner ───────────────────────────────────────────────────── *)
 
 (* Evaluate a CABOL contract with pluc *)
@@ -384,6 +470,42 @@ let test_vesting_before_deadline_equivalence =
       arb_vesting_before_deadline_scenario
       check_vesting_equivalence)
 
+let check_multisig_equivalence scenario =
+  let ctx = multisig_to_ctx scenario in
+  let oracle_result = multisig_oracle scenario in
+  let cabol_result = eval_cabol_contract "aiken_multisig" ctx in
+  let aiken_result = eval_aiken_contract "multisig" ctx in
+  let cabol_ok = result_eq cabol_result oracle_result in
+  let aiken_ok = result_eq aiken_result oracle_result in
+  let cross_ok = result_eq cabol_result aiken_result in
+  if not (cabol_ok && aiken_ok && cross_ok) then begin
+    Printf.eprintf "\n=== MULTISIG EQUIVALENCE FAILURE ===\n";
+    Printf.eprintf "Scenario: %s\n" (string_of_multisig_scenario scenario);
+    Printf.eprintf "Oracle:   %s\n" (string_of_result oracle_result);
+    Printf.eprintf "CABOL:    %s\n" (string_of_result cabol_result);
+    Printf.eprintf "Aiken:    %s\n" (string_of_result aiken_result);
+    Printf.eprintf "====================================\n%!"
+  end;
+  cabol_ok && aiken_ok && cross_ok
+
+let test_multisig_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:80 ~name:"multisig_equivalence"
+      arb_multisig_scenario
+      check_multisig_equivalence)
+
+let test_multisig_accept_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:25 ~name:"multisig_accept_threshold_met"
+      arb_multisig_accept_scenario
+      check_multisig_equivalence)
+
+let test_multisig_reject_equivalence =
+  QCheck_ounit.to_ounit2_test
+    (Test.make ~count:25 ~name:"multisig_reject_threshold_not_met"
+      arb_multisig_reject_scenario
+      check_multisig_equivalence)
+
 (* ── Check prerequisites ──────────────────────────────────────────── *)
 
 let check_prerequisites _ctx =
@@ -391,9 +513,11 @@ let check_prerequisites _ctx =
   let required_files = [
     Filename.concat cabol_golden_dir "always_accept.uplc", "CABOL always_accept";
     Filename.concat cabol_golden_dir "minimal.uplc", "CABOL minimal (always_reject)";
+    Filename.concat cabol_golden_dir "aiken_multisig.uplc", "CABOL Aiken-style multisig";
     Filename.concat cabol_golden_dir "vesting.uplc", "CABOL vesting";
     Filename.concat aiken_compiled_dir "always_accept_aiken.uplc", "Aiken always_accept";
     Filename.concat aiken_compiled_dir "always_reject_aiken.uplc", "Aiken always_reject";
+    Filename.concat aiken_compiled_dir "multisig_aiken.uplc", "Aiken multisig";
     Filename.concat aiken_compiled_dir "vesting_aiken.uplc", "Aiken vesting";
   ] in
   List.iter (fun (path, desc) ->
@@ -415,6 +539,9 @@ let suite = "Equivalence Tests" >::: [
   test_vesting_accept_equivalence;
   test_vesting_missing_signature_equivalence;
   test_vesting_before_deadline_equivalence;
+  test_multisig_equivalence;
+  test_multisig_accept_equivalence;
+  test_multisig_reject_equivalence;
 ]
 
 let () = run_test_tt_main suite

@@ -41,6 +41,7 @@ fi
 VALIDATORS=(
   "always_accept.always_accept.spend"
   "always_reject.always_reject.spend"
+  "multisig.multisig.spend"
   "vesting.vesting.spend"
 )
 

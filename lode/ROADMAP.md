@@ -23,8 +23,9 @@ The current flagship workflow is the **Plutonomy / DAO treasury
 flow**. The first concrete slice now connects proposal creation,
 token-gated DRep voting, and proposal-coupled treasury execution
 through `conway_treasury_propose`, `conway_dao_voting`, and
-`plutonomy_treasury_execute`. Hydra fleshout remains a larger
-protocol track.
+`plutonomy_treasury_execute`; `scripts/plutonomy_dao_treasury_walkthrough.sh`
+runs the three-stage positive/negative pluc walkthrough. Hydra fleshout
+remains a larger protocol track.
 
 The first language-UX track from `lode/UX_REVIEW.md` has shipped:
 typed intrinsic aliases for common helper `CALL`s, a real raw-`Data`
@@ -96,10 +97,10 @@ selectors. Breaking syntax cleanup still requires explicit review.
 
 - **DAO treasury workflow follow-ups.** The current product slice
   connects treasury-withdrawal proposal creation, token-gated DRep
-  voting, and proposal-coupled treasury execution. Deferred follow-up:
-  package the multi-tx scenario into a single executable walkthrough
-  or fixture driver once the test harness can express cross-script
-  transaction choreography cleanly.
+  voting, and proposal-coupled treasury execution, with a shell
+  walkthrough driver in `scripts/plutonomy_dao_treasury_walkthrough.sh`.
+  Deferred follow-up: replace the hand-built shell Data fixtures with
+  a reusable multi-script transaction harness once that harness exists.
 - **Hydra fleshout.** See dedicated section below.
 - **Compiler debt.** Keep DEBT-D2 and GAP-L10B deferred until the
   current architecture becomes a drag on real feature work.
@@ -172,9 +173,10 @@ categories:
 - **Performance coverage:** full integration benchmarking and the
   representative O0/O1/O3 table exist. The next improvement would
   be expanding the representative set, not creating the mechanism.
-- **Equivalence testing** (Aiken / Plutarch comparison) — only
-  a small Aiken-backed suite today. It now has targeted vesting
-  accept/reject regimes, but should still expand beyond vesting.
+- **Equivalence testing** (Aiken / Plutarch comparison) — still
+  a small Aiken-backed suite today. It now has targeted vesting and
+  multisig accept/reject regimes; the next expansion should add a
+  minting-policy reference rather than another spending-only validator.
 
 ## Completed Work
 
