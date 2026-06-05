@@ -131,10 +131,9 @@
       *
       *    Continuing output (index 0) AT script, datum updated.
            ASSERT OUTPUT 0 AT SCRIPT-HASH AUCTION-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH SELLER-PKH, ASSET-POLICY, ASSET-NAME,
-                   ASSET-QTY, MIN-BID, DEADLINE,
-                   NEW-BIDDER-PKH, NEW-BID.
+           ASSERT OUTPUT 0 HAS-DATUM FROM AUCTION-DATUM
+              REPLACING HIGH-BIDDER-PKH BY NEW-BIDDER-PKH
+                        HIGH-BID BY NEW-BID.
       *
       *    Asset still locked at the auction UTxO.
            CALL "sum-output-value-at-script"

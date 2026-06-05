@@ -51,8 +51,8 @@
       *
       *   1. exactly one continuing output at this script
       *   2. ASSERT OUTPUT 0 AT SCRIPT-HASH POOL
-      *   3. ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 with the immutable
-      *      config carried forward + updated reserves/supplies
+      *   3. ASSERT OUTPUT 0 HAS-DATUM FROM with immutable config
+      *      carried forward + updated reserves/supplies
       *   4. sum-output-value-at-script(POOL, "", "") == NEW-RESERVES
       *   5. SC mint delta equals action-expected mint
       *   6. RC mint delta equals action-expected mint
@@ -154,14 +154,10 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH SC-POLICY, SC-NAME,
-                   RC-POLICY, RC-NAME,
-                   ORACLE-PRICE,
-                   WS-NEW-RESERVES,
-                   WS-NEW-SC-SUPPLY,
-                   WS-NEW-RC-SUPPLY,
-                   MIN-RATIO-BPS, MAX-RATIO-BPS.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVES BY WS-NEW-RESERVES
+                        SC-SUPPLY BY WS-NEW-SC-SUPPLY
+                        RC-SUPPLY BY WS-NEW-RC-SUPPLY.
       *
            CALL "sum-output-value-at-script"
               USING POOL-SCRIPT WS-ADA-POL WS-ADA-NAME

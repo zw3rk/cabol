@@ -182,13 +182,10 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH BORROWER-PKH,
-                   COLLATERAL-POLICY, COLLATERAL-NAME,
-                   LOAN-AUTHORITY-PKH,
-                   WS-NEW-COLLATERAL, WS-NEW-DEBT,
-                   WS-NOW,
-                   INTEREST-RATE-BPS, LLTV-BPS, LIQ-BONUS-BPS.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POSITION-DATUM
+              REPLACING COLLATERAL-AMOUNT BY WS-NEW-COLLATERAL
+                        DEBT BY WS-NEW-DEBT
+                        LAST-ACCRUAL BY WS-NOW.
       *
       *    Continuing UTxO holds exactly the post-action collateral.
            CALL "sum-output-value-at-script"

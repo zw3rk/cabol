@@ -141,8 +141,9 @@
            END-IF.
            COMPUTE WS-NEW-COLL = WS-CUR-COLL + WS-AMOUNT.
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH OWNER-PKH, WS-NEW-COLL, WS-CUR-DEBT, OPENED-AT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-NEW-COLL
+                        DEBT BY WS-CUR-DEBT.
       *
       * --- WITHDRAW --------------------------------------------------
        HANDLE-WITHDRAW.
@@ -168,8 +169,9 @@
               REJECT BECAUSE "withdraw breaks minimum ratio"
            END-IF.
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH OWNER-PKH, WS-NEW-COLL, WS-CUR-DEBT, OPENED-AT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-NEW-COLL
+                        DEBT BY WS-CUR-DEBT.
       *
       * --- MINT ------------------------------------------------------
        HANDLE-MINT.
@@ -193,8 +195,9 @@
               REJECT BECAUSE "mint breaks minimum ratio"
            END-IF.
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH OWNER-PKH, WS-CUR-COLL, WS-NEW-DEBT, OPENED-AT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-CUR-COLL
+                        DEBT BY WS-NEW-DEBT.
       *
       * --- BURN ------------------------------------------------------
       * Anyone may decrement the vault's debt. In a real CDP this
@@ -221,8 +224,9 @@
            END-IF.
            COMPUTE WS-NEW-DEBT = WS-CUR-DEBT - WS-AMOUNT.
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH OWNER-PKH, WS-CUR-COLL, WS-NEW-DEBT, OPENED-AT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-CUR-COLL
+                        DEBT BY WS-NEW-DEBT.
       *
       * --- LIQUIDATE -------------------------------------------------
       * Anyone may liquidate IF the vault is under-collateralised at

@@ -172,12 +172,9 @@
       *    constant in the datum for simplicity. (Production
       *    deployments would update D via the off-chain solver and
       *    pass it through the redeemer.)
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH TOKEN-A-POLICY, TOKEN-A-NAME,
-                   TOKEN-B-POLICY, TOKEN-B-NAME,
-                   LP-POLICY, LP-NAME,
-                   WS-NEW-A, WS-NEW-B, LP-SUPPLY,
-                   AMP, FEE-BPS, INVARIANT-D.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY WS-NEW-A
+                        RESERVE-B BY WS-NEW-B.
       *
            CALL "sum-output-value-at-script"
               USING POOL-SCRIPT TOKEN-A-POLICY TOKEN-A-NAME

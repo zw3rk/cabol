@@ -31,7 +31,8 @@
 
        LINKAGE SECTION.
        01 UX-DATUM.
-          05 FILLER PIC X(1).
+          05 UX-A PIC S9(18) USAGE COMP-5.
+          05 UX-B PIC S9(18) USAGE COMP-5.
        01 UX-REDEEMER.
           05 FILLER PIC X(1).
        01 UX-CONTEXT.
@@ -45,7 +46,9 @@
 
            ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
               COUNT 1
-              HAS-DATUM-CONSTR 0 WITH WS-A, WS-B
+              HAS-DATUM FROM UX-DATUM
+                 REPLACING UX-A BY WS-A
+                           UX-B BY WS-B
               HAS-VALUE PAY-POLICY PAY-NAME IS WS-EXPECTED
               BECAUSE "bad continuation".
 

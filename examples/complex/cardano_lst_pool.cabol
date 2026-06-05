@@ -124,9 +124,9 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH POOL-ADMIN-PKH, LST-POLICY, LST-NAME,
-                   WS-NEW-BALANCE, WS-NEW-SUPPLY.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING POOL-BALANCE BY WS-NEW-BALANCE
+                        LST-SUPPLY BY WS-NEW-SUPPLY.
       *
       *    Pool lovelace balance in the continuing output must
       *    match the new POOL-BALANCE exactly.

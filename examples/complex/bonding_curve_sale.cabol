@@ -117,10 +117,9 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH ADMIN-PKH, TOKEN-POLICY, TOKEN-NAME,
-                   SLOPE, BASE-PRICE,
-                   WS-NEW-SUPPLY, WS-NEW-LOVELACE.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING SUPPLY BY WS-NEW-SUPPLY
+                        POOL-LOVELACE BY WS-NEW-LOVELACE.
       *
            CALL "sum-output-value-at-script"
               USING POOL-SCRIPT WS-ADA-POL WS-ADA-NAME

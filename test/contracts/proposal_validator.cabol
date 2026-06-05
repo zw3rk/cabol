@@ -155,11 +155,10 @@
               ADD 1 TO WS-NEW-AGAINST
            END-IF.
            ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-VOTING,
-                   WS-NEW-FOR, WS-NEW-AGAINST,
-                   VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
-                   PAYLOAD-HASH.
+           ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+              REPLACING PROP-STATE BY WS-STATE-VOTING
+                        FOR-VOTES BY WS-NEW-FOR
+                        AGAINST-VOTES BY WS-NEW-AGAINST.
       *
       * --- QUEUE -----------------------------------------------------
       * Requires: VOTING state; tx after voting deadline. Branches
@@ -171,18 +170,12 @@
            VALIDATE TIME-RANGE IS AFTER VOTING-DEADLINE.
            IF FOR-VOTES IS GREATER THAN AGAINST-VOTES
               ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
-              ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-                 WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-QUEUED,
-                      FOR-VOTES, AGAINST-VOTES,
-                      VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
-                      PAYLOAD-HASH
+              ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+                 REPLACING PROP-STATE BY WS-STATE-QUEUED
            ELSE
               ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
-              ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-                 WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-DEFEATED,
-                      FOR-VOTES, AGAINST-VOTES,
-                      VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
-                      PAYLOAD-HASH
+              ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+                 REPLACING PROP-STATE BY WS-STATE-DEFEATED
            END-IF.
       *
       * --- EXECUTE ---------------------------------------------------
@@ -195,11 +188,8 @@
            VALIDATE TIME-RANGE IS AFTER EXECUTE-AFTER.
            VALIDATE TIME-RANGE IS BEFORE EXECUTE-BEFORE.
            ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-EXECUTED,
-                   FOR-VOTES, AGAINST-VOTES,
-                   VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
-                   PAYLOAD-HASH.
+           ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+              REPLACING PROP-STATE BY WS-STATE-EXECUTED.
       *
       * --- EXPIRE ----------------------------------------------------
       * Requires: QUEUED state; tx after EXECUTE-BEFORE.
@@ -209,10 +199,7 @@
            END-IF.
            VALIDATE TIME-RANGE IS AFTER EXECUTE-BEFORE.
            ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH PROPOSAL-ID, PROPOSER-PKH, WS-STATE-EXPIRED,
-                   FOR-VOTES, AGAINST-VOTES,
-                   VOTING-DEADLINE, EXECUTE-AFTER, EXECUTE-BEFORE,
-                   PAYLOAD-HASH.
+           ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+              REPLACING PROP-STATE BY WS-STATE-EXPIRED.
 
        END CONTRACT PROPOSAL-VALIDATOR.

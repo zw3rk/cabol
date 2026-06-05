@@ -7,10 +7,17 @@
        CONFIGURATION SECTION.
       *
        DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 EXPIRY PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
        LINKAGE SECTION.
        01 TIME-DATUM.
           05 DEADLINE PIC S9(18).
           05 START-TIME PIC S9(18).
+       01 TIME-REDEEMER.
+          05 FILLER PIC X(1).
+       01 TIME-CONTEXT.
+          05 FILLER PIC X(1).
       *
        PROCEDURE DIVISION.
        MAIN-LOGIC.

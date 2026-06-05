@@ -161,11 +161,8 @@
            ASSERT OUTPUT 0 AT SCRIPT-HASH MARKET-SCRIPT.
       *
       *    Datum identical to input except LIST-PRICE = NEW-PRICE.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH SELLER-PKH, ASSET-POLICY, ASSET-NAME,
-                   NEW-PRICE,
-                   ROYALTY-PKH, ROYALTY-BPS,
-                   MARKETPLACE-PKH, MARKETPLACE-FEE-BPS.
+           ASSERT OUTPUT 0 HAS-DATUM FROM LISTING-DATUM
+              REPLACING LIST-PRICE BY NEW-PRICE.
       *
       *    Asset stays locked at the listing UTxO.
            CALL "sum-output-value-at-script"

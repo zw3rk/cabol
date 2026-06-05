@@ -4,7 +4,7 @@
        DATE-WRITTEN. "2026-05-20".
        SCRIPT-PURPOSE. SPENDING.
       *
-      * Exercises the variadic ASSERT OUTPUT N HAS-DATUM-CONSTR with
+      * Exercises ASSERT OUTPUT N HAS-DATUM FROM ... REPLACING with
       * three mixed-type fields: bytestring (28-byte PKH),
       * integer (amount), and integer (deadline). The contract
       * verifies that outputs[0]'s inline datum matches a constructed
@@ -22,7 +22,9 @@
       *
        LINKAGE SECTION.
        01 D-DATUM.
-          05 FILLER PIC X(1).
+          05 EXPECTED-PKH      PIC X(28).
+          05 EXPECTED-AMOUNT   PIC S9(18) USAGE COMP-5.
+          05 EXPECTED-DEADLINE PIC S9(18) USAGE COMP-5.
        01 D-REDEEMER.
           05 FILLER PIC X(1).
        01 D-CONTEXT.
@@ -32,8 +34,10 @@
        MAIN.
       *    Verify outputs[0]'s inline datum equals
       *    Constr 0 [B "abcd...abcd", I 1000000, I 9999999].
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH WS-PKH, WS-AMOUNT, WS-DEADLINE.
+           ASSERT OUTPUT 0 HAS-DATUM FROM D-DATUM
+              REPLACING EXPECTED-PKH BY WS-PKH
+                        EXPECTED-AMOUNT BY WS-AMOUNT
+                        EXPECTED-DEADLINE BY WS-DEADLINE.
            ACCEPT.
 
        END CONTRACT DATUM-CONSTR-TEST.

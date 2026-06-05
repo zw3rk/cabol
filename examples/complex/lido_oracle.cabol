@@ -128,11 +128,10 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH ORACLE-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH ORACLE-ADMIN-PKH,
-                   WS-EXPECTED-APK,
-                   WS-EXPECTED-DIGEST,
-                   WS-EXPECTED-COUNT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM ORACLE-DATUM
+              REPLACING APK BY WS-EXPECTED-APK
+                        ACCEPTED-DIGEST BY WS-EXPECTED-DIGEST
+                        REPORT-COUNT BY WS-EXPECTED-COUNT.
       *
            ACCEPT.
       *

@@ -221,6 +221,14 @@ let rec collect_stmt_locs value_map acc stmt =
                     match op with
                     | OpIdentifier id -> (id, stmt.loc) :: acc
                     | _ -> acc) acc ops
+              | ContinuingDatumFrom (source, replacements) ->
+                  let acc = (source, stmt.loc) :: acc in
+                  List.fold_left (fun acc r ->
+                    let acc = (r.replace_field, stmt.loc) :: acc in
+                    match r.replace_value with
+                    | OpIdentifier id -> (id, stmt.loc) :: acc
+                    | _ -> acc)
+                    acc replacements
               | ContinuingValue (policy, name, expected) ->
                   List.fold_left (fun acc op ->
                     match op with

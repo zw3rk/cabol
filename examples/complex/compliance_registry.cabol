@@ -127,10 +127,8 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH REGISTRY-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH ISSUER-PKH,
-                   WS-NEW-ROOT,
-                   TOKEN-POLICY, TOKEN-NAME.
+           ASSERT OUTPUT 0 HAS-DATUM FROM REGISTRY-DATUM
+              REPLACING APPROVED-ROOT BY WS-NEW-ROOT.
       *
       *    Mint delta in the tx must match the action's
       *    expectation (AMOUNT on ATTEST-AND-MINT, 0 on

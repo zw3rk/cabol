@@ -56,8 +56,9 @@
       *     that the pool admin attests to.
       *
       * Continuing-output gate is the canonical AMM skeleton:
-      * count == 1 + ASSERT OUTPUT 0 AT script + HAS-DATUM-CONSTR
-      * over 8 fields + sum-output-value-at-script lovelace check
+      * count == 1 + ASSERT OUTPUT 0 AT script +
+      * HAS-DATUM FROM ... REPLACING mutable fields +
+      * sum-output-value-at-script lovelace check
       * + per-tranche value-of-mint-asset.
       *
       * Companion minting policy (`centrifuge_tranche_mint.cabol`)
@@ -151,12 +152,10 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH POOL-ADMIN-PKH,
-                   SENIOR-POLICY, SENIOR-NAME,
-                   JUNIOR-POLICY, JUNIOR-NAME,
-                   WS-NEW-BALANCE,
-                   WS-NEW-SR-SUPPLY, WS-NEW-JR-SUPPLY.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING POOL-BALANCE BY WS-NEW-BALANCE
+                        SENIOR-SUPPLY BY WS-NEW-SR-SUPPLY
+                        JUNIOR-SUPPLY BY WS-NEW-JR-SUPPLY.
       *
            CALL "sum-output-value-at-script"
               USING POOL-SCRIPT WS-ADA-POL WS-ADA-NAME

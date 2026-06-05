@@ -422,6 +422,11 @@ let transform_assert ctx atype =
               (transform_assert_with_reason reason
                 (AssertOutputDatumConstr (n, tag, ops)))
               next
+        | ContinuingDatumFrom (source, replacements) ->
+            sequence
+              (transform_assert_with_reason reason
+                (AssertOutputDatumFrom (n, source, replacements)))
+              next
         | ContinuingValue (policy, name, expected) ->
             compare_int
               (Transform_v3_helpers.sum_output_value_at_script_lookup ctx
@@ -533,8 +538,14 @@ let transform_assert ctx atype =
         List.concat_map (fun (entry : data_entry node) ->
           match entry.node with
           | DataDescription d ->
-              if d.subordinates = [] then [d.name]
-              else leaf_names d.subordinates
+              if List.exists
+                   (fun child ->
+                      match child.node with
+                      | DataDescription _ -> true
+                      | ConditionName _ -> false)
+                   d.subordinates
+              then leaf_names d.subordinates
+              else [d.name]
           | ConditionName _ -> [])
           entries
       in
@@ -569,7 +580,15 @@ let transform_assert ctx atype =
           | None -> OpQualified (field, source))
           leaves
       in
-      transform_assert_with_reason reason
+      let datum_reason =
+        match reason with
+        | Some _ -> reason
+        | None ->
+            Some
+              (Printf.sprintf
+                 "ASSERT OUTPUT %d HAS-DATUM FROM %s failed" n source)
+      in
+      transform_assert_with_reason datum_reason
         (AssertOutputDatumConstr (n, 0, fields))
 
   | AssertOutputMatches (n, id) ->
@@ -701,8 +720,9 @@ let transform_assert ctx atype =
                                   mk_value VUnit,
                                   failure reason
                                     (Printf.sprintf
-                                      "ASSERT OUTPUT %d HAS-DATUM-CONSTR \
-                                       %d failed" n tag)),
+                                      "internal output datum constructor \
+                                       assertion failed for output %d tag %d"
+                                      n tag)),
                                 TPrimApp (PEqualsData,
                                   [TVar actual_datum; TVar expected],
                                   k_eq))))))))))))))

@@ -26,7 +26,7 @@
       *      carries the new reserves and whose inline datum
       *      restates them. The reserves are checked against the
       *      output value via value-of-output-asset; the datum is
-      *      checked via ASSERT OUTPUT N HAS-DATUM-CONSTR.
+      *      checked via ASSERT OUTPUT N HAS-DATUM FROM.
       *
       * Trust handoff: per-order math (each orderer's exact
       * payout) is enforced by order_listing.cabol's value-paid-
@@ -137,8 +137,9 @@
       *    4. Pool continuation stays at this same script with the
       *       batcher's claimed new reserves as the inline datum.
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH NEW-RESERVE-A, NEW-RESERVE-B.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY NEW-RESERVE-A
+                        RESERVE-B BY NEW-RESERVE-B.
       *
            ACCEPT.
 

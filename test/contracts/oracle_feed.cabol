@@ -105,8 +105,10 @@
       *
       *    4. Continuation: output 0 at this script with the new datum.
            ASSERT OUTPUT 0 AT SCRIPT-HASH FEED-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH WS-NEW-RID, WS-NEW-PRICE, WS-NEW-PUB.
+           ASSERT OUTPUT 0 HAS-DATUM FROM FEED-DATUM
+              REPLACING ROUND-ID BY WS-NEW-RID
+                        PRICE BY WS-NEW-PRICE
+                        PUBLISHED-AT BY WS-NEW-PUB.
       *
            ACCEPT.
 

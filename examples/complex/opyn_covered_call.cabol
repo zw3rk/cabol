@@ -35,7 +35,7 @@
       * Continuing-output gate for WRITE and EXERCISE is the same
       * canonical skeleton used by the AMM / DJED / Curve / lending
       * contracts: count-tx-outputs-at-script == 1 + ASSERT OUTPUT
-      * 0 AT script + HAS-DATUM-CONSTR + sum-output-value-at-script
+      * 0 AT script + HAS-DATUM FROM + sum-output-value-at-script
       * for the underlying balance + value-of-mint-asset for the
       * oToken delta.
       *
@@ -126,14 +126,9 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH POSITION-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH WRITER-PKH,
-                   UNDERLYING-POLICY, UNDERLYING-NAME,
-                   STRIKE-POLICY, STRIKE-NAME,
-                   STRIKE-PRICE, EXPIRY-TIME,
-                   WS-NEW-UNDERLYING,
-                   OTOKEN-POLICY, OTOKEN-NAME,
-                   WS-NEW-SUPPLY.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POSITION-DATUM
+              REPLACING UNDERLYING-LOCKED BY WS-NEW-UNDERLYING
+                        OTOKEN-SUPPLY BY WS-NEW-SUPPLY.
       *
            CALL "sum-output-value-at-script"
               USING POSITION-SCRIPT

@@ -94,7 +94,9 @@ IF WS-POOL-OUT-COUNT IS NOT EQUAL TO 1
    REJECT BECAUSE "must produce exactly one pool output"
 END-IF.
 ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
-ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH ...
+ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+   REPLACING RESERVE-A BY WS-NEW-RESERVE-A
+             RESERVE-B BY WS-NEW-RESERVE-B.
 CALL "sum-output-value-at-script" USING POOL-SCRIPT POLICY NAME
    RETURNING WS-ACTUAL.
 IF WS-ACTUAL IS NOT EQUAL TO EXPECTED
@@ -107,7 +109,9 @@ Proposed additive surface:
 ```cobol
 ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
    COUNT 1
-   HAS-DATUM-CONSTR 0 WITH ...
+   HAS-DATUM FROM POOL-DATUM
+      REPLACING RESERVE-A BY WS-NEW-RESERVE-A
+                RESERVE-B BY WS-NEW-RESERVE-B
    HAS-VALUE TOKEN-A-POLICY TOKEN-A-NAME IS WS-NEW-RESERVE-A
    HAS-VALUE TOKEN-B-POLICY TOKEN-B-NAME IS WS-NEW-RESERVE-B.
 ```
@@ -217,13 +221,13 @@ contracts.
 
 ### 5. Add named output datum construction / matching
 
-Status: deferred. This was explicitly left out of the current UX
-implementation round because the record-update semantics need a
-separate design review.
+Status: shipped. `ASSERT OUTPUT ... HAS-DATUM FROM ... REPLACING ...`
+is now the preferred surface, and the old positional
+`HAS-DATUM-CONSTR` spelling has been removed from the parser surface.
 
-`ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH A, B, C, ...` is compact,
-but it is order-sensitive and opaque once records have many fields.
-The repeated CDP assertions are the best example.
+The old positional form was compact, but order-sensitive and opaque
+once records had many fields. The repeated CDP assertions were the
+best example.
 
 Preferred syntax:
 
@@ -238,19 +242,18 @@ record/datum. Authors should not need to write identity replacements
 like `OPENED-AT BY OPENED-AT`; only changed or intentionally asserted
 fields should appear in `REPLACING`.
 
-Priority: medium-high. It prevents positional mistakes and makes
-reviewing state transitions much easier.
+The same `HAS-DATUM FROM ... REPLACING ...` subclause is also
+available inside `ASSERT CONTINUING OUTPUT ...`.
 
 ### 6. Improve reference-input selectors
 
-Status: deferred. SQL-flavored `SELECT ... HAVING VALUE ...` and
-`WHERE DATUM-FIELD ...` were explicitly left out of the current UX
-implementation round pending a COBOL-inspired selector-predicate
-design.
+Status: shipped. SQL-flavored `SELECT ... HAVING VALUE ...` and
+`WHERE DATUM-FIELD ...` were avoided in favor of COBOL-style
+post-selector clauses.
 
-The current selector finds the first reference input at a script
-hash. That is acceptable for demos but awkward for real collections
-or oracle sets.
+An unfiltered selector still finds the first reference input at a
+script hash. Filtered selectors keep walking until all supplied
+predicates match.
 
 Preferred asset-filter syntax:
 
@@ -268,11 +271,8 @@ SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
    WITH DATUM-FIELD 0 EQUAL TO ROUND-ID.
 ```
 
-Lowering can extend the existing reference-input walker with a value
-or datum predicate. This directly addresses the limitation documented
-in the CIP-68 marketplace contract.
-
-Priority: medium-high for production workflows.
+Lowering extends the existing reference-input walker with value and
+datum predicates.
 
 ### 7. Reduce numeric and unit boilerplate
 

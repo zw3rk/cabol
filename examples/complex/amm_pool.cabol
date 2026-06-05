@@ -161,12 +161,10 @@
       *    3. Pool output datum carries:
       *         - immutable config fields straight from input
       *         - mutable fields = computed new state
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH TOKEN-A-POLICY, TOKEN-A-NAME,
-                   TOKEN-B-POLICY, TOKEN-B-NAME,
-                   LP-POLICY, LP-NAME,
-                   WS-NEW-RESERVE-A, WS-NEW-RESERVE-B,
-                   WS-NEW-LP-SUPPLY, FEE-BPS.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY WS-NEW-RESERVE-A
+                        RESERVE-B BY WS-NEW-RESERVE-B
+                        LP-SUPPLY BY WS-NEW-LP-SUPPLY.
       *
       *    4. Pool's aggregate value at the script matches new
       *       reserves. Aggregate (sum-output-value-at-script)

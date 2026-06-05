@@ -6,10 +6,11 @@
       *
       * Exercises the SELECT name ASSIGN TO REFERENCE-INPUT surface.
       *
-      * The contract requires that exactly one reference input UTxO
-      * sits at the declared SCRIPT-HASH; its inline datum is bound
-      * to PRICE-FEED with the field shape declared below. The body
-      * then accepts only when the reported PRICE is positive.
+      * The contract requires a reference input UTxO at the declared
+      * SCRIPT-HASH whose inline datum has the expected round id.
+      * The matched datum is bound to PRICE-FEED with the field shape
+      * declared below. The body then accepts only when the reported
+      * PRICE is positive.
       *
       * This is the Phase 0.1 foundational primitive — it doesn't do
       * anything useful on its own, but the codegen path it exercises
@@ -22,11 +23,13 @@
        REFERENCE-INPUT-CONTROL.
            SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
                AT SCRIPT-HASH
-               "abababababababababababababababababababababababababababab".
+               "abababababababababababababababababababababababababababab"
+               WITH DATUM-FIELD 0 EQUAL TO WS-ROUND-ID.
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-MIN-PRICE   PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-ROUND-ID    PIC S9(18) USAGE COMP-5 VALUE 1.
        LINKAGE SECTION.
        01 D-DATUM.
           05 FILLER PIC X(1).

@@ -171,24 +171,31 @@ let show_validate_type = function
   | ValidateTimeAfter id -> Printf.sprintf "TIME-RANGE IS AFTER %s" id
   | ValidateTimeBefore id -> Printf.sprintf "TIME-RANGE IS BEFORE %s" id
 
+(** Show datum replacement clause *)
+let show_datum_replacement r =
+  Printf.sprintf "%s BY %s" r.replace_field (show_operand r.replace_value)
+
 (** Show continuing output assertion clause *)
 let show_continuing_assert_clause = function
   | ContinuingCount expected ->
       Printf.sprintf "COUNT %s" (show_operand expected)
   | ContinuingDatumConstr (tag, []) ->
-      Printf.sprintf "HAS-DATUM-CONSTR %d" tag
+      Printf.sprintf "INTERNAL-DATUM-CONSTR %d" tag
   | ContinuingDatumConstr (tag, ops) ->
-      Printf.sprintf "HAS-DATUM-CONSTR %d WITH %s" tag
+      Printf.sprintf "INTERNAL-DATUM-CONSTR %d WITH %s" tag
         (String.concat ", " (List.map show_operand ops))
+  | ContinuingDatumFrom (source, []) ->
+      Printf.sprintf "HAS-DATUM FROM %s" source
+  | ContinuingDatumFrom (source, replacements) ->
+      Printf.sprintf "HAS-DATUM FROM %s REPLACING %s"
+        source
+        (String.concat " "
+           (List.map show_datum_replacement replacements))
   | ContinuingValue (policy, name, expected) ->
       Printf.sprintf "HAS-VALUE %s %s IS %s"
         (show_operand policy)
         (show_operand name)
         (show_operand expected)
-
-(** Show datum replacement clause *)
-let show_datum_replacement r =
-  Printf.sprintf "%s BY %s" r.replace_field (show_operand r.replace_value)
 
 (** Show assert type *)
 let rec show_assert_type = function
@@ -222,9 +229,9 @@ let rec show_assert_type = function
   | AssertOutputAtScriptHash (n, id) ->
       Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s" n id
   | AssertOutputDatumConstr (n, tag, []) ->
-      Printf.sprintf "OUTPUT %d HAS-DATUM-CONSTR %d" n tag
+      Printf.sprintf "OUTPUT %d INTERNAL-DATUM-CONSTR %d" n tag
   | AssertOutputDatumConstr (n, tag, ops) ->
-      Printf.sprintf "OUTPUT %d HAS-DATUM-CONSTR %d WITH %s" n tag
+      Printf.sprintf "OUTPUT %d INTERNAL-DATUM-CONSTR %d WITH %s" n tag
         (String.concat ", " (List.map show_operand ops))
   | AssertMintedValue id -> Printf.sprintf "MINTED-VALUE IS %s" id
   | AssertTxInputAtScriptHash id ->

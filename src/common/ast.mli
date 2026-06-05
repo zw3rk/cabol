@@ -321,9 +321,9 @@ and assert_type =
     (** ASSERT OUTPUT N AT SCRIPT-HASH id — verifies the output's
         payment credential is a ScriptCredential hashing to id. *)
   | AssertOutputDatumConstr of integer * integer * operand list
-    (** ASSERT OUTPUT N HAS-DATUM-CONSTR tag [WITH op1, op2, ...] —
-        checks the output's inline datum equals
-        [Constr tag [<ops lifted to Data>]]. *)
+    (** Internal output datum constructor comparison used after
+        HAS-DATUM FROM replacement expansion. Checks the output's
+        inline datum equals [Constr tag [<ops lifted to Data>]]. *)
   | AssertOutputHasDatum of integer * identifier
   | AssertOutputDatumFrom of integer * identifier * datum_replacement list
   | AssertOutputMatches of integer * identifier
@@ -337,6 +337,7 @@ and assert_type =
 and continuing_assert_clause =
   | ContinuingCount of operand
   | ContinuingDatumConstr of integer * operand list
+  | ContinuingDatumFrom of identifier * datum_replacement list
   | ContinuingValue of operand * operand * operand
 
 and datum_replacement = {

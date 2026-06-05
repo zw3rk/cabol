@@ -1966,7 +1966,7 @@ let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
       let is_inline = fresh_var "ri_isinl" in
       let k_inline  = fresh_cont "ri_inlk" in
       let d_flds   = fresh_var "ri_dflds" in
-      let inline_d = fresh_var "ri_inline" in
+      let inline_d = name in
       let rec apply_filters to_flds inline_d filters success =
         match filters with
         | [] -> success
@@ -2014,7 +2014,7 @@ let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
         bind_primop PSndPair [TVar d_pair] d_flds
           (bind_primop PHeadList [TVar d_flds] inline_d
             (apply_filters to_flds inline_d filters
-              (TLet (name, TVar inline_d, body))))
+              body))
       in
       let tag_eq_2 =
         TLetCont (k_inline, [is_inline],

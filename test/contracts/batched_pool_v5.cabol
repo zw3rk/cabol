@@ -139,8 +139,9 @@
       *    6. Pool continuation stays at this same script with
       *       the batcher's claimed new reserves as inline datum.
            ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH NEW-RESERVE-A, NEW-RESERVE-B.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY NEW-RESERVE-A
+                        RESERVE-B BY NEW-RESERVE-B.
       *
            ACCEPT.
 

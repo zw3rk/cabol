@@ -122,14 +122,10 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH REGISTRY-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH NAME-LABEL,
-                   WS-NEW-OWNER,
-                   WS-NEW-EXPIRY,
-                   WS-NEW-RESOLVED,
-                   REGISTRY-AUTHORITY-PKH,
-                   ANNUAL-FEE,
-                   ONE-YEAR.
+           ASSERT OUTPUT 0 HAS-DATUM FROM NAME-DATUM
+              REPLACING OWNER-PKH BY WS-NEW-OWNER
+                        EXPIRY BY WS-NEW-EXPIRY
+                        RESOLVED-PKH BY WS-NEW-RESOLVED.
       *
            ACCEPT.
       *

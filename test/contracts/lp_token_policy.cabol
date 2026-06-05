@@ -43,6 +43,10 @@
        01 WS-COMPUTED.
           05 WS-NEW-SUPPLY   PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-ACTUAL-MINT  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 POOL-DATUM.
+          05 RESERVE-A       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RESERVE-B       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 LP-SUPPLY       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       *
@@ -83,8 +87,10 @@
       *
       *    3. Pool's new datum reflects new reserves + new LP supply.
            COMPUTE WS-NEW-SUPPLY = OLD-LP-SUPPLY + MINT-DELTA.
-           ASSERT OUTPUT 1 HAS-DATUM-CONSTR 0
-              WITH NEW-RESERVE-A, NEW-RESERVE-B, WS-NEW-SUPPLY.
+           ASSERT OUTPUT 1 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY NEW-RESERVE-A
+                        RESERVE-B BY NEW-RESERVE-B
+                        LP-SUPPLY BY WS-NEW-SUPPLY.
       *
            ACCEPT.
 

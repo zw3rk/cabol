@@ -338,8 +338,9 @@ and assert_type =
         validators to confirm the pool's output UTxO stays at the
         script address. *)
   | AssertOutputDatumConstr of integer * integer * operand list
-    (** ASSERT OUTPUT N HAS-DATUM-CONSTR tag [WITH op1, op2, ...] —
-        constructs [Constr tag [<lifted_ops>]] inline (each operand
+    (** Internal output datum constructor comparison. Used by
+        record-based datum assertions after replacement expansion.
+        Constructs [Constr tag [<lifted_ops>]] inline (each operand
         lifted to Data via PIData for integers / PBData for
         bytestrings) and compares it against the unwrapped inner
         datum at txInfo.outputs[N].datum. The field list may be
@@ -361,6 +362,7 @@ and assert_type =
 and continuing_assert_clause =
   | ContinuingCount of operand
   | ContinuingDatumConstr of integer * operand list
+  | ContinuingDatumFrom of identifier * datum_replacement list
   | ContinuingValue of operand * operand * operand
 
 and datum_replacement = {

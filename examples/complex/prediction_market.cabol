@@ -138,12 +138,11 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH MARKET-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH OUTCOME-POLICY, YES-NAME, NO-NAME,
-                   WS-NEW-COLLATERAL,
-                   WS-NEW-YES, WS-NEW-NO,
-                   RESOLUTION-TIME, THRESHOLD-PRICE,
-                   WS-NEW-OUTCOME.
+           ASSERT OUTPUT 0 HAS-DATUM FROM MARKET-DATUM
+              REPLACING COLLATERAL-LOCKED BY WS-NEW-COLLATERAL
+                        TOTAL-YES-SUPPLY BY WS-NEW-YES
+                        TOTAL-NO-SUPPLY BY WS-NEW-NO
+                        OUTCOME BY WS-NEW-OUTCOME.
       *
       *    Market UTxO holds exactly WS-NEW-COLLATERAL lovelace.
            CALL "sum-output-value-at-script"

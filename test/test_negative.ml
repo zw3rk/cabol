@@ -604,6 +604,49 @@ MAIN.
 END CONTRACT BAD-DATUM-REPLACING.
 |}
 
+let test_datum_constr_surface_removed _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-DATUM-CONSTR.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+LINKAGE SECTION.
+01 D.
+   05 A PIC S9(18) USAGE COMP-5.
+01 R.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH A.
+    ACCEPT.
+END CONTRACT BAD-DATUM-CONSTR.
+|}
+
+let test_continuing_datum_constr_surface_removed _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-CONTINUING-DATUM-CONSTR.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+       SCRIPT-HASH "abababababababababababababababababababababababababababab".
+DATA DIVISION.
+LINKAGE SECTION.
+01 D.
+   05 A PIC S9(18) USAGE COMP-5.
+01 R.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+       HAS-DATUM-CONSTR 0 WITH A.
+    ACCEPT.
+END CONTRACT BAD-CONTINUING-DATUM-CONSTR.
+|}
+
 let test_datum_replacing_unknown_field_rejected _ =
   assert_compile_fails
     ~msg:"Expected unknown replacement field failure"
@@ -844,6 +887,8 @@ let suite =
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;
     "datum REPLACING requires BY"           >:: test_datum_replacing_requires_by;
+    "datum constr surface removed"          >:: test_datum_constr_surface_removed;
+    "continuing datum constr surface removed" >:: test_continuing_datum_constr_surface_removed;
     "datum REPLACING unknown field"         >:: test_datum_replacing_unknown_field_rejected;
     "reference input datum filter syntax"   >:: test_reference_input_datum_filter_requires_equal_to;
   ]

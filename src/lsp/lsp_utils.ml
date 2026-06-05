@@ -248,6 +248,13 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
              List.iter (function
                | ContinuingCount op -> check_operand op
                | ContinuingDatumConstr (_, ops) -> List.iter check_operand ops
+               | ContinuingDatumFrom (source, replacements) ->
+                   check_identifier source stmt.loc;
+                   List.iter
+                     (fun r ->
+                        check_identifier r.replace_field stmt.loc;
+                        check_operand r.replace_value)
+                     replacements
                | ContinuingValue (policy, name, expected) ->
                    List.iter check_operand [policy; name; expected])
                clauses

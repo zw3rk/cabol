@@ -33,8 +33,8 @@ Current 2026-06-05 syntax / maintenance round:
     `USAGE BPS`; optional dummy context records; helper
     `FUNCTION` aliases for common ScriptContext queries;
     `ASSERT ... BECAUSE`; `ASSERT CONTINUING OUTPUT ...` with
-    `COUNT`, `HAS-DATUM-CONSTR`, and aggregate `HAS-VALUE`
-    clauses; `VALIDATE SIGNATURES ... AT LEAST ...` with optional
+    `COUNT`, record-based `HAS-DATUM FROM ... REPLACING ...`, and
+    aggregate `HAS-VALUE` clauses; `VALIDATE SIGNATURES ... AT LEAST ...` with optional
     `WHERE` present flags; and `_` ignored binders for
     `EVALUATE MATCHING`.
 
@@ -254,7 +254,7 @@ name registry, NFT mint policies):
 
   1. count-tx-outputs-at-script == 1
   2. ASSERT OUTPUT 0 AT SCRIPT-HASH POOL
-  3. ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH ⟨carried + updated⟩
+  3. ASSERT OUTPUT 0 HAS-DATUM FROM record REPLACING ⟨updated fields⟩
   4. sum-output-value-at-script per asset == declared new value
   5. value-of-mint-asset per minted token == expected mint delta
 
@@ -307,9 +307,9 @@ Lessons captured:
     with pluc's `B #` for Cardano lovelace identification — no
     lovelace-convenience primitive needed. Documented in
     CONTRACT_RESEARCH.md to save the next session the probe.
-  - `ASSERT OUTPUT N HAS-DATUM-CONSTR <tag> WITH <fields>` over
-    a 10-field datum is ergonomically pleasant — Djed's full
-    config preservation is one statement.
+  - `ASSERT OUTPUT N HAS-DATUM FROM <record> REPLACING ...` over
+    a 10-field datum is ergonomically safer than positional fields:
+    Djed's mutable reserves and supplies are the only fields named.
   - Cross-multiplication for exact integer arithmetic (avoid
     division-rounding bugs) is the natural CABOL idiom for any
     price / ratio check. Pattern established across AMM, Djed,
@@ -326,8 +326,8 @@ fold, then exercising them in a full constant-product AMM:
   `CALL "read-output-datum-field-int"    USING H I   RETURNING X`
   `CALL "read-output-datum-field-bytes"  USING H I   RETURNING X`
 
-  Together with the existing input-side family and the variadic
-  `ASSERT OUTPUT N HAS-DATUM-CONSTR <tag> WITH …`, these unlock
+  Together with the existing input-side family and record-based
+  `ASSERT OUTPUT N HAS-DATUM FROM ... REPLACING ...`, these unlock
   full continuing-output validation: aggregate value pinning,
   unique-output enforcement, structural datum equality, and
   per-field reads against the post-tx state — all without
@@ -341,8 +341,8 @@ fold, then exercising them in a full constant-product AMM:
 
     1. count-tx-outputs-at-script(POOL) == 1
     2. ASSERT OUTPUT 0 AT SCRIPT-HASH POOL
-    3. ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0 WITH …10 fields…
-       (immutable config preserved, mutable reserves+LP-supply
+    3. ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM REPLACING mutable fields
+       (immutable config omitted, mutable reserves+LP-supply
        match the computed transition)
     4. sum-output-value-at-script(POOL, A) == NEW-RESERVE-A
        and likewise for B (no value siphoning)
@@ -706,7 +706,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | LENGTH OF / LENGTH-OF | DONE | Arithmetic atom; lowers to PListLength on a list-valued identifier via `transform_v3_helpers.with_iter_list` (GAP-M11) |
 | CALL "value-of-output-asset" | DONE | Multi-asset Value Map lookup: N, policy, name → Integer amount. Two nested fix-combinator walkers; returns 0 on absent key (GAP-M12, AMM Stage-2). |
 | ASSERT OUTPUT N AT SCRIPT-HASH | DONE | Verifies output's payment credential is a ScriptCredential hashing to the SELECT SCRIPT-HASH binding (GAP-M13, AMM Stage-2). |
-| ASSERT OUTPUT N HAS-DATUM-CONSTR | DONE | Builds Constr tag [I a, I b] inline and compares against the output's inline datum (GAP-M14, AMM Stage-2). |
+| ASSERT OUTPUT N HAS-DATUM FROM record REPLACING ... | DONE | Expands record leaves, applies explicit replacements, builds the corresponding Constr inline, and compares against the output's inline datum (GAP-M14 follow-up, AMM Stage-2). |
 
 ## CPS Transformation
 

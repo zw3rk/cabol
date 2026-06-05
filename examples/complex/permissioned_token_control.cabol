@@ -145,13 +145,12 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH CONTROL-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH WS-NEW-ISSUER-PKH,
-                   WS-NEW-MASTER-PKH,
-                   WS-NEW-MINTER-PKH,
-                   WS-NEW-MINTER-QUOTA,
-                   WS-NEW-PAUSED,
-                   TOKEN-POLICY, TOKEN-NAME.
+           ASSERT OUTPUT 0 HAS-DATUM FROM CONTROL-DATUM
+              REPLACING ISSUER-PKH BY WS-NEW-ISSUER-PKH
+                        MASTER-MINTER-PKH BY WS-NEW-MASTER-PKH
+                        MINTER-PKH BY WS-NEW-MINTER-PKH
+                        MINTER-QUOTA BY WS-NEW-MINTER-QUOTA
+                        PAUSED BY WS-NEW-PAUSED.
       *
       *    Verify the mint delta in txInfo.mint matches the
       *    action's expectation (DELTA on mint-cycle, 0 on every

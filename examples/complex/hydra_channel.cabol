@@ -216,12 +216,10 @@
                  "must produce exactly one continuing head output"
            END-IF.
            ASSERT OUTPUT 0 AT SCRIPT-HASH HEAD-SCRIPT.
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH HEAD-ID,
-                   PARTICIPANT-0-PK, PARTICIPANT-1-PK,
-                   PARTICIPANT-2-PK,
-                   WS-NEW-PHASE,
-                   WS-NEW-VERSION, WS-NEW-DIGEST,
-                   WS-NEW-DEADLINE.
+           ASSERT OUTPUT 0 HAS-DATUM FROM HEAD-DATUM
+              REPLACING PHASE BY WS-NEW-PHASE
+                        SNAPSHOT-VERSION BY WS-NEW-VERSION
+                        SNAPSHOT-DIGEST BY WS-NEW-DIGEST
+                        CONTEST-DEADLINE BY WS-NEW-DEADLINE.
       *
        END CONTRACT HYDRA-CHANNEL.

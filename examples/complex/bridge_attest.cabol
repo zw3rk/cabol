@@ -121,14 +121,13 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH BRIDGE-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH BRIDGE-ADMIN-PKH,
-                   WS-EXPECTED-THRESH,
-                   WS-EXPECTED-PK-0,
-                   WS-EXPECTED-PK-1,
-                   WS-EXPECTED-PK-2,
-                   WS-EXPECTED-DIGEST,
-                   WS-NEW-NONCE.
+           ASSERT OUTPUT 0 HAS-DATUM FROM BRIDGE-DATUM
+              REPLACING THRESHOLD BY WS-EXPECTED-THRESH
+                        GUARDIAN-0-PK BY WS-EXPECTED-PK-0
+                        GUARDIAN-1-PK BY WS-EXPECTED-PK-1
+                        GUARDIAN-2-PK BY WS-EXPECTED-PK-2
+                        LAST-MESSAGE-DIGEST BY WS-EXPECTED-DIGEST
+                        NONCE BY WS-NEW-NONCE.
       *
            ACCEPT.
       *

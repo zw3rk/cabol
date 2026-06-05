@@ -45,7 +45,7 @@ let opt_value = function
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE SIGNATURES TIME_RANGE AFTER BEFORE ASSERT CONTINUING OUTPUT COUNT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE DATUM_FIELD
-%token HAS_DATUM_CONSTR WITH_KW
+%token WITH_KW
 %token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS CONTAINING IN AND OR TRUE FALSE FUNCTION ALL
 %token SEARCH END_SEARCH AT THRU WHERE LEAST
 %token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
@@ -755,11 +755,6 @@ assert_clause:
     { AssertOutputMatches (n, id) }
   | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH id = IDENTIFIER
     { AssertOutputAtScriptHash (n, id) }
-  | OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
-    { AssertOutputDatumConstr (n, tag, []) }
-  | OUTPUT n = INTEGER_LITERAL HAS_DATUM_CONSTR tag = INTEGER_LITERAL
-      WITH_KW ops = separated_nonempty_list(COMMA_DELIM, operand)
-    { AssertOutputDatumConstr (n, tag, ops) }
   | MINTED_VALUE IS id = IDENTIFIER
     { AssertMintedValue id }
   | TX_INPUT AT SCRIPT_HASH id = IDENTIFIER
@@ -768,11 +763,9 @@ assert_clause:
 continuing_assert_clause:
   | COUNT expected = operand
     { ContinuingCount expected }
-  | HAS_DATUM_CONSTR tag = INTEGER_LITERAL
-    { ContinuingDatumConstr (tag, []) }
-  | HAS_DATUM_CONSTR tag = INTEGER_LITERAL
-      WITH_KW ops = separated_nonempty_list(COMMA_DELIM, operand)
-    { ContinuingDatumConstr (tag, ops) }
+  | HAS_DATUM FROM source = IDENTIFIER
+      replacements = option(datum_replacement_clause)
+    { ContinuingDatumFrom (source, opt_value replacements) }
   | HAS_VALUE policy = operand name = operand IS expected = operand
     { ContinuingValue (policy, name, expected) }
 

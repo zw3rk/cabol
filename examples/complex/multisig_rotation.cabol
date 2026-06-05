@@ -125,9 +125,13 @@
       *
            ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
       *
-           ASSERT OUTPUT 0 HAS-DATUM-CONSTR 0
-              WITH WS-EXPECTED-S0, WS-EXPECTED-S1, WS-EXPECTED-S2,
-                   WS-EXPECTED-THRESH, WS-NEW-NONCE, WS-NEW-BALANCE.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING SIGNER-0 BY WS-EXPECTED-S0
+                        SIGNER-1 BY WS-EXPECTED-S1
+                        SIGNER-2 BY WS-EXPECTED-S2
+                        THRESHOLD BY WS-EXPECTED-THRESH
+                        NONCE BY WS-NEW-NONCE
+                        POOL-BALANCE BY WS-NEW-BALANCE.
       *
            CALL "sum-output-value-at-script"
               USING VAULT-SCRIPT WS-ADA-POL WS-ADA-NAME

@@ -17,7 +17,7 @@
       *      Via CALL "value-of-output-asset".
       *   3. The output UTxO's inline datum equals
       *      [Constr 0 [I new_a, I new_b]] so the NEXT swap reads
-      *      correct state. Via ASSERT OUTPUT N HAS-DATUM-CONSTR.
+      *      correct state. Via ASSERT OUTPUT N HAS-DATUM FROM.
       *
       * The pool is identified by a fixed (policy_id, token_name)
       * pair per asset; for a real deployment those would be the
@@ -134,7 +134,9 @@
       *
       *    8. Pool output datum carries the new reserves so the
       *       next swap reads correct state.
-           ASSERT OUTPUT 1 HAS-DATUM-CONSTR 0 WITH WS-X-NEW, WS-Y-NEW.
+           ASSERT OUTPUT 1 HAS-DATUM FROM AMM-DATUM
+              REPLACING RESERVE-A BY WS-X-NEW
+                        RESERVE-B BY WS-Y-NEW.
       *
            ACCEPT.
 
