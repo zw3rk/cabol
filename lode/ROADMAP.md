@@ -60,13 +60,18 @@ script-purpose-specific inputs remain generated opaque placeholders
 until broader Lean decoder generation is added. Validity-window
 predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
 `VALIDITY-RANGE END IS BEFORE ...`. `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
-proof-pipeline smoke theorem. `make
+proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
+plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
+`Lean-blaster` revisions, and record those pins in `manifest.json`.
+The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
+has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run `lake update && lake build` on
 `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
-vesting/minting theorem proofs remain follow-up work. Reload the Nix
-dev shell so `elan` is on PATH before using the Lake portion locally.
+vesting/minting theorem proofs remain follow-up work. CI should use
+`make test-blaster-strict` once the Lake build is allowed to fetch the
+pinned proof dependencies.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -152,6 +157,12 @@ dev shell so `elan` is on PATH before using the Lake portion locally.
   placeholders with decoder-backed expressions, and make at least one
   predicate-bearing vesting or minting theorem prove reliably enough
   for CI.
+- **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
+  challenge contracts from
+  `https://github.com/Invariant-0/cardano-ctf` into representative
+  CABOL contracts, annotate each relevant defect theorem inside the
+  `.cabol` source, and have `cabol compile --blaster` emit the proof
+  project that demonstrates each defect.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .
@@ -202,11 +213,12 @@ Open implementation questions before wiring CI:
   against the current `PlutusCoreBlaster` command implementation.
   The initial `--blaster` scaffold emits a single-CBOR hex artifact
   and uses `single_cbor_hex`.
-- Pin a Lean/Lake environment. Public `CardanoLedgerApiBlaster`
-  currently documents Lean 4.24.0 and depends on `PlutusCoreBlaster`
-  plus `Lean-blaster`. The generated scaffold pins
-  `leanprover/lean4:v4.24.0`, but Nix/CI integration should wait
-  until a tiny local proof compiles.
+- Lean/Lake environment status: generated proof projects pin
+  `leanprover/lean4:v4.24.0` and exact known-good revisions for
+  `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
+  `Lean-blaster`. The Nix dev shell carries `elan`, `cvc5`, and
+  `z3`; the remaining CI work is to run `make test-blaster-strict`
+  in a job allowed to fetch the pinned Lake dependencies.
 - Decide whether committed proof fixtures live under
   `comparison/blaster/` or a new `test/blaster/` tree. Prefer a
   focused spike first: one CABOL `.uplc` artifact, one Lean file, one

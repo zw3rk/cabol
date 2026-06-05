@@ -625,6 +625,38 @@ let test_generated_root_module _ =
   assert_contains Cabol_blaster.Blaster_gen.root_source
     "import CabolBlaster.Theorems"
 
+let test_generated_lakefile_pins_blaster_dependencies _ =
+  let lakefile = Cabol_blaster.Blaster_gen.lakefile in
+  assert_contains lakefile
+    {|require PlutusCore from git
+  "https://github.com/input-output-hk/PlutusCoreBlaster" @ "0cc9b4604afc33eb3df9c1d44faeeadf63044869"|};
+  assert_contains lakefile
+    {|require «CardanoLedgerApi» from git
+  "https://github.com/input-output-hk/CardanoLedgerApiBlaster" @ "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"|};
+  assert_contains lakefile
+    {|require Blaster from git
+  "https://github.com/input-output-hk/Lean-blaster" @ "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|}
+
+let test_generated_manifest_records_blaster_pins _ =
+  let program = parse (base_contract true_theorem) in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json
+      ~program
+      ~uplc_file:"artifacts/blaster_theorem_test.uplc"
+      ~flat_file:"artifacts/blaster_theorem_test.flat"
+      ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
+  in
+  assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
+  assert_contains manifest {|"PlutusCoreBlaster": {|};
+  assert_contains manifest
+    {|"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"|};
+  assert_contains manifest {|"CardanoLedgerApiBlaster": {|};
+  assert_contains manifest
+    {|"rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"|};
+  assert_contains manifest {|"Lean-blaster": {|};
+  assert_contains manifest
+    {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|}
+
 let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   let program = parse minting_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -697,6 +729,10 @@ let suite =
     "generator_rejects_missing_qualified_field" >::
       test_generator_rejects_missing_qualified_field;
     "generated_root_module" >:: test_generated_root_module;
+    "generated_lakefile_pins_blaster_dependencies" >::
+      test_generated_lakefile_pins_blaster_dependencies;
+    "generated_manifest_records_blaster_pins" >::
+      test_generated_manifest_records_blaster_pins;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
     "generator_rejects_purpose_mismatch" >::

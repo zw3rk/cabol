@@ -681,22 +681,37 @@ theorem %s :
     applied_name
     (conclusion_expr ~program theorem.conclusion)
 
+let lean_toolchain = "leanprover/lean4:v4.24.0"
+
+let plutus_core_blaster_rev =
+  "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+
+let cardano_ledger_api_blaster_rev =
+  "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+
+let lean_blaster_rev =
+  "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+
 let lakefile =
-  {|import Lake
+  Printf.sprintf
+    {|import Lake
 open Lake DSL
 
 package «cabol_blaster» where
 
 require PlutusCore from git
-  "https://github.com/input-output-hk/PlutusCoreBlaster" @ "main"
+  "https://github.com/input-output-hk/PlutusCoreBlaster" @ "%s"
 require «CardanoLedgerApi» from git
-  "https://github.com/input-output-hk/CardanoLedgerApiBlaster" @ "main"
+  "https://github.com/input-output-hk/CardanoLedgerApiBlaster" @ "%s"
 require Blaster from git
-  "https://github.com/input-output-hk/Lean-blaster" @ "main"
+  "https://github.com/input-output-hk/Lean-blaster" @ "%s"
 
 @[default_target]
 lean_lib «CabolBlaster» where
 |}
+    plutus_core_blaster_rev
+    cardano_ledger_api_blaster_rev
+    lean_blaster_rev
 
 let root_source =
   {|import CabolBlaster.Spec
@@ -759,9 +774,24 @@ let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
     "singleCborHex": %S
   },
   "lean": {
+    "toolchain": %S,
     "root": "CabolBlaster.lean",
     "spec": "CabolBlaster/Spec.lean",
     "theorems": "CabolBlaster/Theorems.lean"
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": %S
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": %S
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": %S
+    }
   },
   "theorems": [%s]
 }
@@ -771,6 +801,10 @@ let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
     uplc_file
     flat_file
     cbor_file
+    lean_toolchain
+    plutus_core_blaster_rev
+    cardano_ledger_api_blaster_rev
+    lean_blaster_rev
     (quoted theorem_names)
 
 let hex_of_bytes bytes =
@@ -808,7 +842,7 @@ let generate ~program ~uplc_text ~flat_bytes ~output_dir =
 
     write_text_file (Filename.concat output_dir "lakefile.lean") lakefile;
     write_text_file (Filename.concat output_dir "lean-toolchain")
-      "leanprover/lean4:v4.24.0\n";
+      (lean_toolchain ^ "\n");
     write_text_file (Filename.concat output_dir "CabolBlaster.lean")
       root_source;
     write_text_file uplc_path uplc_text;

@@ -12,6 +12,24 @@
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
 
       perSystem = { config, self', inputs', pkgs, system, ... }: {
+        checks.blaster-requirements = pkgs.runCommand "cabol-blaster-requirements" {
+          nativeBuildInputs = with pkgs; [
+            elan
+            git
+            gnumake
+            cvc5
+            z3
+          ];
+        } ''
+          command -v elan >/dev/null
+          command -v git >/dev/null
+          command -v make >/dev/null
+          command -v cvc5 >/dev/null
+          command -v z3 >/dev/null
+          mkdir -p "$out"
+          touch "$out/ok"
+        '';
+
         devShells.default = pkgs.mkShell {
           buildInputs = with pkgs; [
             # OCaml development tools
@@ -55,6 +73,8 @@
             # Build tools
             gnumake
             elan
+            cvc5
+            z3
 
             # Version control
             git
@@ -93,6 +113,7 @@
             echo "  - utop: Enhanced OCaml REPL"
             echo "  - make: Build automation"
             echo "  - elan/lake: Lean toolchain manager for Blaster verification"
+            echo "  - cvc5/z3: SMT solvers for Blaster/Lean proof backends"
             echo "  - python3 (+ pynacl, coincurve, cryptography, py-ecc): test-fixture signing"
             echo ""
             echo "Run 'make help' for available build targets"

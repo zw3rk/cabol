@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -217,6 +217,9 @@ test-cip171: ## Generate + validate CIP-0171 source-verification manifest
 
 test-blaster: ## Generate Blaster projects and prove the smoke theorem when lake is available
 	@./scripts/test_blaster.sh
+
+test-blaster-strict: ## Generate Blaster projects and require the Lake proof build
+	@REQUIRE_LAKE=1 ./scripts/test_blaster.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)
 	@echo "Running LSP regression tests..."

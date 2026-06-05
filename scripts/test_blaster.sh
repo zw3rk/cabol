@@ -13,6 +13,7 @@ GREEN='\033[0;32m'
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
+REQUIRE_LAKE=${REQUIRE_LAKE:-0}
 
 if [ -n "${CABOL:-}" ]; then
   :
@@ -27,6 +28,17 @@ fi
 
 if [ ! -x "$CABOL" ]; then
   echo -e "${RED}cabol exe not executable at $CABOL${NC}" >&2
+  exit 1
+fi
+
+LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
+if [ -z "$LAKE" ]; then
+  if [ "$REQUIRE_LAKE" = "1" ] || [ "$REQUIRE_LAKE" = "true" ]; then
+    echo -e "${RED}lake not found; Blaster theorem proof build is required${NC}" >&2
+    exit 1
+  fi
+elif [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
+  echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
   exit 1
 fi
 
@@ -101,6 +113,13 @@ done
 for expected in \
   '"root": "CabolBlaster.lean"' \
   '"singleCborHex": "artifacts/blaster_theorem_test.single-cbor.hex"' \
+  '"toolchain": "leanprover/lean4:v4.24.0"' \
+  '"PlutusCoreBlaster": {' \
+  '"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"' \
+  '"CardanoLedgerApiBlaster": {' \
+  '"rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"' \
+  '"Lean-blaster": {' \
+  '"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"' \
   '"spec": "CabolBlaster/Spec.lean"' \
   '"theorems": "CabolBlaster/Theorems.lean"'
 do
@@ -206,7 +225,6 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster redeemer theorem fixture generation${NC}"
 
-LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 if [ -z "$LAKE" ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0
