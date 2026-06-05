@@ -263,6 +263,88 @@ END-THEOREM.
 END CONTRACT BLASTER-CERT-INDEX-BAD-FIELD-THEOREM-TEST.
 |}
 
+let proposal_index_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-INDEX-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 EXPECTED-PROPOSAL-INDEX PIC S9(18) USAGE COMP-5.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-EXPECTED-INDEX.
+   FOR PROPOSING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL-INDEX IS EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-INDEX-THEOREM-TEST.
+|}
+
+let proposal_index_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-INDEX-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-LITERAL-INDEX.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL-INDEX IS 3.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-INDEX-LITERAL-THEOREM-TEST.
+|}
+
+let proposal_index_bytes_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-INDEX-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 EXPECTED-PROPOSAL-INDEX PIC X(56) USAGE POLICY-ID.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-BAD-INDEX-FIELD.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL-INDEX IS EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-INDEX-BAD-FIELD-THEOREM-TEST.
+|}
+
 let nested_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-NESTED-DATUM-THEOREM-TEST.
@@ -924,6 +1006,48 @@ let test_generator_rejects_current_cert_index_bytes_field _ =
        "Blaster theorem field EXPECTED-CERT-INDEX OF CERT-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_proposal_index_field _ =
+  let program = parse proposal_index_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_index.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-PROPOSAL-INDEX IS EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER";
+  assert_contains spec
+    "def cabolInteger_expected_proposal_index_of_proposal_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentProposalIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .ProposingScript idx _ => idx = expected";
+  assert_contains lean
+    "cabolCurrentProposalIndexIs (cabolInteger_expected_proposal_index_of_proposal_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_proposal_index_of_proposal_redeemer"
+
+let test_generated_current_proposal_index_literal_has_no_placeholder _ =
+  let program = parse proposal_index_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_index_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_3";
+  assert_contains lean "cabolCurrentProposalIndexIs (3) ctx"
+
+let test_generator_rejects_current_proposal_index_bytes_field _ =
+  let program = parse proposal_index_bytes_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_purpose_mismatch _ =
   let mismatched_theorem =
     String.concat "\n" [
@@ -995,6 +1119,12 @@ let suite =
       test_generated_current_cert_index_literal_has_no_placeholder;
     "generator_rejects_current_cert_index_bytes_field" >::
       test_generator_rejects_current_cert_index_bytes_field;
+    "generated_spec_lowers_current_proposal_index_field" >::
+      test_generated_spec_lowers_current_proposal_index_field;
+    "generated_current_proposal_index_literal_has_no_placeholder" >::
+      test_generated_current_proposal_index_literal_has_no_placeholder;
+    "generator_rejects_current_proposal_index_bytes_field" >::
+      test_generator_rejects_current_proposal_index_bytes_field;
     "generator_rejects_purpose_mismatch" >::
       test_generator_rejects_purpose_mismatch;
   ]

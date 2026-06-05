@@ -451,6 +451,7 @@ and blaster_predicate =
   | BlasterInputsContainCount of identifier * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentCertIndexIs of operand
+  | BlasterCurrentProposalIndexIs of operand
   | BlasterMintCurrentPolicyAssetCount of operand
   | BlasterMintCurrentPolicyTotalQuantity of operand
 

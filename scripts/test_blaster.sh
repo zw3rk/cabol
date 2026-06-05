@@ -327,6 +327,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster cert-index theorem fixture generation${NC}"
 
+proposal_src="test/contracts/blaster_proposal_index_theorem_test.cabol"
+proposal_uplc="$TMPDIR/blaster_proposal_index_theorem_test.uplc"
+proposal_project="$TMPDIR/blaster-proposal-index"
+proposal_spec="$proposal_project/CabolBlaster/Spec.lean"
+proposal_theorems="$proposal_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$proposal_src" -o "$proposal_uplc" --blaster "$proposal_project" >/dev/null
+
+for path in \
+  "$proposal_project/lakefile.lean" \
+  "$proposal_project/lean-toolchain" \
+  "$proposal_project/CabolBlaster.lean" \
+  "$proposal_project/artifacts/blaster_proposal_index_theorem_test.uplc" \
+  "$proposal_project/artifacts/blaster_proposal_index_theorem_test.flat" \
+  "$proposal_project/artifacts/blaster_proposal_index_theorem_test.single-cbor.hex" \
+  "$proposal_spec" \
+  "$proposal_theorems" \
+  "$proposal_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-index artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_proposal_index_of_proposal_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentProposalIndexIs' \
+  '| .ProposingScript idx _ => idx = expected'
+do
+  if ! grep -qF "$expected" "$proposal_spec"; then
+    echo -e "${RED}missing proposal-index Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_success_uses_expected_index' \
+  'cabolCurrentProposalIndexIs (cabolInteger_expected_proposal_index_of_proposal_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$proposal_theorems"; then
+    echo -e "${RED}missing proposal-index Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-index theorem fixture generation${NC}"
+
 if [ -z "$LAKE" ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0
