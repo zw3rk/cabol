@@ -502,22 +502,23 @@ blaster_predicate:
   | validity_range = IDENTIFIER end_kw IS BEFORE deadline = operand
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndBefore deadline }
-  | container = IDENTIFIER contain_kw ASSET policy = blaster_field_operand
+  | container = IDENTIFIER contain_kw ASSET policy = operand
     asset_name = operand metric = IDENTIFIER expected = operand
     {
       expect_keyword "MINT" container;
-      (match policy with
-       | OpIdentifier id -> expect_keyword "CURRENT-POLICY-ID" id
-       | _ ->
-           failwith
-             "Expected CURRENT-POLICY-ID after MINT CONTAINING ASSET");
       match String.uppercase_ascii metric with
       | "TOTAL-QUANTITY" ->
-          BlasterMintCurrentPolicyAssetTotalQuantity
-            (asset_name, expected)
+          (match policy with
+           | OpIdentifier id
+             when String.uppercase_ascii id = "CURRENT-POLICY-ID" ->
+               BlasterMintCurrentPolicyAssetTotalQuantity
+                 (asset_name, expected)
+           | _ ->
+               BlasterMintAssetTotalQuantity
+                 (policy, asset_name, expected))
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after MINT CONTAINING ASSET CURRENT-POLICY-ID, got %s"
+            "Expected TOTAL-QUANTITY after MINT CONTAINING ASSET, got %s"
             metric)
     }
   | container = IDENTIFIER contain_kw contained = blaster_field_operand

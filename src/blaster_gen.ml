@@ -156,6 +156,12 @@ let show_predicate = function
         "MINT CONTAINING ASSET CURRENT-POLICY-ID %s TOTAL-QUANTITY %s"
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterMintAssetTotalQuantity (policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "MINT CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
 
 let show_conclusion = function
   | BlasterAcceptsImplies [] -> "SCRIPT ACCEPTS THEN TRUE"
@@ -610,6 +616,10 @@ let placeholders_for_predicate = function
   | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
       ([], [], token_name_placeholders_of_operand asset_name,
        integer_placeholders_of_operand expected, [], [])
+  | BlasterMintAssetTotalQuantity (policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [], [])
 
 let placeholders_for_theorem theorem =
   match theorem.conclusion with
@@ -1001,6 +1011,9 @@ def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptCon
   | some cs => cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint
   | none => 0
 
+def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=
+  cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint
+
 def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=
   ownCurrencySymbol ctx = some expected
 
@@ -1153,6 +1166,12 @@ let predicate_expr ~program = function
   | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
       Printf.sprintf
         "cabolMintCurrentPolicyAssetTotalQuantity (%s) ctx = %s"
+        (lean_token_name_operand asset_name)
+        (lean_integer_operand expected)
+  | BlasterMintAssetTotalQuantity (policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "cabolMintAssetTotalQuantity (%s) (%s) ctx = %s"
+        (lean_bytes_operand policy_id)
         (lean_token_name_operand asset_name)
         (lean_integer_operand expected)
 

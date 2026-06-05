@@ -98,8 +98,10 @@ This document summarizes the extended CABOL syntax features that have been imple
   qualification to disambiguate datum/redeemer fields and can state
   validity-window lower and upper bounds, selected UTxO membership,
   current-policy mint assertions such as `MINT CONTAINING ASSET
-  CURRENT-POLICY-ID "POOL" TOTAL-QUANTITY 1`, and output asset-total
-  assertions; `make test-blaster` proves the smoke theorem when `lake` is
+  CURRENT-POLICY-ID "POOL" TOTAL-QUANTITY 1`, arbitrary-policy mint
+  asset assertions such as `MINT CONTAINING ASSET "abcd" "POOL"
+  TOTAL-QUANTITY 1`, and output asset-total assertions; `make
+  test-blaster` proves the smoke theorem when `lake` is
   available
 
 ## Partially Implemented Features

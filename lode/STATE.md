@@ -122,9 +122,10 @@ Current 2026-06-05 syntax / maintenance round:
     TOTAL-QUANTITY ...` over matching output values, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
     fields, and decoded integer expected quantities. Minting theorems
-    can assert `MINT CONTAINING ASSET CURRENT-POLICY-ID ...
-    TOTAL-QUANTITY ...` over `txInfoMint` with decoder-backed
-    asset-name fields and decoded integer expected quantities. Spending datum fields from
+    can assert `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
+    over `txInfoMint` with decoder-backed policy-id / asset-name
+    fields and decoded integer expected quantities; `CURRENT-POLICY-ID`
+    remains a special policy operand lowered through `ownCurrencySymbol`. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,

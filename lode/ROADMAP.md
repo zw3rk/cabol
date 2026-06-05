@@ -63,9 +63,11 @@ predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
 They can also assert
-`MINT CONTAINING ASSET CURRENT-POLICY-ID ... TOTAL-QUANTITY ...`
-against exact token-name quantities in `txInfoMint`, with literal or
-decoder-backed asset-name and integer quantity operands.
+`MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` against exact
+token-name quantities in `txInfoMint`, with literal or
+decoder-backed policy-id, asset-name, and integer quantity operands.
+`CURRENT-POLICY-ID` remains a first-class policy operand and lowers
+through `ownCurrencySymbol`.
 Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
 literal values or decoder-backed integer fields, and
 `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
@@ -203,8 +205,9 @@ pinned proof dependencies.
   with selected script-hash constants and decoder-backed policy-id,
   asset-name, and integer quantity fields.
   Mint asset-total theorems can assert
-  `MINT CONTAINING ASSET CURRENT-POLICY-ID ... TOTAL-QUANTITY ...`
-  with decoder-backed asset-name and integer quantity fields.
+  `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with
+  decoder-backed policy-id, asset-name, and integer quantity fields;
+  the `CURRENT-POLICY-ID` policy operand remains supported.
   Spending datum fields and redeemer fields, including
   nested group fields, are decoder-backed, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`

@@ -340,6 +340,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster mint-asset theorem fixture generation${NC}"
 
+mint_policy_asset_src="test/contracts/blaster_mint_policy_asset_theorem_test.cabol"
+mint_policy_asset_uplc="$TMPDIR/blaster_mint_policy_asset_theorem_test.uplc"
+mint_policy_asset_project="$TMPDIR/blaster-mint-policy-asset"
+mint_policy_asset_spec="$mint_policy_asset_project/CabolBlaster/Spec.lean"
+mint_policy_asset_theorems="$mint_policy_asset_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$mint_policy_asset_src" -o "$mint_policy_asset_uplc" --blaster "$mint_policy_asset_project" >/dev/null
+
+for path in \
+  "$mint_policy_asset_project/lakefile.lean" \
+  "$mint_policy_asset_project/lean-toolchain" \
+  "$mint_policy_asset_project/CabolBlaster.lean" \
+  "$mint_policy_asset_project/artifacts/blaster_mint_policy_asset_theorem_test.uplc" \
+  "$mint_policy_asset_project/artifacts/blaster_mint_policy_asset_theorem_test.flat" \
+  "$mint_policy_asset_project/artifacts/blaster_mint_policy_asset_theorem_test.single-cbor.hex" \
+  "$mint_policy_asset_spec" \
+  "$mint_policy_asset_theorems" \
+  "$mint_policy_asset_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster mint-policy-asset artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_policy_id_of_mint_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolTokenName_expected_asset_name_of_mint_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'match cabolRedeemerBytesPathField [1] ctx with' \
+  'def cabolInteger_expected_quantity_of_mint_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [2] ctx with' \
+  'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=' \
+  'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
+do
+  if ! grep -qF "$expected" "$mint_policy_asset_spec"; then
+    echo -e "${RED}missing mint-policy-asset Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$mint_policy_asset_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolBytes_expected_policy_id_of_mint_redeemer' \
+  'opaque cabolTokenName_expected_asset_name_of_mint_redeemer' \
+  'opaque cabolInteger_expected_quantity_of_mint_redeemer'
+do
+  if grep -qF "$forbidden" "$mint_policy_asset_spec"; then
+    echo -e "${RED}unexpected mint-policy-asset Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$mint_policy_asset_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem mint_success_mints_expected_policy_asset' \
+  'cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_mint_redeemer ctx) (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$mint_policy_asset_theorems"; then
+    echo -e "${RED}missing mint-policy-asset Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$mint_policy_asset_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster mint-policy-asset theorem fixture generation${NC}"
+
 input_utxo_src="test/contracts/blaster_input_utxo_redeemer_theorem_test.cabol"
 input_utxo_uplc="$TMPDIR/blaster_input_utxo_redeemer_theorem_test.uplc"
 input_utxo_project="$TMPDIR/blaster-input-utxo-redeemer"
@@ -1060,6 +1127,14 @@ echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake mint-asset spec build${NC}"
+
+(
+  cd "$mint_policy_asset_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake mint-policy-asset spec build${NC}"
 
 (
   cd "$input_utxo_project"
