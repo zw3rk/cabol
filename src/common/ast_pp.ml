@@ -628,6 +628,9 @@ let show_blaster_predicate = function
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)
+  | BlasterCurrentCertIndexIs expected ->
+      Printf.sprintf "CURRENT-CERT-INDEX IS %s"
+        (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
         (show_operand expected)

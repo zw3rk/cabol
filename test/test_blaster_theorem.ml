@@ -181,6 +181,88 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-POLICY-ID-BAD-FIELD-THEOREM-TEST.
 |}
 
+let cert_index_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-INDEX-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 EXPECTED-CERT-INDEX PIC S9(18) USAGE COMP-5.
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-EXPECTED-INDEX.
+   FOR CERTIFYING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERT-INDEX IS EXPECTED-CERT-INDEX OF CERT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-INDEX-THEOREM-TEST.
+|}
+
+let cert_index_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-INDEX-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-LITERAL-INDEX.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERT-INDEX IS 2.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-INDEX-LITERAL-THEOREM-TEST.
+|}
+
+let cert_index_bytes_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-INDEX-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 EXPECTED-CERT-INDEX PIC X(56) USAGE POLICY-ID.
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-BAD-INDEX-FIELD.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERT-INDEX IS EXPECTED-CERT-INDEX OF CERT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-INDEX-BAD-FIELD-THEOREM-TEST.
+|}
+
 let nested_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-NESTED-DATUM-THEOREM-TEST.
@@ -800,6 +882,48 @@ let test_generator_rejects_current_policy_id_integer_field _ =
        "Blaster theorem field EXPECTED-POLICY-ID OF POLICY-REDEEMER is used as bytes, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_cert_index_field _ =
+  let program = parse cert_index_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_cert_index.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-CERT-INDEX IS EXPECTED-CERT-INDEX OF CERT-REDEEMER";
+  assert_contains spec
+    "def cabolInteger_expected_cert_index_of_cert_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentCertIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .CertifyingScript idx _ => idx = expected";
+  assert_contains lean
+    "cabolCurrentCertIndexIs (cabolInteger_expected_cert_index_of_cert_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_cert_index_of_cert_redeemer"
+
+let test_generated_current_cert_index_literal_has_no_placeholder _ =
+  let program = parse cert_index_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_cert_index_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_2";
+  assert_contains lean "cabolCurrentCertIndexIs (2) ctx"
+
+let test_generator_rejects_current_cert_index_bytes_field _ =
+  let program = parse cert_index_bytes_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-CERT-INDEX OF CERT-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_purpose_mismatch _ =
   let mismatched_theorem =
     String.concat "\n" [
@@ -865,6 +989,12 @@ let suite =
       test_generated_current_policy_id_literal_has_no_placeholder;
     "generator_rejects_current_policy_id_integer_field" >::
       test_generator_rejects_current_policy_id_integer_field;
+    "generated_spec_lowers_current_cert_index_field" >::
+      test_generated_spec_lowers_current_cert_index_field;
+    "generated_current_cert_index_literal_has_no_placeholder" >::
+      test_generated_current_cert_index_literal_has_no_placeholder;
+    "generator_rejects_current_cert_index_bytes_field" >::
+      test_generator_rejects_current_cert_index_bytes_field;
     "generator_rejects_purpose_mismatch" >::
       test_generator_rejects_purpose_mismatch;
   ]

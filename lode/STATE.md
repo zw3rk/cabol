@@ -92,7 +92,9 @@ Current 2026-06-05 syntax / maintenance round:
     theorem language also accepts `IF SCRIPT ACCEPTS THEN TRUE.`
     for proof-pipeline smoke obligations, and minting theorems can
     assert `CURRENT-POLICY-ID IS ...` against decoder-backed redeemer
-    bytes fields or literal policy ids. Spending datum fields from
+    bytes fields or literal policy ids. Certifying theorems can assert
+    `CURRENT-CERT-INDEX IS ...` against literal values or
+    decoder-backed integer fields. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,

@@ -106,6 +106,8 @@ let show_predicate = function
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s" id (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
+  | BlasterCurrentCertIndexIs expected ->
+      Printf.sprintf "CURRENT-CERT-INDEX IS %s" (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
         (show_operand expected)
@@ -419,6 +421,8 @@ let placeholders_for_predicate = function
       ([], [], integer_placeholders_of_operand expected, [id])
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [])
+  | BlasterCurrentCertIndexIs expected ->
+      ([], [], integer_placeholders_of_operand expected, [])
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       ([], [], integer_placeholders_of_operand expected, [])
@@ -666,6 +670,11 @@ def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=
 def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=
   ownCurrencySymbol ctx = some expected
 
+def cabolCurrentCertIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .CertifyingScript idx _ => idx = expected
+  | _ => False
+
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
   | some range => isEntirelyAfter deadline range = true
@@ -705,6 +714,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentPolicyIdIs (%s) ctx"
         (lean_bytes_operand expected)
+  | BlasterCurrentCertIndexIs expected ->
+      Printf.sprintf
+        "cabolCurrentCertIndexIs (%s) ctx"
+        (lean_integer_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf
         "cabolMintCurrentPolicyAssetCount ctx = %s"

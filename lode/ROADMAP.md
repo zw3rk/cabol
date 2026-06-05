@@ -62,6 +62,8 @@ predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
 `VALIDITY-RANGE END IS BEFORE ...`. Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
+Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
+literal values or decoder-backed integer fields.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and

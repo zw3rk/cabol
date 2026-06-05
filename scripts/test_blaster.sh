@@ -276,6 +276,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster policy-id theorem fixture generation${NC}"
 
+cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
+cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
+cert_project="$TMPDIR/blaster-cert-index"
+cert_spec="$cert_project/CabolBlaster/Spec.lean"
+cert_theorems="$cert_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$cert_src" -o "$cert_uplc" --blaster "$cert_project" >/dev/null
+
+for path in \
+  "$cert_project/lakefile.lean" \
+  "$cert_project/lean-toolchain" \
+  "$cert_project/CabolBlaster.lean" \
+  "$cert_project/artifacts/blaster_cert_index_theorem_test.uplc" \
+  "$cert_project/artifacts/blaster_cert_index_theorem_test.flat" \
+  "$cert_project/artifacts/blaster_cert_index_theorem_test.single-cbor.hex" \
+  "$cert_spec" \
+  "$cert_theorems" \
+  "$cert_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster cert-index artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_cert_index_of_cert_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentCertIndexIs' \
+  '| .CertifyingScript idx _ => idx = expected'
+do
+  if ! grep -qF "$expected" "$cert_spec"; then
+    echo -e "${RED}missing cert-index Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem cert_success_uses_expected_index' \
+  'cabolCurrentCertIndexIs (cabolInteger_expected_cert_index_of_cert_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$cert_theorems"; then
+    echo -e "${RED}missing cert-index Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster cert-index theorem fixture generation${NC}"
+
 if [ -z "$LAKE" ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0

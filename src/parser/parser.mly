@@ -517,9 +517,16 @@ blaster_predicate:
           expect_keyword "CURRENT-POLICY-ID" contained;
           BlasterMintCurrentPolicyTotalQuantity expected
     }
-  | current_policy = IDENTIFIER IS expected = operand
-    { expect_keyword "CURRENT-POLICY-ID" current_policy;
-      BlasterCurrentPolicyIdIs expected }
+  | current = IDENTIFIER IS expected = operand
+    {
+      match String.uppercase_ascii current with
+      | "CURRENT-POLICY-ID" -> BlasterCurrentPolicyIdIs expected
+      | "CURRENT-CERT-INDEX" -> BlasterCurrentCertIndexIs expected
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected CURRENT-POLICY-ID or CURRENT-CERT-INDEX, got %s"
+            current)
+    }
 
 blaster_field_operand:
   | id = IDENTIFIER { OpIdentifier id }
