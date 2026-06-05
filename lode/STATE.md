@@ -56,6 +56,11 @@ Current 2026-06-05 syntax / maintenance round:
     `CALL "count-signatures-in" USING present signer ...
     RETURNING n`; `multisig_rotation` now uses it and
     `count_signatures_in_test.cabol` covers the focused behavior.
+
+  - `919824a` decodes Blaster theorem references to `*-REDEEMER`
+    linkage-record fields through `ctx.scriptContextRedeemer`,
+    rejects ambiguous datum/redeemer theorem leaf names, and adds a
+    corpus fixture plus smoke checks for nested redeemer fields.
   - Source-map repeated-use precision improved: the source-map
     printer now consumes split use-site queues for source-level
     `Var` spans instead of pinning every repeated identifier use to
