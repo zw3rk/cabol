@@ -95,7 +95,9 @@ Current 2026-06-05 syntax / maintenance round:
     bytes fields or literal policy ids. Certifying theorems can assert
     `CURRENT-CERT-INDEX IS ...` against literal values or
     decoder-backed integer fields, and proposing theorems can assert
-    `CURRENT-PROPOSAL-INDEX IS ...` the same way. Spending datum fields from
+    `CURRENT-PROPOSAL-INDEX IS ...` the same way. Rewarding theorems
+    can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
+    decoder-backed bytes fields or literal hashes. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,

@@ -452,6 +452,7 @@ and blaster_predicate =
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentCertIndexIs of operand
   | BlasterCurrentProposalIndexIs of operand
+  | BlasterCurrentStakeCredentialScriptHashIs of operand
   | BlasterMintCurrentPolicyAssetCount of operand
   | BlasterMintCurrentPolicyTotalQuantity of operand
 

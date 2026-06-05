@@ -378,6 +378,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-index theorem fixture generation${NC}"
 
+stake_src="test/contracts/blaster_stake_credential_theorem_test.cabol"
+stake_uplc="$TMPDIR/blaster_stake_credential_theorem_test.uplc"
+stake_project="$TMPDIR/blaster-stake-credential"
+stake_spec="$stake_project/CabolBlaster/Spec.lean"
+stake_theorems="$stake_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$stake_src" -o "$stake_uplc" --blaster "$stake_project" >/dev/null
+
+for path in \
+  "$stake_project/lakefile.lean" \
+  "$stake_project/lean-toolchain" \
+  "$stake_project/CabolBlaster.lean" \
+  "$stake_project/artifacts/blaster_stake_cred_theorem_test.uplc" \
+  "$stake_project/artifacts/blaster_stake_cred_theorem_test.flat" \
+  "$stake_project/artifacts/blaster_stake_cred_theorem_test.single-cbor.hex" \
+  "$stake_spec" \
+  "$stake_theorems" \
+  "$stake_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_stake_script_hash_of_reward_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentStakeCredentialScriptHashIs' \
+  '| .RewardingScript (.ScriptCredential sh) => sh = expected'
+do
+  if ! grep -qF "$expected" "$stake_spec"; then
+    echo -e "${RED}missing stake-credential Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem reward_success_uses_expected_stake_script' \
+  'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$stake_theorems"; then
+    echo -e "${RED}missing stake-credential Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential theorem fixture generation${NC}"
+
 if [ -z "$LAKE" ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0

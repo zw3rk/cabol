@@ -528,6 +528,11 @@ blaster_predicate:
             "Expected CURRENT-POLICY-ID, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
             current)
     }
+  | current = IDENTIFIER SCRIPT_HASH IS expected = operand
+    {
+      expect_keyword "CURRENT-STAKE-CRED" current;
+      BlasterCurrentStakeCredentialScriptHashIs expected
+    }
 
 blaster_field_operand:
   | id = IDENTIFIER { OpIdentifier id }

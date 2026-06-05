@@ -110,6 +110,9 @@ let show_predicate = function
       Printf.sprintf "CURRENT-CERT-INDEX IS %s" (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s" (show_operand expected)
+  | BlasterCurrentStakeCredentialScriptHashIs expected ->
+      Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
+        (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
         (show_operand expected)
@@ -427,6 +430,8 @@ let placeholders_for_predicate = function
       ([], [], integer_placeholders_of_operand expected, [])
   | BlasterCurrentProposalIndexIs expected ->
       ([], [], integer_placeholders_of_operand expected, [])
+  | BlasterCurrentStakeCredentialScriptHashIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [])
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       ([], [], integer_placeholders_of_operand expected, [])
@@ -684,6 +689,11 @@ def cabolCurrentProposalIndexIs (expected : Integer) (ctx : ScriptContext) : Pro
   | .ProposingScript idx _ => idx = expected
   | _ => False
 
+def cabolCurrentStakeCredentialScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .RewardingScript (.ScriptCredential sh) => sh = expected
+  | _ => False
+
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
   | some range => isEntirelyAfter deadline range = true
@@ -731,6 +741,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalIndexIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentStakeCredentialScriptHashIs expected ->
+      Printf.sprintf
+        "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
+        (lean_bytes_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf
         "cabolMintCurrentPolicyAssetCount ctx = %s"
