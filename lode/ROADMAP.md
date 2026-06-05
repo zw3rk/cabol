@@ -52,7 +52,9 @@ generator targets Blaster's V3 `ScriptContext` API and emits
 references are decoder-backed for flat spending `*-DATUM` linkage
 records and remain generated opaque placeholders for nested fields,
 redeemer fields, and other script-purpose-specific inputs until
-broader Lean decoder generation is added.
+broader Lean decoder generation is added. `make test-blaster`
+validates generated artifacts and will run `lake update && lake
+build` once Lean/Lake is available in the developer environment.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -133,8 +135,8 @@ broader Lean decoder generation is added.
   Deferred follow-up: generate Lean decoders for nested datum
   records, redeemers, and other script-purpose-specific inputs,
   replace the remaining opaque field placeholders with
-  decoder-backed expressions, run at least one tiny `lake build`,
-  and decide how proof fixtures enter CI.
+  decoder-backed expressions, run at least one tiny `lake build`
+  via `make test-blaster`, and decide how proof fixtures enter CI.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .

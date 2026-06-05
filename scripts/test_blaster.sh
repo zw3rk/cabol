@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Generate a Blaster verification project from an annotated CABOL
+# contract and sanity-check the emitted Lake/Lean surface. If Lake is
+# available, also run the generated proof project.
+#
+# Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+# Licensed under Apache 2.0
+
+set -euo pipefail
+
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+CABOL=${CABOL:-_build/install/default/bin/cabol}
+if [ ! -x "$CABOL" ]; then
+  echo -e "${RED}cabol exe not found at $CABOL; run 'dune build' first${NC}" >&2
+  exit 1
+fi
+
+TMPDIR=$(mktemp -d)
+trap 'rm -rf "$TMPDIR"' EXIT
+
+src="test/contracts/blaster_theorem_test.cabol"
+uplc="$TMPDIR/blaster_theorem_test.uplc"
+project="$TMPDIR/blaster"
+spec="$project/CabolBlaster/Spec.lean"
+theorems="$project/CabolBlaster/Theorems.lean"
+manifest="$project/manifest.json"
+
+"$CABOL" compile "$src" -o "$uplc" --blaster "$project" >/dev/null
+
+for path in \
+  "$project/lakefile.lean" \
+  "$project/lean-toolchain" \
+  "$project/artifacts/blaster_theorem_test.uplc" \
+  "$project/artifacts/blaster_theorem_test.flat" \
+  "$project/artifacts/blaster_theorem_test.single-cbor.hex" \
+  "$spec" \
+  "$theorems" \
+  "$manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import CabolBlaster.Spec' \
+  'theorem vesting_success_implies_unlock_conditions' \
+  'forall (ctx : ScriptContext),' \
+  'validScriptContext ctx ->' \
+  'isSuccessful (applied_blaster_theorem_test.prop ctx) ->' \
+  'by' \
+  'blaster'
+do
+  if ! grep -q "$expected" "$theorems"; then
+    echo -e "${RED}missing Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolSpendingDatum' \
+  'def cabolDatumBytesField' \
+  'def cabolPubKeyHash_beneficiary_pkh' \
+  'match cabolDatumBytesField 0 ctx with' \
+  'def cabolInteger_deadline_timestamp' \
+  'match cabolDatumIntegerField 1 ctx with' \
+  'def cabolValidityRangeStartAfter'
+do
+  if ! grep -q "$expected" "$spec"; then
+    echo -e "${RED}missing Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"singleCborHex": "artifacts/blaster_theorem_test.single-cbor.hex"' \
+  '"spec": "CabolBlaster/Spec.lean"' \
+  '"theorems": "CabolBlaster/Theorems.lean"'
+do
+  if ! grep -q "$expected" "$manifest"; then
+    echo -e "${RED}missing manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster project generation${NC}"
+
+LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
+if [ -z "$LAKE" ]; then
+  echo -e "${YELLOW}⚠ lake not found; skipped Blaster Lake build${NC}"
+  exit 0
+fi
+
+(
+  cd "$project"
+  "$LAKE" update
+  "$LAKE" build
+)
+
+echo -e "${GREEN}✓ Blaster Lake build${NC}"

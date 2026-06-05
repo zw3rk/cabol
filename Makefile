@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -214,6 +214,9 @@ test-blueprints: ## Generate + parse-validate CIP-57 blueprints for every contra
 
 test-cip171: ## Generate + validate CIP-0171 source-verification manifest
 	@./scripts/test_cip171.sh
+
+test-blaster: ## Generate Blaster project and run lake build when lake is available
+	@./scripts/test_blaster.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)
 	@echo "Running LSP regression tests..."

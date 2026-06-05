@@ -82,7 +82,11 @@ Current 2026-06-05 syntax / maintenance round:
     into generated Lean accessors; nested fields, redeemer fields,
     and non-spending purpose-specific fields still fall back to
     generated opaque placeholders until broader linkage-record
-    decoder generation lands.
+    decoder generation lands. `make test-blaster` now checks the
+    generated Blaster project surface and runs `lake update &&
+    lake build` when `lake` is available on PATH; current local
+    verification skipped the Lake step because no `lake` executable
+    is installed in the shell.
 
 Round 5 — quick wins (suite 631 → 668):
 
