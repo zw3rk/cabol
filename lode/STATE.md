@@ -79,12 +79,14 @@ Current 2026-06-05 syntax / maintenance round:
     current-policy mint quantity, and validity range checks, and
     writes theorem declarations discharged with `by blaster`. The
     theorem language also accepts `IF SCRIPT ACCEPTS THEN TRUE.`
-    for proof-pipeline smoke obligations. Flat
-    spending datum fields from `*-DATUM` linkage records are decoded
-    into generated Lean accessors; nested fields, redeemer fields,
-    and non-spending purpose-specific fields still fall back to
-    generated opaque placeholders until broader linkage-record
-    decoder generation lands. `make test-blaster` now checks the
+    for proof-pipeline smoke obligations. Spending datum fields from
+    `*-DATUM` linkage records, including nested group fields, are
+    decoded into generated Lean accessors via path-aware `Data.Constr`
+    traversal; ambiguous duplicate datum leaf names fail with an
+    actionable generator error. Redeemer fields and non-spending
+    purpose-specific fields still fall back to generated opaque
+    placeholders until broader linkage-record decoder generation
+    lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, fully builds a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the

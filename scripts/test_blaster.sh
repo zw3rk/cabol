@@ -68,7 +68,7 @@ for expected in \
   'by' \
   'blaster (timeout: 10)'
 do
-  if ! grep -q "$expected" "$theorems"; then
+  if ! grep -qF "$expected" "$theorems"; then
     echo -e "${RED}missing Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$theorems" >&2
     exit 1
@@ -77,14 +77,15 @@ done
 
 for expected in \
   'def cabolSpendingDatum' \
+  'def cabolDataPathField' \
   'def cabolDatumBytesField' \
   'def cabolPubKeyHash_beneficiary_pkh' \
-  'match cabolDatumBytesField 0 ctx with' \
+  'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolInteger_deadline_timestamp' \
-  'match cabolDatumIntegerField 1 ctx with' \
+  'match cabolDatumIntegerPathField [1] ctx with' \
   'def cabolValidityRangeStartAfter'
 do
-  if ! grep -q "$expected" "$spec"; then
+  if ! grep -qF "$expected" "$spec"; then
     echo -e "${RED}missing Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$spec" >&2
     exit 1
@@ -97,7 +98,7 @@ for expected in \
   '"spec": "CabolBlaster/Spec.lean"' \
   '"theorems": "CabolBlaster/Theorems.lean"'
 do
-  if ! grep -q "$expected" "$manifest"; then
+  if ! grep -qF "$expected" "$manifest"; then
     echo -e "${RED}missing manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$manifest" >&2
     exit 1
@@ -137,7 +138,7 @@ for expected in \
   'True := by' \
   'blaster (timeout: 10)'
 do
-  if ! grep -q "$expected" "$proof_theorems"; then
+  if ! grep -qF "$expected" "$proof_theorems"; then
     echo -e "${RED}missing proof Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proof_theorems" >&2
     exit 1

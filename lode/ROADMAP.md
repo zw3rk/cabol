@@ -49,11 +49,12 @@ with explicit ledger-context assumptions and purpose selection.
 project scaffold next to the compiled UPLC artifacts. The current
 generator targets Blaster's V3 `ScriptContext` API and emits
 `Spec.lean` helpers plus theorem declarations; datum/redeemer-field
-references are decoder-backed for flat spending `*-DATUM` linkage
-records and remain generated opaque placeholders for nested fields,
-redeemer fields, and other script-purpose-specific inputs until
-broader Lean decoder generation is added. `IF SCRIPT ACCEPTS THEN
-TRUE.` is supported as a proof-pipeline smoke theorem. `make
+references are decoder-backed for spending `*-DATUM` linkage records,
+including nested group fields via generated path-aware `Data.Constr`
+traversal. Redeemer fields and other script-purpose-specific inputs
+remain generated opaque placeholders until broader Lean decoder
+generation is added. `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
+proof-pipeline smoke theorem. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run `lake update && lake build` on
 `blaster_true_theorem_test`, which currently reaches Blaster's
@@ -136,14 +137,14 @@ dev shell so `elan` is on PATH before using the Lake portion locally.
   theorem annotations and `--blaster` Lake project generation exist,
   including V3 `ScriptContext` theorem declarations and concrete
   helper predicates for selected UTxO and current-policy mint
-  assertions. Flat spending datum fields are decoder-backed, and a
-  generated `IF SCRIPT ACCEPTS THEN TRUE.` smoke theorem builds under
-  Lake/Blaster via `make test-blaster`.
-  Deferred follow-up: generate Lean decoders for nested datum
-  records, redeemers, and other script-purpose-specific inputs,
-  replace the remaining opaque field placeholders with
-  decoder-backed expressions, and make at least one predicate-bearing
-  vesting or minting theorem prove reliably enough for CI.
+  assertions. Spending datum fields, including nested group fields,
+  are decoder-backed, and a generated `IF SCRIPT ACCEPTS THEN TRUE.`
+  smoke theorem builds under Lake/Blaster via `make test-blaster`.
+  Deferred follow-up: generate Lean decoders for redeemers and other
+  script-purpose-specific inputs, replace the remaining opaque field
+  placeholders with decoder-backed expressions, and make at least one
+  predicate-bearing vesting or minting theorem prove reliably enough
+  for CI.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .

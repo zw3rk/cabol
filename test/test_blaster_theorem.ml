@@ -99,6 +99,72 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-THEOREM-TEST.
 |}
 
+let nested_datum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-NESTED-DATUM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 NESTED-DATUM.
+   05 OWNER.
+      10 BENEFICIARY-PKH PIC X(56).
+   05 TERMS.
+      10 DEADLINE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 NESTED-REDEEMER.
+   05 FILLER PIC X(1).
+01 NESTED-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM NESTED-SUCCESS-IMPLIES-DATUM-FACTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY BENEFICIARY-PKH
+       AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP.
+END-THEOREM.
+
+END CONTRACT BLASTER-NESTED-DATUM-THEOREM-TEST.
+|}
+
+let ambiguous_datum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-AMBIGUOUS-DATUM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 AMBIG-DATUM.
+   05 PRIMARY.
+      10 AMOUNT PIC S9(18) USAGE COMP-5.
+   05 BACKUP.
+      10 AMOUNT PIC S9(18) USAGE COMP-5.
+01 AMBIG-REDEEMER.
+   05 FILLER PIC X(1).
+01 AMBIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM AMBIGUOUS-FIELD.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER AMOUNT.
+END-THEOREM.
+
+END CONTRACT BLASTER-AMBIGUOUS-DATUM-THEOREM-TEST.
+|}
+
 let parse code =
   match Cabol_parser.Parse.parse_string ~filename:"blaster_test.cabol" code with
   | Ok program -> program
@@ -125,6 +191,11 @@ let assert_contains haystack needle =
   assert_bool
     (Printf.sprintf "expected generated text to contain: %s" needle)
     (string_contains haystack needle)
+
+let assert_not_contains haystack needle =
+  assert_bool
+    (Printf.sprintf "expected generated text not to contain: %s" needle)
+    (not (string_contains haystack needle))
 
 let compile_to_uplc program =
   Cabol_cps.Transform_utils.reset_var_counter ();
@@ -225,10 +296,10 @@ let test_generated_spending_theorem_uses_v3_context _ =
   in
   assert_contains spec
     "def cabolPubKeyHash_beneficiary_pkh (ctx : ScriptContext) : PubKeyHash :=";
-  assert_contains spec "match cabolDatumBytesField 0 ctx with";
+  assert_contains spec "match cabolDatumBytesPathField [0] ctx with";
   assert_contains spec
     "def cabolInteger_deadline_timestamp (ctx : ScriptContext) : Integer :=";
-  assert_contains spec "match cabolDatumIntegerField 1 ctx with";
+  assert_contains spec "match cabolDatumIntegerPathField [1] ctx with";
   assert_contains lean "import CabolBlaster.Spec";
   assert_contains lean "forall (ctx : ScriptContext),";
   assert_contains lean "validScriptContext ctx ->";
@@ -255,6 +326,24 @@ let test_generated_true_theorem _ =
   assert_contains lean "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
   assert_contains lean "True := by";
   assert_contains lean "by\n  blaster (timeout: 10)"
+
+let test_generated_spec_decodes_nested_datum_fields _ =
+  let program = parse nested_datum_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  assert_contains spec "def cabolDataPathField : List Nat -> Data -> Option Data";
+  assert_contains spec
+    "match cabolDatumBytesPathField [0, 0] ctx with";
+  assert_contains spec
+    "match cabolDatumIntegerPathField [1, 0] ctx with";
+  assert_not_contains spec "opaque cabolPubKeyHash_beneficiary_pkh";
+  assert_not_contains spec "opaque cabolInteger_deadline_timestamp"
+
+let test_generator_rejects_ambiguous_datum_field _ =
+  let program = parse ambiguous_datum_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field AMOUNT is ambiguous in the datum; rename duplicate datum fields or use a unique theorem field name")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_root_module _ =
   assert_contains Cabol_blaster.Blaster_gen.root_source
@@ -316,6 +405,10 @@ let suite =
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
     "generated_true_theorem" >:: test_generated_true_theorem;
+    "generated_spec_decodes_nested_datum_fields" >::
+      test_generated_spec_decodes_nested_datum_fields;
+    "generator_rejects_ambiguous_datum_field" >::
+      test_generator_rejects_ambiguous_datum_field;
     "generated_root_module" >:: test_generated_root_module;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
