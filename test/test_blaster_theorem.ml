@@ -186,6 +186,103 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
 |}
 
+let spending_current_utxo_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-UTXO-REDEEMER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-UTXO.
+      10 EXPECTED-TX-HASH PIC X(64) USAGE TX-HASH.
+      10 EXPECTED-TX-INDEX PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-EXPECTED-UTXO.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-SPENDING-UTXO IS EXPECTED-UTXO OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-UTXO-REDEEMER-THEOREM-TEST.
+|}
+
+let spending_current_utxo_selected_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-UTXO-SELECTED-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT EXPECTED-UTXO ASSIGN TO
+        UTXO-REFERENCE "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000#1".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-SELECTED-UTXO.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-SPENDING-UTXO IS EXPECTED-UTXO.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-UTXO-SELECTED-THEOREM-TEST.
+|}
+
+let spending_current_utxo_bad_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-UTXO-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-UTXO PIC X(56) USAGE POLICY-ID.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-UTXO.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-SPENDING-UTXO IS EXPECTED-UTXO OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-UTXO-BAD-FIELD-THEOREM-TEST.
+|}
+
 let minting_policy_id_literal_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ID-LITERAL-THEOREM-TEST.
@@ -1508,6 +1605,51 @@ let test_generator_rejects_input_utxo_ref_bytes_field _ =
        "Blaster theorem field AUTH-UTXO OF CLAIM-REDEEMER is used as TxOutRef, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_spending_utxo_field _ =
+  let program = parse spending_current_utxo_redeemer_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_spending_utxo_redeemer.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-SPENDING-UTXO IS EXPECTED-UTXO OF SPEND-REDEEMER";
+  assert_contains spec
+    "def cabolUtxoRef_expected_utxo_of_spend_redeemer (ctx : ScriptContext) : TxOutRef :=";
+  assert_contains spec
+    "match cabolRedeemerTxOutRefPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentSpendingUtxoIs (expected : TxOutRef) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .SpendingScript ref _ => ref = expected";
+  assert_contains lean
+    "cabolCurrentSpendingUtxoIs (cabolUtxoRef_expected_utxo_of_spend_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolUtxoRef_expected_utxo_of_spend_redeemer"
+
+let test_generated_current_spending_utxo_selected_binding _ =
+  let program = parse spending_current_utxo_selected_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_spending_utxo_selected.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := \"111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000\", txOutRefIdx := 1 }";
+  assert_contains lean
+    "cabolCurrentSpendingUtxoIs cabolUtxoRef_expected_utxo ctx";
+  assert_not_contains spec "opaque cabolUtxoRef_expected_utxo"
+
+let test_generator_rejects_current_spending_utxo_bytes_field _ =
+  let program = parse spending_current_utxo_bad_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-UTXO OF SPEND-REDEEMER is used as TxOutRef, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_policy_id_field _ =
   let program = parse minting_policy_id_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -1957,6 +2099,12 @@ let suite =
       test_generated_spec_lowers_redeemer_utxo_ref_field;
     "generator_rejects_input_utxo_ref_bytes_field" >::
       test_generator_rejects_input_utxo_ref_bytes_field;
+    "generated_spec_lowers_current_spending_utxo_field" >::
+      test_generated_spec_lowers_current_spending_utxo_field;
+    "generated_current_spending_utxo_selected_binding" >::
+      test_generated_current_spending_utxo_selected_binding;
+    "generator_rejects_current_spending_utxo_bytes_field" >::
+      test_generator_rejects_current_spending_utxo_bytes_field;
     "generated_spec_lowers_current_policy_id_field" >::
       test_generated_spec_lowers_current_policy_id_field;
     "generated_current_policy_id_literal_has_no_placeholder" >::

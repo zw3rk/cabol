@@ -628,6 +628,9 @@ let show_blaster_predicate = function
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)
+  | BlasterCurrentSpendingUtxoIs expected ->
+      Printf.sprintf "CURRENT-SPENDING-UTXO IS %s"
+        (show_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
         (show_operand expected)

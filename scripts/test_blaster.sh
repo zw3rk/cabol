@@ -340,6 +340,63 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster input-utxo theorem fixture generation${NC}"
 
+spending_utxo_src="test/contracts/blaster_spending_utxo_theorem_test.cabol"
+spending_utxo_uplc="$TMPDIR/blaster_spending_utxo_theorem_test.uplc"
+spending_utxo_project="$TMPDIR/blaster-spending-utxo"
+spending_utxo_spec="$spending_utxo_project/CabolBlaster/Spec.lean"
+spending_utxo_theorems="$spending_utxo_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$spending_utxo_src" -o "$spending_utxo_uplc" --blaster "$spending_utxo_project" >/dev/null
+
+for path in \
+  "$spending_utxo_project/lakefile.lean" \
+  "$spending_utxo_project/lean-toolchain" \
+  "$spending_utxo_project/CabolBlaster.lean" \
+  "$spending_utxo_project/artifacts/blaster_spending_utxo_theorem_test.uplc" \
+  "$spending_utxo_project/artifacts/blaster_spending_utxo_theorem_test.flat" \
+  "$spending_utxo_project/artifacts/blaster_spending_utxo_theorem_test.single-cbor.hex" \
+  "$spending_utxo_spec" \
+  "$spending_utxo_theorems" \
+  "$spending_utxo_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster spending-utxo artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolUtxoRef_expected_utxo_of_spend_redeemer' \
+  'match cabolRedeemerTxOutRefPathField [0] ctx with' \
+  'def cabolCurrentSpendingUtxoIs' \
+  '| .SpendingScript ref _ => ref = expected'
+do
+  if ! grep -qF "$expected" "$spending_utxo_spec"; then
+    echo -e "${RED}missing spending-utxo Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$spending_utxo_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF 'opaque cabolUtxoRef_expected_utxo_of_spend_redeemer' "$spending_utxo_spec"; then
+  echo -e "${RED}unexpected spending-utxo Spec.lean opaque reference${NC}" >&2
+  sed 's/^/  /' "$spending_utxo_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  'theorem spend_success_uses_expected_utxo' \
+  'cabolCurrentSpendingUtxoIs (cabolUtxoRef_expected_utxo_of_spend_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$spending_utxo_theorems"; then
+    echo -e "${RED}missing spending-utxo Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$spending_utxo_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster spending-utxo theorem fixture generation${NC}"
+
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
 cert_project="$TMPDIR/blaster-cert-index"
@@ -770,6 +827,14 @@ echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake input-utxo spec build${NC}"
+
+(
+  cd "$spending_utxo_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake spending-utxo spec build${NC}"
 
 (
   cd "$proof_project"

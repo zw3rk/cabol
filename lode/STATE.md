@@ -107,7 +107,9 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed bytes fields or literal hashes. `INPUTS CONTAIN ...
     COUNT ...` can target either selected UTxO constants or
     decoder-backed datum/redeemer `TxOutRef` groups whose first two
-    serialized fields are bytes tx-id and integer output index. Spending datum fields from
+    serialized fields are bytes tx-id and integer output index.
+    Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...`
+    against the same `TxOutRef` operands. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
@@ -121,7 +123,8 @@ Current 2026-06-05 syntax / maintenance round:
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks both the rich predicate-bearing
-    vesting and decoder-backed input-UTxO `CabolBlaster.Spec`
+    vesting, decoder-backed input-UTxO, and current-spending-UTxO
+    `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
     generated smoke theorem valid. Generated Lake projects now pin Lean

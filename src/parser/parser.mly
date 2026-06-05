@@ -529,11 +529,12 @@ blaster_predicate:
     {
       match String.uppercase_ascii current with
       | "CURRENT-POLICY-ID" -> BlasterCurrentPolicyIdIs expected
+      | "CURRENT-SPENDING-UTXO" -> BlasterCurrentSpendingUtxoIs expected
       | "CURRENT-CERT-INDEX" -> BlasterCurrentCertIndexIs expected
       | "CURRENT-PROPOSAL-INDEX" -> BlasterCurrentProposalIndexIs expected
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-POLICY-ID, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
+            "Expected CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
             current)
     }
   | current = IDENTIFIER SCRIPT_HASH IS expected = operand

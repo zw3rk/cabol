@@ -107,6 +107,8 @@ let show_predicate = function
         (show_operand target) (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
+  | BlasterCurrentSpendingUtxoIs expected ->
+      Printf.sprintf "CURRENT-SPENDING-UTXO IS %s" (show_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
         (show_operand expected)
@@ -485,6 +487,8 @@ let placeholders_for_predicate = function
       ([], [], integer_placeholders_of_operand expected, [target])
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [])
+  | BlasterCurrentSpendingUtxoIs expected ->
+      ([], [], [], [expected])
   | BlasterCurrentCertificateConstrTagIs expected ->
       ([], [], integer_placeholders_of_operand expected, [])
   | BlasterCurrentCertIndexIs expected ->
@@ -788,6 +792,11 @@ def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=
 def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=
   ownCurrencySymbol ctx = some expected
 
+def cabolCurrentSpendingUtxoIs (expected : TxOutRef) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .SpendingScript ref _ => ref = expected
+  | _ => False
+
 def cabolDataConstrTagIs (expected : Integer) (data : Data) : Prop :=
   match data with
   | Data.Constr tag _ => tag = expected
@@ -867,6 +876,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentPolicyIdIs (%s) ctx"
         (lean_bytes_operand expected)
+  | BlasterCurrentSpendingUtxoIs expected ->
+      Printf.sprintf
+        "cabolCurrentSpendingUtxoIs %s ctx"
+        (lean_utxo_operand program expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf
         "cabolCurrentCertificateConstrTagIs (%s) ctx"
