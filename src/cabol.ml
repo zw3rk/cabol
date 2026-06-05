@@ -103,7 +103,8 @@ let maybe_generate_blaster opts program uplc_text =
           "No Blaster theorems declared; skipped %s\n" output_dir
       else begin
         let flat_bytes = pluc_flat_encode uplc_text in
-        Blaster_gen.generate ~program ~uplc_text ~flat_bytes ~output_dir;
+        Cabol_blaster.Blaster_gen.generate
+          ~program ~uplc_text ~flat_bytes ~output_dir;
         Printf.eprintf "Wrote Blaster project %s\n" output_dir
       end
 

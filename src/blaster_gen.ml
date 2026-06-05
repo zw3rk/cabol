@@ -43,6 +43,8 @@ let sanitize_lean_name s =
 
 let lower_lean_name s = sanitize_lean_name (String.lowercase_ascii s)
 
+let lean_string s = Printf.sprintf "%S" s
+
 let show_script_purpose = function
   | Spending -> "SPENDING"
   | Minting -> "MINTING"
@@ -51,6 +53,21 @@ let show_script_purpose = function
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
 
+let validate_theorem_purposes program =
+  let contract_purpose = program.identification.node.script_purpose in
+  program.verification.node.blaster_theorems
+  |> List.iter (fun theorem ->
+       match theorem.node.theorem_purpose with
+       | None -> ()
+       | Some purpose when purpose = contract_purpose -> ()
+       | Some purpose ->
+           failwith
+             (Printf.sprintf
+                "Blaster theorem %s targets %s, but contract purpose is %s"
+                theorem.node.theorem_name
+                (show_script_purpose purpose)
+                (show_script_purpose contract_purpose)))
+
 let lean_input_constructor = function
   | Spending -> "spendingInputs"
   | Minting -> "mintingInputs"
@@ -58,22 +75,6 @@ let lean_input_constructor = function
   | Rewarding -> "rewardingInputs"
   | Voting -> "votingInputs"
   | Proposing -> "proposingInputs"
-
-let lean_input_type = function
-  | Spending -> "SpendingInput"
-  | Minting -> "MintingInput"
-  | Certifying -> "CertifyingInput"
-  | Rewarding -> "RewardingInput"
-  | Voting -> "VotingInput"
-  | Proposing -> "ProposingInput"
-
-let lean_valid_context = function
-  | Spending -> "validSpendingContext"
-  | Minting -> "validMintingContext"
-  | Certifying -> "validCertifyingContext"
-  | Rewarding -> "validRewardingContext"
-  | Voting -> "validVotingContext"
-  | Proposing -> "validProposingContext"
 
 let rec show_operand = function
   | OpIdentifier id -> id
@@ -113,14 +114,235 @@ let show_conclusion = function
       Printf.sprintf "SCRIPT ACCEPTS THEN %s"
         (String.concat " AND " (List.map show_predicate predicates))
 
-let theorem_comment contract_purpose applied_name theorem =
-  let purpose = Option.value theorem.theorem_purpose ~default:contract_purpose in
+let split_once c s =
+  match String.index_opt s c with
+  | None -> None
+  | Some i ->
+      let left = String.sub s 0 i in
+      let right = String.sub s (i + 1) (String.length s - i - 1) in
+      Some (left, right)
+
+let selected_utxo_refs program =
+  program.environment.node.reference_inputs
+  |> List.filter_map (function
+       | SelectUtxo (name, ref_id) -> Some (name, ref_id)
+       | SelectScript _ | SelectReferenceInput _ -> None)
+
+let find_selected_utxo program name =
+  selected_utxo_refs program |> List.assoc_opt name
+
+let lean_utxo_ref_literal name ref_id =
+  match split_once '#' ref_id with
+  | Some (tx_id, idx) ->
+      let idx =
+        match int_of_string_opt idx with
+        | Some n -> n
+        | None ->
+            failwith
+              (Printf.sprintf
+                 "Invalid UTXO reference index for Blaster theorem %s: %s"
+                 name ref_id)
+      in
+      Printf.sprintf
+        "def %s : TxOutRef := { txOutRefId := %s, txOutRefIdx := %d }"
+        ("cabolUtxoRef_" ^ lower_lean_name name)
+        (lean_string tx_id)
+        idx
+  | None ->
+      failwith
+        (Printf.sprintf
+           "Invalid UTXO reference for Blaster theorem %s: %s" name ref_id)
+
+let placeholder_integer_name label =
+  "cabolInteger_" ^ lower_lean_name label
+
+let placeholder_pubkey_name label =
+  "cabolPubKeyHash_" ^ lower_lean_name label
+
+let placeholder_utxo_name label =
+  "cabolUtxoRef_" ^ lower_lean_name label
+
+let lean_integer_operand operand =
+  match operand with
+  | OpInteger n -> string_of_int n
+  | OpIdentifier id -> placeholder_integer_name id ^ " ctx"
+  | _ -> placeholder_integer_name (show_operand operand) ^ " ctx"
+
+let integer_placeholders_of_operand operand =
+  match operand with
+  | OpInteger _ -> []
+  | OpIdentifier id -> [id]
+  | _ -> [show_operand operand]
+
+let unique xs =
+  List.sort_uniq String.compare xs
+
+let placeholders_for_predicate = function
+  | BlasterTransactionSignedBy id -> ([id], [], [])
+  | BlasterValidityRangeStartAfter id -> ([], [id], [])
+  | BlasterInputsContainCount (id, expected) ->
+      ([], integer_placeholders_of_operand expected, [id])
+  | BlasterMintCurrentPolicyAssetCount expected
+  | BlasterMintCurrentPolicyTotalQuantity expected ->
+      ([], integer_placeholders_of_operand expected, [])
+
+let placeholders_for_theorem theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies predicates ->
+      List.fold_left
+        (fun (pkhs, ints, utxos) pred ->
+           let p, i, u = placeholders_for_predicate pred in
+           (p @ pkhs, i @ ints, u @ utxos))
+        ([], [], []) predicates
+
+let placeholders_for_program program =
+  program.verification.node.blaster_theorems
+  |> List.fold_left
+       (fun (pkhs, ints, utxos) theorem ->
+          let p, i, u = placeholders_for_theorem theorem.node in
+          (p @ pkhs, i @ ints, u @ utxos))
+       ([], [], [])
+  |> fun (pkhs, ints, utxos) -> (unique pkhs, unique ints, unique utxos)
+
+let spec_source ~program =
+  validate_theorem_purposes program;
+  let pkhs, ints, utxos = placeholders_for_program program in
+  let known_utxos = selected_utxo_refs program |> List.map fst in
+  let unresolved_utxos =
+    List.filter (fun name -> not (List.mem name known_utxos)) utxos
+  in
+  let pkh_decls =
+    pkhs
+    |> List.map (fun id ->
+         Printf.sprintf
+           "opaque %s : ScriptContext -> PubKeyHash"
+           (placeholder_pubkey_name id))
+    |> String.concat "\n"
+  in
+  let int_decls =
+    ints
+    |> List.map (fun id ->
+         Printf.sprintf
+           "opaque %s : ScriptContext -> Integer"
+           (placeholder_integer_name id))
+    |> String.concat "\n"
+  in
+  let selected_utxo_decls =
+    selected_utxo_refs program
+    |> List.filter (fun (name, _) -> List.mem name utxos)
+    |> List.map (fun (name, ref_id) -> lean_utxo_ref_literal name ref_id)
+    |> String.concat "\n"
+  in
+  let unresolved_utxo_decls =
+    unresolved_utxos
+    |> List.map (fun id ->
+         Printf.sprintf
+           "opaque %s : TxOutRef"
+           (placeholder_utxo_name id))
+    |> String.concat "\n"
+  in
+  let generated_decls =
+    [ pkh_decls; int_decls; selected_utxo_decls; unresolved_utxo_decls ]
+    |> List.filter ((<>) "")
+    |> String.concat "\n\n"
+  in
+  Printf.sprintf
+    {|import CardanoLedgerApi.V3
+import CardanoLedgerApi.IsData.Class
+import PlutusCore.Data
+import PlutusCore.Integer
+
+open CardanoLedgerApi.IsData.Class
+open CardanoLedgerApi.V3
+open PlutusCore.Data (Data)
+open PlutusCore.Integer (Integer)
+
+%s
+
+def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
+  if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0
+
+def cabolTokenCountInValue (cs : CurrencySymbol) (value : Value) : Integer :=
+  match value with
+  | [] => 0
+  | (Data.B cs', Data.Map tokens) :: rest =>
+      if cs == cs' then Int.ofNat tokens.length
+      else cabolTokenCountInValue cs rest
+  | _ :: rest => cabolTokenCountInValue cs rest
+
+def cabolSumTokenQuantities (tokens : List (Prod Data Data)) : Integer :=
+  match tokens with
+  | [] => 0
+  | (_, Data.I n) :: rest => n + cabolSumTokenQuantities rest
+  | _ :: rest => cabolSumTokenQuantities rest
+
+def cabolTotalQuantityInValue (cs : CurrencySymbol) (value : Value) : Integer :=
+  match value with
+  | [] => 0
+  | (Data.B cs', Data.Map tokens) :: rest =>
+      if cs == cs' then cabolSumTokenQuantities tokens
+      else cabolTotalQuantityInValue cs rest
+  | _ :: rest => cabolTotalQuantityInValue cs rest
+
+def cabolMintCurrentPolicyAssetCount (ctx : ScriptContext) : Integer :=
+  match ownCurrencySymbol ctx with
+  | some cs => cabolTokenCountInValue cs ctx.scriptContextTxInfo.txInfoMint
+  | none => 0
+
+def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=
+  match ownCurrencySymbol ctx with
+  | some cs => cabolTotalQuantityInValue cs ctx.scriptContextTxInfo.txInfoMint
+  | none => 0
+
+def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
+  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  | some range => isEntirelyAfter deadline range = true
+  | none => False
+|}
+    generated_decls
+
+let predicate_expr ~program = function
+  | BlasterTransactionSignedBy id ->
+      Printf.sprintf
+        "txSignedBy (%s ctx) ctx.scriptContextTxInfo = true"
+        (placeholder_pubkey_name id)
+  | BlasterValidityRangeStartAfter id ->
+      Printf.sprintf
+        "cabolValidityRangeStartAfter (%s ctx) ctx"
+        (placeholder_integer_name id)
+  | BlasterInputsContainCount (id, expected) ->
+      let ref_name =
+        match find_selected_utxo program id with
+        | Some _ -> "cabolUtxoRef_" ^ lower_lean_name id
+        | None -> placeholder_utxo_name id
+      in
+      Printf.sprintf
+        "cabolConsumedUtxoCount %s ctx = %s"
+        ref_name
+        (lean_integer_operand expected)
+  | BlasterMintCurrentPolicyAssetCount expected ->
+      Printf.sprintf
+        "cabolMintCurrentPolicyAssetCount ctx = %s"
+        (lean_integer_operand expected)
+  | BlasterMintCurrentPolicyTotalQuantity expected ->
+      Printf.sprintf
+        "cabolMintCurrentPolicyTotalQuantity ctx = %s"
+        (lean_integer_operand expected)
+
+let conclusion_expr ~program = function
+  | BlasterAcceptsImplies predicates ->
+      match List.map (predicate_expr ~program) predicates with
+      | [] -> "True"
+      | [ p ] -> p
+      | ps ->
+          Printf.sprintf "(%s)"
+            (String.concat "\n     /\\ " ps)
+
+let theorem_source ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
-  let valid_context =
-    if theorem.assume_valid_context then
-      Printf.sprintf "    %s input ->\n" (lean_valid_context purpose)
-    else
-      ""
+  let context_hypothesis =
+    if theorem.assume_valid_context then "    validScriptContext ctx ->\n"
+    else ""
   in
   Printf.sprintf
     {|/--
@@ -128,30 +350,19 @@ CABOL theorem `%s`.
 
 Source-level statement:
   %s
-
-The executable theorem is emitted as a scaffold until the exact
-CardanoLedgerApiBlaster predicate lowering is pinned. The intended shape is:
-
-```lean
-theorem %s :
-  ∀ (input : %s),
-%s    isSuccessful (%s.prop input) ->
-    -- generated predicate conjunction goes here
-    True := by
-  blaster
-```
 -/
-def %s_cabol_statement : String :=
-  %S
+theorem %s :
+  forall (ctx : ScriptContext),
+%s    isSuccessful (%s.prop ctx) ->
+    %s := by
+  blaster
 |}
     theorem.theorem_name
     (show_conclusion theorem.conclusion)
     theorem_name
-    (lean_input_type purpose)
-    valid_context
+    context_hypothesis
     applied_name
-    theorem_name
-    (show_conclusion theorem.conclusion)
+    (conclusion_expr ~program theorem.conclusion)
 
 let lakefile =
   {|import Lake
@@ -171,6 +382,7 @@ lean_lib «CabolBlaster» where
 |}
 
 let lean_source ~program ~artifact_hex =
+  validate_theorem_purposes program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
   let validator_name = lower_lean_name contract_id ^ "Validator" in
@@ -179,15 +391,18 @@ let lean_source ~program ~artifact_hex =
   let theorem_text =
     program.verification.node.blaster_theorems
     |> List.map (fun theorem ->
-      theorem_comment contract_purpose applied_name theorem.node)
+      theorem_source ~program applied_name theorem.node)
     |> String.concat "\n"
   in
   Printf.sprintf
     {|import Blaster
 import PlutusCore.UPLC
+import PlutusCore.UPLC.Utils
 import CardanoLedgerApi.V3
+import CabolBlaster.Spec
 
 open CardanoLedgerApi.V3
+open PlutusCore.UPLC.Utils
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
 
@@ -221,6 +436,10 @@ let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
     "flat": %S,
     "singleCborHex": %S
   },
+  "lean": {
+    "spec": "CabolBlaster/Spec.lean",
+    "theorems": "CabolBlaster/Theorems.lean"
+  },
   "theorems": [%s]
 }
 |}
@@ -248,6 +467,7 @@ let generate ~program ~uplc_text ~flat_bytes ~output_dir =
   if program.verification.node.blaster_theorems = [] then
     ()
   else begin
+    validate_theorem_purposes program;
     ensure_dir output_dir;
     let artifacts_dir = Filename.concat output_dir "artifacts" in
     let lean_dir = Filename.concat output_dir "CabolBlaster" in
@@ -269,6 +489,9 @@ let generate ~program ~uplc_text ~flat_bytes ~output_dir =
     write_text_file uplc_path uplc_text;
     write_binary_file flat_path flat_bytes;
     write_text_file cbor_path (cbor_hex ^ "\n");
+    write_text_file
+      (Filename.concat lean_dir "Spec.lean")
+      (spec_source ~program);
     write_text_file
       (Filename.concat lean_dir "Theorems.lean")
       (lean_source ~program ~artifact_hex:("artifacts/" ^ cbor_name));

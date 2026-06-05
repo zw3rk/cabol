@@ -102,6 +102,20 @@ let assert_parse_fails code =
   | Ok _ -> assert_failure "expected parse failure"
   | Error _ -> ()
 
+let string_contains haystack needle =
+  let haystack_len = String.length haystack in
+  let needle_len = String.length needle in
+  let rec loop i =
+    i + needle_len <= haystack_len
+    && (String.sub haystack i needle_len = needle || loop (i + 1))
+  in
+  needle_len = 0 || loop 0
+
+let assert_contains haystack needle =
+  assert_bool
+    (Printf.sprintf "expected generated text to contain: %s" needle)
+    (string_contains haystack needle)
+
 let compile_to_uplc program =
   Cabol_cps.Transform_utils.reset_var_counter ();
   Cabol_uplc.Codegen_textual.reset_codegen_counter ();
@@ -161,6 +175,66 @@ let test_theorem_does_not_change_uplc _ =
   let with_theorem = parse (base_contract spending_theorem) |> compile_to_uplc in
   assert_equal without with_theorem
 
+let test_generated_spending_theorem_uses_v3_context _ =
+  let program = parse (base_contract spending_theorem) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_theorem_test.single-cbor.hex"
+  in
+  assert_contains lean "import CabolBlaster.Spec";
+  assert_contains lean "forall (ctx : ScriptContext),";
+  assert_contains lean "validScriptContext ctx ->";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
+  assert_contains lean
+    "txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
+  assert_contains lean "by\n  blaster"
+
+let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
+  let program = parse minting_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_mint_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolUtxoRef_mint_auth_utxo : TxOutRef := { txOutRefId := \"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\", txOutRefIdx := 0 }";
+  assert_contains spec
+    "def cabolMintCurrentPolicyAssetCount (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolConsumedUtxoCount cabolUtxoRef_mint_auth_utxo ctx = 1";
+  assert_contains lean "cabolMintCurrentPolicyAssetCount ctx = 1";
+  assert_contains lean "cabolMintCurrentPolicyTotalQuantity ctx = 1"
+
+let test_generator_rejects_purpose_mismatch _ =
+  let mismatched_theorem =
+    String.concat "\n" [
+      "VERIFICATION DIVISION.";
+      "BLASTER SECTION.";
+      "THEOREM WRONG-PURPOSE.";
+      "   FOR MINTING.";
+      "   ASSUME VALID LEDGER CONTEXT.";
+      "   IF SCRIPT ACCEPTS THEN TRANSACTION SIGNED BY BENEFICIARY-PKH.";
+      "END-THEOREM.";
+      "";
+    ]
+  in
+  let program = parse (base_contract mismatched_theorem) in
+  assert_raises
+    (Failure
+       "Blaster theorem WRONG-PURPOSE targets MINTING, but contract purpose is SPENDING")
+    (fun () ->
+       ignore
+         (Cabol_blaster.Blaster_gen.lean_source
+            ~program
+            ~artifact_hex:"artifacts/wrong.single-cbor.hex"))
+
 let suite =
   "Blaster theorem annotations" >::: [
     "parse_spending_theorem" >:: test_parse_spending_theorem;
@@ -168,6 +242,12 @@ let suite =
       test_parse_minting_theorem_after_procedure;
     "bad_assumption_rejected" >:: test_bad_assumption_rejected;
     "theorem_does_not_change_uplc" >:: test_theorem_does_not_change_uplc;
+    "generated_spending_theorem_uses_v3_context" >::
+      test_generated_spending_theorem_uses_v3_context;
+    "generated_spec_lowers_selected_utxo_and_placeholders" >::
+      test_generated_spec_lowers_selected_utxo_and_placeholders;
+    "generator_rejects_purpose_mismatch" >::
+      test_generator_rejects_purpose_mismatch;
   ]
 
 let () = run_test_tt_main suite

@@ -46,7 +46,11 @@ not change generated UPLC. The first supported form is an
 acceptance-implies theorem, for example `IF SCRIPT ACCEPTS THEN ...`,
 with explicit ledger-context assumptions and purpose selection.
 `cabol compile --blaster DIR` generates the corresponding Lake
-project scaffold next to the compiled UPLC artifacts.
+project scaffold next to the compiled UPLC artifacts. The current
+generator targets Blaster's V3 `ScriptContext` API and emits
+`Spec.lean` helpers plus theorem declarations; datum/redeemer-field
+references remain generated opaque placeholders until Lean decoder
+generation is added for CABOL linkage records.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -119,12 +123,15 @@ project scaffold next to the compiled UPLC artifacts.
   current architecture becomes a drag on real feature work.
 - **Future contract categories.** Keep the backlog below as a source
   of representative production shapes, not as release blockers.
-- **Blaster / Cardano High Assurance proof lowering.** Initial
-  in-contract theorem annotations and `--blaster` Lake project
-  generation exist. Deferred follow-up: lower CABOL theorem
-  predicates into executable `CardanoLedgerApiBlaster` Lean theorem
-  bodies, run at least one tiny `lake build`, and decide how proof
-  fixtures enter CI. Relevant public references:
+- **Blaster / Cardano High Assurance proof lowering.** In-contract
+  theorem annotations and `--blaster` Lake project generation exist,
+  including V3 `ScriptContext` theorem declarations and concrete
+  helper predicates for selected UTxO and current-policy mint
+  assertions. Deferred follow-up: generate Lean datum/redeemer
+  decoders for CABOL linkage records, replace opaque field
+  placeholders with decoder-backed expressions, run at least one
+  tiny `lake build`, and decide how proof fixtures enter CI.
+  Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .
 

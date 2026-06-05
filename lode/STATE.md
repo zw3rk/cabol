@@ -71,11 +71,16 @@ Current 2026-06-05 syntax / maintenance round:
     `VERIFICATION DIVISION` / `BLASTER SECTION` inside `.cabol`
     contracts. `cabol compile --blaster DIR` emits a focused
     Lake project scaffold with textual UPLC, flat bytes,
-    single-CBOR hex, `manifest.json`, and
-    `CabolBlaster/Theorems.lean`. The generated Lean currently
-    records source-level theorem statements and intended theorem
-    shape; executable predicate lowering to
-    CardanoLedgerApiBlaster remains deferred.
+    single-CBOR hex, `manifest.json`,
+    `CabolBlaster/Spec.lean`, and
+    `CabolBlaster/Theorems.lean`. The generated Lean now uses the
+    current V3 `ScriptContext` API, emits reusable predicate helpers
+    for selected UTxO consumption, current-policy mint asset counts,
+    current-policy mint quantity, and validity range checks, and
+    writes theorem declarations discharged with `by blaster`.
+    Datum/redeemer field decoding is still represented by generated
+    opaque placeholders until CABOL emits Lean decoders for linkage
+    records.
 
 Round 5 — quick wins (suite 631 → 668):
 

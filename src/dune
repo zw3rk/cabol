@@ -1,10 +1,16 @@
 (include_subdirs no)
 
+(library
+ (name cabol_blaster)
+ (public_name cabol.blaster)
+ (modules blaster_gen)
+ (libraries cabol.common))
+
 (executable
  (public_name cabol)
  (name cabol)
- (modules cabol cli_args batch_compile blaster_gen)
- (libraries cabol.parser cabol.common cabol.cps cabol.uplc cabol.validation unix))
+ (modules cabol cli_args batch_compile)
+ (libraries cabol.parser cabol.common cabol.cps cabol.uplc cabol.validation cabol.blaster unix))
 
 (executable
  (name test_cps_transform)
