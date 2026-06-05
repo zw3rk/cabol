@@ -628,6 +628,14 @@ let show_blaster_predicate = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
+  | BlasterOutputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)

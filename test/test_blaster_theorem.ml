@@ -382,6 +382,111 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-BAD-FIELD-THEOREM-TEST.
 |}
 
+let outputs_at_script_asset_selected_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-ASSET-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-POOL-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET "abcd" "POOL" TOTAL-QUANTITY 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-THEOREM-TEST.
+|}
+
+let outputs_at_script_asset_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-ASSET-REDEEMER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-SCRIPT-HASH PIC X(56) USAGE SCRIPT-HASH.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-REDEEMER-POOL-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+              EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-REDEEMER-THEOREM-TEST.
+|}
+
+let outputs_at_script_asset_bad_name_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-ASSET-BAD-NAME-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-BAD-ASSET-NAME.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH "abcdef"
+           CONTAINING ASSET "abcd" EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-BAD-NAME-THEOREM-TEST.
+|}
+
 let minting_policy_id_literal_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ID-LITERAL-THEOREM-TEST.
@@ -1804,6 +1909,68 @@ let test_generator_rejects_outputs_at_script_hash_integer_field _ =
        "Blaster theorem field EXPECTED-SCRIPT-HASH OF POOL-REDEEMER is used as ScriptHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
+  let program = parse outputs_at_script_asset_selected_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_outputs_at_script_asset.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET \"abcd\" \"POOL\" TOTAL-QUANTITY 42";
+  assert_contains spec
+    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolOutputsAtScriptHashAssetTotalQuantity";
+  assert_contains spec
+    "def cabolAssetQuantityInTokens (name : TokenName) : List (Prod Data Data) -> Integer";
+  assert_contains spec
+    "cabolAssetQuantityInValue cs name output.txOutValue";
+  assert_contains lean
+    "cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (\"abcd\") (\"POOL\") ctx.scriptContextTxInfo.txInfoOutputs = 42";
+  assert_not_contains spec "opaque cabolScriptHash_pool_script";
+  assert_not_contains spec "opaque cabolTokenName_";
+  assert_not_contains spec "opaque cabolInteger_42"
+
+let test_generated_outputs_at_script_hash_asset_total_redeemer_fields _ =
+  let program = parse outputs_at_script_asset_redeemer_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_outputs_at_script_asset_redeemer.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER EXPECTED-ASSET-NAME OF POOL-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER";
+  assert_contains spec
+    "def cabolScriptHash_expected_script_hash_of_pool_redeemer (ctx : ScriptContext) : ScriptHash :=";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_pool_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_quantity_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec "match cabolRedeemerBytesPathField [1] ctx with";
+  assert_contains spec "match cabolRedeemerBytesPathField [2] ctx with";
+  assert_contains spec "match cabolRedeemerIntegerPathField [3] ctx with";
+  assert_contains lean
+    "cabolOutputsAtScriptHashAssetTotalQuantity (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_quantity_of_pool_redeemer"
+
+let test_generator_rejects_outputs_at_script_hash_asset_integer_name_field _ =
+  let program = parse outputs_at_script_asset_bad_name_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-ASSET-NAME OF POOL-REDEEMER is used as TokenName, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_policy_id_field _ =
   let program = parse minting_policy_id_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -2265,6 +2432,12 @@ let suite =
       test_generated_outputs_at_script_hash_redeemer_field;
     "generator_rejects_outputs_at_script_hash_integer_field" >::
       test_generator_rejects_outputs_at_script_hash_integer_field;
+    "generated_outputs_at_script_hash_asset_total_selected_binding" >::
+      test_generated_outputs_at_script_hash_asset_total_selected_binding;
+    "generated_outputs_at_script_hash_asset_total_redeemer_fields" >::
+      test_generated_outputs_at_script_hash_asset_total_redeemer_fields;
+    "generator_rejects_outputs_at_script_hash_asset_integer_name_field" >::
+      test_generator_rejects_outputs_at_script_hash_asset_integer_name_field;
     "generated_spec_lowers_current_policy_id_field" >::
       test_generated_spec_lowers_current_policy_id_field;
     "generated_current_policy_id_literal_has_no_placeholder" >::

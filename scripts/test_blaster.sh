@@ -453,6 +453,63 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-script theorem fixture generation${NC}"
 
+outputs_asset_src="test/contracts/blaster_outputs_at_script_asset_theorem_test.cabol"
+outputs_asset_uplc="$TMPDIR/blaster_outputs_at_script_asset_theorem_test.uplc"
+outputs_asset_project="$TMPDIR/blaster-outputs-at-script-asset"
+outputs_asset_spec="$outputs_asset_project/CabolBlaster/Spec.lean"
+outputs_asset_theorems="$outputs_asset_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$outputs_asset_src" -o "$outputs_asset_uplc" --blaster "$outputs_asset_project" >/dev/null
+
+for path in \
+  "$outputs_asset_project/lakefile.lean" \
+  "$outputs_asset_project/lean-toolchain" \
+  "$outputs_asset_project/CabolBlaster.lean" \
+  "$outputs_asset_project/artifacts/blaster_outputs_at_script_asset_theorem_test.uplc" \
+  "$outputs_asset_project/artifacts/blaster_outputs_at_script_asset_theorem_test.flat" \
+  "$outputs_asset_project/artifacts/blaster_outputs_at_script_asset_theorem_test.single-cbor.hex" \
+  "$outputs_asset_spec" \
+  "$outputs_asset_theorems" \
+  "$outputs_asset_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster outputs-at-script asset artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolTokenName_expected_asset_name_of_pool_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'cabolAssetQuantityInValue cs name output.txOutValue'
+do
+  if ! grep -qF "$expected" "$outputs_asset_spec"; then
+    echo -e "${RED}missing outputs-at-script asset Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_asset_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF 'opaque cabolTokenName_expected_asset_name_of_pool_redeemer' "$outputs_asset_spec"; then
+  echo -e "${RED}unexpected outputs-at-script asset Spec.lean opaque token-name reference${NC}" >&2
+  sed 's/^/  /' "$outputs_asset_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  'theorem spend_success_preserves_pool_asset' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$outputs_asset_theorems"; then
+    echo -e "${RED}missing outputs-at-script asset Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_asset_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster outputs-at-script asset theorem fixture generation${NC}"
+
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
 cert_project="$TMPDIR/blaster-cert-index"
@@ -899,6 +956,14 @@ echo -e "${GREEN}✓ Blaster Lake spending-utxo spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec build${NC}"
+
+(
+  cd "$outputs_asset_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec build${NC}"
 
 (
   cd "$proof_project"

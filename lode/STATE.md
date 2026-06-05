@@ -113,7 +113,11 @@ Current 2026-06-05 syntax / maintenance round:
     assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...` over
     `txInfoOutputs`, using either selected `SCRIPT-HASH` constants or
     decoder-backed datum/redeemer bytes fields for the script hash and
-    literal or decoded integer counts. Spending datum fields from
+    literal or decoded integer counts. They can also assert
+    `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
+    TOTAL-QUANTITY ...` over matching output values, with selected
+    `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
+    fields, and decoded integer expected quantities. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
@@ -127,8 +131,8 @@ Current 2026-06-05 syntax / maintenance round:
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
-    decoder-backed input-UTxO, current-spending-UTxO, and
-    outputs-at-script-hash
+    decoder-backed input-UTxO, current-spending-UTxO,
+    outputs-at-script-hash, and output asset-total
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the

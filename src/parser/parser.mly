@@ -395,6 +395,7 @@ usage_type:
   | DATA { Data }
   | STAKE_CREDENTIAL { Blockchain StakeCredential }
   | REWARD_ADDRESS { Blockchain RewardAddress }
+  | SCRIPT_HASH { Blockchain ScriptHash }
   | id = IDENTIFIER {
       (* Handle blockchain types as identifiers *)
       match String.uppercase_ascii id with
@@ -529,6 +530,20 @@ blaster_predicate:
     COUNT expected = operand
     { expect_keyword "OUTPUTS" outputs;
       BlasterOutputsAtScriptHashCount (script_hash, expected) }
+  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    contain_kw ASSET policy_id = operand asset_name = operand
+    metric = IDENTIFIER expected = operand
+    {
+      expect_keyword "OUTPUTS" outputs;
+      match String.uppercase_ascii metric with
+      | "TOTAL-QUANTITY" ->
+          BlasterOutputsAtScriptHashAssetTotalQuantity
+            (script_hash, policy_id, asset_name, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected TOTAL-QUANTITY after OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
+            metric)
+    }
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with
@@ -624,6 +639,7 @@ end_kw:
 
 contain_kw:
   | CONTAINS { () }
+  | CONTAINING { () }
   | id = IDENTIFIER { expect_keyword "CONTAIN" id }
 
 /* PROCEDURE DIVISION */

@@ -473,6 +473,8 @@ and blaster_predicate =
   | BlasterValidityRangeEndBefore of operand
   | BlasterInputsContainCount of operand * operand
   | BlasterOutputsAtScriptHashCount of operand * operand
+  | BlasterOutputsAtScriptHashAssetTotalQuantity of
+      operand * operand * operand * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand

@@ -83,6 +83,11 @@ against the same selected or decoder-backed `TxOutRef` operands.
 Output predicates can assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...`
 against `txInfoOutputs`, with selected `SCRIPT-HASH` constants or
 decoder-backed datum/redeemer bytes fields for the script hash.
+Output predicates can also assert
+`OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
+against matching token quantities in `txInfoOutputs`, reusing
+selected script-hash constants and decoder-backed policy-id,
+asset-name, and integer quantity fields.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -92,7 +97,8 @@ has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
-input-UTxO `CabolBlaster.Spec`, then runs `lake update && lake build`
+input-UTxO, current-spending-UTxO, output-count, and output asset-total
+`CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
 vesting/minting theorem proofs remain follow-up work. CI should use
@@ -182,6 +188,10 @@ pinned proof dependencies.
   `OUTPUTS AT SCRIPT-HASH ... COUNT ...` with selected script-hash
   constants or decoder-backed
   datum/redeemer bytes fields.
+  Output asset-total theorems can assert
+  `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
+  with selected script-hash constants and decoder-backed policy-id,
+  asset-name, and integer quantity fields.
   Spending datum fields and redeemer fields, including
   nested group fields, are decoder-backed, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
