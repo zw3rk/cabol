@@ -190,10 +190,15 @@ type lean_field_kind =
   | LeanBytes
   | LeanInteger
 
-type datum_field = {
-  datum_field_name : string;
-  datum_field_path : int list;
-  datum_field_kind : lean_field_kind option;
+type theorem_field_source =
+  | SourceDatum
+  | SourceRedeemer
+
+type theorem_field = {
+  theorem_field_name : string;
+  theorem_field_source : theorem_field_source;
+  theorem_field_path : int list;
+  theorem_field_kind : lean_field_kind option;
 }
 
 let show_lean_field_kind = function
@@ -240,42 +245,60 @@ let rec datum_fields_of_descriptions base_path descriptions =
        match data_children desc.subordinates with
        | [] ->
            [{
-             datum_field_name = desc.name;
-             datum_field_path = path;
-             datum_field_kind = data_description_field_kind desc;
+             theorem_field_name = desc.name;
+             theorem_field_source = SourceDatum;
+             theorem_field_path = path;
+             theorem_field_kind = data_description_field_kind desc;
            }]
        | children ->
            datum_fields_of_descriptions path children)
   |> List.concat
 
-let datum_fields_at_path base_path entries =
+let fields_at_path source base_path entries =
   datum_fields_of_descriptions base_path (data_children entries)
+  |> List.map (fun field -> { field with theorem_field_source = source })
+
+let find_record_by_suffix records ~exact ~suffix =
+  List.find_opt
+    (fun (name, _, _) ->
+       let name = String.uppercase_ascii name in
+       name = exact || string_has_suffix ~suffix name)
+    records
+
+let fields_from_record source = function
+  | None -> []
+  | Some (_, _, entries) -> fields_at_path source [] entries
 
 let datum_record_fields program =
   match program.identification.node.script_purpose with
   | Spending ->
       let records = program.data.node.linkage_records in
       let datum_record =
-        match List.find_opt (fun (name, _, _) ->
-             let name = String.uppercase_ascii name in
-             name = "DATUM" || string_has_suffix ~suffix:"-DATUM" name)
-             records with
+        match find_record_by_suffix records ~exact:"DATUM" ~suffix:"-DATUM" with
         | Some _ as found -> found
         | None ->
             match records with
             | first :: _ -> Some first
             | [] -> None
       in
-      (match datum_record with
-       | None -> []
-       | Some (_, _, entries) ->
-           datum_fields_at_path [] entries)
+      fields_from_record SourceDatum datum_record
   | Minting | Certifying | Rewarding | Voting | Proposing -> []
 
-let datum_field_kind program id =
+let redeemer_record_fields program =
+  let redeemer_record =
+    find_record_by_suffix program.data.node.linkage_records
+      ~exact:"REDEEMER"
+      ~suffix:"-REDEEMER"
+  in
+  fields_from_record SourceRedeemer redeemer_record
+
+let theorem_fields program =
+  datum_record_fields program @ redeemer_record_fields program
+
+let theorem_field program id =
   let matches =
-    datum_record_fields program
-    |> List.filter (fun field -> field.datum_field_name = id)
+    theorem_fields program
+    |> List.filter (fun field -> field.theorem_field_name = id)
   in
   match matches with
   | [] -> None
@@ -283,12 +306,19 @@ let datum_field_kind program id =
   | _ ->
       failwith
         (Printf.sprintf
-           "Blaster theorem field %s is ambiguous in the datum; rename duplicate datum fields or use a unique theorem field name"
+           "Blaster theorem field %s is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name"
            id)
 
 let lean_nat_list ns =
   Printf.sprintf "[%s]"
     (String.concat ", " (List.map string_of_int ns))
+
+let lean_path_accessor source kind =
+  match source, kind with
+  | SourceDatum, LeanBytes -> "cabolDatumBytesPathField"
+  | SourceDatum, LeanInteger -> "cabolDatumIntegerPathField"
+  | SourceRedeemer, LeanBytes -> "cabolRedeemerBytesPathField"
+  | SourceRedeemer, LeanInteger -> "cabolRedeemerIntegerPathField"
 
 let unique xs =
   List.sort_uniq String.compare xs
@@ -330,19 +360,25 @@ let spec_source ~program =
   let pkh_decls =
     pkhs
     |> List.map (fun id ->
-         match datum_field_kind program id with
-         | Some { datum_field_path; datum_field_kind = Some LeanBytes; _ } ->
+         match theorem_field program id with
+         | Some {
+             theorem_field_source;
+             theorem_field_path;
+             theorem_field_kind = Some LeanBytes;
+             _;
+           } ->
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  match cabolDatumBytesPathField %s ctx with\n  | some value => value\n  | none => \"\""
+               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
                (placeholder_pubkey_name id)
-               (lean_nat_list datum_field_path)
-         | Some { datum_field_kind = Some kind; _ } ->
+               (lean_path_accessor theorem_field_source LeanBytes)
+               (lean_nat_list theorem_field_path)
+         | Some { theorem_field_kind = Some kind; _ } ->
              failwith
                (Printf.sprintf
-                  "Blaster theorem field %s is used as PubKeyHash, but datum field is %s"
+                  "Blaster theorem field %s is used as PubKeyHash, but field is %s"
                   id
                   (show_lean_field_kind kind))
-         | Some { datum_field_kind = None; _ } | None ->
+         | Some { theorem_field_kind = None; _ } | None ->
              Printf.sprintf
                "opaque %s : ScriptContext -> PubKeyHash"
                (placeholder_pubkey_name id))
@@ -351,19 +387,25 @@ let spec_source ~program =
   let int_decls =
     ints
     |> List.map (fun id ->
-         match datum_field_kind program id with
-         | Some { datum_field_path; datum_field_kind = Some LeanInteger; _ } ->
+         match theorem_field program id with
+         | Some {
+             theorem_field_source;
+             theorem_field_path;
+             theorem_field_kind = Some LeanInteger;
+             _;
+           } ->
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : Integer :=\n  match cabolDatumIntegerPathField %s ctx with\n  | some value => value\n  | none => 0"
+               "def %s (ctx : ScriptContext) : Integer :=\n  match %s %s ctx with\n  | some value => value\n  | none => 0"
                (placeholder_integer_name id)
-               (lean_nat_list datum_field_path)
-         | Some { datum_field_kind = Some kind; _ } ->
+               (lean_path_accessor theorem_field_source LeanInteger)
+               (lean_nat_list theorem_field_path)
+         | Some { theorem_field_kind = Some kind; _ } ->
              failwith
                (Printf.sprintf
-                  "Blaster theorem field %s is used as Integer, but datum field is %s"
+                  "Blaster theorem field %s is used as Integer, but field is %s"
                   id
                   (show_lean_field_kind kind))
-         | Some { datum_field_kind = None; _ } | None ->
+         | Some { theorem_field_kind = None; _ } | None ->
              Printf.sprintf
                "opaque %s : ScriptContext -> Integer"
                (placeholder_integer_name id))
@@ -435,6 +477,28 @@ def cabolDatumIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option 
 
 def cabolDatumIntegerField (idx : Nat) (ctx : ScriptContext) : Option Integer :=
   cabolDatumIntegerPathField [idx] ctx
+
+def cabolRedeemerPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  cabolDataPathField path ctx.scriptContextRedeemer
+
+def cabolRedeemerField (idx : Nat) (ctx : ScriptContext) : Option Data :=
+  cabolRedeemerPathField [idx] ctx
+
+def cabolRedeemerBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match cabolRedeemerPathField path ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def cabolRedeemerBytesField (idx : Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  cabolRedeemerBytesPathField [idx] ctx
+
+def cabolRedeemerIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=
+  match cabolRedeemerPathField path ctx with
+  | some (Data.I value) => some value
+  | _ => none
+
+def cabolRedeemerIntegerField (idx : Nat) (ctx : ScriptContext) : Option Integer :=
+  cabolRedeemerIntegerPathField [idx] ctx
 
 def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0

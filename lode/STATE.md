@@ -15,7 +15,7 @@
 > annotation / project-generation scaffold.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 111 unit/regression test contracts in
+2 at top-level + 113 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -82,11 +82,13 @@ Current 2026-06-05 syntax / maintenance round:
     for proof-pipeline smoke obligations. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
-    traversal; ambiguous duplicate datum leaf names fail with an
-    actionable generator error. Redeemer fields and non-spending
-    purpose-specific fields still fall back to generated opaque
-    placeholders until broader linkage-record decoder generation
-    lands. `make test-blaster` now checks the
+    traversal. Redeemer fields from `*-REDEEMER` linkage records,
+    including nested group fields, are decoded through
+    `ctx.scriptContextRedeemer`. Ambiguous duplicate theorem field
+    names across datum and redeemer records fail with an actionable
+    generator error. Non-spending purpose-specific fields still fall
+    back to generated opaque placeholders until broader
+    linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, fully builds a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the

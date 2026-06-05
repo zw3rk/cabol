@@ -79,6 +79,8 @@ for expected in \
   'def cabolSpendingDatum' \
   'def cabolDataPathField' \
   'def cabolDatumBytesField' \
+  'def cabolRedeemerPathField' \
+  'cabolDataPathField path ctx.scriptContextRedeemer' \
   'def cabolPubKeyHash_beneficiary_pkh' \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolInteger_deadline_timestamp' \
@@ -158,6 +160,45 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster theorem proof fixture generation${NC}"
+
+redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
+redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
+redeemer_project="$TMPDIR/blaster-redeemer"
+redeemer_spec="$redeemer_project/CabolBlaster/Spec.lean"
+
+"$CABOL" compile "$redeemer_src" -o "$redeemer_uplc" --blaster "$redeemer_project" >/dev/null
+
+for path in \
+  "$redeemer_project/lakefile.lean" \
+  "$redeemer_project/lean-toolchain" \
+  "$redeemer_project/CabolBlaster.lean" \
+  "$redeemer_project/artifacts/blaster_redeemer_theorem_test.uplc" \
+  "$redeemer_project/artifacts/blaster_redeemer_theorem_test.flat" \
+  "$redeemer_project/artifacts/blaster_redeemer_theorem_test.single-cbor.hex" \
+  "$redeemer_spec" \
+  "$redeemer_project/CabolBlaster/Theorems.lean" \
+  "$redeemer_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster redeemer artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolRedeemerPathField' \
+  'cabolDataPathField path ctx.scriptContextRedeemer' \
+  'def cabolInteger_claim_after_timestamp' \
+  'match cabolRedeemerIntegerPathField [0, 0] ctx with'
+do
+  if ! grep -qF "$expected" "$redeemer_spec"; then
+    echo -e "${RED}missing redeemer Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_spec" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster redeemer theorem fixture generation${NC}"
 
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 if [ -z "$LAKE" ]; then

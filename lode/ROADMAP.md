@@ -49,11 +49,11 @@ with explicit ledger-context assumptions and purpose selection.
 project scaffold next to the compiled UPLC artifacts. The current
 generator targets Blaster's V3 `ScriptContext` API and emits
 `Spec.lean` helpers plus theorem declarations; datum/redeemer-field
-references are decoder-backed for spending `*-DATUM` linkage records,
-including nested group fields via generated path-aware `Data.Constr`
-traversal. Redeemer fields and other script-purpose-specific inputs
-remain generated opaque placeholders until broader Lean decoder
-generation is added. `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
+references are decoder-backed for spending `*-DATUM` linkage records
+and `*-REDEEMER` linkage records, including nested group fields via
+generated path-aware `Data.Constr` traversal. Other
+script-purpose-specific inputs remain generated opaque placeholders
+until broader Lean decoder generation is added. `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run `lake update && lake build` on
@@ -137,10 +137,11 @@ dev shell so `elan` is on PATH before using the Lake portion locally.
   theorem annotations and `--blaster` Lake project generation exist,
   including V3 `ScriptContext` theorem declarations and concrete
   helper predicates for selected UTxO and current-policy mint
-  assertions. Spending datum fields, including nested group fields,
-  are decoder-backed, and a generated `IF SCRIPT ACCEPTS THEN TRUE.`
+  assertions. Spending datum fields and redeemer fields, including
+  nested group fields, are decoder-backed, and a generated
+  `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.
-  Deferred follow-up: generate Lean decoders for redeemers and other
+  Deferred follow-up: generate Lean decoders for other
   script-purpose-specific inputs, replace the remaining opaque field
   placeholders with decoder-backed expressions, and make at least one
   predicate-bearing vesting or minting theorem prove reliably enough

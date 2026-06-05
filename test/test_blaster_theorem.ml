@@ -165,6 +165,67 @@ END-THEOREM.
 END CONTRACT BLASTER-AMBIGUOUS-DATUM-THEOREM-TEST.
 |}
 
+let redeemer_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REDEEMER-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CLAIM-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+01 CLAIM-REDEEMER.
+   05 CLAIM.
+      10 CLAIM-AFTER-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 CLAIM-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REDEEMER-SUCCESS-IMPLIES-CLAIM-WINDOW.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY BENEFICIARY-PKH
+       AND VALIDITY-RANGE START IS AFTER CLAIM-AFTER-TIMESTAMP.
+END-THEOREM.
+
+END CONTRACT BLASTER-REDEEMER-FIELD-THEOREM-TEST.
+|}
+
+let ambiguous_datum_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-AMBIGUOUS-DATUM-REDEEMER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 AMBIG-DR-DATUM.
+   05 DEADLINE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 AMBIG-DR-REDEEMER.
+   05 DEADLINE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 AMBIG-DR-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM AMBIGUOUS-DATUM-REDEEMER-FIELD.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP.
+END-THEOREM.
+
+END CONTRACT BLASTER-AMBIGUOUS-DATUM-REDEEMER-THEOREM-TEST.
+|}
+
 let parse code =
   match Cabol_parser.Parse.parse_string ~filename:"blaster_test.cabol" code with
   | Ok program -> program
@@ -342,7 +403,25 @@ let test_generator_rejects_ambiguous_datum_field _ =
   let program = parse ambiguous_datum_contract in
   assert_raises
     (Failure
-       "Blaster theorem field AMOUNT is ambiguous in the datum; rename duplicate datum fields or use a unique theorem field name")
+       "Blaster theorem field AMOUNT is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_spec_decodes_redeemer_fields _ =
+  let program = parse redeemer_field_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  assert_contains spec "def cabolRedeemerPathField";
+  assert_contains spec "cabolDataPathField path ctx.scriptContextRedeemer";
+  assert_contains spec
+    "match cabolDatumBytesPathField [0] ctx with";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0, 0] ctx with";
+  assert_not_contains spec "opaque cabolInteger_claim_after_timestamp"
+
+let test_generator_rejects_ambiguous_datum_redeemer_field _ =
+  let program = parse ambiguous_datum_redeemer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_root_module _ =
@@ -409,6 +488,10 @@ let suite =
       test_generated_spec_decodes_nested_datum_fields;
     "generator_rejects_ambiguous_datum_field" >::
       test_generator_rejects_ambiguous_datum_field;
+    "generated_spec_decodes_redeemer_fields" >::
+      test_generated_spec_decodes_redeemer_fields;
+    "generator_rejects_ambiguous_datum_redeemer_field" >::
+      test_generator_rejects_ambiguous_datum_redeemer_field;
     "generated_root_module" >:: test_generated_root_module;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
