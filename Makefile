@@ -215,7 +215,7 @@ test-blueprints: ## Generate + parse-validate CIP-57 blueprints for every contra
 test-cip171: ## Generate + validate CIP-0171 source-verification manifest
 	@./scripts/test_cip171.sh
 
-test-blaster: ## Generate Blaster project and run lake build when lake is available
+test-blaster: ## Generate Blaster projects and prove the smoke theorem when lake is available
 	@./scripts/test_blaster.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)

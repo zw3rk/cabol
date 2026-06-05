@@ -44,6 +44,16 @@ END-THEOREM.
 
 |}
 
+let true_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ACCEPT-SUCCESS-IS-TRUE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS THEN TRUE.
+END-THEOREM.
+
+|}
+
 let minting_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-THEOREM-TEST.
@@ -153,6 +163,22 @@ let test_parse_minting_theorem_after_procedure _ =
       assert_failure
         (Printf.sprintf "expected one theorem, got %d" (List.length xs))
 
+let test_parse_true_theorem _ =
+  let program = parse (base_contract true_theorem) in
+  match program.Cabol_common.Ast.verification.node.blaster_theorems with
+  | [ theorem ] ->
+      assert_equal "ACCEPT-SUCCESS-IS-TRUE" theorem.node.theorem_name;
+      assert_equal (Some Cabol_common.Ast.Spending)
+        theorem.node.theorem_purpose;
+      assert_bool "true theorem does not need a ledger assumption"
+        (not theorem.node.assume_valid_context);
+      assert_equal
+        (Cabol_common.Ast.BlasterAcceptsImplies [])
+        theorem.node.conclusion
+  | xs ->
+      assert_failure
+        (Printf.sprintf "expected one theorem, got %d" (List.length xs))
+
 let test_bad_assumption_rejected _ =
   let bad =
     String.map
@@ -167,6 +193,20 @@ let test_bad_assumption_rejected _ =
            "END-THEOREM.";
            "";
          ]))
+  in
+  assert_parse_fails bad
+
+let test_false_conclusion_rejected _ =
+  let bad =
+    base_contract
+      (String.concat "\n" [
+        "VERIFICATION DIVISION.";
+        "BLASTER SECTION.";
+        "THEOREM BAD-THEOREM.";
+        "   IF SCRIPT ACCEPTS THEN FALSE.";
+        "END-THEOREM.";
+        "";
+      ])
   in
   assert_parse_fails bad
 
@@ -198,6 +238,22 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
+  assert_contains lean "by\n  blaster (timeout: 10)"
+
+let test_generated_true_theorem _ =
+  let program = parse (base_contract true_theorem) in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered "IF SCRIPT ACCEPTS";
+  assert_contains rendered "THEN TRUE.";
+  assert_contains lean "Source-level statement:\n  SCRIPT ACCEPTS THEN TRUE";
+  assert_contains lean "theorem accept_success_is_true :";
+  assert_contains lean "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
+  assert_contains lean "True := by";
   assert_contains lean "by\n  blaster (timeout: 10)"
 
 let test_generated_root_module _ =
@@ -253,10 +309,13 @@ let suite =
     "parse_spending_theorem" >:: test_parse_spending_theorem;
     "parse_minting_theorem_after_procedure" >::
       test_parse_minting_theorem_after_procedure;
+    "parse_true_theorem" >:: test_parse_true_theorem;
     "bad_assumption_rejected" >:: test_bad_assumption_rejected;
+    "false_conclusion_rejected" >:: test_false_conclusion_rejected;
     "theorem_does_not_change_uplc" >:: test_theorem_does_not_change_uplc;
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
+    "generated_true_theorem" >:: test_generated_true_theorem;
     "generated_root_module" >:: test_generated_root_module;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;

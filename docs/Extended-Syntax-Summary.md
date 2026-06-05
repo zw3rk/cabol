@@ -74,6 +74,23 @@ This document summarizes the extended CABOL syntax features that have been imple
   ```
 - **Status**: Parser implemented, fields accessible through scriptContext
 
+### 10. VERIFICATION DIVISION / BLASTER SECTION
+- **Purpose**: Keep source-level Blaster proof obligations inside
+  the `.cabol` contract while leaving generated UPLC unchanged
+- **Example**:
+  ```cobol
+  VERIFICATION DIVISION.
+  BLASTER SECTION.
+  THEOREM ACCEPT-SUCCESS-IS-TRUE.
+     FOR SPENDING.
+     IF SCRIPT ACCEPTS THEN TRUE.
+  END-THEOREM.
+  ```
+- **Status**: `cabol compile --blaster DIR` emits a Lake project
+  with UPLC artifacts, generated `Spec.lean`, and generated
+  `Theorems.lean`; `make test-blaster` proves the smoke theorem when
+  `lake` is available
+
 ## Partially Implemented Features
 
 ### 1. Array Indexing

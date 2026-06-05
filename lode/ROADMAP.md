@@ -52,12 +52,14 @@ generator targets Blaster's V3 `ScriptContext` API and emits
 references are decoder-backed for flat spending `*-DATUM` linkage
 records and remain generated opaque placeholders for nested fields,
 redeemer fields, and other script-purpose-specific inputs until
-broader Lean decoder generation is added. `make test-blaster`
-validates generated artifacts and will run `lake update && lake
-build CabolBlaster.Spec`; full theorem proof builds are explicit via
-`BLASTER_PROVE=1 make test-blaster` until generated theorem shapes
-are proven reliable enough for the default target. Reload the Nix dev
-shell so `elan` is on PATH before using the Lake portion locally.
+broader Lean decoder generation is added. `IF SCRIPT ACCEPTS THEN
+TRUE.` is supported as a proof-pipeline smoke theorem. `make
+test-blaster` validates the richer generated vesting artifacts and
+will run `lake update && lake build` on
+`blaster_true_theorem_test`, which currently reaches Blaster's
+`Valid` result for the generated theorem. Rich predicate-bearing
+vesting/minting theorem proofs remain follow-up work. Reload the Nix
+dev shell so `elan` is on PATH before using the Lake portion locally.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -134,12 +136,14 @@ shell so `elan` is on PATH before using the Lake portion locally.
   theorem annotations and `--blaster` Lake project generation exist,
   including V3 `ScriptContext` theorem declarations and concrete
   helper predicates for selected UTxO and current-policy mint
-  assertions. Flat spending datum fields are decoder-backed.
+  assertions. Flat spending datum fields are decoder-backed, and a
+  generated `IF SCRIPT ACCEPTS THEN TRUE.` smoke theorem builds under
+  Lake/Blaster via `make test-blaster`.
   Deferred follow-up: generate Lean decoders for nested datum
   records, redeemers, and other script-purpose-specific inputs,
   replace the remaining opaque field placeholders with
-  decoder-backed expressions, run at least one tiny `lake build`
-  via `make test-blaster`, and decide how proof fixtures enter CI.
+  decoder-backed expressions, and make at least one predicate-bearing
+  vesting or minting theorem prove reliably enough for CI.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .

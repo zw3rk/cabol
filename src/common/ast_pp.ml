@@ -631,6 +631,8 @@ let show_blaster_predicate = function
         (show_operand expected)
 
 let show_blaster_conclusion = function
+  | BlasterAcceptsImplies [] ->
+      "IF SCRIPT ACCEPTS\n       THEN TRUE."
   | BlasterAcceptsImplies predicates ->
       Printf.sprintf "IF SCRIPT ACCEPTS\n       THEN %s."
         (String.concat "\n        AND "

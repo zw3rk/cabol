@@ -77,20 +77,23 @@ Current 2026-06-05 syntax / maintenance round:
     current V3 `ScriptContext` API, emits reusable predicate helpers
     for selected UTxO consumption, current-policy mint asset counts,
     current-policy mint quantity, and validity range checks, and
-    writes theorem declarations discharged with `by blaster`. Flat
+    writes theorem declarations discharged with `by blaster`. The
+    theorem language also accepts `IF SCRIPT ACCEPTS THEN TRUE.`
+    for proof-pipeline smoke obligations. Flat
     spending datum fields from `*-DATUM` linkage records are decoded
     into generated Lean accessors; nested fields, redeemer fields,
     and non-spending purpose-specific fields still fall back to
     generated opaque placeholders until broader linkage-record
     decoder generation lands. `make test-blaster` now checks the
-    generated Blaster project surface and, when `lake` is available
-    on PATH, runs `lake update && lake build CabolBlaster.Spec`.
-    Full theorem proving is intentionally explicit via
-    `BLASTER_PROVE=1 make test-blaster`; generated theorem
-    declarations use `blaster (timeout: 10)` so solver failures are
-    bounded once the tactic reaches the backend. The Nix dev shell
-    includes `elan` for the generated `lean-toolchain` after the
-    environment is reloaded.
+    rich generated Blaster project surface and, when `lake` is
+    available on PATH, fully builds a generated
+    `blaster_true_theorem_test` Lake project; Blaster reports the
+    generated theorem valid. Predicate-bearing vesting/minting
+    theorems are still generated but are not yet reliable default
+    proof targets. Generated theorem declarations use
+    `blaster (timeout: 10)` so solver failures are bounded once the
+    tactic reaches the backend. The Nix dev shell includes `elan` for
+    the generated `lean-toolchain` after the environment is reloaded.
 
 Round 5 — quick wins (suite 631 → 668):
 

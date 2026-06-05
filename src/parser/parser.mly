@@ -484,6 +484,8 @@ blaster_assume_clause:
   | ASSUME valid_kw ledger_kw context_kw DOT { true }
 
 blaster_conclusion:
+  | IF script_kw accepts_kw then_kw TRUE DOT
+    { BlasterAcceptsImplies [] }
   | IF script_kw accepts_kw then_kw
     preds = separated_nonempty_list(AND, blaster_predicate)
     DOT

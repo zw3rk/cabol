@@ -110,6 +110,7 @@ let show_predicate = function
         (show_operand expected)
 
 let show_conclusion = function
+  | BlasterAcceptsImplies [] -> "SCRIPT ACCEPTS THEN TRUE"
   | BlasterAcceptsImplies predicates ->
       Printf.sprintf "SCRIPT ACCEPTS THEN %s"
         (String.concat " AND " (List.map show_predicate predicates))

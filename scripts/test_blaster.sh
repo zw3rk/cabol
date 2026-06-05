@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Generate a Blaster verification project from an annotated CABOL
-# contract and sanity-check the emitted Lake/Lean surface. If Lake is
-# available, also build the generated Spec module. Set BLASTER_PROVE=1
-# to run the full generated theorem proof target.
+# Generate Blaster verification projects from annotated CABOL
+# contracts. The vesting fixture sanity-checks rich generated
+# ledger-helper text; the true theorem fixture is fully proven when
+# Lake is available.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -106,25 +106,68 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster project generation${NC}"
 
+proof_src="test/contracts/blaster_true_theorem_test.cabol"
+proof_uplc="$TMPDIR/blaster_true_theorem_test.uplc"
+proof_project="$TMPDIR/blaster-proof"
+proof_theorems="$proof_project/CabolBlaster/Theorems.lean"
+proof_manifest="$proof_project/manifest.json"
+
+"$CABOL" compile "$proof_src" -o "$proof_uplc" --blaster "$proof_project" >/dev/null
+
+for path in \
+  "$proof_project/lakefile.lean" \
+  "$proof_project/lean-toolchain" \
+  "$proof_project/CabolBlaster.lean" \
+  "$proof_project/artifacts/blaster_true_theorem_test.uplc" \
+  "$proof_project/artifacts/blaster_true_theorem_test.flat" \
+  "$proof_project/artifacts/blaster_true_theorem_test.single-cbor.hex" \
+  "$proof_project/CabolBlaster/Spec.lean" \
+  "$proof_theorems" \
+  "$proof_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proof artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem accept_success_is_true' \
+  'isSuccessful (applied_blaster_true_theorem_test.prop ctx) ->' \
+  'True := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -q "$expected" "$proof_theorems"; then
+    echo -e "${RED}missing proof Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proof_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-TRUE-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_true_theorem_test.single-cbor.hex"' \
+  '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]'
+do
+  if ! grep -qF "$expected" "$proof_manifest"; then
+    echo -e "${RED}missing proof manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$proof_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster theorem proof fixture generation${NC}"
+
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 if [ -z "$LAKE" ]; then
-  echo -e "${YELLOW}⚠ lake not found; skipped Blaster Lake build${NC}"
+  echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0
 fi
 
 (
-  cd "$project"
+  cd "$proof_project"
   "$LAKE" update
-  if [ "${BLASTER_PROVE:-0}" = "1" ]; then
-    "$LAKE" build
-  else
-    "$LAKE" build CabolBlaster.Spec
-  fi
+  "$LAKE" build
 )
 
-if [ "${BLASTER_PROVE:-0}" = "1" ]; then
-  echo -e "${GREEN}✓ Blaster Lake theorem build${NC}"
-else
-  echo -e "${GREEN}✓ Blaster Lake spec build${NC}"
-  echo -e "${YELLOW}⚠ skipped theorem proof build; set BLASTER_PROVE=1 to run it${NC}"
-fi
+echo -e "${GREEN}✓ Blaster Lake theorem proof build${NC}"
