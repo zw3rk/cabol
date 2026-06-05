@@ -81,15 +81,20 @@ This document summarizes the extended CABOL syntax features that have been imple
   ```cobol
   VERIFICATION DIVISION.
   BLASTER SECTION.
-  THEOREM ACCEPT-SUCCESS-IS-TRUE.
+  THEOREM REDEEMER-SUCCESS-IMPLIES-CLAIM-WINDOW.
      FOR SPENDING.
-     IF SCRIPT ACCEPTS THEN TRUE.
+     ASSUME VALID LEDGER CONTEXT.
+     IF SCRIPT ACCEPTS
+        THEN TRANSACTION SIGNED BY BENEFICIARY-PKH OF CLAIM-DATUM
+         AND VALIDITY-RANGE START IS AFTER CLAIM-AFTER-TIMESTAMP
+             OF CLAIM OF CLAIM-REDEEMER.
   END-THEOREM.
   ```
 - **Status**: `cabol compile --blaster DIR` emits a Lake project
   with UPLC artifacts, generated `Spec.lean`, and generated
-  `Theorems.lean`; `make test-blaster` proves the smoke theorem when
-  `lake` is available
+  `Theorems.lean`; theorem predicates can use COBOL `OF`
+  qualification to disambiguate datum/redeemer fields; `make
+  test-blaster` proves the smoke theorem when `lake` is available
 
 ## Partially Implemented Features
 

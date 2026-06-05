@@ -226,6 +226,68 @@ END-THEOREM.
 END CONTRACT BLASTER-AMBIGUOUS-DATUM-REDEEMER-THEOREM-TEST.
 |}
 
+let qualified_datum_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-QUALIFIED-DATUM-REDEEMER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 QUAL-DR-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+   05 DEADLINE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 QUAL-DR-REDEEMER.
+   05 BENEFICIARY-PKH PIC X(56).
+   05 CLAIM.
+      10 DEADLINE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 QUAL-DR-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM QUALIFIED-DATUM-REDEEMER-FIELDS.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY BENEFICIARY-PKH OF QUAL-DR-DATUM
+       AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP OF CLAIM OF QUAL-DR-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-QUALIFIED-DATUM-REDEEMER-THEOREM-TEST.
+|}
+
+let missing_qualified_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MISSING-QUALIFIED-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MISSING-QUAL-DATUM.
+   05 DEADLINE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 MISSING-QUAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 MISSING-QUAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MISSING-QUALIFIED-FIELD.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MISSING-QUALIFIED-FIELD-THEOREM-TEST.
+|}
+
 let parse code =
   match Cabol_parser.Parse.parse_string ~filename:"blaster_test.cabol" code with
   | Ok program -> program
@@ -342,6 +404,20 @@ let test_false_conclusion_rejected _ =
   in
   assert_parse_fails bad
 
+let test_literal_signer_rejected _ =
+  let bad =
+    base_contract
+      (String.concat "\n" [
+        "VERIFICATION DIVISION.";
+        "BLASTER SECTION.";
+        "THEOREM BAD-SIGNER.";
+        "   IF SCRIPT ACCEPTS THEN TRANSACTION SIGNED BY 1.";
+        "END-THEOREM.";
+        "";
+      ])
+  in
+  assert_parse_fails bad
+
 let test_theorem_does_not_change_uplc _ =
   let without = parse (base_contract "") |> compile_to_uplc in
   let with_theorem = parse (base_contract spending_theorem) |> compile_to_uplc in
@@ -424,6 +500,33 @@ let test_generator_rejects_ambiguous_datum_redeemer_field _ =
        "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_decodes_qualified_fields _ =
+  let program = parse qualified_datum_redeemer_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  assert_contains rendered
+    "TRANSACTION SIGNED BY BENEFICIARY-PKH OF QUAL-DR-DATUM";
+  assert_contains rendered
+    "VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP OF CLAIM OF QUAL-DR-REDEEMER";
+  assert_contains spec
+    "def cabolPubKeyHash_beneficiary_pkh_of_qual_dr_datum";
+  assert_contains spec
+    "match cabolDatumBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_deadline_timestamp_of_claim_of_qual_dr_redeemer";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [1, 0] ctx with";
+  assert_not_contains spec "opaque cabolPubKeyHash_beneficiary_pkh_of_qual_dr_datum";
+  assert_not_contains spec
+    "opaque cabolInteger_deadline_timestamp_of_claim_of_qual_dr_redeemer"
+
+let test_generator_rejects_missing_qualified_field _ =
+  let program = parse missing_qualified_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared datum/redeemer linkage records")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_root_module _ =
   assert_contains Cabol_blaster.Blaster_gen.root_source
     "import CabolBlaster.Spec";
@@ -480,6 +583,7 @@ let suite =
     "parse_true_theorem" >:: test_parse_true_theorem;
     "bad_assumption_rejected" >:: test_bad_assumption_rejected;
     "false_conclusion_rejected" >:: test_false_conclusion_rejected;
+    "literal_signer_rejected" >:: test_literal_signer_rejected;
     "theorem_does_not_change_uplc" >:: test_theorem_does_not_change_uplc;
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
@@ -492,6 +596,10 @@ let suite =
       test_generated_spec_decodes_redeemer_fields;
     "generator_rejects_ambiguous_datum_redeemer_field" >::
       test_generator_rejects_ambiguous_datum_redeemer_field;
+    "generated_spec_decodes_qualified_fields" >::
+      test_generated_spec_decodes_qualified_fields;
+    "generator_rejects_missing_qualified_field" >::
+      test_generator_rejects_missing_qualified_field;
     "generated_root_module" >:: test_generated_root_module;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;

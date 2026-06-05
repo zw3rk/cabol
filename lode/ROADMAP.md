@@ -51,7 +51,11 @@ generator targets Blaster's V3 `ScriptContext` API and emits
 `Spec.lean` helpers plus theorem declarations; datum/redeemer-field
 references are decoder-backed for spending `*-DATUM` linkage records
 and `*-REDEEMER` linkage records, including nested group fields via
-generated path-aware `Data.Constr` traversal. Other
+generated path-aware `Data.Constr` traversal. Syntax decision
+recorded 2026-06-05: Blaster theorem predicates use standard COBOL
+`FIELD OF GROUP OF RECORD` qualification to disambiguate duplicate
+datum/redeemer field names; do not introduce a separate theorem-only
+qualification syntax unless this becomes insufficient. Other
 script-purpose-specific inputs remain generated opaque placeholders
 until broader Lean decoder generation is added. `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. `make

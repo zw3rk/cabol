@@ -492,12 +492,12 @@ blaster_conclusion:
     { BlasterAcceptsImplies preds }
 
 blaster_predicate:
-  | transaction = IDENTIFIER signed_kw BY id = IDENTIFIER
+  | transaction = IDENTIFIER signed_kw BY signer = blaster_field_operand
     { expect_keyword "TRANSACTION" transaction;
-      BlasterTransactionSignedBy id }
-  | validity_range = IDENTIFIER start_kw IS AFTER id = IDENTIFIER
+      BlasterTransactionSignedBy signer }
+  | validity_range = IDENTIFIER start_kw IS AFTER deadline = operand
     { expect_keyword "VALIDITY-RANGE" validity_range;
-      BlasterValidityRangeStartAfter id }
+      BlasterValidityRangeStartAfter deadline }
   | container = IDENTIFIER contain_kw contained = IDENTIFIER
     tail = blaster_contains_tail
     {
@@ -513,6 +513,14 @@ blaster_predicate:
           expect_keyword "MINT" container;
           expect_keyword "CURRENT-POLICY-ID" contained;
           BlasterMintCurrentPolicyTotalQuantity expected
+    }
+
+blaster_field_operand:
+  | id = IDENTIFIER { OpIdentifier id }
+  | field = IDENTIFIER OF rest = qualified_chain {
+      match rest with
+      | [record] -> OpQualified (field, record)
+      | _ -> OpQualifiedMulti (field, rest)
     }
 
 blaster_contains_tail:

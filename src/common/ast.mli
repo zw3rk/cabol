@@ -445,8 +445,8 @@ and blaster_conclusion =
   | BlasterAcceptsImplies of blaster_predicate list
 
 and blaster_predicate =
-  | BlasterTransactionSignedBy of identifier
-  | BlasterValidityRangeStartAfter of identifier
+  | BlasterTransactionSignedBy of operand
+  | BlasterValidityRangeStartAfter of operand
   | BlasterInputsContainCount of identifier * operand
   | BlasterMintCurrentPolicyAssetCount of operand
   | BlasterMintCurrentPolicyTotalQuantity of operand

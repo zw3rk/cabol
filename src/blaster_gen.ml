@@ -96,10 +96,10 @@ let rec show_operand = function
         (String.concat ", " (List.map show_operand args))
 
 let show_predicate = function
-  | BlasterTransactionSignedBy id ->
-      Printf.sprintf "TRANSACTION SIGNED BY %s" id
-  | BlasterValidityRangeStartAfter id ->
-      Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" id
+  | BlasterTransactionSignedBy operand ->
+      Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
+  | BlasterValidityRangeStartAfter operand ->
+      Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
   | BlasterInputsContainCount (id, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s" id (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
@@ -174,17 +174,21 @@ let placeholder_pubkey_name label =
 let placeholder_utxo_name label =
   "cabolUtxoRef_" ^ lower_lean_name label
 
+let placeholder_integer_operand_name operand =
+  placeholder_integer_name (show_operand operand)
+
+let placeholder_pubkey_operand_name operand =
+  placeholder_pubkey_name (show_operand operand)
+
 let lean_integer_operand operand =
   match operand with
   | OpInteger n -> string_of_int n
-  | OpIdentifier id -> placeholder_integer_name id ^ " ctx"
-  | _ -> placeholder_integer_name (show_operand operand) ^ " ctx"
+  | _ -> placeholder_integer_operand_name operand ^ " ctx"
 
 let integer_placeholders_of_operand operand =
   match operand with
   | OpInteger _ -> []
-  | OpIdentifier id -> [id]
-  | _ -> [show_operand operand]
+  | _ -> [operand]
 
 type lean_field_kind =
   | LeanBytes
@@ -196,6 +200,7 @@ type theorem_field_source =
 
 type theorem_field = {
   theorem_field_name : string;
+  theorem_field_qualifiers : string list;
   theorem_field_source : theorem_field_source;
   theorem_field_path : int list;
   theorem_field_kind : lean_field_kind option;
@@ -237,7 +242,7 @@ let data_children entries =
        | ConditionName _ -> None
        | DataDescription desc -> Some desc)
 
-let rec datum_fields_of_descriptions base_path descriptions =
+let rec fields_of_descriptions qualifiers base_path descriptions =
   descriptions
   |> List.mapi (fun sibling_idx desc ->
        let position = Option.value desc.field_index ~default:sibling_idx in
@@ -246,16 +251,17 @@ let rec datum_fields_of_descriptions base_path descriptions =
        | [] ->
            [{
              theorem_field_name = desc.name;
+             theorem_field_qualifiers = qualifiers;
              theorem_field_source = SourceDatum;
              theorem_field_path = path;
              theorem_field_kind = data_description_field_kind desc;
            }]
        | children ->
-           datum_fields_of_descriptions path children)
+           fields_of_descriptions (desc.name :: qualifiers) path children)
   |> List.concat
 
-let fields_at_path source base_path entries =
-  datum_fields_of_descriptions base_path (data_children entries)
+let fields_at_path source record_name base_path entries =
+  fields_of_descriptions [record_name] base_path (data_children entries)
   |> List.map (fun field -> { field with theorem_field_source = source })
 
 let find_record_by_suffix records ~exact ~suffix =
@@ -267,7 +273,7 @@ let find_record_by_suffix records ~exact ~suffix =
 
 let fields_from_record source = function
   | None -> []
-  | Some (_, _, entries) -> fields_at_path source [] entries
+  | Some (record_name, _, entries) -> fields_at_path source record_name [] entries
 
 let datum_record_fields program =
   match program.identification.node.script_purpose with
@@ -309,6 +315,56 @@ let theorem_field program id =
            "Blaster theorem field %s is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name"
            id)
 
+let normalize_name = String.uppercase_ascii
+
+let qualifier_chain_matches ~wanted ~actual =
+  let wanted = List.map normalize_name wanted in
+  let actual = List.map normalize_name actual in
+  let rec loop wanted actual =
+    match wanted, actual with
+    | [], _ -> true
+    | _ :: _, [] -> false
+    | w :: ws, a :: rest when w = a -> loop ws rest
+    | _, _ :: rest -> loop wanted rest
+  in
+  loop wanted actual
+
+let qualified_theorem_field program ~label ~field_name ~qualifiers =
+  let matches =
+    theorem_fields program
+    |> List.filter (fun field ->
+         normalize_name field.theorem_field_name = normalize_name field_name
+         && qualifier_chain_matches
+              ~wanted:qualifiers
+              ~actual:field.theorem_field_qualifiers)
+  in
+  match matches with
+  | [] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem field %s was not found in the declared datum/redeemer linkage records"
+           label)
+  | [field] -> Some field
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem field %s is ambiguous; add more OF qualifiers"
+           label)
+
+let theorem_field_for_operand program = function
+  | OpIdentifier id -> theorem_field program id
+  | OpQualified (field_name, qualifier) ->
+      qualified_theorem_field program
+        ~label:(show_operand (OpQualified (field_name, qualifier)))
+        ~field_name
+        ~qualifiers:[qualifier]
+  | OpQualifiedMulti (field_name, qualifiers) ->
+      qualified_theorem_field program
+        ~label:(show_operand (OpQualifiedMulti (field_name, qualifiers)))
+        ~field_name
+        ~qualifiers
+  | _ -> None
+
 let lean_nat_list ns =
   Printf.sprintf "[%s]"
     (String.concat ", " (List.map string_of_int ns))
@@ -324,8 +380,8 @@ let unique xs =
   List.sort_uniq String.compare xs
 
 let placeholders_for_predicate = function
-  | BlasterTransactionSignedBy id -> ([id], [], [])
-  | BlasterValidityRangeStartAfter id -> ([], [id], [])
+  | BlasterTransactionSignedBy operand -> ([operand], [], [])
+  | BlasterValidityRangeStartAfter operand -> ([], integer_placeholders_of_operand operand, [])
   | BlasterInputsContainCount (id, expected) ->
       ([], integer_placeholders_of_operand expected, [id])
   | BlasterMintCurrentPolicyAssetCount expected
@@ -348,7 +404,13 @@ let placeholders_for_program program =
           let p, i, u = placeholders_for_theorem theorem.node in
           (p @ pkhs, i @ ints, u @ utxos))
        ([], [], [])
-  |> fun (pkhs, ints, utxos) -> (unique pkhs, unique ints, unique utxos)
+  |> fun (pkhs, ints, utxos) ->
+      let unique_operands xs =
+        List.sort_uniq
+          (fun a b -> String.compare (show_operand a) (show_operand b))
+          xs
+      in
+      (unique_operands pkhs, unique_operands ints, unique utxos)
 
 let spec_source ~program =
   validate_theorem_purposes program;
@@ -359,8 +421,8 @@ let spec_source ~program =
   in
   let pkh_decls =
     pkhs
-    |> List.map (fun id ->
-         match theorem_field program id with
+    |> List.map (fun operand ->
+         match theorem_field_for_operand program operand with
          | Some {
              theorem_field_source;
              theorem_field_path;
@@ -369,25 +431,25 @@ let spec_source ~program =
            } ->
              Printf.sprintf
                "def %s (ctx : ScriptContext) : PubKeyHash :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
-               (placeholder_pubkey_name id)
+               (placeholder_pubkey_operand_name operand)
                (lean_path_accessor theorem_field_source LeanBytes)
                (lean_nat_list theorem_field_path)
          | Some { theorem_field_kind = Some kind; _ } ->
              failwith
                (Printf.sprintf
                   "Blaster theorem field %s is used as PubKeyHash, but field is %s"
-                  id
+                  (show_operand operand)
                   (show_lean_field_kind kind))
          | Some { theorem_field_kind = None; _ } | None ->
              Printf.sprintf
                "opaque %s : ScriptContext -> PubKeyHash"
-               (placeholder_pubkey_name id))
+               (placeholder_pubkey_operand_name operand))
     |> String.concat "\n"
   in
   let int_decls =
     ints
-    |> List.map (fun id ->
-         match theorem_field program id with
+    |> List.map (fun operand ->
+         match theorem_field_for_operand program operand with
          | Some {
              theorem_field_source;
              theorem_field_path;
@@ -396,19 +458,19 @@ let spec_source ~program =
            } ->
              Printf.sprintf
                "def %s (ctx : ScriptContext) : Integer :=\n  match %s %s ctx with\n  | some value => value\n  | none => 0"
-               (placeholder_integer_name id)
+               (placeholder_integer_operand_name operand)
                (lean_path_accessor theorem_field_source LeanInteger)
                (lean_nat_list theorem_field_path)
          | Some { theorem_field_kind = Some kind; _ } ->
              failwith
                (Printf.sprintf
                   "Blaster theorem field %s is used as Integer, but field is %s"
-                  id
+                  (show_operand operand)
                   (show_lean_field_kind kind))
          | Some { theorem_field_kind = None; _ } | None ->
              Printf.sprintf
                "opaque %s : ScriptContext -> Integer"
-               (placeholder_integer_name id))
+               (placeholder_integer_operand_name operand))
     |> String.concat "\n"
   in
   let selected_utxo_decls =
@@ -545,14 +607,14 @@ def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Pr
     generated_decls
 
 let predicate_expr ~program = function
-  | BlasterTransactionSignedBy id ->
+  | BlasterTransactionSignedBy operand ->
       Printf.sprintf
         "txSignedBy (%s ctx) ctx.scriptContextTxInfo = true"
-        (placeholder_pubkey_name id)
-  | BlasterValidityRangeStartAfter id ->
+        (placeholder_pubkey_operand_name operand)
+  | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf
-        "cabolValidityRangeStartAfter (%s ctx) ctx"
-        (placeholder_integer_name id)
+        "cabolValidityRangeStartAfter (%s) ctx"
+        (lean_integer_operand operand)
   | BlasterInputsContainCount (id, expected) ->
       let ref_name =
         match find_selected_utxo program id with

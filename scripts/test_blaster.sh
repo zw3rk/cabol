@@ -188,7 +188,9 @@ done
 for expected in \
   'def cabolRedeemerPathField' \
   'cabolDataPathField path ctx.scriptContextRedeemer' \
-  'def cabolInteger_claim_after_timestamp' \
+  'def cabolPubKeyHash_beneficiary_pkh_of_claim_datum' \
+  'match cabolDatumBytesPathField [0] ctx with' \
+  'def cabolInteger_claim_after_timestamp_of_claim_of_claim_redeemer' \
   'match cabolRedeemerIntegerPathField [0, 0] ctx with'
 do
   if ! grep -qF "$expected" "$redeemer_spec"; then

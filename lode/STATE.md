@@ -61,6 +61,11 @@ Current 2026-06-05 syntax / maintenance round:
     linkage-record fields through `ctx.scriptContextRedeemer`,
     rejects ambiguous datum/redeemer theorem leaf names, and adds a
     corpus fixture plus smoke checks for nested redeemer fields.
+  - Blaster theorem field predicates now accept COBOL-qualified
+    operands such as `BENEFICIARY-PKH OF CLAIM-DATUM` and
+    `CLAIM-AFTER-TIMESTAMP OF CLAIM OF CLAIM-REDEEMER`, so duplicate
+    datum/redeemer leaf names can be disambiguated without renaming
+    contract data.
   - Source-map repeated-use precision improved: the source-map
     printer now consumes split use-site queues for source-level
     `Var` spans instead of pinning every repeated identifier use to
@@ -89,10 +94,12 @@ Current 2026-06-05 syntax / maintenance round:
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
     including nested group fields, are decoded through
-    `ctx.scriptContextRedeemer`. Ambiguous duplicate theorem field
-    names across datum and redeemer records fail with an actionable
-    generator error. Non-spending purpose-specific fields still fall
-    back to generated opaque placeholders until broader
+    `ctx.scriptContextRedeemer`. Theorem predicates can use normal
+    COBOL qualification (`FIELD OF GROUP OF RECORD`) to select a
+    datum/redeemer field explicitly; ambiguous unqualified duplicate
+    theorem field names across datum and redeemer records fail with an
+    actionable generator error. Non-spending purpose-specific fields still
+    fall back to generated opaque placeholders until broader
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, fully builds a generated
