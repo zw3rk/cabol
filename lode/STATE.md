@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 136 unit/regression test contracts in
+2 at top-level + 137 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -100,25 +100,32 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed integer fields, and
     `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
     decoder-backed integer fields. They can also assert
-    `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...`, comparing a
+    `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
+    `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, comparing a
     field inside the current certificate's raw Plutus `Data` against
-    a literal or decoder-backed datum/redeemer `Data` operand. Proposing theorems can assert
+    a literal or decoder-backed datum/redeemer `Data` operand, or
+    comparing that field's constructor tag against a literal or
+    decoder-backed integer operand. Proposing theorems can assert
     `CURRENT-PROPOSAL-INDEX IS ...` and
     `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They
-    can also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`,
+    can also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`
+    and `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`,
     comparing fields inside the current proposal's governance action.
-    They can also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`,
+    They can also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`
+    and `CURRENT-PROPOSAL DATA-FIELD N CONSTR-TAG IS ...`,
     comparing fields inside the current proposal procedure's raw
     Plutus `Data`. Rewarding theorems
     can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also assert
-    `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...`, comparing fields
+    `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
+    `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing fields
     inside the current stake credential's raw Plutus `Data`. Voting theorems can
     assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
     `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also
-    assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...`, comparing
+    assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
+    `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
     fields inside the current voter's raw Plutus `Data`. `INPUTS CONTAIN ...
     COUNT ...` can target either selected UTxO constants or
     decoder-backed datum/redeemer `TxOutRef` groups whose first two
@@ -165,7 +172,8 @@ Current 2026-06-05 syntax / maintenance round:
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-field-tag, output asset-total,
-    cert-data-field, proposal-action-data-field, proposal-data-field,
+    cert-data-field, proposal-action-data-field,
+    proposal-action-data-field-tag, proposal-data-field,
     stake-credential-data-field, and voter-data-field
     `CabolBlaster.Spec`
     projects before fully building a generated
@@ -899,7 +907,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 136 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 137 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

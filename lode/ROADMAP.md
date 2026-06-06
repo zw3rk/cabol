@@ -72,25 +72,32 @@ Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
 literal values or decoder-backed integer fields, and
 `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
 decoder-backed integer fields. They can also assert
-`CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...`, comparing a field
+`CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
+`CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, comparing a field
 inside the current certificate's raw Plutus `Data` against a literal
-or decoder-backed datum/redeemer `Data` operand. Proposing predicates can assert
+or decoder-backed datum/redeemer `Data` operand, or comparing that
+field's constructor tag against a literal or decoder-backed integer
+operand. Proposing predicates can assert
 `CURRENT-PROPOSAL-INDEX IS ...` and
 `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They can
-also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`,
+also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...` and
+`CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`,
 comparing fields inside the current proposal's governance action.
-They can also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, comparing
+They can also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...` and
+`CURRENT-PROPOSAL DATA-FIELD N CONSTR-TAG IS ...`, comparing
 fields inside the current proposal procedure's raw Plutus `Data`.
 Rewarding
 predicates can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...`
 against decoder-backed bytes fields or literal hashes. They can also
-assert `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...`, comparing
+assert `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
+`CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing
 fields inside the current stake credential's raw Plutus `Data`. Voting
 predicates can assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
 `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
 `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against decoder-backed
 bytes fields or literal hashes. They can also assert
-`CURRENT-VOTER DATA-FIELD N EQUAL TO ...`, comparing fields inside
+`CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
+`CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing fields inside
 the current voter's raw Plutus `Data`. `INPUTS CONTAIN ... COUNT ...`
 accepts either a compile-time `SELECT UTXO-REFERENCE` binding or a
 qualified datum/redeemer group whose first two serialized fields are
@@ -130,7 +137,8 @@ vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
 output asset-total,
-cert-data-field, proposal-action-data-field, proposal-data-field,
+cert-data-field, proposal-action-data-field,
+proposal-action-data-field-tag, proposal-data-field,
 stake-credential-data-field, and voter-data-field
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
@@ -237,19 +245,24 @@ pinned proof dependencies.
   COUNT ...` against inline output datums, with selected script-hash
   constants and literal or decoder-backed integer tag/count operands.
   Certifying theorems can assert
-  `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...`, using the current
-  certificate from `ScriptInfo` rather than an opaque theorem input.
+  `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
+  `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, using the
+  current certificate from `ScriptInfo` rather than an opaque theorem input.
   Proposing theorems can assert
-  `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, using the current
+  `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...` and
+  `CURRENT-PROPOSAL DATA-FIELD N CONSTR-TAG IS ...`, using the current
   proposal procedure from `ScriptInfo` rather than an opaque theorem input.
   They can also assert
-  `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`, using the current
-  proposal procedure's governance action from `ScriptInfo`.
+  `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...` and
+  `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`, using the
+  current proposal procedure's governance action from `ScriptInfo`.
   Rewarding theorems can assert
-  `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...`, using the current
+  `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
+  `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, using the current
   stake credential from `ScriptInfo` rather than an opaque theorem input.
   Voting theorems can assert
-  `CURRENT-VOTER DATA-FIELD N EQUAL TO ...`, using the current voter
+  `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
+  `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, using the current voter
   from `ScriptInfo` rather than an opaque theorem input.
   Mint asset-total theorems can assert
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with

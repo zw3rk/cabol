@@ -668,6 +668,10 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentCertificateDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d CONSTR-TAG IS %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s"
         (show_operand expected)
@@ -678,8 +682,17 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-PROPOSAL ACTION DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentProposalActionDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf
+        "CURRENT-PROPOSAL ACTION DATA-FIELD %d CONSTR-TAG IS %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
+  | BlasterCurrentProposalDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
@@ -692,8 +705,16 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d CONSTR-TAG IS %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
+  | BlasterCurrentVoterDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf "CURRENT-VOTER DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->

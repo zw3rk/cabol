@@ -619,6 +619,22 @@ blaster_predicate:
             "Expected CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
+  | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
+    {
+      match String.uppercase_ascii current with
+      | "CURRENT-CERTIFICATE" ->
+          BlasterCurrentCertificateDataFieldConstrTagIs (idx, expected)
+      | "CURRENT-PROPOSAL" ->
+          BlasterCurrentProposalDataFieldConstrTagIs (idx, expected)
+      | "CURRENT-STAKE-CRED" ->
+          BlasterCurrentStakeCredentialDataFieldConstrTagIs (idx, expected)
+      | "CURRENT-VOTER" ->
+          BlasterCurrentVoterDataFieldConstrTagIs (idx, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
+            current)
+    }
   | current = IDENTIFIER action = IDENTIFIER CONSTR_TAG IS expected = operand
     {
       expect_keyword "CURRENT-PROPOSAL" current;
@@ -630,6 +646,12 @@ blaster_predicate:
       expect_keyword "CURRENT-PROPOSAL" current;
       expect_keyword "ACTION" action;
       BlasterCurrentProposalActionDataFieldEquals (idx, expected)
+    }
+  | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
+    {
+      expect_keyword "CURRENT-PROPOSAL" current;
+      expect_keyword "ACTION" action;
+      BlasterCurrentProposalActionDataFieldConstrTagIs (idx, expected)
     }
   | current = IDENTIFIER role = IDENTIFIER SCRIPT_HASH IS expected = operand
     {

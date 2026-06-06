@@ -1280,6 +1280,115 @@ END-THEOREM.
 END CONTRACT BLASTER-CERT-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
 |}
 
+let cert_data_field_constr_tag_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-DATA-FIELD-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 EXPECTED-CERT-PAYLOAD-TAG PIC S9(18) USAGE COMP-5.
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-EXPECTED-PAYLOAD-SHAPE.
+   FOR CERTIFYING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-DATA-FIELD-TAG-THEOREM-TEST.
+|}
+
+let cert_data_field_constr_tag_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-DATA-FIELD-TAG-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-LITERAL-PAYLOAD-SHAPE.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS 4.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-DATA-FIELD-TAG-LITERAL-THEOREM-TEST.
+|}
+
+let cert_data_field_constr_tag_bytes_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-DATA-FIELD-TAG-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 EXPECTED-CERT-PAYLOAD-TAG PIC X(56) USAGE POLICY-ID.
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-BAD-PAYLOAD-SHAPE.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-DATA-FIELD-TAG-BAD-FIELD-THEOREM-TEST.
+|}
+
+let cert_data_field_constr_tag_wrong_current_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-DATA-FIELD-TAG-WRONG-CURRENT-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-WRONG-CURRENT-SHAPE.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL DATA-FIELD 0 CONSTR-TAG IS 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-DATA-FIELD-TAG-WRONG-CURRENT-THEOREM-TEST.
+|}
+
 let proposal_index_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-PROPOSAL-INDEX-THEOREM-TEST.
@@ -1526,6 +1635,90 @@ THEOREM SPEND-SUCCESS-USES-PROPOSAL-ACTION.
 END-THEOREM.
 
 END CONTRACT BLASTER-PROPOSAL-ACTION-DATA-FIELD-WRONG-PURPOSE-THEOREM-TEST.
+|}
+
+let proposal_action_data_field_constr_tag_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-ACTION-DATA-FIELD-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 EXPECTED-ACTION-DESTINATION-TAG PIC S9(18) USAGE COMP-5.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-EXPECTED-ACTION-DESTINATION-SHAPE.
+   FOR PROPOSING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-ACTION-DATA-FIELD-TAG-THEOREM-TEST.
+|}
+
+let proposal_action_data_field_constr_tag_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-ACTION-DATA-FIELD-TAG-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-LITERAL-ACTION-FIELD-SHAPE.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS 3.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-ACTION-DATA-FIELD-TAG-LITERAL-THEOREM-TEST.
+|}
+
+let proposal_action_data_field_constr_tag_wrong_purpose_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-ACTION-DATA-FIELD-TAG-WRONG-PURPOSE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-PROPOSAL-ACTION-SHAPE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS 3.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-ACTION-DATA-FIELD-TAG-WRONG-PURPOSE-THEOREM-TEST.
 |}
 
 let proposal_data_field_contract = {|
@@ -3325,6 +3518,56 @@ let test_generator_rejects_current_certificate_data_field_wrong_current _ =
        "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT uses CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets CERTIFYING")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_certificate_data_field_constr_tag _ =
+  let program = parse cert_data_field_constr_tag_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_cert_data_field_tag.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER";
+  assert_contains spec
+    "def cabolInteger_expected_cert_payload_tag_of_cert_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentCertificateDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| some value => cabolDataConstrTagIs expected value";
+  assert_contains lean
+    "cabolCurrentCertificateDataFieldConstrTagIs 0 (cabolInteger_expected_cert_payload_tag_of_cert_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_cert_payload_tag_of_cert_redeemer"
+
+let test_generated_current_certificate_data_field_constr_tag_literal_has_no_placeholder _ =
+  let program = parse cert_data_field_constr_tag_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_cert_data_field_tag_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_4";
+  assert_contains lean
+    "cabolCurrentCertificateDataFieldConstrTagIs 0 (4) ctx"
+
+let test_generator_rejects_current_certificate_data_field_constr_tag_bytes_field _ =
+  let program = parse cert_data_field_constr_tag_bytes_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_certificate_data_field_constr_tag_wrong_current _ =
+  let program = parse cert_data_field_constr_tag_wrong_current_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT-SHAPE uses CURRENT-PROPOSAL DATA-FIELD 0 CONSTR-TAG IS 42, but that predicate requires PROPOSING and theorem targets CERTIFYING")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_proposal_index_field _ =
   let program = parse proposal_index_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -3452,6 +3695,51 @@ let test_generator_rejects_current_proposal_action_data_field_wrong_purpose _ =
   assert_raises
     (Failure
        "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL-ACTION uses CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets SPENDING")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_spec_lowers_current_proposal_action_data_field_constr_tag _ =
+  let program = parse proposal_action_data_field_constr_tag_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_action_data_field_tag.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-REDEEMER";
+  assert_contains spec
+    "def cabolInteger_expected_action_destination_tag_of_proposal_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentProposalActionDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| some value => cabolDataConstrTagIs expected value";
+  assert_contains lean
+    "cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_action_destination_tag_of_proposal_redeemer"
+
+let test_generated_current_proposal_action_data_field_constr_tag_literal_has_no_placeholder _ =
+  let program = parse proposal_action_data_field_constr_tag_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_action_data_field_tag_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_3";
+  assert_contains lean
+    "cabolCurrentProposalActionDataFieldConstrTagIs 0 (3) ctx"
+
+let test_generator_rejects_current_proposal_action_data_field_constr_tag_wrong_purpose _ =
+  let program =
+    parse proposal_action_data_field_constr_tag_wrong_purpose_contract
+  in
+  assert_raises
+    (Failure
+       "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL-ACTION-SHAPE uses CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS 3, but that predicate requires PROPOSING and theorem targets SPENDING")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_data_field _ =
@@ -3896,6 +4184,14 @@ let suite =
       test_generated_current_certificate_data_field_literal_has_no_placeholder;
     "generator_rejects_current_certificate_data_field_wrong_current" >::
       test_generator_rejects_current_certificate_data_field_wrong_current;
+    "generated_spec_lowers_current_certificate_data_field_constr_tag" >::
+      test_generated_spec_lowers_current_certificate_data_field_constr_tag;
+    "generated_current_certificate_data_field_constr_tag_literal_has_no_placeholder" >::
+      test_generated_current_certificate_data_field_constr_tag_literal_has_no_placeholder;
+    "generator_rejects_current_certificate_data_field_constr_tag_bytes_field" >::
+      test_generator_rejects_current_certificate_data_field_constr_tag_bytes_field;
+    "generator_rejects_current_certificate_data_field_constr_tag_wrong_current" >::
+      test_generator_rejects_current_certificate_data_field_constr_tag_wrong_current;
     "generated_spec_lowers_current_proposal_index_field" >::
       test_generated_spec_lowers_current_proposal_index_field;
     "generated_current_proposal_index_literal_has_no_placeholder" >::
@@ -3914,6 +4210,12 @@ let suite =
       test_generated_current_proposal_action_data_field_literal_has_no_placeholder;
     "generator_rejects_current_proposal_action_data_field_wrong_purpose" >::
       test_generator_rejects_current_proposal_action_data_field_wrong_purpose;
+    "generated_spec_lowers_current_proposal_action_data_field_constr_tag" >::
+      test_generated_spec_lowers_current_proposal_action_data_field_constr_tag;
+    "generated_current_proposal_action_data_field_constr_tag_literal_has_no_placeholder" >::
+      test_generated_current_proposal_action_data_field_constr_tag_literal_has_no_placeholder;
+    "generator_rejects_current_proposal_action_data_field_constr_tag_wrong_purpose" >::
+      test_generator_rejects_current_proposal_action_data_field_constr_tag_wrong_purpose;
     "generated_spec_lowers_current_proposal_data_field" >::
       test_generated_spec_lowers_current_proposal_data_field;
     "generated_current_proposal_data_field_literal_has_no_placeholder" >::

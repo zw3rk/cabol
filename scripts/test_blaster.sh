@@ -1161,6 +1161,68 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-action-data-field theorem fixture generation${NC}"
 
+proposal_action_data_tag_src="test/contracts/blaster_proposal_action_data_field_tag_theorem_test.cabol"
+proposal_action_data_tag_uplc="$TMPDIR/blaster_proposal_action_data_field_tag_theorem_test.uplc"
+proposal_action_data_tag_project="$TMPDIR/blaster-proposal-action-data-field-tag"
+proposal_action_data_tag_spec="$proposal_action_data_tag_project/CabolBlaster/Spec.lean"
+proposal_action_data_tag_theorems="$proposal_action_data_tag_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$proposal_action_data_tag_src" -o "$proposal_action_data_tag_uplc" --blaster "$proposal_action_data_tag_project" >/dev/null
+
+for path in \
+  "$proposal_action_data_tag_project/lakefile.lean" \
+  "$proposal_action_data_tag_project/lean-toolchain" \
+  "$proposal_action_data_tag_project/CabolBlaster.lean" \
+  "$proposal_action_data_tag_project/artifacts/blaster_proposal_action_data_field_tag_theorem_test.uplc" \
+  "$proposal_action_data_tag_project/artifacts/blaster_proposal_action_data_field_tag_theorem_test.flat" \
+  "$proposal_action_data_tag_project/artifacts/blaster_proposal_action_data_field_tag_theorem_test.single-cbor.hex" \
+  "$proposal_action_data_tag_spec" \
+  "$proposal_action_data_tag_theorems" \
+  "$proposal_action_data_tag_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-action-data-field-tag artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_action_destination_tag_of_proposal_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentProposalActionPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction' \
+  'def cabolCurrentProposalActionDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF "$expected" "$proposal_action_data_tag_spec"; then
+    echo -e "${RED}missing proposal-action-data-field-tag Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_action_data_tag_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolInteger_expected_action_destination_tag_of_proposal_redeemer'
+do
+  if grep -qF "$forbidden" "$proposal_action_data_tag_spec"; then
+    echo -e "${RED}unexpected proposal-action-data-field-tag Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$proposal_action_data_tag_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_success_uses_expected_action_destination_shape' \
+  'cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$proposal_action_data_tag_theorems"; then
+    echo -e "${RED}missing proposal-action-data-field-tag Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_action_data_tag_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-action-data-field-tag theorem fixture generation${NC}"
+
 proposal_data_src="test/contracts/blaster_proposal_data_field_theorem_test.cabol"
 proposal_data_uplc="$TMPDIR/blaster_proposal_data_field_theorem_test.uplc"
 proposal_data_project="$TMPDIR/blaster-proposal-data-field"
@@ -1651,6 +1713,14 @@ echo -e "${GREEN}✓ Blaster Lake cert-data-field spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field spec build${NC}"
+
+(
+  cd "$proposal_action_data_tag_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field-tag spec build${NC}"
 
 (
   cd "$proposal_data_project"
