@@ -67,6 +67,20 @@ END-THEOREM.
 
 |}
 
+let validity_range_endpoint_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EARLY-WINDOW-CAN-UNLOCK.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+       AND VALIDITY-RANGE START IS BEFORE DEADLINE-TIMESTAMP
+       AND VALIDITY-RANGE END IS AFTER DEADLINE-TIMESTAMP
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let missing_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -108,6 +122,19 @@ THEOREM RAW-DATA-CANNOT-BE-DEADLINE.
 END-THEOREM.
 
 END CONTRACT BLASTER-RAW-DATA-AS-INTEGER-TEST.
+|}
+
+let validity_range_endpoint_bad_field_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BAD-END-AFTER-FIELD.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE END IS AFTER BENEFICIARY-PKH.
+END-THEOREM.
+
 |}
 
 let minting_contract = {|
@@ -3205,6 +3232,41 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) := by"
 
+let test_generated_validity_range_endpoint_predicates _ =
+  let program = parse (base_contract validity_range_endpoint_theorem) in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_validity_range_endpoints.single-cbor.hex"
+  in
+  assert_contains rendered
+    "VALIDITY-RANGE START IS BEFORE DEADLINE-TIMESTAMP";
+  assert_contains rendered
+    "VALIDITY-RANGE END IS AFTER DEADLINE-TIMESTAMP";
+  assert_contains spec
+    "def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| some range => range.ivFrom < lowerBound deadline";
+  assert_contains spec
+    "def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| some range => upperBound deadline < range.ivTo";
+  assert_contains lean
+    "cabolValidityRangeStartBefore (cabolInteger_deadline_timestamp ctx) ctx ->";
+  assert_contains lean
+    "cabolValidityRangeEndAfter (cabolInteger_deadline_timestamp ctx) ctx ->";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx) := by"
+
+let test_generator_rejects_validity_range_endpoint_bytes_field _ =
+  let program = parse validity_range_endpoint_bad_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field BENEFICIARY-PKH is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_decodes_nested_datum_fields _ =
   let program = parse nested_datum_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -4806,6 +4868,10 @@ let suite =
     "generated_true_theorem" >:: test_generated_true_theorem;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
+    "generated_validity_range_endpoint_predicates" >::
+      test_generated_validity_range_endpoint_predicates;
+    "generator_rejects_validity_range_endpoint_bytes_field" >::
+      test_generator_rejects_validity_range_endpoint_bytes_field;
     "generated_spec_decodes_nested_datum_fields" >::
       test_generated_spec_decodes_nested_datum_fields;
     "generator_rejects_ambiguous_datum_field" >::

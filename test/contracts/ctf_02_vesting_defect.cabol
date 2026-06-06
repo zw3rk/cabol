@@ -1,0 +1,45 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-02-VESTING-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf 02_vesting/validators/vesting.ak.
+      *
+      * The defect is the same as the Aiken challenge: the validator
+      * checks that the transaction validity range END is after the
+      * lock time, but it does not require the START to be after the
+      * lock time. A wallet can submit the transaction immediately
+      * with a far-future valid-to bound.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 VESTING-DATUM.
+          05 LOCK-UNTIL-TIMESTAMP PIC S9(18) USAGE COMP-5.
+          05 BENEFICIARY-PKH      PIC X(56).
+       01 VESTING-REDEEMER.
+          05 FILLER               PIC X(1).
+       01 VESTING-CONTEXT.
+          05 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
+             10 SCR-SIGNATORY-PKH PIC X(56).
+          05 SCR-VALID-RANGE FIELD-INDEX VALID-RANGE.
+             10 SCR-RANGE-START   PIC S9(18) USAGE COMP-5.
+             10 SCR-RANGE-END     PIC S9(18) USAGE COMP-5.
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM EARLY-WINDOW-CAN-UNLOCK.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+              AND VALIDITY-RANGE START IS BEFORE LOCK-UNTIL-TIMESTAMP
+              AND VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           VALIDATE SIGNATURE OF BENEFICIARY-PKH.
+           VALIDATE VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP.
+           ACCEPT.
+
+       END CONTRACT CTF-02-VESTING-DEFECT.

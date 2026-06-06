@@ -100,6 +100,10 @@ let show_predicate = function
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
+  | BlasterValidityRangeStartBefore operand ->
+      Printf.sprintf "VALIDITY-RANGE START IS BEFORE %s" (show_operand operand)
+  | BlasterValidityRangeEndAfter operand ->
+      Printf.sprintf "VALIDITY-RANGE END IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeEndBefore operand ->
       Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
   | BlasterInputsContainCount (target, expected) ->
@@ -268,6 +272,8 @@ let predicate_required_purpose = function
       Some Voting
   | BlasterTransactionSignedBy _
   | BlasterValidityRangeStartAfter _
+  | BlasterValidityRangeStartBefore _
+  | BlasterValidityRangeEndAfter _
   | BlasterValidityRangeEndBefore _
   | BlasterInputsContainCount _
   | BlasterReferenceInputsContainCount _
@@ -855,6 +861,10 @@ let unique xs =
 let placeholders_for_predicate = function
   | BlasterTransactionSignedBy operand -> ([operand], [], [], [], [], [], [])
   | BlasterValidityRangeStartAfter operand ->
+      ([], [], [], integer_placeholders_of_operand operand, [], [], [])
+  | BlasterValidityRangeStartBefore operand ->
+      ([], [], [], integer_placeholders_of_operand operand, [], [], [])
+  | BlasterValidityRangeEndAfter operand ->
       ([], [], [], integer_placeholders_of_operand operand, [], [], [])
   | BlasterValidityRangeEndBefore operand ->
       ([], [], [], integer_placeholders_of_operand operand, [], [], [])
@@ -1579,6 +1589,16 @@ def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Pr
   | some range => isEntirelyAfter deadline range = true
   | none => False
 
+def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
+  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  | some range => range.ivFrom < lowerBound deadline
+  | none => False
+
+def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
+  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  | some range => upperBound deadline < range.ivTo
+  | none => False
+
 def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
   | some range => isEntirelyBefore deadline range = true
@@ -1594,6 +1614,14 @@ let predicate_expr ~program = function
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf
         "cabolValidityRangeStartAfter (%s) ctx"
+        (lean_integer_operand operand)
+  | BlasterValidityRangeStartBefore operand ->
+      Printf.sprintf
+        "cabolValidityRangeStartBefore (%s) ctx"
+        (lean_integer_operand operand)
+  | BlasterValidityRangeEndAfter operand ->
+      Printf.sprintf
+        "cabolValidityRangeEndAfter (%s) ctx"
         (lean_integer_operand operand)
   | BlasterValidityRangeEndBefore operand ->
       Printf.sprintf

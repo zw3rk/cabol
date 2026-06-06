@@ -179,7 +179,10 @@ let rec collect_stmt_locs value_map acc stmt =
        | _ -> acc'')
   | ValidateStmt vtype ->
       let ids = match vtype with
-        | ValidateSignature id | ValidateTimeAfter id | ValidateTimeBefore id ->
+        | ValidateSignature id
+        | ValidateTimeAfter id
+        | ValidateTimeBefore id
+        | ValidateRangeEndAfter id ->
             [id]
         | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
             let present =

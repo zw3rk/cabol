@@ -317,6 +317,42 @@ let transform_validate ctx = function
                                           TError "Transaction expired"),
                                         TPrimApp (PLt, [TVar "time_range_end"; TVar exp_ref], k))))))))))))))))))
 
+  | ValidateRangeEndAfter id ->
+      (* VALIDATE VALIDITY-RANGE END IS AFTER: check if tx valid range upper
+         bound is after a timestamp. This intentionally exposes the unsafe
+         upper-bound check used by the CTF vesting example. *)
+      let deadline_timestamp = Transform_expr.transform_identifier ctx id in
+      let context_param = find_txinfo_var ctx.linkage_param_names in
+      let module P = Cabol_common.Plutus_v3 in
+      let vr_idx = P.TxInfo.valid_range in
+
+      bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
+        bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
+          access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
+            bind_primop PUnConstrData [TVar "time_vr_data"] "time_vr_pair" (
+              bind_primop PSndPair [TVar "time_vr_pair"] "time_vr_fields" (
+                bind_primop PTailList [TVar "time_vr_fields"] "time_ub_tail" (
+                  bind_primop PHeadList [TVar "time_ub_tail"] "time_ub_data" (
+                    bind_primop PUnConstrData [TVar "time_ub_data"] "time_ub_pair" (
+                      bind_primop PSndPair [TVar "time_ub_pair"] "time_ub_fields" (
+                        bind_primop PHeadList [TVar "time_ub_fields"] "time_ext_data" (
+                          bind_primop PUnConstrData [TVar "time_ext_data"] "time_ext_pair" (
+                            bind_primop PSndPair [TVar "time_ext_pair"] "time_ext_fields" (
+                              bind_primop PHeadList [TVar "time_ext_fields"] "time_val_data" (
+                                bind_primop PUnIData [TVar "time_val_data"] "time_range_end" (
+                                  let dl_var = fresh_var "deadline" in
+                                  let dl_is_data = Field_resolver.find_field_hierarchical
+                                    ctx.linkage_records ctx.linkage_param_names id <> None in
+                                  TLet (dl_var, deadline_timestamp,
+                                    Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
+                                      let k = fresh_cont "validate_time" in
+                                      let cond_var = fresh_var "time_valid" in
+                                      TLetCont (k, [cond_var],
+                                        TIf (TVar cond_var,
+                                          mk_value VUnit,
+                                          TError "Transaction validity range end is too early"),
+                                        TPrimApp (PLt, [TVar dl_ref; TVar "time_range_end"], k))))))))))))))))))
+
 (** {2 ASSERT statement transforms}
 
     Assertions destructure V3 ScriptContext to validate transaction

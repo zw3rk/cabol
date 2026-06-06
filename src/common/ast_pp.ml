@@ -170,6 +170,8 @@ let show_validate_type = function
         (show_operand threshold_at_least)
   | ValidateTimeAfter id -> Printf.sprintf "TIME-RANGE IS AFTER %s" id
   | ValidateTimeBefore id -> Printf.sprintf "TIME-RANGE IS BEFORE %s" id
+  | ValidateRangeEndAfter id ->
+      Printf.sprintf "VALIDITY-RANGE END IS AFTER %s" id
 
 (** Show datum replacement clause *)
 let show_datum_replacement r =
@@ -620,6 +622,10 @@ let show_blaster_predicate = function
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
+  | BlasterValidityRangeStartBefore operand ->
+      Printf.sprintf "VALIDITY-RANGE START IS BEFORE %s" (show_operand operand)
+  | BlasterValidityRangeEndAfter operand ->
+      Printf.sprintf "VALIDITY-RANGE END IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeEndBefore operand ->
       Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
   | BlasterInputsContainCount (target, expected) ->

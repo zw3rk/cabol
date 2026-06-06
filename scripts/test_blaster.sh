@@ -281,6 +281,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster accepts-from-predicates theorem fixture generation${NC}"
 
+ctf_vesting_src="test/contracts/ctf_02_vesting_defect.cabol"
+ctf_vesting_uplc="$TMPDIR/ctf_02_vesting_defect.uplc"
+ctf_vesting_project="$TMPDIR/blaster-ctf-02-vesting"
+ctf_vesting_spec="$ctf_vesting_project/CabolBlaster/Spec.lean"
+ctf_vesting_theorems="$ctf_vesting_project/CabolBlaster/Theorems.lean"
+ctf_vesting_manifest="$ctf_vesting_project/manifest.json"
+
+"$CABOL" compile "$ctf_vesting_src" -o "$ctf_vesting_uplc" --blaster "$ctf_vesting_project" >/dev/null
+
+for path in \
+  "$ctf_vesting_project/lakefile.lean" \
+  "$ctf_vesting_project/lean-toolchain" \
+  "$ctf_vesting_project/CabolBlaster.lean" \
+  "$ctf_vesting_project/artifacts/ctf_02_vesting_defect.uplc" \
+  "$ctf_vesting_project/artifacts/ctf_02_vesting_defect.flat" \
+  "$ctf_vesting_project/artifacts/ctf_02_vesting_defect.single-cbor.hex" \
+  "$ctf_vesting_spec" \
+  "$ctf_vesting_theorems" \
+  "$ctf_vesting_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF vesting Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem early_window_can_unlock' \
+  'txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolValidityRangeStartBefore (cabolInteger_lock_until_timestamp ctx) ctx ->' \
+  'cabolValidityRangeEndAfter (cabolInteger_lock_until_timestamp ctx) ctx ->' \
+  'isSuccessful (applied_ctf_02_vesting_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_vesting_theorems"; then
+    echo -e "${RED}missing CTF vesting Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_vesting_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolValidityRangeStartBefore' \
+  'range.ivFrom < lowerBound deadline' \
+  'def cabolValidityRangeEndAfter' \
+  'upperBound deadline < range.ivTo' \
+  'def cabolInteger_lock_until_timestamp'
+do
+  if ! grep -qF "$expected" "$ctf_vesting_spec"; then
+    echo -e "${RED}missing CTF vesting Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_vesting_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-02-VESTING-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_02_vesting_defect.single-cbor.hex"' \
+  '"theorems": ["EARLY-WINDOW-CAN-UNLOCK"]'
+do
+  if ! grep -qF "$expected" "$ctf_vesting_manifest"; then
+    echo -e "${RED}missing CTF vesting manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_vesting_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF vesting defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2046,6 +2114,10 @@ echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
 run_lake_project "$accepts_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec build${NC}"
+
+run_lake_project "$ctf_vesting_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF vesting spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

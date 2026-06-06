@@ -320,6 +320,7 @@ and validate_type =
   | ValidateSignatureThreshold of signature_threshold
   | ValidateTimeAfter of identifier
   | ValidateTimeBefore of identifier
+  | ValidateRangeEndAfter of identifier
 
 and signature_threshold = {
   threshold_signers : identifier list;
@@ -471,6 +472,8 @@ and blaster_conclusion =
 and blaster_predicate =
   | BlasterTransactionSignedBy of operand
   | BlasterValidityRangeStartAfter of operand
+  | BlasterValidityRangeStartBefore of operand
+  | BlasterValidityRangeEndAfter of operand
   | BlasterValidityRangeEndBefore of operand
   | BlasterInputsContainCount of operand * operand
   | BlasterReferenceInputsContainCount of operand * operand

@@ -502,6 +502,12 @@ blaster_predicate:
   | validity_range = IDENTIFIER start_kw IS AFTER deadline = operand
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeStartAfter deadline }
+  | validity_range = IDENTIFIER start_kw IS BEFORE deadline = operand
+    { expect_keyword "VALIDITY-RANGE" validity_range;
+      BlasterValidityRangeStartBefore deadline }
+  | validity_range = IDENTIFIER end_kw IS AFTER deadline = operand
+    { expect_keyword "VALIDITY-RANGE" validity_range;
+      BlasterValidityRangeEndAfter deadline }
   | validity_range = IDENTIFIER end_kw IS BEFORE deadline = operand
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndBefore deadline }
@@ -1038,6 +1044,11 @@ validate_statement:
     { mk_node (ValidateStmt (ValidateTimeAfter id)) $startpos $endpos }
   | VALIDATE TIME_RANGE IS BEFORE id = IDENTIFIER
     { mk_node (ValidateStmt (ValidateTimeBefore id)) $startpos $endpos }
+  | VALIDATE validity_range = IDENTIFIER end_kw IS AFTER id = IDENTIFIER
+    {
+      expect_keyword "VALIDITY-RANGE" validity_range;
+      mk_node (ValidateStmt (ValidateRangeEndAfter id)) $startpos $endpos
+    }
 
 signature_where_clause:
   | WHERE flags = identifier_csv { flags }

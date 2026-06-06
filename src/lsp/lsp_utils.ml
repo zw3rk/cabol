@@ -219,7 +219,10 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | AcceptStmt -> ()
     | ValidateStmt vtype ->
         (match vtype with
-         | ValidateSignature id | ValidateTimeAfter id | ValidateTimeBefore id -> 
+         | ValidateSignature id
+         | ValidateTimeAfter id
+         | ValidateTimeBefore id
+         | ValidateRangeEndAfter id ->
              check_identifier id stmt.loc
          | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
              List.iter (fun id -> check_identifier id stmt.loc) threshold_signers;

@@ -66,8 +66,12 @@ theorem operands now fail during Blaster spec generation instead of
 silently becoming unconstrained opaque Lean declarations; add an
 explicit external-theorem-parameter syntax later if that workflow
 becomes necessary. Validity-window
-predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
-`VALIDITY-RANGE END IS BEFORE ...`. Minting theorem predicates can
+predicates cover `VALIDITY-RANGE START IS AFTER ...`,
+`VALIDITY-RANGE START IS BEFORE ...`,
+`VALIDITY-RANGE END IS AFTER ...`, and
+`VALIDITY-RANGE END IS BEFORE ...`. Runtime validation also accepts
+`VALIDATE VALIDITY-RANGE END IS AFTER ...` so CABOL can transcode
+the CTF level 02 vesting upper-bound bug. Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
 They can also assert
@@ -156,8 +160,8 @@ The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
 has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
-vesting and accepts-from-predicates `CabolBlaster.Spec` projects,
-typechecks the decoder-backed
+vesting, accepts-from-predicates, and CTF 02 vesting defect
+`CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
 output datum-hash, output asset-total,
@@ -317,6 +321,9 @@ pinned proof dependencies.
   can express defect/exploit-style acceptance obligations, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.
+  `test/contracts/ctf_02_vesting_defect.cabol` is the first CTF
+  corpus transcription and encodes the early-unlock defect theorem
+  inside the `.cabol` source.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter

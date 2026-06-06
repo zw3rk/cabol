@@ -102,6 +102,14 @@ This document summarizes the extended CABOL syntax features that have been imple
         THEN SCRIPT ACCEPTS.
   END-THEOREM.
   ```
+  Endpoint-specific validity predicates can also express timing
+  defects:
+  ```cobol
+  IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+      AND VALIDITY-RANGE START IS BEFORE LOCK-UNTIL-TIMESTAMP
+      AND VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP
+     THEN SCRIPT ACCEPTS.
+  ```
 - **Status**: `cabol compile --blaster DIR` emits a Lake project
   with UPLC artifacts, generated `Spec.lean`, and generated
   `Theorems.lean`; theorem predicates can use COBOL `OF`
