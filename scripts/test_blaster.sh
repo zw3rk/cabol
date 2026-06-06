@@ -842,6 +842,81 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF lending defect fixture generation${NC}"
 
+ctf_multisig_v3_src="test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol"
+ctf_multisig_v3_uplc="$TMPDIR/ctf_09_multisig_treasury_v3_double_satisfaction_defect.uplc"
+ctf_multisig_v3_project="$TMPDIR/blaster-ctf-09-multisig-treasury-v3"
+ctf_multisig_v3_spec="$ctf_multisig_v3_project/CabolBlaster/Spec.lean"
+ctf_multisig_v3_theorems="$ctf_multisig_v3_project/CabolBlaster/Theorems.lean"
+ctf_multisig_v3_manifest="$ctf_multisig_v3_project/manifest.json"
+
+"$CABOL" compile "$ctf_multisig_v3_src" -o "$ctf_multisig_v3_uplc" --blaster "$ctf_multisig_v3_project" >/dev/null
+
+for path in \
+  "$ctf_multisig_v3_project/lakefile.lean" \
+  "$ctf_multisig_v3_project/lean-toolchain" \
+  "$ctf_multisig_v3_project/CabolBlaster.lean" \
+  "$ctf_multisig_v3_project/artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.uplc" \
+  "$ctf_multisig_v3_project/artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.flat" \
+  "$ctf_multisig_v3_project/artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.single-cbor.hex" \
+  "$ctf_multisig_v3_spec" \
+  "$ctf_multisig_v3_theorems" \
+  "$ctf_multisig_v3_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF multisig-v3 Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem validation_token_mint_can_be_stolen' \
+  'cabolCurrentPolicyIdIs (cabolBytes_validation_policy_id_of_token_redeemer ctx) ctx ->' \
+  'cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_updated_signed_users_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_multisig_script (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_token_redeemer ctx) (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_ctf_09_multisig_treasury_v3_double_satisfaction_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_multisig_v3_theorems"; then
+    echo -e "${RED}missing CTF multisig-v3 Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_multisig_v3_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_validation_policy_id_of_token_redeemer' \
+  'def cabolTokenName_validation_token_name_of_token_redeemer' \
+  'def cabolScriptHash_multisig_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39"' \
+  'def cabolData_attacker_address_of_token_redeemer' \
+  'def cabolData_updated_signed_users_of_token_redeemer' \
+  'def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=' \
+  'def cabolMintCurrentPolicyAssetTotalQuantity' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtAddressAssetTotalQuantity'
+do
+  if ! grep -qF "$expected" "$ctf_multisig_v3_spec"; then
+    echo -e "${RED}missing CTF multisig-v3 Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_multisig_v3_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-09-MULTISIG-TREASURY-V3-DOUBLE-SATISFACTION-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.single-cbor.hex"' \
+  '"theorems": ["VALIDATION-TOKEN-MINT-CAN-BE-STOLEN"]'
+do
+  if ! grep -qF "$expected" "$ctf_multisig_v3_manifest"; then
+    echo -e "${RED}missing CTF multisig-v3 manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_multisig_v3_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF multisig-v3 defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2709,6 +2784,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF multisig-v2 spec build${NC}"
 run_lake_project "$ctf_lending_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF lending spec build${NC}"
+
+run_lake_project "$ctf_multisig_v3_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF multisig-v3 spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

@@ -183,7 +183,9 @@ defect, CTF 02 vesting defect, and CTF 03 multisig-treasury
 forged-multisig defect, CTF 04 tipjar unbounded-message defect,
 CTF 05 purchase-offer shared-sale defect, CTF 06 tipjar-v2
 token-bloat defect, CTF 07 multisig-treasury-v2 validation-token
-escape defect, and CTF 08 lending missing-borrower-payment defect
+escape defect, CTF 08 lending missing-borrower-payment defect, and
+CTF 09 multisig-treasury-v3 validation-token double-satisfaction
+defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -352,8 +354,9 @@ pinned proof dependencies.
   `test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol`,
   `test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol`,
   `test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol`,
+  `test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol`,
   and
-  `test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol`
+  `test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol`
   are the first CTF corpus transcriptions and encode their defect
   theorems inside the `.cabol` sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -370,7 +373,11 @@ pinned proof dependencies.
   under a validated multisig continuation. CTF 08 captures the lending
   batch bug: a non-first `Lend` input can continue while the
   transaction pays the first borrower and pays zero outputs meeting
-  the skipped borrower's requested loan amount.
+  the skipped borrower's requested loan amount. CTF 09 captures the
+  validation-token double-satisfaction bug: the minting policy accepts
+  a transaction where the official multisig continuation is satisfied
+  by a preserved existing validation token while the newly minted token
+  is paid to an attacker-controlled address.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
