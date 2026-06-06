@@ -668,8 +668,13 @@ blaster_predicate:
     }
   | current = IDENTIFIER CONSTR_TAG IS expected = operand
     {
-      expect_keyword "CURRENT-CERTIFICATE" current;
-      BlasterCurrentCertificateConstrTagIs expected
+      match String.uppercase_ascii current with
+      | "CURRENT-REDEEMER" -> BlasterCurrentRedeemerConstrTagIs expected
+      | "CURRENT-CERTIFICATE" -> BlasterCurrentCertificateConstrTagIs expected
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected CURRENT-REDEEMER or CURRENT-CERTIFICATE before CONSTR-TAG, got %s"
+            current)
     }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     {

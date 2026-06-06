@@ -1142,6 +1142,84 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank deposit defect fixture generation${NC}"
 
+bank_mutual_src="test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol"
+bank_mutual_uplc="$TMPDIR/bank_02_mutual_exclusion_increase_branch_defect.uplc"
+bank_mutual_project="$TMPDIR/blaster-bank-02-mutual-exclusion"
+bank_mutual_spec="$bank_mutual_project/CabolBlaster/Spec.lean"
+bank_mutual_theorems="$bank_mutual_project/CabolBlaster/Theorems.lean"
+bank_mutual_manifest="$bank_mutual_project/manifest.json"
+
+"$CABOL" compile "$bank_mutual_src" -o "$bank_mutual_uplc" --blaster "$bank_mutual_project" >/dev/null
+
+for path in \
+  "$bank_mutual_project/lakefile.lean" \
+  "$bank_mutual_project/lean-toolchain" \
+  "$bank_mutual_project/CabolBlaster.lean" \
+  "$bank_mutual_project/artifacts/bank_02_mutual_exclusion_increase_branch_defect.uplc" \
+  "$bank_mutual_project/artifacts/bank_02_mutual_exclusion_increase_branch_defect.flat" \
+  "$bank_mutual_project/artifacts/bank_02_mutual_exclusion_increase_branch_defect.single-cbor.hex" \
+  "$bank_mutual_spec" \
+  "$bank_mutual_theorems" \
+  "$bank_mutual_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank mutual-exclusion Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem increase_branch_can_spend_withdrawal' \
+  'cabolCurrentRedeemerConstrTagIs (0) ctx ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_account_redeemer ctx ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_02_mutual_exclusion_increase_branch_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_mutual_theorems"; then
+    echo -e "${RED}missing bank mutual-exclusion Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_mutual_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345652"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef52"' \
+  'def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
+  'def cabolData_owner_pkh_of_account_datum' \
+  'def cabolData_account_balance_after_of_account_redeemer' \
+  'def cabolData_attacker_address_of_account_redeemer' \
+  'def cabolInteger_bank_lovelace_after_of_account_redeemer' \
+  'def cabolInteger_withdrawn_lovelace_of_account_redeemer' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$bank_mutual_spec"; then
+    echo -e "${RED}missing bank mutual-exclusion Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_mutual_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-02-MUTUAL-EXCLUSION-INCREASE-BRANCH-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_02_mutual_exclusion_increase_branch_defect.single-cbor.hex"' \
+  '"theorems": ["INCREASE-BRANCH-CAN-SPEND-WITHDRAWAL"]'
+do
+  if ! grep -qF "$expected" "$bank_mutual_manifest"; then
+    echo -e "${RED}missing bank mutual-exclusion manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_mutual_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank mutual-exclusion defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -1182,6 +1260,57 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster redeemer theorem fixture generation${NC}"
+
+redeemer_tag_src="test/contracts/blaster_current_redeemer_tag_theorem_test.cabol"
+redeemer_tag_uplc="$TMPDIR/blaster_current_redeemer_tag_theorem_test.uplc"
+redeemer_tag_project="$TMPDIR/blaster-current-redeemer-tag"
+redeemer_tag_spec="$redeemer_tag_project/CabolBlaster/Spec.lean"
+redeemer_tag_theorems="$redeemer_tag_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$redeemer_tag_src" -o "$redeemer_tag_uplc" --blaster "$redeemer_tag_project" >/dev/null
+
+for path in \
+  "$redeemer_tag_project/lakefile.lean" \
+  "$redeemer_tag_project/lean-toolchain" \
+  "$redeemer_tag_project/CabolBlaster.lean" \
+  "$redeemer_tag_project/artifacts/blaster_current_redeemer_tag_theorem_test.uplc" \
+  "$redeemer_tag_project/artifacts/blaster_current_redeemer_tag_theorem_test.flat" \
+  "$redeemer_tag_project/artifacts/blaster_current_redeemer_tag_theorem_test.single-cbor.hex" \
+  "$redeemer_tag_spec" \
+  "$redeemer_tag_theorems" \
+  "$redeemer_tag_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster current-redeemer-tag artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_redeemer_tag_of_spend_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
+  'cabolDataConstrTagIs expected ctx.scriptContextRedeemer'
+do
+  if ! grep -qF "$expected" "$redeemer_tag_spec"; then
+    echo -e "${RED}missing current-redeemer-tag Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_tag_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_uses_current_redeemer_tag' \
+  'cabolCurrentRedeemerConstrTagIs (cabolInteger_expected_redeemer_tag_of_spend_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$redeemer_tag_theorems"; then
+    echo -e "${RED}missing current-redeemer-tag Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_tag_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster current-redeemer-tag theorem fixture generation${NC}"
 
 policy_src="test/contracts/blaster_policy_id_theorem_test.cabol"
 policy_uplc="$TMPDIR/blaster_policy_id_theorem_test.uplc"
@@ -3025,6 +3154,14 @@ echo -e "${GREEN}✓ Blaster Lake bank core spec build${NC}"
 run_lake_project "$bank_deposit_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank deposit spec build${NC}"
+
+run_lake_project "$bank_mutual_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank mutual-exclusion spec build${NC}"
+
+run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake current-redeemer-tag spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

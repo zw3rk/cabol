@@ -933,6 +933,35 @@ let test_neg_lit_then_binary_subtraction _ =
   assert_parses (neg_lit_contract
     "           COMPUTE WS-A = -2 -3.")
 
+let test_current_redeemer_data_field_unsupported _ =
+  assert_parse_fails {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. blaster-current-redeemer-data-field-negative.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-DATA USAGE DATA.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BAD-CURRENT-REDEEMER-FIELD.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-DATA OF SPEND-REDEEMER.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+    MAIN.
+        ACCEPT.
+END CONTRACT blaster-current-redeemer-data-field-negative.
+|}
+
 let suite =
   "Negative Tests" >::: [
     (* Parse error tests *)
@@ -996,6 +1025,7 @@ let suite =
     "datum REPLACING unknown field"         >:: test_datum_replacing_unknown_field_rejected;
     "reference input datum filter syntax"   >:: test_reference_input_datum_filter_requires_equal_to;
     "reference input unknown script hash binding" >:: test_reference_input_unknown_script_hash_binding_rejected;
+    "current redeemer data-field unsupported" >:: test_current_redeemer_data_field_unsupported;
   ]
 
 let () =

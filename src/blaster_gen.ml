@@ -180,6 +180,9 @@ let show_predicate = function
         (show_operand policy_id)
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterCurrentRedeemerConstrTagIs expected ->
+      Printf.sprintf "CURRENT-REDEEMER CONSTR-TAG IS %s"
+        (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -320,6 +323,7 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashDatumHashCount _
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
+  | BlasterCurrentRedeemerConstrTagIs _
   | BlasterOutputsAtAddressAssetTotalQuantity _ ->
       None
 
@@ -962,6 +966,8 @@ let placeholders_for_predicate = function
        integer_placeholders_of_operand expected, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterCurrentRedeemerConstrTagIs expected ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -1611,6 +1617,9 @@ def cabolDataConstrTagIs (expected : Integer) (data : Data) : Prop :=
   | Data.Constr tag _ => tag = expected
   | _ => False
 
+def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  cabolDataConstrTagIs expected ctx.scriptContextRedeemer
+
 def cabolCurrentCertificateConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)
@@ -1825,6 +1834,10 @@ let predicate_expr ~program = function
         (lean_data_operand address)
         (lean_bytes_operand policy_id)
         (lean_token_name_operand asset_name)
+        (lean_integer_operand expected)
+  | BlasterCurrentRedeemerConstrTagIs expected ->
+      Printf.sprintf
+        "cabolCurrentRedeemerConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf

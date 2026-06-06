@@ -702,6 +702,9 @@ let show_blaster_predicate = function
         (show_operand policy_id)
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterCurrentRedeemerConstrTagIs expected ->
+      Printf.sprintf "CURRENT-REDEEMER CONSTR-TAG IS %s"
+        (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)

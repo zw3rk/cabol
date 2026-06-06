@@ -80,6 +80,10 @@ token-name quantities in `txInfoMint`, with literal or
 decoder-backed policy-id, asset-name, and integer quantity operands.
 `CURRENT-POLICY-ID` remains a first-class policy operand and lowers
 through `ownCurrencySymbol`.
+Spending predicates can assert `CURRENT-REDEEMER CONSTR-TAG IS ...`
+against the raw Plutus `Data` constructor tag of
+`ctx.scriptContextRedeemer`, which is needed for CTF shapes where an
+attacker-chosen branch redeemer is the defect trigger.
 `IF ... THEN SCRIPT ACCEPTS.` is supported for defect/exploit-style
 acceptance obligations with predicate antecedents, complementing the
 existing `IF SCRIPT ACCEPTS THEN ...` safety direction.
@@ -186,8 +190,8 @@ token-bloat defect, CTF 07 multisig-treasury-v2 validation-token
 escape defect, CTF 08 lending missing-borrower-payment defect, CTF 09
 multisig-treasury-v3 validation-token double-satisfaction defect,
 CTF 10 king-of-cardano extra-continuation defect, bank 00
-core-invariant overdraw defect, and bank 01 deposit owner-takeover
-defect
+core-invariant overdraw defect, bank 01 deposit owner-takeover
+defect, and bank 02 mutual-exclusion increase-branch defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -360,9 +364,10 @@ pinned proof dependencies.
   `test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol`,
   `test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol`,
   `test/contracts/bank_00_core_invariant_overdraw_defect.cabol`,
+  `test/contracts/bank_01_deposit_owner_takeover_defect.cabol`,
   and
-  `test/contracts/bank_01_deposit_owner_takeover_defect.cabol`
-  transcribe the original CTF corpus and the first two bank-series
+  `test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol`
+  transcribe the original CTF corpus and the first three bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -394,12 +399,15 @@ pinned proof dependencies.
   deposit owner-takeover bug: the fixed bank validates the lovelace
   and non-negative-balance transition, but still accepts a deposit that
   changes the account datum owner from the victim to attacker-controlled
-  data.
+  data. Bank 02 captures the mutual-exclusion bug: the account script's
+  no-signature `IncreaseBalance` branch can be selected by an
+  attacker-chosen redeemer while the bank script interprets the same
+  transaction as a withdrawal and pays the attacker.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_02` through `bank_13`), and make at least one predicate-bearing
+  (`bank_03` through `bank_13`), and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from
