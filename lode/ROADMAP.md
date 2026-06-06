@@ -404,15 +404,15 @@ allowed to fetch the pinned proof dependencies.
   current architecture becomes a drag on real feature work.
 - **Future contract categories.** Keep the backlog below as a source
   of representative production shapes, not as release blockers.
-- **Invariant-0 Cardano CTF CABOL transcode + proofs.** Treat
+- **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Audit every upstream challenge folder,
-  including the original CTF levels, the bank series, and any future
-  upstream additions before marking the track done. Done means each
-  relevant vulnerable validator has a CABOL transcription plus an
-  in-file `VERIFICATION DIVISION` / `BLASTER SECTION` theorem proving
-  its corresponding defect with Blaster inside that same `.cabol`
-  source. Keep
+  for the CTF transcode track. Decision reaffirmed 2026-06-07: audit
+  every upstream challenge folder, including the original CTF levels,
+  the bank series, and any future upstream additions before marking
+  the track done. Done means each relevant vulnerable validator has a
+  CABOL transcription plus an in-file `VERIFICATION DIVISION` /
+  `BLASTER SECTION` theorem proving each corresponding defect with
+  Blaster inside that same `.cabol` source. Keep
   positive/negative/regression coverage for any syntax or helper
   support added while closing this out.
 - **Blaster / Cardano High Assurance proof lowering.** In-contract
