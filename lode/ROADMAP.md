@@ -229,7 +229,10 @@ has a `blaster-requirements` check for that tooling surface, including
 projects can tune the theorem-preparation fuel with
 `cabol compile --blaster-prep-fuel N`, recorded as `lean.prepFuel` in
 `manifest.json`, so proof-debugging runs can lower `#prep_uplc` fuel
-without editing generated Lean by hand. Generated projects also emit
+without editing generated Lean by hand. They can also tune the solver
+backend bound with `cabol compile --blaster-solver-timeout N`, recorded
+as `lean.solverTimeoutSeconds` and emitted into generated theorem
+declarations as `blaster (timeout: N)`. Generated projects also emit
 `CabolBlaster/Diagnostics.lean`, an executable no-theorem module for
 building `CabolBlaster.Diagnostics` and evaluating
 `cabolBlasterDiagnosticExecState ctx` on concrete contexts, plus

@@ -17,6 +17,7 @@ type compile_options = {
   verbose : bool;
   blaster_dir : string option;
   blaster_prep_fuel : int;
+  blaster_solver_timeout : int;
 }
 
 type batch_options = {

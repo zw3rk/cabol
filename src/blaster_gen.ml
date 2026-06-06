@@ -3067,7 +3067,7 @@ def %s (ctx : ScriptContext) : Prop :=
     (diagnostic_theorem_name theorem.theorem_name "hypotheses")
     (diagnostic_theorem_name theorem.theorem_name "goal")
 
-let theorem_source ~program applied_name theorem =
+let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
   let context_hypothesis = valid_context_hypothesis_lines ~program theorem in
   match theorem.conclusion with
@@ -3083,7 +3083,7 @@ theorem %s :
   forall (ctx : ScriptContext),
 %s    isSuccessful (%s.prop ctx) ->
     %s := by
-  blaster (timeout: 10)
+  blaster (timeout: %d)
 |}
     theorem.theorem_name
     (show_conclusion theorem.conclusion)
@@ -3091,6 +3091,7 @@ theorem %s :
     context_hypothesis
     applied_name
     (conclusion_expr ~program theorem.conclusion)
+    solver_timeout
   | BlasterPredicatesImplyAccepts predicates ->
       Printf.sprintf
         {|/--
@@ -3102,7 +3103,7 @@ Source-level statement:
 theorem %s :
   forall (ctx : ScriptContext),
 %s%s    isSuccessful (%s.prop ctx) := by
-  blaster (timeout: 10)
+  blaster (timeout: %d)
 |}
         theorem.theorem_name
         (show_conclusion theorem.conclusion)
@@ -3110,6 +3111,7 @@ theorem %s :
         context_hypothesis
         (hypothesis_lines ~program predicates)
         applied_name
+        solver_timeout
 
 let lean_toolchain = "leanprover/lean4:v4.24.0"
 
@@ -3149,7 +3151,7 @@ import CabolBlaster.Theorems
 import CabolBlaster.Diagnostics
 |}
 
-let lean_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
+let lean_source_with_prep_fuel ~prep_fuel ~solver_timeout ~program ~artifact_hex =
   validate_theorems program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
@@ -3159,7 +3161,7 @@ let lean_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   let theorem_text =
     program.verification.node.blaster_theorems
     |> List.map (fun theorem ->
-      theorem_source ~program applied_name theorem.node)
+      theorem_source ~solver_timeout ~program applied_name theorem.node)
     |> String.concat "\n"
   in
   Printf.sprintf
@@ -3192,7 +3194,8 @@ open PlutusCore.UPLC.Utils
     theorem_text
 
 let lean_source ~program ~artifact_hex =
-  lean_source_with_prep_fuel ~prep_fuel:10000 ~program ~artifact_hex
+  lean_source_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
+    ~program ~artifact_hex
 
 let diagnostics_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   validate_theorems program;
@@ -3263,7 +3266,13 @@ let diagnostics_source ~program ~artifact_hex =
   diagnostics_source_with_prep_fuel ~prep_fuel:10000 ~program
     ~artifact_hex
 
-let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor_file =
+let manifest_json_with_prep_fuel
+      ~prep_fuel
+      ~solver_timeout
+      ~program
+      ~uplc_file
+      ~flat_file
+      ~cbor_file =
   validate_theorems program;
   let theorem_names =
     program.verification.node.blaster_theorems
@@ -3319,7 +3328,8 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     "spec": "CabolBlaster/Spec.lean",
     "theorems": "CabolBlaster/Theorems.lean",
     "diagnostics": "CabolBlaster/Diagnostics.lean",
-    "prepFuel": %d
+    "prepFuel": %d,
+    "solverTimeoutSeconds": %d
   },
   "blasterDependencies": {
     "PlutusCoreBlaster": {
@@ -3347,6 +3357,7 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     cbor_file
     lean_toolchain
     prep_fuel
+    solver_timeout
     plutus_core_blaster_rev
     cardano_ledger_api_blaster_rev
     lean_blaster_rev
@@ -3355,8 +3366,8 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     theorem_diagnostics
 
 let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
-  manifest_json_with_prep_fuel ~prep_fuel:10000 ~program ~uplc_file
-    ~flat_file ~cbor_file
+  manifest_json_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
+    ~program ~uplc_file ~flat_file ~cbor_file
 
 let hex_of_bytes bytes =
   let hex = Buffer.create (Bytes.length bytes * 2) in
@@ -3371,7 +3382,13 @@ let single_cbor_wrap_hex flat_bytes =
   Buffer.add_bytes inner flat_bytes;
   Buffer.to_bytes inner |> hex_of_bytes
 
-let generate_with_prep_fuel ~prep_fuel ~program ~uplc_text ~flat_bytes ~output_dir =
+let generate_with_prep_fuel
+      ~prep_fuel
+      ~solver_timeout
+      ~program
+      ~uplc_text
+      ~flat_bytes
+      ~output_dir =
   if program.verification.node.blaster_theorems = [] then
     ()
   else begin
@@ -3405,7 +3422,8 @@ let generate_with_prep_fuel ~prep_fuel ~program ~uplc_text ~flat_bytes ~output_d
     write_text_file
       (Filename.concat lean_dir "Theorems.lean")
       (lean_source_with_prep_fuel ~program
-         ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
+         ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel
+         ~solver_timeout);
     write_text_file
       (Filename.concat lean_dir "Diagnostics.lean")
       (diagnostics_source_with_prep_fuel ~program
@@ -3416,9 +3434,10 @@ let generate_with_prep_fuel ~prep_fuel ~program ~uplc_text ~flat_bytes ~output_d
          ~uplc_file:("artifacts/" ^ uplc_name)
          ~flat_file:("artifacts/" ^ flat_name)
          ~cbor_file:("artifacts/" ^ cbor_name)
-         ~prep_fuel)
+         ~prep_fuel
+         ~solver_timeout)
   end
 
 let generate ~program ~uplc_text ~flat_bytes ~output_dir =
-  generate_with_prep_fuel ~prep_fuel:10000 ~program ~uplc_text
-    ~flat_bytes ~output_dir
+  generate_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
+    ~program ~uplc_text ~flat_bytes ~output_dir

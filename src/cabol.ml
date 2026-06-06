@@ -105,7 +105,8 @@ let maybe_generate_blaster opts program uplc_text =
         let flat_bytes = pluc_flat_encode uplc_text in
         Cabol_blaster.Blaster_gen.generate_with_prep_fuel
           ~program ~uplc_text ~flat_bytes ~output_dir
-          ~prep_fuel:opts.Cli_args.blaster_prep_fuel;
+          ~prep_fuel:opts.Cli_args.blaster_prep_fuel
+          ~solver_timeout:opts.Cli_args.blaster_solver_timeout;
         Printf.eprintf "Wrote Blaster project %s\n" output_dir
       end
 

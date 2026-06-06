@@ -4830,18 +4830,21 @@ let test_generated_true_theorem _ =
   assert_contains lean "True := by";
   assert_contains lean "by\n  blaster (timeout: 10)"
 
-let test_generated_theorem_uses_custom_prep_fuel _ =
+let test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout _ =
   let program = parse (base_contract true_theorem) in
   let lean =
     Cabol_blaster.Blaster_gen.lean_source_with_prep_fuel
       ~program
       ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
       ~prep_fuel:200
+      ~solver_timeout:3
   in
   assert_contains lean
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testValidator spendingInputs 200";
   assert_not_contains lean
-    "#prep_uplc applied_blaster_theorem_test blaster_theorem_testValidator spendingInputs 10000"
+    "#prep_uplc applied_blaster_theorem_test blaster_theorem_testValidator spendingInputs 10000";
+  assert_contains lean "by\n  blaster (timeout: 3)";
+  assert_not_contains lean "blaster (timeout: 10)"
 
 let test_generated_diagnostics_module _ =
   let program = parse (base_contract accepts_from_predicates_theorem) in
@@ -5253,6 +5256,7 @@ let test_generated_manifest_records_blaster_pins _ =
   in
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
+  assert_contains manifest {|"solverTimeoutSeconds": 10|};
   assert_contains manifest {|"diagnostics": "CabolBlaster/Diagnostics.lean"|};
   assert_contains manifest {|"PlutusCoreBlaster": {|};
   assert_contains manifest
@@ -5274,7 +5278,7 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest
     {|"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"|}
 
-let test_generated_manifest_records_custom_prep_fuel _ =
+let test_generated_manifest_records_custom_prep_fuel_and_solver_timeout _ =
   let program = parse (base_contract true_theorem) in
   let manifest =
     Cabol_blaster.Blaster_gen.manifest_json_with_prep_fuel
@@ -5283,9 +5287,12 @@ let test_generated_manifest_records_custom_prep_fuel _ =
       ~flat_file:"artifacts/blaster_theorem_test.flat"
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
       ~prep_fuel:200
+      ~solver_timeout:3
   in
   assert_contains manifest {|"prepFuel": 200|};
-  assert_not_contains manifest {|"prepFuel": 10000|}
+  assert_not_contains manifest {|"prepFuel": 10000|};
+  assert_contains manifest {|"solverTimeoutSeconds": 3|};
+  assert_not_contains manifest {|"solverTimeoutSeconds": 10|}
 
 let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   let program = parse minting_contract in
@@ -7378,8 +7385,8 @@ let suite =
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
     "generated_true_theorem" >:: test_generated_true_theorem;
-    "generated_theorem_uses_custom_prep_fuel" >::
-      test_generated_theorem_uses_custom_prep_fuel;
+    "generated_theorem_uses_custom_prep_fuel_and_solver_timeout" >::
+      test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout;
     "generated_diagnostics_module" >:: test_generated_diagnostics_module;
     "generated_true_diagnostics_uses_context" >::
       test_generated_true_diagnostics_uses_context;
@@ -7426,8 +7433,8 @@ let suite =
       test_generated_lakefile_pins_blaster_dependencies;
     "generated_manifest_records_blaster_pins" >::
       test_generated_manifest_records_blaster_pins;
-    "generated_manifest_records_custom_prep_fuel" >::
-      test_generated_manifest_records_custom_prep_fuel;
+    "generated_manifest_records_custom_prep_fuel_and_solver_timeout" >::
+      test_generated_manifest_records_custom_prep_fuel_and_solver_timeout;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
     "generated_spec_lowers_redeemer_utxo_ref_field" >::

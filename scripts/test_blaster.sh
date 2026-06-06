@@ -295,6 +295,7 @@ for expected in \
   '"contract": "BLASTER-TRUE-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_true_theorem_test.single-cbor.hex"' \
   '"prepFuel": 10000' \
+  '"solverTimeoutSeconds": 10' \
   '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]' \
   '"theoremDeclarations": [' \
   '"leanName": "accept_success_is_true"' \
@@ -313,16 +314,20 @@ custom_fuel_diagnostics="$custom_fuel_project/CabolBlaster/Diagnostics.lean"
 custom_fuel_manifest="$custom_fuel_project/manifest.json"
 
 "$CABOL" compile "$proof_src" -o "$TMPDIR/blaster_true_theorem_test_fuel.uplc" \
-  --blaster "$custom_fuel_project" --blaster-prep-fuel 200 >/dev/null
+  --blaster "$custom_fuel_project" \
+  --blaster-prep-fuel 200 \
+  --blaster-solver-timeout 3 >/dev/null
 
 for expected in \
   '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testValidator spendingInputs 200' \
+  'blaster (timeout: 3)' \
   '#prep_uplc diagnostic_blaster_true_theorem_test blaster_true_theorem_testDiagnosticValidator spendingInputs 200' \
   'def cabolBlasterDiagnosticPrepFuel : Nat := 200' \
   'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' \
   'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' \
-  '"prepFuel": 200'
+  '"prepFuel": 200' \
+  '"solverTimeoutSeconds": 3'
 do
   target="$custom_fuel_theorems"
   if [[ "$expected" == *'diagnostic_blaster_true_theorem_test'* || \
@@ -332,7 +337,8 @@ do
         "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' ]]; then
     target="$custom_fuel_diagnostics"
   fi
-  if [[ "$expected" == '"prepFuel": 200' ]]; then
+  if [[ "$expected" == '"prepFuel": 200' || \
+        "$expected" == '"solverTimeoutSeconds": 3' ]]; then
     target="$custom_fuel_manifest"
   fi
   if ! grep -qF -- "$expected" "$target"; then
@@ -347,6 +353,12 @@ if grep -qF -- 'spendingInputs 10000' "$custom_fuel_theorems" || \
   echo -e "${RED}custom Blaster prep fuel kept default #prep_uplc fuel${NC}" >&2
   sed 's/^/  /' "$custom_fuel_theorems" >&2
   sed 's/^/  /' "$custom_fuel_diagnostics" >&2
+  exit 1
+fi
+
+if grep -qF -- 'blaster (timeout: 10)' "$custom_fuel_theorems"; then
+  echo -e "${RED}custom Blaster solver timeout kept default timeout${NC}" >&2
+  sed 's/^/  /' "$custom_fuel_theorems" >&2
   exit 1
 fi
 

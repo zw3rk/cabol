@@ -333,8 +333,11 @@ Current 2026-06-05 syntax / maintenance round:
     `lakefile.lean` and `manifest.json`. Predicate-bearing
     vesting/minting theorems are still generated but are not yet
     reliable default proof targets. Generated theorem declarations use
-    `blaster (timeout: 10)` so solver failures are bounded once the
-    tactic reaches the backend. Transaction-signed theorem predicates
+    `blaster (timeout: 10)` by default so solver failures are bounded
+    once the tactic reaches the backend; `cabol compile
+    --blaster-solver-timeout N` writes `blaster (timeout: N)` and
+    records `lean.solverTimeoutSeconds` in `manifest.json`.
+    Transaction-signed theorem predicates
     and Boolean validity-range endpoint helpers now lower through
     generated `cabolBoolHolds` / `cabolTxSignedBy` Prop wrappers
     instead of exposing direct `... = true` assumptions to Blaster.
@@ -385,6 +388,9 @@ Current 2026-06-05 syntax / maintenance round:
     `lean.prepFuel` in `manifest.json`, so proof runs can lower the
     `#prep_uplc` fuel when isolating Lean elaboration or Blaster
     tactic failures without hand-editing generated Lean. They also
+    expose `cabol compile --blaster-solver-timeout N`, recorded as
+    `lean.solverTimeoutSeconds`, to tune the generated
+    `blaster (timeout: N)` tactic backend bound, and
     emit `CabolBlaster/Diagnostics.lean`, which exposes
     `cabolBlasterDiagnosticExecState ctx`,
     `cabolBlasterDiagnosticExecSuccessful ctx`, and

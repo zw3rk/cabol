@@ -17,6 +17,7 @@ type compile_options = {
   verbose : bool;
   blaster_dir : string option;
   blaster_prep_fuel : int;
+  blaster_solver_timeout : int;
 }
 
 type batch_options = {
@@ -105,6 +106,7 @@ let parse_args () =
   let constructor_id = ref Cabol_common.Cip171.default_constructor_id in
   let blaster_dir = ref None in
   let blaster_prep_fuel = ref 10000 in
+  let blaster_solver_timeout = ref 10 in
   
   let set_command cmd =
     match !command with
@@ -164,6 +166,11 @@ let parse_args () =
          raise (Arg.Bad "--blaster-prep-fuel must be a positive integer");
        blaster_prep_fuel := n),
      "N Fuel passed to generated #prep_uplc commands (default: 10000)");
+    ("--blaster-solver-timeout", Arg.Int (fun n ->
+       if n <= 0 then
+         raise (Arg.Bad "--blaster-solver-timeout must be a positive integer");
+       blaster_solver_timeout := n),
+     "N Timeout seconds passed to generated blaster tactics (default: 10)");
   ] in
   
   let usage_msg =
@@ -276,6 +283,7 @@ let parse_args () =
         verbose = !verbose;
         blaster_dir = !blaster_dir;
         blaster_prep_fuel = !blaster_prep_fuel;
+        blaster_solver_timeout = !blaster_solver_timeout;
       } in
       Compile opts
   | "batch" ->

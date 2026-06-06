@@ -165,6 +165,7 @@ let run_batch opts =
     verbose = opts.verbose;
     blaster_dir = None;
     blaster_prep_fuel = 10000;
+    blaster_solver_timeout = 10;
   } in
   
   (* Compile each file *)
