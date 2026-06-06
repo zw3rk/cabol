@@ -480,6 +480,7 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount of
       operand * int * operand * operand
+  | BlasterOutputsAtScriptHashDatumHashCount of operand * operand * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand

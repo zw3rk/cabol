@@ -655,6 +655,13 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterOutputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand expected)
+        (show_operand count)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)

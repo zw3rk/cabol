@@ -125,6 +125,9 @@ has a specific constructor tag with
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
 lowering expected tags and counts from literals or decoder-backed
 integer datum/redeemer fields.
+Output predicates can also count datum-hash outputs with
+`OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, lowering
+expected datum hashes from literals or decoder-backed bytes fields.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -136,7 +139,7 @@ will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
-output asset-total,
+output datum-hash, output asset-total,
 cert-data-field, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
 stake-credential-data-field, and voter-data-field
@@ -244,6 +247,10 @@ pinned proof dependencies.
   `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ...
   COUNT ...` against inline output datums, with selected script-hash
   constants and literal or decoder-backed integer tag/count operands.
+  Output datum-hash theorems can assert
+  `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, with
+  selected script-hash constants and literal or decoder-backed
+  datum-hash bytes operands.
   Certifying theorems can assert
   `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
   `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, using the

@@ -568,6 +568,13 @@ blaster_predicate:
       BlasterOutputsAtScriptHashDatumFieldConstrTagCount
         (script_hash, idx, expected, count) }
   | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    WITH_KW datum_hash_kw = IDENTIFIER expected = operand
+    COUNT count = operand
+    { expect_keyword "OUTPUTS" outputs;
+      expect_keyword "DATUM-HASH" datum_hash_kw;
+      BlasterOutputsAtScriptHashDatumHashCount
+        (script_hash, expected, count) }
+  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
     metric = IDENTIFIER expected = operand
     {
