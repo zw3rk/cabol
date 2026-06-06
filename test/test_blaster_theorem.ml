@@ -4869,6 +4869,19 @@ let test_generated_diagnostics_module _ =
   assert_contains lean
     "-- returns `State.Error` for a context accepted by `pluc`, increase"
 
+let test_generated_true_diagnostics_uses_context _ =
+  let program = parse (base_contract true_theorem) in
+  let lean =
+    Cabol_blaster.Blaster_gen.diagnostics_source_with_prep_fuel
+      ~program
+      ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
+      ~prep_fuel:200
+  in
+  assert_contains lean
+    "def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "let _ := ctx; True"
+
 let test_generated_accepts_from_predicates_theorem _ =
   let program = parse (base_contract accepts_from_predicates_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -5178,7 +5191,9 @@ let test_generated_root_module _ =
   assert_contains Cabol_blaster.Blaster_gen.root_source
     "import CabolBlaster.Spec";
   assert_contains Cabol_blaster.Blaster_gen.root_source
-    "import CabolBlaster.Theorems"
+    "import CabolBlaster.Theorems";
+  assert_contains Cabol_blaster.Blaster_gen.root_source
+    "import CabolBlaster.Diagnostics"
 
 let test_generated_lakefile_pins_blaster_dependencies _ =
   let lakefile = Cabol_blaster.Blaster_gen.lakefile in
@@ -7329,6 +7344,8 @@ let suite =
     "generated_theorem_uses_custom_prep_fuel" >::
       test_generated_theorem_uses_custom_prep_fuel;
     "generated_diagnostics_module" >:: test_generated_diagnostics_module;
+    "generated_true_diagnostics_uses_context" >::
+      test_generated_true_diagnostics_uses_context;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
     "generated_threshold_signature_theorem" >::

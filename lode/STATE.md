@@ -397,7 +397,8 @@ Current 2026-06-05 syntax / maintenance round:
     lowered implication, mirroring the exact lowered theorem without
     running the Blaster tactic. `manifest.json` records these
     theorem-specific diagnostic definition names under
-    `theoremDiagnostics`.
+    `theoremDiagnostics`, and generated `CabolBlaster.lean` imports
+    `Spec`, `Theorems`, and `Diagnostics`.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast

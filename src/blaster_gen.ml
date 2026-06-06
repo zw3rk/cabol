@@ -3008,6 +3008,12 @@ let diagnostic_theorem_name theorem_name suffix =
     (lower_lean_name theorem_name)
     suffix
 
+let diagnostic_definition_body body =
+  if body = "True" then
+    "let _ := ctx; True"
+  else
+    body
+
 let diagnostic_theorem_defs ~program applied_name theorem =
   let hypotheses, goal =
     match theorem.conclusion with
@@ -3035,10 +3041,10 @@ def %s (ctx : ScriptContext) : Prop :=
 |}
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "hypotheses")
-    (prop_conjunction hypotheses)
+    (diagnostic_definition_body (prop_conjunction hypotheses))
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "goal")
-    (prop_conjunction [goal])
+    (diagnostic_definition_body (prop_conjunction [goal]))
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "obligation")
     (diagnostic_theorem_name theorem.theorem_name "hypotheses")
@@ -3123,6 +3129,7 @@ lean_lib «CabolBlaster» where
 let root_source =
   {|import CabolBlaster.Spec
 import CabolBlaster.Theorems
+import CabolBlaster.Diagnostics
 |}
 
 let lean_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =

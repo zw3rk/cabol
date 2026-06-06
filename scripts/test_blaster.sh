@@ -122,6 +122,18 @@ done
 
 for expected in \
   'import CabolBlaster.Spec' \
+  'import CabolBlaster.Theorems' \
+  'import CabolBlaster.Diagnostics'
+do
+  if ! grep -qF -- "$expected" "$project/CabolBlaster.lean"; then
+    echo -e "${RED}missing CabolBlaster.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$project/CabolBlaster.lean" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import CabolBlaster.Spec' \
   'import PlutusCore.Data' \
   'theorem vesting_success_implies_unlock_conditions' \
   'forall (ctx : ScriptContext),' \
