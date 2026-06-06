@@ -299,9 +299,10 @@ proposal-action-data-field-tag, proposal-data-field,
 proposal-current-fields, stake-credential-data-field,
 stake-credential-current-fields, voter-data-field, and voter-current-fields
 `CabolBlaster.Spec` projects, then runs a bounded Lake build on
-`blaster_range_accepts_theorem_test` generated with lowered
-`--blaster-prep-fuel`, which currently reaches Blaster's `Valid` result
-for a predicate-bearing generated theorem. Lake invocations are wrapped with
+`blaster_deadline_accepts_theorem_test` generated with
+`--blaster-prep-fuel 10000`, which currently reaches Blaster's
+`Valid` result for a predicate-bearing theorem tied to a real
+`VALIDATE TIME-RANGE IS AFTER ...` validator. Lake invocations are wrapped with
 `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200) because Blaster's tactic
 `timeout` applies to the backend SMT solver, not to the full Lean
 elaboration / optimization path. Rich predicate-bearing vesting/minting
@@ -333,16 +334,16 @@ generated proofs.
 Single-signer and validity-range theorem predicates now read the same
 serialized TxInfo fields the compiled UPLC reads: signatories from
 TxInfo field 8 and validity range from TxInfo field 7.
-The latest lowered-fuel predicate theorem spike reaches
-`CabolBlaster.Spec` and then falsifies at `CabolBlaster.Theorems` when
-the fixture is generated with `--blaster-prep-fuel 200`. Replaying the
-same serialized signer/range shape through `pluc` accepts, while Lean
-`.exec` at fuel 200 returns `State.Error`; treat that counterexample as
-a CEK fuel-exhaustion artifact unless reproduced at a sufficient prep
-fuel. Direct balance lowering remains deferred because `isBalanced`,
-Prop equality, `equalsInteger`, fee-coverage, and order-based lovelace
-equality helpers still hit Blaster's unsupported `Eq` path, but it is
-not currently proven to be the cause of this narrow lowered-fuel
+The latest validator-backed predicate theorem spike shows that
+`blaster_deadline_accepts_theorem_test` can falsify at
+`CabolBlaster.Theorems` when generated with `--blaster-prep-fuel 200`,
+but reaches `Valid` at prep fuel 10000 for the same source-level
+obligation. Treat the 200-fuel counterexample as a CEK fuel-exhaustion
+artifact unless it reproduces at a sufficient prep fuel. Direct balance
+lowering remains deferred because `isBalanced`, Prop equality,
+`equalsInteger`, fee-coverage, and order-based lovelace equality helper
+experiments still hit Blaster's unsupported `Eq` path, but it is not
+currently proven to be the cause of this narrow lowered-fuel
 falsification.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
@@ -350,10 +351,11 @@ repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
-generates only `blaster_range_accepts_theorem_test`, lowers
-`#prep_uplc` fuel, and requires Lake to build `CabolBlaster` plus
-diagnostics, thereby validating a predicate-bearing theorem and the
-shared obligations module through the flake. Use that target for
+generates only `blaster_deadline_accepts_theorem_test`, sets
+`#prep_uplc` fuel to 10000, and requires Lake to build
+`CabolBlaster` plus diagnostics, thereby validating a
+validator-backed predicate-bearing theorem and the shared obligations
+module through the flake. Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations
 matrix once the Lake build is allowed to fetch the pinned proof

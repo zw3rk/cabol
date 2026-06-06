@@ -102,6 +102,38 @@ END-THEOREM.
 END CONTRACT BLASTER-RANGE-ACCEPTS-THEOREM-TEST.
 |}
 
+let deadline_accepts_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-DEADLINE-ACCEPTS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VESTING-DATUM.
+   05 DEADLINE-TIMESTAMP PIC S9(18) USAGE COMP-5.
+01 VESTING-REDEEMER.
+   05 FILLER PIC X(1).
+01 VESTING-CONTEXT.
+   05 SCR-VALID-RANGE FIELD-INDEX VALID-RANGE.
+      10 SCR-RANGE-START PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    VALIDATE TIME-RANGE IS AFTER DEADLINE-TIMESTAMP.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM START-AFTER-DEADLINE-IMPLIES-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-DEADLINE-ACCEPTS-THEOREM-TEST.
+|}
+
 let validity_range_endpoint_theorem = {|
 VERIFICATION DIVISION.
 BLASTER SECTION.
@@ -4935,6 +4967,61 @@ let test_generated_range_accepts_theorem_scopes_purpose _ =
   assert_not_contains obligations
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False)"
 
+let test_generated_deadline_accepts_theorem_uses_high_prep_fuel _ =
+  let program = parse deadline_accepts_contract in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source_with_prep_fuel
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_deadline_accepts_theorem_test.single-cbor.hex"
+      ~prep_fuel:10000
+      ~solver_timeout:3
+  in
+  let obligations =
+    Cabol_blaster.Blaster_gen.obligations_source_with_prep_fuel
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_deadline_accepts_theorem_test.single-cbor.hex"
+      ~prep_fuel:10000
+  in
+  assert_contains lean
+    "Source-level statement:\n  VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS";
+  assert_contains lean
+    "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
+  assert_contains lean
+    "cabolSpendingOwnInputPresent ctx ->";
+  assert_contains lean
+    "cabolSpendingInputDatumValid ctx ->";
+  assert_contains lean
+    "(match cabolDatumIntegerPathField [0] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->";
+  assert_contains lean
+    "isSuccessful (applied_blaster_deadline_accepts_theorem_test.prop ctx) := by";
+  assert_contains lean
+    "cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation ctx := by";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_hypotheses";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal";
+  assert_contains obligations
+    "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_hypotheses (ctx : ScriptContext) : Prop :=";
+  assert_contains obligations
+    "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal (ctx : ScriptContext) : Prop :=";
+  assert_contains obligations
+    "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (ctx : ScriptContext) : Prop :=";
+  assert_contains obligations
+    "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
+  assert_contains obligations
+    "#prep_uplc applied_blaster_deadline_accepts_theorem_test blaster_deadline_accepts_theorem_testObligationValidator spendingInputs 10000";
+  assert_contains obligations "def cabolBlasterPrepFuel : Nat := 10000";
+  assert_not_contains obligations
+    "#prep_uplc applied_blaster_deadline_accepts_theorem_test blaster_deadline_accepts_theorem_testObligationValidator spendingInputs 200"
+
 let test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout _ =
   let program = parse (base_contract true_theorem) in
   let lean =
@@ -7515,6 +7602,8 @@ let suite =
     "generated_true_theorem" >:: test_generated_true_theorem;
     "generated_range_accepts_theorem_scopes_purpose" >::
       test_generated_range_accepts_theorem_scopes_purpose;
+    "generated_deadline_accepts_theorem_uses_high_prep_fuel" >::
+      test_generated_deadline_accepts_theorem_uses_high_prep_fuel;
     "generated_theorem_uses_custom_prep_fuel_and_solver_timeout" >::
       test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout;
     "generated_diagnostics_module" >:: test_generated_diagnostics_module;

@@ -336,10 +336,14 @@ Current 2026-06-05 syntax / maintenance round:
     Lake projects now pin Lean 4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
     `lakefile.lean` and `manifest.json`. The strict smoke theorem is
-    now predicate-bearing (`blaster_range_accepts_theorem_test`) and
-    reaches Blaster `Valid` with lowered prep fuel; richer
-    vesting/minting predicate theorems are still generated but are not
-    yet reliable default proof targets. Generated theorem declarations use
+    now validator-backed and predicate-bearing
+    (`blaster_deadline_accepts_theorem_test`): it proves
+    `VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT
+    ACCEPTS` against a validator that performs
+    `VALIDATE TIME-RANGE IS AFTER DEADLINE-TIMESTAMP`, and reaches
+    Blaster `Valid` with `--blaster-prep-fuel 10000`; richer
+    multi-predicate vesting/minting theorems are still generated but are
+    not yet reliable default proof targets. Generated theorem declarations use
     `blaster (timeout: 10)` by default so solver failures are bounded
     once the tactic reaches the backend; `cabol compile
     --blaster-solver-timeout N` writes `blaster (timeout: N)` and
@@ -379,13 +383,12 @@ Current 2026-06-05 syntax / maintenance round:
     endpoints from TxInfo field 7 instead of relying only on
     higher-level typed Ledger API predicates.
     A lowered-fuel proof spike on
-    `blaster_accepts_from_predicates_theorem_test` reaches
-    `CabolBlaster.Spec` and then falsifies at
+    `blaster_deadline_accepts_theorem_test` can falsify at
     `CabolBlaster.Theorems` when generated with
-    `--blaster-prep-fuel 200`. Replaying the same serialized
-    signer/range shape through `pluc` accepts, while Lean `.exec` at
-    fuel 200 returns `State.Error`; treat that counterexample as CEK
-    fuel exhaustion unless it reproduces at a sufficient prep fuel.
+    `--blaster-prep-fuel 200`, but reaches `Valid` at prep fuel 10000
+    for the same source-level validity-range-acceptance obligation;
+    treat the 200-fuel counterexample as CEK fuel exhaustion unless it
+    reproduces at a sufficient prep fuel.
     Direct proof-friendly balance lowering remains deferred because
     `isBalanced`, Prop equality, `equalsInteger`, fee-coverage, and
     order-based lovelace equality helpers still hit Blaster's
@@ -433,10 +436,11 @@ Current 2026-06-05 syntax / maintenance round:
     generated theorem corpus before reserving actual theorem proof
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
     routine strict proof gate: it generates only
-    `blaster_range_accepts_theorem_test` with lowered prep fuel and
+    `blaster_deadline_accepts_theorem_test` with prep fuel 10000 and
     requires Lake, via the flake when needed, to build `CabolBlaster`
-    and `CabolBlaster.Diagnostics`, which validates a predicate-bearing
-    theorem plus the shared `CabolBlaster.Obligations` module. The `blaster-requirements` flake check
+    and `CabolBlaster.Diagnostics`, which validates a
+    validator-backed predicate-bearing theorem plus the shared
+    `CabolBlaster.Obligations` module. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):

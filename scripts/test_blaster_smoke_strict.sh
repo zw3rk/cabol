@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Strict Blaster smoke proof: generate a small predicate-bearing
-# in-source theorem project and require Lake to prove it through the
+# Strict Blaster smoke proof: generate a small validator-backed
+# predicate theorem project and require Lake to prove it through the
 # repository flake.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
@@ -68,13 +68,13 @@ run_lake() {
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-src="$REPO_ROOT/test/contracts/blaster_range_accepts_theorem_test.cabol"
-uplc="$TMPDIR/blaster_range_accepts_theorem_test.uplc"
+src="$REPO_ROOT/test/contracts/blaster_deadline_accepts_theorem_test.cabol"
+uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 project="$TMPDIR/blaster-smoke"
 
 "$CABOL" compile "$src" -o "$uplc" \
   --blaster "$project" \
-  --blaster-prep-fuel 200 \
+  --blaster-prep-fuel 10000 \
   --blaster-solver-timeout 3 >/dev/null
 
 (
