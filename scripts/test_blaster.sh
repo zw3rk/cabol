@@ -1378,6 +1378,92 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank lifecycle defect fixture generation${NC}"
 
+bank_misconfig_src="test/contracts/bank_05_misconfiguration_fake_config_defect.cabol"
+bank_misconfig_uplc="$TMPDIR/bank_05_misconfiguration_fake_config_defect.uplc"
+bank_misconfig_project="$TMPDIR/blaster-bank-05-misconfiguration"
+bank_misconfig_spec="$bank_misconfig_project/CabolBlaster/Spec.lean"
+bank_misconfig_theorems="$bank_misconfig_project/CabolBlaster/Theorems.lean"
+bank_misconfig_manifest="$bank_misconfig_project/manifest.json"
+
+"$CABOL" compile "$bank_misconfig_src" -o "$bank_misconfig_uplc" --blaster "$bank_misconfig_project" >/dev/null
+
+for path in \
+  "$bank_misconfig_project/lakefile.lean" \
+  "$bank_misconfig_project/lean-toolchain" \
+  "$bank_misconfig_project/CabolBlaster.lean" \
+  "$bank_misconfig_project/artifacts/bank_05_misconfiguration_fake_config_defect.uplc" \
+  "$bank_misconfig_project/artifacts/bank_05_misconfiguration_fake_config_defect.flat" \
+  "$bank_misconfig_project/artifacts/bank_05_misconfiguration_fake_config_defect.single-cbor.hex" \
+  "$bank_misconfig_spec" \
+  "$bank_misconfig_theorems" \
+  "$bank_misconfig_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank misconfiguration Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem fake_config_can_drain_bank' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_fake_config_utxo ctx = 1 ->' \
+  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_fake_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_fake_account_script ("12121212121212121212121212121212121212121212121212121255") ("A") ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 0 (cabolData_fake_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_bank_redeemer ctx ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_05_misconfiguration_fake_config_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_misconfig_theorems"; then
+    echo -e "${RED}missing bank misconfiguration Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_misconfig_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef55"' \
+  'def cabolScriptHash_fake_account_script : ScriptHash := "12121212121212121212121212121212121212121212121212121255"' \
+  'def cabolUtxoRef_fake_config_utxo : TxOutRef := { txOutRefId := "badc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffe", txOutRefIdx := 0 }' \
+  'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
+  'def cabolInputsAtScriptHashAssetTotalQuantity' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount' \
+  'def cabolPubKeyHash_attacker_pkh_of_bank_redeemer' \
+  'def cabolData_attacker_address_of_bank_redeemer' \
+  'def cabolData_attacker_owner_data_of_bank_redeemer' \
+  'def cabolData_fake_account_balance_of_bank_redeemer' \
+  'def cabolInteger_bank_lovelace_after_of_bank_redeemer' \
+  'def cabolInteger_withdrawn_lovelace_of_bank_redeemer'
+do
+  if ! grep -qF "$expected" "$bank_misconfig_spec"; then
+    echo -e "${RED}missing bank misconfiguration Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_misconfig_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-05-MISCONFIGURATION-FAKE-CONFIG-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_05_misconfiguration_fake_config_defect.single-cbor.hex"' \
+  '"theorems": ["FAKE-CONFIG-CAN-DRAIN-BANK"]'
+do
+  if ! grep -qF "$expected" "$bank_misconfig_manifest"; then
+    echo -e "${RED}missing bank misconfiguration manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_misconfig_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank misconfiguration defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2212,6 +2298,63 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-script asset theorem fixture generation${NC}"
+
+inputs_asset_src="test/contracts/blaster_inputs_at_script_asset_theorem_test.cabol"
+inputs_asset_uplc="$TMPDIR/blaster_inputs_at_script_asset_theorem_test.uplc"
+inputs_asset_project="$TMPDIR/blaster-inputs-at-script-asset"
+inputs_asset_spec="$inputs_asset_project/CabolBlaster/Spec.lean"
+inputs_asset_theorems="$inputs_asset_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$inputs_asset_src" -o "$inputs_asset_uplc" --blaster "$inputs_asset_project" >/dev/null
+
+for path in \
+  "$inputs_asset_project/lakefile.lean" \
+  "$inputs_asset_project/lean-toolchain" \
+  "$inputs_asset_project/CabolBlaster.lean" \
+  "$inputs_asset_project/artifacts/blaster_inputs_at_script_asset_theorem_test.uplc" \
+  "$inputs_asset_project/artifacts/blaster_inputs_at_script_asset_theorem_test.flat" \
+  "$inputs_asset_project/artifacts/blaster_inputs_at_script_asset_theorem_test.single-cbor.hex" \
+  "$inputs_asset_spec" \
+  "$inputs_asset_theorems" \
+  "$inputs_asset_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster inputs-at-script asset artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"' \
+  'def cabolTokenName_expected_asset_name_of_account_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInputsAtScriptHashAssetTotalQuantity' \
+  'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
+do
+  if ! grep -qF "$expected" "$inputs_asset_spec"; then
+    echo -e "${RED}missing inputs-at-script asset Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_asset_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF 'opaque cabolTokenName_expected_asset_name_of_account_redeemer' "$inputs_asset_spec"; then
+  echo -e "${RED}unexpected inputs-at-script asset Spec.lean opaque token-name reference${NC}" >&2
+  sed 's/^/  /' "$inputs_asset_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  'theorem spend_success_consumes_account_asset' \
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script (cabolBytes_expected_policy_id_of_account_redeemer ctx) (cabolTokenName_expected_asset_name_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_account_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$inputs_asset_theorems"; then
+    echo -e "${RED}missing inputs-at-script asset Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_asset_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster inputs-at-script asset theorem fixture generation${NC}"
 
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
@@ -3325,6 +3468,10 @@ run_lake_project "$bank_lifecycle_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank lifecycle spec build${NC}"
 
+run_lake_project "$bank_misconfig_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank misconfiguration spec build${NC}"
+
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake current-redeemer-tag spec build${NC}"
@@ -3372,6 +3519,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-hash spec build${NC}"
 run_lake_project "$outputs_asset_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec build${NC}"
+
+run_lake_project "$inputs_asset_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake inputs-at-script asset spec build${NC}"
 
 run_lake_project "$cert_data_project" CabolBlaster.Spec
 

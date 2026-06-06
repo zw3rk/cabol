@@ -962,6 +962,42 @@ PROCEDURE DIVISION.
 END CONTRACT blaster-current-redeemer-data-field-negative.
 |}
 
+let test_inputs_at_script_asset_metric_rejected _ =
+  assert_parse_fails
+    ~msg:"Expected input asset theorem predicate to require TOTAL-QUANTITY"
+{|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. bad-input-script-asset-metric.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ACCOUNT-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34".
+DATA DIVISION.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BAD-INPUT-ASSET-METRIC.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+           CONTAINING ASSET "" "" COUNT 1.
+END-THEOREM.
+END CONTRACT bad-input-script-asset-metric.
+|}
+
 let suite =
   "Negative Tests" >::: [
     (* Parse error tests *)
@@ -1026,6 +1062,8 @@ let suite =
     "reference input datum filter syntax"   >:: test_reference_input_datum_filter_requires_equal_to;
     "reference input unknown script hash binding" >:: test_reference_input_unknown_script_hash_binding_rejected;
     "current redeemer data-field unsupported" >:: test_current_redeemer_data_field_unsupported;
+    "input script asset metric rejected" >::
+      test_inputs_at_script_asset_metric_rejected;
   ]
 
 let () =

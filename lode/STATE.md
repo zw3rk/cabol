@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 161 unit/regression test contracts in
+2 at top-level + 163 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -163,7 +163,11 @@ Current 2026-06-05 syntax / maintenance round:
     spending inputs, and can count matching inline datum fields with
     `INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...` or constructor tags with `INPUTS AT SCRIPT-HASH ...
-    WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`. Together with
+    WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`. They can also
+    assert `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
+    TOTAL-QUANTITY ...` over resolved spending inputs, with selected
+    `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
+    fields, and decoded integer expected quantities. Together with
     runtime `CALL "read-input-datum-field-data"` and
     `CALL "data-equals"`, this covers the CTF level 03
     multisig-treasury forged-multisig transcription.
@@ -236,11 +240,13 @@ Current 2026-06-05 syntax / maintenance round:
     defect, bank 02 mutual-exclusion increase-branch defect,
     bank 03 increase-balance without-deposit defect,
     bank 04 lifecycle forged-account defect,
+    bank 05 misconfiguration fake-config defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field,
-    output datum-field-tag, output datum-hash, output asset-total,
+    output datum-field-tag, output datum-hash, input asset-total,
+    output asset-total,
     cert-data-field, cert-current-certificate, proposal-action-data-field,
     proposal-action-data-field-tag, proposal-data-field,
     proposal-current-fields, stake-credential-data-field,

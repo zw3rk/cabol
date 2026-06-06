@@ -134,6 +134,14 @@ let show_predicate = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
+  | BlasterInputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterOutputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -318,6 +326,7 @@ let predicate_required_purpose = function
   | BlasterInputsAtScriptHashDatumFieldEqualsCount _
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashCount _
+  | BlasterInputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
@@ -930,6 +939,12 @@ let placeholders_for_predicate = function
        script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
@@ -1564,6 +1579,17 @@ def cabolOutputsAtScriptHashAssetTotalQuantity
       else 0)
       + cabolOutputsAtScriptHashAssetTotalQuantity scriptHash cs name rest
 
+def cabolInputsAtScriptHashAssetTotalQuantity
+    (scriptHash : ScriptHash)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved then
+        cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
+      else 0)
+      + cabolInputsAtScriptHashAssetTotalQuantity scriptHash cs name rest
+
 def cabolTokenCountInValue (cs : CurrencySymbol) (value : Value) : Integer :=
   match value with
   | [] => 0
@@ -1788,6 +1814,14 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs = %s"
         (lean_script_hash_operand program script_hash)
+        (lean_integer_operand expected)
+  | BlasterInputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_bytes_operand policy_id)
+        (lean_token_name_operand asset_name)
         (lean_integer_operand expected)
   | BlasterOutputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->

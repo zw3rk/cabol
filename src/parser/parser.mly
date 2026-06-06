@@ -610,18 +610,26 @@ blaster_predicate:
       expect_keyword "DATUM-HASH" datum_hash_kw;
       BlasterOutputsAtScriptHashDatumHashCount
         (script_hash, expected, count) }
-  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
     metric = IDENTIFIER expected = operand
     {
-      expect_keyword "OUTPUTS" outputs;
       match String.uppercase_ascii metric with
       | "TOTAL-QUANTITY" ->
-          BlasterOutputsAtScriptHashAssetTotalQuantity
-            (script_hash, policy_id, asset_name, expected)
+          (match String.uppercase_ascii io with
+           | "INPUTS" ->
+               BlasterInputsAtScriptHashAssetTotalQuantity
+                 (script_hash, policy_id, asset_name, expected)
+           | "OUTPUTS" ->
+               BlasterOutputsAtScriptHashAssetTotalQuantity
+                 (script_hash, policy_id, asset_name, expected)
+           | _ ->
+               failwith (Printf.sprintf
+                 "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+                 io))
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
+            "Expected TOTAL-QUANTITY after INPUTS/OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
             metric)
     }
   | outputs = IDENTIFIER AT address_kw = IDENTIFIER address = operand
