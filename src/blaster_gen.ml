@@ -3147,62 +3147,17 @@ lean_lib «CabolBlaster» where
 
 let root_source =
   {|import CabolBlaster.Spec
+import CabolBlaster.Obligations
 import CabolBlaster.Theorems
 import CabolBlaster.Diagnostics
 |}
 
-let lean_source_with_prep_fuel ~prep_fuel ~solver_timeout ~program ~artifact_hex =
+let obligations_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   validate_theorems program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
-  let validator_name = lower_lean_name contract_id ^ "Validator" in
+  let validator_name = lower_lean_name contract_id ^ "ObligationValidator" in
   let applied_name = "applied_" ^ lower_lean_name contract_id in
-  let input_constructor = lean_input_constructor contract_purpose in
-  let theorem_text =
-    program.verification.node.blaster_theorems
-    |> List.map (fun theorem ->
-      theorem_source ~solver_timeout ~program applied_name theorem.node)
-    |> String.concat "\n"
-  in
-  Printf.sprintf
-    {|import Blaster
-import PlutusCore.Data
-import PlutusCore.UPLC
-import PlutusCore.UPLC.Utils
-import CardanoLedgerApi.V3
-import CabolBlaster.Spec
-
-open CardanoLedgerApi.V3
-open PlutusCore.Data (Data)
-open PlutusCore.UPLC.Utils
-
-#import_uplc %s PlutusV3 single_cbor_hex %S
-
--- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low
--- fuel can make `SCRIPT ACCEPTS` obligations falsify by evaluator
--- exhaustion even when the script accepts under a larger budget.
-#prep_uplc %s %s %s %d
-
-%s
-|}
-    validator_name
-    artifact_hex
-    applied_name
-    validator_name
-    input_constructor
-    prep_fuel
-    theorem_text
-
-let lean_source ~program ~artifact_hex =
-  lean_source_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
-    ~program ~artifact_hex
-
-let diagnostics_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
-  validate_theorems program;
-  let contract_id = program.identification.node.contract_id in
-  let contract_purpose = program.identification.node.script_purpose in
-  let validator_name = lower_lean_name contract_id ^ "DiagnosticValidator" in
-  let applied_name = "diagnostic_" ^ lower_lean_name contract_id in
   let input_constructor = lean_input_constructor contract_purpose in
   let theorem_diagnostics =
     program.verification.node.blaster_theorems
@@ -3224,6 +3179,72 @@ open PlutusCore.UPLC.Utils
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
 
+-- This module owns the prepared validator and named theorem obligations
+-- shared by `Theorems.lean` and `Diagnostics.lean`.
+--
+-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low fuel can
+-- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even
+-- when the script accepts under a larger budget.
+#prep_uplc %s %s %s %d
+
+def cabolBlasterPrepFuel : Nat := %d
+
+%s
+|}
+    validator_name
+    artifact_hex
+    applied_name
+    validator_name
+    input_constructor
+    prep_fuel
+    prep_fuel
+    theorem_diagnostics
+
+let obligations_source ~program ~artifact_hex =
+  obligations_source_with_prep_fuel ~prep_fuel:10000 ~program
+    ~artifact_hex
+
+let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_hex:_ =
+  validate_theorems program;
+  let contract_id = program.identification.node.contract_id in
+  let applied_name = "applied_" ^ lower_lean_name contract_id in
+  let theorem_text =
+    program.verification.node.blaster_theorems
+    |> List.map (fun theorem ->
+      theorem_source ~solver_timeout ~program applied_name theorem.node)
+    |> String.concat "\n"
+  in
+  Printf.sprintf
+    {|import Blaster
+import PlutusCore.Data
+import PlutusCore.UPLC.Utils
+import CardanoLedgerApi.V3
+import CabolBlaster.Obligations
+
+open CardanoLedgerApi.V3
+open PlutusCore.Data (Data)
+open PlutusCore.UPLC.Utils
+
+%s
+|}
+    theorem_text
+
+let lean_source ~program ~artifact_hex =
+  lean_source_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
+    ~program ~artifact_hex
+
+let diagnostics_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
+  validate_theorems program;
+  let contract_id = program.identification.node.contract_id in
+  let applied_name = "applied_" ^ lower_lean_name contract_id in
+  Printf.sprintf
+    {|import PlutusCore.UPLC.Utils
+import CardanoLedgerApi.V3
+import CabolBlaster.Obligations
+
+open CardanoLedgerApi.V3
+open PlutusCore.UPLC.Utils
+
 -- This module intentionally declares no theorems. Build it with
 -- `lake build CabolBlaster.Diagnostics`, then import it from a scratch
 -- Lean file and evaluate `reprStr (cabolBlasterDiagnosticExecState ctx)`
@@ -3235,9 +3256,8 @@ open PlutusCore.UPLC.Utils
 -- `cabol compile --blaster-prep-fuel`. Compare the executable `.exec`
 -- helpers below with `cabolBlasterDiagnosticPropSuccessful`, which uses
 -- the same symbolic `.prop` evaluator that generated theorems target.
-#prep_uplc %s %s %s %d
 
-def cabolBlasterDiagnosticPrepFuel : Nat := %d
+abbrev cabolBlasterDiagnosticPrepFuel : Nat := cabolBlasterPrepFuel
 
 def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=
   %s.exec ctx
@@ -3247,20 +3267,10 @@ def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=
 
 def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=
   isSuccessful (%s.prop ctx)
-
-%s
 |}
-    validator_name
-    artifact_hex
-    applied_name
-    validator_name
-    input_constructor
-    prep_fuel
-    prep_fuel
     applied_name
     applied_name
     applied_name
-    theorem_diagnostics
 
 let diagnostics_source ~program ~artifact_hex =
   diagnostics_source_with_prep_fuel ~prep_fuel:10000 ~program
@@ -3326,6 +3336,7 @@ let manifest_json_with_prep_fuel
     "toolchain": %S,
     "root": "CabolBlaster.lean",
     "spec": "CabolBlaster/Spec.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
     "theorems": "CabolBlaster/Theorems.lean",
     "diagnostics": "CabolBlaster/Diagnostics.lean",
     "prepFuel": %d,
@@ -3419,6 +3430,10 @@ let generate_with_prep_fuel
     write_text_file
       (Filename.concat lean_dir "Spec.lean")
       (spec_source ~program);
+    write_text_file
+      (Filename.concat lean_dir "Obligations.lean")
+      (obligations_source_with_prep_fuel ~program
+         ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
     write_text_file
       (Filename.concat lean_dir "Theorems.lean")
       (lean_source_with_prep_fuel ~program

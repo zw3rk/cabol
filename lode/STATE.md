@@ -84,8 +84,9 @@ Current 2026-06-05 syntax / maintenance round:
     contracts. `cabol compile --blaster DIR` emits a focused
     Lake project scaffold with textual UPLC, flat bytes,
     single-CBOR hex, `manifest.json`,
-    `CabolBlaster/Spec.lean`, `CabolBlaster/Theorems.lean`, and
-    `CabolBlaster/Diagnostics.lean`. The generated Lean now uses the
+    `CabolBlaster/Spec.lean`, `CabolBlaster/Obligations.lean`,
+    `CabolBlaster/Theorems.lean`, and `CabolBlaster/Diagnostics.lean`.
+    The generated Lean now uses the
     current V3 `ScriptContext` API, emits reusable predicate helpers
     for selected UTxO consumption, current-policy mint asset counts,
     current-policy mint quantity, exact current-policy mint asset
@@ -394,22 +395,25 @@ Current 2026-06-05 syntax / maintenance round:
     tactic failures without hand-editing generated Lean. They also
     expose `cabol compile --blaster-solver-timeout N`, recorded as
     `lean.solverTimeoutSeconds`, to tune the generated
-    `blaster (timeout: N)` tactic backend bound, and
-    emit `CabolBlaster/Diagnostics.lean`, which exposes
+    `blaster (timeout: N)` tactic backend bound. They also
+    emit `CabolBlaster/Obligations.lean`, which owns the prepared
+    validator, the generated `#prep_uplc` fuel setting, and per-theorem
+    `cabolBlasterDiagnostic_<theorem>_hypotheses ctx`,
+    `cabolBlasterDiagnostic_<theorem>_goal ctx`, and
+    `cabolBlasterDiagnostic_<theorem>_obligation ctx` definitions for
+    the full lowered source obligation without running the Blaster
+    tactic. `CabolBlaster/Diagnostics.lean` imports that shared
+    obligations module and exposes
     `cabolBlasterDiagnosticExecState ctx`,
     `cabolBlasterDiagnosticExecSuccessful ctx`, and
     `cabolBlasterDiagnosticPropSuccessful ctx` for comparing concrete
     `.exec` behavior with the symbolic `.prop` path used by generated
-    theorems. It also emits per-theorem
-    `cabolBlasterDiagnostic_<theorem>_hypotheses ctx` and
-    `cabolBlasterDiagnostic_<theorem>_goal ctx` definitions, plus
-    `cabolBlasterDiagnostic_<theorem>_obligation ctx` for the full
-    lowered implication, mirroring the exact lowered theorem without
-    running the Blaster tactic. `manifest.json` records these
-    theorem-specific diagnostic definition names under
+    theorems. `manifest.json` records these theorem-specific diagnostic
+    definition names under
     `theoremDiagnostics`, records generated Lean theorem declaration
-    names under `theoremDeclarations`, and generated `CabolBlaster.lean` imports
-    `Spec`, `Theorems`, and `Diagnostics`. Blaster project generation
+    names under `theoremDeclarations`, records the obligations module as
+    `lean.obligations`, and generated `CabolBlaster.lean` imports
+    `Spec`, `Obligations`, `Theorems`, and `Diagnostics`. Blaster project generation
     now rejects duplicate theorem names after Lean sanitization before
     emitting duplicate Lean declarations; manifest-only generation runs
     the same theorem validation.
@@ -421,7 +425,8 @@ Current 2026-06-05 syntax / maintenance round:
     routine strict proof gate: it generates only
     `blaster_true_theorem_test` with lowered prep fuel and requires
     Lake, via the flake when needed, to build `CabolBlaster` and
-    `CabolBlaster.Diagnostics`. The `blaster-requirements` flake check
+    `CabolBlaster.Diagnostics`, which also validates the shared
+    `CabolBlaster.Obligations` module. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):

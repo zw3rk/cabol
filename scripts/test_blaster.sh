@@ -96,6 +96,7 @@ src="test/contracts/blaster_theorem_test.cabol"
 uplc="$TMPDIR/blaster_theorem_test.uplc"
 project="$TMPDIR/blaster"
 spec="$project/CabolBlaster/Spec.lean"
+obligations="$project/CabolBlaster/Obligations.lean"
 theorems="$project/CabolBlaster/Theorems.lean"
 diagnostics="$project/CabolBlaster/Diagnostics.lean"
 manifest="$project/manifest.json"
@@ -110,6 +111,7 @@ for path in \
   "$project/artifacts/blaster_theorem_test.flat" \
   "$project/artifacts/blaster_theorem_test.single-cbor.hex" \
   "$spec" \
+  "$obligations" \
   "$theorems" \
   "$diagnostics" \
   "$manifest"
@@ -122,6 +124,7 @@ done
 
 for expected in \
   'import CabolBlaster.Spec' \
+  'import CabolBlaster.Obligations' \
   'import CabolBlaster.Theorems' \
   'import CabolBlaster.Diagnostics'
 do
@@ -133,7 +136,7 @@ do
 done
 
 for expected in \
-  'import CabolBlaster.Spec' \
+  'import CabolBlaster.Obligations' \
   'import PlutusCore.Data' \
   'theorem vesting_success_implies_unlock_conditions' \
   'forall (ctx : ScriptContext),' \
@@ -200,17 +203,28 @@ done
 
 for expected in \
   'import CabolBlaster.Spec' \
-  '#import_uplc blaster_theorem_testDiagnosticValidator PlutusV3 single_cbor_hex "artifacts/blaster_theorem_test.single-cbor.hex"' \
-  '#prep_uplc diagnostic_blaster_theorem_test blaster_theorem_testDiagnosticValidator spendingInputs 10000' \
-  'def cabolBlasterDiagnosticPrepFuel : Nat := 10000' \
-  'def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=' \
-  'diagnostic_blaster_theorem_test.exec ctx' \
-  'def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=' \
-  'def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=' \
-  'isSuccessful (diagnostic_blaster_theorem_test.prop ctx)' \
+  '#import_uplc blaster_theorem_testObligationValidator PlutusV3 single_cbor_hex "artifacts/blaster_theorem_test.single-cbor.hex"' \
+  '#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000' \
+  'def cabolBlasterPrepFuel : Nat := 10000' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal (ctx : ScriptContext) : Prop :=' \
-  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$obligations"; then
+    echo -e "${RED}missing Obligations.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$obligations" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import CabolBlaster.Obligations' \
+  'abbrev cabolBlasterDiagnosticPrepFuel : Nat := cabolBlasterPrepFuel' \
+  'def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=' \
+  'applied_blaster_theorem_test.exec ctx' \
+  'def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=' \
+  'isSuccessful (applied_blaster_theorem_test.prop ctx)' \
   'returns `State.Error` for a context accepted by `pluc`, increase'
 do
   if ! grep -qF -- "$expected" "$diagnostics"; then
@@ -225,6 +239,7 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_theorem_test.single-cbor.hex"' \
   '"toolchain": "leanprover/lean4:v4.24.0"' \
   '"diagnostics": "CabolBlaster/Diagnostics.lean"' \
+  '"obligations": "CabolBlaster/Obligations.lean"' \
   '"PlutusCoreBlaster": {' \
   '"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"' \
   '"CardanoLedgerApiBlaster": {' \
@@ -250,6 +265,7 @@ echo -e "${GREEN}✓ CABOL Blaster project generation${NC}"
 proof_src="test/contracts/blaster_true_theorem_test.cabol"
 proof_uplc="$TMPDIR/blaster_true_theorem_test.uplc"
 proof_project="$TMPDIR/blaster-proof"
+proof_obligations="$proof_project/CabolBlaster/Obligations.lean"
 proof_theorems="$proof_project/CabolBlaster/Theorems.lean"
 proof_diagnostics="$proof_project/CabolBlaster/Diagnostics.lean"
 proof_manifest="$proof_project/manifest.json"
@@ -264,6 +280,7 @@ for path in \
   "$proof_project/artifacts/blaster_true_theorem_test.flat" \
   "$proof_project/artifacts/blaster_true_theorem_test.single-cbor.hex" \
   "$proof_project/CabolBlaster/Spec.lean" \
+  "$proof_obligations" \
   "$proof_theorems" \
   "$proof_diagnostics" \
   "$proof_manifest"
@@ -276,10 +293,6 @@ done
 
 for expected in \
   'theorem accept_success_is_true' \
-  '-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low' \
-  '-- fuel can make `SCRIPT ACCEPTS` obligations falsify by evaluator' \
-  '-- exhaustion even when the script accepts under a larger budget.' \
-  '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testValidator spendingInputs 10000' \
   'isSuccessful (applied_blaster_true_theorem_test.prop ctx) ->' \
   'True := by' \
   'blaster (timeout: 10)'
@@ -287,6 +300,19 @@ do
   if ! grep -qF -- "$expected" "$proof_theorems"; then
     echo -e "${RED}missing proof Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proof_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low' \
+  '-- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even' \
+  '-- when the script accepts under a larger budget.' \
+  '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testObligationValidator spendingInputs 10000'
+do
+  if ! grep -qF -- "$expected" "$proof_obligations"; then
+    echo -e "${RED}missing proof Obligations.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proof_obligations" >&2
     exit 1
   fi
 done
@@ -309,6 +335,7 @@ do
 done
 
 custom_fuel_project="$TMPDIR/blaster-proof-fuel"
+custom_fuel_obligations="$custom_fuel_project/CabolBlaster/Obligations.lean"
 custom_fuel_theorems="$custom_fuel_project/CabolBlaster/Theorems.lean"
 custom_fuel_diagnostics="$custom_fuel_project/CabolBlaster/Diagnostics.lean"
 custom_fuel_manifest="$custom_fuel_project/manifest.json"
@@ -319,22 +346,25 @@ custom_fuel_manifest="$custom_fuel_project/manifest.json"
   --blaster-solver-timeout 3 >/dev/null
 
 for expected in \
-  '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testValidator spendingInputs 200' \
+  '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testObligationValidator spendingInputs 200' \
   'blaster (timeout: 3)' \
-  '#prep_uplc diagnostic_blaster_true_theorem_test blaster_true_theorem_testDiagnosticValidator spendingInputs 200' \
-  'def cabolBlasterDiagnosticPrepFuel : Nat := 200' \
-  'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' \
+  'abbrev cabolBlasterDiagnosticPrepFuel : Nat := cabolBlasterPrepFuel' \
+  'isSuccessful (applied_blaster_true_theorem_test.prop ctx)' \
+  'def cabolBlasterPrepFuel : Nat := 200' \
   'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' \
   '"prepFuel": 200' \
   '"solverTimeoutSeconds": 3'
 do
   target="$custom_fuel_theorems"
-  if [[ "$expected" == *'diagnostic_blaster_true_theorem_test'* || \
-        "$expected" == 'def cabolBlasterDiagnosticPrepFuel : Nat := 200' || \
-        "$expected" == 'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' || \
+  if [[ "$expected" == '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testObligationValidator spendingInputs 200' || \
+        "$expected" == 'def cabolBlasterPrepFuel : Nat := 200' || \
         "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' || \
         "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' ]]; then
+    target="$custom_fuel_obligations"
+  fi
+  if [[ "$expected" == 'abbrev cabolBlasterDiagnosticPrepFuel : Nat := cabolBlasterPrepFuel' || \
+        "$expected" == 'isSuccessful (applied_blaster_true_theorem_test.prop ctx)' ]]; then
     target="$custom_fuel_diagnostics"
   fi
   if [[ "$expected" == '"prepFuel": 200' || \
@@ -349,9 +379,11 @@ do
 done
 
 if grep -qF -- 'spendingInputs 10000' "$custom_fuel_theorems" || \
+   grep -qF -- 'spendingInputs 10000' "$custom_fuel_obligations" || \
    grep -qF -- 'spendingInputs 10000' "$custom_fuel_diagnostics"; then
   echo -e "${RED}custom Blaster prep fuel kept default #prep_uplc fuel${NC}" >&2
   sed 's/^/  /' "$custom_fuel_theorems" >&2
+  sed 's/^/  /' "$custom_fuel_obligations" >&2
   sed 's/^/  /' "$custom_fuel_diagnostics" >&2
   exit 1
 fi

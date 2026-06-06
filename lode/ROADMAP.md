@@ -233,12 +233,15 @@ without editing generated Lean by hand. They can also tune the solver
 backend bound with `cabol compile --blaster-solver-timeout N`, recorded
 as `lean.solverTimeoutSeconds` and emitted into generated theorem
 declarations as `blaster (timeout: N)`. Generated projects also emit
+`CabolBlaster/Obligations.lean`, which owns the prepared validator,
+the generated `#prep_uplc` fuel setting, and the named lowered theorem
+obligations shared by proofs and diagnostics. They also emit
 `CabolBlaster/Diagnostics.lean`, an executable no-theorem module for
 building `CabolBlaster.Diagnostics` and evaluating
 `cabolBlasterDiagnosticExecState ctx` on concrete contexts, plus
 `cabolBlasterDiagnosticPropSuccessful ctx` for the symbolic `.prop`
 path used by generated theorems, when a theorem counterexample may be
-a CEK fuel artifact. The diagnostics module also emits per-theorem
+a CEK fuel artifact. The obligations module emits per-theorem
 `cabolBlasterDiagnostic_<theorem>_hypotheses` and
 `cabolBlasterDiagnostic_<theorem>_goal` definitions, plus
 `cabolBlasterDiagnostic_<theorem>_obligation` for the full lowered
@@ -246,8 +249,9 @@ implication, so a reported counterexample can be checked against the
 exact lowered source obligation without invoking the Blaster tactic.
 `manifest.json` records these theorem-specific diagnostic definition
 names under `theoremDiagnostics`, records generated Lean theorem
-declaration names under `theoremDeclarations`, and the generated
-package root `CabolBlaster.lean` imports `Spec`, `Theorems`, and
+declaration names under `theoremDeclarations`, records the obligations
+module as `lean.obligations`, and the generated package root
+`CabolBlaster.lean` imports `Spec`, `Obligations`, `Theorems`, and
 `Diagnostics`.
 The generator rejects duplicate theorem names after Lean sanitization,
 so source-level theorem naming problems fail before Lake sees
@@ -342,8 +346,9 @@ available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
 generates only `blaster_true_theorem_test`, lowers `#prep_uplc` fuel,
-and requires Lake to build `CabolBlaster` plus diagnostics through the
-flake. Use that target for routine strict proof CI; reserve
+and requires Lake to build `CabolBlaster` plus diagnostics, thereby
+validating the shared obligations module, through the flake. Use that
+target for routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated-spec matrix once the
 Lake build is allowed to fetch the pinned proof dependencies.
 
