@@ -273,7 +273,14 @@ for the generated theorem. Lake invocations are wrapped with
 `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200) because Blaster's tactic
 `timeout` applies to the backend SMT solver, not to the full Lean
 elaboration / optimization path. Rich predicate-bearing vesting/minting
-theorem proofs remain follow-up work. `make test-blaster-strict` now
+theorem proofs remain follow-up work. The current predicate-proof spike
+removed direct generated `... = true` assumptions for transaction
+signatures and Boolean validity-range endpoint helpers by routing them
+through `cabolBoolHolds` / `cabolTxSignedBy`; the next blocker is that
+upstream `validScriptContext` still unfolds into `Eq` forms unsupported
+by Blaster, and lighter purpose/linkage assumptions reveal real
+malformed-context counterexamples that require generated
+well-formedness assumptions. `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only

@@ -4641,13 +4641,18 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "def cabolInteger_deadline_timestamp (ctx : ScriptContext) : Integer :=";
   assert_contains spec "match cabolDatumIntegerPathField [1] ctx with";
+  assert_contains spec "def cabolBoolHolds (b : Bool) : Prop :=";
+  assert_contains spec
+    "def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "cabolBoolHolds (isEntirelyAfter deadline range)";
   assert_contains lean "import CabolBlaster.Spec";
   assert_contains lean "forall (ctx : ScriptContext),";
   assert_contains lean "validScriptContext ctx ->";
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
   assert_contains lean
-    "txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true";
+    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
   assert_contains lean
@@ -4706,7 +4711,7 @@ let test_generated_accepts_from_predicates_theorem _ =
     "theorem unlock_context_implies_accepts :";
   assert_contains lean "validScriptContext ctx ->";
   assert_contains lean
-    "txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true ->";
+    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->";
   assert_contains lean
@@ -4902,7 +4907,7 @@ let test_generated_spec_lowers_validity_range_end_before _ =
   assert_contains spec
     "def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "| some range => isEntirelyBefore deadline range = true";
+    "| some range => cabolBoolHolds (isEntirelyBefore deadline range)";
   assert_contains spec
     "match cabolDatumIntegerPathField [1] ctx with";
   assert_contains lean

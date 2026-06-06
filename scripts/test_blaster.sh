@@ -147,7 +147,7 @@ for expected in \
   'def cabolInteger_expiry_timestamp' \
   'match cabolDatumIntegerPathField [2] ctx with' \
   'def cabolValidityRangeEndBefore' \
-  'isEntirelyBefore deadline range = true' \
+  'cabolBoolHolds (isEntirelyBefore deadline range)' \
   'def cabolValidityRangeStartAfter'
 do
   if ! grep -qF "$expected" "$spec"; then
@@ -290,7 +290,7 @@ done
 for expected in \
   'theorem unlock_context_implies_accepts' \
   'validScriptContext ctx ->' \
-  'txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
   'isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx) := by' \
   'blaster (timeout: 10)'
@@ -304,6 +304,8 @@ done
 
 for expected in \
   'def cabolPubKeyHash_beneficiary_pkh' \
+  'def cabolBoolHolds (b : Bool) : Prop :=' \
+  'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolInteger_deadline_timestamp' \
   'match cabolDatumIntegerPathField [1] ctx with'
@@ -507,7 +509,7 @@ done
 
 for expected in \
   'theorem early_window_can_unlock' \
-  'txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartBefore (cabolInteger_lock_until_timestamp ctx) ctx ->' \
   'cabolValidityRangeEndAfter (cabolInteger_lock_until_timestamp ctx) ctx ->' \
   'isSuccessful (applied_ctf_02_vesting_defect.prop ctx) := by'
@@ -856,7 +858,7 @@ done
 
 for expected in \
   'theorem validation_token_can_escape_multisig' \
-  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_multisig_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_multisig_redeemer ctx) ctx ->' \
   'cabolInputsAtScriptHashCount cabolScriptHash_treasury_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
   'cabolOutputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
   'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_multisig_redeemer ctx) (cabolBytes_validation_policy_id_of_multisig_redeemer ctx) (cabolTokenName_validation_token_name_of_multisig_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
@@ -1150,7 +1152,7 @@ done
 
 for expected in \
   'theorem signed_owner_can_overdraw_account' \
-  'txSignedBy (cabolPubKeyHash_account_owner_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_account_owner_pkh_of_bank_redeemer ctx) ctx ->' \
   'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_remaining_bank_lovelace_of_bank_redeemer ctx ->' \
   'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_negative_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
@@ -1455,7 +1457,7 @@ done
 for expected in \
   'theorem forged_account_can_drain_bank' \
   'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx ->' \
   'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_forged_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
   'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
   'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
@@ -1538,7 +1540,7 @@ done
 for expected in \
   'theorem fake_config_can_drain_bank' \
   'cabolReferenceInputUtxoCount cabolUtxoRef_fake_config_utxo ctx = 1 ->' \
-  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx ->' \
   'cabolInputsAtScriptHashCount cabolScriptHash_fake_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
   'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_fake_account_script ("12121212121212121212121212121212121212121212121212121255") ("A") ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
   'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 0 (cabolData_fake_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
@@ -1929,7 +1931,7 @@ done
 for expected in \
   'theorem transfer_can_create_negative_second_account' \
   'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx ->' \
   'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
   'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \

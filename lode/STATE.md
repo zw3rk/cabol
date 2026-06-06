@@ -334,7 +334,18 @@ Current 2026-06-05 syntax / maintenance round:
     vesting/minting theorems are still generated but are not yet
     reliable default proof targets. Generated theorem declarations use
     `blaster (timeout: 10)` so solver failures are bounded once the
-    tactic reaches the backend. The Nix dev shell includes `elan`,
+    tactic reaches the backend. Transaction-signed theorem predicates
+    and Boolean validity-range endpoint helpers now lower through
+    generated `cabolBoolHolds` / `cabolTxSignedBy` Prop wrappers
+    instead of exposing direct `... = true` assumptions to Blaster.
+    A lowered-fuel proof spike on
+    `blaster_accepts_from_predicates_theorem_test` showed the next
+    blocker: upstream `validScriptContext` still unfolds into `Eq`
+    forms unsupported by the current Blaster tactic, while replacing
+    it with lighter purpose/linkage-shape assumptions produces real
+    malformed-context counterexamples that need explicit generated
+    well-formedness assumptions before predicate-bearing proofs can
+    become reliable default targets. The Nix dev shell includes `elan`,
     `cvc5`, and `z3` for the generated `lean-toolchain` and solver
     backend. Generated Blaster projects now expose
     `cabol compile --blaster-prep-fuel N`, recorded as

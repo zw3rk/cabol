@@ -2316,9 +2316,15 @@ def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptCon
   | .VotingScript (.StakePoolVoter pkh) => pkh = expected
   | _ => False
 
+def cabolBoolHolds (b : Bool) : Prop :=
+  if b then True else False
+
+def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds (txSignedBy signer ctx.scriptContextTxInfo)
+
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
-  | some range => isEntirelyAfter deadline range = true
+  | some range => cabolBoolHolds (isEntirelyAfter deadline range)
   | none => False
 
 def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
@@ -2333,7 +2339,7 @@ def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop
 
 def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
-  | some range => isEntirelyBefore deadline range = true
+  | some range => cabolBoolHolds (isEntirelyBefore deadline range)
   | none => False
 
 def cabolTransactionSignedByCount
@@ -2350,7 +2356,7 @@ def cabolTransactionSignedByCount
 let predicate_expr ~program = function
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf
-        "txSignedBy (%s ctx) ctx.scriptContextTxInfo = true"
+        "cabolTxSignedBy (%s ctx) ctx"
         (placeholder_pubkey_operand_name operand)
   | BlasterTransactionSignedByAtLeast (signers, threshold) ->
       let signer_exprs =
