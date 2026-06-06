@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict audit-cardano-ctf compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -222,6 +222,9 @@ test-blaster: ## Generate Blaster projects and prove the smoke theorem when lake
 test-blaster-strict: ## Generate Blaster projects and require Lake, using nix develop if needed
 	@dune build src/cabol.exe
 	@REQUIRE_LAKE=1 ./scripts/test_blaster.sh
+
+audit-cardano-ctf: ## Audit local CTF CABOL defect transcriptions; set CARDANO_CTF_DIR for upstream comparison
+	@./scripts/audit_cardano_ctf_corpus.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)
 	@echo "Running LSP regression tests..."
