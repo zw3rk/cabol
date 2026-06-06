@@ -216,9 +216,11 @@ test-cip171: ## Generate + validate CIP-0171 source-verification manifest
 	@./scripts/test_cip171.sh
 
 test-blaster: ## Generate Blaster projects and prove the smoke theorem when lake is available
+	@dune build src/cabol.exe
 	@./scripts/test_blaster.sh
 
 test-blaster-strict: ## Generate Blaster projects and require the Lake proof build
+	@dune build src/cabol.exe
 	@REQUIRE_LAKE=1 ./scripts/test_blaster.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)

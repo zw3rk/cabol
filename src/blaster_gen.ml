@@ -513,6 +513,7 @@ type lean_field_kind =
 type theorem_field_source =
   | SourceDatum
   | SourceRedeemer
+  | SourceCurrentCertificate
 
 type theorem_field = {
   theorem_field_name : string;
@@ -641,8 +642,21 @@ let redeemer_record_fields program =
   in
   fields_from_record SourceRedeemer redeemer_record
 
+let current_certificate_record_fields program =
+  match program.identification.node.script_purpose with
+  | Certifying ->
+      let certificate_record =
+        find_record_by_suffix program.data.node.linkage_records
+          ~exact:"CERTIFICATE"
+          ~suffix:"-CERTIFICATE"
+      in
+      fields_from_record SourceCurrentCertificate certificate_record
+  | Spending | Minting | Rewarding | Voting | Proposing -> []
+
 let theorem_fields program =
-  datum_record_fields program @ redeemer_record_fields program
+  datum_record_fields program
+  @ redeemer_record_fields program
+  @ current_certificate_record_fields program
 
 let theorem_field program id =
   let matches =
@@ -655,7 +669,7 @@ let theorem_field program id =
   | _ ->
       failwith
         (Printf.sprintf
-           "Blaster theorem field %s is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name"
+           "Blaster theorem field %s is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name"
            id)
 
 let normalize_name = String.uppercase_ascii
@@ -685,7 +699,7 @@ let qualified_theorem_field program ~label ~field_name ~qualifiers =
   | [] ->
       failwith
         (Printf.sprintf
-           "Blaster theorem field %s was not found in the declared datum/redeemer linkage records"
+           "Blaster theorem field %s was not found in the declared theorem linkage records"
            label)
   | [field] -> Some field
   | _ ->
@@ -720,10 +734,17 @@ let lean_path_accessor source kind =
   | SourceRedeemer, LeanBytes -> "cabolRedeemerBytesPathField"
   | SourceRedeemer, LeanInteger -> "cabolRedeemerIntegerPathField"
   | SourceRedeemer, LeanTxOutRef -> "cabolRedeemerTxOutRefPathField"
+  | SourceCurrentCertificate, LeanBytes ->
+      "cabolCurrentCertificateBytesPathField"
+  | SourceCurrentCertificate, LeanInteger ->
+      "cabolCurrentCertificateIntegerPathField"
+  | SourceCurrentCertificate, LeanTxOutRef ->
+      "cabolCurrentCertificateTxOutRefPathField"
 
 let lean_data_path_accessor = function
   | SourceDatum -> "cabolDatumPathField"
   | SourceRedeemer -> "cabolRedeemerPathField"
+  | SourceCurrentCertificate -> "cabolCurrentCertificatePathField"
 
 let unique xs =
   List.sort_uniq String.compare xs
@@ -1143,6 +1164,26 @@ def cabolRedeemerTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Opt
   | some value => cabolTxOutRefFromData value
   | none => none
 
+def cabolCurrentCertificatePathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .CertifyingScript _ cert => cabolDataPathField path (IsData.toData cert)
+  | _ => none
+
+def cabolCurrentCertificateBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match cabolCurrentCertificatePathField path ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def cabolCurrentCertificateIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=
+  match cabolCurrentCertificatePathField path ctx with
+  | some (Data.I value) => some value
+  | _ => none
+
+def cabolCurrentCertificateTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match cabolCurrentCertificatePathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none
+
 def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0
 
@@ -1289,11 +1330,6 @@ def cabolCurrentCertificateConstrTagIs (expected : Integer) (ctx : ScriptContext
   match ctx.scriptContextScriptInfo with
   | .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)
   | _ => False
-
-def cabolCurrentCertificatePathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
-  match ctx.scriptContextScriptInfo with
-  | .CertifyingScript _ cert => cabolDataPathField path (IsData.toData cert)
-  | _ => none
 
 def cabolCurrentCertificateDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentCertificatePathField [idx] ctx with

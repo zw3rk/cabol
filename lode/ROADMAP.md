@@ -51,7 +51,9 @@ generator targets Blaster's V3 `ScriptContext` API and emits
 `Spec.lean` helpers plus theorem declarations; datum/redeemer-field
 references are decoder-backed for spending `*-DATUM` linkage records
 and `*-REDEEMER` linkage records, including nested group fields via
-generated path-aware `Data.Constr` traversal. Syntax decision
+generated path-aware `Data.Constr` traversal. Certifying
+`CERTIFICATE` / `*-CERTIFICATE` theorem operands are decoder-backed
+from the current certificate in `ScriptInfo`. Syntax decision
 recorded 2026-06-05: Blaster theorem predicates use standard COBOL
 `FIELD OF GROUP OF RECORD` qualification to disambiguate duplicate
 datum/redeemer field names; do not introduce a separate theorem-only
@@ -74,10 +76,12 @@ literal values or decoder-backed integer fields, and
 decoder-backed integer fields. They can also assert
 `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
 `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, comparing a field
-inside the current certificate's raw Plutus `Data` against a literal
-or decoder-backed datum/redeemer `Data` operand, or comparing that
-field's constructor tag against a literal or decoder-backed integer
-operand. Proposing predicates can assert
+inside the current certificate's raw Plutus `Data` against a literal,
+decoder-backed datum/redeemer `Data` operand, or decoder-backed
+`CERTIFICATE` / `*-CERTIFICATE` linkage field, or comparing that
+field's constructor tag against a literal, decoder-backed integer
+operand, or decoder-backed current-certificate integer field.
+Proposing predicates can assert
 `CURRENT-PROPOSAL-INDEX IS ...` and
 `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They can
 also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...` and
@@ -140,7 +144,7 @@ vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
 output datum-hash, output asset-total,
-cert-data-field, proposal-action-data-field,
+cert-data-field, cert-current-certificate, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
 stake-credential-data-field, and voter-data-field
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
@@ -255,6 +259,10 @@ pinned proof dependencies.
   `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
   `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, using the
   current certificate from `ScriptInfo` rather than an opaque theorem input.
+  Certifying theorem operands declared in `CERTIFICATE` /
+  `*-CERTIFICATE` linkage records are decoder-backed from that same
+  current certificate, so expected current-certificate `Data` and
+  integer fields no longer become opaque theorem placeholders.
   Proposing theorems can assert
   `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...` and
   `CURRENT-PROPOSAL DATA-FIELD N CONSTR-TAG IS ...`, using the current

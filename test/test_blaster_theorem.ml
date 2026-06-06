@@ -1497,6 +1497,67 @@ END-THEOREM.
 END CONTRACT BLASTER-CERT-DATA-FIELD-TAG-WRONG-CURRENT-THEOREM-TEST.
 |}
 
+let cert_current_certificate_fields_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-CURRENT-CERTIFICATE-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-CERTIFICATE.
+   05 EXPECTED-CERT-PAYLOAD USAGE DATA.
+   05 EXPECTED-CERT-PAYLOAD-TAG PIC S9(18) USAGE COMP-5.
+01 CERT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-CURRENT-CERTIFICATE-FIELDS.
+   FOR CERTIFYING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD OF CERT-CERTIFICATE
+       AND CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-CURRENT-CERTIFICATE-FIELDS-THEOREM-TEST.
+|}
+
+let cert_current_certificate_bad_integer_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-CURRENT-CERTIFICATE-BAD-INTEGER-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-CERTIFICATE.
+   05 EXPECTED-CERT-PAYLOAD-TAG PIC X(56) USAGE POLICY-ID.
+01 CERT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-BAD-CURRENT-CERTIFICATE-FIELD.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-CURRENT-CERTIFICATE-BAD-INTEGER-FIELD-THEOREM-TEST.
+|}
+
 let proposal_index_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-PROPOSAL-INDEX-THEOREM-TEST.
@@ -2843,7 +2904,7 @@ let test_generator_rejects_ambiguous_datum_field _ =
   let program = parse ambiguous_datum_contract in
   assert_raises
     (Failure
-       "Blaster theorem field AMOUNT is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name")
+       "Blaster theorem field AMOUNT is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_decodes_redeemer_fields _ =
@@ -2861,7 +2922,7 @@ let test_generator_rejects_ambiguous_datum_redeemer_field _ =
   let program = parse ambiguous_datum_redeemer_contract in
   assert_raises
     (Failure
-       "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across datum/redeemer fields; rename duplicate fields or use a unique theorem field name")
+       "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_decodes_qualified_fields _ =
@@ -2920,7 +2981,7 @@ let test_generator_rejects_missing_qualified_field _ =
   let program = parse missing_qualified_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared datum/redeemer linkage records")
+       "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared theorem linkage records")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_root_module _ =
@@ -3731,6 +3792,46 @@ let test_generator_rejects_current_certificate_data_field_constr_tag_wrong_curre
        "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT-SHAPE uses CURRENT-PROPOSAL DATA-FIELD 0 CONSTR-TAG IS 42, but that predicate requires PROPOSING and theorem targets CERTIFYING")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_certificate_linkage_fields _ =
+  let program = parse cert_current_certificate_fields_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_cert_current_certificate_fields.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD OF CERT-CERTIFICATE";
+  assert_contains rendered
+    "CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE";
+  assert_contains spec
+    "def cabolData_expected_cert_payload_of_cert_certificate (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolCurrentCertificatePathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_cert_payload_tag_of_cert_certificate (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolCurrentCertificateIntegerPathField [1] ctx with";
+  assert_contains spec
+    "def cabolCurrentCertificateIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=";
+  assert_contains lean
+    "cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_certificate ctx) ctx";
+  assert_contains lean
+    "cabolCurrentCertificateDataFieldConstrTagIs 0 (cabolInteger_expected_cert_payload_tag_of_cert_certificate ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_cert_payload_of_cert_certificate";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_cert_payload_tag_of_cert_certificate"
+
+let test_generator_rejects_current_certificate_linkage_integer_type_mismatch _ =
+  let program = parse cert_current_certificate_bad_integer_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_proposal_index_field _ =
   let program = parse proposal_index_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -4361,6 +4462,10 @@ let suite =
       test_generator_rejects_current_certificate_data_field_constr_tag_bytes_field;
     "generator_rejects_current_certificate_data_field_constr_tag_wrong_current" >::
       test_generator_rejects_current_certificate_data_field_constr_tag_wrong_current;
+    "generated_spec_lowers_current_certificate_linkage_fields" >::
+      test_generated_spec_lowers_current_certificate_linkage_fields;
+    "generator_rejects_current_certificate_linkage_integer_type_mismatch" >::
+      test_generator_rejects_current_certificate_linkage_integer_type_mismatch;
     "generated_spec_lowers_current_proposal_index_field" >::
       test_generated_spec_lowers_current_proposal_index_field;
     "generated_current_proposal_index_literal_has_no_placeholder" >::

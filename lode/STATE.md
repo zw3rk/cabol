@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 138 unit/regression test contracts in
+2 at top-level + 139 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -103,9 +103,11 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
     `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, comparing a
     field inside the current certificate's raw Plutus `Data` against
-    a literal or decoder-backed datum/redeemer `Data` operand, or
-    comparing that field's constructor tag against a literal or
-    decoder-backed integer operand. Proposing theorems can assert
+    a literal, decoder-backed datum/redeemer `Data` operand, or
+    decoder-backed `CERTIFICATE` / `*-CERTIFICATE` linkage field, and
+    comparing that field's constructor tag against a literal,
+    decoder-backed integer operand, or decoder-backed current-certificate
+    integer field. Proposing theorems can assert
     `CURRENT-PROPOSAL-INDEX IS ...` and
     `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They
     can also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`
@@ -163,11 +165,14 @@ Current 2026-06-05 syntax / maintenance round:
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
     including nested group fields, are decoded through
-    `ctx.scriptContextRedeemer`. Theorem predicates can use normal
+    `ctx.scriptContextRedeemer`. Certifying theorem operands from
+    `CERTIFICATE` / `*-CERTIFICATE` linkage records are decoded from
+    the current certificate carried in `ctx.scriptContextScriptInfo`.
+    Theorem predicates can use normal
     COBOL qualification (`FIELD OF GROUP OF RECORD`) to select a
-    datum/redeemer field explicitly; ambiguous unqualified duplicate
-    theorem field names across datum and redeemer records fail with an
-    actionable generator error. Non-spending purpose-specific fields still
+    theorem field explicitly; ambiguous unqualified duplicate theorem
+    field names across supported theorem linkage records fail with an
+    actionable generator error. Other non-spending purpose-specific fields still
     fall back to generated opaque placeholders until broader
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
@@ -176,7 +181,7 @@ Current 2026-06-05 syntax / maintenance round:
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-field-tag, output datum-hash, output asset-total,
-    cert-data-field, proposal-action-data-field,
+    cert-data-field, cert-current-certificate, proposal-action-data-field,
     proposal-action-data-field-tag, proposal-data-field,
     stake-credential-data-field, and voter-data-field
     `CabolBlaster.Spec`
@@ -911,7 +916,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 138 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 139 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

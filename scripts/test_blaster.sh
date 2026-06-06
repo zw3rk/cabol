@@ -1064,6 +1064,70 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster cert-data-field theorem fixture generation${NC}"
 
+cert_current_src="test/contracts/blaster_cert_current_certificate_fields_theorem_test.cabol"
+cert_current_uplc="$TMPDIR/blaster_cert_current_certificate_fields_theorem_test.uplc"
+cert_current_project="$TMPDIR/blaster-cert-current-certificate-fields"
+cert_current_spec="$cert_current_project/CabolBlaster/Spec.lean"
+cert_current_theorems="$cert_current_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$cert_current_src" -o "$cert_current_uplc" --blaster "$cert_current_project" >/dev/null
+
+for path in \
+  "$cert_current_project/lakefile.lean" \
+  "$cert_current_project/lean-toolchain" \
+  "$cert_current_project/CabolBlaster.lean" \
+  "$cert_current_project/artifacts/blaster_cert_current_certificate_fields_theorem_test.uplc" \
+  "$cert_current_project/artifacts/blaster_cert_current_certificate_fields_theorem_test.flat" \
+  "$cert_current_project/artifacts/blaster_cert_current_certificate_fields_theorem_test.single-cbor.hex" \
+  "$cert_current_spec" \
+  "$cert_current_theorems" \
+  "$cert_current_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster cert-current-certificate artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_cert_payload_of_cert_certificate (ctx : ScriptContext) : Data :=' \
+  'match cabolCurrentCertificatePathField [0] ctx with' \
+  'def cabolInteger_expected_cert_payload_tag_of_cert_certificate (ctx : ScriptContext) : Integer :=' \
+  'match cabolCurrentCertificateIntegerPathField [1] ctx with' \
+  'def cabolCurrentCertificateIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :='
+do
+  if ! grep -qF "$expected" "$cert_current_spec"; then
+    echo -e "${RED}missing cert-current-certificate Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_current_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_expected_cert_payload_of_cert_certificate' \
+  'opaque cabolInteger_expected_cert_payload_tag_of_cert_certificate'
+do
+  if grep -qF "$forbidden" "$cert_current_spec"; then
+    echo -e "${RED}unexpected cert-current-certificate Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$cert_current_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem cert_success_uses_current_certificate_fields' \
+  'cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_certificate ctx) ctx' \
+  'cabolCurrentCertificateDataFieldConstrTagIs 0 (cabolInteger_expected_cert_payload_tag_of_cert_certificate ctx) ctx'
+do
+  if ! grep -qF "$expected" "$cert_current_theorems"; then
+    echo -e "${RED}missing cert-current-certificate Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_current_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster cert-current-certificate theorem fixture generation${NC}"
+
 proposal_src="test/contracts/blaster_proposal_index_theorem_test.cabol"
 proposal_uplc="$TMPDIR/blaster_proposal_index_theorem_test.uplc"
 proposal_project="$TMPDIR/blaster-proposal-index"
@@ -1780,6 +1844,14 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake cert-data-field spec build${NC}"
+
+(
+  cd "$cert_current_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake cert-current-certificate spec build${NC}"
 
 (
   cd "$proposal_action_data_project"
