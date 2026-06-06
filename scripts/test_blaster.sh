@@ -1464,6 +1464,75 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank misconfiguration defect fixture generation${NC}"
 
+bank_free_mint_src="test/contracts/bank_06_free_mint_extra_account_token_defect.cabol"
+bank_free_mint_uplc="$TMPDIR/bank_06_free_mint_extra_account_token_defect.uplc"
+bank_free_mint_project="$TMPDIR/blaster-bank-06-free-mint"
+bank_free_mint_spec="$bank_free_mint_project/CabolBlaster/Spec.lean"
+bank_free_mint_theorems="$bank_free_mint_project/CabolBlaster/Theorems.lean"
+bank_free_mint_manifest="$bank_free_mint_project/manifest.json"
+
+"$CABOL" compile "$bank_free_mint_src" -o "$bank_free_mint_uplc" --blaster "$bank_free_mint_project" >/dev/null
+
+for path in \
+  "$bank_free_mint_project/lakefile.lean" \
+  "$bank_free_mint_project/lean-toolchain" \
+  "$bank_free_mint_project/CabolBlaster.lean" \
+  "$bank_free_mint_project/artifacts/bank_06_free_mint_extra_account_token_defect.uplc" \
+  "$bank_free_mint_project/artifacts/bank_06_free_mint_extra_account_token_defect.flat" \
+  "$bank_free_mint_project/artifacts/bank_06_free_mint_extra_account_token_defect.single-cbor.hex" \
+  "$bank_free_mint_spec" \
+  "$bank_free_mint_theorems" \
+  "$bank_free_mint_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank free-mint Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem bank_input_can_mint_extra_account_token' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolMintCurrentPolicyAssetTotalQuantity ("A") ctx = 2 ->' \
+  'isSuccessful (applied_bank_06_free_mint_extra_account_token_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_free_mint_theorems"; then
+    echo -e "${RED}missing bank free-mint Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_free_mint_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fa", txOutRefIdx := 0 }' \
+  'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
+  'def cabolInputsAtScriptHashCount' \
+  'def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=' \
+  'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
+do
+  if ! grep -qF "$expected" "$bank_free_mint_spec"; then
+    echo -e "${RED}missing bank free-mint Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_free_mint_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-06-FREE-MINT-EXTRA-ACCOUNT-TOKEN-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_06_free_mint_extra_account_token_defect.single-cbor.hex"' \
+  '"theorems": ["BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN"]'
+do
+  if ! grep -qF "$expected" "$bank_free_mint_manifest"; then
+    echo -e "${RED}missing bank free-mint manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_free_mint_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank free-mint defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -3471,6 +3540,10 @@ echo -e "${GREEN}✓ Blaster Lake bank lifecycle spec build${NC}"
 run_lake_project "$bank_misconfig_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank misconfiguration spec build${NC}"
+
+run_lake_project "$bank_free_mint_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank free-mint spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 
