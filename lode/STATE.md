@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 160 unit/regression test contracts in
+2 at top-level + 161 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -235,6 +235,7 @@ Current 2026-06-05 syntax / maintenance round:
     core-invariant overdraw defect, bank 01 deposit owner-takeover
     defect, bank 02 mutual-exclusion increase-branch defect,
     bank 03 increase-balance without-deposit defect,
+    bank 04 lifecycle forged-account defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,

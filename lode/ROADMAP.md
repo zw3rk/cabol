@@ -192,7 +192,8 @@ multisig-treasury-v3 validation-token double-satisfaction defect,
 CTF 10 king-of-cardano extra-continuation defect, bank 00
 core-invariant overdraw defect, bank 01 deposit owner-takeover
 defect, bank 02 mutual-exclusion increase-branch defect, and bank 03
-increase-balance without-deposit defect
+increase-balance without-deposit defect, and bank 04 lifecycle
+forged-account defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -367,9 +368,10 @@ pinned proof dependencies.
   `test/contracts/bank_00_core_invariant_overdraw_defect.cabol`,
   `test/contracts/bank_01_deposit_owner_takeover_defect.cabol`,
   `test/contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol`,
+  `test/contracts/bank_03_increase_balance_without_deposit_defect.cabol`,
   and
-  `test/contracts/bank_03_increase_balance_without_deposit_defect.cabol`
-  transcribe the original CTF corpus and the first four bank-series
+  `test/contracts/bank_04_lifecycle_forged_account_defect.cabol`
+  transcribe the original CTF corpus and the first five bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -408,11 +410,16 @@ pinned proof dependencies.
   the artificial balance-increase bug: the `IncreaseBalance` branch
   checks only that the account balance rises and the owner is preserved,
   but not that the bank UTxO is spent or that a matching deposit exists.
+  Bank 04 captures the account lifecycle bug: the config reference
+  input ties the bank and account validators together, but nothing
+  validates first creation of an account UTxO, so a forged account
+  datum with arbitrary balance can later be spent through the normal
+  bank withdrawal transition.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_04` through `bank_13`), and make at least one predicate-bearing
+  (`bank_05` through `bank_13`), and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from

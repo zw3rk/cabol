@@ -1295,6 +1295,89 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank increase-balance defect fixture generation${NC}"
 
+bank_lifecycle_src="test/contracts/bank_04_lifecycle_forged_account_defect.cabol"
+bank_lifecycle_uplc="$TMPDIR/bank_04_lifecycle_forged_account_defect.uplc"
+bank_lifecycle_project="$TMPDIR/blaster-bank-04-lifecycle"
+bank_lifecycle_spec="$bank_lifecycle_project/CabolBlaster/Spec.lean"
+bank_lifecycle_theorems="$bank_lifecycle_project/CabolBlaster/Theorems.lean"
+bank_lifecycle_manifest="$bank_lifecycle_project/manifest.json"
+
+"$CABOL" compile "$bank_lifecycle_src" -o "$bank_lifecycle_uplc" --blaster "$bank_lifecycle_project" >/dev/null
+
+for path in \
+  "$bank_lifecycle_project/lakefile.lean" \
+  "$bank_lifecycle_project/lean-toolchain" \
+  "$bank_lifecycle_project/CabolBlaster.lean" \
+  "$bank_lifecycle_project/artifacts/bank_04_lifecycle_forged_account_defect.uplc" \
+  "$bank_lifecycle_project/artifacts/bank_04_lifecycle_forged_account_defect.flat" \
+  "$bank_lifecycle_project/artifacts/bank_04_lifecycle_forged_account_defect.single-cbor.hex" \
+  "$bank_lifecycle_spec" \
+  "$bank_lifecycle_theorems" \
+  "$bank_lifecycle_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank lifecycle Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem forged_account_can_drain_bank' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_forged_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_bank_redeemer ctx ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_04_lifecycle_forged_account_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_lifecycle_theorems"; then
+    echo -e "${RED}missing bank lifecycle Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_lifecycle_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
+  'def cabolPubKeyHash_attacker_pkh_of_bank_redeemer' \
+  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345654"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef54"' \
+  'def cabolInteger_bank_lovelace_after_of_bank_redeemer' \
+  'def cabolInteger_withdrawn_lovelace_of_bank_redeemer' \
+  'def cabolData_attacker_address_of_bank_redeemer' \
+  'def cabolData_attacker_owner_data_of_bank_redeemer' \
+  'def cabolData_forged_account_balance_of_bank_redeemer' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0ffee0000000000000000000000000000000000000000000000000000000054", txOutRefIdx := 0 }' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$bank_lifecycle_spec"; then
+    echo -e "${RED}missing bank lifecycle Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_lifecycle_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-04-LIFECYCLE-FORGED-ACCOUNT-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_04_lifecycle_forged_account_defect.single-cbor.hex"' \
+  '"theorems": ["FORGED-ACCOUNT-CAN-DRAIN-BANK"]'
+do
+  if ! grep -qF "$expected" "$bank_lifecycle_manifest"; then
+    echo -e "${RED}missing bank lifecycle manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_lifecycle_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank lifecycle defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -3237,6 +3320,10 @@ echo -e "${GREEN}✓ Blaster Lake bank mutual-exclusion spec build${NC}"
 run_lake_project "$bank_increase_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank increase-balance spec build${NC}"
+
+run_lake_project "$bank_lifecycle_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank lifecycle spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 
