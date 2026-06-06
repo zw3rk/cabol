@@ -103,6 +103,7 @@ let pp_primop fmt = function
   | PMapData -> fprintf fmt "mapData"
   | PMkPairData -> fprintf fmt "mkPairData"
   | PEqualsData -> fprintf fmt "equalsData"
+  | PSerialiseData -> fprintf fmt "serialiseData"
   | PMkNilData -> fprintf fmt "mkNilData"
   | PMkCons -> fprintf fmt "mkCons"
   | PError -> fprintf fmt "error"

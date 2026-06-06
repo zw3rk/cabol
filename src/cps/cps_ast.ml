@@ -110,6 +110,7 @@ type primop =
   | PMapData         (* List (Pair Data Data) -> Data *)
   | PMkPairData      (* Data -> Data -> Pair Data Data *)
   | PEqualsData      (* Data -> Data -> Bool *)
+  | PSerialiseData   (* Data -> ByteString *)
   (* List construction *)
   | PMkNilData       (* Unit -> List Data *)
   | PMkCons          (* a -> List a -> List a *)

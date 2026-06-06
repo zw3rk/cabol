@@ -129,7 +129,10 @@ This document describes all UPLC (Untyped Plutus Core) builtin functions availab
 - `unIData` - Extract integer: Data → Integer
 - `unBData` - Extract ByteString: Data → ByteString
 - `equalsData` - Data equality: Data → Data → Bool
-- `serialiseData` - Serialize to CBOR: Data → ByteString
+- `serialiseData` - Serialize to CBOR: Data → ByteString.
+  CABOL exposes this as `FUNCTION SERIALISE-DATA(x)` (also accepted
+  with American spelling `SERIALIZE-DATA`); native integer/bytes
+  operands are lifted to Plutus `Data` before serialization.
 
 ### Data Helpers
 - `mkPairData` - Make data pair: Data → Data → Pair Data Data

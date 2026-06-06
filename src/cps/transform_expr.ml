@@ -745,6 +745,16 @@ and transform_operand ctx = function
                               -> ternary_fn PIntegerToByteString "i2bs"
        | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
                               -> binary_fn PByteStringToInteger  "bs2i"
+       | "SERIALISE-DATA" | "SERIALISE_DATA"
+       | "SERIALIZE-DATA" | "SERIALIZE_DATA" ->
+           expect_args "SERIALISE-DATA" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 let k = fresh_cont "serialise_data" in
+                 let r = fresh_var "serialise_data_result" in
+                 TLetCont (k, [r], TVar r,
+                   TPrimApp (PSerialiseData, [lift_data_arg data_op], k))
+             | _ -> assert false)
        (* BLS12-381 — full set; arity from uplc_ast comments. *)
        | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD"
                               -> binary_fn PBls12_381_G1_add  "bls_g1_add"

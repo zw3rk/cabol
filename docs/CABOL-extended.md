@@ -281,6 +281,9 @@ END-IF
 
 * Constructor data
 COMPUTE CONSTR = FUNCTION CONSTR-DATA(TAG-NUMBER, FIELD-LIST)
+
+* Serialize Data to CBOR bytes, useful for signed payloads
+MOVE FUNCTION SERIALISE-DATA(AMOUNT) TO SIGNED-MESSAGE
 ```
 
 ## 11. Complete Example

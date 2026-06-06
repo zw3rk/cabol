@@ -15,11 +15,11 @@
       * account, because the validator verifies only "some key signed
       * this amount", not "the account owner signed this amount".
       *
-      * The Aiken source verifies builtin.serialise_data(amount). CABOL
-      * currently exposes verify-ed25519 but not a source-level
-      * SERIALISE-DATA function, so this fixture models the signed
-      * cheque payload as redeemer bytes. The security defect captured
-      * here is still the account-key / cheque-key binding failure.
+      * The Aiken source verifies builtin.serialise_data(amount); this
+      * fixture computes that same signed payload with
+      * FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT). The security defect
+      * captured here is still the account-key / cheque-key binding
+      * failure.
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -43,6 +43,7 @@
        77 WS-OUTPUT-BALANCE    PIC S9(18) USAGE LOVELACE VALUE 0.
        77 WS-EXPECTED-BALANCE  PIC S9(18) USAGE LOVELACE VALUE 0.
        77 WS-OUTPUT-OWNER      PIC X(28) USAGE PKH.
+       77 WS-CHEQUE-MESSAGE    PIC X(64).
        LINKAGE SECTION.
        01 ACCOUNT-DATUM.
           05 ACCOUNT-BALANCE       PIC S9(18) USAGE LOVELACE.
@@ -51,7 +52,6 @@
           05 CHEQUE-AMOUNT         PIC S9(18) USAGE LOVELACE.
           05 CHEQUE-KEY            PIC X(32).
           05 CHEQUE-SIGNATURE      PIC X(64).
-          05 CHEQUE-MESSAGE        PIC X(64).
           05 VICTIM-OWNER-DATA     USAGE DATA.
           05 ATTACKER-KEY-DATA     USAGE DATA.
           05 ACCOUNT-BALANCE-AFTER PIC S9(18) USAGE LOVELACE.
@@ -130,8 +130,10 @@
               REJECT BECAUSE "account owner not preserved"
            END-IF.
 
+           MOVE FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT)
+              TO WS-CHEQUE-MESSAGE.
            IF FUNCTION VERIFY-ED25519-SIGNATURE(
-                 CHEQUE-KEY, CHEQUE-MESSAGE, CHEQUE-SIGNATURE)
+                 CHEQUE-KEY, WS-CHEQUE-MESSAGE, CHEQUE-SIGNATURE)
                  IS EQUAL TO FALSE
               REJECT BECAUSE "cheque signature invalid"
            END-IF.

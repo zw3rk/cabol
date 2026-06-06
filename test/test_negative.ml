@@ -610,6 +610,30 @@ MAIN.
 END CONTRACT BAD-FUNCTION-ARITY.
 |}
 
+let test_serialise_data_function_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected SERIALISE-DATA arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-SERIALISE-DATA-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MESSAGE PIC X(64).
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE FUNCTION SERIALISE-DATA() TO WS-MESSAGE.
+    ACCEPT.
+END CONTRACT BAD-SERIALISE-DATA-ARITY.
+|}
+
 let test_threshold_where_length_rejected _ =
   assert_compile_fails
     ~msg:"Expected threshold signature WHERE length failure"
@@ -1091,6 +1115,7 @@ let suite =
     "unknown unit usage rejected"           >:: test_unknown_unit_usage_rejected;
     "ASSERT BECAUSE requires string"        >:: test_assert_because_requires_string;
     "helper FUNCTION arity rejected"        >:: test_function_helper_arity_rejected;
+    "SERIALISE-DATA arity rejected"         >:: test_serialise_data_function_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;

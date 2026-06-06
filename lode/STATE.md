@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 173 unit/regression test contracts in
+2 at top-level + 174 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -208,7 +208,12 @@ Current 2026-06-05 syntax / maintenance round:
     `txInfoOutputs`. The matching runtime helpers are
     `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
     `CALL "sum-output-value-at-address"`; `CURRENT-POLICY-ID`
-    remains a special policy operand lowered through `ownCurrencySymbol`. Spending datum fields from
+    remains a special policy operand lowered through `ownCurrencySymbol`.
+    `FUNCTION SERIALISE-DATA(...)` now lowers to the UPLC
+    `serialiseData` builtin after lifting native integer/bytes
+    operands into Plutus `Data`, so cheque-style signature payloads can
+    be computed from the source amount instead of supplied as separate
+    redeemer bytes. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,

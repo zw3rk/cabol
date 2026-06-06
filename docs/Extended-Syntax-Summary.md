@@ -39,6 +39,7 @@ This document summarizes the extended CABOL syntax features that have been imple
   - `VERIFY-ED25519`
   - `APPEND-BYTESTRING`, `SLICE-BYTESTRING`
   - `LENGTH-BYTESTRING`, `EQ-BYTESTRING`, `LT-BYTESTRING`
+  - `SERIALISE-DATA`
 - **Example**: `COMPUTE HASH-RESULT = FUNCTION SHA2-256(MY-BYTES)`
 - **Status**: CPS transformation implemented, mapped to UPLC builtins
 

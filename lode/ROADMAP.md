@@ -182,6 +182,10 @@ matching token quantities in `txInfoOutputs`. The matching runtime
 helpers are
 `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
 `CALL "sum-output-value-at-address"`.
+Source-level `FUNCTION SERIALISE-DATA(...)` lowers to UPLC
+`serialiseData`, lifting native CABOL integer/bytes operands into
+Plutus `Data` first and passing already-`Data` linkage/helper values
+through unchanged.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -486,13 +490,14 @@ pinned proof dependencies.
   Bank 13 captures the final cheque-id bug: valid cheque IDs are
   consumed from the account datum, but the signed message still omits
   the selected ID, so one amount signature can be paired with a
-  different still-valid cheque ID.
+  different still-valid cheque ID. Bank 11, 12, and 13 now compute
+  the signed amount payload in source via
+  `FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT)`, matching the original
+  Aiken `builtin.serialise_data(amount)` shape.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
-  syntax is added, expose source-level
-  `SERIALISE-DATA` so the bank 11 cheque fixture can sign the exact
-  serialized amount payload from the Aiken source, and make at least one predicate-bearing
+  syntax is added, and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original CTF challenges and bank-series contracts from

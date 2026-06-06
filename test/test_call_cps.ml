@@ -213,6 +213,64 @@ END CONTRACT test-assert-because.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_serialise_data_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-serialise-data.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 42.
+77 WS-MESSAGE PIC X(64).
+LINKAGE SECTION.
+01 D.
+   05 AMOUNT PIC S9(18) USAGE LOVELACE.
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION SERIALISE-DATA(AMOUNT) TO WS-MESSAGE.
+        ACCEPT.
+
+END CONTRACT test-serialise-data.
+|} in
+  match Parse.parse_string ~filename:"test_serialise_data.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let rec contains_serialise_data = function
+        | Cps_ast.TPrimApp (Cps_ast.PSerialiseData, _, _) -> true
+        | Cps_ast.TLet (_, e1, e2) ->
+            contains_serialise_data e1 || contains_serialise_data e2
+        | Cps_ast.TLetCont (_, _, e1, e2) ->
+            contains_serialise_data e1 || contains_serialise_data e2
+        | Cps_ast.TIf (_, t, f) ->
+            contains_serialise_data t || contains_serialise_data f
+        | Cps_ast.TApp (fn, args) ->
+            contains_serialise_data fn || List.exists contains_serialise_data args
+        | Cps_ast.TPrimApp (_, args, _) ->
+            List.exists contains_serialise_data args
+        | Cps_ast.TContApp (_, args) ->
+            List.exists contains_serialise_data args
+        | Cps_ast.TRecord fields ->
+            List.exists (fun (_, term) -> contains_serialise_data term) fields
+        | Cps_ast.TSelect (term, _) -> contains_serialise_data term
+        | Cps_ast.TCase (term, arms, default) ->
+            contains_serialise_data term
+            || List.exists (fun (_, body) -> contains_serialise_data body) arms
+            || Option.fold ~none:false ~some:contains_serialise_data default
+        | Cps_ast.THalt term -> contains_serialise_data term
+        | _ -> false
+      in
+      assert_bool
+        "FUNCTION SERIALISE-DATA should lower to serialiseData"
+        (contains_serialise_data cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -220,6 +278,7 @@ let suite =
     "test_call_get_time_cps" >:: test_call_get_time_cps;
     "test_call_unknown_function" >:: test_call_unknown_function;
     "test_assert_because_cps" >:: test_assert_because_cps;
+    "test_function_serialise_data_cps" >:: test_function_serialise_data_cps;
   ]
 
 let () =

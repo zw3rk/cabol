@@ -173,6 +173,7 @@ let convert_primop = function
   | PMapData -> MapData
   | PMkPairData -> MkPairData
   | PEqualsData -> EqualsData
+  | PSerialiseData -> SerialiseData
   | PMkNilData -> MkNilData
   | PMkCons -> MkCons
   | PError -> failwith "PError is handled specially"
