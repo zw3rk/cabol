@@ -352,6 +352,15 @@ Current 2026-06-05 syntax / maintenance round:
     and Boolean validity-range endpoint helpers now lower through
     generated `cabolBoolHolds` / `cabolTxSignedBy` Prop wrappers
     instead of exposing direct `... = true` assumptions to Blaster.
+    Count, total-quantity, and integer cardinality theorem predicates
+    now lower through `cabolIntegerEquals`, a proof-friendly wrapper
+    around paired `lessThanEqualsInteger` comparisons, instead of
+    direct Lean Prop equality on integers. Threshold signer counts now
+    lower through `cabolIntegerAtLeast`, again via
+    `lessThanEqualsInteger`. A generated
+    `blaster_outputs_at_script_theorem_test` obligations project was
+    checked under Lake on 2026-06-07 to confirm the equality-heavy
+    emitted obligations compile.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -374,9 +383,11 @@ Current 2026-06-05 syntax / maintenance round:
     type plus constructor-shape guards for CABOL datum/redeemer records
     instead of the upstream `validScriptContext` predicate. The
     remaining `validTxInfo` piece, exact transaction balance, is still
-    deferred because direct `isBalanced`, Prop equality, and
-    `equalsInteger`, fee-coverage, and order-based lovelace equality
-    helper experiments currently hit Blaster's unsupported `Eq` path.
+    deferred because direct `isBalanced`, fee-coverage, and
+    order-based lovelace equality helper experiments currently hit
+    Blaster's unsupported `Eq` path. This is separate from
+    theorem-level integer count/total comparisons, which now avoid
+    direct Prop equality.
     Single-signer and validity-range theorem predicate helpers now
     mirror the compiled UPLC's serialized TxInfo access paths:
     signatories are read from TxInfo field 8 and validity range
@@ -394,10 +405,12 @@ Current 2026-06-05 syntax / maintenance round:
     it spent several minutes in `CabolBlaster.Obligations` before being
     stopped.
     Direct proof-friendly balance lowering remains deferred because
-    `isBalanced`, Prop equality, `equalsInteger`, fee-coverage, and
-    order-based lovelace equality helpers still hit Blaster's
-    unsupported `Eq` path, but balance is not currently proven to be
-    the cause of this narrow lowered-fuel falsification. The Nix dev
+    `isBalanced`, fee-coverage, and order-based lovelace equality
+    helpers still hit Blaster's unsupported `Eq` path, but balance is
+    not currently proven to be the cause of this narrow lowered-fuel
+    falsification. Structural Data/script-hash equality remains a
+    separate proof-lowering concern from integer count/total predicate
+    comparisons. The Nix dev
     shell includes `elan`, `lake`, `cvc5`, and `z3` for the generated
     `lean-toolchain`, Lake build, and solver backend. Generated Blaster projects
     now expose `cabol compile --blaster-prep-fuel N`, recorded as

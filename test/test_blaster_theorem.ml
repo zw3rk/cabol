@@ -5213,7 +5213,7 @@ let test_generated_threshold_signature_theorem _ =
   assert_contains spec
     "if txSignedBy signer txInfo then 1 else 0";
   assert_contains lean
-    "cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolPubKeyHash_signer_1_of_multisig_datum ctx), (cabolPubKeyHash_signer_2_of_multisig_redeemer ctx)] ctx.scriptContextTxInfo >= cabolInteger_threshold_of_multisig_redeemer ctx";
+    "cabolIntegerAtLeast (cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolPubKeyHash_signer_1_of_multisig_datum ctx), (cabolPubKeyHash_signer_2_of_multisig_redeemer ctx)] ctx.scriptContextTxInfo) (cabolInteger_threshold_of_multisig_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolPubKeyHash_signer_0_of_multisig_datum";
   assert_not_contains spec
@@ -5524,9 +5524,9 @@ let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   assert_contains spec
     "def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=";
   assert_contains lean
-    "cabolConsumedUtxoCount cabolUtxoRef_mint_auth_utxo ctx = 1";
-  assert_contains lean "cabolMintCurrentPolicyAssetCount ctx = 1";
-  assert_contains lean "cabolMintCurrentPolicyTotalQuantity ctx = 1"
+    "cabolIntegerEquals (cabolConsumedUtxoCount cabolUtxoRef_mint_auth_utxo ctx) (1)";
+  assert_contains lean "cabolIntegerEquals (cabolMintCurrentPolicyAssetCount ctx) (1)";
+  assert_contains lean "cabolIntegerEquals (cabolMintCurrentPolicyTotalQuantity ctx) (1)"
 
 let test_generated_spec_lowers_redeemer_utxo_ref_field _ =
   let program = parse input_utxo_redeemer_contract in
@@ -5550,7 +5550,7 @@ let test_generated_spec_lowers_redeemer_utxo_ref_field _ =
   assert_contains spec
     "def cabolInteger_expected_count_of_claim_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains lean
-    "cabolConsumedUtxoCount (cabolUtxoRef_auth_utxo_of_claim_redeemer ctx) ctx = cabolInteger_expected_count_of_claim_redeemer ctx";
+    "cabolIntegerEquals (cabolConsumedUtxoCount (cabolUtxoRef_auth_utxo_of_claim_redeemer ctx) ctx) (cabolInteger_expected_count_of_claim_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolUtxoRef_auth_utxo_of_claim_redeemer";
   assert_not_contains spec
@@ -5582,7 +5582,7 @@ let test_generated_inputs_at_script_hash_count _ =
   assert_contains spec
     "def cabolInteger_expected_count_of_treasury_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains lean
-    "cabolInputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_treasury_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_treasury_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_treasury_redeemer"
 
@@ -5608,7 +5608,7 @@ let test_generated_inputs_at_script_hash_datum_field _ =
     "def cabolInteger_expected_count_of_treasury_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains spec "match cabolRedeemerIntegerPathField [1] ctx with";
   assert_contains lean
-    "cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_treasury_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_treasury_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolData_expected_signed_users_of_treasury_redeemer";
   assert_not_contains spec
@@ -5630,7 +5630,7 @@ let test_generated_inputs_at_script_hash_datum_field_constr_tag_literal _ =
   assert_contains spec
     "cabolOutputInlineDatumFieldConstrTagIs idx expected input.txInInfoResolved";
   assert_contains lean
-    "cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_multisig_script 3 (0) ctx.scriptContextTxInfo.txInfoInputs = 1";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_multisig_script 3 (0) ctx.scriptContextTxInfo.txInfoInputs) (1)";
   assert_not_contains spec "opaque cabolInteger_0";
   assert_not_contains spec "opaque cabolInteger_1"
 
@@ -5659,7 +5659,7 @@ let test_generated_inputs_at_script_hash_datum_from_replacing _ =
   assert_contains lean
     "cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_previous_reserve_a_of_pool_redeemer ctx, (match cabolDatumBytesPathField [1] ctx with";
   assert_contains lean
-    "ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_previous_reserve_a_of_pool_redeemer";
   assert_not_contains spec "opaque cabolInteger_expected_count_of_pool_redeemer"
 
@@ -5702,7 +5702,7 @@ let test_generated_reference_input_utxo_selected_binding _ =
   assert_contains spec
     "ctx.scriptContextTxInfo.txInfoReferenceInputs";
   assert_contains lean
-    "cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx = 1";
+    "cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx) (1)";
   assert_not_contains spec "opaque cabolUtxoRef_oracle_utxo"
 
 let test_generated_reference_input_utxo_redeemer_field _ =
@@ -5723,7 +5723,7 @@ let test_generated_reference_input_utxo_redeemer_field _ =
   assert_contains spec
     "def cabolInteger_expected_count_of_oracle_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains lean
-    "cabolReferenceInputUtxoCount (cabolUtxoRef_oracle_utxo_of_oracle_redeemer ctx) ctx = cabolInteger_expected_count_of_oracle_redeemer ctx";
+    "cabolIntegerEquals (cabolReferenceInputUtxoCount (cabolUtxoRef_oracle_utxo_of_oracle_redeemer ctx) ctx) (cabolInteger_expected_count_of_oracle_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolUtxoRef_oracle_utxo_of_oracle_redeemer";
   assert_not_contains spec
@@ -5786,21 +5786,21 @@ let test_generated_reference_inputs_at_script_hash_predicates _ =
   assert_contains spec
     "lovelaceOf input.txInInfoResolved.txOutValue";
   assert_contains lean
-    "cabolInputsAtScriptHashCount cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_expected_price_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_expected_price_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)";
   assert_contains lean
     "cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_oracle_script (Data.Constr 0 [cabolData_expected_price_of_oracle_redeemer ctx";
   assert_contains lean
-    "ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+    "ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_quantity_of_oracle_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_oracle_script (cabolInteger_expected_lovelace_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_oracle_script (cabolInteger_expected_lovelace_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_oracle_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_lovelace_of_oracle_redeemer ctx)";
   assert_not_contains spec "opaque cabolScriptHash_oracle_script";
   assert_not_contains spec
     "opaque cabolData_expected_price_of_oracle_redeemer";
@@ -5891,7 +5891,7 @@ let test_generated_outputs_at_script_hash_selected_binding _ =
   assert_contains spec
     "if hasScriptAddress scriptHash output then 1 else 0";
   assert_contains lean
-    "cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = 1";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_not_contains spec "opaque cabolScriptHash_pool_script";
   assert_not_contains spec "opaque cabolInteger_1"
 
@@ -5915,7 +5915,7 @@ let test_generated_outputs_at_script_hash_redeemer_field _ =
   assert_contains spec
     "match cabolRedeemerIntegerPathField [1] ctx with";
   assert_contains lean
-    "cabolOutputsAtScriptHashCount (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolScriptHash_expected_script_hash_of_pool_redeemer";
   assert_not_contains spec
@@ -5962,9 +5962,9 @@ let test_generated_outputs_at_address_lovelace_redeemer_fields _ =
   assert_contains spec "def cabolOutputsAtAddressLovelaceTotalQuantity";
   assert_contains spec "lovelaceOf output.txOutValue";
   assert_contains lean
-    "cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_sale_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
   assert_contains lean
-    "cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_sale_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_lovelace_of_sale_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_seller_address_of_sale_datum";
   assert_not_contains spec "opaque cabolInteger_price_lovelace_of_sale_datum";
   assert_not_contains spec
@@ -6009,7 +6009,7 @@ let test_generated_outputs_at_address_asset_redeemer_fields _ =
   assert_contains spec
     "cabolAssetQuantityInValue cs name output.txOutValue";
   assert_contains lean
-    "cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_offer_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_quantity_of_offer_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_owner_address_of_offer_datum";
   assert_not_contains spec "opaque cabolTokenName_sold_asset_name_of_offer_redeemer";
   assert_not_contains spec "opaque cabolInteger_expected_quantity_of_offer_redeemer"
@@ -6059,11 +6059,11 @@ let test_generated_inputs_at_address_lovelace_and_asset _ =
   assert_contains spec
     "cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue";
   assert_contains lean
-    "cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_offer_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_lovelace_of_offer_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_lovelace_of_offer_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_quantity_of_offer_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_owner_address_of_offer_datum";
   assert_not_contains spec "opaque cabolInteger_min_lovelace_of_offer_redeemer";
   assert_not_contains spec
@@ -6109,11 +6109,11 @@ let test_generated_reference_inputs_at_address_lovelace_and_asset _ =
   assert_contains spec
     "cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue";
   assert_contains lean
-    "cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_offer_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_offer_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_lovelace_of_offer_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_quantity_of_offer_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_owner_address_of_offer_datum";
   assert_not_contains spec "opaque cabolInteger_min_lovelace_of_offer_redeemer";
   assert_not_contains spec
@@ -6195,7 +6195,7 @@ let test_generated_outputs_at_script_hash_datum_field_redeemer_value _ =
   assert_contains spec
     "def cabolOutputsAtScriptHashDatumFieldEqualsCount";
   assert_contains lean
-    "cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolData_expected_owner_of_pool_redeemer";
   assert_not_contains spec
@@ -6230,7 +6230,7 @@ let test_generated_outputs_at_script_hash_datum_from_replacing _ =
   assert_contains lean
     "(match cabolDatumPathField [2] ctx with";
   assert_contains lean
-    "ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_next_reserve_a_of_pool_redeemer"
 
 let test_generator_rejects_outputs_at_script_hash_datum_from_unknown_field _ =
@@ -6259,7 +6259,7 @@ let test_generated_outputs_at_script_hash_datum_field_literal _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 42 COUNT 1";
   assert_contains lean
-    "cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (Data.I 42) ctx.scriptContextTxInfo.txInfoOutputs = 1";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (Data.I 42) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_not_contains spec "opaque cabolData_";
   assert_not_contains spec "opaque cabolInteger_1"
 
@@ -6296,7 +6296,7 @@ let test_generated_outputs_at_script_hash_datum_field_constr_tag_redeemer_value 
   assert_contains spec
     "def cabolOutputsAtScriptHashDatumFieldConstrTagCount";
   assert_contains lean
-    "cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (cabolInteger_expected_owner_tag_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (cabolInteger_expected_owner_tag_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolInteger_expected_owner_tag_of_pool_redeemer";
   assert_not_contains spec
@@ -6314,7 +6314,7 @@ let test_generated_outputs_at_script_hash_datum_field_constr_tag_literal _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 1";
   assert_contains lean
-    "cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (0) ctx.scriptContextTxInfo.txInfoOutputs = 1";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (0) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_not_contains spec "opaque cabolInteger_0";
   assert_not_contains spec "opaque cabolInteger_1"
 
@@ -6351,7 +6351,7 @@ let test_generated_outputs_at_script_hash_datum_hash_redeemer_value _ =
   assert_contains spec
     "def cabolOutputsAtScriptHashDatumHashCount";
   assert_contains lean
-    "cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolBytes_expected_datum_hash_of_pool_redeemer";
   assert_not_contains spec
@@ -6369,7 +6369,7 @@ let test_generated_outputs_at_script_hash_datum_hash_literal _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH \"abcd\" COUNT 1";
   assert_contains lean
-    "cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (\"abcd\") ctx.scriptContextTxInfo.txInfoOutputs = 1";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (\"abcd\") ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_not_contains spec "opaque cabolBytes";
   assert_not_contains spec "opaque cabolInteger_1"
 
@@ -6409,9 +6409,9 @@ let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
   assert_contains spec
     "cabolOutputDatumHashIs expected input.txInInfoResolved";
   assert_contains lean
-    "cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_contains lean
-    "cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolBytes_expected_datum_hash_of_pool_redeemer";
   assert_not_contains spec
@@ -6460,11 +6460,11 @@ let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
     "cabolAssetQuantityInValue cs name output.txOutValue";
   assert_contains spec "lovelaceOf output.txOutValue";
   assert_contains lean
-    "cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (\"abcd\") (\"POOL\") ctx.scriptContextTxInfo.txInfoOutputs = 42";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (\"abcd\") (\"POOL\") ctx.scriptContextTxInfo.txInfoOutputs) (42)";
   assert_contains lean
-    "cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = 1000000";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1000000)";
   assert_contains lean
-    "cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (500000) ctx.scriptContextTxInfo.txInfoOutputs = 1";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (500000) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_not_contains spec "opaque cabolScriptHash_pool_script";
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_42"
@@ -6498,9 +6498,9 @@ let test_generated_outputs_at_script_hash_asset_total_redeemer_fields _ =
   assert_contains spec "match cabolRedeemerIntegerPathField [3] ctx with";
   assert_contains spec "match cabolRedeemerIntegerPathField [4] ctx with";
   assert_contains lean
-    "cabolOutputsAtScriptHashAssetTotalQuantity (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_quantity_of_pool_redeemer ctx)";
   assert_contains lean
-    "cabolOutputsAtScriptHashLovelaceTotalQuantity (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_pool_redeemer ctx";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceTotalQuantity (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_lovelace_of_pool_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolTokenName_expected_asset_name_of_pool_redeemer";
   assert_not_contains spec
@@ -6565,7 +6565,7 @@ let test_generated_mint_current_policy_asset_total_redeemer_fields _ =
   assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec "match cabolRedeemerIntegerPathField [1] ctx with";
   assert_contains lean
-    "cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx";
+    "cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx) (cabolInteger_expected_quantity_of_mint_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolTokenName_expected_asset_name_of_mint_redeemer";
   assert_not_contains spec
@@ -6585,7 +6585,7 @@ let test_generated_mint_current_policy_asset_total_literal _ =
   assert_contains spec
     "def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=";
   assert_contains lean
-    "cabolMintCurrentPolicyAssetTotalQuantity (\"POOL\") ctx = 1";
+    "cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity (\"POOL\") ctx) (1)";
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_1"
 
@@ -6621,7 +6621,7 @@ let test_generated_mint_policy_asset_total_redeemer_fields _ =
   assert_contains spec "match cabolRedeemerBytesPathField [1] ctx with";
   assert_contains spec "match cabolRedeemerIntegerPathField [2] ctx with";
   assert_contains lean
-    "cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_mint_redeemer ctx) (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx";
+    "cabolIntegerEquals (cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_mint_redeemer ctx) (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx) (cabolInteger_expected_quantity_of_mint_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolBytes_expected_policy_id_of_mint_redeemer";
   assert_not_contains spec
@@ -6643,7 +6643,7 @@ let test_generated_mint_policy_asset_total_literal _ =
   assert_contains spec
     "def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=";
   assert_contains lean
-    "cabolMintAssetTotalQuantity (\"abcd\") (\"POOL\") ctx = 1";
+    "cabolIntegerEquals (cabolMintAssetTotalQuantity (\"abcd\") (\"POOL\") ctx) (1)";
   assert_not_contains spec "opaque cabolBytes_";
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_1"
@@ -6671,7 +6671,7 @@ let test_generated_spending_mint_policy_asset_total_redeemer_fields _ =
   assert_contains spec
     "def cabolInteger_expected_quantity_of_spend_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains lean
-    "cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx = cabolInteger_expected_quantity_of_spend_redeemer ctx";
+    "cabolIntegerEquals (cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx) (cabolInteger_expected_quantity_of_spend_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolBytes_expected_policy_id_of_spend_redeemer";
   assert_not_contains spec

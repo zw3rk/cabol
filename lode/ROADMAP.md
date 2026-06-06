@@ -309,7 +309,14 @@ elaboration / optimization path. Rich predicate-bearing vesting/minting
 theorem proofs remain follow-up work. The current predicate-proof spike
 removed direct generated `... = true` assumptions for transaction
 signatures and Boolean validity-range endpoint helpers by routing them
-through `cabolBoolHolds` / `cabolTxSignedBy`. Generated theorem
+through `cabolBoolHolds` / `cabolTxSignedBy`. It also removed direct
+Lean Prop equality from theorem-level integer count and total
+predicates by routing them through `cabolIntegerEquals`, a generated
+paired-`lessThanEqualsInteger` wrapper, and routes signer threshold
+counts through `cabolIntegerAtLeast`. A generated
+`blaster_outputs_at_script_theorem_test` obligations project was
+checked under Lake on 2026-06-07 to confirm equality-heavy emitted
+obligations compile. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
@@ -324,9 +331,10 @@ current redeemer presence, script-info validity, and the non-balance
 `cabolValidTreasuryAmount`, `cabolValidTreasuryDonation`, and
 `cabolValidScriptInfo`.
 The next blocker is proof-friendly transaction balance lowering:
-direct `isBalanced`, Prop equality, `equalsInteger`, fee-coverage,
-and order-based lovelace equality helper experiments currently hit
-Blaster's unsupported `Eq` path.
+direct `isBalanced`, fee-coverage, and order-based lovelace equality
+helper experiments currently hit Blaster's unsupported `Eq` path. This
+is separate from theorem-level integer count/total comparisons, which
+now avoid direct Prop equality.
 Validity-range endpoint theorem predicates now match CABOL's compiled
 finite endpoint extraction for `VALIDATE TIME-RANGE`, so
 `VALIDITY-RANGE START/END ...` no longer accepts infinite bounds in
@@ -345,10 +353,9 @@ exploratory run of the richer
 not reach the theorem tactic quickly enough to promote; it spent
 several minutes in the generated obligations module before being
 stopped. Direct balance lowering remains deferred because `isBalanced`,
-Prop equality, `equalsInteger`, fee-coverage, and order-based lovelace
-equality helper experiments still hit Blaster's unsupported `Eq` path,
-but it is not currently proven to be the cause of this narrow
-lowered-fuel falsification.
+fee-coverage, and order-based lovelace equality helper experiments
+still hit Blaster's unsupported `Eq` path, but it is not currently
+proven to be the cause of this narrow lowered-fuel falsification.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is

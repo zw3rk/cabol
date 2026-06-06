@@ -2341,6 +2341,14 @@ def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptCon
 def cabolBoolHolds (b : Bool) : Prop :=
   if b then True else False
 
+def cabolIntegerAtLeast (actual minimum : Integer) : Prop :=
+  cabolBoolHolds (PlutusCore.Integer.lessThanEqualsInteger minimum actual)
+
+def cabolIntegerEquals (actual expected : Integer) : Prop :=
+  cabolBoolHolds
+    (PlutusCore.Integer.lessThanEqualsInteger actual expected
+      && PlutusCore.Integer.lessThanEqualsInteger expected actual)
+
 def cabolFiniteLowerBoundStartFromData : Data -> Option Integer
   | Data.Constr _ fields =>
       match fields[0]? with
@@ -2488,6 +2496,12 @@ def cabolTransactionSignedByCount
 |}
     generated_decls
 
+let lean_integer_equals actual expected =
+  Printf.sprintf "cabolIntegerEquals (%s) (%s)" actual expected
+
+let lean_integer_at_least actual minimum =
+  Printf.sprintf "cabolIntegerAtLeast (%s) (%s)" actual minimum
+
 let predicate_expr ~program = function
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf
@@ -2501,9 +2515,10 @@ let predicate_expr ~program = function
                (placeholder_pubkey_operand_name signer))
         |> String.concat ", "
       in
-      Printf.sprintf
-        "cabolTransactionSignedByCount [%s] ctx.scriptContextTxInfo >= %s"
-        signer_exprs
+      lean_integer_at_least
+        (Printf.sprintf
+           "cabolTransactionSignedByCount [%s] ctx.scriptContextTxInfo"
+           signer_exprs)
         (lean_integer_operand threshold)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf
@@ -2522,245 +2537,278 @@ let predicate_expr ~program = function
         "cabolValidityRangeEndBefore (%s) ctx"
         (lean_integer_operand operand)
   | BlasterInputsContainCount (target, expected) ->
-      Printf.sprintf
-        "cabolConsumedUtxoCount %s ctx = %s"
-        (lean_utxo_operand program target)
+      lean_integer_equals
+        (Printf.sprintf "cabolConsumedUtxoCount %s ctx"
+           (lean_utxo_operand program target))
         (lean_integer_operand expected)
   | BlasterReferenceInputsContainCount (target, expected) ->
-      Printf.sprintf
-        "cabolReferenceInputUtxoCount %s ctx = %s"
-        (lean_utxo_operand program target)
+      lean_integer_equals
+        (Printf.sprintf "cabolReferenceInputUtxoCount %s ctx"
+           (lean_utxo_operand program target))
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashCount (script_hash, expected) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash))
         (lean_integer_operand expected)
   | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash))
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        idx
-        (lean_data_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_data_operand expected))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        idx
-        (lean_data_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_data_operand expected))
         (lean_integer_operand count)
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        idx
-        (lean_integer_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_integer_operand expected))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        idx
-        (lean_integer_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_integer_operand expected))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash))
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_bytes_operand policy_id)
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_bytes_operand policy_id)
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterOutputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_bytes_operand policy_id)
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashLovelaceTotalQuantity
       (script_hash, expected) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash))
         (lean_integer_operand expected)
   | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
       (script_hash, expected) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash))
         (lean_integer_operand expected)
   | BlasterOutputsAtScriptHashLovelaceTotalQuantity
       (script_hash, expected) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash))
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashLovelaceAtLeastCount
       (script_hash, minimum, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_integer_operand minimum)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_integer_operand minimum))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
       (script_hash, minimum, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_integer_operand minimum)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_integer_operand minimum))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount
       (script_hash, minimum, count) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_integer_operand minimum)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_integer_operand minimum))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
-        idx
-        (lean_data_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_data_operand expected))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
-        idx
-        (lean_integer_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_integer_operand expected))
         (lean_integer_operand count)
   | BlasterInputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_datum_from_expr program source replacements)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_datum_from_expr program source replacements))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_datum_from_expr program source replacements)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_datum_from_expr program source replacements))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_datum_from_expr program source replacements)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_datum_from_expr program source replacements))
         (lean_integer_operand count)
   | BlasterInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_bytes_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand expected))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
-      Printf.sprintf
-        "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_bytes_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand expected))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
-      Printf.sprintf
-        "cabolOutputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_script_hash_operand program script_hash)
-        (lean_bytes_operand expected)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand expected))
         (lean_integer_operand count)
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
-      Printf.sprintf
-        "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_data_operand address)
-        (lean_integer_operand minimum)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address)
+           (lean_integer_operand minimum))
         (lean_integer_operand count)
   | BlasterInputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
-      Printf.sprintf
-        "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_data_operand address)
-        (lean_integer_operand minimum)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address)
+           (lean_integer_operand minimum))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
-      Printf.sprintf
-        "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_data_operand address)
-        (lean_integer_operand minimum)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address)
+           (lean_integer_operand minimum))
         (lean_integer_operand count)
   | BlasterOutputsAtAddressLovelaceTotalQuantity
       (address, expected) ->
-      Printf.sprintf
-        "cabolOutputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_data_operand address)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address))
         (lean_integer_operand expected)
   | BlasterInputsAtAddressLovelaceTotalQuantity
       (address, expected) ->
-      Printf.sprintf
-        "cabolInputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_data_operand address)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address))
         (lean_integer_operand expected)
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity
       (address, expected) ->
-      Printf.sprintf
-        "cabolInputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_data_operand address)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address))
         (lean_integer_operand expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
-      Printf.sprintf
-        "cabolOutputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
-        (lean_data_operand address)
-        (lean_bytes_operand policy_id)
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
-      Printf.sprintf
-        "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
-        (lean_data_operand address)
-        (lean_bytes_operand policy_id)
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterReferenceInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
-      Printf.sprintf
-        "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
-        (lean_data_operand address)
-        (lean_bytes_operand policy_id)
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf
@@ -2867,23 +2915,23 @@ let predicate_expr ~program = function
         "cabolCurrentVoterStakePoolKeyHashIs (%s) ctx"
         (lean_bytes_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
-      Printf.sprintf
-        "cabolMintCurrentPolicyAssetCount ctx = %s"
+      lean_integer_equals
+        "cabolMintCurrentPolicyAssetCount ctx"
         (lean_integer_operand expected)
   | BlasterMintCurrentPolicyTotalQuantity expected ->
-      Printf.sprintf
-        "cabolMintCurrentPolicyTotalQuantity ctx = %s"
+      lean_integer_equals
+        "cabolMintCurrentPolicyTotalQuantity ctx"
         (lean_integer_operand expected)
   | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
-      Printf.sprintf
-        "cabolMintCurrentPolicyAssetTotalQuantity (%s) ctx = %s"
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf "cabolMintCurrentPolicyAssetTotalQuantity (%s) ctx"
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterMintAssetTotalQuantity (policy_id, asset_name, expected) ->
-      Printf.sprintf
-        "cabolMintAssetTotalQuantity (%s) (%s) ctx = %s"
-        (lean_bytes_operand policy_id)
-        (lean_token_name_operand asset_name)
+      lean_integer_equals
+        (Printf.sprintf "cabolMintAssetTotalQuantity (%s) (%s) ctx"
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
 
 let conclusion_expr ~program = function

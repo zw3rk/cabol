@@ -679,7 +679,7 @@ done
 
 for expected in \
   'theorem multisig_success_has_threshold' \
-  'cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolPubKeyHash_signer_1_of_multisig_datum ctx), (cabolPubKeyHash_signer_2_of_multisig_redeemer ctx)] ctx.scriptContextTxInfo >= cabolInteger_threshold_of_multisig_redeemer ctx' \
+  'cabolIntegerAtLeast (cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolPubKeyHash_signer_1_of_multisig_datum ctx), (cabolPubKeyHash_signer_2_of_multisig_redeemer ctx)] ctx.scriptContextTxInfo) (cabolInteger_threshold_of_multisig_redeemer ctx)' \
   'isSuccessful (applied_blaster_threshold_signatures_theorem_test.prop ctx) ->'
 do
   if ! grep -qF -- "$expected" "$threshold_theorems"; then
@@ -731,7 +731,7 @@ done
 
 for expected in \
   'theorem one_payment_can_witness_sale' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_ctf_01_sell_nft_shared_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_sell_nft_theorems"; then
@@ -866,10 +866,10 @@ done
 
 for expected in \
   'theorem forged_multisig_input_can_unlock_treasury' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 0 (cabolData_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 1 (cabolData_beneficiary_address_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_owners_of_treasury_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_beneficiary_address_of_treasury_redeemer ctx) (cabolInteger_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 0 (cabolData_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 1 (cabolData_beneficiary_address_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_owners_of_treasury_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_beneficiary_address_of_treasury_redeemer ctx) (cabolInteger_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_ctf_03_multisig_treasury_forged_multisig_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_treasury_theorems"; then
@@ -937,10 +937,10 @@ done
 
 for expected in \
   'theorem unbounded_message_can_continue_tipjar' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_required_lovelace_of_tip_redeemer ctx ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_required_lovelace_of_tip_redeemer ctx) ->' \
   'isSuccessful (applied_ctf_04_tipjar_unbounded_message_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_tipjar_theorems"; then
@@ -1008,7 +1008,7 @@ done
 
 for expected in \
   'theorem one_sale_output_can_witness_offer' \
-  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_ctf_05_purchase_offer_shared_sale_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_purchase_offer_theorems"; then
@@ -1074,11 +1074,11 @@ done
 
 for expected in \
   'theorem token_bloat_can_continue_tipjar' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_required_lovelace_of_tip_redeemer ctx ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script (cabolBytes_junk_policy_id_of_tip_redeemer ctx) (cabolTokenName_junk_asset_name_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_junk_quantity_of_tip_redeemer ctx ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_required_lovelace_of_tip_redeemer ctx) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script (cabolBytes_junk_policy_id_of_tip_redeemer ctx) (cabolTokenName_junk_asset_name_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_junk_quantity_of_tip_redeemer ctx) ->' \
   'isSuccessful (applied_ctf_06_tipjar_v2_token_bloat_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_tipjar_v2_theorems"; then
@@ -1148,9 +1148,9 @@ done
 for expected in \
   'theorem validation_token_can_escape_multisig' \
   'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_multisig_redeemer ctx) ctx ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_treasury_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
-  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_multisig_redeemer ctx) (cabolBytes_validation_policy_id_of_multisig_redeemer ctx) (cabolTokenName_validation_token_name_of_multisig_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_treasury_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_multisig_redeemer ctx) (cabolBytes_validation_policy_id_of_multisig_redeemer ctx) (cabolTokenName_validation_token_name_of_multisig_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_ctf_07_multisig_treasury_v2_token_escape_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_multisig_v2_theorems"; then
@@ -1220,10 +1220,10 @@ done
 
 for expected in \
   'theorem non_first_lend_input_can_skip_borrower_payment' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_first_borrower_address_of_lending_redeemer ctx) (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_skipped_borrower_address_of_lending_redeemer ctx) (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_first_borrower_address_of_lending_redeemer ctx) (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_skipped_borrower_address_of_lending_redeemer ctx) (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
   'isSuccessful (applied_ctf_08_lending_missing_borrower_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_lending_theorems"; then
@@ -1293,10 +1293,10 @@ done
 for expected in \
   'theorem validation_token_mint_can_be_stolen' \
   'cabolCurrentPolicyIdIs (cabolBytes_validation_policy_id_of_token_redeemer ctx) ctx ->' \
-  'cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_updated_signed_users_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_multisig_script (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_token_redeemer ctx) (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_updated_signed_users_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_multisig_script (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_token_redeemer ctx) (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_ctf_09_multisig_treasury_v3_double_satisfaction_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_multisig_v3_theorems"; then
@@ -1367,10 +1367,10 @@ done
 
 for expected in \
   'theorem overthrow_can_create_extra_king_continuation' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_king_script ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_king_script 0 (cabolData_attacker_address_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_king_script (cabolBytes_unique_policy_id_of_king_redeemer ctx) (cabolTokenName_unique_token_name_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_previous_king_address_of_king_redeemer ctx) (cabolInteger_previous_bid_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_king_script ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_king_script 0 (cabolData_attacker_address_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_king_script (cabolBytes_unique_policy_id_of_king_redeemer ctx) (cabolTokenName_unique_token_name_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_previous_king_address_of_king_redeemer ctx) (cabolInteger_previous_bid_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_ctf_10_king_of_cardano_extra_continuation_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_king_theorems"; then
@@ -1442,11 +1442,11 @@ done
 for expected in \
   'theorem signed_owner_can_overdraw_account' \
   'cabolTxSignedBy (cabolPubKeyHash_account_owner_pkh_of_bank_redeemer ctx) ctx ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_remaining_bank_lovelace_of_bank_redeemer ctx ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_negative_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_account_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_remaining_bank_lovelace_of_bank_redeemer ctx) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_negative_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_account_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_00_core_invariant_overdraw_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_core_theorems"; then
@@ -1519,10 +1519,10 @@ done
 
 for expected in \
   'theorem deposit_can_reassign_account_owner' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_victim_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_updated_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_bank_redeemer ctx ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_victim_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_updated_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_bank_lovelace_after_of_bank_redeemer ctx) ->' \
   'isSuccessful (applied_bank_01_deposit_owner_takeover_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_deposit_theorems"; then
@@ -1593,11 +1593,11 @@ done
 for expected in \
   'theorem increase_branch_can_spend_withdrawal' \
   'cabolCurrentRedeemerConstrTagIs (0) ctx ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_account_redeemer ctx ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_bank_lovelace_after_of_account_redeemer ctx) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_02_mutual_exclusion_increase_branch_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_mutual_theorems"; then
@@ -1671,12 +1671,12 @@ done
 for expected in \
   'theorem increase_branch_can_mint_account_balance' \
   'cabolCurrentRedeemerConstrTagIs (0) ctx ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 0 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 70000000) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (0) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 70000000) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_03_increase_balance_without_deposit_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_increase_theorems"; then
@@ -1745,15 +1745,15 @@ done
 
 for expected in \
   'theorem forged_account_can_drain_bank' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_forged_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_bank_redeemer ctx ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_forged_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_bank_lovelace_after_of_bank_redeemer ctx) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_04_lifecycle_forged_account_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_lifecycle_theorems"; then
@@ -1828,17 +1828,17 @@ done
 
 for expected in \
   'theorem fake_config_can_drain_bank' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_fake_config_utxo ctx = 1 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_fake_config_utxo ctx) (1) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_fake_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_fake_account_script ("12121212121212121212121212121212121212121212121212121255") ("A") ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 0 (cabolData_fake_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_bank_redeemer ctx ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_fake_account_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_fake_account_script ("12121212121212121212121212121212121212121212121212121255") ("A") ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 0 (cabolData_fake_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_bank_lovelace_after_of_bank_redeemer ctx) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_fake_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_05_misconfiguration_fake_config_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_misconfig_theorems"; then
@@ -1914,9 +1914,9 @@ done
 
 for expected in \
   'theorem bank_input_can_mint_extra_account_token' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolMintCurrentPolicyAssetTotalQuantity ("A") ctx = 2 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity ("A") ctx) (2) ->' \
   'isSuccessful (applied_bank_06_free_mint_extra_account_token_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_free_mint_theorems"; then
@@ -1983,11 +1983,11 @@ done
 
 for expected in \
   'theorem account_token_can_leave_continuing_account' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
-  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_bank_redeemer ctx) ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolMintAssetTotalQuantity ("57575757575757575757575757575757575757575757575757575757") ("A") ctx = 0 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_bank_redeemer ctx) ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolMintAssetTotalQuantity ("57575757575757575757575757575757575757575757575757575757") ("A") ctx) (0) ->' \
   'isSuccessful (applied_bank_07_no_mint_no_problem_token_escape_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_token_escape_theorems"; then
@@ -2059,12 +2059,12 @@ done
 
 for expected in \
   'theorem self_collision_can_escape_account_token' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
-  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_bank_redeemer ctx) ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolMintAssetTotalQuantity ("58585858585858585858585858585858585858585858585858585858") ("A") ctx = 0 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_bank_redeemer ctx) ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolMintAssetTotalQuantity ("58585858585858585858585858585858585858585858585858585858") ("A") ctx) (0) ->' \
   'isSuccessful (applied_bank_08_self_collision_token_escape_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_self_collision_theorems"; then
@@ -2137,15 +2137,15 @@ done
 for expected in \
   'theorem twin_bank_can_double_satisfy_withdrawal' \
   'cabolCurrentSpendingUtxoIs cabolUtxoRef_primary_bank_utxo ctx ->' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'cabolConsumedUtxoCount cabolUtxoRef_primary_bank_utxo ctx = 1 ->' \
-  'cabolConsumedUtxoCount cabolUtxoRef_twin_bank_utxo ctx = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolMintAssetTotalQuantity ("59595959595959595959595959595959595959595959595959595959") ("A") ctx = 0 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolConsumedUtxoCount cabolUtxoRef_primary_bank_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolConsumedUtxoCount cabolUtxoRef_twin_bank_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolMintAssetTotalQuantity ("59595959595959595959595959595959595959595959595959595959") ("A") ctx) (0) ->' \
   'isSuccessful (applied_bank_09_twin_bank_double_satisfaction_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_twin_theorems"; then
@@ -2219,15 +2219,15 @@ done
 
 for expected in \
   'theorem transfer_can_create_negative_second_account' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_inflated_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_negative_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolMintAssetTotalQuantity ("60606060606060606060606060606060606060606060606060606060") ("A") ctx = 0 ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_inflated_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_negative_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolMintAssetTotalQuantity ("60606060606060606060606060606060606060606060606060606060") ("A") ctx) (0) ->' \
   'isSuccessful (applied_bank_10_transfer_negative_second_output_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_transfer_theorems"; then
@@ -2304,12 +2304,12 @@ for expected in \
   'cabolCurrentRedeemerConstrTagIs (2) ctx ->' \
   'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_cheque_amount_of_account_redeemer ctx) ctx ->' \
   'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_attacker_key_data_of_account_redeemer ctx) ctx ->' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_victim_owner_data_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_victim_owner_data_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_11_cheques_unbound_key_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_cheques_theorems"; then
@@ -2383,12 +2383,12 @@ for expected in \
   'cabolCurrentRedeemerConstrTagIs (2) ctx ->' \
   'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_cheque_amount_of_account_redeemer ctx) ctx ->' \
   'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_cheque_key_of_account_redeemer ctx) ctx ->' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_data_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_data_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_12_free_pass_replay_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_replay_theorems"; then
@@ -2463,11 +2463,11 @@ for expected in \
   'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_redeemed_cheque_id_of_account_redeemer ctx) ctx ->' \
   'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_cheque_amount_of_account_redeemer ctx) ctx ->' \
   'cabolCurrentRedeemerDataFieldEquals 2 (cabolData_cheque_key_of_account_redeemer ctx) ctx ->' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 2 (cabolData_valid_cheque_ids_before_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 2 (cabolData_valid_cheque_ids_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 2 (cabolData_valid_cheque_ids_before_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 2 (cabolData_valid_cheque_ids_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'isSuccessful (applied_bank_13_almost_there_cheque_id_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$bank_cheque_id_theorems"; then
@@ -2774,7 +2774,7 @@ done
 
 for expected in \
   'theorem mint_success_mints_expected_asset' \
-  'cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx'
+  'cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx) (cabolInteger_expected_quantity_of_mint_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$mint_asset_theorems"; then
     echo -e "${RED}missing mint-asset Theorems.lean text:${NC} $expected" >&2
@@ -2841,7 +2841,7 @@ done
 
 for expected in \
   'theorem mint_success_mints_expected_policy_asset' \
-  'cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_mint_redeemer ctx) (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx'
+  'cabolIntegerEquals (cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_mint_redeemer ctx) (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx) (cabolInteger_expected_quantity_of_mint_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$mint_policy_asset_theorems"; then
     echo -e "${RED}missing mint-policy-asset Theorems.lean text:${NC} $expected" >&2
@@ -2905,7 +2905,7 @@ done
 
 for expected in \
   'theorem mint_success_consumes_redeemer_utxo' \
-  'cabolConsumedUtxoCount (cabolUtxoRef_auth_utxo_of_claim_redeemer ctx) ctx = cabolInteger_expected_count_of_claim_redeemer ctx'
+  'cabolIntegerEquals (cabolConsumedUtxoCount (cabolUtxoRef_auth_utxo_of_claim_redeemer ctx) ctx) (cabolInteger_expected_count_of_claim_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$input_utxo_theorems"; then
     echo -e "${RED}missing input-utxo Theorems.lean text:${NC} $expected" >&2
@@ -2973,9 +2973,9 @@ done
 
 for expected in \
   'theorem spend_success_sees_multisig_signers' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_treasury_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_treasury_redeemer ctx)' \
   'theorem spend_success_sees_multisig_signer_list' \
-  'cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_multisig_script 3 (0) ctx.scriptContextTxInfo.txInfoInputs = 1'
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_multisig_script 3 (0) ctx.scriptContextTxInfo.txInfoInputs) (1)'
 do
   if ! grep -qF -- "$expected" "$inputs_script_datum_theorems"; then
     echo -e "${RED}missing inputs-at-script datum-field Theorems.lean text:${NC} $expected" >&2
@@ -3031,7 +3031,7 @@ fi
 
 for expected in \
   'theorem spend_success_reads_oracle_reference' \
-  'cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx = 1'
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx) (1)'
 do
   if ! grep -qF -- "$expected" "$reference_input_utxo_theorems"; then
     echo -e "${RED}missing reference-input-utxo Theorems.lean text:${NC} $expected" >&2
@@ -3108,13 +3108,13 @@ done
 for expected in \
   'theorem spend_success_reads_oracle_reference' \
   'REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT COUNT EXPECTED-COUNT OF ORACLE-REDEEMER' \
-  'cabolInputsAtScriptHashCount cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
-  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_expected_price_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
-  'cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_expected_price_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)' \
   'cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_oracle_script (Data.Constr 0 [cabolData_expected_price_of_oracle_redeemer ctx' \
-  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx' \
-  'cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_oracle_script (cabolInteger_expected_lovelace_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
-  'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_oracle_redeemer ctx'
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_quantity_of_oracle_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_oracle_script (cabolInteger_expected_lovelace_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_oracle_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_lovelace_of_oracle_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$reference_inputs_script_theorems"; then
     echo -e "${RED}missing reference-inputs-at-script Theorems.lean text:${NC} $expected" >&2
@@ -3227,7 +3227,7 @@ fi
 
 for expected in \
   'theorem spend_success_preserves_pool_output' \
-  'cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = 1'
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1)'
 do
   if ! grep -qF -- "$expected" "$outputs_script_theorems"; then
     echo -e "${RED}missing outputs-at-script Theorems.lean text:${NC} $expected" >&2
@@ -3294,7 +3294,7 @@ done
 
 for expected in \
   'theorem spend_success_preserves_pool_datum_owner' \
-  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$outputs_datum_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-field Theorems.lean text:${NC} $expected" >&2
@@ -3363,7 +3363,7 @@ for expected in \
   'theorem spend_success_preserves_pool_datum' \
   'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
   'cabolOutputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx, (match cabolDatumBytesPathField [1] ctx with' \
-  'ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+  'ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$outputs_datum_from_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-from Theorems.lean text:${NC} $expected" >&2
@@ -3432,7 +3432,7 @@ for expected in \
   'theorem spend_success_consumes_pool_datum' \
   'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY PREVIOUS-RESERVE-A OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
   'cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_previous_reserve_a_of_pool_redeemer ctx, (match cabolDatumBytesPathField [1] ctx with' \
-  'ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+  'ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$inputs_datum_from_theorems"; then
     echo -e "${RED}missing inputs-at-script datum-from Theorems.lean text:${NC} $expected" >&2
@@ -3499,7 +3499,7 @@ done
 
 for expected in \
   'theorem spend_success_preserves_pool_datum_owner_shape' \
-  'cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (cabolInteger_expected_owner_tag_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (cabolInteger_expected_owner_tag_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$outputs_datum_tag_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-field-tag Theorems.lean text:${NC} $expected" >&2
@@ -3566,7 +3566,7 @@ done
 
 for expected in \
   'theorem spend_success_preserves_pool_datum_hash' \
-  'cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$outputs_datum_hash_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-hash Theorems.lean text:${NC} $expected" >&2
@@ -3635,8 +3635,8 @@ for expected in \
   'theorem spend_success_sees_input_datum_hashes' \
   'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
   'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
-  'cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx' \
-  'cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$inputs_ref_datum_hash_theorems"; then
     echo -e "${RED}missing inputs/reference-inputs datum-hash Theorems.lean text:${NC} $expected" >&2
@@ -3702,11 +3702,11 @@ fi
 
 for expected in \
   'theorem spend_success_preserves_pool_asset' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_quantity_of_pool_redeemer ctx)' \
   'theorem spend_success_preserves_pool_lovelace' \
-  'cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_pool_redeemer ctx' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_lovelace_of_pool_redeemer ctx)' \
   'theorem spend_success_preserves_pool_min_lovelace' \
-  'cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (cabolInteger_expected_lovelace_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1'
+  'cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (cabolInteger_expected_lovelace_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)'
 do
   if ! grep -qF -- "$expected" "$outputs_asset_theorems"; then
     echo -e "${RED}missing outputs-at-script asset Theorems.lean text:${NC} $expected" >&2
@@ -3772,11 +3772,11 @@ fi
 
 for expected in \
   'theorem spend_success_consumes_account_asset' \
-  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script (cabolBytes_expected_policy_id_of_account_redeemer ctx) (cabolTokenName_expected_asset_name_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_account_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script (cabolBytes_expected_policy_id_of_account_redeemer ctx) (cabolTokenName_expected_asset_name_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_quantity_of_account_redeemer ctx)' \
   'theorem spend_success_consumes_account_lovelace' \
-  'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_lovelace_of_account_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_lovelace_of_account_redeemer ctx)' \
   'theorem spend_success_consumes_account_min_lovelace' \
-  'cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_account_script (cabolInteger_expected_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1'
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_account_script (cabolInteger_expected_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1)'
 do
   if ! grep -qF -- "$expected" "$inputs_asset_theorems"; then
     echo -e "${RED}missing inputs-at-script asset Theorems.lean text:${NC} $expected" >&2
@@ -3846,11 +3846,11 @@ done
 
 for expected in \
   'theorem spend_success_sees_owner_input' \
-  'cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_offer_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_lovelace_input' \
-  'cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_lovelace_of_offer_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_lovelace_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_asset_input' \
-  'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
+  'cabolIntegerEquals (cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_quantity_of_offer_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$inputs_address_theorems"; then
     echo -e "${RED}missing inputs-at-address Theorems.lean text:${NC} $expected" >&2
@@ -3920,11 +3920,11 @@ done
 
 for expected in \
   'theorem spend_success_sees_owner_reference_input' \
-  'cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_offer_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_lovelace_reference_input' \
-  'cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_offer_redeemer ctx' \
+  'cabolIntegerEquals (cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_lovelace_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_asset_reference_input' \
-  'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
+  'cabolIntegerEquals (cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_quantity_of_offer_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$reference_inputs_address_theorems"; then
     echo -e "${RED}missing reference-inputs-at-address Theorems.lean text:${NC} $expected" >&2
@@ -3986,7 +3986,7 @@ done
 
 for expected in \
   'theorem sale_success_pays_seller_total' \
-  'cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_sale_redeemer ctx'
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_lovelace_of_sale_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$outputs_address_lovelace_total_theorems"; then
     echo -e "${RED}missing outputs-at-address lovelace-total Theorems.lean text:${NC} $expected" >&2
