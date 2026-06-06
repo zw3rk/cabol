@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 139 unit/regression test contracts in
+2 at top-level + 142 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -116,19 +116,26 @@ Current 2026-06-05 syntax / maintenance round:
     They can also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`
     and `CURRENT-PROPOSAL DATA-FIELD N CONSTR-TAG IS ...`,
     comparing fields inside the current proposal procedure's raw
-    Plutus `Data`. Rewarding theorems
+    Plutus `Data`. Proposing theorem operands from
+    `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and `PROPOSAL` /
+    `*-PROPOSAL` linkage records are decoded from those same current
+    `ScriptInfo` values. Rewarding theorems
     can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also assert
     `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
     `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing fields
-    inside the current stake credential's raw Plutus `Data`. Voting theorems can
+    inside the current stake credential's raw Plutus `Data`. Rewarding
+    theorem operands from `STAKE-CRED` / `*-STAKE-CRED` linkage records
+    are decoded from that same current credential. Voting theorems can
     assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
     `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also
     assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
     `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
-    fields inside the current voter's raw Plutus `Data`. `INPUTS CONTAIN ...
+    fields inside the current voter's raw Plutus `Data`. Voting theorem
+    operands from `VOTER` / `*-VOTER` linkage records are decoded from
+    that same current voter. `INPUTS CONTAIN ...
     COUNT ...` can target either selected UTxO constants or
     decoder-backed datum/redeemer `TxOutRef` groups whose first two
     serialized fields are bytes tx-id and integer output index.
@@ -168,11 +175,17 @@ Current 2026-06-05 syntax / maintenance round:
     `ctx.scriptContextRedeemer`. Certifying theorem operands from
     `CERTIFICATE` / `*-CERTIFICATE` linkage records are decoded from
     the current certificate carried in `ctx.scriptContextScriptInfo`.
+    Proposing theorem operands from `PROPOSAL-ACTION` /
+    `*-PROPOSAL-ACTION` and `PROPOSAL` / `*-PROPOSAL` linkage records,
+    rewarding theorem operands from `STAKE-CRED` / `*-STAKE-CRED`
+    linkage records, and voting theorem operands from `VOTER` /
+    `*-VOTER` linkage records are also decoded from their matching
+    current `ScriptInfo` values.
     Theorem predicates can use normal
     COBOL qualification (`FIELD OF GROUP OF RECORD`) to select a
     theorem field explicitly; ambiguous unqualified duplicate theorem
     field names across supported theorem linkage records fail with an
-    actionable generator error. Other non-spending purpose-specific fields still
+    actionable generator error. Unsupported theorem operand sources still
     fall back to generated opaque placeholders until broader
     linkage-record decoder generation lands. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
@@ -183,7 +196,8 @@ Current 2026-06-05 syntax / maintenance round:
     output datum-field-tag, output datum-hash, output asset-total,
     cert-data-field, cert-current-certificate, proposal-action-data-field,
     proposal-action-data-field-tag, proposal-data-field,
-    stake-credential-data-field, and voter-data-field
+    proposal-current-fields, stake-credential-data-field,
+    stake-credential-current-fields, voter-data-field, and voter-current-fields
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
@@ -916,7 +930,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 139 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 142 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

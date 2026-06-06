@@ -514,6 +514,10 @@ type theorem_field_source =
   | SourceDatum
   | SourceRedeemer
   | SourceCurrentCertificate
+  | SourceCurrentProposalAction
+  | SourceCurrentProposal
+  | SourceCurrentStakeCredential
+  | SourceCurrentVoter
 
 type theorem_field = {
   theorem_field_name : string;
@@ -615,6 +619,18 @@ let find_record_by_suffix records ~exact ~suffix =
        name = exact || string_has_suffix ~suffix name)
     records
 
+let find_record_by_names records names =
+  let names = List.map String.uppercase_ascii names in
+  List.find_opt
+    (fun (name, _, _) ->
+       let name = String.uppercase_ascii name in
+       List.exists
+         (fun candidate ->
+            name = candidate
+            || string_has_suffix ~suffix:("-" ^ candidate) name)
+         names)
+    records
+
 let fields_from_record source = function
   | None -> []
   | Some (record_name, _, entries) -> fields_at_path source record_name [] entries
@@ -646,17 +662,52 @@ let current_certificate_record_fields program =
   match program.identification.node.script_purpose with
   | Certifying ->
       let certificate_record =
-        find_record_by_suffix program.data.node.linkage_records
-          ~exact:"CERTIFICATE"
-          ~suffix:"-CERTIFICATE"
+        find_record_by_names program.data.node.linkage_records
+          ["CERTIFICATE"]
       in
       fields_from_record SourceCurrentCertificate certificate_record
   | Spending | Minting | Rewarding | Voting | Proposing -> []
+
+let current_proposal_record_fields program =
+  match program.identification.node.script_purpose with
+  | Proposing ->
+      let records = program.data.node.linkage_records in
+      let action_record =
+        find_record_by_names records ["PROPOSAL-ACTION"; "GOVERNANCE-ACTION"]
+      in
+      let proposal_record =
+        find_record_by_names records ["PROPOSAL"; "PROPOSAL-PROCEDURE"]
+      in
+      fields_from_record SourceCurrentProposalAction action_record
+      @ fields_from_record SourceCurrentProposal proposal_record
+  | Spending | Minting | Certifying | Rewarding | Voting -> []
+
+let current_stake_credential_record_fields program =
+  match program.identification.node.script_purpose with
+  | Rewarding ->
+      let stake_record =
+        find_record_by_names program.data.node.linkage_records
+          ["STAKE-CRED"; "STAKE-CREDENTIAL"]
+      in
+      fields_from_record SourceCurrentStakeCredential stake_record
+  | Spending | Minting | Certifying | Voting | Proposing -> []
+
+let current_voter_record_fields program =
+  match program.identification.node.script_purpose with
+  | Voting ->
+      let voter_record =
+        find_record_by_names program.data.node.linkage_records ["VOTER"]
+      in
+      fields_from_record SourceCurrentVoter voter_record
+  | Spending | Minting | Certifying | Rewarding | Proposing -> []
 
 let theorem_fields program =
   datum_record_fields program
   @ redeemer_record_fields program
   @ current_certificate_record_fields program
+  @ current_proposal_record_fields program
+  @ current_stake_credential_record_fields program
+  @ current_voter_record_fields program
 
 let theorem_field program id =
   let matches =
@@ -740,11 +791,39 @@ let lean_path_accessor source kind =
       "cabolCurrentCertificateIntegerPathField"
   | SourceCurrentCertificate, LeanTxOutRef ->
       "cabolCurrentCertificateTxOutRefPathField"
+  | SourceCurrentProposalAction, LeanBytes ->
+      "cabolCurrentProposalActionBytesPathField"
+  | SourceCurrentProposalAction, LeanInteger ->
+      "cabolCurrentProposalActionIntegerPathField"
+  | SourceCurrentProposalAction, LeanTxOutRef ->
+      "cabolCurrentProposalActionTxOutRefPathField"
+  | SourceCurrentProposal, LeanBytes ->
+      "cabolCurrentProposalBytesPathField"
+  | SourceCurrentProposal, LeanInteger ->
+      "cabolCurrentProposalIntegerPathField"
+  | SourceCurrentProposal, LeanTxOutRef ->
+      "cabolCurrentProposalTxOutRefPathField"
+  | SourceCurrentStakeCredential, LeanBytes ->
+      "cabolCurrentStakeCredentialBytesPathField"
+  | SourceCurrentStakeCredential, LeanInteger ->
+      "cabolCurrentStakeCredentialIntegerPathField"
+  | SourceCurrentStakeCredential, LeanTxOutRef ->
+      "cabolCurrentStakeCredentialTxOutRefPathField"
+  | SourceCurrentVoter, LeanBytes ->
+      "cabolCurrentVoterBytesPathField"
+  | SourceCurrentVoter, LeanInteger ->
+      "cabolCurrentVoterIntegerPathField"
+  | SourceCurrentVoter, LeanTxOutRef ->
+      "cabolCurrentVoterTxOutRefPathField"
 
 let lean_data_path_accessor = function
   | SourceDatum -> "cabolDatumPathField"
   | SourceRedeemer -> "cabolRedeemerPathField"
   | SourceCurrentCertificate -> "cabolCurrentCertificatePathField"
+  | SourceCurrentProposalAction -> "cabolCurrentProposalActionPathField"
+  | SourceCurrentProposal -> "cabolCurrentProposalPathField"
+  | SourceCurrentStakeCredential -> "cabolCurrentStakeCredentialPathField"
+  | SourceCurrentVoter -> "cabolCurrentVoterPathField"
 
 let unique xs =
   List.sort_uniq String.compare xs
@@ -1184,6 +1263,86 @@ def cabolCurrentCertificateTxOutRefPathField (path : List Nat) (ctx : ScriptCont
   | some value => cabolTxOutRefFromData value
   | none => none
 
+def cabolCurrentProposalActionPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction
+  | _ => none
+
+def cabolCurrentProposalActionBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match cabolCurrentProposalActionPathField path ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def cabolCurrentProposalActionIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=
+  match cabolCurrentProposalActionPathField path ctx with
+  | some (Data.I value) => some value
+  | _ => none
+
+def cabolCurrentProposalActionTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match cabolCurrentProposalActionPathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none
+
+def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)
+  | _ => none
+
+def cabolCurrentProposalBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match cabolCurrentProposalPathField path ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def cabolCurrentProposalIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=
+  match cabolCurrentProposalPathField path ctx with
+  | some (Data.I value) => some value
+  | _ => none
+
+def cabolCurrentProposalTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match cabolCurrentProposalPathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none
+
+def cabolCurrentStakeCredentialPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .RewardingScript cred => cabolDataPathField path (IsData.toData cred)
+  | _ => none
+
+def cabolCurrentStakeCredentialBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match cabolCurrentStakeCredentialPathField path ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def cabolCurrentStakeCredentialIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=
+  match cabolCurrentStakeCredentialPathField path ctx with
+  | some (Data.I value) => some value
+  | _ => none
+
+def cabolCurrentStakeCredentialTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match cabolCurrentStakeCredentialPathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none
+
+def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript voter => cabolDataPathField path (IsData.toData voter)
+  | _ => none
+
+def cabolCurrentVoterBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match cabolCurrentVoterPathField path ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def cabolCurrentVoterIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=
+  match cabolCurrentVoterPathField path ctx with
+  | some (Data.I value) => some value
+  | _ => none
+
+def cabolCurrentVoterTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match cabolCurrentVoterPathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none
+
 def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoInputs then 1 else 0
 
@@ -1351,11 +1510,6 @@ def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptCont
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction
   | _ => False
 
-def cabolCurrentProposalActionPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
-  match ctx.scriptContextScriptInfo with
-  | .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction
-  | _ => none
-
 def cabolCurrentProposalActionDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentProposalActionPathField [idx] ctx with
   | some value => value = expected
@@ -1365,11 +1519,6 @@ def cabolCurrentProposalActionDataFieldConstrTagIs (idx : Nat) (expected : Integ
   match cabolCurrentProposalActionPathField [idx] ctx with
   | some value => cabolDataConstrTagIs expected value
   | none => False
-
-def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
-  match ctx.scriptContextScriptInfo with
-  | .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)
-  | _ => none
 
 def cabolCurrentProposalDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentProposalPathField [idx] ctx with
@@ -1391,11 +1540,6 @@ def cabolCurrentStakeCredentialScriptHashIs (expected : ScriptHash) (ctx : Scrip
   | .RewardingScript (.ScriptCredential sh) => sh = expected
   | _ => False
 
-def cabolCurrentStakeCredentialPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
-  match ctx.scriptContextScriptInfo with
-  | .RewardingScript cred => cabolDataPathField path (IsData.toData cred)
-  | _ => none
-
 def cabolCurrentStakeCredentialDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentStakeCredentialPathField [idx] ctx with
   | some value => value = expected
@@ -1410,11 +1554,6 @@ def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : Script
   match ctx.scriptContextScriptInfo with
   | .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected
   | _ => False
-
-def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
-  match ctx.scriptContextScriptInfo with
-  | .VotingScript voter => cabolDataPathField path (IsData.toData voter)
-  | _ => none
 
 def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentVoterPathField [idx] ctx with

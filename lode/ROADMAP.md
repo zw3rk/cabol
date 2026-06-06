@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-05
+> Last updated: 2026-06-06
 
 ## Status
 
@@ -53,12 +53,16 @@ references are decoder-backed for spending `*-DATUM` linkage records
 and `*-REDEEMER` linkage records, including nested group fields via
 generated path-aware `Data.Constr` traversal. Certifying
 `CERTIFICATE` / `*-CERTIFICATE` theorem operands are decoder-backed
-from the current certificate in `ScriptInfo`. Syntax decision
+from the current certificate in `ScriptInfo`; proposing
+`PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and `PROPOSAL` /
+`*-PROPOSAL` theorem operands, rewarding `STAKE-CRED` /
+`*-STAKE-CRED` operands, and voting `VOTER` / `*-VOTER` operands are
+decoded from their matching current `ScriptInfo` values. Syntax decision
 recorded 2026-06-05: Blaster theorem predicates use standard COBOL
 `FIELD OF GROUP OF RECORD` qualification to disambiguate duplicate
 datum/redeemer field names; do not introduce a separate theorem-only
-qualification syntax unless this becomes insufficient. Other
-script-purpose-specific inputs remain generated opaque placeholders
+qualification syntax unless this becomes insufficient. Unsupported
+theorem operand sources still fall back to generated opaque placeholders
 until broader Lean decoder generation is added. Validity-window
 predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
 `VALIDITY-RANGE END IS BEFORE ...`. Minting theorem predicates can
@@ -90,19 +94,26 @@ comparing fields inside the current proposal's governance action.
 They can also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...` and
 `CURRENT-PROPOSAL DATA-FIELD N CONSTR-TAG IS ...`, comparing
 fields inside the current proposal procedure's raw Plutus `Data`.
+Operands declared in `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and
+`PROPOSAL` / `*-PROPOSAL` linkage records are decoder-backed from
+those same current values.
 Rewarding
 predicates can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...`
 against decoder-backed bytes fields or literal hashes. They can also
 assert `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
 `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing
-fields inside the current stake credential's raw Plutus `Data`. Voting
+fields inside the current stake credential's raw Plutus `Data`.
+Operands declared in `STAKE-CRED` / `*-STAKE-CRED` linkage records are
+decoder-backed from that same current credential. Voting
 predicates can assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
 `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
 `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against decoder-backed
 bytes fields or literal hashes. They can also assert
 `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
 `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing fields inside
-the current voter's raw Plutus `Data`. `INPUTS CONTAIN ... COUNT ...`
+the current voter's raw Plutus `Data`. Operands declared in `VOTER` /
+`*-VOTER` linkage records are decoder-backed from that same current
+voter. `INPUTS CONTAIN ... COUNT ...`
 accepts either a compile-time `SELECT UTXO-REFERENCE` binding or a
 qualified datum/redeemer group whose first two serialized fields are
 bytes tx-id and integer output index; the latter is lowered to a
@@ -146,7 +157,8 @@ mint asset-total, output-count, output datum-field, output datum-field-tag,
 output datum-hash, output asset-total,
 cert-data-field, cert-current-certificate, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
-stake-credential-data-field, and voter-data-field
+proposal-current-fields, stake-credential-data-field,
+stake-credential-current-fields, voter-data-field, and voter-current-fields
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
@@ -271,14 +283,22 @@ pinned proof dependencies.
   `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...` and
   `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`, using the
   current proposal procedure's governance action from `ScriptInfo`.
+  Proposing theorem operands declared in `PROPOSAL-ACTION` /
+  `*-PROPOSAL-ACTION` and `PROPOSAL` / `*-PROPOSAL` linkage records are
+  decoder-backed from those same current values.
   Rewarding theorems can assert
   `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
   `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, using the current
   stake credential from `ScriptInfo` rather than an opaque theorem input.
+  Rewarding theorem operands declared in `STAKE-CRED` /
+  `*-STAKE-CRED` linkage records are decoder-backed from that current
+  credential.
   Voting theorems can assert
   `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
   `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, using the current voter
   from `ScriptInfo` rather than an opaque theorem input.
+  Voting theorem operands declared in `VOTER` / `*-VOTER` linkage records
+  are decoder-backed from that current voter.
   Mint asset-total theorems can assert
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with
   decoder-backed policy-id, asset-name, and integer quantity fields;
@@ -287,13 +307,13 @@ pinned proof dependencies.
   nested group fields, are decoder-backed, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.
-  Deferred follow-up: generate Lean decoders for other
-  script-purpose-specific inputs, replace the remaining opaque field
-  placeholders with decoder-backed expressions, and make at least one
+  Deferred follow-up: generate Lean decoders for any remaining
+  unsupported theorem operand sources, replace the remaining opaque
+  field placeholders with decoder-backed expressions, and make at least one
   predicate-bearing vesting or minting theorem prove reliably enough
   for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
-  challenge contracts from
+  original challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
   CABOL contracts. For each translated challenge, encode the defect
   theorem inside that challenge's own `.cabol` source using its

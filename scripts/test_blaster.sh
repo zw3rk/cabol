@@ -1416,6 +1416,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-data-field theorem fixture generation${NC}"
 
+proposal_current_src="test/contracts/blaster_proposal_current_fields_theorem_test.cabol"
+proposal_current_uplc="$TMPDIR/blaster_proposal_current_fields_theorem_test.uplc"
+proposal_current_project="$TMPDIR/blaster-proposal-current-fields"
+proposal_current_spec="$proposal_current_project/CabolBlaster/Spec.lean"
+proposal_current_theorems="$proposal_current_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$proposal_current_src" -o "$proposal_current_uplc" --blaster "$proposal_current_project" >/dev/null
+
+for path in \
+  "$proposal_current_project/lakefile.lean" \
+  "$proposal_current_project/lean-toolchain" \
+  "$proposal_current_project/CabolBlaster.lean" \
+  "$proposal_current_project/artifacts/blaster_proposal_current_fields_theorem_test.uplc" \
+  "$proposal_current_project/artifacts/blaster_proposal_current_fields_theorem_test.flat" \
+  "$proposal_current_project/artifacts/blaster_proposal_current_fields_theorem_test.single-cbor.hex" \
+  "$proposal_current_spec" \
+  "$proposal_current_theorems" \
+  "$proposal_current_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-current-fields artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_action_destination_of_proposal_action (ctx : ScriptContext) : Data :=' \
+  'match cabolCurrentProposalActionPathField [0] ctx with' \
+  'def cabolInteger_expected_action_destination_tag_of_proposal_action (ctx : ScriptContext) : Integer :=' \
+  'match cabolCurrentProposalActionIntegerPathField [1] ctx with' \
+  'def cabolData_expected_return_address_of_proposal (ctx : ScriptContext) : Data :=' \
+  'match cabolCurrentProposalPathField [1] ctx with'
+do
+  if ! grep -qF "$expected" "$proposal_current_spec"; then
+    echo -e "${RED}missing proposal-current-fields Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_current_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_expected_action_destination_of_proposal_action' \
+  'opaque cabolInteger_expected_action_destination_tag_of_proposal_action' \
+  'opaque cabolData_expected_return_address_of_proposal'
+do
+  if grep -qF "$forbidden" "$proposal_current_spec"; then
+    echo -e "${RED}unexpected proposal-current-fields Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$proposal_current_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_success_uses_current_fields' \
+  'cabolCurrentProposalActionDataFieldEquals 0 (cabolData_expected_action_destination_of_proposal_action ctx) ctx' \
+  'cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_action ctx) ctx' \
+  'cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal ctx) ctx'
+do
+  if ! grep -qF "$expected" "$proposal_current_theorems"; then
+    echo -e "${RED}missing proposal-current-fields Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_current_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-current-fields theorem fixture generation${NC}"
+
 stake_src="test/contracts/blaster_stake_credential_theorem_test.cabol"
 stake_uplc="$TMPDIR/blaster_stake_credential_theorem_test.uplc"
 stake_project="$TMPDIR/blaster-stake-credential"
@@ -1529,6 +1596,69 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential-data-field theorem fixture generation${NC}"
 
+stake_current_src="test/contracts/blaster_stake_credential_current_fields_theorem_test.cabol"
+stake_current_uplc="$TMPDIR/blaster_stake_credential_current_fields_theorem_test.uplc"
+stake_current_project="$TMPDIR/blaster-stake-credential-current-fields"
+stake_current_spec="$stake_current_project/CabolBlaster/Spec.lean"
+stake_current_theorems="$stake_current_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$stake_current_src" -o "$stake_current_uplc" --blaster "$stake_current_project" >/dev/null
+
+for path in \
+  "$stake_current_project/lakefile.lean" \
+  "$stake_current_project/lean-toolchain" \
+  "$stake_current_project/CabolBlaster.lean" \
+  "$stake_current_project/artifacts/blaster_stake_cred_current_fields_theorem_test.uplc" \
+  "$stake_current_project/artifacts/blaster_stake_cred_current_fields_theorem_test.flat" \
+  "$stake_current_project/artifacts/blaster_stake_cred_current_fields_theorem_test.single-cbor.hex" \
+  "$stake_current_spec" \
+  "$stake_current_theorems" \
+  "$stake_current_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential-current-fields artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_stake_script_hash_of_reward_stake_cred (ctx : ScriptContext) : CurrencySymbol :=' \
+  'match cabolCurrentStakeCredentialBytesPathField [0] ctx with' \
+  'def cabolData_expected_stake_credential_of_reward_stake_cred (ctx : ScriptContext) : Data :=' \
+  'match cabolCurrentStakeCredentialPathField [1] ctx with'
+do
+  if ! grep -qF "$expected" "$stake_current_spec"; then
+    echo -e "${RED}missing stake-credential-current-fields Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_current_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolBytes_expected_stake_script_hash_of_reward_stake_cred' \
+  'opaque cabolData_expected_stake_credential_of_reward_stake_cred'
+do
+  if grep -qF "$forbidden" "$stake_current_spec"; then
+    echo -e "${RED}unexpected stake-credential-current-fields Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$stake_current_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem reward_success_uses_current_stake_fields' \
+  'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_stake_cred ctx) ctx' \
+  'cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_stake_cred ctx) ctx'
+do
+  if ! grep -qF "$expected" "$stake_current_theorems"; then
+    echo -e "${RED}missing stake-credential-current-fields Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_current_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential-current-fields theorem fixture generation${NC}"
+
 voter_src="test/contracts/blaster_voter_drep_theorem_test.cabol"
 voter_uplc="$TMPDIR/blaster_voter_drep_theorem_test.uplc"
 voter_project="$TMPDIR/blaster-voter-drep"
@@ -1641,6 +1771,69 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster voter-data-field theorem fixture generation${NC}"
+
+voter_current_src="test/contracts/blaster_voter_current_fields_theorem_test.cabol"
+voter_current_uplc="$TMPDIR/blaster_voter_current_fields_theorem_test.uplc"
+voter_current_project="$TMPDIR/blaster-voter-current-fields"
+voter_current_spec="$voter_current_project/CabolBlaster/Spec.lean"
+voter_current_theorems="$voter_current_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$voter_current_src" -o "$voter_current_uplc" --blaster "$voter_current_project" >/dev/null
+
+for path in \
+  "$voter_current_project/lakefile.lean" \
+  "$voter_current_project/lean-toolchain" \
+  "$voter_current_project/CabolBlaster.lean" \
+  "$voter_current_project/artifacts/blaster_voter_current_fields_theorem_test.uplc" \
+  "$voter_current_project/artifacts/blaster_voter_current_fields_theorem_test.flat" \
+  "$voter_current_project/artifacts/blaster_voter_current_fields_theorem_test.single-cbor.hex" \
+  "$voter_current_spec" \
+  "$voter_current_theorems" \
+  "$voter_current_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter-current-fields artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_drep_script_hash_of_vote_voter (ctx : ScriptContext) : CurrencySymbol :=' \
+  'match cabolCurrentVoterBytesPathField [0] ctx with' \
+  'def cabolData_expected_voter_credential_of_vote_voter (ctx : ScriptContext) : Data :=' \
+  'match cabolCurrentVoterPathField [1] ctx with'
+do
+  if ! grep -qF "$expected" "$voter_current_spec"; then
+    echo -e "${RED}missing voter-current-fields Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_current_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolBytes_expected_drep_script_hash_of_vote_voter' \
+  'opaque cabolData_expected_voter_credential_of_vote_voter'
+do
+  if grep -qF "$forbidden" "$voter_current_spec"; then
+    echo -e "${RED}unexpected voter-current-fields Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$voter_current_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_current_voter_fields' \
+  'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_voter ctx) ctx' \
+  'cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_voter ctx) ctx'
+do
+  if ! grep -qF "$expected" "$voter_current_theorems"; then
+    echo -e "${RED}missing voter-current-fields Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_current_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter-current-fields theorem fixture generation${NC}"
 
 committee_src="test/contracts/blaster_voter_committee_theorem_test.cabol"
 committee_uplc="$TMPDIR/blaster_voter_committee_theorem_test.uplc"
@@ -1878,6 +2071,14 @@ echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field-tag spec build${NC}
 echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec build${NC}"
 
 (
+  cd "$proposal_current_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake proposal-current-fields spec build${NC}"
+
+(
   cd "$stake_data_project"
   "$LAKE" update
   "$LAKE" build CabolBlaster.Spec
@@ -1886,12 +2087,28 @@ echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec build${NC}"
 echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field spec build${NC}"
 
 (
+  cd "$stake_current_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake stake-credential-current-fields spec build${NC}"
+
+(
   cd "$voter_data_project"
   "$LAKE" update
   "$LAKE" build CabolBlaster.Spec
 )
 
 echo -e "${GREEN}✓ Blaster Lake voter-data-field spec build${NC}"
+
+(
+  cd "$voter_current_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake voter-current-fields spec build${NC}"
 
 (
   cd "$proof_project"
