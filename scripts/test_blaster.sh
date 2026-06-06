@@ -179,6 +179,10 @@ for expected in \
   '(match cabolDatumIntegerPathField [2] ctx with | some _ => True | none => False) ->' \
   '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'isSuccessful (applied_blaster_theorem_test.prop ctx) ->' \
+  'cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation' \
+  'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses' \
+  'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal' \
   'by' \
   'blaster (timeout: 10)'
 do
@@ -307,6 +311,10 @@ done
 for expected in \
   'theorem accept_success_is_true' \
   'isSuccessful (applied_blaster_true_theorem_test.prop ctx) ->' \
+  'cabolBlasterDiagnostic_accept_success_is_true_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_accept_success_is_true_obligation' \
+  'unfold cabolBlasterDiagnostic_accept_success_is_true_hypotheses' \
+  'unfold cabolBlasterDiagnostic_accept_success_is_true_goal' \
   'True := by' \
   'blaster (timeout: 10)'
 do
@@ -463,6 +471,10 @@ for expected in \
   '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
+  'cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_goal' \
   'isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx) := by' \
   'blaster (timeout: 10)'
 do

@@ -4809,11 +4809,19 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
+  assert_contains lean
+    "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation ctx := by";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal";
   assert_contains obligations
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000";
   assert_contains obligations
     "def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (ctx : ScriptContext) : Prop :=";
-  assert_contains lean "by\n  blaster (timeout: 10)"
+  assert_contains lean "  blaster (timeout: 10)"
 
 let test_generated_true_theorem _ =
   let program = parse (base_contract true_theorem) in
@@ -4838,9 +4846,17 @@ let test_generated_true_theorem _ =
   assert_contains obligations
     "-- when the script accepts under a larger budget.";
   assert_contains lean "theorem accept_success_is_true :";
+  assert_contains lean
+    "cabolBlasterDiagnostic_accept_success_is_true_obligation ctx := by";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_accept_success_is_true_obligation";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_accept_success_is_true_hypotheses";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_accept_success_is_true_goal";
   assert_contains lean "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
   assert_contains lean "True := by";
-  assert_contains lean "by\n  blaster (timeout: 10)"
+  assert_contains lean "  blaster (timeout: 10)"
 
 let test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout _ =
   let program = parse (base_contract true_theorem) in
@@ -4861,7 +4877,7 @@ let test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout _ =
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 200";
   assert_not_contains obligations
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000";
-  assert_contains lean "by\n  blaster (timeout: 3)";
+  assert_contains lean "  blaster (timeout: 3)";
   assert_not_contains lean "blaster (timeout: 10)"
 
 let test_generated_diagnostics_module _ =
@@ -4946,6 +4962,14 @@ let test_generated_accepts_from_predicates_theorem _ =
     "Source-level statement:\n  TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS";
   assert_contains lean
     "theorem unlock_context_implies_accepts :";
+  assert_contains lean
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation ctx := by";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses";
+  assert_contains lean
+    "unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_goal";
   assert_contains lean
     "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
   assert_contains lean

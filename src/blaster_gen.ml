@@ -3070,6 +3070,15 @@ def %s (ctx : ScriptContext) : Prop :=
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
   let context_hypothesis = valid_context_hypothesis_lines ~program theorem in
+  let hypotheses_name =
+    diagnostic_theorem_name theorem.theorem_name "hypotheses"
+  in
+  let goal_name =
+    diagnostic_theorem_name theorem.theorem_name "goal"
+  in
+  let obligation_name =
+    diagnostic_theorem_name theorem.theorem_name "obligation"
+  in
   match theorem.conclusion with
   | BlasterAcceptsImplies _ ->
       Printf.sprintf
@@ -3078,19 +3087,31 @@ CABOL theorem `%s`.
 
 Source-level statement:
   %s
--/
-theorem %s :
+
+Expanded lowered obligation:
   forall (ctx : ScriptContext),
 %s    isSuccessful (%s.prop ctx) ->
     %s := by
+-/
+theorem %s :
+  forall (ctx : ScriptContext),
+    %s ctx := by
+  intro ctx
+  unfold %s
+  unfold %s
+  unfold %s
   blaster (timeout: %d)
 |}
     theorem.theorem_name
     (show_conclusion theorem.conclusion)
-    theorem_name
     context_hypothesis
     applied_name
     (conclusion_expr ~program theorem.conclusion)
+    theorem_name
+    obligation_name
+    obligation_name
+    hypotheses_name
+    goal_name
     solver_timeout
   | BlasterPredicatesImplyAccepts predicates ->
       Printf.sprintf
@@ -3099,18 +3120,30 @@ CABOL theorem `%s`.
 
 Source-level statement:
   %s
+
+Expanded lowered obligation:
+  forall (ctx : ScriptContext),
+%s%s    isSuccessful (%s.prop ctx) := by
 -/
 theorem %s :
   forall (ctx : ScriptContext),
-%s%s    isSuccessful (%s.prop ctx) := by
+    %s ctx := by
+  intro ctx
+  unfold %s
+  unfold %s
+  unfold %s
   blaster (timeout: %d)
 |}
         theorem.theorem_name
         (show_conclusion theorem.conclusion)
-        theorem_name
         context_hypothesis
         (hypothesis_lines ~program predicates)
         applied_name
+        theorem_name
+        obligation_name
+        obligation_name
+        hypotheses_name
+        goal_name
         solver_timeout
 
 let lean_toolchain = "leanprover/lean4:v4.24.0"

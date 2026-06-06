@@ -402,7 +402,10 @@ Current 2026-06-05 syntax / maintenance round:
     `cabolBlasterDiagnostic_<theorem>_goal ctx`, and
     `cabolBlasterDiagnostic_<theorem>_obligation ctx` definitions for
     the full lowered source obligation without running the Blaster
-    tactic. `CabolBlaster/Diagnostics.lean` imports that shared
+    tactic. `CabolBlaster/Theorems.lean` proves those named
+    obligations after unfolding the shared definitions, while preserving
+    the expanded lowered obligation in theorem comments for review.
+    `CabolBlaster/Diagnostics.lean` imports that shared
     obligations module and exposes
     `cabolBlasterDiagnosticExecState ctx`,
     `cabolBlasterDiagnosticExecSuccessful ctx`, and

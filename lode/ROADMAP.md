@@ -247,6 +247,9 @@ a CEK fuel artifact. The obligations module emits per-theorem
 `cabolBlasterDiagnostic_<theorem>_obligation` for the full lowered
 implication, so a reported counterexample can be checked against the
 exact lowered source obligation without invoking the Blaster tactic.
+`CabolBlaster/Theorems.lean` proves these named obligations after
+unfolding the shared definitions, while keeping the expanded lowered
+obligation text in theorem comments for review.
 `manifest.json` records these theorem-specific diagnostic definition
 names under `theoremDiagnostics`, records generated Lean theorem
 declaration names under `theoremDeclarations`, records the obligations
