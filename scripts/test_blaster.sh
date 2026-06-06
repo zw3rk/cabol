@@ -1069,6 +1069,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank core defect fixture generation${NC}"
 
+bank_deposit_src="test/contracts/bank_01_deposit_owner_takeover_defect.cabol"
+bank_deposit_uplc="$TMPDIR/bank_01_deposit_owner_takeover_defect.uplc"
+bank_deposit_project="$TMPDIR/blaster-bank-01-deposit-owner-takeover"
+bank_deposit_spec="$bank_deposit_project/CabolBlaster/Spec.lean"
+bank_deposit_theorems="$bank_deposit_project/CabolBlaster/Theorems.lean"
+bank_deposit_manifest="$bank_deposit_project/manifest.json"
+
+"$CABOL" compile "$bank_deposit_src" -o "$bank_deposit_uplc" --blaster "$bank_deposit_project" >/dev/null
+
+for path in \
+  "$bank_deposit_project/lakefile.lean" \
+  "$bank_deposit_project/lean-toolchain" \
+  "$bank_deposit_project/CabolBlaster.lean" \
+  "$bank_deposit_project/artifacts/bank_01_deposit_owner_takeover_defect.uplc" \
+  "$bank_deposit_project/artifacts/bank_01_deposit_owner_takeover_defect.flat" \
+  "$bank_deposit_project/artifacts/bank_01_deposit_owner_takeover_defect.single-cbor.hex" \
+  "$bank_deposit_spec" \
+  "$bank_deposit_theorems" \
+  "$bank_deposit_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank deposit Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem deposit_can_reassign_account_owner' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_victim_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_updated_account_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_attacker_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_bank_redeemer ctx ->' \
+  'isSuccessful (applied_bank_01_deposit_owner_takeover_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_deposit_theorems"; then
+    echo -e "${RED}missing bank deposit Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_deposit_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51"' \
+  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345651"' \
+  'def cabolData_victim_owner_data_of_bank_redeemer' \
+  'def cabolData_attacker_owner_data_of_bank_redeemer' \
+  'def cabolData_updated_account_balance_of_bank_redeemer' \
+  'def cabolInteger_bank_lovelace_after_of_bank_redeemer' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity'
+do
+  if ! grep -qF "$expected" "$bank_deposit_spec"; then
+    echo -e "${RED}missing bank deposit Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_deposit_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-01-DEPOSIT-OWNER-TAKEOVER-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_01_deposit_owner_takeover_defect.single-cbor.hex"' \
+  '"theorems": ["DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER"]'
+do
+  if ! grep -qF "$expected" "$bank_deposit_manifest"; then
+    echo -e "${RED}missing bank deposit manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_deposit_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank deposit defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2948,6 +3021,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF king spec build${NC}"
 run_lake_project "$bank_core_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank core spec build${NC}"
+
+run_lake_project "$bank_deposit_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank deposit spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

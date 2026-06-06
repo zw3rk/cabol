@@ -185,8 +185,9 @@ CTF 05 purchase-offer shared-sale defect, CTF 06 tipjar-v2
 token-bloat defect, CTF 07 multisig-treasury-v2 validation-token
 escape defect, CTF 08 lending missing-borrower-payment defect, CTF 09
 multisig-treasury-v3 validation-token double-satisfaction defect,
-CTF 10 king-of-cardano extra-continuation defect, and bank 00
-core-invariant overdraw defect
+CTF 10 king-of-cardano extra-continuation defect, bank 00
+core-invariant overdraw defect, and bank 01 deposit owner-takeover
+defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -358,10 +359,11 @@ pinned proof dependencies.
   `test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol`,
   `test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol`,
   `test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol`,
+  `test/contracts/bank_00_core_invariant_overdraw_defect.cabol`,
   and
-  `test/contracts/bank_00_core_invariant_overdraw_defect.cabol`
-  transcribe the original CTF corpus and the first bank-series
-  challenge, and encode their defect theorems inside the `.cabol`
+  `test/contracts/bank_01_deposit_owner_takeover_defect.cabol`
+  transcribe the original CTF corpus and the first two bank-series
+  challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
   compare datum-carried beneficiary and signed-user payloads without
@@ -388,12 +390,16 @@ pinned proof dependencies.
   valid unique-NFT continuation. Bank 00 captures the core withdrawal
   invariant failure: the bank accepts a signed withdrawal whose account
   continuation carries an overdrawn balance because no withdrawal-bound
-  or non-negative-balance check is enforced.
+  or non-negative-balance check is enforced. Bank 01 captures the
+  deposit owner-takeover bug: the fixed bank validates the lovelace
+  and non-negative-balance transition, but still accepts a deposit that
+  changes the account datum owner from the victim to attacker-controlled
+  data.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_01` through `bank_13`), and make at least one predicate-bearing
+  (`bank_02` through `bank_13`), and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from

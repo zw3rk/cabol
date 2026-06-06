@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 143 unit/regression test contracts in
+2 at top-level + 144 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -232,7 +232,8 @@ Current 2026-06-05 syntax / maintenance round:
     defect, CTF 08 lending missing-borrower-payment defect, CTF 09
     multisig-treasury-v3 validation-token double-satisfaction defect,
     CTF 10 king-of-cardano extra-continuation defect, bank 00
-    core-invariant overdraw defect,
+    core-invariant overdraw defect, bank 01 deposit owner-takeover
+    defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,
