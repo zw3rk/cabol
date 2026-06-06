@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 171 unit/regression test contracts in
+2 at top-level + 173 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -183,7 +183,10 @@ Current 2026-06-05 syntax / maintenance round:
     count inline output datum-field matches with
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...`, lowering expected values as raw Plutus `Data` from
-    literals or decoder-backed datum/redeemer fields. Minting theorems
+    literals or decoder-backed datum/redeemer fields. The matching
+    runtime raw-Data helper is
+    `CALL "read-output-datum-field-data"`, symmetric with
+    `CALL "read-input-datum-field-data"`. Minting theorems
     can assert `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
     over `txInfoMint` with decoder-backed policy-id / asset-name
     fields and decoded integer expected quantities. Output predicates
@@ -251,6 +254,7 @@ Current 2026-06-05 syntax / maintenance round:
     bank 10 transfer negative-second-output defect,
     bank 11 cheques unbound-key defect,
     bank 12 free-pass replay defect,
+    bank 13 almost-there cheque-id defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO, current-redeemer data-field,

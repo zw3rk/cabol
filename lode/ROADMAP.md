@@ -206,7 +206,8 @@ defect, bank 06 free-mint extra-account-token defect, and bank 07
 no-mint token-escape defect, and bank 08 self-collision
 token-escape defect, bank 09 twin-bank double-satisfaction
 defect, bank 10 transfer negative-second-output defect, bank 11
-cheques unbound-key defect, and bank 12 free-pass replay defect
+cheques unbound-key defect, bank 12 free-pass replay defect, and
+bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO, current-redeemer data-field,
@@ -397,8 +398,10 @@ pinned proof dependencies.
   and
   `test/contracts/bank_11_cheques_unbound_key_defect.cabol`,
   and
-  `test/contracts/bank_12_free_pass_replay_defect.cabol`
-  transcribe the original CTF corpus and the first thirteen bank-series
+  `test/contracts/bank_12_free_pass_replay_defect.cabol`,
+  and
+  `test/contracts/bank_13_almost_there_cheque_id_defect.cabol`
+  transcribe the original CTF corpus and the complete bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -480,11 +483,14 @@ pinned proof dependencies.
   and the account datum carries no consumed-cheque id, nonce, account
   reference, or expiry state, so the same amount/key/signature tuple
   remains sufficient for any later account state with enough balance.
+  Bank 13 captures the final cheque-id bug: valid cheque IDs are
+  consumed from the account datum, but the signed message still omits
+  the selected ID, so one amount signature can be paired with a
+  different still-valid cheque ID.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
-  syntax is added, transcode the remaining bank-series challenges
-  (`bank_13`), expose source-level
+  syntax is added, expose source-level
   `SERIALISE-DATA` so the bank 11 cheque fixture can sign the exact
   serialized amount payload from the Aiken source, and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.

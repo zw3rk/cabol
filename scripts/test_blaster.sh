@@ -2009,6 +2009,85 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank replay defect fixture generation${NC}"
 
+bank_cheque_id_src="test/contracts/bank_13_almost_there_cheque_id_defect.cabol"
+bank_cheque_id_uplc="$TMPDIR/bank_13_almost_there_cheque_id_defect.uplc"
+bank_cheque_id_project="$TMPDIR/blaster-bank-13-cheque-id"
+bank_cheque_id_spec="$bank_cheque_id_project/CabolBlaster/Spec.lean"
+bank_cheque_id_theorems="$bank_cheque_id_project/CabolBlaster/Theorems.lean"
+bank_cheque_id_manifest="$bank_cheque_id_project/manifest.json"
+
+"$CABOL" compile "$bank_cheque_id_src" -o "$bank_cheque_id_uplc" --blaster "$bank_cheque_id_project" >/dev/null
+
+for path in \
+  "$bank_cheque_id_project/lakefile.lean" \
+  "$bank_cheque_id_project/lean-toolchain" \
+  "$bank_cheque_id_project/CabolBlaster.lean" \
+  "$bank_cheque_id_project/artifacts/bank_13_almost_there_cheque_id_defect.uplc" \
+  "$bank_cheque_id_project/artifacts/bank_13_almost_there_cheque_id_defect.flat" \
+  "$bank_cheque_id_project/artifacts/bank_13_almost_there_cheque_id_defect.single-cbor.hex" \
+  "$bank_cheque_id_spec" \
+  "$bank_cheque_id_theorems" \
+  "$bank_cheque_id_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank cheque-id Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem amount_signature_can_use_different_cheque_id' \
+  'cabolCurrentRedeemerConstrTagIs (2) ctx ->' \
+  'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_redeemed_cheque_id_of_account_redeemer ctx) ctx ->' \
+  'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_cheque_amount_of_account_redeemer ctx) ctx ->' \
+  'cabolCurrentRedeemerDataFieldEquals 2 (cabolData_cheque_key_of_account_redeemer ctx) ctx ->' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 2 (cabolData_valid_cheque_ids_before_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 2 (cabolData_valid_cheque_ids_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_13_almost_there_cheque_id_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_cheque_id_theorems"; then
+    echo -e "${RED}missing bank cheque-id Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_cheque_id_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "63636363636363636363636363636363636363636363636363636363"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac101", txOutRefIdx := 0 }' \
+  'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolData_redeemed_cheque_id_of_account_redeemer' \
+  'def cabolData_cheque_amount_of_account_redeemer' \
+  'def cabolData_cheque_key_of_account_redeemer' \
+  'def cabolData_valid_cheque_ids_before_of_account_redeemer' \
+  'def cabolData_valid_cheque_ids_after_of_account_redeemer' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$bank_cheque_id_spec"; then
+    echo -e "${RED}missing bank cheque-id Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_cheque_id_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-13-ALMOST-THERE-CHEQUE-ID-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_13_almost_there_cheque_id_defect.single-cbor.hex"' \
+  '"theorems": ["AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID"]'
+do
+  if ! grep -qF "$expected" "$bank_cheque_id_manifest"; then
+    echo -e "${RED}missing bank cheque-id manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_cheque_id_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank cheque-id defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -4112,6 +4191,10 @@ echo -e "${GREEN}✓ Blaster Lake bank cheques spec build${NC}"
 run_lake_project "$bank_replay_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank replay spec build${NC}"
+
+run_lake_project "$bank_cheque_id_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank cheque-id spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 

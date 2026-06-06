@@ -1416,10 +1416,11 @@ let sum_output_value_at_script_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar outs_l; TVar zero_v]))))))))
 
-(** read-output-datum-field-{int,bytes}: find the FIRST output at
+(** read-output-datum-field-{int,bytes,data}: find the FIRST output at
     [hash_data_term], assert its datum is an inline OutputDatum
     (Constr 2 [Data]), and return field [field_idx] of the inner
-    Data Constr — unwrapped via [unwrap_op] (PUnIData or PUnBData).
+    Data Constr — optionally unwrapped via [unwrap_op] (PUnIData or
+    PUnBData), or returned as raw Data when [unwrap_op] is [None].
     Aborts via TError if no output matches or the datum isn't
     inline. *)
 let read_output_datum_field_lookup ctx
@@ -1450,7 +1451,6 @@ let read_output_datum_field_lookup ctx
   let inline_pair = fresh_var "rod_inl_p"  in
   let inline_flds = fresh_var "rod_inl_f"  in
   let target_d   = fresh_var "rod_tgt_d"   in
-  let result_var = fresh_var "rod_result"  in
   let tail_lst   = fresh_var "rod_tail"    in
   let is_empty   = fresh_var "rod_empty"   in
   let is_script  = fresh_var "rod_isscr"   in
@@ -1469,6 +1469,14 @@ let read_output_datum_field_lookup ctx
       (TApp (TVar self_var, [TVar tail_lst]))
   in
   let on_match =
+    let return_target =
+      match unwrap_op with
+      | Some op ->
+          let result_var = fresh_var "rod_result" in
+          bind_primop op [TVar target_d] result_var (TVar result_var)
+      | None ->
+          TVar target_d
+    in
     access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
       (bind_primop PUnConstrData [TVar datum_d] datum_pair
         (bind_primop PFstPair [TVar datum_pair] datum_tag
@@ -1480,8 +1488,7 @@ let read_output_datum_field_lookup ctx
                     (bind_primop PUnConstrData [TVar inline_d] inline_pair
                       (bind_primop PSndPair [TVar inline_pair] inline_flds
                         (access_field_at inline_flds field_idx target_d
-                          (bind_primop unwrap_op [TVar target_d] result_var
-                            (TVar result_var)))))),
+                          return_target)))),
                 mk_error "matched output lacks inline datum"),
               TPrimApp (PEq, [TVar datum_tag; TVar two_int], k_isinl))))))
   in

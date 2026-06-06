@@ -253,6 +253,43 @@ MAIN.
 END CONTRACT bad-read-input-datum-field-data.
 |}
 
+let test_read_output_datum_field_data_requires_literal_index _ =
+  assert_compile_fails
+    ~msg:"Expected read-output-datum-field-data to reject non-literal index"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. bad-read-output-datum-field-data.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT PARTNER-SCRIPT ASSIGN TO
+        SCRIPT-HASH "cacacacacacacacacacacacacacacacacacacacacacacacacacacaca".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-DATA USAGE DATA.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    CALL "read-output-datum-field-data"
+       USING PARTNER-SCRIPT WS-IDX
+       RETURNING WS-DATA.
+    ACCEPT.
+
+END CONTRACT bad-read-output-datum-field-data.
+|}
+
 let test_data_equals_requires_two_operands _ =
   assert_compile_fails
     ~msg:"Expected data-equals to reject missing operand"
@@ -1016,6 +1053,8 @@ let suite =
     "COMPUTE with undefined var" >:: test_compute_with_undefined_var;
     "read-input-datum-field-data literal index required" >::
       test_read_input_datum_field_data_requires_literal_index;
+    "read-output-datum-field-data literal index required" >::
+      test_read_output_datum_field_data_requires_literal_index;
     "data-equals requires two operands" >::
       test_data_equals_requires_two_operands;
     (* Valid edge cases *)
