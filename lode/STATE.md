@@ -228,6 +228,7 @@ Current 2026-06-05 syntax / maintenance round:
     CTF 02 vesting defect, CTF 03 multisig-treasury forged-multisig
     defect, CTF 04 tipjar unbounded-message defect, CTF 05
     purchase-offer shared-sale defect, CTF 06 tipjar-v2 token-bloat
+    defect, CTF 07 multisig-treasury-v2 validation-token escape
     defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,

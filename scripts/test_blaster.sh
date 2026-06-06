@@ -697,6 +697,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF tipjar-v2 defect fixture generation${NC}"
 
+ctf_multisig_v2_src="test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol"
+ctf_multisig_v2_uplc="$TMPDIR/ctf_07_multisig_treasury_v2_token_escape_defect.uplc"
+ctf_multisig_v2_project="$TMPDIR/blaster-ctf-07-multisig-treasury-v2"
+ctf_multisig_v2_spec="$ctf_multisig_v2_project/CabolBlaster/Spec.lean"
+ctf_multisig_v2_theorems="$ctf_multisig_v2_project/CabolBlaster/Theorems.lean"
+ctf_multisig_v2_manifest="$ctf_multisig_v2_project/manifest.json"
+
+"$CABOL" compile "$ctf_multisig_v2_src" -o "$ctf_multisig_v2_uplc" --blaster "$ctf_multisig_v2_project" >/dev/null
+
+for path in \
+  "$ctf_multisig_v2_project/lakefile.lean" \
+  "$ctf_multisig_v2_project/lean-toolchain" \
+  "$ctf_multisig_v2_project/CabolBlaster.lean" \
+  "$ctf_multisig_v2_project/artifacts/ctf_07_multisig_treasury_v2_token_escape_defect.uplc" \
+  "$ctf_multisig_v2_project/artifacts/ctf_07_multisig_treasury_v2_token_escape_defect.flat" \
+  "$ctf_multisig_v2_project/artifacts/ctf_07_multisig_treasury_v2_token_escape_defect.single-cbor.hex" \
+  "$ctf_multisig_v2_spec" \
+  "$ctf_multisig_v2_theorems" \
+  "$ctf_multisig_v2_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF multisig-v2 Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem validation_token_can_escape_multisig' \
+  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_multisig_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_treasury_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
+  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_multisig_redeemer ctx) (cabolBytes_validation_policy_id_of_multisig_redeemer ctx) (cabolTokenName_validation_token_name_of_multisig_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_ctf_07_multisig_treasury_v2_token_escape_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_multisig_v2_theorems"; then
+    echo -e "${RED}missing CTF multisig-v2 Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_multisig_v2_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_multisig_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37"' \
+  'def cabolScriptHash_treasury_script : ScriptHash := "12345612345612345612345612345612345612345612345612345612"' \
+  'def cabolPubKeyHash_attacker_pkh_of_multisig_redeemer' \
+  'def cabolData_attacker_address_of_multisig_redeemer' \
+  'def cabolBytes_validation_policy_id_of_multisig_redeemer' \
+  'def cabolTokenName_validation_token_name_of_multisig_redeemer' \
+  'def cabolInputsAtScriptHashCount' \
+  'def cabolOutputsAtScriptHashCount' \
+  'def cabolOutputsAtAddressAssetTotalQuantity'
+do
+  if ! grep -qF "$expected" "$ctf_multisig_v2_spec"; then
+    echo -e "${RED}missing CTF multisig-v2 Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_multisig_v2_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-07-MULTISIG-TREASURY-V2-TOKEN-ESCAPE-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_07_multisig_treasury_v2_token_escape_defect.single-cbor.hex"' \
+  '"theorems": ["VALIDATION-TOKEN-CAN-ESCAPE-MULTISIG"]'
+do
+  if ! grep -qF "$expected" "$ctf_multisig_v2_manifest"; then
+    echo -e "${RED}missing CTF multisig-v2 manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_multisig_v2_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF multisig-v2 defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2556,6 +2629,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF purchase-offer spec build${NC}"
 run_lake_project "$ctf_tipjar_v2_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF tipjar-v2 spec build${NC}"
+
+run_lake_project "$ctf_multisig_v2_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF multisig-v2 spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 
