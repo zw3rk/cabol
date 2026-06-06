@@ -325,7 +325,16 @@ checks validate its generated theorem, helper, and manifest text, but a
 2026-06-07 Lake run reached `CabolBlaster.Spec` and then spent several
 minutes compiling `CabolBlaster.Obligations`; keep it out of the
 strict proof gate until obligation generation/elaboration is reduced or
-the proof completes within the bounded Lake window. Generated theorem
+the proof completes within the bounded Lake window.
+`blaster_output_count_accepts_theorem_test` adds the analogous
+validator-backed proof-promotion fixture for output cardinality: the
+validator calls `count-tx-outputs-at-script`, rejects unless the
+selected script hash has exactly one output, and states
+`OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS`.
+Artifact checks validate that this lowers through
+`cabolIntegerEquals (cabolOutputsAtScriptHashCount ...) (1)` and
+records theorem diagnostics in the generated manifest; it is not yet a
+strict proof target. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider

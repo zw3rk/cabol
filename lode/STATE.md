@@ -371,6 +371,15 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Obligations`; do not promote it to the strict proof
     gate until obligation generation/elaboration is reduced or the
     proof completes within the bounded Lake window.
+    `blaster_output_count_accepts_theorem_test` adds the analogous
+    validator-backed proof-promotion fixture for output cardinality:
+    the validator calls `count-tx-outputs-at-script`, rejects unless
+    the selected script hash has exactly one output, and states
+    `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS`.
+    Artifact checks validate that this lowers through
+    `cabolIntegerEquals (cabolOutputsAtScriptHashCount ...) (1)` and
+    records theorem diagnostics in the generated manifest; it is not
+    yet a strict proof target.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`

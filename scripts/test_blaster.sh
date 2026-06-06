@@ -599,6 +599,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster signature-accepts theorem fixture generation${NC}"
 
+output_count_accepts_src="test/contracts/blaster_output_count_accepts_theorem_test.cabol"
+output_count_accepts_uplc="$TMPDIR/blaster_output_count_accepts_theorem_test.uplc"
+output_count_accepts_project="$TMPDIR/blaster-output-count-accepts"
+output_count_accepts_spec="$output_count_accepts_project/CabolBlaster/Spec.lean"
+output_count_accepts_theorems="$output_count_accepts_project/CabolBlaster/Theorems.lean"
+output_count_accepts_manifest="$output_count_accepts_project/manifest.json"
+
+"$CABOL" compile "$output_count_accepts_src" -o "$output_count_accepts_uplc" --blaster "$output_count_accepts_project" >/dev/null
+
+for path in \
+  "$output_count_accepts_project/lakefile.lean" \
+  "$output_count_accepts_project/lean-toolchain" \
+  "$output_count_accepts_project/CabolBlaster.lean" \
+  "$output_count_accepts_project/artifacts/blaster_output_count_accepts_theorem_test.uplc" \
+  "$output_count_accepts_project/artifacts/blaster_output_count_accepts_theorem_test.flat" \
+  "$output_count_accepts_project/artifacts/blaster_output_count_accepts_theorem_test.single-cbor.hex" \
+  "$output_count_accepts_spec" \
+  "$output_count_accepts_theorems" \
+  "$output_count_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster output-count-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem one_pool_output_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_output_count_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$output_count_accepts_theorems"; then
+    echo -e "${RED}missing output-count-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$output_count_accepts_spec"; then
+    echo -e "${RED}missing output-count-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-OUTPUT-COUNT-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_output_count_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["ONE-POOL-OUTPUT-IMPLIES-ACCEPTS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "one_pool_output_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$output_count_accepts_manifest"; then
+    echo -e "${RED}missing output-count-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster output-count-accepts theorem fixture generation${NC}"
+
 deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
 deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 deadline_project="$TMPDIR/blaster-deadline-accepts"
