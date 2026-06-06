@@ -1609,6 +1609,83 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank token-escape defect fixture generation${NC}"
 
+bank_self_collision_src="test/contracts/bank_08_self_collision_token_escape_defect.cabol"
+bank_self_collision_uplc="$TMPDIR/bank_08_self_collision_token_escape_defect.uplc"
+bank_self_collision_project="$TMPDIR/blaster-bank-08-self-collision"
+bank_self_collision_spec="$bank_self_collision_project/CabolBlaster/Spec.lean"
+bank_self_collision_theorems="$bank_self_collision_project/CabolBlaster/Theorems.lean"
+bank_self_collision_manifest="$bank_self_collision_project/manifest.json"
+
+"$CABOL" compile "$bank_self_collision_src" -o "$bank_self_collision_uplc" --blaster "$bank_self_collision_project" >/dev/null
+
+for path in \
+  "$bank_self_collision_project/lakefile.lean" \
+  "$bank_self_collision_project/lean-toolchain" \
+  "$bank_self_collision_project/CabolBlaster.lean" \
+  "$bank_self_collision_project/artifacts/bank_08_self_collision_token_escape_defect.uplc" \
+  "$bank_self_collision_project/artifacts/bank_08_self_collision_token_escape_defect.flat" \
+  "$bank_self_collision_project/artifacts/bank_08_self_collision_token_escape_defect.single-cbor.hex" \
+  "$bank_self_collision_spec" \
+  "$bank_self_collision_theorems" \
+  "$bank_self_collision_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank self-collision Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem self_collision_can_escape_account_token' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_bank_redeemer ctx) ("58585858585858585858585858585858585858585858585858585858") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolMintAssetTotalQuantity ("58585858585858585858585858585858585858585858585858585858") ("A") ctx = 0 ->' \
+  'isSuccessful (applied_bank_08_self_collision_token_escape_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_self_collision_theorems"; then
+    echo -e "${RED}missing bank self-collision Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_self_collision_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "58585858585858585858585858585858585858585858585858585858"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef58"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fc", txOutRefIdx := 0 }' \
+  'def cabolData_account_balance_before_of_bank_redeemer' \
+  'def cabolData_account_balance_after_of_bank_redeemer' \
+  'def cabolData_account_owner_data_of_bank_redeemer' \
+  'def cabolData_attacker_address_of_bank_redeemer' \
+  'def cabolInputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtAddressAssetTotalQuantity' \
+  'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF "$expected" "$bank_self_collision_spec"; then
+    echo -e "${RED}missing bank self-collision Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_self_collision_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-08-SELF-COLLISION-TOKEN-ESCAPE-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_08_self_collision_token_escape_defect.single-cbor.hex"' \
+  '"theorems": ["SELF-COLLISION-CAN-ESCAPE-ACCOUNT-TOKEN"]'
+do
+  if ! grep -qF "$expected" "$bank_self_collision_manifest"; then
+    echo -e "${RED}missing bank self-collision manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_self_collision_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank self-collision defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -3624,6 +3701,10 @@ echo -e "${GREEN}✓ Blaster Lake bank free-mint spec build${NC}"
 run_lake_project "$bank_token_escape_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank token-escape spec build${NC}"
+
+run_lake_project "$bank_self_collision_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank self-collision spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 

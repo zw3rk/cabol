@@ -200,7 +200,8 @@ defect, bank 02 mutual-exclusion increase-branch defect, bank 03
 increase-balance without-deposit defect, bank 04 lifecycle
 forged-account defect, and bank 05 misconfiguration fake-config
 defect, bank 06 free-mint extra-account-token defect, and bank 07
-no-mint token-escape defect
+no-mint token-escape defect, and bank 08 self-collision
+token-escape defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -382,9 +383,10 @@ pinned proof dependencies.
   `test/contracts/bank_04_lifecycle_forged_account_defect.cabol`,
   `test/contracts/bank_05_misconfiguration_fake_config_defect.cabol`,
   `test/contracts/bank_06_free_mint_extra_account_token_defect.cabol`,
+  `test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol`,
   and
-  `test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol`
-  transcribe the original CTF corpus and the first eight bank-series
+  `test/contracts/bank_08_self_collision_token_escape_defect.cabol`
+  transcribe the original CTF corpus and the first nine bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -442,12 +444,18 @@ pinned proof dependencies.
   decision that explicit-policy `MINT CONTAINING ASSET ...` theorem
   predicates are ledger-level transaction facts and may be used in
   spending theorems; only `CURRENT-POLICY-ID` mint predicates remain
-  minting-purpose scoped.
+  minting-purpose scoped. Bank 08 captures the self-collision /
+  double-satisfaction bug: the bank uses one found account input and
+  one found account output to satisfy its account transition checks,
+  but does not enforce that all account-script inputs and account
+  tokens are accounted for by account-script continuations, so a
+  transaction can validate one account pair while another account token
+  escapes to an attacker-controlled output.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_08` through `bank_13`), and make at least one predicate-bearing
+  (`bank_09` through `bank_13`), and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from
