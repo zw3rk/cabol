@@ -226,7 +226,8 @@ Current 2026-06-05 syntax / maintenance round:
     available on PATH, typechecks the rich predicate-bearing vesting,
     accepts-from-predicates, CTF 01 sell-nft shared-payment defect,
     CTF 02 vesting defect, CTF 03 multisig-treasury forged-multisig
-    defect, CTF 05 purchase-offer shared-sale defect,
+    defect, CTF 04 tipjar unbounded-message defect, CTF 05
+    purchase-offer shared-sale defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,

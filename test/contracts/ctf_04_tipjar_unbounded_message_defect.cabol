@@ -1,0 +1,103 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-04-TIPJAR-UNBOUNDED-MESSAGE-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf 04_tipjar/validators/tipjar.ak.
+      *
+      * The vulnerable AddTip path checks that the owner is preserved,
+      * one continuation exists, and lovelace increases by the minimum
+      * tip. It does not bound the newly added message or the resulting
+      * datum size, so an attacker can leave the jar in a state that is
+      * impractical for later honest tippers to continue.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT TIPJAR-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 ADA-POLICY      PIC X(1) VALUE "".
+          05 ADA-NAME        PIC X(1) VALUE "".
+          05 MINIMUM-TIP     PIC S9(18) USAGE LOVELACE VALUE 5000000.
+       01 WS-COUNTS.
+          05 WS-SCRIPT-INPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SCRIPT-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-INPUT-LOVELACE    PIC S9(18) USAGE LOVELACE VALUE 0.
+          05 WS-OUTPUT-LOVELACE   PIC S9(18) USAGE LOVELACE VALUE 0.
+          05 WS-REQUIRED-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+       LINKAGE SECTION.
+       01 TIP-DATUM.
+          05 OWNER-PKH  PIC X(28) USAGE PKH.
+          05 MESSAGES   USAGE DATA.
+       01 TIP-REDEEMER.
+          05 UPDATED-MESSAGES  USAGE DATA.
+          05 REQUIRED-LOVELACE PIC S9(18) USAGE LOVELACE.
+       01 TIP-CONTEXT.
+          05 FILLER     PIC X(1).
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM UNBOUNDED-MESSAGE-CAN-CONTINUE-TIPJAR.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO OWNER-PKH OF TIP-DATUM
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO UPDATED-MESSAGES OF TIP-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY REQUIRED-LOVELACE OF TIP-REDEEMER
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING TIPJAR-SCRIPT
+                RETURNING WS-SCRIPT-INPUTS.
+           IF WS-SCRIPT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one tipjar input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING TIPJAR-SCRIPT
+                RETURNING WS-SCRIPT-OUTPUTS.
+           IF WS-SCRIPT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one tipjar continuation"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING TIPJAR-SCRIPT ADA-POLICY ADA-NAME
+                RETURNING WS-INPUT-LOVELACE.
+           CALL "sum-output-value-at-script"
+                USING TIPJAR-SCRIPT ADA-POLICY ADA-NAME
+                RETURNING WS-OUTPUT-LOVELACE.
+           COMPUTE WS-REQUIRED-LOVELACE =
+              WS-INPUT-LOVELACE + MINIMUM-TIP.
+           IF WS-OUTPUT-LOVELACE < WS-REQUIRED-LOVELACE
+              REJECT BECAUSE "minimum tip not added"
+           END-IF.
+           IF WS-OUTPUT-LOVELACE IS NOT EQUAL TO REQUIRED-LOVELACE
+              REJECT BECAUSE "theorem value witness mismatch"
+           END-IF.
+
+           ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH TIPJAR-SCRIPT
+              COUNT 1
+              HAS-DATUM FROM TIP-DATUM
+                 REPLACING MESSAGES BY UPDATED-MESSAGES
+              HAS-VALUE ADA-POLICY ADA-NAME IS WS-OUTPUT-LOVELACE
+              BECAUSE "bad tipjar continuation".
+
+           ACCEPT.
+
+       END CONTRACT CTF-04-TIPJAR-UNBOUNDED-MESSAGE-DEFECT.

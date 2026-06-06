@@ -487,6 +487,77 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF multisig-treasury defect fixture generation${NC}"
 
+ctf_tipjar_src="test/contracts/ctf_04_tipjar_unbounded_message_defect.cabol"
+ctf_tipjar_uplc="$TMPDIR/ctf_04_tipjar_unbounded_message_defect.uplc"
+ctf_tipjar_project="$TMPDIR/blaster-ctf-04-tipjar"
+ctf_tipjar_spec="$ctf_tipjar_project/CabolBlaster/Spec.lean"
+ctf_tipjar_theorems="$ctf_tipjar_project/CabolBlaster/Theorems.lean"
+ctf_tipjar_manifest="$ctf_tipjar_project/manifest.json"
+
+"$CABOL" compile "$ctf_tipjar_src" -o "$ctf_tipjar_uplc" --blaster "$ctf_tipjar_project" >/dev/null
+
+for path in \
+  "$ctf_tipjar_project/lakefile.lean" \
+  "$ctf_tipjar_project/lean-toolchain" \
+  "$ctf_tipjar_project/CabolBlaster.lean" \
+  "$ctf_tipjar_project/artifacts/ctf_04_tipjar_unbounded_message_defect.uplc" \
+  "$ctf_tipjar_project/artifacts/ctf_04_tipjar_unbounded_message_defect.flat" \
+  "$ctf_tipjar_project/artifacts/ctf_04_tipjar_unbounded_message_defect.single-cbor.hex" \
+  "$ctf_tipjar_spec" \
+  "$ctf_tipjar_theorems" \
+  "$ctf_tipjar_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF tipjar Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem unbounded_message_can_continue_tipjar' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_required_lovelace_of_tip_redeemer ctx ->' \
+  'isSuccessful (applied_ctf_04_tipjar_unbounded_message_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_tipjar_theorems"; then
+    echo -e "${RED}missing CTF tipjar Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_tipjar_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_tipjar_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"' \
+  'def cabolData_owner_pkh_of_tip_datum' \
+  'def cabolData_updated_messages_of_tip_redeemer' \
+  'def cabolInteger_required_lovelace_of_tip_redeemer' \
+  'def cabolOutputsAtScriptHashCount' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity'
+do
+  if ! grep -qF "$expected" "$ctf_tipjar_spec"; then
+    echo -e "${RED}missing CTF tipjar Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_tipjar_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-04-TIPJAR-UNBOUNDED-MESSAGE-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_04_tipjar_unbounded_message_defect.single-cbor.hex"' \
+  '"theorems": ["UNBOUNDED-MESSAGE-CAN-CONTINUE-TIPJAR"]'
+do
+  if ! grep -qF "$expected" "$ctf_tipjar_manifest"; then
+    echo -e "${RED}missing CTF tipjar manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_tipjar_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF tipjar defect fixture generation${NC}"
+
 ctf_purchase_offer_src="test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol"
 ctf_purchase_offer_uplc="$TMPDIR/ctf_05_purchase_offer_shared_sale_defect.uplc"
 ctf_purchase_offer_project="$TMPDIR/blaster-ctf-05-purchase-offer"
@@ -2400,6 +2471,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF vesting spec build${NC}"
 run_lake_project "$ctf_treasury_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF multisig-treasury spec build${NC}"
+
+run_lake_project "$ctf_tipjar_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF tipjar spec build${NC}"
 
 run_lake_project "$ctf_purchase_offer_project" CabolBlaster.Spec
 

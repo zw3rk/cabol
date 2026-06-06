@@ -180,7 +180,7 @@ test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, CTF 01 sell-nft shared-payment
 defect, CTF 02 vesting defect, and CTF 03 multisig-treasury
-forged-multisig defect
+forged-multisig defect, and CTF 04 tipjar unbounded-message defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -345,13 +345,17 @@ pinned proof dependencies.
   `test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol`,
   `test/contracts/ctf_02_vesting_defect.cabol`,
   `test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol`,
+  `test/contracts/ctf_04_tipjar_unbounded_message_defect.cabol`,
   and
   `test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol`
   are the first CTF corpus transcriptions and encode their defect
   theorems inside the `.cabol` sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
   compare datum-carried beneficiary and signed-user payloads without
-  forcing them through bytes/int unwrapping.
+  forcing them through bytes/int unwrapping. CTF 04 exercises the
+  unbounded tipjar message/datum DoS shape using continuing-output
+  datum replacement plus output datum-field and script-held asset-total
+  theorem predicates.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
