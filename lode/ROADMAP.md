@@ -279,10 +279,25 @@ signatures and Boolean validity-range endpoint helpers by routing them
 through `cabolBoolHolds` / `cabolTxSignedBy`, and `ASSUME VALID
 LEDGER CONTEXT` now lowers to proof-friendly purpose plus CABOL
 datum/redeemer linkage-shape assumptions instead of upstream
-`validScriptContext`. The next blocker is broader ledger-context
-well-formedness: Blaster now produces malformed validity-range /
+`validScriptContext`; it also exposes validity-range, signatory,
+non-empty-input, spending-own-input, and spending datum well-formedness
+through `cabolValidTxRange`, `cabolValidSignatories`,
+`cabolHasTxInputs`, `cabolSpendingOwnInputPresent`, and
+`cabolSpendingInputDatumValid` wrappers. The next blocker is broader
+ledger-context well-formedness: Blaster now produces malformed
 transaction-shape counterexamples that require generated assumptions
-closer to the runtime context fields. `make test-blaster-strict` now
+closer to the runtime context fields.
+Validity-range endpoint theorem predicates now match CABOL's compiled
+finite endpoint extraction for `VALIDATE TIME-RANGE`, so
+`VALIDITY-RANGE START/END ...` no longer accepts infinite bounds in
+generated proofs.
+The latest lowered-fuel predicate theorem spike reaches
+`CabolBlaster.Spec` and then falsifies at `CabolBlaster.Theorems` on a
+narrow typed spending context with own input, inline datum, signer, and
+finite range present; investigate whether the remaining gap is
+redeemer-map / script-info validity or theorem-helper versus compiled
+UPLC TxInfo extraction.
+`make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only

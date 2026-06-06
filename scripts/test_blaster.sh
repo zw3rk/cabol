@@ -126,6 +126,11 @@ for expected in \
   '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
   '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
   '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
+  'cabolHasTxInputs ctx ->' \
+  'cabolSpendingInputDatumValid ctx ->' \
+  'cabolSpendingOwnInputPresent ctx ->' \
+  'cabolValidSignatories ctx ->' \
+  'cabolValidTxRange ctx ->' \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [2] ctx with | some _ => True | none => False) ->' \
@@ -154,7 +159,7 @@ for expected in \
   'def cabolInteger_expiry_timestamp' \
   'match cabolDatumIntegerPathField [2] ctx with' \
   'def cabolValidityRangeEndBefore' \
-  'cabolBoolHolds (isEntirelyBefore deadline range)' \
+  '| .FiniteUpperBound finish _ => finish < deadline' \
   'def cabolValidityRangeStartAfter'
 do
   if ! grep -qF "$expected" "$spec"; then
@@ -299,6 +304,11 @@ for expected in \
   '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
   '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
   '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
+  'cabolHasTxInputs ctx ->' \
+  'cabolSpendingInputDatumValid ctx ->' \
+  'cabolSpendingOwnInputPresent ctx ->' \
+  'cabolValidSignatories ctx ->' \
+  'cabolValidTxRange ctx ->' \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
   '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
@@ -535,9 +545,9 @@ done
 
 for expected in \
   'def cabolValidityRangeStartBefore' \
-  'range.ivFrom < lowerBound deadline' \
+  '| .FiniteLowerBound start _ => start < deadline' \
   'def cabolValidityRangeEndAfter' \
-  'upperBound deadline < range.ivTo' \
+  '| .FiniteUpperBound finish _ => deadline < finish' \
   'def cabolInteger_lock_until_timestamp'
 do
   if ! grep -qF "$expected" "$ctf_vesting_spec"; then

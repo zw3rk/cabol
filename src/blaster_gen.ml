@@ -2319,27 +2319,63 @@ def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptCon
 def cabolBoolHolds (b : Bool) : Prop :=
   if b then True else False
 
+def cabolValidTxRange (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds (validTxRange ctx.scriptContextTxInfo.txInfoValidRange)
+
+def cabolValidSignatories (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds (validSigners ctx.scriptContextTxInfo.txInfoSignatories)
+
+def cabolHasTxInputs (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextTxInfo.txInfoInputs with
+  | _ :: _ => True
+  | [] => False
+
+def cabolSpendingOwnInputPresent (ctx : ScriptContext) : Prop :=
+  match findOwnInput ctx with
+  | some _ => True
+  | none => False
+
+def cabolSpendingInputDatumValid (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .SpendingScript ownTxOutRef datum =>
+      match resolveInput ownTxOutRef ctx.scriptContextTxInfo.txInfoInputs with
+      | some tin => cabolBoolHolds (validInputDatum datum tin.txInInfoResolved ctx)
+      | none => False
+  | _ => False
+
 def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
   cabolBoolHolds (txSignedBy signer ctx.scriptContextTxInfo)
 
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
-  | some range => cabolBoolHolds (isEntirelyAfter deadline range)
+  | some range =>
+      match range.ivFrom with
+      | .FiniteLowerBound start _ => deadline < start
+      | _ => False
   | none => False
 
 def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
-  | some range => range.ivFrom < lowerBound deadline
+  | some range =>
+      match range.ivFrom with
+      | .FiniteLowerBound start _ => start < deadline
+      | _ => False
   | none => False
 
 def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
-  | some range => upperBound deadline < range.ivTo
+  | some range =>
+      match range.ivTo with
+      | .FiniteUpperBound finish _ => deadline < finish
+      | _ => False
   | none => False
 
 def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
-  | some range => cabolBoolHolds (isEntirelyBefore deadline range)
+  | some range =>
+      match range.ivTo with
+      | .FiniteUpperBound finish _ => finish < deadline
+      | _ => False
   | none => False
 
 def cabolTransactionSignedByCount
@@ -2782,6 +2818,12 @@ let purpose_context_expr = function
   | Proposing ->
       "(match ctx.scriptContextScriptInfo with | .ProposingScript _ _ => True | _ => False)"
 
+let purpose_shape_guards = function
+  | Spending ->
+      [ "cabolSpendingInputDatumValid ctx";
+        "cabolSpendingOwnInputPresent ctx" ]
+  | Minting | Certifying | Rewarding | Voting | Proposing -> []
+
 let theorem_field_guard_expr field =
   let accessor =
     match field.theorem_field_kind with
@@ -2832,11 +2874,16 @@ let valid_context_hypothesis_lines ~program theorem =
   if not theorem.assume_valid_context then ""
   else
     let guards =
-      purpose_context_expr (theorem_purpose program theorem)
-      :: (theorem_fields program
-          |> List.concat_map (fun field ->
-               theorem_constructor_guard_exprs field
-               @ [theorem_field_guard_expr field]))
+      [ purpose_context_expr (theorem_purpose program theorem);
+        "cabolHasTxInputs ctx";
+        "cabolValidTxRange ctx";
+        "cabolValidSignatories ctx" ]
+      @ purpose_shape_guards (theorem_purpose program theorem)
+      @
+      (theorem_fields program
+       |> List.concat_map (fun field ->
+            theorem_constructor_guard_exprs field
+            @ [theorem_field_guard_expr field]))
     in
     guards
     |> List.sort_uniq String.compare

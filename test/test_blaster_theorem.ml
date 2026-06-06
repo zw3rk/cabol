@@ -4645,7 +4645,27 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "cabolBoolHolds (isEntirelyAfter deadline range)";
+    "def cabolValidTxRange (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "cabolBoolHolds (validTxRange ctx.scriptContextTxInfo.txInfoValidRange)";
+  assert_contains spec
+    "def cabolValidSignatories (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "cabolBoolHolds (validSigners ctx.scriptContextTxInfo.txInfoSignatories)";
+  assert_contains spec
+    "def cabolHasTxInputs (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| _ :: _ => True";
+  assert_contains spec
+    "def cabolSpendingOwnInputPresent (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "match findOwnInput ctx with";
+  assert_contains spec
+    "def cabolSpendingInputDatumValid (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| some tin => cabolBoolHolds (validInputDatum datum tin.txInInfoResolved ctx)";
+  assert_contains spec
+    "| .FiniteLowerBound start _ => deadline < start";
   assert_contains lean "import CabolBlaster.Spec";
   assert_contains lean "import PlutusCore.Data";
   assert_contains lean "open PlutusCore.Data (Data)";
@@ -4656,6 +4676,16 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->";
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
+  assert_contains lean
+    "cabolHasTxInputs ctx ->";
+  assert_contains lean
+    "cabolSpendingOwnInputPresent ctx ->";
+  assert_contains lean
+    "cabolSpendingInputDatumValid ctx ->";
+  assert_contains lean
+    "cabolValidSignatories ctx ->";
+  assert_contains lean
+    "cabolValidTxRange ctx ->";
   assert_contains lean
     "(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
@@ -4729,6 +4759,16 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
   assert_contains lean
+    "cabolHasTxInputs ctx ->";
+  assert_contains lean
+    "cabolSpendingOwnInputPresent ctx ->";
+  assert_contains lean
+    "cabolSpendingInputDatumValid ctx ->";
+  assert_contains lean
+    "cabolValidSignatories ctx ->";
+  assert_contains lean
+    "cabolValidTxRange ctx ->";
+  assert_contains lean
     "(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->";
@@ -4801,11 +4841,11 @@ let test_generated_validity_range_endpoint_predicates _ =
   assert_contains spec
     "def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "| some range => range.ivFrom < lowerBound deadline";
+    "| .FiniteLowerBound start _ => start < deadline";
   assert_contains spec
     "def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "| some range => upperBound deadline < range.ivTo";
+    "| .FiniteUpperBound finish _ => deadline < finish";
   assert_contains lean
     "cabolValidityRangeStartBefore (cabolInteger_deadline_timestamp ctx) ctx ->";
   assert_contains lean
@@ -4931,7 +4971,7 @@ let test_generated_spec_lowers_validity_range_end_before _ =
   assert_contains spec
     "def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "| some range => cabolBoolHolds (isEntirelyBefore deadline range)";
+    "| .FiniteUpperBound finish _ => finish < deadline";
   assert_contains spec
     "match cabolDatumIntegerPathField [1] ctx with";
   assert_contains lean
