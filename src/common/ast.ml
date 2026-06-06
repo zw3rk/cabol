@@ -497,6 +497,8 @@ and blaster_predicate =
   | BlasterOutputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterCurrentRedeemerConstrTagIs of operand
+  | BlasterCurrentRedeemerDataFieldEquals of int * operand
+  | BlasterCurrentRedeemerDataFieldConstrTagIs of int * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand

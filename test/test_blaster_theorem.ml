@@ -3327,6 +3327,67 @@ END-THEOREM.
 END CONTRACT BLASTER-MISSING-QUALIFIED-FIELD-THEOREM-TEST.
 |}
 
+let current_redeemer_data_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-REDEEMER-DATA-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-PAYLOAD USAGE DATA.
+   05 EXPECTED-PAYLOAD-TAG PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-CURRENT-REDEEMER-FIELDS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF SPEND-REDEEMER
+       AND CURRENT-REDEEMER DATA-FIELD 2 CONSTR-TAG IS EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-REDEEMER-DATA-FIELD-THEOREM-TEST.
+|}
+
+let current_redeemer_data_field_bad_tag_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-REDEEMER-DATA-FIELD-BAD-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-PAYLOAD-TAG PIC X(8).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-CURRENT-REDEEMER-FIELD.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER DATA-FIELD 2 CONSTR-TAG IS EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-REDEEMER-DATA-FIELD-BAD-TAG-THEOREM-TEST.
+|}
+
 let parse code =
   match Cabol_parser.Parse.parse_string ~filename:"blaster_test.cabol" code with
   | Ok program -> program
@@ -3639,6 +3700,47 @@ let test_generated_spec_decodes_redeemer_fields _ =
   assert_contains spec
     "match cabolRedeemerIntegerPathField [0, 0] ctx with";
   assert_not_contains spec "opaque cabolInteger_claim_after_timestamp"
+
+let test_generated_spec_lowers_current_redeemer_data_fields _ =
+  let program = parse current_redeemer_data_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_current_redeemer_data_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF SPEND-REDEEMER";
+  assert_contains rendered
+    "CURRENT-REDEEMER DATA-FIELD 2 CONSTR-TAG IS EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER";
+  assert_contains spec
+    "def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "match cabolRedeemerPathField [idx] ctx with";
+  assert_contains spec
+    "def cabolCurrentRedeemerDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "def cabolData_expected_payload_of_spend_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_payload_tag_of_spend_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolRedeemerIntegerPathField [1] ctx with";
+  assert_contains lean
+    "cabolCurrentRedeemerDataFieldEquals 1 (cabolData_expected_payload_of_spend_redeemer ctx) ctx";
+  assert_contains lean
+    "cabolCurrentRedeemerDataFieldConstrTagIs 2 (cabolInteger_expected_payload_tag_of_spend_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_payload_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_payload_tag_of_spend_redeemer"
+
+let test_generator_rejects_current_redeemer_data_field_bad_tag _ =
+  let program = parse current_redeemer_data_field_bad_tag_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_ambiguous_datum_redeemer_field _ =
   let program = parse ambiguous_datum_redeemer_contract in
@@ -5413,6 +5515,10 @@ let suite =
       test_generator_rejects_ambiguous_datum_field;
     "generated_spec_decodes_redeemer_fields" >::
       test_generated_spec_decodes_redeemer_fields;
+    "generated_spec_lowers_current_redeemer_data_fields" >::
+      test_generated_spec_lowers_current_redeemer_data_fields;
+    "generator_rejects_current_redeemer_data_field_bad_tag" >::
+      test_generator_rejects_current_redeemer_data_field_bad_tag;
     "generator_rejects_ambiguous_datum_redeemer_field" >::
       test_generator_rejects_ambiguous_datum_redeemer_field;
     "generated_spec_decodes_qualified_fields" >::

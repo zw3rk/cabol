@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 168 unit/regression test contracts in
+2 at top-level + 170 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -210,7 +210,10 @@ Current 2026-06-05 syntax / maintenance round:
     decoded into generated Lean accessors via path-aware `Data.Constr`
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
     including nested group fields, are decoded through
-    `ctx.scriptContextRedeemer`. Certifying theorem operands from
+    `ctx.scriptContextRedeemer`. Theorem predicates can also inspect
+    the raw current redeemer with `CURRENT-REDEEMER DATA-FIELD N
+    EQUAL TO ...` and `CURRENT-REDEEMER DATA-FIELD N CONSTR-TAG IS
+    ...`. Certifying theorem operands from
     `CERTIFICATE` / `*-CERTIFICATE` linkage records are decoded from
     the current certificate carried in `ctx.scriptContextScriptInfo`.
     Proposing theorem operands from `PROPOSAL-ACTION` /
@@ -246,9 +249,10 @@ Current 2026-06-05 syntax / maintenance round:
     bank 08 self-collision token-escape defect,
     bank 09 twin-bank double-satisfaction defect,
     bank 10 transfer negative-second-output defect,
+    bank 11 cheques unbound-key defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
-    current-spending-UTxO,
+    current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-field-tag, output datum-hash, input asset-total,
     output asset-total,

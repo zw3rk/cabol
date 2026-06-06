@@ -84,6 +84,9 @@ Spending predicates can assert `CURRENT-REDEEMER CONSTR-TAG IS ...`
 against the raw Plutus `Data` constructor tag of
 `ctx.scriptContextRedeemer`, which is needed for CTF shapes where an
 attacker-chosen branch redeemer is the defect trigger.
+They can also assert `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`
+and `CURRENT-REDEEMER DATA-FIELD N CONSTR-TAG IS ...`, comparing
+fields inside the raw current redeemer `Data`.
 `IF ... THEN SCRIPT ACCEPTS.` is supported for defect/exploit-style
 acceptance obligations with predicate antecedents, complementing the
 existing `IF SCRIPT ACCEPTS THEN ...` safety direction.
@@ -201,11 +204,12 @@ increase-balance without-deposit defect, bank 04 lifecycle
 forged-account defect, and bank 05 misconfiguration fake-config
 defect, bank 06 free-mint extra-account-token defect, and bank 07
 no-mint token-escape defect, and bank 08 self-collision
-token-escape defect, and bank 09 twin-bank double-satisfaction
-defect, and bank 10 transfer negative-second-output defect
+token-escape defect, bank 09 twin-bank double-satisfaction
+defect, bank 10 transfer negative-second-output defect, and bank 11
+cheques unbound-key defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
-current-spending-UTxO,
+current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
 output datum-hash, input asset-total, output asset-total,
 cert-data-field, cert-current-certificate, proposal-action-data-field,
@@ -389,8 +393,10 @@ pinned proof dependencies.
   and
   `test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol`,
   and
-  `test/contracts/bank_10_transfer_negative_second_output_defect.cabol`
-  transcribe the original CTF corpus and the first eleven bank-series
+  `test/contracts/bank_10_transfer_negative_second_output_defect.cabol`,
+  and
+  `test/contracts/bank_11_cheques_unbound_key_defect.cabol`
+  transcribe the original CTF corpus and the first twelve bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -463,12 +469,18 @@ pinned proof dependencies.
   transfer branch applies the non-negative balance check only to the
   first selected account output, so a second account output can carry
   a negative balance while the aggregate balance and token equations
-  still pass.
+  still pass. Bank 11 captures the cheque authorization bug: the
+  account cheque branch verifies the signature against the public key
+  carried in the redeemer but does not require that key to match the
+  account datum owner, so an attacker-signed cheque can spend a victim
+  account.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_11` through `bank_13`), and make at least one predicate-bearing
+  (`bank_12` through `bank_13`), expose source-level
+  `SERIALISE-DATA` so the bank 11 cheque fixture can sign the exact
+  serialized amount payload from the Aiken source, and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original CTF challenges and bank-series contracts from

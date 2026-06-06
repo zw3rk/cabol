@@ -933,10 +933,10 @@ let test_neg_lit_then_binary_subtraction _ =
   assert_parses (neg_lit_contract
     "           COMPUTE WS-A = -2 -3.")
 
-let test_current_redeemer_data_field_unsupported _ =
+let test_current_policy_data_field_unsupported _ =
   assert_parse_fails {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. blaster-current-redeemer-data-field-negative.
+CONTRACT-ID. blaster-current-policy-data-field-negative.
 SCRIPT-PURPOSE. SPENDING.
 
 DATA DIVISION.
@@ -953,13 +953,13 @@ BLASTER SECTION.
 THEOREM BAD-CURRENT-REDEEMER-FIELD.
    FOR SPENDING.
    IF SCRIPT ACCEPTS
-      THEN CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-DATA OF SPEND-REDEEMER.
+      THEN CURRENT-POLICY-ID DATA-FIELD 0 EQUAL TO EXPECTED-DATA OF SPEND-REDEEMER.
 END-THEOREM.
 
 PROCEDURE DIVISION.
     MAIN.
         ACCEPT.
-END CONTRACT blaster-current-redeemer-data-field-negative.
+END CONTRACT blaster-current-policy-data-field-negative.
 |}
 
 let test_inputs_at_script_asset_metric_rejected _ =
@@ -1061,7 +1061,7 @@ let suite =
     "datum REPLACING unknown field"         >:: test_datum_replacing_unknown_field_rejected;
     "reference input datum filter syntax"   >:: test_reference_input_datum_filter_requires_equal_to;
     "reference input unknown script hash binding" >:: test_reference_input_unknown_script_hash_binding_rejected;
-    "current redeemer data-field unsupported" >:: test_current_redeemer_data_field_unsupported;
+    "current policy data-field unsupported" >:: test_current_policy_data_field_unsupported;
     "input script asset metric rejected" >::
       test_inputs_at_script_asset_metric_rejected;
   ]

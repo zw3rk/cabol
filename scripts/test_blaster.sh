@@ -1851,6 +1851,85 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank transfer defect fixture generation${NC}"
 
+bank_cheques_src="test/contracts/bank_11_cheques_unbound_key_defect.cabol"
+bank_cheques_uplc="$TMPDIR/bank_11_cheques_unbound_key_defect.uplc"
+bank_cheques_project="$TMPDIR/blaster-bank-11-cheques"
+bank_cheques_spec="$bank_cheques_project/CabolBlaster/Spec.lean"
+bank_cheques_theorems="$bank_cheques_project/CabolBlaster/Theorems.lean"
+bank_cheques_manifest="$bank_cheques_project/manifest.json"
+
+"$CABOL" compile "$bank_cheques_src" -o "$bank_cheques_uplc" --blaster "$bank_cheques_project" >/dev/null
+
+for path in \
+  "$bank_cheques_project/lakefile.lean" \
+  "$bank_cheques_project/lean-toolchain" \
+  "$bank_cheques_project/CabolBlaster.lean" \
+  "$bank_cheques_project/artifacts/bank_11_cheques_unbound_key_defect.uplc" \
+  "$bank_cheques_project/artifacts/bank_11_cheques_unbound_key_defect.flat" \
+  "$bank_cheques_project/artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex" \
+  "$bank_cheques_spec" \
+  "$bank_cheques_theorems" \
+  "$bank_cheques_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank cheques Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem attacker_cheque_key_can_spend_victim_account' \
+  'cabolCurrentRedeemerConstrTagIs (2) ctx ->' \
+  'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_cheque_amount_of_account_redeemer ctx) ctx ->' \
+  'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_attacker_key_data_of_account_redeemer ctx) ctx ->' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_victim_owner_data_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_11_cheques_unbound_key_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_cheques_theorems"; then
+    echo -e "${RED}missing bank cheques Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_cheques_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "61616161616161616161616161616161616161616161616161616161"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0ff", txOutRefIdx := 0 }' \
+  'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolData_attacker_key_data_of_account_redeemer' \
+  'def cabolData_cheque_amount_of_account_redeemer' \
+  'def cabolData_victim_owner_data_of_account_redeemer' \
+  'def cabolInteger_cheque_amount_of_account_redeemer' \
+  'def cabolInteger_bank_lovelace_after_of_account_redeemer' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$bank_cheques_spec"; then
+    echo -e "${RED}missing bank cheques Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_cheques_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-11-CHEQUES-UNBOUND-KEY-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex"' \
+  '"theorems": ["ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT"]'
+do
+  if ! grep -qF "$expected" "$bank_cheques_manifest"; then
+    echo -e "${RED}missing bank cheques manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_cheques_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank cheques defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -1942,6 +2021,74 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster current-redeemer-tag theorem fixture generation${NC}"
+
+redeemer_data_src="test/contracts/blaster_current_redeemer_data_field_theorem_test.cabol"
+redeemer_data_uplc="$TMPDIR/blaster_current_redeemer_data_field_theorem_test.uplc"
+redeemer_data_project="$TMPDIR/blaster-current-redeemer-data-field"
+redeemer_data_spec="$redeemer_data_project/CabolBlaster/Spec.lean"
+redeemer_data_theorems="$redeemer_data_project/CabolBlaster/Theorems.lean"
+redeemer_data_manifest="$redeemer_data_project/manifest.json"
+
+"$CABOL" compile "$redeemer_data_src" -o "$redeemer_data_uplc" --blaster "$redeemer_data_project" >/dev/null
+
+for path in \
+  "$redeemer_data_project/lakefile.lean" \
+  "$redeemer_data_project/lean-toolchain" \
+  "$redeemer_data_project/CabolBlaster.lean" \
+  "$redeemer_data_project/artifacts/blaster_current_redeemer_data_field_theorem_test.uplc" \
+  "$redeemer_data_project/artifacts/blaster_current_redeemer_data_field_theorem_test.flat" \
+  "$redeemer_data_project/artifacts/blaster_current_redeemer_data_field_theorem_test.single-cbor.hex" \
+  "$redeemer_data_spec" \
+  "$redeemer_data_theorems" \
+  "$redeemer_data_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster current-redeemer-data-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolCurrentRedeemerDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=' \
+  'match cabolRedeemerPathField [idx] ctx with' \
+  'def cabolData_expected_payload_of_spend_redeemer' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolInteger_expected_payload_tag_of_spend_redeemer' \
+  'match cabolRedeemerIntegerPathField [1] ctx with'
+do
+  if ! grep -qF "$expected" "$redeemer_data_spec"; then
+    echo -e "${RED}missing current-redeemer-data-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_data_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_uses_current_redeemer_fields' \
+  'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_expected_payload_of_spend_redeemer ctx) ctx' \
+  'cabolCurrentRedeemerDataFieldConstrTagIs 2 (cabolInteger_expected_payload_tag_of_spend_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$redeemer_data_theorems"; then
+    echo -e "${RED}missing current-redeemer-data-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_data_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-CURRENT-REDEEMER-DATA-FIELD-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_current_redeemer_data_field_theorem_test.single-cbor.hex"' \
+  '"theorems": ["SPEND-SUCCESS-USES-CURRENT-REDEEMER-FIELDS"]'
+do
+  if ! grep -qF "$expected" "$redeemer_data_manifest"; then
+    echo -e "${RED}missing current-redeemer-data-field manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_data_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster current-redeemer-data-field theorem fixture generation${NC}"
 
 policy_src="test/contracts/blaster_policy_id_theorem_test.cabol"
 policy_uplc="$TMPDIR/blaster_policy_id_theorem_test.uplc"
@@ -3879,9 +4026,17 @@ run_lake_project "$bank_transfer_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank transfer spec build${NC}"
 
+run_lake_project "$bank_cheques_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank cheques spec build${NC}"
+
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake current-redeemer-tag spec build${NC}"
+
+run_lake_project "$redeemer_data_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake current-redeemer-data-field spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

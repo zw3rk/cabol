@@ -1,0 +1,141 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-11-CHEQUES-UNBOUND-KEY-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_11_cheques/validators/account.ak.
+      *
+      * Bank 11 adds shareable off-chain cheques. The account script
+      * accepts the DecreaseBalanceByCheque branch when the redeemer
+      * carries an amount, a public key, and a signature over the amount.
+      * The missing check is that the public key used to verify the
+      * cheque is not tied to the account datum owner. An attacker can
+      * sign a cheque with their own key and redeem it against a victim
+      * account, because the validator verifies only "some key signed
+      * this amount", not "the account owner signed this amount".
+      *
+      * The Aiken source verifies builtin.serialise_data(amount). CABOL
+      * currently exposes verify-ed25519 but not a source-level
+      * SERIALISE-DATA function, so this fixture models the signed
+      * cheque payload as redeemer bytes. The security defect captured
+      * here is still the account-key / cheque-key binding failure.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "61616161616161616161616161616161616161616161616161616161".
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61".
+       REFERENCE-INPUT-CONTROL.
+           SELECT CONFIG-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0ff#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS       PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-OUTPUT-BALANCE    PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-EXPECTED-BALANCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-OUTPUT-OWNER      PIC X(28) USAGE PKH.
+       LINKAGE SECTION.
+       01 ACCOUNT-DATUM.
+          05 ACCOUNT-BALANCE       PIC S9(18) USAGE LOVELACE.
+          05 OWNER-PKH             PIC X(28) USAGE PKH.
+       01 ACCOUNT-REDEEMER.
+          05 CHEQUE-AMOUNT         PIC S9(18) USAGE LOVELACE.
+          05 CHEQUE-KEY            PIC X(32).
+          05 CHEQUE-SIGNATURE      PIC X(64).
+          05 CHEQUE-MESSAGE        PIC X(64).
+          05 VICTIM-OWNER-DATA     USAGE DATA.
+          05 ATTACKER-KEY-DATA     USAGE DATA.
+          05 ACCOUNT-BALANCE-AFTER PIC S9(18) USAGE LOVELACE.
+          05 BANK-LOVELACE-AFTER   PIC S9(18) USAGE LOVELACE.
+          05 ATTACKER-ADDRESS      USAGE DATA.
+       01 ACCOUNT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF CURRENT-REDEEMER CONSTR-TAG IS 2
+             AND CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO
+                    CHEQUE-AMOUNT OF ACCOUNT-REDEEMER
+             AND CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO
+                    ATTACKER-KEY-DATA OF ACCOUNT-REDEEMER
+             AND REFERENCE-INPUTS CONTAIN CONFIG-UTXO COUNT 1
+             AND INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM
+                COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     VICTIM-OWNER-DATA OF ACCOUNT-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     VICTIM-OWNER-DATA OF ACCOUNT-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY BANK-LOVELACE-AFTER OF ACCOUNT-REDEEMER
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER
+                WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER
+                COUNT 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS < 1
+              REJECT BECAUSE "bank input missing"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS < 1
+              REJECT BECAUSE "account continuation missing"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUTPUT-BALANCE.
+           COMPUTE WS-EXPECTED-BALANCE =
+                ACCOUNT-BALANCE - CHEQUE-AMOUNT.
+           IF WS-OUTPUT-BALANCE IS NOT EQUAL TO WS-EXPECTED-BALANCE
+              REJECT BECAUSE "cheque amount not withdrawn exactly"
+           END-IF.
+
+           CALL "read-output-datum-field-bytes"
+                USING ACCOUNT-SCRIPT 1
+                RETURNING WS-OUTPUT-OWNER.
+           IF WS-OUTPUT-OWNER IS NOT EQUAL TO OWNER-PKH
+              REJECT BECAUSE "account owner not preserved"
+           END-IF.
+
+           IF FUNCTION VERIFY-ED25519-SIGNATURE(
+                 CHEQUE-KEY, CHEQUE-MESSAGE, CHEQUE-SIGNATURE)
+                 IS EQUAL TO FALSE
+              REJECT BECAUSE "cheque signature invalid"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-11-CHEQUES-UNBOUND-KEY-DEFECT.

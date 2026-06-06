@@ -713,6 +713,14 @@ let show_blaster_predicate = function
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf "CURRENT-REDEEMER CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentRedeemerDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
+  | BlasterCurrentRedeemerDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d CONSTR-TAG IS %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)
