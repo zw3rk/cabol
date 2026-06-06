@@ -105,4 +105,10 @@ build_smoke \
   "blaster_redeemer_field_tag_accepts_theorem_test" \
   "$TMPDIR/blaster-redeemer-field-tag-smoke"
 
+build_smoke \
+  "redeemer-field-equals-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_redeemer_field_equals_accepts_theorem_test.cabol" \
+  "blaster_redeemer_field_equals_accepts_theorem_test" \
+  "$TMPDIR/blaster-redeemer-field-equals-smoke"
+
 echo -e "${GREEN}✓ strict Blaster predicate theorem proof builds${NC}"

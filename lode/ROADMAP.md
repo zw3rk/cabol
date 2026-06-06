@@ -351,8 +351,17 @@ used `CALL "data-constr-field-data"` on the linkage record name
 instead of the matching binder produced a genuine Blaster
 counterexample because that procedure path does not currently
 constrain exactly the same raw-current-redeemer field as the theorem
-predicate. The strict smoke script proves the deadline/time-range
-acceptance, redeemer-tag acceptance, and redeemer-field-tag acceptance
+predicate.
+`blaster_redeemer_field_equals_accepts_theorem_test` is the fourth
+strict validator-backed predicate proof target: the validator binds
+two raw redeemer fields with `EVALUATE MATCHING`, checks them with
+`CALL "data-equals"`, states
+`CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF
+EQ-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
+Lake. This gives the first strict proof target for current-redeemer
+raw `DATA-FIELD ... EQUAL TO ...` predicates. The strict smoke script
+proves the deadline/time-range acceptance, redeemer-tag acceptance,
+redeemer-field-tag acceptance, and redeemer-field-equality acceptance
 theorems. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
@@ -405,9 +414,11 @@ default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
 generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_tag_accepts_theorem_test`, and
-`blaster_redeemer_field_tag_accepts_theorem_test`, sets `#prep_uplc`
-fuel to 10000, and requires Lake to build `CabolBlaster` plus
-diagnostics for all three projects, thereby validating three
+`blaster_redeemer_field_tag_accepts_theorem_test`, and
+`blaster_redeemer_field_equals_accepts_theorem_test`, sets
+`#prep_uplc` fuel to 10000, and requires Lake to build
+`CabolBlaster` plus diagnostics for all four projects, thereby
+validating four
 validator-backed predicate-bearing theorems and their shared
 obligations modules through the flake. Use that target for
 routine strict proof CI; reserve

@@ -397,9 +397,17 @@ Current 2026-06-05 syntax / maintenance round:
     genuine Blaster counterexample because that procedure path does
     not currently constrain exactly the same raw-current-redeemer field
     as the theorem predicate.
+    `blaster_redeemer_field_equals_accepts_theorem_test` is the fourth
+    strict validator-backed predicate proof target: the validator binds
+    two raw redeemer fields with `EVALUATE MATCHING`, checks them with
+    `CALL "data-equals"`, states
+    `CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF
+    EQ-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
+    under Lake. This gives the first strict proof target for
+    current-redeemer raw `DATA-FIELD ... EQUAL TO ...` predicates.
     The strict smoke script proves the deadline/time-range acceptance,
-    redeemer-tag acceptance, and redeemer-field-tag acceptance
-    theorems.
+    redeemer-tag acceptance, redeemer-field-tag acceptance, and
+    redeemer-field-equality acceptance theorems.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -501,9 +509,10 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_deadline_accepts_theorem_test` and
     `blaster_redeemer_tag_accepts_theorem_test` with prep fuel 10000
     and `blaster_redeemer_field_tag_accepts_theorem_test` with prep
-    fuel 10000 and requires Lake, via the flake when needed, to build
-    `CabolBlaster` and `CabolBlaster.Diagnostics` for all three
-    projects, which validates three validator-backed
+    fuel 10000 and `blaster_redeemer_field_equals_accepts_theorem_test`
+    with prep fuel 10000 and requires Lake, via the flake when needed,
+    to build `CabolBlaster` and `CabolBlaster.Diagnostics` for all
+    four projects, which validates four validator-backed
     predicate-bearing theorems plus their shared
     `CabolBlaster.Obligations` modules. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.

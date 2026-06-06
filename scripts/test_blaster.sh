@@ -821,6 +821,81 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster redeemer-field-tag-accepts theorem fixture generation${NC}"
 
+redeemer_field_equals_accepts_src="test/contracts/blaster_redeemer_field_equals_accepts_theorem_test.cabol"
+redeemer_field_equals_accepts_uplc="$TMPDIR/blaster_redeemer_field_equals_accepts_theorem_test.uplc"
+redeemer_field_equals_accepts_project="$TMPDIR/blaster-redeemer-field-equals-accepts"
+redeemer_field_equals_accepts_spec="$redeemer_field_equals_accepts_project/CabolBlaster/Spec.lean"
+redeemer_field_equals_accepts_theorems="$redeemer_field_equals_accepts_project/CabolBlaster/Theorems.lean"
+redeemer_field_equals_accepts_manifest="$redeemer_field_equals_accepts_project/manifest.json"
+
+"$CABOL" compile "$redeemer_field_equals_accepts_src" -o "$redeemer_field_equals_accepts_uplc" \
+  --blaster "$redeemer_field_equals_accepts_project" \
+  --blaster-solver-timeout 3 >/dev/null
+
+for path in \
+  "$redeemer_field_equals_accepts_project/lakefile.lean" \
+  "$redeemer_field_equals_accepts_project/lean-toolchain" \
+  "$redeemer_field_equals_accepts_project/CabolBlaster.lean" \
+  "$redeemer_field_equals_accepts_project/artifacts/blaster_redeemer_field_equals_accepts_theorem_test.uplc" \
+  "$redeemer_field_equals_accepts_project/artifacts/blaster_redeemer_field_equals_accepts_theorem_test.flat" \
+  "$redeemer_field_equals_accepts_project/artifacts/blaster_redeemer_field_equals_accepts_theorem_test.single-cbor.hex" \
+  "$redeemer_field_equals_accepts_spec" \
+  "$redeemer_field_equals_accepts_theorems" \
+  "$redeemer_field_equals_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster redeemer-field-equals-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem payload_equals_implies_accepts' \
+  'CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF EQ-REDEEMER THEN SCRIPT ACCEPTS' \
+  'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_expected_payload_of_eq_redeemer ctx) ctx ->' \
+  'cabolBlasterDiagnostic_payload_equals_implies_accepts_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_payload_equals_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_payload_equals_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_payload_equals_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_redeemer_field_equals_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 3)'
+do
+  if ! grep -qF -- "$expected" "$redeemer_field_equals_accepts_theorems"; then
+    echo -e "${RED}missing redeemer-field-equals-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_field_equals_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'match cabolRedeemerPathField [idx] ctx with' \
+  '| some value => value = expected'
+do
+  if ! grep -qF -- "$expected" "$redeemer_field_equals_accepts_spec"; then
+    echo -e "${RED}missing redeemer-field-equals-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_field_equals_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-REDEEMER-FIELD-EQUALS-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_redeemer_field_equals_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["PAYLOAD-EQUALS-IMPLIES-ACCEPTS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "payload_equals_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_payload_equals_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$redeemer_field_equals_accepts_manifest"; then
+    echo -e "${RED}missing redeemer-field-equals-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_field_equals_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster redeemer-field-equals-accepts theorem fixture generation${NC}"
+
 deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
 deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 deadline_project="$TMPDIR/blaster-deadline-accepts"
