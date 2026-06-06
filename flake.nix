@@ -22,6 +22,7 @@
           ];
         } ''
           command -v elan >/dev/null
+          command -v lake >/dev/null
           command -v git >/dev/null
           command -v make >/dev/null
           command -v cvc5 >/dev/null

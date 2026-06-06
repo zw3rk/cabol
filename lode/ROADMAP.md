@@ -223,8 +223,9 @@ through unchanged.
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
 `Lean-blaster` revisions, and record those pins in `manifest.json`.
-The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
-has a `blaster-requirements` check for that tooling surface. Generated
+The Nix dev shell includes `elan`, `lake`, `cvc5`, and `z3`; `flake check`
+has a `blaster-requirements` check for that tooling surface, including
+`lake` itself. Generated
 projects can tune the theorem-preparation fuel with
 `cabol compile --blaster-prep-fuel N`, recorded as `lean.prepFuel` in
 `manifest.json`, so proof-debugging runs can lower `#prep_uplc` fuel
@@ -724,8 +725,8 @@ Open implementation questions before wiring CI:
 - Lean/Lake environment status: generated proof projects pin
   `leanprover/lean4:v4.24.0` and exact known-good revisions for
   `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
-  `Lean-blaster`. The Nix dev shell carries `elan`, `cvc5`, and
-  `z3`; `make test-blaster-strict` will enter that flake dev shell
+  `Lean-blaster`. The Nix dev shell carries `elan`, `lake`, `cvc5`,
+  and `z3`; `make test-blaster-strict` will enter that flake dev shell
   automatically when ambient `lake` is absent and `nix` is available.
   The remaining CI work is to run that target in a job allowed to
   fetch the pinned Lake dependencies.

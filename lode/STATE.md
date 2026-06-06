@@ -379,8 +379,8 @@ Current 2026-06-05 syntax / maintenance round:
     order-based lovelace equality helpers still hit Blaster's
     unsupported `Eq` path, but balance is not currently proven to be
     the cause of this narrow lowered-fuel falsification. The Nix dev
-    shell includes `elan`, `cvc5`, and `z3` for the generated
-    `lean-toolchain` and solver backend. Generated Blaster projects
+    shell includes `elan`, `lake`, `cvc5`, and `z3` for the generated
+    `lean-toolchain`, Lake build, and solver backend. Generated Blaster projects
     now expose `cabol compile --blaster-prep-fuel N`, recorded as
     `lean.prepFuel` in `manifest.json`, so proof runs can lower the
     `#prep_uplc` fuel when isolating Lean elaboration or Blaster
@@ -403,7 +403,8 @@ Current 2026-06-05 syntax / maintenance round:
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
     artifact-only default unless ambient `lake` exists or
-    `USE_NIX_LAKE=1` is set.
+    `USE_NIX_LAKE=1` is set. The `blaster-requirements` flake check
+    verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):
 
