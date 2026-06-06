@@ -349,8 +349,9 @@ generates only `blaster_true_theorem_test`, lowers `#prep_uplc` fuel,
 and requires Lake to build `CabolBlaster` plus diagnostics, thereby
 validating the shared obligations module, through the flake. Use that
 target for routine strict proof CI; reserve
-`make test-blaster-strict` for the full generated-spec matrix once the
-Lake build is allowed to fetch the pinned proof dependencies.
+`make test-blaster-strict` for the full generated spec/obligations
+matrix once the Lake build is allowed to fetch the pinned proof
+dependencies.
 
 ## Deferred items (multi-session, not blocking)
 

@@ -89,6 +89,19 @@ run_lake_project() {
   )
 }
 
+run_lake_project_targets() {
+  local dir=$1
+  shift
+  (
+    cd "$dir"
+    run_lake "update" "${LAKE_CMD[@]}" update
+    local target
+    for target in "$@"; do
+      run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
+    done
+  )
+}
+
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
@@ -4915,237 +4928,237 @@ if [ "$LAKE_AVAILABLE" -eq 0 ]; then
   exit 0
 fi
 
-run_lake_project "$project" CabolBlaster.Spec
+run_lake_project_targets "$project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake rich predicate spec/obligations build${NC}"
 
-run_lake_project "$accepts_project" CabolBlaster.Spec
+run_lake_project_targets "$accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec/obligations build${NC}"
 
-run_lake_project "$threshold_project" CabolBlaster.Spec
+run_lake_project_targets "$threshold_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake threshold-signatures spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake threshold-signatures spec/obligations build${NC}"
 
-run_lake_project "$ctf_sell_nft_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_sell_nft_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF sell-nft spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF sell-nft spec/obligations build${NC}"
 
-run_lake_project "$ctf_vesting_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_vesting_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF vesting spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF vesting spec/obligations build${NC}"
 
-run_lake_project "$ctf_treasury_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_treasury_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF multisig-treasury spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF multisig-treasury spec/obligations build${NC}"
 
-run_lake_project "$ctf_tipjar_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_tipjar_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF tipjar spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF tipjar spec/obligations build${NC}"
 
-run_lake_project "$ctf_purchase_offer_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_purchase_offer_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF purchase-offer spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF purchase-offer spec/obligations build${NC}"
 
-run_lake_project "$ctf_tipjar_v2_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_tipjar_v2_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF tipjar-v2 spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF tipjar-v2 spec/obligations build${NC}"
 
-run_lake_project "$ctf_multisig_v2_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_multisig_v2_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF multisig-v2 spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF multisig-v2 spec/obligations build${NC}"
 
-run_lake_project "$ctf_lending_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_lending_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF lending spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF lending spec/obligations build${NC}"
 
-run_lake_project "$ctf_multisig_v3_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_multisig_v3_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF multisig-v3 spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF multisig-v3 spec/obligations build${NC}"
 
-run_lake_project "$ctf_king_project" CabolBlaster.Spec
+run_lake_project_targets "$ctf_king_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake CTF king spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake CTF king spec/obligations build${NC}"
 
-run_lake_project "$bank_core_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_core_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank core spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank core spec/obligations build${NC}"
 
-run_lake_project "$bank_deposit_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_deposit_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank deposit spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank deposit spec/obligations build${NC}"
 
-run_lake_project "$bank_mutual_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_mutual_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank mutual-exclusion spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank mutual-exclusion spec/obligations build${NC}"
 
-run_lake_project "$bank_increase_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_increase_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank increase-balance spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank increase-balance spec/obligations build${NC}"
 
-run_lake_project "$bank_lifecycle_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_lifecycle_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank lifecycle spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank lifecycle spec/obligations build${NC}"
 
-run_lake_project "$bank_misconfig_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_misconfig_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank misconfiguration spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank misconfiguration spec/obligations build${NC}"
 
-run_lake_project "$bank_free_mint_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_free_mint_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank free-mint spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank free-mint spec/obligations build${NC}"
 
-run_lake_project "$bank_token_escape_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_token_escape_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank token-escape spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank token-escape spec/obligations build${NC}"
 
-run_lake_project "$bank_self_collision_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_self_collision_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank self-collision spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank self-collision spec/obligations build${NC}"
 
-run_lake_project "$bank_twin_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_twin_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank twin-bank spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank twin-bank spec/obligations build${NC}"
 
-run_lake_project "$bank_transfer_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_transfer_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank transfer spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank transfer spec/obligations build${NC}"
 
-run_lake_project "$bank_cheques_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_cheques_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank cheques spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank cheques spec/obligations build${NC}"
 
-run_lake_project "$bank_replay_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_replay_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank replay spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank replay spec/obligations build${NC}"
 
-run_lake_project "$bank_cheque_id_project" CabolBlaster.Spec
+run_lake_project_targets "$bank_cheque_id_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake bank cheque-id spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank cheque-id spec/obligations build${NC}"
 
-run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
+run_lake_project_targets "$redeemer_tag_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake current-redeemer-tag spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake current-redeemer-tag spec/obligations build${NC}"
 
-run_lake_project "$redeemer_data_project" CabolBlaster.Spec
+run_lake_project_targets "$redeemer_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake current-redeemer-data-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake current-redeemer-data-field spec/obligations build${NC}"
 
-run_lake_project "$mint_asset_project" CabolBlaster.Spec
+run_lake_project_targets "$mint_asset_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake mint-asset spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake mint-asset spec/obligations build${NC}"
 
-run_lake_project "$mint_policy_asset_project" CabolBlaster.Spec
+run_lake_project_targets "$mint_policy_asset_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake mint-policy-asset spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake mint-policy-asset spec/obligations build${NC}"
 
-run_lake_project "$input_utxo_project" CabolBlaster.Spec
+run_lake_project_targets "$input_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake input-utxo spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake input-utxo spec/obligations build${NC}"
 
-run_lake_project "$inputs_script_datum_project" CabolBlaster.Spec
+run_lake_project_targets "$inputs_script_datum_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake inputs-at-script datum-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake inputs-at-script datum-field spec/obligations build${NC}"
 
-run_lake_project "$reference_input_utxo_project" CabolBlaster.Spec
+run_lake_project_targets "$reference_input_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake reference-input-utxo spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake reference-input-utxo spec/obligations build${NC}"
 
-run_lake_project "$reference_inputs_script_project" CabolBlaster.Spec
+run_lake_project_targets "$reference_inputs_script_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-script spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-script spec/obligations build${NC}"
 
-run_lake_project "$spending_utxo_project" CabolBlaster.Spec
+run_lake_project_targets "$spending_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake spending-utxo spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake spending-utxo spec/obligations build${NC}"
 
-run_lake_project "$outputs_script_project" CabolBlaster.Spec
+run_lake_project_targets "$outputs_script_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec/obligations build${NC}"
 
-run_lake_project "$outputs_datum_project" CabolBlaster.Spec
+run_lake_project_targets "$outputs_datum_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field spec/obligations build${NC}"
 
-run_lake_project "$outputs_datum_from_project" CabolBlaster.Spec
+run_lake_project_targets "$outputs_datum_from_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-from spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-from spec/obligations build${NC}"
 
-run_lake_project "$inputs_datum_from_project" CabolBlaster.Spec
+run_lake_project_targets "$inputs_datum_from_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake inputs-at-script datum-from spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake inputs-at-script datum-from spec/obligations build${NC}"
 
-run_lake_project "$outputs_datum_tag_project" CabolBlaster.Spec
+run_lake_project_targets "$outputs_datum_tag_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field-tag spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field-tag spec/obligations build${NC}"
 
-run_lake_project "$outputs_datum_hash_project" CabolBlaster.Spec
+run_lake_project_targets "$outputs_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-hash spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-hash spec/obligations build${NC}"
 
-run_lake_project "$inputs_ref_datum_hash_project" CabolBlaster.Spec
+run_lake_project_targets "$inputs_ref_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake inputs/reference-inputs datum-hash spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake inputs/reference-inputs datum-hash spec/obligations build${NC}"
 
-run_lake_project "$outputs_asset_project" CabolBlaster.Spec
+run_lake_project_targets "$outputs_asset_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec/obligations build${NC}"
 
-run_lake_project "$inputs_asset_project" CabolBlaster.Spec
+run_lake_project_targets "$inputs_asset_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake inputs-at-script asset spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake inputs-at-script asset spec/obligations build${NC}"
 
-run_lake_project "$inputs_address_project" CabolBlaster.Spec
+run_lake_project_targets "$inputs_address_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake inputs-at-address spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake inputs-at-address spec/obligations build${NC}"
 
-run_lake_project "$reference_inputs_address_project" CabolBlaster.Spec
+run_lake_project_targets "$reference_inputs_address_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec/obligations build${NC}"
 
-run_lake_project "$outputs_address_lovelace_total_project" CabolBlaster.Spec
+run_lake_project_targets "$outputs_address_lovelace_total_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake outputs-at-address lovelace-total spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake outputs-at-address lovelace-total spec/obligations build${NC}"
 
-run_lake_project "$cert_data_project" CabolBlaster.Spec
+run_lake_project_targets "$cert_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake cert-data-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake cert-data-field spec/obligations build${NC}"
 
-run_lake_project "$cert_current_project" CabolBlaster.Spec
+run_lake_project_targets "$cert_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake cert-current-certificate spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake cert-current-certificate spec/obligations build${NC}"
 
-run_lake_project "$proposal_action_data_project" CabolBlaster.Spec
+run_lake_project_targets "$proposal_action_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field spec/obligations build${NC}"
 
-run_lake_project "$proposal_action_data_tag_project" CabolBlaster.Spec
+run_lake_project_targets "$proposal_action_data_tag_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field-tag spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field-tag spec/obligations build${NC}"
 
-run_lake_project "$proposal_data_project" CabolBlaster.Spec
+run_lake_project_targets "$proposal_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec/obligations build${NC}"
 
-run_lake_project "$proposal_current_project" CabolBlaster.Spec
+run_lake_project_targets "$proposal_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake proposal-current-fields spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake proposal-current-fields spec/obligations build${NC}"
 
-run_lake_project "$stake_data_project" CabolBlaster.Spec
+run_lake_project_targets "$stake_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field spec/obligations build${NC}"
 
-run_lake_project "$stake_current_project" CabolBlaster.Spec
+run_lake_project_targets "$stake_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake stake-credential-current-fields spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake stake-credential-current-fields spec/obligations build${NC}"
 
-run_lake_project "$voter_data_project" CabolBlaster.Spec
+run_lake_project_targets "$voter_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake voter-data-field spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake voter-data-field spec/obligations build${NC}"
 
-run_lake_project "$voter_current_project" CabolBlaster.Spec
+run_lake_project_targets "$voter_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
-echo -e "${GREEN}✓ Blaster Lake voter-current-fields spec build${NC}"
+echo -e "${GREEN}✓ Blaster Lake voter-current-fields spec/obligations build${NC}"
 
 run_lake_project "$custom_fuel_project" CabolBlaster
 
