@@ -184,8 +184,9 @@ forged-multisig defect, CTF 04 tipjar unbounded-message defect,
 CTF 05 purchase-offer shared-sale defect, CTF 06 tipjar-v2
 token-bloat defect, CTF 07 multisig-treasury-v2 validation-token
 escape defect, CTF 08 lending missing-borrower-payment defect, CTF 09
-multisig-treasury-v3 validation-token double-satisfaction defect, and
-CTF 10 king-of-cardano extra-continuation defect
+multisig-treasury-v3 validation-token double-satisfaction defect,
+CTF 10 king-of-cardano extra-continuation defect, and bank 00
+core-invariant overdraw defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -356,10 +357,12 @@ pinned proof dependencies.
   `test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol`,
   `test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol`,
   `test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol`,
+  `test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol`,
   and
-  `test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol`
-  transcribe the original CTF corpus and encode their defect
-  theorems inside the `.cabol` sources. CTF 03 uses
+  `test/contracts/bank_00_core_invariant_overdraw_defect.cabol`
+  transcribe the original CTF corpus and the first bank-series
+  challenge, and encode their defect theorems inside the `.cabol`
+  sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
   compare datum-carried beneficiary and signed-user payloads without
   forcing them through bytes/int unwrapping. CTF 04 exercises the
@@ -382,12 +385,16 @@ pinned proof dependencies.
   extra-continuation bug: `OverthrowKing` checks one found continuing
   output but does not require exactly one king-script output, allowing
   an additional king output with the attacker's datum alongside the
-  valid unique-NFT continuation.
+  valid unique-NFT continuation. Bank 00 captures the core withdrawal
+  invariant failure: the bank accepts a signed withdrawal whose account
+  continuation carries an overdrawn balance because no withdrawal-bound
+  or non-negative-balance check is enforced.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
-  syntax is added, and make at least one predicate-bearing vesting or
-  minting theorem prove reliably enough for CI.
+  syntax is added, transcode the remaining bank-series challenges
+  (`bank_01` through `bank_13`), and make at least one predicate-bearing
+  vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative

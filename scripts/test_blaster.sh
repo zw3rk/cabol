@@ -991,6 +991,84 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF king defect fixture generation${NC}"
 
+bank_core_src="test/contracts/bank_00_core_invariant_overdraw_defect.cabol"
+bank_core_uplc="$TMPDIR/bank_00_core_invariant_overdraw_defect.uplc"
+bank_core_project="$TMPDIR/blaster-bank-00-core-invariant"
+bank_core_spec="$bank_core_project/CabolBlaster/Spec.lean"
+bank_core_theorems="$bank_core_project/CabolBlaster/Theorems.lean"
+bank_core_manifest="$bank_core_project/manifest.json"
+
+"$CABOL" compile "$bank_core_src" -o "$bank_core_uplc" --blaster "$bank_core_project" >/dev/null
+
+for path in \
+  "$bank_core_project/lakefile.lean" \
+  "$bank_core_project/lean-toolchain" \
+  "$bank_core_project/CabolBlaster.lean" \
+  "$bank_core_project/artifacts/bank_00_core_invariant_overdraw_defect.uplc" \
+  "$bank_core_project/artifacts/bank_00_core_invariant_overdraw_defect.flat" \
+  "$bank_core_project/artifacts/bank_00_core_invariant_overdraw_defect.single-cbor.hex" \
+  "$bank_core_spec" \
+  "$bank_core_theorems" \
+  "$bank_core_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank core Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem signed_owner_can_overdraw_account' \
+  'txSignedBy (cabolPubKeyHash_account_owner_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_remaining_bank_lovelace_of_bank_redeemer ctx ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_negative_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_account_owner_data_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_00_core_invariant_overdraw_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_core_theorems"; then
+    echo -e "${RED}missing bank core Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_core_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50"' \
+  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345650"' \
+  'def cabolPubKeyHash_account_owner_pkh_of_bank_redeemer' \
+  'def cabolData_account_owner_data_of_bank_redeemer' \
+  'def cabolData_attacker_address_of_bank_redeemer' \
+  'def cabolData_negative_balance_of_bank_redeemer' \
+  'def cabolInteger_remaining_bank_lovelace_of_bank_redeemer' \
+  'def cabolInteger_withdrawn_lovelace_of_bank_redeemer' \
+  'def cabolOutputsAtScriptHashCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$bank_core_spec"; then
+    echo -e "${RED}missing bank core Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_core_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-00-CORE-INVARIANT-OVERDRAW-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_00_core_invariant_overdraw_defect.single-cbor.hex"' \
+  '"theorems": ["SIGNED-OWNER-CAN-OVERDRAW-ACCOUNT"]'
+do
+  if ! grep -qF "$expected" "$bank_core_manifest"; then
+    echo -e "${RED}missing bank core manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_core_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank core defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2866,6 +2944,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF multisig-v3 spec build${NC}"
 run_lake_project "$ctf_king_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF king spec build${NC}"
+
+run_lake_project "$bank_core_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank core spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 
