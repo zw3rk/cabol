@@ -519,6 +519,86 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster accepts-from-predicates theorem fixture generation${NC}"
 
+signature_src="test/contracts/blaster_signature_accepts_theorem_test.cabol"
+signature_uplc="$TMPDIR/blaster_signature_accepts_theorem_test.uplc"
+signature_project="$TMPDIR/blaster-signature-accepts"
+signature_spec="$signature_project/CabolBlaster/Spec.lean"
+signature_theorems="$signature_project/CabolBlaster/Theorems.lean"
+signature_manifest="$signature_project/manifest.json"
+
+"$CABOL" compile "$signature_src" -o "$signature_uplc" --blaster "$signature_project" >/dev/null
+
+for path in \
+  "$signature_project/lakefile.lean" \
+  "$signature_project/lean-toolchain" \
+  "$signature_project/CabolBlaster.lean" \
+  "$signature_project/artifacts/blaster_signature_accepts_theorem_test.uplc" \
+  "$signature_project/artifacts/blaster_signature_accepts_theorem_test.flat" \
+  "$signature_project/artifacts/blaster_signature_accepts_theorem_test.single-cbor.hex" \
+  "$signature_spec" \
+  "$signature_theorems" \
+  "$signature_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster signature-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem beneficiary_signature_implies_accepts' \
+  '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
+  'cabolCurrentRedeemerPresent ctx ->' \
+  'cabolValidSignatories ctx ->' \
+  '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
+  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
+  'cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_signature_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$signature_theorems"; then
+    echo -e "${RED}missing signature-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$signature_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolPubKeyHash_beneficiary_pkh' \
+  'match cabolDatumBytesPathField [0] ctx with' \
+  'def cabolBoolHolds (b : Bool) : Prop :=' \
+  'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
+  'match cabolTxInfoDataField 8 ctx with' \
+  '| some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))'
+do
+  if ! grep -qF -- "$expected" "$signature_spec"; then
+    echo -e "${RED}missing signature-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$signature_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-SIGNATURE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_signature_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["BENEFICIARY-SIGNATURE-IMPLIES-ACCEPTS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "beneficiary_signature_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$signature_manifest"; then
+    echo -e "${RED}missing signature-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$signature_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster signature-accepts theorem fixture generation${NC}"
+
 deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
 deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 deadline_project="$TMPDIR/blaster-deadline-accepts"

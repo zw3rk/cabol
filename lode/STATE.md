@@ -361,6 +361,16 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_outputs_at_script_theorem_test` obligations project was
     checked under Lake on 2026-06-07 to confirm the equality-heavy
     emitted obligations compile.
+    A focused `blaster_signature_accepts_theorem_test` fixture now
+    records the next proof-promotion target: a validator that performs
+    `VALIDATE SIGNATURE OF BENEFICIARY-PKH` and states
+    `TRANSACTION SIGNED BY BENEFICIARY-PKH THEN SCRIPT ACCEPTS`.
+    Artifact checks validate the generated theorem, helper, and
+    manifest text, but a 2026-06-07 Lake run reached
+    `CabolBlaster.Spec` and then spent several minutes compiling
+    `CabolBlaster.Obligations`; do not promote it to the strict proof
+    gate until obligation generation/elaboration is reduced or the
+    proof completes within the bounded Lake window.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -404,6 +414,12 @@ Current 2026-06-05 syntax / maintenance round:
     10000 did not reach the theorem tactic quickly enough to promote:
     it spent several minutes in `CabolBlaster.Obligations` before being
     stopped.
+    A 2026-06-07 exploratory run of
+    `blaster_signature_accepts_theorem_test` with prep fuel 10000 and
+    solver timeout 3 likewise compiled `CabolBlaster.Spec` but did not
+    finish `CabolBlaster.Obligations` within several minutes, despite
+    the source theorem containing only the single-signature predicate
+    mirrored by `VALIDATE SIGNATURE`.
     Direct proof-friendly balance lowering remains deferred because
     `isBalanced`, fee-coverage, and order-based lovelace equality
     helpers still hit Blaster's unsupported `Eq` path, but balance is

@@ -316,7 +316,16 @@ paired-`lessThanEqualsInteger` wrapper, and routes signer threshold
 counts through `cabolIntegerAtLeast`. A generated
 `blaster_outputs_at_script_theorem_test` obligations project was
 checked under Lake on 2026-06-07 to confirm equality-heavy emitted
-obligations compile. Generated theorem
+obligations compile. A focused
+`blaster_signature_accepts_theorem_test` fixture now records the next
+proof-promotion target: the validator performs
+`VALIDATE SIGNATURE OF BENEFICIARY-PKH` and the source theorem states
+`TRANSACTION SIGNED BY BENEFICIARY-PKH THEN SCRIPT ACCEPTS`. Artifact
+checks validate its generated theorem, helper, and manifest text, but a
+2026-06-07 Lake run reached `CabolBlaster.Spec` and then spent several
+minutes compiling `CabolBlaster.Obligations`; keep it out of the
+strict proof gate until obligation generation/elaboration is reduced or
+the proof completes within the bounded Lake window. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
@@ -356,6 +365,10 @@ stopped. Direct balance lowering remains deferred because `isBalanced`,
 fee-coverage, and order-based lovelace equality helper experiments
 still hit Blaster's unsupported `Eq` path, but it is not currently
 proven to be the cause of this narrow lowered-fuel falsification.
+A 2026-06-07 exploratory run of
+`blaster_signature_accepts_theorem_test` with prep fuel 10000 and
+solver timeout 3 likewise compiled `CabolBlaster.Spec` but did not
+finish `CabolBlaster.Obligations` within several minutes.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
