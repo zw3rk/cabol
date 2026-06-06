@@ -229,7 +229,7 @@ Current 2026-06-05 syntax / maintenance round:
     defect, CTF 04 tipjar unbounded-message defect, CTF 05
     purchase-offer shared-sale defect, CTF 06 tipjar-v2 token-bloat
     defect, CTF 07 multisig-treasury-v2 validation-token escape
-    defect,
+    defect, CTF 08 lending missing-borrower-payment defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,

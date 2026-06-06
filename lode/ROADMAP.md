@@ -182,8 +182,8 @@ vesting, accepts-from-predicates, CTF 01 sell-nft shared-payment
 defect, CTF 02 vesting defect, and CTF 03 multisig-treasury
 forged-multisig defect, CTF 04 tipjar unbounded-message defect,
 CTF 05 purchase-offer shared-sale defect, CTF 06 tipjar-v2
-token-bloat defect, and CTF 07
-multisig-treasury-v2 validation-token escape defect
+token-bloat defect, CTF 07 multisig-treasury-v2 validation-token
+escape defect, and CTF 08 lending missing-borrower-payment defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -351,8 +351,9 @@ pinned proof dependencies.
   `test/contracts/ctf_04_tipjar_unbounded_message_defect.cabol`,
   `test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol`,
   `test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol`,
+  `test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol`,
   and
-  `test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol`
+  `test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol`
   are the first CTF corpus transcriptions and encode their defect
   theorems inside the `.cabol` sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -366,7 +367,10 @@ pinned proof dependencies.
   validation-token escape step: the multisig `Use` branch accepts a
   fake-treasury spend that pays the validation token to an
   attacker-controlled address instead of burning it or preserving it
-  under a validated multisig continuation.
+  under a validated multisig continuation. CTF 08 captures the lending
+  batch bug: a non-first `Lend` input can continue while the
+  transaction pays the first borrower and pays zero outputs meeting
+  the skipped borrower's requested loan amount.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter

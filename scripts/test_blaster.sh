@@ -770,6 +770,78 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF multisig-v2 defect fixture generation${NC}"
 
+ctf_lending_src="test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol"
+ctf_lending_uplc="$TMPDIR/ctf_08_lending_missing_borrower_payment_defect.uplc"
+ctf_lending_project="$TMPDIR/blaster-ctf-08-lending"
+ctf_lending_spec="$ctf_lending_project/CabolBlaster/Spec.lean"
+ctf_lending_theorems="$ctf_lending_project/CabolBlaster/Theorems.lean"
+ctf_lending_manifest="$ctf_lending_project/manifest.json"
+
+"$CABOL" compile "$ctf_lending_src" -o "$ctf_lending_uplc" --blaster "$ctf_lending_project" >/dev/null
+
+for path in \
+  "$ctf_lending_project/lakefile.lean" \
+  "$ctf_lending_project/lean-toolchain" \
+  "$ctf_lending_project/CabolBlaster.lean" \
+  "$ctf_lending_project/artifacts/ctf_08_lending_missing_borrower_payment_defect.uplc" \
+  "$ctf_lending_project/artifacts/ctf_08_lending_missing_borrower_payment_defect.flat" \
+  "$ctf_lending_project/artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex" \
+  "$ctf_lending_spec" \
+  "$ctf_lending_theorems" \
+  "$ctf_lending_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF lending Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem non_first_lend_input_can_skip_borrower_payment' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_first_borrower_address_of_lending_redeemer ctx) (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_skipped_borrower_address_of_lending_redeemer ctx) (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
+  'isSuccessful (applied_ctf_08_lending_missing_borrower_payment_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_lending_theorems"; then
+    echo -e "${RED}missing CTF lending Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_lending_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_lending_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38"' \
+  'def cabolData_first_borrower_address_of_lending_redeemer' \
+  'def cabolInteger_first_borrowed_amount_of_lending_redeemer' \
+  'def cabolData_skipped_borrower_address_of_lending_redeemer' \
+  'def cabolInteger_skipped_borrowed_amount_of_lending_redeemer' \
+  'def cabolInputsAtScriptHashCount' \
+  'def cabolOutputsAtScriptHashCount' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$ctf_lending_spec"; then
+    echo -e "${RED}missing CTF lending Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_lending_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-08-LENDING-MISSING-BORROWER-PAYMENT-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex"' \
+  '"theorems": ["NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT"]'
+do
+  if ! grep -qF "$expected" "$ctf_lending_manifest"; then
+    echo -e "${RED}missing CTF lending manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_lending_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF lending defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2633,6 +2705,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF tipjar-v2 spec build${NC}"
 run_lake_project "$ctf_multisig_v2_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF multisig-v2 spec build${NC}"
+
+run_lake_project "$ctf_lending_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF lending spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

@@ -1,0 +1,93 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-08-LENDING-MISSING-BORROWER-PAYMENT-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * 08_lending/validators/lending.ak.
+      *
+      * The Lend branch supports batched lending inputs and requires
+      * every script input to use the Lend redeemer. The borrower
+      * payment check, however, is guarded by the current input being
+      * the first script input. A transaction can therefore include a
+      * second lending input, create its continuing lending output, and
+      * omit the ADA payment to that second borrower while the
+      * non-first input still validates.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT LENDING-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-LENDING-INPUTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-LENDING-OUTPUTS    PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-FIRST-PAYMENTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 LENDING-DATUM.
+          05 BORROWER-ADDRESS      USAGE DATA.
+          05 LENDER-ADDRESS        USAGE DATA.
+          05 BORROWED-AMOUNT       PIC S9(18) USAGE LOVELACE.
+          05 INTEREST-BPS          PIC S9(18) USAGE BPS.
+          05 LOAN-DURATION         PIC S9(18) USAGE TIMESTAMP.
+          05 LOAN-END              PIC S9(18) USAGE TIMESTAMP.
+          05 COLLATERAL-ASSET      USAGE DATA.
+          05 REPAID-FLAG           PIC 9(1).
+          05 UNIQUE-ID             PIC S9(18) USAGE COMP-5.
+       01 LENDING-REDEEMER.
+          05 FIRST-BORROWER-ADDRESS   USAGE DATA.
+          05 FIRST-BORROWED-AMOUNT    PIC S9(18) USAGE LOVELACE.
+          05 SKIPPED-BORROWER-ADDRESS USAGE DATA.
+          05 SKIPPED-BORROWED-AMOUNT  PIC S9(18) USAGE LOVELACE.
+       01 LENDING-CONTEXT.
+          05 FILLER     PIC X(1).
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF INPUTS AT SCRIPT-HASH LENDING-SCRIPT COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH LENDING-SCRIPT COUNT 2
+             AND OUTPUTS AT ADDRESS FIRST-BORROWER-ADDRESS OF LENDING-REDEEMER
+                WITH LOVELACE AT LEAST
+                     FIRST-BORROWED-AMOUNT OF LENDING-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT ADDRESS SKIPPED-BORROWER-ADDRESS OF LENDING-REDEEMER
+                WITH LOVELACE AT LEAST
+                     SKIPPED-BORROWED-AMOUNT OF LENDING-REDEEMER
+                COUNT 0
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING LENDING-SCRIPT
+                RETURNING WS-LENDING-INPUTS.
+           IF WS-LENDING-INPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two batched lending inputs"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING LENDING-SCRIPT
+                RETURNING WS-LENDING-OUTPUTS.
+           IF WS-LENDING-OUTPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two lending continuations"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING FIRST-BORROWER-ADDRESS
+                      FIRST-BORROWED-AMOUNT
+                RETURNING WS-FIRST-PAYMENTS.
+           IF WS-FIRST-PAYMENTS < 1
+              REJECT BECAUSE "first borrower not paid"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT CTF-08-LENDING-MISSING-BORROWER-PAYMENT-DEFECT.
