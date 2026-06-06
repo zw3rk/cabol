@@ -688,12 +688,15 @@ blaster_predicate:
       | "INPUTS" ->
           BlasterInputsAtAddressLovelaceAtLeastCount
             (address, minimum, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressLovelaceAtLeastCount
+            (address, minimum, count)
       | "OUTPUTS" ->
           BlasterOutputsAtAddressLovelaceAtLeastCount
             (address, minimum, count)
       | _ ->
           failwith (Printf.sprintf
-            "Expected INPUTS or OUTPUTS before AT ADDRESS, got %s"
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
@@ -707,16 +710,19 @@ blaster_predicate:
            | "INPUTS" ->
                BlasterInputsAtAddressAssetTotalQuantity
                  (address, policy_id, asset_name, expected)
+           | "REFERENCE-INPUTS" ->
+               BlasterReferenceInputsAtAddressAssetTotalQuantity
+                 (address, policy_id, asset_name, expected)
            | "OUTPUTS" ->
                BlasterOutputsAtAddressAssetTotalQuantity
                  (address, policy_id, asset_name, expected)
            | _ ->
                failwith (Printf.sprintf
-                 "Expected INPUTS or OUTPUTS before AT ADDRESS, got %s"
+                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
                  io))
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after INPUTS/OUTPUTS AT ADDRESS ... CONTAINING ASSET, got %s"
+            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT ADDRESS ... CONTAINING ASSET, got %s"
             metric)
     }
   | current = IDENTIFIER IS expected = operand

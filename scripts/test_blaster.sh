@@ -3418,6 +3418,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster inputs-at-address theorem fixture generation${NC}"
 
+reference_inputs_address_src="test/contracts/blaster_reference_inputs_at_address_theorem_test.cabol"
+reference_inputs_address_uplc="$TMPDIR/blaster_reference_inputs_at_address_theorem_test.uplc"
+reference_inputs_address_project="$TMPDIR/blaster-reference-inputs-at-address"
+reference_inputs_address_spec="$reference_inputs_address_project/CabolBlaster/Spec.lean"
+reference_inputs_address_theorems="$reference_inputs_address_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$reference_inputs_address_src" -o "$reference_inputs_address_uplc" --blaster "$reference_inputs_address_project" >/dev/null
+
+for path in \
+  "$reference_inputs_address_project/lakefile.lean" \
+  "$reference_inputs_address_project/lean-toolchain" \
+  "$reference_inputs_address_project/CabolBlaster.lean" \
+  "$reference_inputs_address_project/artifacts/blaster_reference_inputs_at_address_theorem_test.uplc" \
+  "$reference_inputs_address_project/artifacts/blaster_reference_inputs_at_address_theorem_test.flat" \
+  "$reference_inputs_address_project/artifacts/blaster_reference_inputs_at_address_theorem_test.single-cbor.hex" \
+  "$reference_inputs_address_spec" \
+  "$reference_inputs_address_theorems" \
+  "$reference_inputs_address_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster reference-inputs-at-address artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_owner_address_of_offer_datum (ctx : ScriptContext) : Data :=' \
+  'def cabolInteger_min_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolTokenName_sold_asset_name_of_offer_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInputsAtAddressLovelaceAtLeastCount' \
+  'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
+  'def cabolInputsAtAddressAssetTotalQuantity' \
+  'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
+do
+  if ! grep -qF "$expected" "$reference_inputs_address_spec"; then
+    echo -e "${RED}missing reference-inputs-at-address Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_inputs_address_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_owner_address_of_offer_datum' \
+  'opaque cabolInteger_min_lovelace_of_offer_redeemer' \
+  'opaque cabolTokenName_sold_asset_name_of_offer_redeemer'
+do
+  if grep -qF "$forbidden" "$reference_inputs_address_spec"; then
+    echo -e "${RED}unexpected reference-inputs-at-address Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$reference_inputs_address_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_sees_owner_reference_input' \
+  'cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_offer_redeemer ctx' \
+  'theorem spend_success_sees_owner_asset_reference_input' \
+  'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$reference_inputs_address_theorems"; then
+    echo -e "${RED}missing reference-inputs-at-address Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_inputs_address_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster reference-inputs-at-address theorem fixture generation${NC}"
+
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
 cert_project="$TMPDIR/blaster-cert-index"
@@ -4641,6 +4709,10 @@ echo -e "${GREEN}✓ Blaster Lake inputs-at-script asset spec build${NC}"
 run_lake_project "$inputs_address_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake inputs-at-address spec build${NC}"
+
+run_lake_project "$reference_inputs_address_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec build${NC}"
 
 run_lake_project "$cert_data_project" CabolBlaster.Spec
 

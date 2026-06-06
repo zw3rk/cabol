@@ -233,11 +233,13 @@ cheques unbound-key defect, bank 12 free-pass replay defect, and
 bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
-inputs-at-script datum-from, inputs-at-address, reference-inputs-at-script,
+inputs-at-script datum-from, inputs-at-address, reference-inputs-at-address,
+reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
 output datum-field-tag,
-input/reference-input/output datum-hash, input asset-total, output asset-total,
+input/reference-input/output datum-hash, input asset-total,
+reference-input address, output asset-total,
 cert-data-field, cert-current-certificate, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
 proposal-current-fields, stake-credential-data-field,
@@ -367,10 +369,13 @@ allowed to fetch the pinned proof dependencies.
   Input asset-total theorems can assert the matching
   `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
   form over resolved spending inputs.
-  Input address theorems can assert
-  `INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`
-  and `INPUTS AT ADDRESS ... CONTAINING ASSET ... TOTAL-QUANTITY ...`
-  over resolved spending inputs.
+  Input and reference-input address theorems can assert
+  `INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...` /
+  `REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ...
+  COUNT ...` and `INPUTS AT ADDRESS ... CONTAINING ASSET ...
+  TOTAL-QUANTITY ...` / `REFERENCE-INPUTS AT ADDRESS ...
+  CONTAINING ASSET ... TOTAL-QUANTITY ...` over resolved spending and
+  reference inputs.
   Input datum-from theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
   COUNT ...`, mirroring the output whole-datum form over resolved

@@ -791,10 +791,25 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand address)
+        (show_operand minimum)
+        (show_operand count)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
         "INPUTS AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
         (show_operand address)
         (show_operand policy_id)
         (show_operand asset_name)

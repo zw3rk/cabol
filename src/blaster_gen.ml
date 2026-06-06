@@ -284,10 +284,25 @@ let show_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand address)
+        (show_operand minimum)
+        (show_operand count)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
         "INPUTS AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
         (show_operand address)
         (show_operand policy_id)
         (show_operand asset_name)
@@ -469,10 +484,12 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashDatumHashCount _
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
   | BlasterInputsAtAddressLovelaceAtLeastCount _
+  | BlasterReferenceInputsAtAddressLovelaceAtLeastCount _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
   | BlasterInputsAtAddressAssetTotalQuantity _
+  | BlasterReferenceInputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressAssetTotalQuantity _ ->
       None
 
@@ -1292,6 +1309,13 @@ let placeholders_for_predicate ~program = function
        @ integer_placeholders_of_operand count, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand minimum
+       @ integer_placeholders_of_operand count, [],
+       [],
+       data_placeholders_of_operand address)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
@@ -1300,6 +1324,13 @@ let placeholders_for_predicate ~program = function
        [],
        data_placeholders_of_operand address)
   | BlasterInputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
+       [],
+       data_placeholders_of_operand address)
+  | BlasterReferenceInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
        token_name_placeholders_of_operand asset_name,
@@ -2329,6 +2360,13 @@ let predicate_expr ~program = function
         (lean_data_operand address)
         (lean_integer_operand minimum)
         (lean_integer_operand count)
+  | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
+        (lean_data_operand address)
+        (lean_integer_operand minimum)
+        (lean_integer_operand count)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -2341,6 +2379,14 @@ let predicate_expr ~program = function
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
         "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_data_operand address)
+        (lean_bytes_operand policy_id)
+        (lean_token_name_operand asset_name)
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
         (lean_data_operand address)
         (lean_bytes_operand policy_id)
         (lean_token_name_operand asset_name)
