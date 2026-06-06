@@ -496,6 +496,11 @@ blaster_conclusion:
     { BlasterPredicatesImplyAccepts preds }
 
 blaster_predicate:
+  | transaction = IDENTIFIER signed_kw BY
+    signers = separated_nonempty_list(COMMA_DELIM, blaster_field_operand)
+    AT LEAST threshold = operand
+    { expect_keyword "TRANSACTION" transaction;
+      BlasterTransactionSignedByAtLeast (signers, threshold) }
   | transaction = IDENTIFIER signed_kw BY signer = blaster_field_operand
     { expect_keyword "TRANSACTION" transaction;
       BlasterTransactionSignedBy signer }

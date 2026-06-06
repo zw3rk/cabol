@@ -98,6 +98,10 @@ let rec show_operand = function
 let show_predicate = function
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
+  | BlasterTransactionSignedByAtLeast (signers, threshold) ->
+      Printf.sprintf "TRANSACTION SIGNED BY %s AT LEAST %s"
+        (String.concat ", " (List.map show_operand signers))
+        (show_operand threshold)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeStartBefore operand ->
@@ -457,6 +461,7 @@ let predicate_required_purpose = function
   | BlasterCurrentVoterStakePoolKeyHashIs _ ->
       Some Voting
   | BlasterTransactionSignedBy _
+  | BlasterTransactionSignedByAtLeast _
   | BlasterValidityRangeStartAfter _
   | BlasterValidityRangeStartBefore _
   | BlasterValidityRangeEndAfter _
@@ -1187,6 +1192,9 @@ let unique xs =
 
 let placeholders_for_predicate ~program = function
   | BlasterTransactionSignedBy operand -> ([operand], [], [], [], [], [], [])
+  | BlasterTransactionSignedByAtLeast (signers, threshold) ->
+      (signers, [], [],
+       integer_placeholders_of_operand threshold, [], [], [])
   | BlasterValidityRangeStartAfter operand ->
       ([], [], [], integer_placeholders_of_operand operand, [], [], [])
   | BlasterValidityRangeStartBefore operand ->
@@ -2183,6 +2191,15 @@ def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Pro
   match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
   | some range => isEntirelyBefore deadline range = true
   | none => False
+
+def cabolTransactionSignedByCount
+    (signers : List PubKeyHash)
+    (txInfo : TxInfo) : Integer :=
+  match signers with
+  | [] => 0
+  | signer :: rest =>
+      (if txSignedBy signer txInfo then 1 else 0)
+      + cabolTransactionSignedByCount rest txInfo
 |}
     generated_decls
 
@@ -2191,6 +2208,18 @@ let predicate_expr ~program = function
       Printf.sprintf
         "txSignedBy (%s ctx) ctx.scriptContextTxInfo = true"
         (placeholder_pubkey_operand_name operand)
+  | BlasterTransactionSignedByAtLeast (signers, threshold) ->
+      let signer_exprs =
+        signers
+        |> List.map (fun signer ->
+             Printf.sprintf "(%s ctx)"
+               (placeholder_pubkey_operand_name signer))
+        |> String.concat ", "
+      in
+      Printf.sprintf
+        "cabolTransactionSignedByCount [%s] ctx.scriptContextTxInfo >= %s"
+        signer_exprs
+        (lean_integer_operand threshold)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf
         "cabolValidityRangeStartAfter (%s) ctx"

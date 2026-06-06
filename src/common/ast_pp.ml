@@ -620,6 +620,10 @@ let show_script_purpose = function
 let show_blaster_predicate = function
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
+  | BlasterTransactionSignedByAtLeast (signers, threshold) ->
+      Printf.sprintf "TRANSACTION SIGNED BY %s AT LEAST %s"
+        (String.concat ", " (List.map show_operand signers))
+        (show_operand threshold)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeStartBefore operand ->

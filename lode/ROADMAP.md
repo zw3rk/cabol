@@ -136,7 +136,10 @@ bytes tx-id and integer output index; the latter is lowered to a
 decoder-backed `TxOutRef` accessor instead of an opaque reference.
 `REFERENCE-INPUTS CONTAIN ... COUNT ...` uses the same operand forms
 against `txInfoReferenceInputs`, for oracle/reference-input
-properties.
+properties. Transaction signature predicates can assert both the
+single-signer form `TRANSACTION SIGNED BY ...` and the threshold form
+`TRANSACTION SIGNED BY signer-0, signer-1, ... AT LEAST n`, decoding
+signer fields as `PubKeyHash` and threshold fields as integers.
 Reference-input predicates can also assert
 `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
 `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
@@ -213,7 +216,8 @@ The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
 has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
-vesting, accepts-from-predicates, CTF 01 sell-nft shared-payment
+vesting, accepts-from-predicates, threshold signatures,
+CTF 01 sell-nft shared-payment
 defect, CTF 02 vesting defect, and CTF 03 multisig-treasury
 forged-multisig defect, CTF 04 tipjar unbounded-message defect,
 CTF 05 purchase-offer shared-sale defect, CTF 06 tipjar-v2
@@ -233,7 +237,8 @@ cheques unbound-key defect, bank 12 free-pass replay defect, and
 bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
-inputs-at-script datum-from, inputs-at-address, reference-inputs-at-address,
+inputs-at-script datum-from, inputs-at-address, threshold signatures,
+reference-inputs-at-address,
 reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
@@ -435,6 +440,11 @@ allowed to fetch the pinned proof dependencies.
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with
   decoder-backed policy-id, asset-name, and integer quantity fields;
   the `CURRENT-POLICY-ID` policy operand remains supported.
+  Transaction signature theorems can assert
+  `TRANSACTION SIGNED BY signer-0, signer-1, ... AT LEAST n`,
+  lowering signer operands through the same decoder-backed
+  `PubKeyHash` path as single-signer predicates and lowering the
+  threshold through integer theorem operands.
   Spending datum fields and redeemer fields, including
   nested group fields, are decoder-backed, `IF ... THEN SCRIPT ACCEPTS.`
   can express defect/exploit-style acceptance obligations, and a generated

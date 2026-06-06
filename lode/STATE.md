@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 180 unit/regression test contracts in
+2 at top-level + 181 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -156,7 +156,11 @@ Current 2026-06-05 syntax / maintenance round:
     serialized fields are bytes tx-id and integer output index.
     `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same
     selected or decoder-backed `TxOutRef` operands against
-    `txInfoReferenceInputs`.
+    `txInfoReferenceInputs`. Theorem predicates can also assert
+    threshold transaction signatures with
+    `TRANSACTION SIGNED BY signer-0, signer-1, ... AT LEAST n`,
+    decoding signer fields as `PubKeyHash` and the threshold as an
+    integer.
     `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
     `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ...
@@ -287,6 +291,7 @@ Current 2026-06-05 syntax / maintenance round:
     bank 13 almost-there cheque-id defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     inputs-at-script datum-from, inputs-at-address,
+    threshold signatures,
     reference-input-UTxO, reference-inputs-at-address,
     reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,

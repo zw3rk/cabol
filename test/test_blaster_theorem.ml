@@ -81,6 +81,105 @@ END-THEOREM.
 
 |}
 
+let threshold_signatures_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THRESHOLD-SIGNATURES-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MULTISIG-DATUM.
+   05 SIGNER-0 PIC X(56).
+   05 SIGNER-1 PIC X(56).
+01 MULTISIG-REDEEMER.
+   05 SIGNER-2 PIC X(56).
+   05 THRESHOLD PIC S9(18) USAGE COMP-5.
+01 MULTISIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MULTISIG-SUCCESS-HAS-THRESHOLD.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY SIGNER-0 OF MULTISIG-DATUM,
+                                 SIGNER-1 OF MULTISIG-DATUM,
+                                 SIGNER-2 OF MULTISIG-REDEEMER
+           AT LEAST THRESHOLD OF MULTISIG-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-THRESHOLD-SIGNATURES-THEOREM-TEST.
+|}
+
+let threshold_signatures_bad_signer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THRESHOLD-SIGNATURES-BAD-SIGNER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MULTISIG-DATUM.
+   05 SIGNER-0 PIC S9(18) USAGE COMP-5.
+   05 SIGNER-1 PIC X(56).
+01 MULTISIG-REDEEMER.
+   05 THRESHOLD PIC S9(18) USAGE COMP-5.
+01 MULTISIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MULTISIG-SUCCESS-HAS-BAD-SIGNER.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY SIGNER-0 OF MULTISIG-DATUM,
+                                 SIGNER-1 OF MULTISIG-DATUM
+           AT LEAST THRESHOLD OF MULTISIG-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-THRESHOLD-SIGNATURES-BAD-SIGNER-THEOREM-TEST.
+|}
+
+let threshold_signatures_bad_threshold_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THRESHOLD-SIGNATURES-BAD-THRESHOLD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MULTISIG-DATUM.
+   05 SIGNER-0 PIC X(56).
+   05 SIGNER-1 PIC X(56).
+01 MULTISIG-REDEEMER.
+   05 THRESHOLD PIC X(8).
+01 MULTISIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MULTISIG-SUCCESS-HAS-BAD-THRESHOLD.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY SIGNER-0 OF MULTISIG-DATUM,
+                                 SIGNER-1 OF MULTISIG-DATUM
+           AT LEAST THRESHOLD OF MULTISIG-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-THRESHOLD-SIGNATURES-BAD-THRESHOLD-THEOREM-TEST.
+|}
+
 let missing_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -4299,6 +4398,50 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) := by"
 
+let test_generated_threshold_signature_theorem _ =
+  let program = parse threshold_signatures_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_threshold_signatures.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION SIGNED BY SIGNER-0 OF MULTISIG-DATUM, SIGNER-1 OF MULTISIG-DATUM, SIGNER-2 OF MULTISIG-REDEEMER AT LEAST THRESHOLD OF MULTISIG-REDEEMER";
+  assert_contains spec
+    "def cabolPubKeyHash_signer_0_of_multisig_datum (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "def cabolPubKeyHash_signer_1_of_multisig_datum (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "def cabolPubKeyHash_signer_2_of_multisig_redeemer (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "def cabolInteger_threshold_of_multisig_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolTransactionSignedByCount";
+  assert_contains spec
+    "if txSignedBy signer txInfo then 1 else 0";
+  assert_contains lean
+    "cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolPubKeyHash_signer_1_of_multisig_datum ctx), (cabolPubKeyHash_signer_2_of_multisig_redeemer ctx)] ctx.scriptContextTxInfo >= cabolInteger_threshold_of_multisig_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolPubKeyHash_signer_0_of_multisig_datum";
+  assert_not_contains spec
+    "opaque cabolInteger_threshold_of_multisig_redeemer"
+
+let test_generator_rejects_threshold_signature_integer_signer _ =
+  let program = parse threshold_signatures_bad_signer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field SIGNER-0 OF MULTISIG-DATUM is used as PubKeyHash, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_threshold_signature_bytes_threshold _ =
+  let program = parse threshold_signatures_bad_threshold_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field THRESHOLD OF MULTISIG-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_validity_range_endpoint_predicates _ =
   let program = parse (base_contract validity_range_endpoint_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -6487,6 +6630,12 @@ let suite =
     "generated_true_theorem" >:: test_generated_true_theorem;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
+    "generated_threshold_signature_theorem" >::
+      test_generated_threshold_signature_theorem;
+    "generator_rejects_threshold_signature_integer_signer" >::
+      test_generator_rejects_threshold_signature_integer_signer;
+    "generator_rejects_threshold_signature_bytes_threshold" >::
+      test_generator_rejects_threshold_signature_bytes_threshold;
     "generated_validity_range_endpoint_predicates" >::
       test_generated_validity_range_endpoint_predicates;
     "generator_rejects_validity_range_endpoint_bytes_field" >::

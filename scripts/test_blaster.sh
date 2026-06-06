@@ -299,6 +299,89 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster accepts-from-predicates theorem fixture generation${NC}"
 
+threshold_src="test/contracts/blaster_threshold_signatures_theorem_test.cabol"
+threshold_uplc="$TMPDIR/blaster_threshold_signatures_theorem_test.uplc"
+threshold_project="$TMPDIR/blaster-threshold-signatures"
+threshold_spec="$threshold_project/CabolBlaster/Spec.lean"
+threshold_theorems="$threshold_project/CabolBlaster/Theorems.lean"
+threshold_manifest="$threshold_project/manifest.json"
+
+"$CABOL" compile "$threshold_src" -o "$threshold_uplc" --blaster "$threshold_project" >/dev/null
+
+for path in \
+  "$threshold_project/lakefile.lean" \
+  "$threshold_project/lean-toolchain" \
+  "$threshold_project/CabolBlaster.lean" \
+  "$threshold_project/artifacts/blaster_threshold_signatures_theorem_test.uplc" \
+  "$threshold_project/artifacts/blaster_threshold_signatures_theorem_test.flat" \
+  "$threshold_project/artifacts/blaster_threshold_signatures_theorem_test.single-cbor.hex" \
+  "$threshold_spec" \
+  "$threshold_theorems" \
+  "$threshold_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster threshold-signatures artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolPubKeyHash_signer_0_of_multisig_datum' \
+  'match cabolDatumBytesPathField [0] ctx with' \
+  'def cabolPubKeyHash_signer_1_of_multisig_datum' \
+  'match cabolDatumBytesPathField [1] ctx with' \
+  'def cabolPubKeyHash_signer_2_of_multisig_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolInteger_threshold_of_multisig_redeemer' \
+  'match cabolRedeemerIntegerPathField [1] ctx with' \
+  'def cabolTransactionSignedByCount' \
+  'if txSignedBy signer txInfo then 1 else 0'
+do
+  if ! grep -qF "$expected" "$threshold_spec"; then
+    echo -e "${RED}missing threshold-signatures Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$threshold_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolPubKeyHash_signer_0_of_multisig_datum' \
+  'opaque cabolPubKeyHash_signer_2_of_multisig_redeemer' \
+  'opaque cabolInteger_threshold_of_multisig_redeemer'
+do
+  if grep -qF "$forbidden" "$threshold_spec"; then
+    echo -e "${RED}unexpected threshold-signatures Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$threshold_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem multisig_success_has_threshold' \
+  'cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolPubKeyHash_signer_1_of_multisig_datum ctx), (cabolPubKeyHash_signer_2_of_multisig_redeemer ctx)] ctx.scriptContextTxInfo >= cabolInteger_threshold_of_multisig_redeemer ctx' \
+  'isSuccessful (applied_blaster_threshold_signatures_theorem_test.prop ctx) ->'
+do
+  if ! grep -qF "$expected" "$threshold_theorems"; then
+    echo -e "${RED}missing threshold-signatures Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$threshold_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-THRESHOLD-SIGNATURES-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_threshold_signatures_theorem_test.single-cbor.hex"' \
+  '"theorems": ["MULTISIG-SUCCESS-HAS-THRESHOLD"]'
+do
+  if ! grep -qF "$expected" "$threshold_manifest"; then
+    echo -e "${RED}missing threshold-signatures manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$threshold_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster threshold-signatures theorem fixture generation${NC}"
+
 ctf_sell_nft_src="test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol"
 ctf_sell_nft_uplc="$TMPDIR/ctf_01_sell_nft_shared_payment_defect.uplc"
 ctf_sell_nft_project="$TMPDIR/blaster-ctf-01-sell-nft"
@@ -4537,6 +4620,10 @@ echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
 run_lake_project "$accepts_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec build${NC}"
+
+run_lake_project "$threshold_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake threshold-signatures spec build${NC}"
 
 run_lake_project "$ctf_sell_nft_project" CabolBlaster.Spec
 

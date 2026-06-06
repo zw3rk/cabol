@@ -471,6 +471,7 @@ and blaster_conclusion =
 
 and blaster_predicate =
   | BlasterTransactionSignedBy of operand
+  | BlasterTransactionSignedByAtLeast of operand list * operand
   | BlasterValidityRangeStartAfter of operand
   | BlasterValidityRangeStartBefore of operand
   | BlasterValidityRangeEndAfter of operand
