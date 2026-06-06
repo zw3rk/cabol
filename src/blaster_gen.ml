@@ -3099,6 +3099,9 @@ open PlutusCore.UPLC.Utils
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
 
+-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low
+-- fuel can make `SCRIPT ACCEPTS` obligations falsify by evaluator
+-- exhaustion even when the script accepts under a larger budget.
 #prep_uplc %s %s %s %d
 
 %s

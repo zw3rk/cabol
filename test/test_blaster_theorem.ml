@@ -4805,6 +4805,12 @@ let test_generated_true_theorem _ =
   assert_contains rendered "IF SCRIPT ACCEPTS";
   assert_contains rendered "THEN TRUE.";
   assert_contains lean "Source-level statement:\n  SCRIPT ACCEPTS THEN TRUE";
+  assert_contains lean
+    "-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low";
+  assert_contains lean
+    "-- fuel can make `SCRIPT ACCEPTS` obligations falsify by evaluator";
+  assert_contains lean
+    "-- exhaustion even when the script accepts under a larger budget.";
   assert_contains lean "theorem accept_success_is_true :";
   assert_contains lean "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
   assert_contains lean "True := by";

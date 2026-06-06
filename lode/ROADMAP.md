@@ -300,11 +300,16 @@ Single-signer and validity-range theorem predicates now read the same
 serialized TxInfo fields the compiled UPLC reads: signatories from
 TxInfo field 8 and validity range from TxInfo field 7.
 The latest lowered-fuel predicate theorem spike reaches
-`CabolBlaster.Spec` and then falsifies at `CabolBlaster.Theorems` on a
-narrow typed spending context with own input, inline datum, signer,
-finite range, serialized TxInfo predicate helpers, and non-balance
-ledger-shape checks present; the counterexample is still unbalanced,
-so balance support is the next proof lowering target.
+`CabolBlaster.Spec` and then falsifies at `CabolBlaster.Theorems` when
+the fixture is generated with `--blaster-prep-fuel 200`. Replaying the
+same serialized signer/range shape through `pluc` accepts, while Lean
+`.exec` at fuel 200 returns `State.Error`; treat that counterexample as
+a CEK fuel-exhaustion artifact unless reproduced at a sufficient prep
+fuel. Direct balance lowering remains deferred because `isBalanced`,
+Prop equality, `equalsInteger`, fee-coverage, and order-based lovelace
+equality helpers still hit Blaster's unsupported `Eq` path, but it is
+not currently proven to be the cause of this narrow lowered-fuel
+falsification.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is

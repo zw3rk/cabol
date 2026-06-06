@@ -152,7 +152,7 @@ for expected in \
   'by' \
   'blaster (timeout: 10)'
 do
-  if ! grep -qF "$expected" "$theorems"; then
+  if ! grep -qF -- "$expected" "$theorems"; then
     echo -e "${RED}missing Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$theorems" >&2
     exit 1
@@ -177,7 +177,7 @@ for expected in \
   '| some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)' \
   'def cabolValidityRangeStartAfter'
 do
-  if ! grep -qF "$expected" "$spec"; then
+  if ! grep -qF -- "$expected" "$spec"; then
     echo -e "${RED}missing Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$spec" >&2
     exit 1
@@ -197,7 +197,7 @@ for expected in \
   '"spec": "CabolBlaster/Spec.lean"' \
   '"theorems": "CabolBlaster/Theorems.lean"'
 do
-  if ! grep -qF "$expected" "$manifest"; then
+  if ! grep -qF -- "$expected" "$manifest"; then
     echo -e "${RED}missing manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$manifest" >&2
     exit 1
@@ -233,12 +233,15 @@ done
 
 for expected in \
   'theorem accept_success_is_true' \
+  '-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low' \
+  '-- fuel can make `SCRIPT ACCEPTS` obligations falsify by evaluator' \
+  '-- exhaustion even when the script accepts under a larger budget.' \
   '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testValidator spendingInputs 10000' \
   'isSuccessful (applied_blaster_true_theorem_test.prop ctx) ->' \
   'True := by' \
   'blaster (timeout: 10)'
 do
-  if ! grep -qF "$expected" "$proof_theorems"; then
+  if ! grep -qF -- "$expected" "$proof_theorems"; then
     echo -e "${RED}missing proof Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proof_theorems" >&2
     exit 1
@@ -251,7 +254,7 @@ for expected in \
   '"prepFuel": 10000' \
   '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]'
 do
-  if ! grep -qF "$expected" "$proof_manifest"; then
+  if ! grep -qF -- "$expected" "$proof_manifest"; then
     echo -e "${RED}missing proof manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$proof_manifest" >&2
     exit 1
@@ -273,14 +276,14 @@ do
   if [[ "$expected" == '"prepFuel": 200' ]]; then
     target="$custom_fuel_manifest"
   fi
-  if ! grep -qF "$expected" "$target"; then
+  if ! grep -qF -- "$expected" "$target"; then
     echo -e "${RED}missing custom Blaster prep fuel text:${NC} $expected" >&2
     sed 's/^/  /' "$target" >&2
     exit 1
   fi
 done
 
-if grep -qF 'spendingInputs 10000' "$custom_fuel_theorems"; then
+if grep -qF -- 'spendingInputs 10000' "$custom_fuel_theorems"; then
   echo -e "${RED}custom Blaster prep fuel kept default #prep_uplc fuel${NC}" >&2
   sed 's/^/  /' "$custom_fuel_theorems" >&2
   exit 1
@@ -345,7 +348,7 @@ for expected in \
   'isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx) := by' \
   'blaster (timeout: 10)'
 do
-  if ! grep -qF "$expected" "$accepts_theorems"; then
+  if ! grep -qF -- "$expected" "$accepts_theorems"; then
     echo -e "${RED}missing accepts-from-predicates Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$accepts_theorems" >&2
     exit 1
@@ -362,7 +365,7 @@ for expected in \
   'def cabolInteger_deadline_timestamp' \
   'match cabolDatumIntegerPathField [1] ctx with'
 do
-  if ! grep -qF "$expected" "$accepts_spec"; then
+  if ! grep -qF -- "$expected" "$accepts_spec"; then
     echo -e "${RED}missing accepts-from-predicates Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$accepts_spec" >&2
     exit 1
@@ -374,7 +377,7 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
   '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]'
 do
-  if ! grep -qF "$expected" "$accepts_manifest"; then
+  if ! grep -qF -- "$expected" "$accepts_manifest"; then
     echo -e "${RED}missing accepts-from-predicates manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$accepts_manifest" >&2
     exit 1
@@ -421,7 +424,7 @@ for expected in \
   'def cabolTransactionSignedByCount' \
   'if txSignedBy signer txInfo then 1 else 0'
 do
-  if ! grep -qF "$expected" "$threshold_spec"; then
+  if ! grep -qF -- "$expected" "$threshold_spec"; then
     echo -e "${RED}missing threshold-signatures Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$threshold_spec" >&2
     exit 1
@@ -433,7 +436,7 @@ for forbidden in \
   'opaque cabolPubKeyHash_signer_2_of_multisig_redeemer' \
   'opaque cabolInteger_threshold_of_multisig_redeemer'
 do
-  if grep -qF "$forbidden" "$threshold_spec"; then
+  if grep -qF -- "$forbidden" "$threshold_spec"; then
     echo -e "${RED}unexpected threshold-signatures Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$threshold_spec" >&2
     exit 1
@@ -445,7 +448,7 @@ for expected in \
   'cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolPubKeyHash_signer_1_of_multisig_datum ctx), (cabolPubKeyHash_signer_2_of_multisig_redeemer ctx)] ctx.scriptContextTxInfo >= cabolInteger_threshold_of_multisig_redeemer ctx' \
   'isSuccessful (applied_blaster_threshold_signatures_theorem_test.prop ctx) ->'
 do
-  if ! grep -qF "$expected" "$threshold_theorems"; then
+  if ! grep -qF -- "$expected" "$threshold_theorems"; then
     echo -e "${RED}missing threshold-signatures Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$threshold_theorems" >&2
     exit 1
@@ -457,7 +460,7 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_threshold_signatures_theorem_test.single-cbor.hex"' \
   '"theorems": ["MULTISIG-SUCCESS-HAS-THRESHOLD"]'
 do
-  if ! grep -qF "$expected" "$threshold_manifest"; then
+  if ! grep -qF -- "$expected" "$threshold_manifest"; then
     echo -e "${RED}missing threshold-signatures manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$threshold_manifest" >&2
     exit 1
@@ -497,7 +500,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_ctf_01_sell_nft_shared_payment_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_sell_nft_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_sell_nft_theorems"; then
     echo -e "${RED}missing CTF sell-nft Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_sell_nft_theorems" >&2
     exit 1
@@ -512,7 +515,7 @@ for expected in \
   'def cabolData_seller_address_of_sale_datum' \
   'def cabolInteger_price_lovelace_of_sale_datum'
 do
-  if ! grep -qF "$expected" "$ctf_sell_nft_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_sell_nft_spec"; then
     echo -e "${RED}missing CTF sell-nft Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_sell_nft_spec" >&2
     exit 1
@@ -524,7 +527,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_01_sell_nft_shared_payment_defect.single-cbor.hex"' \
   '"theorems": ["ONE-PAYMENT-CAN-WITNESS-SALE"]'
 do
-  if ! grep -qF "$expected" "$ctf_sell_nft_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_sell_nft_manifest"; then
     echo -e "${RED}missing CTF sell-nft manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_sell_nft_manifest" >&2
     exit 1
@@ -566,7 +569,7 @@ for expected in \
   'cabolValidityRangeEndAfter (cabolInteger_lock_until_timestamp ctx) ctx ->' \
   'isSuccessful (applied_ctf_02_vesting_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_vesting_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_vesting_theorems"; then
     echo -e "${RED}missing CTF vesting Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_vesting_theorems" >&2
     exit 1
@@ -580,7 +583,7 @@ for expected in \
   '| some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline finish)' \
   'def cabolInteger_lock_until_timestamp'
 do
-  if ! grep -qF "$expected" "$ctf_vesting_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_vesting_spec"; then
     echo -e "${RED}missing CTF vesting Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_vesting_spec" >&2
     exit 1
@@ -592,7 +595,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_02_vesting_defect.single-cbor.hex"' \
   '"theorems": ["EARLY-WINDOW-CAN-UNLOCK"]'
 do
-  if ! grep -qF "$expected" "$ctf_vesting_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_vesting_manifest"; then
     echo -e "${RED}missing CTF vesting manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_vesting_manifest" >&2
     exit 1
@@ -635,7 +638,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_beneficiary_address_of_treasury_redeemer ctx) (cabolInteger_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_ctf_03_multisig_treasury_forged_multisig_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_treasury_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_treasury_theorems"; then
     echo -e "${RED}missing CTF multisig-treasury Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_treasury_theorems" >&2
     exit 1
@@ -651,7 +654,7 @@ for expected in \
   'def cabolInteger_release_value_of_treasury_redeemer' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$ctf_treasury_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_treasury_spec"; then
     echo -e "${RED}missing CTF multisig-treasury Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_treasury_spec" >&2
     exit 1
@@ -663,7 +666,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_03_multisig_treasury_forged_multisig_defect.single-cbor.hex"' \
   '"theorems": ["FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY"]'
 do
-  if ! grep -qF "$expected" "$ctf_treasury_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_treasury_manifest"; then
     echo -e "${RED}missing CTF multisig-treasury manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_treasury_manifest" >&2
     exit 1
@@ -706,7 +709,7 @@ for expected in \
   'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_required_lovelace_of_tip_redeemer ctx ->' \
   'isSuccessful (applied_ctf_04_tipjar_unbounded_message_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_tipjar_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_tipjar_theorems"; then
     echo -e "${RED}missing CTF tipjar Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_tipjar_theorems" >&2
     exit 1
@@ -722,7 +725,7 @@ for expected in \
   'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity'
 do
-  if ! grep -qF "$expected" "$ctf_tipjar_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_tipjar_spec"; then
     echo -e "${RED}missing CTF tipjar Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_tipjar_spec" >&2
     exit 1
@@ -734,7 +737,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_04_tipjar_unbounded_message_defect.single-cbor.hex"' \
   '"theorems": ["UNBOUNDED-MESSAGE-CAN-CONTINUE-TIPJAR"]'
 do
-  if ! grep -qF "$expected" "$ctf_tipjar_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_tipjar_manifest"; then
     echo -e "${RED}missing CTF tipjar manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_tipjar_manifest" >&2
     exit 1
@@ -774,7 +777,7 @@ for expected in \
   'cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_ctf_05_purchase_offer_shared_sale_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_purchase_offer_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_purchase_offer_theorems"; then
     echo -e "${RED}missing CTF purchase-offer Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_purchase_offer_theorems" >&2
     exit 1
@@ -788,7 +791,7 @@ for expected in \
   'def cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer' \
   'def cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer'
 do
-  if ! grep -qF "$expected" "$ctf_purchase_offer_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_purchase_offer_spec"; then
     echo -e "${RED}missing CTF purchase-offer Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_purchase_offer_spec" >&2
     exit 1
@@ -800,7 +803,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_05_purchase_offer_shared_sale_defect.single-cbor.hex"' \
   '"theorems": ["ONE-SALE-OUTPUT-CAN-WITNESS-OFFER"]'
 do
-  if ! grep -qF "$expected" "$ctf_purchase_offer_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_purchase_offer_manifest"; then
     echo -e "${RED}missing CTF purchase-offer manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_purchase_offer_manifest" >&2
     exit 1
@@ -844,7 +847,7 @@ for expected in \
   'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script (cabolBytes_junk_policy_id_of_tip_redeemer ctx) (cabolTokenName_junk_asset_name_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_junk_quantity_of_tip_redeemer ctx ->' \
   'isSuccessful (applied_ctf_06_tipjar_v2_token_bloat_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_tipjar_v2_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_tipjar_v2_theorems"; then
     echo -e "${RED}missing CTF tipjar-v2 Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_tipjar_v2_theorems" >&2
     exit 1
@@ -861,7 +864,7 @@ for expected in \
   'def cabolData_updated_messages_of_tip_redeemer' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity'
 do
-  if ! grep -qF "$expected" "$ctf_tipjar_v2_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_tipjar_v2_spec"; then
     echo -e "${RED}missing CTF tipjar-v2 Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_tipjar_v2_spec" >&2
     exit 1
@@ -873,7 +876,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_06_tipjar_v2_token_bloat_defect.single-cbor.hex"' \
   '"theorems": ["TOKEN-BLOAT-CAN-CONTINUE-TIPJAR"]'
 do
-  if ! grep -qF "$expected" "$ctf_tipjar_v2_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_tipjar_v2_manifest"; then
     echo -e "${RED}missing CTF tipjar-v2 manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_tipjar_v2_manifest" >&2
     exit 1
@@ -916,7 +919,7 @@ for expected in \
   'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_multisig_redeemer ctx) (cabolBytes_validation_policy_id_of_multisig_redeemer ctx) (cabolTokenName_validation_token_name_of_multisig_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_ctf_07_multisig_treasury_v2_token_escape_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_multisig_v2_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_multisig_v2_theorems"; then
     echo -e "${RED}missing CTF multisig-v2 Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_multisig_v2_theorems" >&2
     exit 1
@@ -934,7 +937,7 @@ for expected in \
   'def cabolOutputsAtScriptHashCount' \
   'def cabolOutputsAtAddressAssetTotalQuantity'
 do
-  if ! grep -qF "$expected" "$ctf_multisig_v2_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_multisig_v2_spec"; then
     echo -e "${RED}missing CTF multisig-v2 Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_multisig_v2_spec" >&2
     exit 1
@@ -946,7 +949,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_07_multisig_treasury_v2_token_escape_defect.single-cbor.hex"' \
   '"theorems": ["VALIDATION-TOKEN-CAN-ESCAPE-MULTISIG"]'
 do
-  if ! grep -qF "$expected" "$ctf_multisig_v2_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_multisig_v2_manifest"; then
     echo -e "${RED}missing CTF multisig-v2 manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_multisig_v2_manifest" >&2
     exit 1
@@ -989,7 +992,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_skipped_borrower_address_of_lending_redeemer ctx) (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
   'isSuccessful (applied_ctf_08_lending_missing_borrower_payment_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_lending_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_lending_theorems"; then
     echo -e "${RED}missing CTF lending Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_lending_theorems" >&2
     exit 1
@@ -1006,7 +1009,7 @@ for expected in \
   'def cabolOutputsAtScriptHashCount' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$ctf_lending_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_lending_spec"; then
     echo -e "${RED}missing CTF lending Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_lending_spec" >&2
     exit 1
@@ -1018,7 +1021,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex"' \
   '"theorems": ["NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT"]'
 do
-  if ! grep -qF "$expected" "$ctf_lending_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_lending_manifest"; then
     echo -e "${RED}missing CTF lending manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_lending_manifest" >&2
     exit 1
@@ -1062,7 +1065,7 @@ for expected in \
   'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_token_redeemer ctx) (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_ctf_09_multisig_treasury_v3_double_satisfaction_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_multisig_v3_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_multisig_v3_theorems"; then
     echo -e "${RED}missing CTF multisig-v3 Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_multisig_v3_theorems" >&2
     exit 1
@@ -1081,7 +1084,7 @@ for expected in \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
   'def cabolOutputsAtAddressAssetTotalQuantity'
 do
-  if ! grep -qF "$expected" "$ctf_multisig_v3_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_multisig_v3_spec"; then
     echo -e "${RED}missing CTF multisig-v3 Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_multisig_v3_spec" >&2
     exit 1
@@ -1093,7 +1096,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.single-cbor.hex"' \
   '"theorems": ["VALIDATION-TOKEN-MINT-CAN-BE-STOLEN"]'
 do
-  if ! grep -qF "$expected" "$ctf_multisig_v3_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_multisig_v3_manifest"; then
     echo -e "${RED}missing CTF multisig-v3 manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_multisig_v3_manifest" >&2
     exit 1
@@ -1136,7 +1139,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_previous_king_address_of_king_redeemer ctx) (cabolInteger_previous_bid_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_ctf_10_king_of_cardano_extra_continuation_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$ctf_king_theorems"; then
+  if ! grep -qF -- "$expected" "$ctf_king_theorems"; then
     echo -e "${RED}missing CTF king Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_king_theorems" >&2
     exit 1
@@ -1155,7 +1158,7 @@ for expected in \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$ctf_king_spec"; then
+  if ! grep -qF -- "$expected" "$ctf_king_spec"; then
     echo -e "${RED}missing CTF king Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_king_spec" >&2
     exit 1
@@ -1167,7 +1170,7 @@ for expected in \
   '"singleCborHex": "artifacts/ctf_10_king_of_cardano_extra_continuation_defect.single-cbor.hex"' \
   '"theorems": ["OVERTHROW-CAN-CREATE-EXTRA-KING-CONTINUATION"]'
 do
-  if ! grep -qF "$expected" "$ctf_king_manifest"; then
+  if ! grep -qF -- "$expected" "$ctf_king_manifest"; then
     echo -e "${RED}missing CTF king manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_king_manifest" >&2
     exit 1
@@ -1212,7 +1215,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_00_core_invariant_overdraw_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_core_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_core_theorems"; then
     echo -e "${RED}missing bank core Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_core_theorems" >&2
     exit 1
@@ -1233,7 +1236,7 @@ for expected in \
   'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$bank_core_spec"; then
+  if ! grep -qF -- "$expected" "$bank_core_spec"; then
     echo -e "${RED}missing bank core Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_core_spec" >&2
     exit 1
@@ -1245,7 +1248,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_00_core_invariant_overdraw_defect.single-cbor.hex"' \
   '"theorems": ["SIGNED-OWNER-CAN-OVERDRAW-ACCOUNT"]'
 do
-  if ! grep -qF "$expected" "$bank_core_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_core_manifest"; then
     echo -e "${RED}missing bank core manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_core_manifest" >&2
     exit 1
@@ -1288,7 +1291,7 @@ for expected in \
   'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_bank_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_bank_lovelace_after_of_bank_redeemer ctx ->' \
   'isSuccessful (applied_bank_01_deposit_owner_takeover_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_deposit_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_deposit_theorems"; then
     echo -e "${RED}missing bank deposit Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_deposit_theorems" >&2
     exit 1
@@ -1306,7 +1309,7 @@ for expected in \
   'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity'
 do
-  if ! grep -qF "$expected" "$bank_deposit_spec"; then
+  if ! grep -qF -- "$expected" "$bank_deposit_spec"; then
     echo -e "${RED}missing bank deposit Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_deposit_spec" >&2
     exit 1
@@ -1318,7 +1321,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_01_deposit_owner_takeover_defect.single-cbor.hex"' \
   '"theorems": ["DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER"]'
 do
-  if ! grep -qF "$expected" "$bank_deposit_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_deposit_manifest"; then
     echo -e "${RED}missing bank deposit manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_deposit_manifest" >&2
     exit 1
@@ -1363,7 +1366,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_02_mutual_exclusion_increase_branch_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_mutual_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_mutual_theorems"; then
     echo -e "${RED}missing bank mutual-exclusion Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_mutual_theorems" >&2
     exit 1
@@ -1384,7 +1387,7 @@ for expected in \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$bank_mutual_spec"; then
+  if ! grep -qF -- "$expected" "$bank_mutual_spec"; then
     echo -e "${RED}missing bank mutual-exclusion Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_mutual_spec" >&2
     exit 1
@@ -1396,7 +1399,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_02_mutual_exclusion_increase_branch_defect.single-cbor.hex"' \
   '"theorems": ["INCREASE-BRANCH-CAN-SPEND-WITHDRAWAL"]'
 do
-  if ! grep -qF "$expected" "$bank_mutual_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_mutual_manifest"; then
     echo -e "${RED}missing bank mutual-exclusion manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_mutual_manifest" >&2
     exit 1
@@ -1442,7 +1445,7 @@ for expected in \
   'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_03_increase_balance_without_deposit_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_increase_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_increase_theorems"; then
     echo -e "${RED}missing bank increase-balance Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_increase_theorems" >&2
     exit 1
@@ -1459,7 +1462,7 @@ for expected in \
   'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolOutputsAtScriptHashDatumFieldEqualsCount'
 do
-  if ! grep -qF "$expected" "$bank_increase_spec"; then
+  if ! grep -qF -- "$expected" "$bank_increase_spec"; then
     echo -e "${RED}missing bank increase-balance Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_increase_spec" >&2
     exit 1
@@ -1471,7 +1474,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_03_increase_balance_without_deposit_defect.single-cbor.hex"' \
   '"theorems": ["INCREASE-BRANCH-CAN-MINT-ACCOUNT-BALANCE"]'
 do
-  if ! grep -qF "$expected" "$bank_increase_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_increase_manifest"; then
     echo -e "${RED}missing bank increase-balance manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_increase_manifest" >&2
     exit 1
@@ -1519,7 +1522,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_04_lifecycle_forged_account_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_lifecycle_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_lifecycle_theorems"; then
     echo -e "${RED}missing bank lifecycle Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_lifecycle_theorems" >&2
     exit 1
@@ -1542,7 +1545,7 @@ for expected in \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$bank_lifecycle_spec"; then
+  if ! grep -qF -- "$expected" "$bank_lifecycle_spec"; then
     echo -e "${RED}missing bank lifecycle Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_lifecycle_spec" >&2
     exit 1
@@ -1554,7 +1557,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_04_lifecycle_forged_account_defect.single-cbor.hex"' \
   '"theorems": ["FORGED-ACCOUNT-CAN-DRAIN-BANK"]'
 do
-  if ! grep -qF "$expected" "$bank_lifecycle_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_lifecycle_manifest"; then
     echo -e "${RED}missing bank lifecycle manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_lifecycle_manifest" >&2
     exit 1
@@ -1604,7 +1607,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_05_misconfiguration_fake_config_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_misconfig_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_misconfig_theorems"; then
     echo -e "${RED}missing bank misconfiguration Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_misconfig_theorems" >&2
     exit 1
@@ -1628,7 +1631,7 @@ for expected in \
   'def cabolInteger_bank_lovelace_after_of_bank_redeemer' \
   'def cabolInteger_withdrawn_lovelace_of_bank_redeemer'
 do
-  if ! grep -qF "$expected" "$bank_misconfig_spec"; then
+  if ! grep -qF -- "$expected" "$bank_misconfig_spec"; then
     echo -e "${RED}missing bank misconfiguration Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_misconfig_spec" >&2
     exit 1
@@ -1640,7 +1643,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_05_misconfiguration_fake_config_defect.single-cbor.hex"' \
   '"theorems": ["FAKE-CONFIG-CAN-DRAIN-BANK"]'
 do
-  if ! grep -qF "$expected" "$bank_misconfig_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_misconfig_manifest"; then
     echo -e "${RED}missing bank misconfiguration manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_misconfig_manifest" >&2
     exit 1
@@ -1682,7 +1685,7 @@ for expected in \
   'cabolMintCurrentPolicyAssetTotalQuantity ("A") ctx = 2 ->' \
   'isSuccessful (applied_bank_06_free_mint_extra_account_token_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_free_mint_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_free_mint_theorems"; then
     echo -e "${RED}missing bank free-mint Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_free_mint_theorems" >&2
     exit 1
@@ -1697,7 +1700,7 @@ for expected in \
   'def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=' \
   'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
 do
-  if ! grep -qF "$expected" "$bank_free_mint_spec"; then
+  if ! grep -qF -- "$expected" "$bank_free_mint_spec"; then
     echo -e "${RED}missing bank free-mint Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_free_mint_spec" >&2
     exit 1
@@ -1709,7 +1712,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_06_free_mint_extra_account_token_defect.single-cbor.hex"' \
   '"theorems": ["BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN"]'
 do
-  if ! grep -qF "$expected" "$bank_free_mint_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_free_mint_manifest"; then
     echo -e "${RED}missing bank free-mint manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_free_mint_manifest" >&2
     exit 1
@@ -1753,7 +1756,7 @@ for expected in \
   'cabolMintAssetTotalQuantity ("57575757575757575757575757575757575757575757575757575757") ("A") ctx = 0 ->' \
   'isSuccessful (applied_bank_07_no_mint_no_problem_token_escape_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_token_escape_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_token_escape_theorems"; then
     echo -e "${RED}missing bank token-escape Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_token_escape_theorems" >&2
     exit 1
@@ -1773,7 +1776,7 @@ for expected in \
   'def cabolOutputsAtAddressAssetTotalQuantity' \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
 do
-  if ! grep -qF "$expected" "$bank_token_escape_spec"; then
+  if ! grep -qF -- "$expected" "$bank_token_escape_spec"; then
     echo -e "${RED}missing bank token-escape Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_token_escape_spec" >&2
     exit 1
@@ -1785,7 +1788,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_07_no_mint_no_problem_token_escape_defect.single-cbor.hex"' \
   '"theorems": ["ACCOUNT-TOKEN-CAN-LEAVE-CONTINUING-ACCOUNT"]'
 do
-  if ! grep -qF "$expected" "$bank_token_escape_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_token_escape_manifest"; then
     echo -e "${RED}missing bank token-escape manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_token_escape_manifest" >&2
     exit 1
@@ -1830,7 +1833,7 @@ for expected in \
   'cabolMintAssetTotalQuantity ("58585858585858585858585858585858585858585858585858585858") ("A") ctx = 0 ->' \
   'isSuccessful (applied_bank_08_self_collision_token_escape_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_self_collision_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_self_collision_theorems"; then
     echo -e "${RED}missing bank self-collision Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_self_collision_theorems" >&2
     exit 1
@@ -1850,7 +1853,7 @@ for expected in \
   'def cabolOutputsAtAddressAssetTotalQuantity' \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
 do
-  if ! grep -qF "$expected" "$bank_self_collision_spec"; then
+  if ! grep -qF -- "$expected" "$bank_self_collision_spec"; then
     echo -e "${RED}missing bank self-collision Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_self_collision_spec" >&2
     exit 1
@@ -1862,7 +1865,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_08_self_collision_token_escape_defect.single-cbor.hex"' \
   '"theorems": ["SELF-COLLISION-CAN-ESCAPE-ACCOUNT-TOKEN"]'
 do
-  if ! grep -qF "$expected" "$bank_self_collision_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_self_collision_manifest"; then
     echo -e "${RED}missing bank self-collision manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_self_collision_manifest" >&2
     exit 1
@@ -1911,7 +1914,7 @@ for expected in \
   'cabolMintAssetTotalQuantity ("59595959595959595959595959595959595959595959595959595959") ("A") ctx = 0 ->' \
   'isSuccessful (applied_bank_09_twin_bank_double_satisfaction_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_twin_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_twin_theorems"; then
     echo -e "${RED}missing bank twin-bank Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_twin_theorems" >&2
     exit 1
@@ -1933,7 +1936,7 @@ for expected in \
   'def cabolCurrentSpendingUtxoIs (expected : TxOutRef) (ctx : ScriptContext) : Prop :=' \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
 do
-  if ! grep -qF "$expected" "$bank_twin_spec"; then
+  if ! grep -qF -- "$expected" "$bank_twin_spec"; then
     echo -e "${RED}missing bank twin-bank Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_twin_spec" >&2
     exit 1
@@ -1945,7 +1948,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex"' \
   '"theorems": ["TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL"]'
 do
-  if ! grep -qF "$expected" "$bank_twin_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_twin_manifest"; then
     echo -e "${RED}missing bank twin-bank manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_twin_manifest" >&2
     exit 1
@@ -1993,7 +1996,7 @@ for expected in \
   'cabolMintAssetTotalQuantity ("60606060606060606060606060606060606060606060606060606060") ("A") ctx = 0 ->' \
   'isSuccessful (applied_bank_10_transfer_negative_second_output_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_transfer_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_transfer_theorems"; then
     echo -e "${RED}missing bank transfer Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_transfer_theorems" >&2
     exit 1
@@ -2015,7 +2018,7 @@ for expected in \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
 do
-  if ! grep -qF "$expected" "$bank_transfer_spec"; then
+  if ! grep -qF -- "$expected" "$bank_transfer_spec"; then
     echo -e "${RED}missing bank transfer Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_transfer_spec" >&2
     exit 1
@@ -2027,7 +2030,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_10_transfer_negative_second_output_defect.single-cbor.hex"' \
   '"theorems": ["TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT"]'
 do
-  if ! grep -qF "$expected" "$bank_transfer_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_transfer_manifest"; then
     echo -e "${RED}missing bank transfer manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_transfer_manifest" >&2
     exit 1
@@ -2075,7 +2078,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_11_cheques_unbound_key_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_cheques_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_cheques_theorems"; then
     echo -e "${RED}missing bank cheques Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_cheques_theorems" >&2
     exit 1
@@ -2094,7 +2097,7 @@ for expected in \
   'def cabolInteger_bank_lovelace_after_of_account_redeemer' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$bank_cheques_spec"; then
+  if ! grep -qF -- "$expected" "$bank_cheques_spec"; then
     echo -e "${RED}missing bank cheques Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_cheques_spec" >&2
     exit 1
@@ -2106,7 +2109,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex"' \
   '"theorems": ["ATTACKER-CHEQUE-KEY-CAN-SPEND-VICTIM-ACCOUNT"]'
 do
-  if ! grep -qF "$expected" "$bank_cheques_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_cheques_manifest"; then
     echo -e "${RED}missing bank cheques manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_cheques_manifest" >&2
     exit 1
@@ -2154,7 +2157,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_12_free_pass_replay_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_replay_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_replay_theorems"; then
     echo -e "${RED}missing bank replay Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_replay_theorems" >&2
     exit 1
@@ -2173,7 +2176,7 @@ for expected in \
   'def cabolInteger_bank_lovelace_after_of_account_redeemer' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$bank_replay_spec"; then
+  if ! grep -qF -- "$expected" "$bank_replay_spec"; then
     echo -e "${RED}missing bank replay Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_replay_spec" >&2
     exit 1
@@ -2185,7 +2188,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_12_free_pass_replay_defect.single-cbor.hex"' \
   '"theorems": ["REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN"]'
 do
-  if ! grep -qF "$expected" "$bank_replay_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_replay_manifest"; then
     echo -e "${RED}missing bank replay manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_replay_manifest" >&2
     exit 1
@@ -2233,7 +2236,7 @@ for expected in \
   'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
   'isSuccessful (applied_bank_13_almost_there_cheque_id_defect.prop ctx) := by'
 do
-  if ! grep -qF "$expected" "$bank_cheque_id_theorems"; then
+  if ! grep -qF -- "$expected" "$bank_cheque_id_theorems"; then
     echo -e "${RED}missing bank cheque-id Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_cheque_id_theorems" >&2
     exit 1
@@ -2252,7 +2255,7 @@ for expected in \
   'def cabolData_valid_cheque_ids_after_of_account_redeemer' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount'
 do
-  if ! grep -qF "$expected" "$bank_cheque_id_spec"; then
+  if ! grep -qF -- "$expected" "$bank_cheque_id_spec"; then
     echo -e "${RED}missing bank cheque-id Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$bank_cheque_id_spec" >&2
     exit 1
@@ -2264,7 +2267,7 @@ for expected in \
   '"singleCborHex": "artifacts/bank_13_almost_there_cheque_id_defect.single-cbor.hex"' \
   '"theorems": ["AMOUNT-SIGNATURE-CAN-USE-DIFFERENT-CHEQUE-ID"]'
 do
-  if ! grep -qF "$expected" "$bank_cheque_id_manifest"; then
+  if ! grep -qF -- "$expected" "$bank_cheque_id_manifest"; then
     echo -e "${RED}missing bank cheque-id manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_cheque_id_manifest" >&2
     exit 1
@@ -2305,7 +2308,7 @@ for expected in \
   'def cabolInteger_claim_after_timestamp_of_claim_of_claim_redeemer' \
   'match cabolRedeemerIntegerPathField [0, 0] ctx with'
 do
-  if ! grep -qF "$expected" "$redeemer_spec"; then
+  if ! grep -qF -- "$expected" "$redeemer_spec"; then
     echo -e "${RED}missing redeemer Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$redeemer_spec" >&2
     exit 1
@@ -2345,7 +2348,7 @@ for expected in \
   'def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
   'cabolDataConstrTagIs expected ctx.scriptContextRedeemer'
 do
-  if ! grep -qF "$expected" "$redeemer_tag_spec"; then
+  if ! grep -qF -- "$expected" "$redeemer_tag_spec"; then
     echo -e "${RED}missing current-redeemer-tag Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$redeemer_tag_spec" >&2
     exit 1
@@ -2356,7 +2359,7 @@ for expected in \
   'theorem spend_success_uses_current_redeemer_tag' \
   'cabolCurrentRedeemerConstrTagIs (cabolInteger_expected_redeemer_tag_of_spend_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$redeemer_tag_theorems"; then
+  if ! grep -qF -- "$expected" "$redeemer_tag_theorems"; then
     echo -e "${RED}missing current-redeemer-tag Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$redeemer_tag_theorems" >&2
     exit 1
@@ -2400,7 +2403,7 @@ for expected in \
   'def cabolInteger_expected_payload_tag_of_spend_redeemer' \
   'match cabolRedeemerIntegerPathField [1] ctx with'
 do
-  if ! grep -qF "$expected" "$redeemer_data_spec"; then
+  if ! grep -qF -- "$expected" "$redeemer_data_spec"; then
     echo -e "${RED}missing current-redeemer-data-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$redeemer_data_spec" >&2
     exit 1
@@ -2412,7 +2415,7 @@ for expected in \
   'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_expected_payload_of_spend_redeemer ctx) ctx' \
   'cabolCurrentRedeemerDataFieldConstrTagIs 2 (cabolInteger_expected_payload_tag_of_spend_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$redeemer_data_theorems"; then
+  if ! grep -qF -- "$expected" "$redeemer_data_theorems"; then
     echo -e "${RED}missing current-redeemer-data-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$redeemer_data_theorems" >&2
     exit 1
@@ -2424,7 +2427,7 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_current_redeemer_data_field_theorem_test.single-cbor.hex"' \
   '"theorems": ["SPEND-SUCCESS-USES-CURRENT-REDEEMER-FIELDS"]'
 do
-  if ! grep -qF "$expected" "$redeemer_data_manifest"; then
+  if ! grep -qF -- "$expected" "$redeemer_data_manifest"; then
     echo -e "${RED}missing current-redeemer-data-field manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$redeemer_data_manifest" >&2
     exit 1
@@ -2464,7 +2467,7 @@ for expected in \
   'def cabolCurrentPolicyIdIs' \
   'ownCurrencySymbol ctx = some expected'
 do
-  if ! grep -qF "$expected" "$policy_spec"; then
+  if ! grep -qF -- "$expected" "$policy_spec"; then
     echo -e "${RED}missing policy-id Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$policy_spec" >&2
     exit 1
@@ -2475,7 +2478,7 @@ for expected in \
   'theorem mint_success_uses_expected_policy' \
   'cabolCurrentPolicyIdIs (cabolBytes_expected_policy_id_of_policy_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$policy_theorems"; then
+  if ! grep -qF -- "$expected" "$policy_theorems"; then
     echo -e "${RED}missing policy-id Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$policy_theorems" >&2
     exit 1
@@ -2517,7 +2520,7 @@ for expected in \
   'def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=' \
   'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
 do
-  if ! grep -qF "$expected" "$mint_asset_spec"; then
+  if ! grep -qF -- "$expected" "$mint_asset_spec"; then
     echo -e "${RED}missing mint-asset Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$mint_asset_spec" >&2
     exit 1
@@ -2528,7 +2531,7 @@ for forbidden in \
   'opaque cabolTokenName_expected_asset_name_of_mint_redeemer' \
   'opaque cabolInteger_expected_quantity_of_mint_redeemer'
 do
-  if grep -qF "$forbidden" "$mint_asset_spec"; then
+  if grep -qF -- "$forbidden" "$mint_asset_spec"; then
     echo -e "${RED}unexpected mint-asset Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$mint_asset_spec" >&2
     exit 1
@@ -2539,7 +2542,7 @@ for expected in \
   'theorem mint_success_mints_expected_asset' \
   'cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$mint_asset_theorems"; then
+  if ! grep -qF -- "$expected" "$mint_asset_theorems"; then
     echo -e "${RED}missing mint-asset Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$mint_asset_theorems" >&2
     exit 1
@@ -2583,7 +2586,7 @@ for expected in \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=' \
   'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
 do
-  if ! grep -qF "$expected" "$mint_policy_asset_spec"; then
+  if ! grep -qF -- "$expected" "$mint_policy_asset_spec"; then
     echo -e "${RED}missing mint-policy-asset Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$mint_policy_asset_spec" >&2
     exit 1
@@ -2595,7 +2598,7 @@ for forbidden in \
   'opaque cabolTokenName_expected_asset_name_of_mint_redeemer' \
   'opaque cabolInteger_expected_quantity_of_mint_redeemer'
 do
-  if grep -qF "$forbidden" "$mint_policy_asset_spec"; then
+  if grep -qF -- "$forbidden" "$mint_policy_asset_spec"; then
     echo -e "${RED}unexpected mint-policy-asset Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$mint_policy_asset_spec" >&2
     exit 1
@@ -2606,7 +2609,7 @@ for expected in \
   'theorem mint_success_mints_expected_policy_asset' \
   'cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_mint_redeemer ctx) (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) ctx = cabolInteger_expected_quantity_of_mint_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$mint_policy_asset_theorems"; then
+  if ! grep -qF -- "$expected" "$mint_policy_asset_theorems"; then
     echo -e "${RED}missing mint-policy-asset Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$mint_policy_asset_theorems" >&2
     exit 1
@@ -2648,7 +2651,7 @@ for expected in \
   'def cabolInteger_expected_count_of_claim_redeemer' \
   'match cabolRedeemerIntegerPathField [1] ctx with'
 do
-  if ! grep -qF "$expected" "$input_utxo_spec"; then
+  if ! grep -qF -- "$expected" "$input_utxo_spec"; then
     echo -e "${RED}missing input-utxo Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$input_utxo_spec" >&2
     exit 1
@@ -2659,7 +2662,7 @@ for forbidden in \
   'opaque cabolUtxoRef_auth_utxo_of_claim_redeemer' \
   'opaque cabolInteger_expected_count_of_claim_redeemer'
 do
-  if grep -qF "$forbidden" "$input_utxo_spec"; then
+  if grep -qF -- "$forbidden" "$input_utxo_spec"; then
     echo -e "${RED}unexpected input-utxo Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$input_utxo_spec" >&2
     exit 1
@@ -2670,7 +2673,7 @@ for expected in \
   'theorem mint_success_consumes_redeemer_utxo' \
   'cabolConsumedUtxoCount (cabolUtxoRef_auth_utxo_of_claim_redeemer ctx) ctx = cabolInteger_expected_count_of_claim_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$input_utxo_theorems"; then
+  if ! grep -qF -- "$expected" "$input_utxo_theorems"; then
     echo -e "${RED}missing input-utxo Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$input_utxo_theorems" >&2
     exit 1
@@ -2715,7 +2718,7 @@ for expected in \
   'def cabolInteger_expected_count_of_treasury_redeemer (ctx : ScriptContext) : Integer :=' \
   'match cabolRedeemerIntegerPathField [1] ctx with'
 do
-  if ! grep -qF "$expected" "$inputs_script_datum_spec"; then
+  if ! grep -qF -- "$expected" "$inputs_script_datum_spec"; then
     echo -e "${RED}missing inputs-at-script datum-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_script_datum_spec" >&2
     exit 1
@@ -2727,7 +2730,7 @@ for forbidden in \
   'opaque cabolData_expected_signed_users_of_treasury_redeemer' \
   'opaque cabolInteger_expected_count_of_treasury_redeemer'
 do
-  if grep -qF "$forbidden" "$inputs_script_datum_spec"; then
+  if grep -qF -- "$forbidden" "$inputs_script_datum_spec"; then
     echo -e "${RED}unexpected inputs-at-script datum-field Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$inputs_script_datum_spec" >&2
     exit 1
@@ -2740,7 +2743,7 @@ for expected in \
   'theorem spend_success_sees_multisig_signer_list' \
   'cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_multisig_script 3 (0) ctx.scriptContextTxInfo.txInfoInputs = 1'
 do
-  if ! grep -qF "$expected" "$inputs_script_datum_theorems"; then
+  if ! grep -qF -- "$expected" "$inputs_script_datum_theorems"; then
     echo -e "${RED}missing inputs-at-script datum-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_script_datum_theorems" >&2
     exit 1
@@ -2779,14 +2782,14 @@ for expected in \
   'def cabolReferenceInputUtxoCount' \
   'ctx.scriptContextTxInfo.txInfoReferenceInputs'
 do
-  if ! grep -qF "$expected" "$reference_input_utxo_spec"; then
+  if ! grep -qF -- "$expected" "$reference_input_utxo_spec"; then
     echo -e "${RED}missing reference-input-utxo Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$reference_input_utxo_spec" >&2
     exit 1
   fi
 done
 
-if grep -qF 'opaque cabolUtxoRef_oracle_utxo' "$reference_input_utxo_spec"; then
+if grep -qF -- 'opaque cabolUtxoRef_oracle_utxo' "$reference_input_utxo_spec"; then
   echo -e "${RED}unexpected reference-input-utxo Spec.lean opaque reference${NC}" >&2
   sed 's/^/  /' "$reference_input_utxo_spec" >&2
   exit 1
@@ -2796,7 +2799,7 @@ for expected in \
   'theorem spend_success_reads_oracle_reference' \
   'cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx = 1'
 do
-  if ! grep -qF "$expected" "$reference_input_utxo_theorems"; then
+  if ! grep -qF -- "$expected" "$reference_input_utxo_theorems"; then
     echo -e "${RED}missing reference-input-utxo Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$reference_input_utxo_theorems" >&2
     exit 1
@@ -2848,7 +2851,7 @@ for expected in \
   'def cabolInputsAtScriptHashLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue'
 do
-  if ! grep -qF "$expected" "$reference_inputs_script_spec"; then
+  if ! grep -qF -- "$expected" "$reference_inputs_script_spec"; then
     echo -e "${RED}missing reference-inputs-at-script Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$reference_inputs_script_spec" >&2
     exit 1
@@ -2861,7 +2864,7 @@ for forbidden in \
   'opaque cabolInteger_expected_lovelace_of_oracle_redeemer' \
   'opaque cabolTokenName_asset_name_of_oracle_redeemer'
 do
-  if grep -qF "$forbidden" "$reference_inputs_script_spec"; then
+  if grep -qF -- "$forbidden" "$reference_inputs_script_spec"; then
     echo -e "${RED}unexpected reference-inputs-at-script Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$reference_inputs_script_spec" >&2
     exit 1
@@ -2879,7 +2882,7 @@ for expected in \
   'cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_oracle_script (cabolInteger_expected_lovelace_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
   'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_oracle_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$reference_inputs_script_theorems"; then
+  if ! grep -qF -- "$expected" "$reference_inputs_script_theorems"; then
     echo -e "${RED}missing reference-inputs-at-script Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$reference_inputs_script_theorems" >&2
     exit 1
@@ -2919,14 +2922,14 @@ for expected in \
   'def cabolCurrentSpendingUtxoIs' \
   '| .SpendingScript ref _ => ref = expected'
 do
-  if ! grep -qF "$expected" "$spending_utxo_spec"; then
+  if ! grep -qF -- "$expected" "$spending_utxo_spec"; then
     echo -e "${RED}missing spending-utxo Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$spending_utxo_spec" >&2
     exit 1
   fi
 done
 
-if grep -qF 'opaque cabolUtxoRef_expected_utxo_of_spend_redeemer' "$spending_utxo_spec"; then
+if grep -qF -- 'opaque cabolUtxoRef_expected_utxo_of_spend_redeemer' "$spending_utxo_spec"; then
   echo -e "${RED}unexpected spending-utxo Spec.lean opaque reference${NC}" >&2
   sed 's/^/  /' "$spending_utxo_spec" >&2
   exit 1
@@ -2936,7 +2939,7 @@ for expected in \
   'theorem spend_success_uses_expected_utxo' \
   'cabolCurrentSpendingUtxoIs (cabolUtxoRef_expected_utxo_of_spend_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$spending_utxo_theorems"; then
+  if ! grep -qF -- "$expected" "$spending_utxo_theorems"; then
     echo -e "${RED}missing spending-utxo Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$spending_utxo_theorems" >&2
     exit 1
@@ -2975,14 +2978,14 @@ for expected in \
   'def cabolOutputsAtScriptHashCount' \
   'if hasScriptAddress scriptHash output then 1 else 0'
 do
-  if ! grep -qF "$expected" "$outputs_script_spec"; then
+  if ! grep -qF -- "$expected" "$outputs_script_spec"; then
     echo -e "${RED}missing outputs-at-script Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_script_spec" >&2
     exit 1
   fi
 done
 
-if grep -qF 'opaque cabolScriptHash_pool_script' "$outputs_script_spec"; then
+if grep -qF -- 'opaque cabolScriptHash_pool_script' "$outputs_script_spec"; then
   echo -e "${RED}unexpected outputs-at-script Spec.lean opaque reference${NC}" >&2
   sed 's/^/  /' "$outputs_script_spec" >&2
   exit 1
@@ -2992,7 +2995,7 @@ for expected in \
   'theorem spend_success_preserves_pool_output' \
   'cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = 1'
 do
-  if ! grep -qF "$expected" "$outputs_script_theorems"; then
+  if ! grep -qF -- "$expected" "$outputs_script_theorems"; then
     echo -e "${RED}missing outputs-at-script Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_script_theorems" >&2
     exit 1
@@ -3036,7 +3039,7 @@ for expected in \
   '| .OutputDatum (Data.Constr _ fields) =>' \
   'def cabolOutputsAtScriptHashDatumFieldEqualsCount'
 do
-  if ! grep -qF "$expected" "$outputs_datum_spec"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_spec"; then
     echo -e "${RED}missing outputs-at-script datum-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_spec" >&2
     exit 1
@@ -3048,7 +3051,7 @@ for forbidden in \
   'opaque cabolData_expected_owner_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
-  if grep -qF "$forbidden" "$outputs_datum_spec"; then
+  if grep -qF -- "$forbidden" "$outputs_datum_spec"; then
     echo -e "${RED}unexpected outputs-at-script datum-field Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$outputs_datum_spec" >&2
     exit 1
@@ -3059,7 +3062,7 @@ for expected in \
   'theorem spend_success_preserves_pool_datum_owner' \
   'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$outputs_datum_theorems"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_theorems" >&2
     exit 1
@@ -3103,7 +3106,7 @@ for expected in \
   '| .OutputDatum actual => actual == expected' \
   'def cabolOutputsAtScriptHashDatumEqualsCount'
 do
-  if ! grep -qF "$expected" "$outputs_datum_from_spec"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_from_spec"; then
     echo -e "${RED}missing outputs-at-script datum-from Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_from_spec" >&2
     exit 1
@@ -3115,7 +3118,7 @@ for forbidden in \
   'opaque cabolData_next_reserve_a_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
-  if grep -qF "$forbidden" "$outputs_datum_from_spec"; then
+  if grep -qF -- "$forbidden" "$outputs_datum_from_spec"; then
     echo -e "${RED}unexpected outputs-at-script datum-from Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$outputs_datum_from_spec" >&2
     exit 1
@@ -3128,7 +3131,7 @@ for expected in \
   'cabolOutputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx, (match cabolDatumBytesPathField [1] ctx with' \
   'ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$outputs_datum_from_theorems"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_from_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-from Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_from_theorems" >&2
     exit 1
@@ -3172,7 +3175,7 @@ for expected in \
   'def cabolInputsAtScriptHashDatumEqualsCount' \
   'cabolOutputInlineDatumEquals expected input.txInInfoResolved'
 do
-  if ! grep -qF "$expected" "$inputs_datum_from_spec"; then
+  if ! grep -qF -- "$expected" "$inputs_datum_from_spec"; then
     echo -e "${RED}missing inputs-at-script datum-from Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_datum_from_spec" >&2
     exit 1
@@ -3184,7 +3187,7 @@ for forbidden in \
   'opaque cabolData_previous_reserve_a_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
-  if grep -qF "$forbidden" "$inputs_datum_from_spec"; then
+  if grep -qF -- "$forbidden" "$inputs_datum_from_spec"; then
     echo -e "${RED}unexpected inputs-at-script datum-from Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$inputs_datum_from_spec" >&2
     exit 1
@@ -3197,7 +3200,7 @@ for expected in \
   'cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_previous_reserve_a_of_pool_redeemer ctx, (match cabolDatumBytesPathField [1] ctx with' \
   'ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$inputs_datum_from_theorems"; then
+  if ! grep -qF -- "$expected" "$inputs_datum_from_theorems"; then
     echo -e "${RED}missing inputs-at-script datum-from Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_datum_from_theorems" >&2
     exit 1
@@ -3241,7 +3244,7 @@ for expected in \
   '| some (Data.Constr tag _) => tag = expected' \
   'def cabolOutputsAtScriptHashDatumFieldConstrTagCount'
 do
-  if ! grep -qF "$expected" "$outputs_datum_tag_spec"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_tag_spec"; then
     echo -e "${RED}missing outputs-at-script datum-field-tag Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_tag_spec" >&2
     exit 1
@@ -3253,7 +3256,7 @@ for forbidden in \
   'opaque cabolInteger_expected_owner_tag_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
-  if grep -qF "$forbidden" "$outputs_datum_tag_spec"; then
+  if grep -qF -- "$forbidden" "$outputs_datum_tag_spec"; then
     echo -e "${RED}unexpected outputs-at-script datum-field-tag Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$outputs_datum_tag_spec" >&2
     exit 1
@@ -3264,7 +3267,7 @@ for expected in \
   'theorem spend_success_preserves_pool_datum_owner_shape' \
   'cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (cabolInteger_expected_owner_tag_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$outputs_datum_tag_theorems"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_tag_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-field-tag Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_tag_theorems" >&2
     exit 1
@@ -3308,7 +3311,7 @@ for expected in \
   '| .OutputDatumHash actual => actual = expected' \
   'def cabolOutputsAtScriptHashDatumHashCount'
 do
-  if ! grep -qF "$expected" "$outputs_datum_hash_spec"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_hash_spec"; then
     echo -e "${RED}missing outputs-at-script datum-hash Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_hash_spec" >&2
     exit 1
@@ -3320,7 +3323,7 @@ for forbidden in \
   'opaque cabolBytes_expected_datum_hash_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
-  if grep -qF "$forbidden" "$outputs_datum_hash_spec"; then
+  if grep -qF -- "$forbidden" "$outputs_datum_hash_spec"; then
     echo -e "${RED}unexpected outputs-at-script datum-hash Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$outputs_datum_hash_spec" >&2
     exit 1
@@ -3331,7 +3334,7 @@ for expected in \
   'theorem spend_success_preserves_pool_datum_hash' \
   'cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$outputs_datum_hash_theorems"; then
+  if ! grep -qF -- "$expected" "$outputs_datum_hash_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-hash Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_datum_hash_theorems" >&2
     exit 1
@@ -3375,7 +3378,7 @@ for expected in \
   'def cabolInputsAtScriptHashDatumHashCount' \
   'cabolOutputDatumHashIs expected input.txInInfoResolved'
 do
-  if ! grep -qF "$expected" "$inputs_ref_datum_hash_spec"; then
+  if ! grep -qF -- "$expected" "$inputs_ref_datum_hash_spec"; then
     echo -e "${RED}missing inputs/reference-inputs datum-hash Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_ref_datum_hash_spec" >&2
     exit 1
@@ -3387,7 +3390,7 @@ for forbidden in \
   'opaque cabolBytes_expected_datum_hash_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
-  if grep -qF "$forbidden" "$inputs_ref_datum_hash_spec"; then
+  if grep -qF -- "$forbidden" "$inputs_ref_datum_hash_spec"; then
     echo -e "${RED}unexpected inputs/reference-inputs datum-hash Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$inputs_ref_datum_hash_spec" >&2
     exit 1
@@ -3401,7 +3404,7 @@ for expected in \
   'cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx' \
   'cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_pool_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$inputs_ref_datum_hash_theorems"; then
+  if ! grep -qF -- "$expected" "$inputs_ref_datum_hash_theorems"; then
     echo -e "${RED}missing inputs/reference-inputs datum-hash Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_ref_datum_hash_theorems" >&2
     exit 1
@@ -3445,19 +3448,19 @@ for expected in \
   'def cabolOutputsAtScriptHashLovelaceAtLeastCount' \
   'lovelaceOf output.txOutValue'
 do
-  if ! grep -qF "$expected" "$outputs_asset_spec"; then
+  if ! grep -qF -- "$expected" "$outputs_asset_spec"; then
     echo -e "${RED}missing outputs-at-script asset Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_asset_spec" >&2
     exit 1
   fi
 done
 
-if grep -qF 'opaque cabolTokenName_expected_asset_name_of_pool_redeemer' "$outputs_asset_spec"; then
+if grep -qF -- 'opaque cabolTokenName_expected_asset_name_of_pool_redeemer' "$outputs_asset_spec"; then
   echo -e "${RED}unexpected outputs-at-script asset Spec.lean opaque token-name reference${NC}" >&2
   sed 's/^/  /' "$outputs_asset_spec" >&2
   exit 1
 fi
-if grep -qF 'opaque cabolInteger_expected_lovelace_of_pool_redeemer' "$outputs_asset_spec"; then
+if grep -qF -- 'opaque cabolInteger_expected_lovelace_of_pool_redeemer' "$outputs_asset_spec"; then
   echo -e "${RED}unexpected outputs-at-script asset Spec.lean opaque lovelace reference${NC}" >&2
   sed 's/^/  /' "$outputs_asset_spec" >&2
   exit 1
@@ -3471,7 +3474,7 @@ for expected in \
   'theorem spend_success_preserves_pool_min_lovelace' \
   'cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (cabolInteger_expected_lovelace_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1'
 do
-  if ! grep -qF "$expected" "$outputs_asset_theorems"; then
+  if ! grep -qF -- "$expected" "$outputs_asset_theorems"; then
     echo -e "${RED}missing outputs-at-script asset Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_asset_theorems" >&2
     exit 1
@@ -3515,19 +3518,19 @@ for expected in \
   'def cabolInputsAtScriptHashLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue'
 do
-  if ! grep -qF "$expected" "$inputs_asset_spec"; then
+  if ! grep -qF -- "$expected" "$inputs_asset_spec"; then
     echo -e "${RED}missing inputs-at-script asset Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_asset_spec" >&2
     exit 1
   fi
 done
 
-if grep -qF 'opaque cabolTokenName_expected_asset_name_of_account_redeemer' "$inputs_asset_spec"; then
+if grep -qF -- 'opaque cabolTokenName_expected_asset_name_of_account_redeemer' "$inputs_asset_spec"; then
   echo -e "${RED}unexpected inputs-at-script asset Spec.lean opaque token-name reference${NC}" >&2
   sed 's/^/  /' "$inputs_asset_spec" >&2
   exit 1
 fi
-if grep -qF 'opaque cabolInteger_expected_lovelace_of_account_redeemer' "$inputs_asset_spec"; then
+if grep -qF -- 'opaque cabolInteger_expected_lovelace_of_account_redeemer' "$inputs_asset_spec"; then
   echo -e "${RED}unexpected inputs-at-script asset Spec.lean opaque lovelace reference${NC}" >&2
   sed 's/^/  /' "$inputs_asset_spec" >&2
   exit 1
@@ -3541,7 +3544,7 @@ for expected in \
   'theorem spend_success_consumes_account_min_lovelace' \
   'cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_account_script (cabolInteger_expected_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1'
 do
-  if ! grep -qF "$expected" "$inputs_asset_theorems"; then
+  if ! grep -qF -- "$expected" "$inputs_asset_theorems"; then
     echo -e "${RED}missing inputs-at-script asset Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_asset_theorems" >&2
     exit 1
@@ -3587,7 +3590,7 @@ for expected in \
   'def cabolInputsAtAddressAssetTotalQuantity' \
   'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
 do
-  if ! grep -qF "$expected" "$inputs_address_spec"; then
+  if ! grep -qF -- "$expected" "$inputs_address_spec"; then
     echo -e "${RED}missing inputs-at-address Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_address_spec" >&2
     exit 1
@@ -3600,7 +3603,7 @@ for forbidden in \
   'opaque cabolInteger_expected_lovelace_of_offer_redeemer' \
   'opaque cabolTokenName_sold_asset_name_of_offer_redeemer'
 do
-  if grep -qF "$forbidden" "$inputs_address_spec"; then
+  if grep -qF -- "$forbidden" "$inputs_address_spec"; then
     echo -e "${RED}unexpected inputs-at-address Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$inputs_address_spec" >&2
     exit 1
@@ -3615,7 +3618,7 @@ for expected in \
   'theorem spend_success_sees_owner_asset_input' \
   'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$inputs_address_theorems"; then
+  if ! grep -qF -- "$expected" "$inputs_address_theorems"; then
     echo -e "${RED}missing inputs-at-address Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$inputs_address_theorems" >&2
     exit 1
@@ -3661,7 +3664,7 @@ for expected in \
   'def cabolInputsAtAddressAssetTotalQuantity' \
   'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
 do
-  if ! grep -qF "$expected" "$reference_inputs_address_spec"; then
+  if ! grep -qF -- "$expected" "$reference_inputs_address_spec"; then
     echo -e "${RED}missing reference-inputs-at-address Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$reference_inputs_address_spec" >&2
     exit 1
@@ -3674,7 +3677,7 @@ for forbidden in \
   'opaque cabolInteger_expected_lovelace_of_offer_redeemer' \
   'opaque cabolTokenName_sold_asset_name_of_offer_redeemer'
 do
-  if grep -qF "$forbidden" "$reference_inputs_address_spec"; then
+  if grep -qF -- "$forbidden" "$reference_inputs_address_spec"; then
     echo -e "${RED}unexpected reference-inputs-at-address Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$reference_inputs_address_spec" >&2
     exit 1
@@ -3689,7 +3692,7 @@ for expected in \
   'theorem spend_success_sees_owner_asset_reference_input' \
   'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$reference_inputs_address_theorems"; then
+  if ! grep -qF -- "$expected" "$reference_inputs_address_theorems"; then
     echo -e "${RED}missing reference-inputs-at-address Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$reference_inputs_address_theorems" >&2
     exit 1
@@ -3729,7 +3732,7 @@ for expected in \
   'def cabolOutputsAtAddressLovelaceTotalQuantity' \
   'lovelaceOf output.txOutValue'
 do
-  if ! grep -qF "$expected" "$outputs_address_lovelace_total_spec"; then
+  if ! grep -qF -- "$expected" "$outputs_address_lovelace_total_spec"; then
     echo -e "${RED}missing outputs-at-address lovelace-total Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_address_lovelace_total_spec" >&2
     exit 1
@@ -3740,7 +3743,7 @@ for forbidden in \
   'opaque cabolData_seller_address_of_sale_datum' \
   'opaque cabolInteger_expected_lovelace_of_sale_redeemer'
 do
-  if grep -qF "$forbidden" "$outputs_address_lovelace_total_spec"; then
+  if grep -qF -- "$forbidden" "$outputs_address_lovelace_total_spec"; then
     echo -e "${RED}unexpected outputs-at-address lovelace-total Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$outputs_address_lovelace_total_spec" >&2
     exit 1
@@ -3751,7 +3754,7 @@ for expected in \
   'theorem sale_success_pays_seller_total' \
   'cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_sale_redeemer ctx'
 do
-  if ! grep -qF "$expected" "$outputs_address_lovelace_total_theorems"; then
+  if ! grep -qF -- "$expected" "$outputs_address_lovelace_total_theorems"; then
     echo -e "${RED}missing outputs-at-address lovelace-total Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$outputs_address_lovelace_total_theorems" >&2
     exit 1
@@ -3791,7 +3794,7 @@ for expected in \
   'def cabolCurrentCertIndexIs' \
   '| .CertifyingScript idx _ => idx = expected'
 do
-  if ! grep -qF "$expected" "$cert_spec"; then
+  if ! grep -qF -- "$expected" "$cert_spec"; then
     echo -e "${RED}missing cert-index Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_spec" >&2
     exit 1
@@ -3802,7 +3805,7 @@ for expected in \
   'theorem cert_success_uses_expected_index' \
   'cabolCurrentCertIndexIs (cabolInteger_expected_cert_index_of_cert_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$cert_theorems"; then
+  if ! grep -qF -- "$expected" "$cert_theorems"; then
     echo -e "${RED}missing cert-index Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_theorems" >&2
     exit 1
@@ -3844,7 +3847,7 @@ for expected in \
   'def cabolCurrentCertificateConstrTagIs' \
   '| .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)'
 do
-  if ! grep -qF "$expected" "$cert_tag_spec"; then
+  if ! grep -qF -- "$expected" "$cert_tag_spec"; then
     echo -e "${RED}missing cert-tag Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_tag_spec" >&2
     exit 1
@@ -3855,7 +3858,7 @@ for expected in \
   'theorem cert_success_uses_expected_tag' \
   'cabolCurrentCertificateConstrTagIs (cabolInteger_expected_cert_tag_of_cert_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$cert_tag_theorems"; then
+  if ! grep -qF -- "$expected" "$cert_tag_theorems"; then
     echo -e "${RED}missing cert-tag Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_tag_theorems" >&2
     exit 1
@@ -3896,7 +3899,7 @@ for expected in \
   '| .CertifyingScript _ cert => cabolDataPathField path (IsData.toData cert)' \
   'def cabolCurrentCertificateDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
 do
-  if ! grep -qF "$expected" "$cert_data_spec"; then
+  if ! grep -qF -- "$expected" "$cert_data_spec"; then
     echo -e "${RED}missing cert-data-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_data_spec" >&2
     exit 1
@@ -3906,7 +3909,7 @@ done
 for forbidden in \
   'opaque cabolData_expected_cert_payload_of_cert_redeemer'
 do
-  if grep -qF "$forbidden" "$cert_data_spec"; then
+  if grep -qF -- "$forbidden" "$cert_data_spec"; then
     echo -e "${RED}unexpected cert-data-field Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$cert_data_spec" >&2
     exit 1
@@ -3917,7 +3920,7 @@ for expected in \
   'theorem cert_success_uses_expected_payload' \
   'cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$cert_data_theorems"; then
+  if ! grep -qF -- "$expected" "$cert_data_theorems"; then
     echo -e "${RED}missing cert-data-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_data_theorems" >&2
     exit 1
@@ -3958,7 +3961,7 @@ for expected in \
   'match cabolCurrentCertificateIntegerPathField [1] ctx with' \
   'def cabolCurrentCertificateIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :='
 do
-  if ! grep -qF "$expected" "$cert_current_spec"; then
+  if ! grep -qF -- "$expected" "$cert_current_spec"; then
     echo -e "${RED}missing cert-current-certificate Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_current_spec" >&2
     exit 1
@@ -3969,7 +3972,7 @@ for forbidden in \
   'opaque cabolData_expected_cert_payload_of_cert_certificate' \
   'opaque cabolInteger_expected_cert_payload_tag_of_cert_certificate'
 do
-  if grep -qF "$forbidden" "$cert_current_spec"; then
+  if grep -qF -- "$forbidden" "$cert_current_spec"; then
     echo -e "${RED}unexpected cert-current-certificate Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$cert_current_spec" >&2
     exit 1
@@ -3981,7 +3984,7 @@ for expected in \
   'cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_certificate ctx) ctx' \
   'cabolCurrentCertificateDataFieldConstrTagIs 0 (cabolInteger_expected_cert_payload_tag_of_cert_certificate ctx) ctx'
 do
-  if ! grep -qF "$expected" "$cert_current_theorems"; then
+  if ! grep -qF -- "$expected" "$cert_current_theorems"; then
     echo -e "${RED}missing cert-current-certificate Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$cert_current_theorems" >&2
     exit 1
@@ -4021,7 +4024,7 @@ for expected in \
   'def cabolCurrentProposalIndexIs' \
   '| .ProposingScript idx _ => idx = expected'
 do
-  if ! grep -qF "$expected" "$proposal_spec"; then
+  if ! grep -qF -- "$expected" "$proposal_spec"; then
     echo -e "${RED}missing proposal-index Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_spec" >&2
     exit 1
@@ -4032,7 +4035,7 @@ for expected in \
   'theorem proposal_success_uses_expected_index' \
   'cabolCurrentProposalIndexIs (cabolInteger_expected_proposal_index_of_proposal_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$proposal_theorems"; then
+  if ! grep -qF -- "$expected" "$proposal_theorems"; then
     echo -e "${RED}missing proposal-index Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_theorems" >&2
     exit 1
@@ -4072,7 +4075,7 @@ for expected in \
   'def cabolCurrentProposalActionConstrTagIs' \
   '| .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction'
 do
-  if ! grep -qF "$expected" "$proposal_action_spec"; then
+  if ! grep -qF -- "$expected" "$proposal_action_spec"; then
     echo -e "${RED}missing proposal-action Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_action_spec" >&2
     exit 1
@@ -4083,7 +4086,7 @@ for expected in \
   'theorem proposal_success_uses_expected_action' \
   'cabolCurrentProposalActionConstrTagIs (cabolInteger_expected_action_tag_of_proposal_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$proposal_action_theorems"; then
+  if ! grep -qF -- "$expected" "$proposal_action_theorems"; then
     echo -e "${RED}missing proposal-action Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_action_theorems" >&2
     exit 1
@@ -4124,7 +4127,7 @@ for expected in \
   '| .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction' \
   'def cabolCurrentProposalActionDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
 do
-  if ! grep -qF "$expected" "$proposal_action_data_spec"; then
+  if ! grep -qF -- "$expected" "$proposal_action_data_spec"; then
     echo -e "${RED}missing proposal-action-data-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_action_data_spec" >&2
     exit 1
@@ -4134,7 +4137,7 @@ done
 for forbidden in \
   'opaque cabolData_expected_action_destination_of_proposal_redeemer'
 do
-  if grep -qF "$forbidden" "$proposal_action_data_spec"; then
+  if grep -qF -- "$forbidden" "$proposal_action_data_spec"; then
     echo -e "${RED}unexpected proposal-action-data-field Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$proposal_action_data_spec" >&2
     exit 1
@@ -4145,7 +4148,7 @@ for expected in \
   'theorem proposal_success_uses_expected_action_destination' \
   'cabolCurrentProposalActionDataFieldEquals 0 (cabolData_expected_action_destination_of_proposal_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$proposal_action_data_theorems"; then
+  if ! grep -qF -- "$expected" "$proposal_action_data_theorems"; then
     echo -e "${RED}missing proposal-action-data-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_action_data_theorems" >&2
     exit 1
@@ -4186,7 +4189,7 @@ for expected in \
   '| .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction' \
   'def cabolCurrentProposalActionDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :='
 do
-  if ! grep -qF "$expected" "$proposal_action_data_tag_spec"; then
+  if ! grep -qF -- "$expected" "$proposal_action_data_tag_spec"; then
     echo -e "${RED}missing proposal-action-data-field-tag Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_action_data_tag_spec" >&2
     exit 1
@@ -4196,7 +4199,7 @@ done
 for forbidden in \
   'opaque cabolInteger_expected_action_destination_tag_of_proposal_redeemer'
 do
-  if grep -qF "$forbidden" "$proposal_action_data_tag_spec"; then
+  if grep -qF -- "$forbidden" "$proposal_action_data_tag_spec"; then
     echo -e "${RED}unexpected proposal-action-data-field-tag Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$proposal_action_data_tag_spec" >&2
     exit 1
@@ -4207,7 +4210,7 @@ for expected in \
   'theorem proposal_success_uses_expected_action_destination_shape' \
   'cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$proposal_action_data_tag_theorems"; then
+  if ! grep -qF -- "$expected" "$proposal_action_data_tag_theorems"; then
     echo -e "${RED}missing proposal-action-data-field-tag Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_action_data_tag_theorems" >&2
     exit 1
@@ -4248,7 +4251,7 @@ for expected in \
   '| .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)' \
   'def cabolCurrentProposalDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
 do
-  if ! grep -qF "$expected" "$proposal_data_spec"; then
+  if ! grep -qF -- "$expected" "$proposal_data_spec"; then
     echo -e "${RED}missing proposal-data-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_data_spec" >&2
     exit 1
@@ -4258,7 +4261,7 @@ done
 for forbidden in \
   'opaque cabolData_expected_return_address_of_proposal_redeemer'
 do
-  if grep -qF "$forbidden" "$proposal_data_spec"; then
+  if grep -qF -- "$forbidden" "$proposal_data_spec"; then
     echo -e "${RED}unexpected proposal-data-field Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$proposal_data_spec" >&2
     exit 1
@@ -4269,7 +4272,7 @@ for expected in \
   'theorem proposal_success_uses_expected_return_address' \
   'cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$proposal_data_theorems"; then
+  if ! grep -qF -- "$expected" "$proposal_data_theorems"; then
     echo -e "${RED}missing proposal-data-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_data_theorems" >&2
     exit 1
@@ -4311,7 +4314,7 @@ for expected in \
   'def cabolData_expected_return_address_of_proposal (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentProposalPathField [1] ctx with'
 do
-  if ! grep -qF "$expected" "$proposal_current_spec"; then
+  if ! grep -qF -- "$expected" "$proposal_current_spec"; then
     echo -e "${RED}missing proposal-current-fields Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_current_spec" >&2
     exit 1
@@ -4323,7 +4326,7 @@ for forbidden in \
   'opaque cabolInteger_expected_action_destination_tag_of_proposal_action' \
   'opaque cabolData_expected_return_address_of_proposal'
 do
-  if grep -qF "$forbidden" "$proposal_current_spec"; then
+  if grep -qF -- "$forbidden" "$proposal_current_spec"; then
     echo -e "${RED}unexpected proposal-current-fields Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$proposal_current_spec" >&2
     exit 1
@@ -4336,7 +4339,7 @@ for expected in \
   'cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_action ctx) ctx' \
   'cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal ctx) ctx'
 do
-  if ! grep -qF "$expected" "$proposal_current_theorems"; then
+  if ! grep -qF -- "$expected" "$proposal_current_theorems"; then
     echo -e "${RED}missing proposal-current-fields Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$proposal_current_theorems" >&2
     exit 1
@@ -4376,7 +4379,7 @@ for expected in \
   'def cabolCurrentStakeCredentialScriptHashIs' \
   '| .RewardingScript (.ScriptCredential sh) => sh = expected'
 do
-  if ! grep -qF "$expected" "$stake_spec"; then
+  if ! grep -qF -- "$expected" "$stake_spec"; then
     echo -e "${RED}missing stake-credential Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_spec" >&2
     exit 1
@@ -4387,7 +4390,7 @@ for expected in \
   'theorem reward_success_uses_expected_stake_script' \
   'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$stake_theorems"; then
+  if ! grep -qF -- "$expected" "$stake_theorems"; then
     echo -e "${RED}missing stake-credential Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_theorems" >&2
     exit 1
@@ -4428,7 +4431,7 @@ for expected in \
   '| .RewardingScript cred => cabolDataPathField path (IsData.toData cred)' \
   'def cabolCurrentStakeCredentialDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
 do
-  if ! grep -qF "$expected" "$stake_data_spec"; then
+  if ! grep -qF -- "$expected" "$stake_data_spec"; then
     echo -e "${RED}missing stake-credential-data-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_data_spec" >&2
     exit 1
@@ -4438,7 +4441,7 @@ done
 for forbidden in \
   'opaque cabolData_expected_stake_credential_of_reward_redeemer'
 do
-  if grep -qF "$forbidden" "$stake_data_spec"; then
+  if grep -qF -- "$forbidden" "$stake_data_spec"; then
     echo -e "${RED}unexpected stake-credential-data-field Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$stake_data_spec" >&2
     exit 1
@@ -4449,7 +4452,7 @@ for expected in \
   'theorem reward_success_uses_expected_stake_credential' \
   'cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$stake_data_theorems"; then
+  if ! grep -qF -- "$expected" "$stake_data_theorems"; then
     echo -e "${RED}missing stake-credential-data-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_data_theorems" >&2
     exit 1
@@ -4489,7 +4492,7 @@ for expected in \
   'def cabolData_expected_stake_credential_of_reward_stake_cred (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentStakeCredentialPathField [1] ctx with'
 do
-  if ! grep -qF "$expected" "$stake_current_spec"; then
+  if ! grep -qF -- "$expected" "$stake_current_spec"; then
     echo -e "${RED}missing stake-credential-current-fields Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_current_spec" >&2
     exit 1
@@ -4500,7 +4503,7 @@ for forbidden in \
   'opaque cabolBytes_expected_stake_script_hash_of_reward_stake_cred' \
   'opaque cabolData_expected_stake_credential_of_reward_stake_cred'
 do
-  if grep -qF "$forbidden" "$stake_current_spec"; then
+  if grep -qF -- "$forbidden" "$stake_current_spec"; then
     echo -e "${RED}unexpected stake-credential-current-fields Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$stake_current_spec" >&2
     exit 1
@@ -4512,7 +4515,7 @@ for expected in \
   'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_stake_cred ctx) ctx' \
   'cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_stake_cred ctx) ctx'
 do
-  if ! grep -qF "$expected" "$stake_current_theorems"; then
+  if ! grep -qF -- "$expected" "$stake_current_theorems"; then
     echo -e "${RED}missing stake-credential-current-fields Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_current_theorems" >&2
     exit 1
@@ -4552,7 +4555,7 @@ for expected in \
   'def cabolCurrentVoterDRepScriptHashIs' \
   '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
 do
-  if ! grep -qF "$expected" "$voter_spec"; then
+  if ! grep -qF -- "$expected" "$voter_spec"; then
     echo -e "${RED}missing voter DRep Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$voter_spec" >&2
     exit 1
@@ -4563,7 +4566,7 @@ for expected in \
   'theorem vote_success_uses_expected_drep_script' \
   'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$voter_theorems"; then
+  if ! grep -qF -- "$expected" "$voter_theorems"; then
     echo -e "${RED}missing voter DRep Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$voter_theorems" >&2
     exit 1
@@ -4604,7 +4607,7 @@ for expected in \
   '| .VotingScript voter => cabolDataPathField path (IsData.toData voter)' \
   'def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
 do
-  if ! grep -qF "$expected" "$voter_data_spec"; then
+  if ! grep -qF -- "$expected" "$voter_data_spec"; then
     echo -e "${RED}missing voter-data-field Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$voter_data_spec" >&2
     exit 1
@@ -4614,7 +4617,7 @@ done
 for forbidden in \
   'opaque cabolData_expected_voter_credential_of_vote_redeemer'
 do
-  if grep -qF "$forbidden" "$voter_data_spec"; then
+  if grep -qF -- "$forbidden" "$voter_data_spec"; then
     echo -e "${RED}unexpected voter-data-field Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$voter_data_spec" >&2
     exit 1
@@ -4625,7 +4628,7 @@ for expected in \
   'theorem vote_success_uses_expected_voter_credential' \
   'cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$voter_data_theorems"; then
+  if ! grep -qF -- "$expected" "$voter_data_theorems"; then
     echo -e "${RED}missing voter-data-field Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$voter_data_theorems" >&2
     exit 1
@@ -4665,7 +4668,7 @@ for expected in \
   'def cabolData_expected_voter_credential_of_vote_voter (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentVoterPathField [1] ctx with'
 do
-  if ! grep -qF "$expected" "$voter_current_spec"; then
+  if ! grep -qF -- "$expected" "$voter_current_spec"; then
     echo -e "${RED}missing voter-current-fields Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$voter_current_spec" >&2
     exit 1
@@ -4676,7 +4679,7 @@ for forbidden in \
   'opaque cabolBytes_expected_drep_script_hash_of_vote_voter' \
   'opaque cabolData_expected_voter_credential_of_vote_voter'
 do
-  if grep -qF "$forbidden" "$voter_current_spec"; then
+  if grep -qF -- "$forbidden" "$voter_current_spec"; then
     echo -e "${RED}unexpected voter-current-fields Spec.lean text:${NC} $forbidden" >&2
     sed 's/^/  /' "$voter_current_spec" >&2
     exit 1
@@ -4688,7 +4691,7 @@ for expected in \
   'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_voter ctx) ctx' \
   'cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_voter ctx) ctx'
 do
-  if ! grep -qF "$expected" "$voter_current_theorems"; then
+  if ! grep -qF -- "$expected" "$voter_current_theorems"; then
     echo -e "${RED}missing voter-current-fields Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$voter_current_theorems" >&2
     exit 1
@@ -4728,7 +4731,7 @@ for expected in \
   'def cabolCurrentVoterCommitteeScriptHashIs' \
   '| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected'
 do
-  if ! grep -qF "$expected" "$committee_spec"; then
+  if ! grep -qF -- "$expected" "$committee_spec"; then
     echo -e "${RED}missing voter committee Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$committee_spec" >&2
     exit 1
@@ -4739,7 +4742,7 @@ for expected in \
   'theorem vote_success_uses_expected_committee_script' \
   'cabolCurrentVoterCommitteeScriptHashIs (cabolBytes_expected_committee_script_hash_of_vote_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$committee_theorems"; then
+  if ! grep -qF -- "$expected" "$committee_theorems"; then
     echo -e "${RED}missing voter committee Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$committee_theorems" >&2
     exit 1
@@ -4779,7 +4782,7 @@ for expected in \
   'def cabolCurrentVoterStakePoolKeyHashIs' \
   '| .VotingScript (.StakePoolVoter pkh) => pkh = expected'
 do
-  if ! grep -qF "$expected" "$stake_pool_spec"; then
+  if ! grep -qF -- "$expected" "$stake_pool_spec"; then
     echo -e "${RED}missing voter stake-pool Spec.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_pool_spec" >&2
     exit 1
@@ -4790,7 +4793,7 @@ for expected in \
   'theorem vote_success_uses_expected_stake_pool' \
   'cabolCurrentVoterStakePoolKeyHashIs (cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx'
 do
-  if ! grep -qF "$expected" "$stake_pool_theorems"; then
+  if ! grep -qF -- "$expected" "$stake_pool_theorems"; then
     echo -e "${RED}missing voter stake-pool Theorems.lean text:${NC} $expected" >&2
     sed 's/^/  /' "$stake_pool_theorems" >&2
     exit 1
