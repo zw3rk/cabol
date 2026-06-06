@@ -338,14 +338,18 @@ Current 2026-06-05 syntax / maintenance round:
     and Boolean validity-range endpoint helpers now lower through
     generated `cabolBoolHolds` / `cabolTxSignedBy` Prop wrappers
     instead of exposing direct `... = true` assumptions to Blaster.
+    `ASSUME VALID LEDGER CONTEXT` now lowers to proof-friendly script
+    purpose hypotheses plus generated linkage-field type and
+    constructor-shape guards for CABOL datum/redeemer records instead
+    of the upstream `validScriptContext` predicate, whose current
+    expansion hits Blaster's unsupported `Eq` path.
     A lowered-fuel proof spike on
     `blaster_accepts_from_predicates_theorem_test` showed the next
-    blocker: upstream `validScriptContext` still unfolds into `Eq`
-    forms unsupported by the current Blaster tactic, while replacing
-    it with lighter purpose/linkage-shape assumptions produces real
-    malformed-context counterexamples that need explicit generated
-    well-formedness assumptions before predicate-bearing proofs can
-    become reliable default targets. The Nix dev shell includes `elan`,
+    blocker: with purpose and linkage shape guarded, Blaster now finds
+    broader malformed ledger-context counterexamples, so generated
+    validity-range / transaction-shape assumptions remain necessary
+    before predicate-bearing proofs can become reliable default
+    targets. The Nix dev shell includes `elan`,
     `cvc5`, and `z3` for the generated `lean-toolchain` and solver
     backend. Generated Blaster projects now expose
     `cabol compile --blaster-prep-fuel N`, recorded as

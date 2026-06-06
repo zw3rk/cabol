@@ -2764,6 +2764,85 @@ let conclusion_expr ~program = function
       invalid_arg
         "BlasterPredicatesImplyAccepts does not have an accept-implies conclusion expression"
 
+let theorem_purpose program theorem =
+  Option.value theorem.theorem_purpose
+    ~default:program.identification.node.script_purpose
+
+let purpose_context_expr = function
+  | Spending ->
+      "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False)"
+  | Minting ->
+      "(match ctx.scriptContextScriptInfo with | .MintingScript _ => True | _ => False)"
+  | Certifying ->
+      "(match ctx.scriptContextScriptInfo with | .CertifyingScript _ _ => True | _ => False)"
+  | Rewarding ->
+      "(match ctx.scriptContextScriptInfo with | .RewardingScript _ => True | _ => False)"
+  | Voting ->
+      "(match ctx.scriptContextScriptInfo with | .VotingScript _ => True | _ => False)"
+  | Proposing ->
+      "(match ctx.scriptContextScriptInfo with | .ProposingScript _ _ => True | _ => False)"
+
+let theorem_field_guard_expr field =
+  let accessor =
+    match field.theorem_field_kind with
+    | Some kind -> lean_path_accessor field.theorem_field_source kind
+    | None -> lean_data_path_accessor field.theorem_field_source
+  in
+  Printf.sprintf "(match %s %s ctx with | some _ => True | none => False)"
+    accessor
+    (lean_nat_list field.theorem_field_path)
+
+let proper_prefixes = function
+  | [] -> [ [] ]
+  | _ :: _ as path ->
+      let rec go acc current = function
+        | [] -> List.rev acc
+        | [ _ ] -> List.rev (current :: acc)
+        | x :: rest -> go (current :: acc) (current @ [x]) rest
+      in
+      go [] [] path
+
+let theorem_constructor_guard_expr source path =
+  match source, path with
+  | SourceDatum, [] ->
+      Some
+        "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False)"
+  | SourceRedeemer, [] ->
+      Some
+        "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False)"
+  | (SourceDatum | SourceRedeemer), _ ->
+      Some
+        (Printf.sprintf
+           "(match %s %s ctx with | some (Data.Constr 0 _) => True | _ => False)"
+           (lean_data_path_accessor source)
+           (lean_nat_list path))
+  | (SourceCurrentCertificate
+    | SourceCurrentProposalAction
+    | SourceCurrentProposal
+    | SourceCurrentStakeCredential
+    | SourceCurrentVoter), _ ->
+      None
+
+let theorem_constructor_guard_exprs field =
+  proper_prefixes field.theorem_field_path
+  |> List.filter_map
+       (theorem_constructor_guard_expr field.theorem_field_source)
+
+let valid_context_hypothesis_lines ~program theorem =
+  if not theorem.assume_valid_context then ""
+  else
+    let guards =
+      purpose_context_expr (theorem_purpose program theorem)
+      :: (theorem_fields program
+          |> List.concat_map (fun field ->
+               theorem_constructor_guard_exprs field
+               @ [theorem_field_guard_expr field]))
+    in
+    guards
+    |> List.sort_uniq String.compare
+    |> List.map (fun guard -> Printf.sprintf "    %s ->\n" guard)
+    |> String.concat ""
+
 let hypothesis_lines ~program predicates =
   predicates
   |> List.map (fun pred ->
@@ -2772,10 +2851,7 @@ let hypothesis_lines ~program predicates =
 
 let theorem_source ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
-  let context_hypothesis =
-    if theorem.assume_valid_context then "    validScriptContext ctx ->\n"
-    else ""
-  in
+  let context_hypothesis = valid_context_hypothesis_lines ~program theorem in
   match theorem.conclusion with
   | BlasterAcceptsImplies _ ->
       Printf.sprintf
@@ -2869,12 +2945,14 @@ let lean_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   in
   Printf.sprintf
     {|import Blaster
+import PlutusCore.Data
 import PlutusCore.UPLC
 import PlutusCore.UPLC.Utils
 import CardanoLedgerApi.V3
 import CabolBlaster.Spec
 
 open CardanoLedgerApi.V3
+open PlutusCore.Data (Data)
 open PlutusCore.UPLC.Utils
 
 #import_uplc %s PlutusV3 single_cbor_hex %S

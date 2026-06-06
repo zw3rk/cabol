@@ -276,11 +276,13 @@ elaboration / optimization path. Rich predicate-bearing vesting/minting
 theorem proofs remain follow-up work. The current predicate-proof spike
 removed direct generated `... = true` assumptions for transaction
 signatures and Boolean validity-range endpoint helpers by routing them
-through `cabolBoolHolds` / `cabolTxSignedBy`; the next blocker is that
-upstream `validScriptContext` still unfolds into `Eq` forms unsupported
-by Blaster, and lighter purpose/linkage assumptions reveal real
-malformed-context counterexamples that require generated
-well-formedness assumptions. `make test-blaster-strict` now
+through `cabolBoolHolds` / `cabolTxSignedBy`, and `ASSUME VALID
+LEDGER CONTEXT` now lowers to proof-friendly purpose plus CABOL
+datum/redeemer linkage-shape assumptions instead of upstream
+`validScriptContext`. The next blocker is broader ledger-context
+well-formedness: Blaster now produces malformed validity-range /
+transaction-shape counterexamples that require generated assumptions
+closer to the runtime context fields. `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only

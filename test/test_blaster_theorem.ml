@@ -4647,8 +4647,21 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "cabolBoolHolds (isEntirelyAfter deadline range)";
   assert_contains lean "import CabolBlaster.Spec";
+  assert_contains lean "import PlutusCore.Data";
+  assert_contains lean "open PlutusCore.Data (Data)";
   assert_contains lean "forall (ctx : ScriptContext),";
-  assert_contains lean "validScriptContext ctx ->";
+  assert_contains lean
+    "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
+  assert_contains lean
+    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->";
+  assert_contains lean
+    "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
+  assert_contains lean
+    "(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
   assert_contains lean
@@ -4709,7 +4722,18 @@ let test_generated_accepts_from_predicates_theorem _ =
     "Source-level statement:\n  TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS";
   assert_contains lean
     "theorem unlock_context_implies_accepts :";
-  assert_contains lean "validScriptContext ctx ->";
+  assert_contains lean
+    "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
+  assert_contains lean
+    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->";
+  assert_contains lean
+    "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
+  assert_contains lean
+    "(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->";
   assert_contains lean

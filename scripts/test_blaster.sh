@@ -120,9 +120,16 @@ done
 
 for expected in \
   'import CabolBlaster.Spec' \
+  'import PlutusCore.Data' \
   'theorem vesting_success_implies_unlock_conditions' \
   'forall (ctx : ScriptContext),' \
-  'validScriptContext ctx ->' \
+  '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
+  '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
+  '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
+  '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
+  '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
+  '(match cabolDatumIntegerPathField [2] ctx with | some _ => True | none => False) ->' \
+  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'isSuccessful (applied_blaster_theorem_test.prop ctx) ->' \
   'by' \
   'blaster (timeout: 10)'
@@ -289,7 +296,12 @@ done
 
 for expected in \
   'theorem unlock_context_implies_accepts' \
-  'validScriptContext ctx ->' \
+  '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
+  '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
+  '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
+  '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
+  '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
+  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
   'isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx) := by' \
