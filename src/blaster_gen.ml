@@ -143,6 +143,10 @@ let show_predicate = function
   | BlasterCurrentProposalActionConstrTagIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL ACTION CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s" (show_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
@@ -640,6 +644,8 @@ let placeholders_for_predicate = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalActionConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentProposalDataFieldEquals (_, expected) ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
@@ -1126,6 +1132,16 @@ def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptCont
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction
   | _ => False
 
+def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)
+  | _ => none
+
+def cabolCurrentProposalDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
+  match cabolCurrentProposalPathField [idx] ctx with
+  | some value => value = expected
+  | none => False
+
 def cabolCurrentProposalIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .ProposingScript idx _ => idx = expected
@@ -1232,6 +1248,11 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalActionConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
+      Printf.sprintf
+        "cabolCurrentProposalDataFieldEquals %d (%s) ctx"
+        idx
+        (lean_data_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf
         "cabolCurrentProposalIndexIs (%s) ctx"

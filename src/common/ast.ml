@@ -484,6 +484,7 @@ and blaster_predicate =
   | BlasterCurrentCertificateDataFieldEquals of int * operand
   | BlasterCurrentCertIndexIs of operand
   | BlasterCurrentProposalActionConstrTagIs of operand
+  | BlasterCurrentProposalDataFieldEquals of int * operand
   | BlasterCurrentProposalIndexIs of operand
   | BlasterCurrentStakeCredentialScriptHashIs of operand
   | BlasterCurrentVoterCommitteeScriptHashIs of operand

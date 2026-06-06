@@ -1336,6 +1336,88 @@ END-THEOREM.
 END CONTRACT BLASTER-PROPOSAL-ACTION-TAG-BAD-FIELD-THEOREM-TEST.
 |}
 
+let proposal_data_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-DATA-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 EXPECTED-RETURN-ADDRESS USAGE DATA.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-EXPECTED-RETURN-ADDRESS.
+   FOR PROPOSING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-DATA-FIELD-THEOREM-TEST.
+|}
+
+let proposal_data_field_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-DATA-FIELD-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-LITERAL-DEPOSIT.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-DATA-FIELD-LITERAL-THEOREM-TEST.
+|}
+
+let proposal_data_field_wrong_current_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-WRONG-CURRENT.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
+|}
+
 let rewarding_stake_credential_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-STAKE-CRED-THEOREM-TEST.
@@ -2912,6 +2994,47 @@ let test_generator_rejects_current_proposal_action_constr_tag_bytes_field _ =
        "Blaster theorem field EXPECTED-ACTION-TAG OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_proposal_data_field _ =
+  let program = parse proposal_data_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_data_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS OF PROPOSAL-REDEEMER";
+  assert_contains spec
+    "def cabolData_expected_return_address_of_proposal_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "| .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)";
+  assert_contains spec
+    "def cabolCurrentProposalDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_return_address_of_proposal_redeemer"
+
+let test_generated_current_proposal_data_field_literal_has_no_placeholder _ =
+  let program = parse proposal_data_field_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_data_field_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolData_";
+  assert_contains lean
+    "cabolCurrentProposalDataFieldEquals 0 (Data.I 42) ctx"
+
+let test_parse_rejects_current_proposal_data_field_wrong_current _ =
+  assert_parse_fails proposal_data_field_wrong_current_contract
+
 let test_generated_spec_lowers_current_stake_credential_script_hash _ =
   let program = parse rewarding_stake_credential_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -3225,6 +3348,12 @@ let suite =
       test_generated_current_proposal_action_constr_tag_literal_has_no_placeholder;
     "generator_rejects_current_proposal_action_constr_tag_bytes_field" >::
       test_generator_rejects_current_proposal_action_constr_tag_bytes_field;
+    "generated_spec_lowers_current_proposal_data_field" >::
+      test_generated_spec_lowers_current_proposal_data_field;
+    "generated_current_proposal_data_field_literal_has_no_placeholder" >::
+      test_generated_current_proposal_data_field_literal_has_no_placeholder;
+    "parse_rejects_current_proposal_data_field_wrong_current" >::
+      test_parse_rejects_current_proposal_data_field_wrong_current;
     "generated_spec_lowers_current_stake_credential_script_hash" >::
       test_generated_spec_lowers_current_stake_credential_script_hash;
     "generated_current_stake_credential_literal_has_no_placeholder" >::

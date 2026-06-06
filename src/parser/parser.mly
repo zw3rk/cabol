@@ -599,8 +599,15 @@ blaster_predicate:
     }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     {
-      expect_keyword "CURRENT-CERTIFICATE" current;
-      BlasterCurrentCertificateDataFieldEquals (idx, expected)
+      match String.uppercase_ascii current with
+      | "CURRENT-CERTIFICATE" ->
+          BlasterCurrentCertificateDataFieldEquals (idx, expected)
+      | "CURRENT-PROPOSAL" ->
+          BlasterCurrentProposalDataFieldEquals (idx, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected CURRENT-CERTIFICATE or CURRENT-PROPOSAL before DATA-FIELD, got %s"
+            current)
     }
   | current = IDENTIFIER action = IDENTIFIER CONSTR_TAG IS expected = operand
     {

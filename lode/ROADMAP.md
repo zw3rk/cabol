@@ -76,7 +76,10 @@ decoder-backed integer fields. They can also assert
 inside the current certificate's raw Plutus `Data` against a literal
 or decoder-backed datum/redeemer `Data` operand. Proposing predicates can assert
 `CURRENT-PROPOSAL-INDEX IS ...` and
-`CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. Rewarding
+`CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They can
+also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, comparing
+fields inside the current proposal procedure's raw Plutus `Data`.
+Rewarding
 predicates can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...`
 against decoder-backed bytes fields or literal hashes. Voting
 predicates can assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
@@ -115,7 +118,7 @@ will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output asset-total,
-and cert-data-field
+cert-data-field, and proposal-data-field
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
@@ -219,6 +222,9 @@ pinned proof dependencies.
   Certifying theorems can assert
   `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...`, using the current
   certificate from `ScriptInfo` rather than an opaque theorem input.
+  Proposing theorems can assert
+  `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, using the current
+  proposal procedure from `ScriptInfo` rather than an opaque theorem input.
   Mint asset-total theorems can assert
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with
   decoder-backed policy-id, asset-name, and integer quantity fields;

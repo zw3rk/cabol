@@ -666,6 +666,10 @@ let show_blaster_predicate = function
   | BlasterCurrentProposalActionConstrTagIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL ACTION CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s"
         (show_operand expected)

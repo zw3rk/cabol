@@ -1032,6 +1032,68 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-action theorem fixture generation${NC}"
 
+proposal_data_src="test/contracts/blaster_proposal_data_field_theorem_test.cabol"
+proposal_data_uplc="$TMPDIR/blaster_proposal_data_field_theorem_test.uplc"
+proposal_data_project="$TMPDIR/blaster-proposal-data-field"
+proposal_data_spec="$proposal_data_project/CabolBlaster/Spec.lean"
+proposal_data_theorems="$proposal_data_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$proposal_data_src" -o "$proposal_data_uplc" --blaster "$proposal_data_project" >/dev/null
+
+for path in \
+  "$proposal_data_project/lakefile.lean" \
+  "$proposal_data_project/lean-toolchain" \
+  "$proposal_data_project/CabolBlaster.lean" \
+  "$proposal_data_project/artifacts/blaster_proposal_data_field_theorem_test.uplc" \
+  "$proposal_data_project/artifacts/blaster_proposal_data_field_theorem_test.flat" \
+  "$proposal_data_project/artifacts/blaster_proposal_data_field_theorem_test.single-cbor.hex" \
+  "$proposal_data_spec" \
+  "$proposal_data_theorems" \
+  "$proposal_data_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-data-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_return_address_of_proposal_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)' \
+  'def cabolCurrentProposalDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF "$expected" "$proposal_data_spec"; then
+    echo -e "${RED}missing proposal-data-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_expected_return_address_of_proposal_redeemer'
+do
+  if grep -qF "$forbidden" "$proposal_data_spec"; then
+    echo -e "${RED}unexpected proposal-data-field Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$proposal_data_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_success_uses_expected_return_address' \
+  'cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$proposal_data_theorems"; then
+    echo -e "${RED}missing proposal-data-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-data-field theorem fixture generation${NC}"
+
 stake_src="test/contracts/blaster_stake_credential_theorem_test.cabol"
 stake_uplc="$TMPDIR/blaster_stake_credential_theorem_test.uplc"
 stake_project="$TMPDIR/blaster-stake-credential"
@@ -1320,6 +1382,14 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake cert-data-field spec build${NC}"
+
+(
+  cd "$proposal_data_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec build${NC}"
 
 (
   cd "$proof_project"
