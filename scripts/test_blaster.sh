@@ -2752,13 +2752,16 @@ for expected in \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolInteger_expected_tag_of_oracle_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInteger_expected_count_of_oracle_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_lovelace_of_oracle_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolBytes_policy_id_of_oracle_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
   'def cabolTokenName_asset_name_of_oracle_redeemer (ctx : ScriptContext) : TokenName :=' \
   'def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer' \
   'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolInputsAtScriptHashDatumFieldConstrTagCount' \
   'def cabolInputsAtScriptHashDatumEqualsCount' \
-  'def cabolInputsAtScriptHashAssetTotalQuantity'
+  'def cabolInputsAtScriptHashAssetTotalQuantity' \
+  'def cabolInputsAtScriptHashLovelaceTotalQuantity' \
+  'lovelaceOf input.txInInfoResolved.txOutValue'
 do
   if ! grep -qF "$expected" "$reference_inputs_script_spec"; then
     echo -e "${RED}missing reference-inputs-at-script Spec.lean text:${NC} $expected" >&2
@@ -2770,6 +2773,7 @@ done
 for forbidden in \
   'opaque cabolScriptHash_oracle_script' \
   'opaque cabolData_expected_price_of_oracle_redeemer' \
+  'opaque cabolInteger_expected_lovelace_of_oracle_redeemer' \
   'opaque cabolTokenName_asset_name_of_oracle_redeemer'
 do
   if grep -qF "$forbidden" "$reference_inputs_script_spec"; then
@@ -2786,7 +2790,8 @@ for expected in \
   'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_expected_price_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
   'cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
   'cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_oracle_script (Data.Constr 0 [cabolData_expected_price_of_oracle_redeemer ctx' \
-  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx'
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx' \
+  'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_oracle_redeemer ctx'
 do
   if ! grep -qF "$expected" "$reference_inputs_script_theorems"; then
     echo -e "${RED}missing reference-inputs-at-script Theorems.lean text:${NC} $expected" >&2
@@ -3347,8 +3352,11 @@ done
 for expected in \
   'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
   'def cabolTokenName_expected_asset_name_of_pool_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInteger_expected_lovelace_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
-  'cabolAssetQuantityInValue cs name output.txOutValue'
+  'cabolAssetQuantityInValue cs name output.txOutValue' \
+  'def cabolOutputsAtScriptHashLovelaceTotalQuantity' \
+  'lovelaceOf output.txOutValue'
 do
   if ! grep -qF "$expected" "$outputs_asset_spec"; then
     echo -e "${RED}missing outputs-at-script asset Spec.lean text:${NC} $expected" >&2
@@ -3362,10 +3370,17 @@ if grep -qF 'opaque cabolTokenName_expected_asset_name_of_pool_redeemer' "$outpu
   sed 's/^/  /' "$outputs_asset_spec" >&2
   exit 1
 fi
+if grep -qF 'opaque cabolInteger_expected_lovelace_of_pool_redeemer' "$outputs_asset_spec"; then
+  echo -e "${RED}unexpected outputs-at-script asset Spec.lean opaque lovelace reference${NC}" >&2
+  sed 's/^/  /' "$outputs_asset_spec" >&2
+  exit 1
+fi
 
 for expected in \
   'theorem spend_success_preserves_pool_asset' \
-  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx'
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx' \
+  'theorem spend_success_preserves_pool_lovelace' \
+  'cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_pool_redeemer ctx'
 do
   if ! grep -qF "$expected" "$outputs_asset_theorems"; then
     echo -e "${RED}missing outputs-at-script asset Theorems.lean text:${NC} $expected" >&2
@@ -3404,8 +3419,11 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"' \
   'def cabolTokenName_expected_asset_name_of_account_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInteger_expected_lovelace_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
-  'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
+  'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue' \
+  'def cabolInputsAtScriptHashLovelaceTotalQuantity' \
+  'lovelaceOf input.txInInfoResolved.txOutValue'
 do
   if ! grep -qF "$expected" "$inputs_asset_spec"; then
     echo -e "${RED}missing inputs-at-script asset Spec.lean text:${NC} $expected" >&2
@@ -3419,10 +3437,17 @@ if grep -qF 'opaque cabolTokenName_expected_asset_name_of_account_redeemer' "$in
   sed 's/^/  /' "$inputs_asset_spec" >&2
   exit 1
 fi
+if grep -qF 'opaque cabolInteger_expected_lovelace_of_account_redeemer' "$inputs_asset_spec"; then
+  echo -e "${RED}unexpected inputs-at-script asset Spec.lean opaque lovelace reference${NC}" >&2
+  sed 's/^/  /' "$inputs_asset_spec" >&2
+  exit 1
+fi
 
 for expected in \
   'theorem spend_success_consumes_account_asset' \
-  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script (cabolBytes_expected_policy_id_of_account_redeemer ctx) (cabolTokenName_expected_asset_name_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_account_redeemer ctx'
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script (cabolBytes_expected_policy_id_of_account_redeemer ctx) (cabolTokenName_expected_asset_name_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_account_redeemer ctx' \
+  'theorem spend_success_consumes_account_lovelace' \
+  'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_lovelace_of_account_redeemer ctx'
 do
   if ! grep -qF "$expected" "$inputs_asset_theorems"; then
     echo -e "${RED}missing inputs-at-script asset Theorems.lean text:${NC} $expected" >&2

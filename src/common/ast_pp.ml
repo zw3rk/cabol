@@ -735,6 +735,24 @@ let show_blaster_predicate = function
         (show_operand policy_id)
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand expected)
+  | BlasterOutputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand expected)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf

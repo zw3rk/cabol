@@ -148,7 +148,9 @@ WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
 `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ...
 BY ... COUNT ...`, and
 `REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
-TOTAL-QUANTITY ...` over resolved `txInfoReferenceInputs`.
+TOTAL-QUANTITY ...`, plus `REFERENCE-INPUTS AT SCRIPT-HASH ...
+WITH LOVELACE TOTAL-QUANTITY ...`, over resolved
+`txInfoReferenceInputs`.
 Spending predicates can also assert `CURRENT-SPENDING-UTXO IS ...`
 against the same selected or decoder-backed `TxOutRef` operands.
 Input predicates can assert `INPUTS AT SCRIPT-HASH ... COUNT ...`
@@ -163,7 +165,9 @@ Input predicates can also assert
 `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
 against matching token quantities in resolved `txInfoInputs`, reusing
 selected script-hash constants and decoder-backed policy-id,
-asset-name, and integer quantity fields.
+asset-name, and integer quantity fields. They can also assert
+`INPUTS AT SCRIPT-HASH ... WITH LOVELACE TOTAL-QUANTITY ...`
+against matching lovelace in resolved `txInfoInputs`.
 Output predicates can assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...`
 against `txInfoOutputs`, with selected `SCRIPT-HASH` constants or
 decoder-backed datum/redeemer bytes fields for the script hash.
@@ -171,7 +175,9 @@ Output predicates can also assert
 `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
 against matching token quantities in `txInfoOutputs`, reusing
 selected script-hash constants and decoder-backed policy-id,
-asset-name, and integer quantity fields.
+asset-name, and integer quantity fields. They can also assert
+`OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE TOTAL-QUANTITY ...`
+against matching lovelace in `txInfoOutputs`.
 Output predicates can also count inline datum-field matches with
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`,
 lowering expected values as raw Plutus `Data` from literals or
@@ -242,6 +248,7 @@ input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 inputs-at-script datum-from, inputs-at-address, threshold signatures,
 reference-inputs-at-address,
 outputs-at-address lovelace-total,
+script-hash lovelace-total,
 reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
@@ -377,6 +384,12 @@ allowed to fetch the pinned proof dependencies.
   Input asset-total theorems can assert the matching
   `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
   form over resolved spending inputs.
+  Input, reference-input, and output script-hash lovelace-total
+  theorems can assert `INPUTS AT SCRIPT-HASH ... WITH LOVELACE
+  TOTAL-QUANTITY ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH
+  LOVELACE TOTAL-QUANTITY ...`, and `OUTPUTS AT SCRIPT-HASH ...
+  WITH LOVELACE TOTAL-QUANTITY ...` over resolved inputs,
+  reference inputs, and outputs.
   Input and reference-input address theorems can assert
   `INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...` /
   `REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ...

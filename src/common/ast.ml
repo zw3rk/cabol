@@ -499,6 +499,10 @@ and blaster_predicate =
       operand * operand * operand * operand
   | BlasterOutputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand
+  | BlasterInputsAtScriptHashLovelaceTotalQuantity of operand * operand
+  | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity of
+      operand * operand
+  | BlasterOutputsAtScriptHashLovelaceTotalQuantity of operand * operand
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount of
       operand * int * operand * operand
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount of

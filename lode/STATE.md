@@ -168,8 +168,10 @@ Current 2026-06-05 syntax / maintenance round:
     `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ...
     BY ... COUNT ...`, and
     `REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
-    TOTAL-QUANTITY ...` lower over resolved reference inputs, covering
-    oracle/config proof predicates without requiring a preselected UTxO.
+    TOTAL-QUANTITY ...`, plus `REFERENCE-INPUTS AT SCRIPT-HASH ...
+    WITH LOVELACE TOTAL-QUANTITY ...`, lower over resolved reference
+    inputs, covering oracle/config proof predicates without requiring
+    a preselected UTxO.
     Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...`
     against the same `TxOutRef` operands. Theorem predicates can also
     assert `INPUTS AT SCRIPT-HASH ... COUNT ...` over resolved
@@ -180,7 +182,9 @@ Current 2026-06-05 syntax / maintenance round:
     assert `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
     TOTAL-QUANTITY ...` over resolved spending inputs, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
-    fields, and decoded integer expected quantities. Together with
+    fields, and decoded integer expected quantities. They can also
+    assert `INPUTS AT SCRIPT-HASH ... WITH LOVELACE
+    TOTAL-QUANTITY ...` over resolved spending inputs. Together with
     runtime `CALL "read-input-datum-field-data"` and
     `CALL "data-equals"`, this covers the CTF level 03
     multisig-treasury forged-multisig transcription.
@@ -192,8 +196,10 @@ Current 2026-06-05 syntax / maintenance round:
     `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
     TOTAL-QUANTITY ...` over matching output values, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
-    fields, and decoded integer expected quantities. They can also
-    count inline output datum-field matches with
+    fields, and decoded integer expected quantities. They can assert
+    `OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE TOTAL-QUANTITY ...`
+    over matching output lovelace, and can also count inline output
+    datum-field matches with
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...`, lowering expected values as raw Plutus `Data` from
     literals or decoder-backed datum/redeemer fields. The matching
@@ -299,6 +305,7 @@ Current 2026-06-05 syntax / maintenance round:
     threshold signatures,
     reference-input-UTxO, reference-inputs-at-address,
     outputs-at-address lovelace-total,
+    script-hash lovelace-total,
     reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,

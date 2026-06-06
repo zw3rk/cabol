@@ -181,6 +181,24 @@ let show_predicate = function
         (show_operand policy_id)
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand expected)
+  | BlasterOutputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand expected)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -496,6 +514,9 @@ let predicate_required_purpose = function
   | BlasterInputsAtScriptHashAssetTotalQuantity _
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
+  | BlasterInputsAtScriptHashLovelaceTotalQuantity _
+  | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity _
+  | BlasterOutputsAtScriptHashLovelaceTotalQuantity _
   | BlasterMintAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
@@ -1273,6 +1294,14 @@ let placeholders_for_predicate ~program = function
        token_name_placeholders_of_operand asset_name,
        integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected)
+  | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected)
+  | BlasterOutputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, _, expected, count) ->
       ([], [], [], integer_placeholders_of_operand count, [],
@@ -1860,6 +1889,24 @@ def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Inte
       (if hasScriptAddress scriptHash output then 1 else 0)
       + cabolOutputsAtScriptHashCount scriptHash rest
 
+def cabolOutputsAtScriptHashLovelaceTotalQuantity
+    (scriptHash : ScriptHash) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasScriptAddress scriptHash output then
+        lovelaceOf output.txOutValue
+      else 0)
+      + cabolOutputsAtScriptHashLovelaceTotalQuantity scriptHash rest
+
+def cabolInputsAtScriptHashLovelaceTotalQuantity
+    (scriptHash : ScriptHash) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved then
+        lovelaceOf input.txInInfoResolved.txOutValue
+      else 0)
+      + cabolInputsAtScriptHashLovelaceTotalQuantity scriptHash rest
+
 def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : TxOut) : Bool :=
   match output.txOutDatum with
   | .OutputDatum (Data.Constr _ fields) =>
@@ -2361,6 +2408,24 @@ let predicate_expr ~program = function
         (lean_script_hash_operand program script_hash)
         (lean_bytes_operand policy_id)
         (lean_token_name_operand asset_name)
+        (lean_integer_operand expected)
+  | BlasterInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_integer_operand expected)
+  | BlasterOutputsAtScriptHashLovelaceTotalQuantity
+      (script_hash, expected) ->
+      Printf.sprintf
+        "cabolOutputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_script_hash_operand program script_hash)
         (lean_integer_operand expected)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->

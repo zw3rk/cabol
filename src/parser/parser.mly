@@ -683,6 +683,31 @@ blaster_predicate:
             "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
             metric)
     }
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = operand
+    {
+      expect_keyword "LOVELACE" lovelace_kw;
+      match String.uppercase_ascii metric with
+      | "TOTAL-QUANTITY" ->
+          (match String.uppercase_ascii io with
+           | "INPUTS" ->
+               BlasterInputsAtScriptHashLovelaceTotalQuantity
+                 (script_hash, expected)
+           | "REFERENCE-INPUTS" ->
+               BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
+                 (script_hash, expected)
+           | "OUTPUTS" ->
+               BlasterOutputsAtScriptHashLovelaceTotalQuantity
+                 (script_hash, expected)
+           | _ ->
+               failwith (Printf.sprintf
+                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
+                 io))
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE, got %s"
+            metric)
+    }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
     COUNT count = operand

@@ -987,6 +987,7 @@ LINKAGE SECTION.
    05 EXPECTED-TAG PIC S9(18) USAGE COMP-5.
    05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
    05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
    05 POLICY-ID PIC X(56) USAGE POLICY-ID.
    05 ASSET-NAME PIC X(64) USAGE ASSET-NAME.
 01 ORACLE-CONTEXT.
@@ -1017,7 +1018,9 @@ THEOREM SPEND-SUCCESS-READS-ORACLE-REFERENCE.
       AND REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT
            CONTAINING ASSET POLICY-ID OF ORACLE-REDEEMER
                             ASSET-NAME OF ORACLE-REDEEMER
-           TOTAL-QUANTITY EXPECTED-QUANTITY OF ORACLE-REDEEMER.
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF ORACLE-REDEEMER
+      AND REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT
+           WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF ORACLE-REDEEMER.
 END-THEOREM.
 
 END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-THEOREM-TEST.
@@ -1082,6 +1085,36 @@ THEOREM SPEND-SUCCESS-READS-BAD-ORACLE-ASSET.
 END-THEOREM.
 
 END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-ASSET-THEOREM-TEST.
+|}
+
+let reference_inputs_at_script_hash_bad_lovelace_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-LOVELACE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ORACLE-DATUM.
+   05 FILLER PIC X(1).
+01 ORACLE-REDEEMER.
+   05 EXPECTED-LOVELACE PIC X(8).
+01 ORACLE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-READS-BAD-ORACLE-LOVELACE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT SCRIPT-HASH "abcdef"
+           WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF ORACLE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-LOVELACE-THEOREM-TEST.
 |}
 
 let spending_current_utxo_redeemer_contract = {|
@@ -2323,6 +2356,14 @@ THEOREM SPEND-SUCCESS-PRESERVES-POOL-ASSET.
            CONTAINING ASSET "abcd" "POOL" TOTAL-QUANTITY 42.
 END-THEOREM.
 
+THEOREM SPEND-SUCCESS-PRESERVES-POOL-LOVELACE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH LOVELACE TOTAL-QUANTITY 1000000.
+END-THEOREM.
+
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-THEOREM-TEST.
 |}
 
@@ -2340,6 +2381,7 @@ LINKAGE SECTION.
    05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
    05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
    05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
 01 POOL-CONTEXT.
    05 FILLER PIC X(1).
 
@@ -2357,6 +2399,14 @@ THEOREM SPEND-SUCCESS-PRESERVES-REDEEMER-POOL-ASSET.
            CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
               EXPECTED-ASSET-NAME OF POOL-REDEEMER
            TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER.
+END-THEOREM.
+
+THEOREM SPEND-SUCCESS-PRESERVES-REDEEMER-POOL-LOVELACE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER
+           WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER.
 END-THEOREM.
 
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-REDEEMER-THEOREM-TEST.
@@ -2391,6 +2441,66 @@ THEOREM SPEND-SUCCESS-PRESERVES-BAD-ASSET-NAME.
 END-THEOREM.
 
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-BAD-NAME-THEOREM-TEST.
+|}
+
+let outputs_at_script_lovelace_bad_total_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-LOVELACE-BAD-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-LOVELACE PIC X(8).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-BAD-LOVELACE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH "abcdef"
+           WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-LOVELACE-BAD-TOTAL-THEOREM-TEST.
+|}
+
+let inputs_at_script_lovelace_bad_total_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-LOVELACE-BAD-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ACCOUNT-DATUM.
+   05 FILLER PIC X(1).
+01 ACCOUNT-REDEEMER.
+   05 EXPECTED-LOVELACE PIC X(8).
+01 ACCOUNT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-CONSUMES-BAD-LOVELACE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH "abcdef"
+           WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF ACCOUNT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-LOVELACE-BAD-TOTAL-THEOREM-TEST.
 |}
 
 let minting_policy_id_literal_contract = {|
@@ -5028,6 +5138,8 @@ let test_generated_reference_inputs_at_script_hash_predicates _ =
     "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT WITH DATUM FROM ORACLE-DATUM REPLACING PRICE-DATA BY EXPECTED-PRICE OF ORACLE-REDEEMER COUNT EXPECTED-COUNT OF ORACLE-REDEEMER";
   assert_contains rendered
     "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT CONTAINING ASSET POLICY-ID OF ORACLE-REDEEMER ASSET-NAME OF ORACLE-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF ORACLE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF ORACLE-REDEEMER";
   assert_contains spec
     "def cabolScriptHash_oracle_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
   assert_contains spec
@@ -5036,6 +5148,8 @@ let test_generated_reference_inputs_at_script_hash_predicates _ =
     "def cabolInteger_expected_tag_of_oracle_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains spec
     "def cabolTokenName_asset_name_of_oracle_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_lovelace_of_oracle_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains spec
     "def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer";
   assert_contains spec
@@ -5046,6 +5160,10 @@ let test_generated_reference_inputs_at_script_hash_predicates _ =
     "def cabolInputsAtScriptHashDatumEqualsCount";
   assert_contains spec
     "def cabolInputsAtScriptHashAssetTotalQuantity";
+  assert_contains spec
+    "def cabolInputsAtScriptHashLovelaceTotalQuantity";
+  assert_contains spec
+    "lovelaceOf input.txInInfoResolved.txOutValue";
   assert_contains lean
     "cabolInputsAtScriptHashCount cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
   assert_contains lean
@@ -5058,6 +5176,8 @@ let test_generated_reference_inputs_at_script_hash_predicates _ =
     "ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
   assert_contains lean
     "cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx";
+  assert_contains lean
+    "cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_oracle_redeemer ctx";
   assert_not_contains spec "opaque cabolScriptHash_oracle_script";
   assert_not_contains spec
     "opaque cabolData_expected_price_of_oracle_redeemer";
@@ -5076,6 +5196,13 @@ let test_generator_rejects_reference_inputs_at_script_hash_bad_asset_name _ =
   assert_raises
     (Failure
        "Blaster theorem field ASSET-NAME OF ORACLE-REDEEMER is used as TokenName, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_reference_inputs_at_script_hash_bad_lovelace _ =
+  let program = parse reference_inputs_at_script_hash_bad_lovelace_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-LOVELACE OF ORACLE-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_spending_utxo_field _ =
@@ -5692,16 +5819,23 @@ let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
   in
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET \"abcd\" \"POOL\" TOTAL-QUANTITY 42";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE TOTAL-QUANTITY 1000000";
   assert_contains spec
     "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
   assert_contains spec
     "def cabolOutputsAtScriptHashAssetTotalQuantity";
   assert_contains spec
+    "def cabolOutputsAtScriptHashLovelaceTotalQuantity";
+  assert_contains spec
     "def cabolAssetQuantityInTokens (name : TokenName) : List (Prod Data Data) -> Integer";
   assert_contains spec
     "cabolAssetQuantityInValue cs name output.txOutValue";
+  assert_contains spec "lovelaceOf output.txOutValue";
   assert_contains lean
     "cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (\"abcd\") (\"POOL\") ctx.scriptContextTxInfo.txInfoOutputs = 42";
+  assert_contains lean
+    "cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = 1000000";
   assert_not_contains spec "opaque cabolScriptHash_pool_script";
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_42"
@@ -5717,6 +5851,8 @@ let test_generated_outputs_at_script_hash_asset_total_redeemer_fields _ =
   in
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER EXPECTED-ASSET-NAME OF POOL-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH EXPECTED-SCRIPT-HASH OF POOL-REDEEMER WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER";
   assert_contains spec
     "def cabolScriptHash_expected_script_hash_of_pool_redeemer (ctx : ScriptContext) : ScriptHash :=";
   assert_contains spec
@@ -5725,22 +5861,43 @@ let test_generated_outputs_at_script_hash_asset_total_redeemer_fields _ =
     "def cabolTokenName_expected_asset_name_of_pool_redeemer (ctx : ScriptContext) : TokenName :=";
   assert_contains spec
     "def cabolInteger_expected_quantity_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_expected_lovelace_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec "match cabolRedeemerBytesPathField [1] ctx with";
   assert_contains spec "match cabolRedeemerBytesPathField [2] ctx with";
   assert_contains spec "match cabolRedeemerIntegerPathField [3] ctx with";
+  assert_contains spec "match cabolRedeemerIntegerPathField [4] ctx with";
   assert_contains lean
     "cabolOutputsAtScriptHashAssetTotalQuantity (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx";
+  assert_contains lean
+    "cabolOutputsAtScriptHashLovelaceTotalQuantity (cabolScriptHash_expected_script_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_pool_redeemer ctx";
   assert_not_contains spec
     "opaque cabolTokenName_expected_asset_name_of_pool_redeemer";
   assert_not_contains spec
-    "opaque cabolInteger_expected_quantity_of_pool_redeemer"
+    "opaque cabolInteger_expected_quantity_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_lovelace_of_pool_redeemer"
 
 let test_generator_rejects_outputs_at_script_hash_asset_integer_name_field _ =
   let program = parse outputs_at_script_asset_bad_name_field_contract in
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-ASSET-NAME OF POOL-REDEEMER is used as TokenName, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_outputs_at_script_hash_lovelace_bad_total _ =
+  let program = parse outputs_at_script_lovelace_bad_total_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-LOVELACE OF POOL-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_inputs_at_script_hash_lovelace_bad_total _ =
+  let program = parse inputs_at_script_lovelace_bad_total_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-LOVELACE OF ACCOUNT-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_mint_current_policy_asset_total_redeemer_fields _ =
@@ -6873,6 +7030,8 @@ let suite =
       test_generator_rejects_reference_inputs_at_script_hash_bad_count;
     "generator_rejects_reference_inputs_at_script_hash_bad_asset_name" >::
       test_generator_rejects_reference_inputs_at_script_hash_bad_asset_name;
+    "generator_rejects_reference_inputs_at_script_hash_bad_lovelace" >::
+      test_generator_rejects_reference_inputs_at_script_hash_bad_lovelace;
     "generated_spec_lowers_current_spending_utxo_field" >::
       test_generated_spec_lowers_current_spending_utxo_field;
     "generated_current_spending_utxo_selected_binding" >::
@@ -6950,6 +7109,10 @@ let suite =
       test_generated_outputs_at_script_hash_asset_total_redeemer_fields;
     "generator_rejects_outputs_at_script_hash_asset_integer_name_field" >::
       test_generator_rejects_outputs_at_script_hash_asset_integer_name_field;
+    "generator_rejects_outputs_at_script_hash_lovelace_bad_total" >::
+      test_generator_rejects_outputs_at_script_hash_lovelace_bad_total;
+    "generator_rejects_inputs_at_script_hash_lovelace_bad_total" >::
+      test_generator_rejects_inputs_at_script_hash_lovelace_bad_total;
     "generated_mint_current_policy_asset_total_redeemer_fields" >::
       test_generated_mint_current_policy_asset_total_redeemer_fields;
     "generated_mint_current_policy_asset_total_literal" >::
