@@ -290,8 +290,7 @@ let predicate_required_purpose = function
   | BlasterCurrentPolicyIdIs _
   | BlasterMintCurrentPolicyAssetCount _
   | BlasterMintCurrentPolicyTotalQuantity _
-  | BlasterMintCurrentPolicyAssetTotalQuantity _
-  | BlasterMintAssetTotalQuantity _ ->
+  | BlasterMintCurrentPolicyAssetTotalQuantity _ ->
       Some Minting
   | BlasterCurrentCertificateConstrTagIs _
   | BlasterCurrentCertificateDataFieldEquals _
@@ -328,6 +327,7 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashCount _
   | BlasterInputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
+  | BlasterMintAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashDatumHashCount _

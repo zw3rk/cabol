@@ -1533,6 +1533,82 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank free-mint defect fixture generation${NC}"
 
+bank_token_escape_src="test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol"
+bank_token_escape_uplc="$TMPDIR/bank_07_no_mint_no_problem_token_escape_defect.uplc"
+bank_token_escape_project="$TMPDIR/blaster-bank-07-token-escape"
+bank_token_escape_spec="$bank_token_escape_project/CabolBlaster/Spec.lean"
+bank_token_escape_theorems="$bank_token_escape_project/CabolBlaster/Theorems.lean"
+bank_token_escape_manifest="$bank_token_escape_project/manifest.json"
+
+"$CABOL" compile "$bank_token_escape_src" -o "$bank_token_escape_uplc" --blaster "$bank_token_escape_project" >/dev/null
+
+for path in \
+  "$bank_token_escape_project/lakefile.lean" \
+  "$bank_token_escape_project/lean-toolchain" \
+  "$bank_token_escape_project/CabolBlaster.lean" \
+  "$bank_token_escape_project/artifacts/bank_07_no_mint_no_problem_token_escape_defect.uplc" \
+  "$bank_token_escape_project/artifacts/bank_07_no_mint_no_problem_token_escape_defect.flat" \
+  "$bank_token_escape_project/artifacts/bank_07_no_mint_no_problem_token_escape_defect.single-cbor.hex" \
+  "$bank_token_escape_spec" \
+  "$bank_token_escape_theorems" \
+  "$bank_token_escape_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank token-escape Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem account_token_can_leave_continuing_account' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
+  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_bank_redeemer ctx) ("57575757575757575757575757575757575757575757575757575757") ("A") ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolMintAssetTotalQuantity ("57575757575757575757575757575757575757575757575757575757") ("A") ctx = 0 ->' \
+  'isSuccessful (applied_bank_07_no_mint_no_problem_token_escape_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_token_escape_theorems"; then
+    echo -e "${RED}missing bank token-escape Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_token_escape_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "57575757575757575757575757575757575757575757575757575757"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fb", txOutRefIdx := 0 }' \
+  'def cabolData_account_balance_before_of_bank_redeemer' \
+  'def cabolData_account_balance_after_of_bank_redeemer' \
+  'def cabolData_account_owner_data_of_bank_redeemer' \
+  'def cabolData_attacker_address_of_bank_redeemer' \
+  'def cabolInputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtAddressAssetTotalQuantity' \
+  'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF "$expected" "$bank_token_escape_spec"; then
+    echo -e "${RED}missing bank token-escape Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_token_escape_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-07-NO-MINT-NO-PROBLEM-TOKEN-ESCAPE-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_07_no_mint_no_problem_token_escape_defect.single-cbor.hex"' \
+  '"theorems": ["ACCOUNT-TOKEN-CAN-LEAVE-CONTINUING-ACCOUNT"]'
+do
+  if ! grep -qF "$expected" "$bank_token_escape_manifest"; then
+    echo -e "${RED}missing bank token-escape manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_token_escape_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank token-escape defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -3544,6 +3620,10 @@ echo -e "${GREEN}✓ Blaster Lake bank misconfiguration spec build${NC}"
 run_lake_project "$bank_free_mint_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank free-mint spec build${NC}"
+
+run_lake_project "$bank_token_escape_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank token-escape spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 

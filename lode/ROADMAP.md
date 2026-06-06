@@ -199,7 +199,8 @@ core-invariant overdraw defect, bank 01 deposit owner-takeover
 defect, bank 02 mutual-exclusion increase-branch defect, bank 03
 increase-balance without-deposit defect, bank 04 lifecycle
 forged-account defect, and bank 05 misconfiguration fake-config
-defect, and bank 06 free-mint extra-account-token defect
+defect, bank 06 free-mint extra-account-token defect, and bank 07
+no-mint token-escape defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -380,9 +381,10 @@ pinned proof dependencies.
   `test/contracts/bank_03_increase_balance_without_deposit_defect.cabol`,
   `test/contracts/bank_04_lifecycle_forged_account_defect.cabol`,
   `test/contracts/bank_05_misconfiguration_fake_config_defect.cabol`,
+  `test/contracts/bank_06_free_mint_extra_account_token_defect.cabol`,
   and
-  `test/contracts/bank_06_free_mint_extra_account_token_defect.cabol`
-  transcribe the original CTF corpus and the first seven bank-series
+  `test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol`
+  transcribe the original CTF corpus and the first eight bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -432,12 +434,20 @@ pinned proof dependencies.
   and token policy. Bank 06 captures the free-mint bug: the account
   token policy only checks that some bank input is present, but does
   not limit minting to exactly one account validity token for one
-  validated account output.
+  validated account output. Bank 07 captures the no-mint token-escape
+  bug: an existing account update requires the input account token,
+  but does not require the continuing account output to preserve it,
+  so an attacker can move that token to an attacker-controlled output
+  during a valid deposit flow. The bank 07 fixture also records the
+  decision that explicit-policy `MINT CONTAINING ASSET ...` theorem
+  predicates are ledger-level transaction facts and may be used in
+  spending theorems; only `CURRENT-POLICY-ID` mint predicates remain
+  minting-purpose scoped.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_07` through `bank_13`), and make at least one predicate-bearing
+  (`bank_08` through `bank_13`), and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from

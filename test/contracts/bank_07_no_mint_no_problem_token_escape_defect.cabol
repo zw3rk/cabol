@@ -1,0 +1,175 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-07-NO-MINT-NO-PROBLEM-TOKEN-ESCAPE-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_07_no_mint_no_problem/validators/bank.ak.
+      *
+      * Bank 07 fixes the previous free-mint bug by checking that new
+      * account tokens are only minted during account creation. The bank
+      * still fails to require the account validity token to remain in
+      * the continuing account UTxO when an existing account is updated.
+      * An attacker can spend the victim account through the no-signature
+      * deposit / IncreaseBalance path, preserve the victim owner and
+      * balance transition, but move the account validity token to an
+      * attacker-controlled output for a later forged withdrawal.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57".
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "57575757575757575757575757575757575757575757575757575757".
+       REFERENCE-INPUT-CONTROL.
+           SELECT CONFIG-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fb#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-OUTPUTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-INPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-TOKENS   PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-BANK-IN          PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-BANK-OUT         PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-FUND-DIFFERENCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ACCOUNT-IN-BAL   PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ACCOUNT-OUT-BAL  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-EXPECTED-BAL     PIC S9(18) USAGE LOVELACE VALUE 0.
+       LINKAGE SECTION.
+       01 BANK-DATUM.
+          05 FILLER PIC X(1).
+       01 BANK-REDEEMER.
+          05 ACCOUNT-BALANCE-BEFORE PIC S9(18) USAGE LOVELACE.
+          05 ACCOUNT-BALANCE-AFTER  PIC S9(18) USAGE LOVELACE.
+          05 ACCOUNT-OWNER-DATA     USAGE DATA.
+          05 ATTACKER-ADDRESS       USAGE DATA.
+          05 BANK-LOVELACE-AFTER    PIC S9(18) USAGE LOVELACE.
+       01 BANK-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM ACCOUNT-TOKEN-CAN-LEAVE-CONTINUING-ACCOUNT.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF REFERENCE-INPUTS CONTAIN CONFIG-UTXO COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "57575757575757575757575757575757575757575757575757575757"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER
+                COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     ACCOUNT-OWNER-DATA OF BANK-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "57575757575757575757575757575757575757575757575757575757"
+                   "A"
+                TOTAL-QUANTITY 0
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-AFTER OF BANK-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     ACCOUNT-OWNER-DATA OF BANK-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
+                CONTAINING ASSET
+                   "57575757575757575757575757575757575757575757575757575757"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND MINT CONTAINING ASSET
+                   "57575757575757575757575757575757575757575757575757575757"
+                   "A"
+                TOTAL-QUANTITY 0
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank continuation"
+           END-IF.
+
+           CALL "count-tx-inputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-INPUTS.
+           IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account input"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "57575757575757575757575757575757575757575757575757575757"
+                      "A"
+                RETURNING WS-ACCOUNT-TOKENS.
+           IF WS-ACCOUNT-TOKENS < 1
+              REJECT BECAUSE "account validity token missing"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account output"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-IN.
+           CALL "sum-output-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-OUT.
+           COMPUTE WS-FUND-DIFFERENCE = WS-BANK-OUT - WS-BANK-IN.
+           IF WS-FUND-DIFFERENCE < 0
+              REJECT BECAUSE "expected deposit flow"
+           END-IF.
+
+           CALL "read-input-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-IN-BAL.
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-OUT-BAL.
+           COMPUTE WS-EXPECTED-BAL =
+                WS-ACCOUNT-IN-BAL + WS-FUND-DIFFERENCE.
+           IF WS-ACCOUNT-OUT-BAL IS NOT EQUAL TO WS-EXPECTED-BAL
+              REJECT BECAUSE "account balance mismatch"
+           END-IF.
+           IF WS-ACCOUNT-OUT-BAL < 0
+              REJECT BECAUSE "account balance went negative"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-07-NO-MINT-NO-PROBLEM-TOKEN-ESCAPE-DEFECT.

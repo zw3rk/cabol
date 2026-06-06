@@ -357,6 +357,70 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-POLICY-ASSET-TOTAL-LITERAL-THEOREM-TEST.
 |}
 
+let spending_mint_policy_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-MINT-POLICY-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-EXPECTED-MINT-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET EXPECTED-POLICY-ID OF SPEND-REDEEMER
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-MINT-POLICY-ASSET-TOTAL-THEOREM-TEST.
+|}
+
+let spending_mint_current_policy_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-MINT-CURRENT-POLICY-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-CURRENT-POLICY-MINT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET CURRENT-POLICY-ID "A"
+           TOTAL-QUANTITY 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-MINT-CURRENT-POLICY-ASSET-TOTAL-THEOREM-TEST.
+|}
+
 let minting_policy_asset_total_bad_policy_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ASSET-TOTAL-BAD-POLICY-THEOREM-TEST.
@@ -4385,6 +4449,44 @@ let test_generated_mint_policy_asset_total_literal _ =
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_1"
 
+let test_generated_spending_mint_policy_asset_total_redeemer_fields _ =
+  let program = parse spending_mint_policy_asset_total_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_spending_mint_policy_asset_total.single-cbor.hex"
+  in
+  assert_contains rendered
+    "MINT CONTAINING ASSET EXPECTED-POLICY-ID OF SPEND-REDEEMER EXPECTED-ASSET-NAME OF SPEND-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF SPEND-REDEEMER";
+  assert_contains spec
+    "def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_quantity_of_spend_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolMintAssetTotalQuantity (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx = cabolInteger_expected_quantity_of_spend_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_policy_id_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_quantity_of_spend_redeemer"
+
+let test_generator_rejects_spending_current_policy_mint_asset_total _ =
+  let program = parse spending_mint_current_policy_asset_total_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem SPEND-SUCCESS-USES-CURRENT-POLICY-MINT uses MINT CONTAINING ASSET CURRENT-POLICY-ID \"A\" TOTAL-QUANTITY 0, but that predicate requires MINTING and theorem targets SPENDING")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_mint_asset_total_integer_policy_field _ =
   let program = parse minting_policy_asset_total_bad_policy_field_contract in
   assert_raises
@@ -5404,6 +5506,10 @@ let suite =
       test_generated_mint_policy_asset_total_redeemer_fields;
     "generated_mint_policy_asset_total_literal" >::
       test_generated_mint_policy_asset_total_literal;
+    "generated_spending_mint_policy_asset_total_redeemer_fields" >::
+      test_generated_spending_mint_policy_asset_total_redeemer_fields;
+    "generator_rejects_spending_current_policy_mint_asset_total" >::
+      test_generator_rejects_spending_current_policy_mint_asset_total;
     "generator_rejects_mint_asset_total_integer_policy_field" >::
       test_generator_rejects_mint_asset_total_integer_policy_field;
     "generated_spec_lowers_current_policy_id_field" >::
