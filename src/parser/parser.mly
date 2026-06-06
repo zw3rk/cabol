@@ -560,22 +560,49 @@ blaster_predicate:
                  "Expected CURRENT-POLICY-ID after MINT CONTAINS");
           BlasterMintCurrentPolicyTotalQuantity expected
     }
-  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     COUNT expected = operand
-    { expect_keyword "OUTPUTS" outputs;
-      BlasterOutputsAtScriptHashCount (script_hash, expected) }
-  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    {
+      match String.uppercase_ascii io with
+      | "INPUTS" -> BlasterInputsAtScriptHashCount (script_hash, expected)
+      | "OUTPUTS" -> BlasterOutputsAtScriptHashCount (script_hash, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     COUNT count = operand
-    { expect_keyword "OUTPUTS" outputs;
-      BlasterOutputsAtScriptHashDatumFieldEqualsCount
-        (script_hash, idx, expected, count) }
-  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    {
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashDatumFieldEqualsCount
+            (script_hash, idx, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashDatumFieldEqualsCount
+            (script_hash, idx, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     COUNT count = operand
-    { expect_keyword "OUTPUTS" outputs;
-      BlasterOutputsAtScriptHashDatumFieldConstrTagCount
-        (script_hash, idx, expected, count) }
+    {
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashDatumFieldConstrTagCount
+            (script_hash, idx, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashDatumFieldConstrTagCount
+            (script_hash, idx, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
+    }
   | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand
     COUNT count = operand

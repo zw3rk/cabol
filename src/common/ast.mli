@@ -454,6 +454,11 @@ and blaster_predicate =
   | BlasterValidityRangeEndBefore of operand
   | BlasterInputsContainCount of operand * operand
   | BlasterReferenceInputsContainCount of operand * operand
+  | BlasterInputsAtScriptHashCount of operand * operand
+  | BlasterInputsAtScriptHashDatumFieldEqualsCount of
+      operand * int * operand * operand
+  | BlasterInputsAtScriptHashDatumFieldConstrTagCount of
+      operand * int * operand * operand
   | BlasterOutputsAtScriptHashCount of operand * operand
   | BlasterOutputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand

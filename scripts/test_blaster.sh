@@ -769,6 +769,76 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster input-utxo theorem fixture generation${NC}"
 
+inputs_script_datum_src="test/contracts/blaster_inputs_at_script_datum_field_theorem_test.cabol"
+inputs_script_datum_uplc="$TMPDIR/blaster_inputs_at_script_datum_field_theorem_test.uplc"
+inputs_script_datum_project="$TMPDIR/blaster-inputs-at-script-datum-field"
+inputs_script_datum_spec="$inputs_script_datum_project/CabolBlaster/Spec.lean"
+inputs_script_datum_theorems="$inputs_script_datum_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$inputs_script_datum_src" -o "$inputs_script_datum_uplc" --blaster "$inputs_script_datum_project" >/dev/null
+
+for path in \
+  "$inputs_script_datum_project/lakefile.lean" \
+  "$inputs_script_datum_project/lean-toolchain" \
+  "$inputs_script_datum_project/CabolBlaster.lean" \
+  "$inputs_script_datum_project/artifacts/blaster_inputs_at_script_datum_field_theorem_test.uplc" \
+  "$inputs_script_datum_project/artifacts/blaster_inputs_at_script_datum_field_theorem_test.flat" \
+  "$inputs_script_datum_project/artifacts/blaster_inputs_at_script_datum_field_theorem_test.single-cbor.hex" \
+  "$inputs_script_datum_spec" \
+  "$inputs_script_datum_theorems" \
+  "$inputs_script_datum_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster inputs-at-script datum-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_multisig_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolInputsAtScriptHashCount' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolInputsAtScriptHashDatumFieldConstrTagCount' \
+  'input.txInInfoResolved' \
+  'def cabolData_expected_signed_users_of_treasury_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolInteger_expected_count_of_treasury_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [1] ctx with'
+do
+  if ! grep -qF "$expected" "$inputs_script_datum_spec"; then
+    echo -e "${RED}missing inputs-at-script datum-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_script_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolScriptHash_multisig_script' \
+  'opaque cabolData_expected_signed_users_of_treasury_redeemer' \
+  'opaque cabolInteger_expected_count_of_treasury_redeemer'
+do
+  if grep -qF "$forbidden" "$inputs_script_datum_spec"; then
+    echo -e "${RED}unexpected inputs-at-script datum-field Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$inputs_script_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_sees_multisig_signers' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_treasury_redeemer ctx' \
+  'theorem spend_success_sees_multisig_signer_list' \
+  'cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_multisig_script 3 (0) ctx.scriptContextTxInfo.txInfoInputs = 1'
+do
+  if ! grep -qF "$expected" "$inputs_script_datum_theorems"; then
+    echo -e "${RED}missing inputs-at-script datum-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_script_datum_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster inputs-at-script datum-field theorem fixture generation${NC}"
+
 reference_input_utxo_src="test/contracts/blaster_reference_input_utxo_theorem_test.cabol"
 reference_input_utxo_uplc="$TMPDIR/blaster_reference_input_utxo_theorem_test.uplc"
 reference_input_utxo_project="$TMPDIR/blaster-reference-input-utxo"
@@ -2271,6 +2341,10 @@ echo -e "${GREEN}✓ Blaster Lake mint-policy-asset spec build${NC}"
 run_lake_project "$input_utxo_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake input-utxo spec build${NC}"
+
+run_lake_project "$inputs_script_datum_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake inputs-at-script datum-field spec build${NC}"
 
 run_lake_project "$reference_input_utxo_project" CabolBlaster.Spec
 

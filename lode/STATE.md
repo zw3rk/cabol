@@ -159,6 +159,15 @@ Current 2026-06-05 syntax / maintenance round:
     `txInfoReferenceInputs`.
     Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...`
     against the same `TxOutRef` operands. Theorem predicates can also
+    assert `INPUTS AT SCRIPT-HASH ... COUNT ...` over resolved
+    spending inputs, and can count matching inline datum fields with
+    `INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
+    COUNT ...` or constructor tags with `INPUTS AT SCRIPT-HASH ...
+    WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`. This covers the
+    theorem-side shape needed by CTF level 03 multisig-treasury; the
+    runtime follow-up is raw `read-input-datum-field-data` extraction
+    for datum-carried beneficiary addresses.
+    Theorem predicates can also
     assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...` over
     `txInfoOutputs`, using either selected `SCRIPT-HASH` constants or
     decoder-backed datum/redeemer bytes fields for the script hash and
@@ -217,7 +226,8 @@ Current 2026-06-05 syntax / maintenance round:
     available on PATH, typechecks the rich predicate-bearing vesting,
     accepts-from-predicates, CTF 01 sell-nft shared-payment defect,
     CTF 02 vesting defect, CTF 05 purchase-offer shared-sale defect,
-    decoder-backed input-UTxO, reference-input-UTxO,
+    decoder-backed input-UTxO, inputs-at-script datum-field,
+    reference-input-UTxO,
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-field-tag, output datum-hash, output asset-total,

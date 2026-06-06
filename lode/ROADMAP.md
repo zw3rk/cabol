@@ -132,6 +132,14 @@ against `txInfoReferenceInputs`, for oracle/reference-input
 properties.
 Spending predicates can also assert `CURRENT-SPENDING-UTXO IS ...`
 against the same selected or decoder-backed `TxOutRef` operands.
+Input predicates can assert `INPUTS AT SCRIPT-HASH ... COUNT ...`
+against `txInfoInputs`, with selected `SCRIPT-HASH` constants or
+decoder-backed datum/redeemer bytes fields for the script hash. They
+can also count inline datum-field matches and datum-field constructor
+tags on resolved script inputs with
+`INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`
+and `INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ...
+COUNT ...`.
 Output predicates can assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...`
 against `txInfoOutputs`, with selected `SCRIPT-HASH` constants or
 decoder-backed datum/redeemer bytes fields for the script hash.
@@ -173,7 +181,8 @@ will run Lake when available: it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, CTF 01 sell-nft shared-payment
 defect, and CTF 02 vesting defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
-input-UTxO, reference-input-UTxO, current-spending-UTxO,
+input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
+current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
 output datum-hash, output asset-total,
 cert-data-field, cert-current-certificate, proposal-action-data-field,
@@ -337,6 +346,12 @@ pinned proof dependencies.
   `test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol`
   are the first CTF corpus transcriptions and encode their defect
   theorems inside the `.cabol` sources.
+  CTF 03 multisig-treasury is the next natural transcription target:
+  theorem predicates can now describe the vulnerable multisig script
+  input and its inline datum fields, but the runtime side still needs
+  a raw `CALL "read-input-datum-field-data"` helper to read datum-carried
+  beneficiary addresses without forcing them through bytes/int
+  unwrapping.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter

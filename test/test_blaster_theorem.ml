@@ -446,6 +446,153 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
 |}
 
+let inputs_at_script_hash_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-HASH-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT MULTISIG-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TREASURY-DATUM.
+   05 FILLER PIC X(1).
+01 TREASURY-REDEEMER.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 TREASURY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-CONSUMES-MULTISIG-INPUT.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+           COUNT EXPECTED-COUNT OF TREASURY-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-HASH-COUNT-THEOREM-TEST.
+|}
+
+let inputs_at_script_hash_datum_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT MULTISIG-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TREASURY-DATUM.
+   05 FILLER PIC X(1).
+01 TREASURY-REDEEMER.
+   05 EXPECTED-SIGNED-USERS USAGE DATA.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 TREASURY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-MULTISIG-SIGNERS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+           WITH DATUM-FIELD 3 EQUAL TO EXPECTED-SIGNED-USERS
+                OF TREASURY-REDEEMER
+           COUNT EXPECTED-COUNT OF TREASURY-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-THEOREM-TEST.
+|}
+
+let inputs_at_script_hash_datum_field_tag_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT MULTISIG-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TREASURY-DATUM.
+   05 FILLER PIC X(1).
+01 TREASURY-REDEEMER.
+   05 FILLER PIC X(1).
+01 TREASURY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-MULTISIG-SIGNER-LIST.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+           WITH DATUM-FIELD 3 CONSTR-TAG IS 0
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-TAG-THEOREM-TEST.
+|}
+
+let inputs_at_script_hash_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-HASH-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TREASURY-DATUM.
+   05 FILLER PIC X(1).
+01 TREASURY-REDEEMER.
+   05 EXPECTED-COUNT PIC X(8).
+01 TREASURY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-CONSUMES-BAD-INPUT-COUNT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH "abcdef"
+           COUNT EXPECTED-COUNT OF TREASURY-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-HASH-BAD-COUNT-THEOREM-TEST.
+|}
+
 let reference_input_utxo_selected_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-REFERENCE-INPUT-UTXO-THEOREM-TEST.
@@ -3601,6 +3748,84 @@ let test_generator_rejects_input_utxo_ref_bytes_field _ =
        "Blaster theorem field AUTH-UTXO OF CLAIM-REDEEMER is used as TxOutRef, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_inputs_at_script_hash_count _ =
+  let program = parse inputs_at_script_hash_count_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_inputs_at_script_hash_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT COUNT EXPECTED-COUNT OF TREASURY-REDEEMER";
+  assert_contains spec
+    "def cabolScriptHash_multisig_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer";
+  assert_contains spec "input.txInInfoResolved";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_treasury_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolInputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_treasury_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_treasury_redeemer"
+
+let test_generated_inputs_at_script_hash_datum_field _ =
+  let program = parse inputs_at_script_hash_datum_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_inputs_at_script_hash_datum_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 3 EQUAL TO EXPECTED-SIGNED-USERS OF TREASURY-REDEEMER COUNT EXPECTED-COUNT OF TREASURY-REDEEMER";
+  assert_contains spec
+    "def cabolInputsAtScriptHashDatumFieldEqualsCount";
+  assert_contains spec
+    "cabolOutputInlineDatumFieldEquals idx expected input.txInInfoResolved";
+  assert_contains spec
+    "def cabolData_expected_signed_users_of_treasury_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_treasury_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolRedeemerIntegerPathField [1] ctx with";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_treasury_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_signed_users_of_treasury_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_treasury_redeemer"
+
+let test_generated_inputs_at_script_hash_datum_field_constr_tag_literal _ =
+  let program = parse inputs_at_script_hash_datum_field_tag_literal_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_inputs_at_script_hash_datum_field_tag.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 3 CONSTR-TAG IS 0 COUNT 1";
+  assert_contains spec
+    "def cabolInputsAtScriptHashDatumFieldConstrTagCount";
+  assert_contains spec
+    "cabolOutputInlineDatumFieldConstrTagIs idx expected input.txInInfoResolved";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_multisig_script 3 (0) ctx.scriptContextTxInfo.txInfoInputs = 1";
+  assert_not_contains spec "opaque cabolInteger_0";
+  assert_not_contains spec "opaque cabolInteger_1"
+
+let test_generator_rejects_inputs_at_script_hash_bad_count _ =
+  let program = parse inputs_at_script_hash_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-COUNT OF TREASURY-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_reference_input_utxo_selected_binding _ =
   let program = parse reference_input_utxo_selected_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -5111,6 +5336,14 @@ let suite =
       test_generated_spec_lowers_redeemer_utxo_ref_field;
     "generator_rejects_input_utxo_ref_bytes_field" >::
       test_generator_rejects_input_utxo_ref_bytes_field;
+    "generated_inputs_at_script_hash_count" >::
+      test_generated_inputs_at_script_hash_count;
+    "generated_inputs_at_script_hash_datum_field" >::
+      test_generated_inputs_at_script_hash_datum_field;
+    "generated_inputs_at_script_hash_datum_field_constr_tag_literal" >::
+      test_generated_inputs_at_script_hash_datum_field_constr_tag_literal;
+    "generator_rejects_inputs_at_script_hash_bad_count" >::
+      test_generator_rejects_inputs_at_script_hash_bad_count;
     "generated_reference_input_utxo_selected_binding" >::
       test_generated_reference_input_utxo_selected_binding;
     "generated_reference_input_utxo_redeemer_field" >::

@@ -634,6 +634,25 @@ let show_blaster_predicate = function
   | BlasterReferenceInputsContainCount (target, expected) ->
       Printf.sprintf "REFERENCE-INPUTS CONTAIN %s COUNT %s"
         (show_operand target) (show_operand expected)
+  | BlasterInputsAtScriptHashCount (script_hash, expected) ->
+      Printf.sprintf "INPUTS AT SCRIPT-HASH %s COUNT %s"
+        (show_operand script_hash) (show_operand expected)
+  | BlasterInputsAtScriptHashDatumFieldEqualsCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterInputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
