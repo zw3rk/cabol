@@ -126,7 +126,20 @@ for expected in \
   '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
   '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
   '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
+  'cabolCurrentRedeemerPresent ctx ->' \
   'cabolHasTxInputs ctx ->' \
+  'cabolValidInputs ctx ->' \
+  'cabolValidReferenceInputs ctx ->' \
+  'cabolValidOutputs ctx ->' \
+  'cabolPositiveFee ctx ->' \
+  'cabolValidMintValue ctx ->' \
+  'cabolValidWithdrawals ctx ->' \
+  'cabolValidRedeemerMap ctx ->' \
+  'cabolValidDatumMap ctx ->' \
+  'cabolValidVoterMap ctx ->' \
+  'cabolValidTreasuryAmount ctx ->' \
+  'cabolValidTreasuryDonation ctx ->' \
+  'cabolValidScriptInfo ctx ->' \
   'cabolSpendingInputDatumValid ctx ->' \
   'cabolSpendingOwnInputPresent ctx ->' \
   'cabolValidSignatories ctx ->' \
@@ -304,7 +317,20 @@ for expected in \
   '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
   '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
   '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
+  'cabolCurrentRedeemerPresent ctx ->' \
   'cabolHasTxInputs ctx ->' \
+  'cabolValidInputs ctx ->' \
+  'cabolValidReferenceInputs ctx ->' \
+  'cabolValidOutputs ctx ->' \
+  'cabolPositiveFee ctx ->' \
+  'cabolValidMintValue ctx ->' \
+  'cabolValidWithdrawals ctx ->' \
+  'cabolValidRedeemerMap ctx ->' \
+  'cabolValidDatumMap ctx ->' \
+  'cabolValidVoterMap ctx ->' \
+  'cabolValidTreasuryAmount ctx ->' \
+  'cabolValidTreasuryDonation ctx ->' \
+  'cabolValidScriptInfo ctx ->' \
   'cabolSpendingInputDatumValid ctx ->' \
   'cabolSpendingOwnInputPresent ctx ->' \
   'cabolValidSignatories ctx ->' \

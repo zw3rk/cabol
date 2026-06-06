@@ -280,23 +280,27 @@ through `cabolBoolHolds` / `cabolTxSignedBy`, and `ASSUME VALID
 LEDGER CONTEXT` now lowers to proof-friendly purpose plus CABOL
 datum/redeemer linkage-shape assumptions instead of upstream
 `validScriptContext`; it also exposes validity-range, signatory,
-non-empty-input, spending-own-input, and spending datum well-formedness
-through `cabolValidTxRange`, `cabolValidSignatories`,
-`cabolHasTxInputs`, `cabolSpendingOwnInputPresent`, and
-`cabolSpendingInputDatumValid` wrappers. The next blocker is broader
-ledger-context well-formedness: Blaster now produces malformed
-transaction-shape counterexamples that require generated assumptions
-closer to the runtime context fields.
+non-empty-input, spending-own-input, spending datum well-formedness,
+current redeemer presence, script-info validity, and the non-balance
+`validTxInfo` shape checks through generated wrappers including
+`cabolValidInputs`, `cabolValidReferenceInputs`, `cabolValidOutputs`,
+`cabolPositiveFee`, `cabolValidMintValue`, `cabolValidWithdrawals`,
+`cabolValidRedeemerMap`, `cabolValidDatumMap`, `cabolValidVoterMap`,
+`cabolValidTreasuryAmount`, `cabolValidTreasuryDonation`, and
+`cabolValidScriptInfo`.
+The next blocker is proof-friendly transaction balance lowering:
+direct `isBalanced`, Prop equality, and `equalsInteger` helper
+experiments currently hit Blaster's unsupported `Eq` path.
 Validity-range endpoint theorem predicates now match CABOL's compiled
 finite endpoint extraction for `VALIDATE TIME-RANGE`, so
 `VALIDITY-RANGE START/END ...` no longer accepts infinite bounds in
 generated proofs.
 The latest lowered-fuel predicate theorem spike reaches
 `CabolBlaster.Spec` and then falsifies at `CabolBlaster.Theorems` on a
-narrow typed spending context with own input, inline datum, signer, and
-finite range present; investigate whether the remaining gap is
-redeemer-map / script-info validity or theorem-helper versus compiled
-UPLC TxInfo extraction.
+narrow typed spending context with own input, inline datum, signer,
+finite range, and non-balance ledger-shape checks present; the
+counterexample is unbalanced, so balance support is the next proof
+lowering target.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
@@ -637,9 +641,11 @@ allowed to fetch the pinned proof dependencies.
   `VERIFICATION DIVISION` / `BLASTER SECTION`, then have
   `cabol compile --blaster` emit the proof project that demonstrates
   the specific defect for that source file. Keep those defect
-  theorems in source, not in detached proof notes. Keep the corpus
-  organized so each translated challenge can be regenerated and
-  checked independently.
+  theorems in source, not in detached proof notes. This is the
+  standing todo item for the upstream CTF corpus, so do not re-open
+  the proof-placement question unless the compiler architecture
+  changes. Keep the corpus organized so each translated challenge can
+  be regenerated and checked independently.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .

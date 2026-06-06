@@ -345,24 +345,33 @@ Current 2026-06-05 syntax / maintenance round:
     `ASSUME VALID LEDGER CONTEXT` now lowers to proof-friendly script
     purpose hypotheses, `cabolValidTxRange` /
     `cabolValidSignatories` wrappers, the non-empty-input
-    `cabolHasTxInputs` transaction-shape guard, a spending-specific
+    `cabolHasTxInputs` transaction-shape guard, the current-redeemer
+    map guard `cabolCurrentRedeemerPresent`, non-balance `validTxInfo`
+    shape guards (`cabolValidInputs`, `cabolValidReferenceInputs`,
+    `cabolValidOutputs`, `cabolPositiveFee`, `cabolValidMintValue`,
+    `cabolValidWithdrawals`, `cabolValidRedeemerMap`,
+    `cabolValidDatumMap`, `cabolValidVoterMap`,
+    `cabolValidTreasuryAmount`, `cabolValidTreasuryDonation`), the
+    `cabolValidScriptInfo` guard, a spending-specific
     `cabolSpendingOwnInputPresent` guard, a spending datum-shape
     `cabolSpendingInputDatumValid` guard, and generated linkage-field
     type plus constructor-shape guards for CABOL datum/redeemer records
-    instead of the upstream `validScriptContext` predicate, whose
-    current expansion hits Blaster's unsupported `Eq` path.
+    instead of the upstream `validScriptContext` predicate. The
+    remaining `validTxInfo` piece, exact transaction balance, is still
+    deferred because direct `isBalanced`, Prop equality, and
+    `equalsInteger` helper experiments currently hit Blaster's
+    unsupported `Eq` path.
     A lowered-fuel proof spike on
     `blaster_accepts_from_predicates_theorem_test` showed the next
     blocker: with purpose, range, signatory, non-empty-input,
+    current-redeemer, non-balance transaction shape, script-info,
     spending-own-input, spending-datum, finite endpoint, and linkage
     shape guarded, the lowered-fuel
-    `blaster_accepts_from_predicates_theorem_test` Lake run now reaches
-    `CabolBlaster.Spec` and falsifies only at `CabolBlaster.Theorems`
-    on a much narrower typed spending context. The next investigation
-    is whether the remaining gap is a missing redeemer-map / script-info
-    validity assumption or a mismatch between the generated theorem
-    predicate helpers and the compiled UPLC's low-level TxInfo
-    extraction. The Nix dev shell includes `elan`,
+    `blaster_accepts_from_predicates_theorem_test` Lake run reaches
+    `CabolBlaster.Spec` and then falsifies at
+    `CabolBlaster.Theorems` on an unbalanced typed spending context.
+    Proof-friendly balance lowering is the next predicate-bearing
+    proof smoke target. The Nix dev shell includes `elan`,
     `cvc5`, and `z3` for the generated `lean-toolchain` and solver
     backend. Generated Blaster projects now expose
     `cabol compile --blaster-prep-fuel N`, recorded as

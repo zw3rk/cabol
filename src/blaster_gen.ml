@@ -2330,6 +2330,55 @@ def cabolHasTxInputs (ctx : ScriptContext) : Prop :=
   | _ :: _ => True
   | [] => False
 
+def cabolValidInputs (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds (CardanoLedgerApi.V3.Contexts.validInputs ctx)
+
+def cabolValidReferenceInputs (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds (CardanoLedgerApi.V3.Contexts.validReferenceInputs ctx)
+
+def cabolValidOutputs (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V3.Contexts.validOutputs ctx.scriptContextTxInfo.txInfoOutputs)
+
+def cabolPositiveFee (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds (ctx.scriptContextTxInfo.txInfoFee > 0)
+
+def cabolValidMintValue (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V3.Contexts.validMintValue ctx.scriptContextTxInfo.txInfoMint)
+
+def cabolValidWithdrawals (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V3.Contexts.validWithdrawals ctx.scriptContextTxInfo.txInfoWdrl)
+
+def cabolValidRedeemerMap (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V3.Contexts.validRedeemerMap ctx.scriptContextTxInfo.txInfoRedeemers)
+
+def cabolValidDatumMap (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V2.validDatumMap ctx.scriptContextTxInfo.txInfoData)
+
+def cabolValidVoterMap (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V3.Contexts.validVoterMap ctx.scriptContextTxInfo.txInfoVotes)
+
+def cabolValidTreasuryAmount (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V3.Contexts.validTreasuryAmount ctx.scriptContextTxInfo.txInfoCurrentTreasuryAmount)
+
+def cabolValidTreasuryDonation (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (CardanoLedgerApi.V3.Contexts.validTreasuryDonation ctx.scriptContextTxInfo.txInfoTreasuryDonation)
+
+def cabolValidScriptInfo (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds (CardanoLedgerApi.V3.Contexts.validScriptInfo ctx)
+
+def cabolCurrentRedeemerPresent (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (findRedeemer ctx.scriptContextScriptInfo.toScriptPurpose
+      ctx.scriptContextTxInfo.txInfoRedeemers == some ctx.scriptContextRedeemer)
+
 def cabolSpendingOwnInputPresent (ctx : ScriptContext) : Prop :=
   match findOwnInput ctx with
   | some _ => True
@@ -2875,7 +2924,20 @@ let valid_context_hypothesis_lines ~program theorem =
   else
     let guards =
       [ purpose_context_expr (theorem_purpose program theorem);
+        "cabolCurrentRedeemerPresent ctx";
         "cabolHasTxInputs ctx";
+        "cabolValidInputs ctx";
+        "cabolValidReferenceInputs ctx";
+        "cabolValidOutputs ctx";
+        "cabolPositiveFee ctx";
+        "cabolValidMintValue ctx";
+        "cabolValidWithdrawals ctx";
+        "cabolValidRedeemerMap ctx";
+        "cabolValidDatumMap ctx";
+        "cabolValidVoterMap ctx";
+        "cabolValidTreasuryAmount ctx";
+        "cabolValidTreasuryDonation ctx";
+        "cabolValidScriptInfo ctx";
         "cabolValidTxRange ctx";
         "cabolValidSignatories ctx" ]
       @ purpose_shape_guards (theorem_purpose program theorem)

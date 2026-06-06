@@ -4657,6 +4657,58 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "| _ :: _ => True";
   assert_contains spec
+    "def cabolValidInputs (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "cabolBoolHolds (CardanoLedgerApi.V3.Contexts.validInputs ctx)";
+  assert_contains spec
+    "def cabolValidReferenceInputs (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "cabolBoolHolds (CardanoLedgerApi.V3.Contexts.validReferenceInputs ctx)";
+  assert_contains spec
+    "def cabolValidOutputs (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V3.Contexts.validOutputs ctx.scriptContextTxInfo.txInfoOutputs)";
+  assert_contains spec
+    "def cabolPositiveFee (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "cabolBoolHolds (ctx.scriptContextTxInfo.txInfoFee > 0)";
+  assert_contains spec
+    "def cabolValidMintValue (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V3.Contexts.validMintValue ctx.scriptContextTxInfo.txInfoMint)";
+  assert_contains spec
+    "def cabolValidWithdrawals (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V3.Contexts.validWithdrawals ctx.scriptContextTxInfo.txInfoWdrl)";
+  assert_contains spec
+    "def cabolValidRedeemerMap (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V3.Contexts.validRedeemerMap ctx.scriptContextTxInfo.txInfoRedeemers)";
+  assert_contains spec
+    "def cabolValidDatumMap (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V2.validDatumMap ctx.scriptContextTxInfo.txInfoData)";
+  assert_contains spec
+    "def cabolValidVoterMap (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V3.Contexts.validVoterMap ctx.scriptContextTxInfo.txInfoVotes)";
+  assert_contains spec
+    "def cabolValidTreasuryAmount (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V3.Contexts.validTreasuryAmount ctx.scriptContextTxInfo.txInfoCurrentTreasuryAmount)";
+  assert_contains spec
+    "def cabolValidTreasuryDonation (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "(CardanoLedgerApi.V3.Contexts.validTreasuryDonation ctx.scriptContextTxInfo.txInfoTreasuryDonation)";
+  assert_contains spec
+    "def cabolValidScriptInfo (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "cabolBoolHolds (CardanoLedgerApi.V3.Contexts.validScriptInfo ctx)";
+  assert_contains spec
+    "def cabolCurrentRedeemerPresent (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "findRedeemer ctx.scriptContextScriptInfo.toScriptPurpose";
+  assert_contains spec
     "def cabolSpendingOwnInputPresent (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "match findOwnInput ctx with";
@@ -4677,7 +4729,33 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
   assert_contains lean
+    "cabolCurrentRedeemerPresent ctx ->";
+  assert_contains lean
     "cabolHasTxInputs ctx ->";
+  assert_contains lean
+    "cabolValidInputs ctx ->";
+  assert_contains lean
+    "cabolValidReferenceInputs ctx ->";
+  assert_contains lean
+    "cabolValidOutputs ctx ->";
+  assert_contains lean
+    "cabolPositiveFee ctx ->";
+  assert_contains lean
+    "cabolValidMintValue ctx ->";
+  assert_contains lean
+    "cabolValidWithdrawals ctx ->";
+  assert_contains lean
+    "cabolValidRedeemerMap ctx ->";
+  assert_contains lean
+    "cabolValidDatumMap ctx ->";
+  assert_contains lean
+    "cabolValidVoterMap ctx ->";
+  assert_contains lean
+    "cabolValidTreasuryAmount ctx ->";
+  assert_contains lean
+    "cabolValidTreasuryDonation ctx ->";
+  assert_contains lean
+    "cabolValidScriptInfo ctx ->";
   assert_contains lean
     "cabolSpendingOwnInputPresent ctx ->";
   assert_contains lean
@@ -4759,7 +4837,33 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
   assert_contains lean
+    "cabolCurrentRedeemerPresent ctx ->";
+  assert_contains lean
     "cabolHasTxInputs ctx ->";
+  assert_contains lean
+    "cabolValidInputs ctx ->";
+  assert_contains lean
+    "cabolValidReferenceInputs ctx ->";
+  assert_contains lean
+    "cabolValidOutputs ctx ->";
+  assert_contains lean
+    "cabolPositiveFee ctx ->";
+  assert_contains lean
+    "cabolValidMintValue ctx ->";
+  assert_contains lean
+    "cabolValidWithdrawals ctx ->";
+  assert_contains lean
+    "cabolValidRedeemerMap ctx ->";
+  assert_contains lean
+    "cabolValidDatumMap ctx ->";
+  assert_contains lean
+    "cabolValidVoterMap ctx ->";
+  assert_contains lean
+    "cabolValidTreasuryAmount ctx ->";
+  assert_contains lean
+    "cabolValidTreasuryDonation ctx ->";
+  assert_contains lean
+    "cabolValidScriptInfo ctx ->";
   assert_contains lean
     "cabolSpendingOwnInputPresent ctx ->";
   assert_contains lean
