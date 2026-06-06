@@ -164,6 +164,7 @@ let run_batch opts =
     validate = opts.validate;
     verbose = opts.verbose;
     blaster_dir = None;
+    blaster_prep_fuel = 10000;
   } in
   
   (* Compile each file *)

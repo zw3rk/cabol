@@ -16,6 +16,7 @@ type compile_options = {
   validate : bool;
   verbose : bool;
   blaster_dir : string option;
+  blaster_prep_fuel : int;
 }
 
 type batch_options = {
@@ -103,6 +104,7 @@ let parse_args () =
   let compiler_version = ref None in
   let constructor_id = ref Cabol_common.Cip171.default_constructor_id in
   let blaster_dir = ref None in
+  let blaster_prep_fuel = ref 10000 in
   
   let set_command cmd =
     match !command with
@@ -157,6 +159,11 @@ let parse_args () =
      "N CIP-0171 compiler constructor id");
     ("--blaster", Arg.String (fun s -> blaster_dir := Some s),
      "DIR Generate a Blaster/Lake verification scaffold in DIR");
+    ("--blaster-prep-fuel", Arg.Int (fun n ->
+       if n <= 0 then
+         raise (Arg.Bad "--blaster-prep-fuel must be a positive integer");
+       blaster_prep_fuel := n),
+     "N Fuel passed to generated #prep_uplc commands (default: 10000)");
   ] in
   
   let usage_msg =
@@ -268,6 +275,7 @@ let parse_args () =
         validate = !validate;
         verbose = !verbose;
         blaster_dir = !blaster_dir;
+        blaster_prep_fuel = !blaster_prep_fuel;
       } in
       Compile opts
   | "batch" ->

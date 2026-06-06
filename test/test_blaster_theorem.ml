@@ -4650,6 +4650,8 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
+  assert_contains lean
+    "#prep_uplc applied_blaster_theorem_test blaster_theorem_testValidator spendingInputs 10000";
   assert_contains lean "by\n  blaster (timeout: 10)"
 
 let test_generated_true_theorem _ =
@@ -4667,6 +4669,19 @@ let test_generated_true_theorem _ =
   assert_contains lean "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
   assert_contains lean "True := by";
   assert_contains lean "by\n  blaster (timeout: 10)"
+
+let test_generated_theorem_uses_custom_prep_fuel _ =
+  let program = parse (base_contract true_theorem) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source_with_prep_fuel
+      ~program
+      ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
+      ~prep_fuel:200
+  in
+  assert_contains lean
+    "#prep_uplc applied_blaster_theorem_test blaster_theorem_testValidator spendingInputs 200";
+  assert_not_contains lean
+    "#prep_uplc applied_blaster_theorem_test blaster_theorem_testValidator spendingInputs 10000"
 
 let test_generated_accepts_from_predicates_theorem _ =
   let program = parse (base_contract accepts_from_predicates_theorem) in
@@ -4954,6 +4969,7 @@ let test_generated_manifest_records_blaster_pins _ =
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
+  assert_contains manifest {|"prepFuel": 10000|};
   assert_contains manifest {|"PlutusCoreBlaster": {|};
   assert_contains manifest
     {|"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"|};
@@ -4963,6 +4979,19 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"Lean-blaster": {|};
   assert_contains manifest
     {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|}
+
+let test_generated_manifest_records_custom_prep_fuel _ =
+  let program = parse (base_contract true_theorem) in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json_with_prep_fuel
+      ~program
+      ~uplc_file:"artifacts/blaster_theorem_test.uplc"
+      ~flat_file:"artifacts/blaster_theorem_test.flat"
+      ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
+      ~prep_fuel:200
+  in
+  assert_contains manifest {|"prepFuel": 200|};
+  assert_not_contains manifest {|"prepFuel": 10000|}
 
 let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   let program = parse minting_contract in
@@ -7055,6 +7084,8 @@ let suite =
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
     "generated_true_theorem" >:: test_generated_true_theorem;
+    "generated_theorem_uses_custom_prep_fuel" >::
+      test_generated_theorem_uses_custom_prep_fuel;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
     "generated_threshold_signature_theorem" >::
@@ -7096,6 +7127,8 @@ let suite =
       test_generated_lakefile_pins_blaster_dependencies;
     "generated_manifest_records_blaster_pins" >::
       test_generated_manifest_records_blaster_pins;
+    "generated_manifest_records_custom_prep_fuel" >::
+      test_generated_manifest_records_custom_prep_fuel;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
     "generated_spec_lowers_redeemer_utxo_ref_field" >::

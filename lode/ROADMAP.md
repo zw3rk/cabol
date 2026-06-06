@@ -224,9 +224,13 @@ proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
 `Lean-blaster` revisions, and record those pins in `manifest.json`.
 The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
-has a `blaster-requirements` check for that tooling surface. `make
-test-blaster` validates the richer generated vesting artifacts and
-will run Lake when available: it typechecks the rich predicate-bearing
+has a `blaster-requirements` check for that tooling surface. Generated
+projects can tune the theorem-preparation fuel with
+`cabol compile --blaster-prep-fuel N`, recorded as `lean.prepFuel` in
+`manifest.json`, so proof-debugging runs can lower `#prep_uplc` fuel
+without editing generated Lean by hand. `make test-blaster` validates
+the richer generated vesting artifacts and will run Lake when
+available: it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, threshold signatures,
 CTF 01 sell-nft shared-payment
 defect, CTF 02 vesting defect, and CTF 03 multisig-treasury

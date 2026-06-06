@@ -16,6 +16,7 @@ type compile_options = {
   validate : bool;
   verbose : bool;
   blaster_dir : string option;
+  blaster_prep_fuel : int;
 }
 
 type batch_options = {

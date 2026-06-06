@@ -206,6 +206,7 @@ done
 
 for expected in \
   'theorem accept_success_is_true' \
+  '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testValidator spendingInputs 10000' \
   'isSuccessful (applied_blaster_true_theorem_test.prop ctx) ->' \
   'True := by' \
   'blaster (timeout: 10)'
@@ -220,6 +221,7 @@ done
 for expected in \
   '"contract": "BLASTER-TRUE-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_true_theorem_test.single-cbor.hex"' \
+  '"prepFuel": 10000' \
   '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]'
 do
   if ! grep -qF "$expected" "$proof_manifest"; then
@@ -228,6 +230,34 @@ do
     exit 1
   fi
 done
+
+custom_fuel_project="$TMPDIR/blaster-proof-fuel"
+custom_fuel_theorems="$custom_fuel_project/CabolBlaster/Theorems.lean"
+custom_fuel_manifest="$custom_fuel_project/manifest.json"
+
+"$CABOL" compile "$proof_src" -o "$TMPDIR/blaster_true_theorem_test_fuel.uplc" \
+  --blaster "$custom_fuel_project" --blaster-prep-fuel 200 >/dev/null
+
+for expected in \
+  '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testValidator spendingInputs 200' \
+  '"prepFuel": 200'
+do
+  target="$custom_fuel_theorems"
+  if [[ "$expected" == '"prepFuel": 200' ]]; then
+    target="$custom_fuel_manifest"
+  fi
+  if ! grep -qF "$expected" "$target"; then
+    echo -e "${RED}missing custom Blaster prep fuel text:${NC} $expected" >&2
+    sed 's/^/  /' "$target" >&2
+    exit 1
+  fi
+done
+
+if grep -qF 'spendingInputs 10000' "$custom_fuel_theorems"; then
+  echo -e "${RED}custom Blaster prep fuel kept default #prep_uplc fuel${NC}" >&2
+  sed 's/^/  /' "$custom_fuel_theorems" >&2
+  exit 1
+fi
 
 echo -e "${GREEN}✓ CABOL Blaster theorem proof fixture generation${NC}"
 

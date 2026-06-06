@@ -335,7 +335,12 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster (timeout: 10)` so solver failures are bounded once the
     tactic reaches the backend. The Nix dev shell includes `elan`,
     `cvc5`, and `z3` for the generated `lean-toolchain` and solver
-    backend. `make test-blaster-strict` now falls back to
+    backend. Generated Blaster projects now expose
+    `cabol compile --blaster-prep-fuel N`, recorded as
+    `lean.prepFuel` in `manifest.json`, so proof runs can lower the
+    `#prep_uplc` fuel when isolating Lean elaboration or Blaster
+    tactic failures without hand-editing generated Lean.
+    `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
     artifact-only default unless ambient `lake` exists or

@@ -2848,7 +2848,7 @@ let root_source =
 import CabolBlaster.Theorems
 |}
 
-let lean_source ~program ~artifact_hex =
+let lean_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   validate_theorems program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
@@ -2873,7 +2873,7 @@ open PlutusCore.UPLC.Utils
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
 
-#prep_uplc %s %s %s 10000
+#prep_uplc %s %s %s %d
 
 %s
 |}
@@ -2882,9 +2882,13 @@ open PlutusCore.UPLC.Utils
     applied_name
     validator_name
     input_constructor
+    prep_fuel
     theorem_text
 
-let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
+let lean_source ~program ~artifact_hex =
+  lean_source_with_prep_fuel ~prep_fuel:10000 ~program ~artifact_hex
+
+let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor_file =
   let theorem_names =
     program.verification.node.blaster_theorems
     |> List.map (fun t -> t.node.theorem_name)
@@ -2907,7 +2911,8 @@ let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
     "toolchain": %S,
     "root": "CabolBlaster.lean",
     "spec": "CabolBlaster/Spec.lean",
-    "theorems": "CabolBlaster/Theorems.lean"
+    "theorems": "CabolBlaster/Theorems.lean",
+    "prepFuel": %d
   },
   "blasterDependencies": {
     "PlutusCoreBlaster": {
@@ -2932,10 +2937,15 @@ let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
     flat_file
     cbor_file
     lean_toolchain
+    prep_fuel
     plutus_core_blaster_rev
     cardano_ledger_api_blaster_rev
     lean_blaster_rev
     (quoted theorem_names)
+
+let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
+  manifest_json_with_prep_fuel ~prep_fuel:10000 ~program ~uplc_file
+    ~flat_file ~cbor_file
 
 let hex_of_bytes bytes =
   let hex = Buffer.create (Bytes.length bytes * 2) in
@@ -2950,7 +2960,7 @@ let single_cbor_wrap_hex flat_bytes =
   Buffer.add_bytes inner flat_bytes;
   Buffer.to_bytes inner |> hex_of_bytes
 
-let generate ~program ~uplc_text ~flat_bytes ~output_dir =
+let generate_with_prep_fuel ~prep_fuel ~program ~uplc_text ~flat_bytes ~output_dir =
   if program.verification.node.blaster_theorems = [] then
     ()
   else begin
@@ -2983,10 +2993,17 @@ let generate ~program ~uplc_text ~flat_bytes ~output_dir =
       (spec_source ~program);
     write_text_file
       (Filename.concat lean_dir "Theorems.lean")
-      (lean_source ~program ~artifact_hex:("artifacts/" ^ cbor_name));
+      (lean_source_with_prep_fuel ~program
+         ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
     write_text_file
       (Filename.concat output_dir "manifest.json")
-      (manifest_json ~program ~uplc_file:("artifacts/" ^ uplc_name)
+      (manifest_json_with_prep_fuel ~program
+         ~uplc_file:("artifacts/" ^ uplc_name)
          ~flat_file:("artifacts/" ^ flat_name)
-         ~cbor_file:("artifacts/" ^ cbor_name))
+         ~cbor_file:("artifacts/" ^ cbor_name)
+         ~prep_fuel)
   end
+
+let generate ~program ~uplc_text ~flat_bytes ~output_dir =
+  generate_with_prep_fuel ~prep_fuel:10000 ~program ~uplc_text
+    ~flat_bytes ~output_dir
