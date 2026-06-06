@@ -604,9 +604,11 @@ blaster_predicate:
           BlasterCurrentCertificateDataFieldEquals (idx, expected)
       | "CURRENT-PROPOSAL" ->
           BlasterCurrentProposalDataFieldEquals (idx, expected)
+      | "CURRENT-VOTER" ->
+          BlasterCurrentVoterDataFieldEquals (idx, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-CERTIFICATE or CURRENT-PROPOSAL before DATA-FIELD, got %s"
+            "Expected CURRENT-CERTIFICATE, CURRENT-PROPOSAL, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
   | current = IDENTIFIER action = IDENTIFIER CONSTR_TAG IS expected = operand

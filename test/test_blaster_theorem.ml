@@ -1166,7 +1166,7 @@ BLASTER SECTION.
 THEOREM CERT-SUCCESS-USES-WRONG-CURRENT.
    FOR CERTIFYING.
    IF SCRIPT ACCEPTS
-      THEN CURRENT-CERT-INDEX DATA-FIELD 0 EQUAL TO 42.
+      THEN CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42.
 END-THEOREM.
 
 END CONTRACT BLASTER-CERT-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
@@ -1580,6 +1580,88 @@ THEOREM VOTE-SUCCESS-USES-BAD-DREP-SCRIPT.
 END-THEOREM.
 
 END CONTRACT BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
+|}
+
+let voting_data_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DATA-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-VOTER-CREDENTIAL USAGE DATA.
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-EXPECTED-VOTER-CREDENTIAL.
+   FOR VOTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DATA-FIELD-THEOREM-TEST.
+|}
+
+let voting_data_field_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DATA-FIELD-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-LITERAL-VOTER-FIELD.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DATA-FIELD-LITERAL-THEOREM-TEST.
+|}
+
+let voting_data_field_wrong_current_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-WRONG-CURRENT.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
 |}
 
 let voting_committee_script_hash_contract = {|
@@ -2907,8 +2989,12 @@ let test_generated_current_certificate_data_field_literal_has_no_placeholder _ =
   assert_contains lean
     "cabolCurrentCertificateDataFieldEquals 0 (Data.I 42) ctx"
 
-let test_parse_rejects_current_certificate_data_field_wrong_current _ =
-  assert_parse_fails cert_data_field_wrong_current_contract
+let test_generator_rejects_current_certificate_data_field_wrong_current _ =
+  let program = parse cert_data_field_wrong_current_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT uses CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets CERTIFYING")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_index_field _ =
   let program = parse proposal_index_contract in
@@ -3032,8 +3118,12 @@ let test_generated_current_proposal_data_field_literal_has_no_placeholder _ =
   assert_contains lean
     "cabolCurrentProposalDataFieldEquals 0 (Data.I 42) ctx"
 
-let test_parse_rejects_current_proposal_data_field_wrong_current _ =
-  assert_parse_fails proposal_data_field_wrong_current_contract
+let test_generator_rejects_current_proposal_data_field_wrong_current _ =
+  let program = parse proposal_data_field_wrong_current_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem PROPOSAL-SUCCESS-USES-WRONG-CURRENT uses CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42, but that predicate requires VOTING and theorem targets PROPOSING")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_stake_credential_script_hash _ =
   let program = parse rewarding_stake_credential_contract in
@@ -3119,6 +3209,51 @@ let test_generator_rejects_current_voter_drep_script_hash_integer_field _ =
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_spec_lowers_current_voter_data_field _ =
+  let program = parse voting_data_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_data_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL OF VOTE-REDEEMER";
+  assert_contains spec
+    "def cabolData_expected_voter_credential_of_vote_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "| .VotingScript voter => cabolDataPathField path (IsData.toData voter)";
+  assert_contains spec
+    "def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_voter_credential_of_vote_redeemer"
+
+let test_generated_current_voter_data_field_literal_has_no_placeholder _ =
+  let program = parse voting_data_field_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_data_field_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolData_";
+  assert_contains lean
+    "cabolCurrentVoterDataFieldEquals 0 (Data.I 42) ctx"
+
+let test_generator_rejects_current_voter_data_field_wrong_current _ =
+  let program = parse voting_data_field_wrong_current_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem VOTE-SUCCESS-USES-WRONG-CURRENT uses CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets VOTING")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_committee_script_hash _ =
@@ -3334,8 +3469,8 @@ let suite =
       test_generated_spec_lowers_current_certificate_data_field;
     "generated_current_certificate_data_field_literal_has_no_placeholder" >::
       test_generated_current_certificate_data_field_literal_has_no_placeholder;
-    "parse_rejects_current_certificate_data_field_wrong_current" >::
-      test_parse_rejects_current_certificate_data_field_wrong_current;
+    "generator_rejects_current_certificate_data_field_wrong_current" >::
+      test_generator_rejects_current_certificate_data_field_wrong_current;
     "generated_spec_lowers_current_proposal_index_field" >::
       test_generated_spec_lowers_current_proposal_index_field;
     "generated_current_proposal_index_literal_has_no_placeholder" >::
@@ -3352,8 +3487,8 @@ let suite =
       test_generated_spec_lowers_current_proposal_data_field;
     "generated_current_proposal_data_field_literal_has_no_placeholder" >::
       test_generated_current_proposal_data_field_literal_has_no_placeholder;
-    "parse_rejects_current_proposal_data_field_wrong_current" >::
-      test_parse_rejects_current_proposal_data_field_wrong_current;
+    "generator_rejects_current_proposal_data_field_wrong_current" >::
+      test_generator_rejects_current_proposal_data_field_wrong_current;
     "generated_spec_lowers_current_stake_credential_script_hash" >::
       test_generated_spec_lowers_current_stake_credential_script_hash;
     "generated_current_stake_credential_literal_has_no_placeholder" >::
@@ -3366,6 +3501,12 @@ let suite =
       test_generated_current_voter_drep_script_hash_literal_has_no_placeholder;
     "generator_rejects_current_voter_drep_script_hash_integer_field" >::
       test_generator_rejects_current_voter_drep_script_hash_integer_field;
+    "generated_spec_lowers_current_voter_data_field" >::
+      test_generated_spec_lowers_current_voter_data_field;
+    "generated_current_voter_data_field_literal_has_no_placeholder" >::
+      test_generated_current_voter_data_field_literal_has_no_placeholder;
+    "generator_rejects_current_voter_data_field_wrong_current" >::
+      test_generator_rejects_current_voter_data_field_wrong_current;
     "generated_spec_lowers_current_voter_committee_script_hash" >::
       test_generated_spec_lowers_current_voter_committee_script_hash;
     "generated_current_voter_committee_script_hash_literal_has_no_placeholder" >::

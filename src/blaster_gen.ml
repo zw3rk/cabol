@@ -152,6 +152,10 @@ let show_predicate = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
+  | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-VOTER DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       Printf.sprintf "CURRENT-VOTER COMMITTEE SCRIPT-HASH IS %s"
         (show_operand expected)
@@ -184,6 +188,68 @@ let show_conclusion = function
   | BlasterAcceptsImplies predicates ->
       Printf.sprintf "SCRIPT ACCEPTS THEN %s"
         (String.concat " AND " (List.map show_predicate predicates))
+
+let predicate_required_purpose = function
+  | BlasterCurrentSpendingUtxoIs _ -> Some Spending
+  | BlasterCurrentPolicyIdIs _
+  | BlasterMintCurrentPolicyAssetCount _
+  | BlasterMintCurrentPolicyTotalQuantity _
+  | BlasterMintCurrentPolicyAssetTotalQuantity _
+  | BlasterMintAssetTotalQuantity _ ->
+      Some Minting
+  | BlasterCurrentCertificateConstrTagIs _
+  | BlasterCurrentCertificateDataFieldEquals _
+  | BlasterCurrentCertIndexIs _ ->
+      Some Certifying
+  | BlasterCurrentProposalActionConstrTagIs _
+  | BlasterCurrentProposalDataFieldEquals _
+  | BlasterCurrentProposalIndexIs _ ->
+      Some Proposing
+  | BlasterCurrentStakeCredentialScriptHashIs _ -> Some Rewarding
+  | BlasterCurrentVoterDataFieldEquals _
+  | BlasterCurrentVoterCommitteeScriptHashIs _
+  | BlasterCurrentVoterDRepScriptHashIs _
+  | BlasterCurrentVoterStakePoolKeyHashIs _ ->
+      Some Voting
+  | BlasterTransactionSignedBy _
+  | BlasterValidityRangeStartAfter _
+  | BlasterValidityRangeEndBefore _
+  | BlasterInputsContainCount _
+  | BlasterReferenceInputsContainCount _
+  | BlasterOutputsAtScriptHashCount _
+  | BlasterOutputsAtScriptHashAssetTotalQuantity _
+  | BlasterOutputsAtScriptHashDatumFieldEqualsCount _ ->
+      None
+
+let validate_theorem_predicate_purposes program =
+  let contract_purpose = program.identification.node.script_purpose in
+  let check_predicate theorem pred =
+    let theorem_purpose =
+      Option.value theorem.node.theorem_purpose ~default:contract_purpose
+    in
+    match predicate_required_purpose pred with
+    | None -> ()
+    | Some required when required = theorem_purpose -> ()
+    | Some required ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem %s uses %s, but that predicate requires %s and theorem targets %s"
+             theorem.node.theorem_name
+             (show_predicate pred)
+             (show_script_purpose required)
+             (show_script_purpose theorem_purpose))
+  in
+  let check_conclusion theorem = function
+    | BlasterAcceptsImplies predicates ->
+        List.iter (check_predicate theorem) predicates
+  in
+  List.iter
+    (fun theorem -> check_conclusion theorem theorem.node.conclusion)
+    program.verification.node.blaster_theorems
+
+let validate_theorems program =
+  validate_theorem_purposes program;
+  validate_theorem_predicate_purposes program
 
 let split_once c s =
   match String.index_opt s c with
@@ -650,6 +716,8 @@ let placeholders_for_predicate = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+  | BlasterCurrentVoterDataFieldEquals (_, expected) ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentVoterDRepScriptHashIs expected ->
@@ -696,7 +764,7 @@ let placeholders_for_program program =
        unique_operands scripts, unique_operands datas)
 
 let spec_source ~program =
-  validate_theorem_purposes program;
+  validate_theorems program;
   let pkhs, bytes, token_names, ints, utxos, script_hashes, datas =
     placeholders_for_program program
   in
@@ -1157,6 +1225,16 @@ def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : Script
   | .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected
   | _ => False
 
+def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript voter => cabolDataPathField path (IsData.toData voter)
+  | _ => none
+
+def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
+  match cabolCurrentVoterPathField [idx] ctx with
+  | some value => value = expected
+  | none => False
+
 def cabolCurrentVoterDRepScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected
@@ -1261,6 +1339,11 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
         (lean_bytes_operand expected)
+  | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
+      Printf.sprintf
+        "cabolCurrentVoterDataFieldEquals %d (%s) ctx"
+        idx
+        (lean_data_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterCommitteeScriptHashIs (%s) ctx"
@@ -1366,7 +1449,7 @@ import CabolBlaster.Theorems
 |}
 
 let lean_source ~program ~artifact_hex =
-  validate_theorem_purposes program;
+  validate_theorems program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
   let validator_name = lower_lean_name contract_id ^ "Validator" in
@@ -1471,7 +1554,7 @@ let generate ~program ~uplc_text ~flat_bytes ~output_dir =
   if program.verification.node.blaster_theorems = [] then
     ()
   else begin
-    validate_theorem_purposes program;
+    validate_theorems program;
     ensure_dir output_dir;
     let artifacts_dir = Filename.concat output_dir "artifacts" in
     let lean_dir = Filename.concat output_dir "CabolBlaster" in

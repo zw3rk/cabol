@@ -1196,6 +1196,68 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep theorem fixture generation${NC}"
 
+voter_data_src="test/contracts/blaster_voter_data_field_theorem_test.cabol"
+voter_data_uplc="$TMPDIR/blaster_voter_data_field_theorem_test.uplc"
+voter_data_project="$TMPDIR/blaster-voter-data-field"
+voter_data_spec="$voter_data_project/CabolBlaster/Spec.lean"
+voter_data_theorems="$voter_data_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$voter_data_src" -o "$voter_data_uplc" --blaster "$voter_data_project" >/dev/null
+
+for path in \
+  "$voter_data_project/lakefile.lean" \
+  "$voter_data_project/lean-toolchain" \
+  "$voter_data_project/CabolBlaster.lean" \
+  "$voter_data_project/artifacts/blaster_voter_data_field_theorem_test.uplc" \
+  "$voter_data_project/artifacts/blaster_voter_data_field_theorem_test.flat" \
+  "$voter_data_project/artifacts/blaster_voter_data_field_theorem_test.single-cbor.hex" \
+  "$voter_data_spec" \
+  "$voter_data_theorems" \
+  "$voter_data_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter-data-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_voter_credential_of_vote_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .VotingScript voter => cabolDataPathField path (IsData.toData voter)' \
+  'def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF "$expected" "$voter_data_spec"; then
+    echo -e "${RED}missing voter-data-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_expected_voter_credential_of_vote_redeemer'
+do
+  if grep -qF "$forbidden" "$voter_data_spec"; then
+    echo -e "${RED}unexpected voter-data-field Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$voter_data_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_expected_voter_credential' \
+  'cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$voter_data_theorems"; then
+    echo -e "${RED}missing voter-data-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter-data-field theorem fixture generation${NC}"
+
 committee_src="test/contracts/blaster_voter_committee_theorem_test.cabol"
 committee_uplc="$TMPDIR/blaster_voter_committee_theorem_test.uplc"
 committee_project="$TMPDIR/blaster-voter-committee"
@@ -1390,6 +1452,14 @@ echo -e "${GREEN}✓ Blaster Lake cert-data-field spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec build${NC}"
+
+(
+  cd "$voter_data_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake voter-data-field spec build${NC}"
 
 (
   cd "$proof_project"

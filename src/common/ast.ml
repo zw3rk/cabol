@@ -487,6 +487,7 @@ and blaster_predicate =
   | BlasterCurrentProposalDataFieldEquals of int * operand
   | BlasterCurrentProposalIndexIs of operand
   | BlasterCurrentStakeCredentialScriptHashIs of operand
+  | BlasterCurrentVoterDataFieldEquals of int * operand
   | BlasterCurrentVoterCommitteeScriptHashIs of operand
   | BlasterCurrentVoterDRepScriptHashIs of operand
   | BlasterCurrentVoterStakePoolKeyHashIs of operand

@@ -85,7 +85,9 @@ against decoder-backed bytes fields or literal hashes. Voting
 predicates can assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
 `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
 `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against decoder-backed
-bytes fields or literal hashes. `INPUTS CONTAIN ... COUNT ...`
+bytes fields or literal hashes. They can also assert
+`CURRENT-VOTER DATA-FIELD N EQUAL TO ...`, comparing fields inside
+the current voter's raw Plutus `Data`. `INPUTS CONTAIN ... COUNT ...`
 accepts either a compile-time `SELECT UTXO-REFERENCE` binding or a
 qualified datum/redeemer group whose first two serialized fields are
 bytes tx-id and integer output index; the latter is lowered to a
@@ -118,7 +120,7 @@ will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output asset-total,
-cert-data-field, and proposal-data-field
+cert-data-field, proposal-data-field, and voter-data-field
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
@@ -225,6 +227,9 @@ pinned proof dependencies.
   Proposing theorems can assert
   `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, using the current
   proposal procedure from `ScriptInfo` rather than an opaque theorem input.
+  Voting theorems can assert
+  `CURRENT-VOTER DATA-FIELD N EQUAL TO ...`, using the current voter
+  from `ScriptInfo` rather than an opaque theorem input.
   Mint asset-total theorems can assert
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with
   decoder-backed policy-id, asset-name, and integer quantity fields;
