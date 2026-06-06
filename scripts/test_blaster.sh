@@ -1220,6 +1220,81 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank mutual-exclusion defect fixture generation${NC}"
 
+bank_increase_src="test/contracts/bank_03_increase_balance_without_deposit_defect.cabol"
+bank_increase_uplc="$TMPDIR/bank_03_increase_balance_without_deposit_defect.uplc"
+bank_increase_project="$TMPDIR/blaster-bank-03-increase-balance"
+bank_increase_spec="$bank_increase_project/CabolBlaster/Spec.lean"
+bank_increase_theorems="$bank_increase_project/CabolBlaster/Theorems.lean"
+bank_increase_manifest="$bank_increase_project/manifest.json"
+
+"$CABOL" compile "$bank_increase_src" -o "$bank_increase_uplc" --blaster "$bank_increase_project" >/dev/null
+
+for path in \
+  "$bank_increase_project/lakefile.lean" \
+  "$bank_increase_project/lean-toolchain" \
+  "$bank_increase_project/CabolBlaster.lean" \
+  "$bank_increase_project/artifacts/bank_03_increase_balance_without_deposit_defect.uplc" \
+  "$bank_increase_project/artifacts/bank_03_increase_balance_without_deposit_defect.flat" \
+  "$bank_increase_project/artifacts/bank_03_increase_balance_without_deposit_defect.single-cbor.hex" \
+  "$bank_increase_spec" \
+  "$bank_increase_theorems" \
+  "$bank_increase_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank increase-balance Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem increase_branch_can_mint_account_balance' \
+  'cabolCurrentRedeemerConstrTagIs (0) ctx ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 0 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 0 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 0) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (Data.I 70000000) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_pkh_of_account_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_03_increase_balance_without_deposit_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_increase_theorems"; then
+    echo -e "${RED}missing bank increase-balance Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_increase_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345653"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef53"' \
+  'def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
+  'def cabolData_owner_pkh_of_account_datum' \
+  'def cabolInputsAtScriptHashCount' \
+  'def cabolOutputsAtScriptHashCount' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount'
+do
+  if ! grep -qF "$expected" "$bank_increase_spec"; then
+    echo -e "${RED}missing bank increase-balance Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_increase_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-03-INCREASE-BALANCE-WITHOUT-DEPOSIT-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_03_increase_balance_without_deposit_defect.single-cbor.hex"' \
+  '"theorems": ["INCREASE-BRANCH-CAN-MINT-ACCOUNT-BALANCE"]'
+do
+  if ! grep -qF "$expected" "$bank_increase_manifest"; then
+    echo -e "${RED}missing bank increase-balance manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_increase_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank increase-balance defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -3158,6 +3233,10 @@ echo -e "${GREEN}✓ Blaster Lake bank deposit spec build${NC}"
 run_lake_project "$bank_mutual_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank mutual-exclusion spec build${NC}"
+
+run_lake_project "$bank_increase_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank increase-balance spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 
