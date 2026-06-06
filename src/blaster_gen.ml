@@ -3146,7 +3146,9 @@ open PlutusCore.UPLC.Utils
 --
 -- `#prep_uplc` fuel bounds the generated CEK evaluator. If this module
 -- returns `State.Error` for a context accepted by `pluc`, increase
--- `cabol compile --blaster-prep-fuel`.
+-- `cabol compile --blaster-prep-fuel`. Compare the executable `.exec`
+-- helpers below with `cabolBlasterDiagnosticPropSuccessful`, which uses
+-- the same symbolic `.prop` evaluator that generated theorems target.
 #prep_uplc %s %s %s %d
 
 def cabolBlasterDiagnosticPrepFuel : Nat := %d
@@ -3156,6 +3158,9 @@ def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=
 
 def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=
   isSuccessful (%s.exec ctx)
+
+def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=
+  isSuccessful (%s.prop ctx)
 |}
     validator_name
     artifact_hex
@@ -3164,6 +3169,7 @@ def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=
     input_constructor
     prep_fuel
     prep_fuel
+    applied_name
     applied_name
     applied_name
 

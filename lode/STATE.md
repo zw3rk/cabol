@@ -367,23 +367,30 @@ Current 2026-06-05 syntax / maintenance round:
     endpoints from TxInfo field 7 instead of relying only on
     higher-level typed Ledger API predicates.
     A lowered-fuel proof spike on
-    `blaster_accepts_from_predicates_theorem_test` showed the next
-    blocker: with purpose, range, signatory, non-empty-input,
-    current-redeemer, non-balance transaction shape, script-info,
-    serialized TxInfo signature/range predicates, spending-own-input,
-    spending-datum, finite endpoint, and linkage shape guarded, the
-    lowered-fuel
-    `blaster_accepts_from_predicates_theorem_test` Lake run reaches
+    `blaster_accepts_from_predicates_theorem_test` reaches
     `CabolBlaster.Spec` and then falsifies at
-    `CabolBlaster.Theorems` on an unbalanced typed spending context.
-    Proof-friendly balance lowering is the next predicate-bearing
-    proof smoke target. The Nix dev shell includes `elan`,
-    `cvc5`, and `z3` for the generated `lean-toolchain` and solver
-    backend. Generated Blaster projects now expose
-    `cabol compile --blaster-prep-fuel N`, recorded as
+    `CabolBlaster.Theorems` when generated with
+    `--blaster-prep-fuel 200`. Replaying the same serialized
+    signer/range shape through `pluc` accepts, while Lean `.exec` at
+    fuel 200 returns `State.Error`; treat that counterexample as CEK
+    fuel exhaustion unless it reproduces at a sufficient prep fuel.
+    Direct proof-friendly balance lowering remains deferred because
+    `isBalanced`, Prop equality, `equalsInteger`, fee-coverage, and
+    order-based lovelace equality helpers still hit Blaster's
+    unsupported `Eq` path, but balance is not currently proven to be
+    the cause of this narrow lowered-fuel falsification. The Nix dev
+    shell includes `elan`, `cvc5`, and `z3` for the generated
+    `lean-toolchain` and solver backend. Generated Blaster projects
+    now expose `cabol compile --blaster-prep-fuel N`, recorded as
     `lean.prepFuel` in `manifest.json`, so proof runs can lower the
     `#prep_uplc` fuel when isolating Lean elaboration or Blaster
-    tactic failures without hand-editing generated Lean.
+    tactic failures without hand-editing generated Lean. They also
+    emit `CabolBlaster/Diagnostics.lean`, which exposes
+    `cabolBlasterDiagnosticExecState ctx`,
+    `cabolBlasterDiagnosticExecSuccessful ctx`, and
+    `cabolBlasterDiagnosticPropSuccessful ctx` for comparing concrete
+    `.exec` behavior with the symbolic `.prop` path used by generated
+    theorems.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast

@@ -231,8 +231,10 @@ projects can tune the theorem-preparation fuel with
 without editing generated Lean by hand. Generated projects also emit
 `CabolBlaster/Diagnostics.lean`, an executable no-theorem module for
 building `CabolBlaster.Diagnostics` and evaluating
-`cabolBlasterDiagnosticExecState ctx` on concrete contexts when a
-theorem counterexample may be a CEK fuel artifact. `make test-blaster` validates
+`cabolBlasterDiagnosticExecState ctx` on concrete contexts, plus
+`cabolBlasterDiagnosticPropSuccessful ctx` for the symbolic `.prop`
+path used by generated theorems, when a theorem counterexample may be
+a CEK fuel artifact. `make test-blaster` validates
 the richer generated vesting artifacts and will run Lake when
 available: it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, threshold signatures,

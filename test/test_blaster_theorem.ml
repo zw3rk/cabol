@@ -4851,6 +4851,10 @@ let test_generated_diagnostics_module _ =
   assert_contains lean
     "def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=";
   assert_contains lean
+    "def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "isSuccessful (diagnostic_blaster_theorem_test.prop ctx)";
+  assert_contains lean
     "-- returns `State.Error` for a context accepted by `pluc`, increase"
 
 let test_generated_accepts_from_predicates_theorem _ =
