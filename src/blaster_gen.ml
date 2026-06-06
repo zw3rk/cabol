@@ -3028,6 +3028,10 @@ def %s (ctx : ScriptContext) : Prop :=
 /-- Goal for CABOL theorem `%s`, lowered without invoking Blaster. -/
 def %s (ctx : ScriptContext) : Prop :=
   %s
+
+/-- Full CABOL theorem `%s`, lowered without invoking Blaster. -/
+def %s (ctx : ScriptContext) : Prop :=
+  %s ctx -> %s ctx
 |}
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "hypotheses")
@@ -3035,6 +3039,10 @@ def %s (ctx : ScriptContext) : Prop :=
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "goal")
     (prop_conjunction [goal])
+    theorem.theorem_name
+    (diagnostic_theorem_name theorem.theorem_name "obligation")
+    (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+    (diagnostic_theorem_name theorem.theorem_name "goal")
 
 let theorem_source ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
@@ -3236,6 +3244,23 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     program.verification.node.blaster_theorems
     |> List.map (fun t -> t.node.theorem_name)
   in
+  let theorem_diagnostics =
+    program.verification.node.blaster_theorems
+    |> List.map (fun t ->
+         let theorem_name = t.node.theorem_name in
+         Printf.sprintf
+           {|{
+      "theorem": %S,
+      "hypotheses": %S,
+      "goal": %S,
+      "obligation": %S
+    }|}
+           theorem_name
+           (diagnostic_theorem_name theorem_name "hypotheses")
+           (diagnostic_theorem_name theorem_name "goal")
+           (diagnostic_theorem_name theorem_name "obligation"))
+    |> String.concat ",\n    "
+  in
   let quoted xs =
     xs
     |> List.map (Printf.sprintf "%S")
@@ -3272,7 +3297,8 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
       "rev": %S
     }
   },
-  "theorems": [%s]
+  "theorems": [%s],
+  "theoremDiagnostics": [%s]
 }
 |}
     program.identification.node.contract_id
@@ -3286,6 +3312,7 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     cardano_ledger_api_blaster_rev
     lean_blaster_rev
     (quoted theorem_names)
+    theorem_diagnostics
 
 let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
   manifest_json_with_prep_fuel ~prep_fuel:10000 ~program ~uplc_file

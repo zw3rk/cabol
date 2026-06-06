@@ -392,8 +392,12 @@ Current 2026-06-05 syntax / maintenance round:
     `.exec` behavior with the symbolic `.prop` path used by generated
     theorems. It also emits per-theorem
     `cabolBlasterDiagnostic_<theorem>_hypotheses ctx` and
-    `cabolBlasterDiagnostic_<theorem>_goal ctx` definitions, mirroring
-    the exact lowered theorem sides without running the Blaster tactic.
+    `cabolBlasterDiagnostic_<theorem>_goal ctx` definitions, plus
+    `cabolBlasterDiagnostic_<theorem>_obligation ctx` for the full
+    lowered implication, mirroring the exact lowered theorem without
+    running the Blaster tactic. `manifest.json` records these
+    theorem-specific diagnostic definition names under
+    `theoremDiagnostics`.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast

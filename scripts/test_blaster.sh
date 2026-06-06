@@ -198,6 +198,7 @@ for expected in \
   'isSuccessful (diagnostic_blaster_theorem_test.prop ctx)' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (ctx : ScriptContext) : Prop :=' \
   'returns `State.Error` for a context accepted by `pluc`, increase'
 do
   if ! grep -qF -- "$expected" "$diagnostics"; then
@@ -219,7 +220,9 @@ for expected in \
   '"Lean-blaster": {' \
   '"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"' \
   '"spec": "CabolBlaster/Spec.lean"' \
-  '"theorems": "CabolBlaster/Theorems.lean"'
+  '"theorems": "CabolBlaster/Theorems.lean"' \
+  '"theoremDiagnostics": [' \
+  '"obligation": "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation"'
 do
   if ! grep -qF -- "$expected" "$manifest"; then
     echo -e "${RED}missing manifest field:${NC} $expected" >&2
@@ -278,7 +281,8 @@ for expected in \
   '"contract": "BLASTER-TRUE-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_true_theorem_test.single-cbor.hex"' \
   '"prepFuel": 10000' \
-  '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]'
+  '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]' \
+  '"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"'
 do
   if ! grep -qF -- "$expected" "$proof_manifest"; then
     echo -e "${RED}missing proof manifest field:${NC} $expected" >&2
@@ -301,13 +305,15 @@ for expected in \
   'def cabolBlasterDiagnosticPrepFuel : Nat := 200' \
   'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' \
   'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' \
   '"prepFuel": 200'
 do
   target="$custom_fuel_theorems"
   if [[ "$expected" == *'diagnostic_blaster_true_theorem_test'* || \
         "$expected" == 'def cabolBlasterDiagnosticPrepFuel : Nat := 200' || \
         "$expected" == 'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' || \
-        "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' ]]; then
+        "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' || \
+        "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' ]]; then
     target="$custom_fuel_diagnostics"
   fi
   if [[ "$expected" == '"prepFuel": 200' ]]; then
@@ -414,7 +420,8 @@ done
 for expected in \
   '"contract": "BLASTER-ACCEPTS-FROM-PREDICATES-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
-  '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]'
+  '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]' \
+  '"obligation": "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation"'
 do
   if ! grep -qF -- "$expected" "$accepts_manifest"; then
     echo -e "${RED}missing accepts-from-predicates manifest field:${NC} $expected" >&2

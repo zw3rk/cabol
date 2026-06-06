@@ -4863,6 +4863,10 @@ let test_generated_diagnostics_module _ =
   assert_contains lean
     "def cabolBlasterDiagnostic_unlock_context_implies_accepts_goal (ctx : ScriptContext) : Prop :=";
   assert_contains lean
+    "def cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses ctx -> cabolBlasterDiagnostic_unlock_context_implies_accepts_goal ctx";
+  assert_contains lean
     "-- returns `State.Error` for a context accepted by `pluc`, increase"
 
 let test_generated_accepts_from_predicates_theorem _ =
@@ -5208,7 +5212,15 @@ let test_generated_manifest_records_blaster_pins _ =
     {|"rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"|};
   assert_contains manifest {|"Lean-blaster": {|};
   assert_contains manifest
-    {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|}
+    {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|};
+  assert_contains manifest {|"theoremDiagnostics": [|};
+  assert_contains manifest {|"theorem": "ACCEPT-SUCCESS-IS-TRUE"|};
+  assert_contains manifest
+    {|"hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses"|};
+  assert_contains manifest
+    {|"goal": "cabolBlasterDiagnostic_accept_success_is_true_goal"|};
+  assert_contains manifest
+    {|"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"|}
 
 let test_generated_manifest_records_custom_prep_fuel _ =
   let program = parse (base_contract true_theorem) in
