@@ -974,6 +974,24 @@ and data_constr_field_data ctx call =
         "data-constr-field-data requires (data-var, field-index) \
          and a RETURNING variable")
 
+(** [data-equals left right] — compare two operands as raw Plutus
+    Data and return 1 for equality, 0 otherwise. *)
+and data_equals ctx call =
+  match call.using_params, call.returning with
+  | [left_op; right_op], Some result ->
+      let left_term = Transform_expr.lift_operand_to_data ctx left_op in
+      let right_term = Transform_expr.lift_operand_to_data ctx right_op in
+      let k = fresh_cont "deq" in
+      let eq_var = fresh_var "deq_result" in
+      TLet (result,
+        TLetCont (k, [eq_var],
+          TIf (TVar eq_var, mk_value (VInt 1), mk_value (VInt 0)),
+          TPrimApp (PEqualsData, [left_term; right_term], k)),
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "data-equals requires (left, right) and a RETURNING variable")
+
 (** [count-signatures-in present-0 signer-0 ...] — count
     transaction signatories among a fixed list of candidate signers.
 
@@ -1414,6 +1432,7 @@ and transform_call_stmt ctx call =
     ("data-constr-field-int",    data_constr_field_int);
     ("data-constr-field-bytes",  data_constr_field_bytes);
     ("data-constr-field-data",   data_constr_field_data);
+    ("data-equals",              data_equals);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
   ] in

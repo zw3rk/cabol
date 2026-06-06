@@ -253,6 +253,36 @@ MAIN.
 END CONTRACT bad-read-input-datum-field-data.
 |}
 
+let test_data_equals_requires_two_operands _ =
+  assert_compile_fails
+    ~msg:"Expected data-equals to reject missing operand"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. bad-data-equals.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-DATA USAGE DATA.
+77 WS-SAME PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    CALL "data-equals"
+       USING WS-DATA
+       RETURNING WS-SAME.
+    ACCEPT.
+
+END CONTRACT bad-data-equals.
+|}
+
 (* ---- Valid Edge Cases ---- *)
 
 let test_empty_working_storage _ =
@@ -921,6 +951,8 @@ let suite =
     "COMPUTE with undefined var" >:: test_compute_with_undefined_var;
     "read-input-datum-field-data literal index required" >::
       test_read_input_datum_field_data_requires_literal_index;
+    "data-equals requires two operands" >::
+      test_data_equals_requires_two_operands;
     (* Valid edge cases *)
     "empty WORKING-STORAGE" >:: test_empty_working_storage;
     "minimal contract" >:: test_minimal_contract;
