@@ -32,6 +32,7 @@ if [ ! -x "$CABOL" ]; then
 fi
 
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
+BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
 if [ -z "$LAKE" ]; then
   if [ "$REQUIRE_LAKE" = "1" ] || [ "$REQUIRE_LAKE" = "true" ]; then
     echo -e "${RED}lake not found; Blaster theorem proof build is required${NC}" >&2
@@ -41,6 +42,34 @@ elif [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
   echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
   exit 1
 fi
+
+run_lake() {
+  local label=$1
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"
+    local status=$?
+    if [ "$status" -ne 0 ]; then
+      if [ "$status" -eq 124 ]; then
+        echo -e "${RED}Blaster Lake ${label} timed out after ${BLASTER_LAKE_TIMEOUT_SECONDS}s:${NC} $*" >&2
+      fi
+      return "$status"
+    fi
+  else
+    echo -e "${YELLOW}⚠ timeout not found; running Blaster Lake ${label} without wall-clock limit${NC}" >&2
+    "$@"
+  fi
+}
+
+run_lake_project() {
+  local dir=$1
+  local target=$2
+  (
+    cd "$dir"
+    run_lake "update" "$LAKE" update
+    run_lake "build $target" "$LAKE" build "$target"
+  )
+}
 
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
@@ -1942,178 +1971,90 @@ if [ -z "$LAKE" ]; then
   exit 0
 fi
 
-(
-  cd "$project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
 
-(
-  cd "$mint_asset_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$mint_asset_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake mint-asset spec build${NC}"
 
-(
-  cd "$mint_policy_asset_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$mint_policy_asset_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake mint-policy-asset spec build${NC}"
 
-(
-  cd "$input_utxo_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$input_utxo_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake input-utxo spec build${NC}"
 
-(
-  cd "$reference_input_utxo_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$reference_input_utxo_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake reference-input-utxo spec build${NC}"
 
-(
-  cd "$spending_utxo_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$spending_utxo_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake spending-utxo spec build${NC}"
 
-(
-  cd "$outputs_script_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$outputs_script_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec build${NC}"
 
-(
-  cd "$outputs_datum_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$outputs_datum_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field spec build${NC}"
 
-(
-  cd "$outputs_datum_tag_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$outputs_datum_tag_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field-tag spec build${NC}"
 
-(
-  cd "$outputs_datum_hash_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$outputs_datum_hash_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-hash spec build${NC}"
 
-(
-  cd "$outputs_asset_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$outputs_asset_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec build${NC}"
 
-(
-  cd "$cert_data_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$cert_data_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake cert-data-field spec build${NC}"
 
-(
-  cd "$cert_current_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$cert_current_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake cert-current-certificate spec build${NC}"
 
-(
-  cd "$proposal_action_data_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$proposal_action_data_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field spec build${NC}"
 
-(
-  cd "$proposal_action_data_tag_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$proposal_action_data_tag_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field-tag spec build${NC}"
 
-(
-  cd "$proposal_data_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$proposal_data_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec build${NC}"
 
-(
-  cd "$proposal_current_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$proposal_current_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake proposal-current-fields spec build${NC}"
 
-(
-  cd "$stake_data_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$stake_data_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field spec build${NC}"
 
-(
-  cd "$stake_current_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$stake_current_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake stake-credential-current-fields spec build${NC}"
 
-(
-  cd "$voter_data_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$voter_data_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake voter-data-field spec build${NC}"
 
-(
-  cd "$voter_current_project"
-  "$LAKE" update
-  "$LAKE" build CabolBlaster.Spec
-)
+run_lake_project "$voter_current_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake voter-current-fields spec build${NC}"
 
-(
-  cd "$proof_project"
-  "$LAKE" update
-  "$LAKE" build
-)
+run_lake_project "$proof_project" CabolBlaster
 
 echo -e "${GREEN}✓ Blaster Lake theorem proof build${NC}"

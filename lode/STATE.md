@@ -201,8 +201,11 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
-    generated smoke theorem valid. Generated Lake projects now pin Lean
-    4.24.0 plus exact `PlutusCoreBlaster`,
+    generated smoke theorem valid. The Lake calls in `test-blaster`
+    are bounded by `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200),
+    because Blaster's tactic `timeout` only bounds the backend SMT
+    solver and does not bound Lean elaboration / optimization. Generated
+    Lake projects now pin Lean 4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
     `lakefile.lean` and `manifest.json`. Predicate-bearing
     vesting/minting theorems are still generated but are not yet

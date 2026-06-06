@@ -161,10 +161,13 @@ cert-data-field, cert-current-certificate, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
 proposal-current-fields, stake-credential-data-field,
 stake-credential-current-fields, voter-data-field, and voter-current-fields
-`CabolBlaster.Spec` projects, then runs `lake update && lake build`
-on `blaster_true_theorem_test`, which currently reaches Blaster's
-`Valid` result for the generated theorem. Rich predicate-bearing
-vesting/minting theorem proofs remain follow-up work. CI should use
+`CabolBlaster.Spec` projects, then runs a bounded Lake build on
+`blaster_true_theorem_test`, which currently reaches Blaster's `Valid`
+result for the generated theorem. Lake invocations are wrapped with
+`BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200) because Blaster's tactic
+`timeout` applies to the backend SMT solver, not to the full Lean
+elaboration / optimization path. Rich predicate-bearing vesting/minting
+theorem proofs remain follow-up work. CI should use
 `make test-blaster-strict` once the Lake build is allowed to fetch the
 pinned proof dependencies.
 
