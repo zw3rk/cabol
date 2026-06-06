@@ -77,7 +77,9 @@ inside the current certificate's raw Plutus `Data` against a literal
 or decoder-backed datum/redeemer `Data` operand. Proposing predicates can assert
 `CURRENT-PROPOSAL-INDEX IS ...` and
 `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They can
-also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, comparing
+also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`,
+comparing fields inside the current proposal's governance action.
+They can also assert `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, comparing
 fields inside the current proposal procedure's raw Plutus `Data`.
 Rewarding
 predicates can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...`
@@ -122,8 +124,8 @@ will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output asset-total,
-cert-data-field, proposal-data-field, stake-credential-data-field,
-and voter-data-field
+cert-data-field, proposal-action-data-field, proposal-data-field,
+stake-credential-data-field, and voter-data-field
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
@@ -230,6 +232,9 @@ pinned proof dependencies.
   Proposing theorems can assert
   `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...`, using the current
   proposal procedure from `ScriptInfo` rather than an opaque theorem input.
+  They can also assert
+  `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`, using the current
+  proposal procedure's governance action from `ScriptInfo`.
   Rewarding theorems can assert
   `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...`, using the current
   stake credential from `ScriptInfo` rather than an opaque theorem input.

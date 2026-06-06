@@ -619,6 +619,12 @@ blaster_predicate:
       expect_keyword "ACTION" action;
       BlasterCurrentProposalActionConstrTagIs expected
     }
+  | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
+    {
+      expect_keyword "CURRENT-PROPOSAL" current;
+      expect_keyword "ACTION" action;
+      BlasterCurrentProposalActionDataFieldEquals (idx, expected)
+    }
   | current = IDENTIFIER role = IDENTIFIER SCRIPT_HASH IS expected = operand
     {
       expect_keyword "CURRENT-VOTER" current;

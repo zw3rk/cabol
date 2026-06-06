@@ -1336,6 +1336,90 @@ END-THEOREM.
 END CONTRACT BLASTER-PROPOSAL-ACTION-TAG-BAD-FIELD-THEOREM-TEST.
 |}
 
+let proposal_action_data_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-ACTION-DATA-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 EXPECTED-ACTION-DESTINATION USAGE DATA.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-EXPECTED-ACTION-DESTINATION.
+   FOR PROPOSING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-ACTION-DATA-FIELD-THEOREM-TEST.
+|}
+
+let proposal_action_data_field_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-ACTION-DATA-FIELD-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-LITERAL-ACTION-FIELD.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-ACTION-DATA-FIELD-LITERAL-THEOREM-TEST.
+|}
+
+let proposal_action_data_field_wrong_purpose_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-ACTION-DATA-FIELD-WRONG-PURPOSE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-PROPOSAL-ACTION.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-ACTION-DATA-FIELD-WRONG-PURPOSE-THEOREM-TEST.
+|}
+
 let proposal_data_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-PROPOSAL-DATA-FIELD-THEOREM-TEST.
@@ -3162,6 +3246,51 @@ let test_generator_rejects_current_proposal_action_constr_tag_bytes_field _ =
        "Blaster theorem field EXPECTED-ACTION-TAG OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_proposal_action_data_field _ =
+  let program = parse proposal_action_data_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_action_data_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION OF PROPOSAL-REDEEMER";
+  assert_contains spec
+    "def cabolData_expected_action_destination_of_proposal_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentProposalActionPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "| .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction";
+  assert_contains spec
+    "def cabolCurrentProposalActionDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "cabolCurrentProposalActionDataFieldEquals 0 (cabolData_expected_action_destination_of_proposal_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_action_destination_of_proposal_redeemer"
+
+let test_generated_current_proposal_action_data_field_literal_has_no_placeholder _ =
+  let program = parse proposal_action_data_field_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_action_data_field_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolData_";
+  assert_contains lean
+    "cabolCurrentProposalActionDataFieldEquals 0 (Data.I 42) ctx"
+
+let test_generator_rejects_current_proposal_action_data_field_wrong_purpose _ =
+  let program = parse proposal_action_data_field_wrong_purpose_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL-ACTION uses CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets SPENDING")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_proposal_data_field _ =
   let program = parse proposal_data_field_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -3610,6 +3739,12 @@ let suite =
       test_generated_current_proposal_action_constr_tag_literal_has_no_placeholder;
     "generator_rejects_current_proposal_action_constr_tag_bytes_field" >::
       test_generator_rejects_current_proposal_action_constr_tag_bytes_field;
+    "generated_spec_lowers_current_proposal_action_data_field" >::
+      test_generated_spec_lowers_current_proposal_action_data_field;
+    "generated_current_proposal_action_data_field_literal_has_no_placeholder" >::
+      test_generated_current_proposal_action_data_field_literal_has_no_placeholder;
+    "generator_rejects_current_proposal_action_data_field_wrong_purpose" >::
+      test_generator_rejects_current_proposal_action_data_field_wrong_purpose;
     "generated_spec_lowers_current_proposal_data_field" >::
       test_generated_spec_lowers_current_proposal_data_field;
     "generated_current_proposal_data_field_literal_has_no_placeholder" >::

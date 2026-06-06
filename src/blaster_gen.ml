@@ -143,6 +143,10 @@ let show_predicate = function
   | BlasterCurrentProposalActionConstrTagIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL ACTION CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentProposalActionDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL ACTION DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d EQUAL TO %s"
         idx
@@ -206,6 +210,7 @@ let predicate_required_purpose = function
   | BlasterCurrentCertIndexIs _ ->
       Some Certifying
   | BlasterCurrentProposalActionConstrTagIs _
+  | BlasterCurrentProposalActionDataFieldEquals _
   | BlasterCurrentProposalDataFieldEquals _
   | BlasterCurrentProposalIndexIs _ ->
       Some Proposing
@@ -716,6 +721,8 @@ let placeholders_for_predicate = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalActionConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentProposalActionDataFieldEquals (_, expected) ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
@@ -1208,6 +1215,16 @@ def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptCont
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction
   | _ => False
 
+def cabolCurrentProposalActionPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction
+  | _ => none
+
+def cabolCurrentProposalActionDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
+  match cabolCurrentProposalActionPathField [idx] ctx with
+  | some value => value = expected
+  | none => False
+
 def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
   match ctx.scriptContextScriptInfo with
   | .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)
@@ -1344,6 +1361,11 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalActionConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentProposalActionDataFieldEquals (idx, expected) ->
+      Printf.sprintf
+        "cabolCurrentProposalActionDataFieldEquals %d (%s) ctx"
+        idx
+        (lean_data_operand expected)
   | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
       Printf.sprintf
         "cabolCurrentProposalDataFieldEquals %d (%s) ctx"
