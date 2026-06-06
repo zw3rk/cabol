@@ -166,6 +166,27 @@ let show_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map
+                   (fun r ->
+                      Printf.sprintf "%s BY %s"
+                        r.replace_field
+                        (show_operand r.replace_value))
+                   rs)
+      in
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand script_hash)
+        source
+        replacement_text
+        (show_operand count)
   | BlasterOutputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
       let replacement_text =
@@ -353,6 +374,7 @@ let predicate_required_purpose = function
   | BlasterInputsAtScriptHashCount _
   | BlasterInputsAtScriptHashDatumFieldEqualsCount _
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
+  | BlasterInputsAtScriptHashDatumFromCount _
   | BlasterOutputsAtScriptHashCount _
   | BlasterInputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
@@ -972,7 +994,7 @@ let theorem_leaf_fields_for_source program source =
   | [] ->
       failwith
         (Printf.sprintf
-           "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM %s: source record not found or has no leaf fields"
+           "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM %s: source record not found or has no leaf fields"
            source)
   | fields -> fields
 
@@ -988,7 +1010,7 @@ let validate_datum_replacements ~source fields replacements =
        | [] ->
            failwith
              (Printf.sprintf
-                "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM %s: replacement field %s not found"
+                "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM %s: replacement field %s not found"
                 source r.replace_field)
        | _ -> ())
     replacements;
@@ -1004,7 +1026,7 @@ let validate_datum_replacements ~source fields replacements =
        | _ ->
            failwith
              (Printf.sprintf
-                "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM %s: duplicate replacement for %s"
+                "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM %s: duplicate replacement for %s"
                 source r.replace_field))
 
 let replacement_for_field field replacements =
@@ -1031,7 +1053,7 @@ let lean_data_expr_for_theorem_field field =
   | Some LeanTxOutRef ->
       failwith
         (Printf.sprintf
-           "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM cannot synthesize grouped TxOutRef field %s; replace its leaf fields explicitly"
+           "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM cannot synthesize grouped TxOutRef field %s; replace its leaf fields explicitly"
            field.theorem_field_name)
   | None ->
       Printf.sprintf
@@ -1112,6 +1134,14 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected
        @ integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_operands =
+        datum_replacement_operands program source replacements
+      in
+      ([], [], [], integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash,
+       List.concat_map data_placeholders_of_operand replacement_operands)
   | BlasterOutputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
       let replacement_operands =
@@ -1659,6 +1689,15 @@ def cabolOutputsAtScriptHashDatumEqualsCount
           && cabolOutputInlineDatumEquals expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumEqualsCount scriptHash expected rest
 
+def cabolInputsAtScriptHashDatumEqualsCount
+    (scriptHash : ScriptHash)
+    (expected : Data) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved
+          && cabolOutputInlineDatumEquals expected input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtScriptHashDatumEqualsCount scriptHash expected rest
+
 def cabolInputsAtScriptHashDatumFieldEqualsCount
     (scriptHash : ScriptHash)
     (idx : Nat)
@@ -2038,6 +2077,13 @@ let predicate_expr ~program = function
         (lean_script_hash_operand program script_hash)
         idx
         (lean_integer_operand expected)
+        (lean_integer_operand count)
+  | BlasterInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_datum_from_expr program source replacements)
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->

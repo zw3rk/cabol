@@ -2887,6 +2887,75 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-script datum-from theorem fixture generation${NC}"
 
+inputs_datum_from_src="test/contracts/blaster_inputs_at_script_datum_from_theorem_test.cabol"
+inputs_datum_from_uplc="$TMPDIR/blaster_inputs_at_script_datum_from_theorem_test.uplc"
+inputs_datum_from_project="$TMPDIR/blaster-inputs-at-script-datum-from"
+inputs_datum_from_spec="$inputs_datum_from_project/CabolBlaster/Spec.lean"
+inputs_datum_from_theorems="$inputs_datum_from_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$inputs_datum_from_src" -o "$inputs_datum_from_uplc" --blaster "$inputs_datum_from_project" >/dev/null
+
+for path in \
+  "$inputs_datum_from_project/lakefile.lean" \
+  "$inputs_datum_from_project/lean-toolchain" \
+  "$inputs_datum_from_project/CabolBlaster.lean" \
+  "$inputs_datum_from_project/artifacts/blaster_inputs_at_script_datum_from_theorem_test.uplc" \
+  "$inputs_datum_from_project/artifacts/blaster_inputs_at_script_datum_from_theorem_test.flat" \
+  "$inputs_datum_from_project/artifacts/blaster_inputs_at_script_datum_from_theorem_test.single-cbor.hex" \
+  "$inputs_datum_from_spec" \
+  "$inputs_datum_from_theorems" \
+  "$inputs_datum_from_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster inputs-at-script datum-from artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolData_previous_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [1] ctx with' \
+  'def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=' \
+  'def cabolInputsAtScriptHashDatumEqualsCount' \
+  'cabolOutputInlineDatumEquals expected input.txInInfoResolved'
+do
+  if ! grep -qF "$expected" "$inputs_datum_from_spec"; then
+    echo -e "${RED}missing inputs-at-script datum-from Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_datum_from_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolScriptHash_pool_script' \
+  'opaque cabolData_previous_reserve_a_of_pool_redeemer' \
+  'opaque cabolInteger_expected_count_of_pool_redeemer'
+do
+  if grep -qF "$forbidden" "$inputs_datum_from_spec"; then
+    echo -e "${RED}unexpected inputs-at-script datum-from Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$inputs_datum_from_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_consumes_pool_datum' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY PREVIOUS-RESERVE-A OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
+  'cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_previous_reserve_a_of_pool_redeemer ctx, (match cabolDatumBytesPathField [1] ctx with' \
+  'ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$inputs_datum_from_theorems"; then
+    echo -e "${RED}missing inputs-at-script datum-from Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_datum_from_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster inputs-at-script datum-from theorem fixture generation${NC}"
+
 outputs_datum_tag_src="test/contracts/blaster_outputs_at_script_datum_field_tag_theorem_test.cabol"
 outputs_datum_tag_uplc="$TMPDIR/blaster_outputs_at_script_datum_field_tag_theorem_test.uplc"
 outputs_datum_tag_project="$TMPDIR/blaster-outputs-at-script-datum-field-tag"
@@ -4322,6 +4391,14 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec build${NC}"
 run_lake_project "$outputs_datum_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field spec build${NC}"
+
+run_lake_project "$outputs_datum_from_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-from spec build${NC}"
+
+run_lake_project "$inputs_datum_from_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake inputs-at-script datum-from spec build${NC}"
 
 run_lake_project "$outputs_datum_tag_project" CabolBlaster.Spec
 

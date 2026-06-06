@@ -603,15 +603,23 @@ blaster_predicate:
             "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
-  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW datum_kw = IDENTIFIER FROM source = IDENTIFIER
     replacements = option(datum_replacement_clause)
     COUNT count = operand
     {
-      expect_keyword "OUTPUTS" outputs;
       expect_keyword "DATUM" datum_kw;
-      BlasterOutputsAtScriptHashDatumFromCount
-        (script_hash, source, opt_value replacements, count)
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashDatumFromCount
+            (script_hash, source, opt_value replacements, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashDatumFromCount
+            (script_hash, source, opt_value replacements, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
     }
   | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand

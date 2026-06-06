@@ -221,6 +221,7 @@ cheques unbound-key defect, bank 12 free-pass replay defect, and
 bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
+inputs-at-script datum-from,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
 output datum-field-tag,
@@ -335,6 +336,10 @@ allowed to fetch the pinned proof dependencies.
   Input asset-total theorems can assert the matching
   `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
   form over resolved spending inputs.
+  Input datum-from theorems can assert
+  `INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
+  COUNT ...`, mirroring the output whole-datum form over resolved
+  spending inputs.
   Output datum-field theorems can assert
   `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`
   against inline output datums, with selected script-hash constants

@@ -482,6 +482,8 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount of
       operand * int * operand * operand
+  | BlasterInputsAtScriptHashDatumFromCount of
+      operand * identifier * datum_replacement list * operand
   | BlasterOutputsAtScriptHashCount of operand * operand
   | BlasterInputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand

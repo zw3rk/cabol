@@ -653,6 +653,22 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map show_datum_replacement rs)
+      in
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand script_hash)
+        source
+        replacement_text
+        (show_operand count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
