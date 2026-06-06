@@ -68,20 +68,35 @@ run_lake() {
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-src="$REPO_ROOT/test/contracts/blaster_deadline_accepts_theorem_test.cabol"
-uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
-project="$TMPDIR/blaster-smoke"
+build_smoke() {
+  local label=$1
+  local src=$2
+  local artifact=$3
+  local project=$4
 
-"$CABOL" compile "$src" -o "$uplc" \
-  --blaster "$project" \
-  --blaster-prep-fuel 10000 \
-  --blaster-solver-timeout 3 >/dev/null
+  "$CABOL" compile "$src" -o "$TMPDIR/$artifact.uplc" \
+    --blaster "$project" \
+    --blaster-prep-fuel 10000 \
+    --blaster-solver-timeout 3 >/dev/null
 
-(
-  cd "$project"
-  run_lake "update" "${LAKE_CMD[@]}" update
-  run_lake "build CabolBlaster" "${LAKE_CMD[@]}" build CabolBlaster
-  run_lake "build CabolBlaster.Diagnostics" "${LAKE_CMD[@]}" build CabolBlaster.Diagnostics
-)
+  (
+    cd "$project"
+    run_lake "$label update" "${LAKE_CMD[@]}" update
+    run_lake "$label build CabolBlaster" "${LAKE_CMD[@]}" build CabolBlaster
+    run_lake "$label build CabolBlaster.Diagnostics" "${LAKE_CMD[@]}" build CabolBlaster.Diagnostics
+  )
+}
 
-echo -e "${GREEN}✓ strict Blaster predicate theorem proof build${NC}"
+build_smoke \
+  "deadline-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_deadline_accepts_theorem_test.cabol" \
+  "blaster_deadline_accepts_theorem_test" \
+  "$TMPDIR/blaster-deadline-smoke"
+
+build_smoke \
+  "redeemer-tag-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_redeemer_tag_accepts_theorem_test.cabol" \
+  "blaster_redeemer_tag_accepts_theorem_test" \
+  "$TMPDIR/blaster-redeemer-tag-smoke"
+
+echo -e "${GREEN}✓ strict Blaster predicate theorem proof builds${NC}"

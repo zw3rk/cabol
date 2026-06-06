@@ -672,6 +672,80 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-count-accepts theorem fixture generation${NC}"
 
+redeemer_tag_accepts_src="test/contracts/blaster_redeemer_tag_accepts_theorem_test.cabol"
+redeemer_tag_accepts_uplc="$TMPDIR/blaster_redeemer_tag_accepts_theorem_test.uplc"
+redeemer_tag_accepts_project="$TMPDIR/blaster-redeemer-tag-accepts"
+redeemer_tag_accepts_spec="$redeemer_tag_accepts_project/CabolBlaster/Spec.lean"
+redeemer_tag_accepts_theorems="$redeemer_tag_accepts_project/CabolBlaster/Theorems.lean"
+redeemer_tag_accepts_manifest="$redeemer_tag_accepts_project/manifest.json"
+
+"$CABOL" compile "$redeemer_tag_accepts_src" -o "$redeemer_tag_accepts_uplc" --blaster "$redeemer_tag_accepts_project" >/dev/null
+
+for path in \
+  "$redeemer_tag_accepts_project/lakefile.lean" \
+  "$redeemer_tag_accepts_project/lean-toolchain" \
+  "$redeemer_tag_accepts_project/CabolBlaster.lean" \
+  "$redeemer_tag_accepts_project/artifacts/blaster_redeemer_tag_accepts_theorem_test.uplc" \
+  "$redeemer_tag_accepts_project/artifacts/blaster_redeemer_tag_accepts_theorem_test.flat" \
+  "$redeemer_tag_accepts_project/artifacts/blaster_redeemer_tag_accepts_theorem_test.single-cbor.hex" \
+  "$redeemer_tag_accepts_spec" \
+  "$redeemer_tag_accepts_theorems" \
+  "$redeemer_tag_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster redeemer-tag-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem tag_one_implies_accepts' \
+  'CURRENT-REDEEMER CONSTR-TAG IS 1 THEN SCRIPT ACCEPTS' \
+  'cabolCurrentRedeemerConstrTagIs (1) ctx ->' \
+  'cabolBlasterDiagnostic_tag_one_implies_accepts_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_tag_one_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_tag_one_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_tag_one_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_redeemer_tag_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$redeemer_tag_accepts_theorems"; then
+    echo -e "${RED}missing redeemer-tag-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_tag_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolDataConstrTagIs (expected : Integer) (data : Data) : Prop :=' \
+  '| Data.Constr tag _ => tag = expected' \
+  'def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
+  'cabolDataConstrTagIs expected ctx.scriptContextRedeemer'
+do
+  if ! grep -qF -- "$expected" "$redeemer_tag_accepts_spec"; then
+    echo -e "${RED}missing redeemer-tag-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_tag_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-REDEEMER-TAG-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_redeemer_tag_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["TAG-ONE-IMPLIES-ACCEPTS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "tag_one_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_tag_one_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$redeemer_tag_accepts_manifest"; then
+    echo -e "${RED}missing redeemer-tag-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_tag_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster redeemer-tag-accepts theorem fixture generation${NC}"
+
 deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
 deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 deadline_project="$TMPDIR/blaster-deadline-accepts"

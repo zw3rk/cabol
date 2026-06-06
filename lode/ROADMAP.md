@@ -334,7 +334,14 @@ selected script hash has exactly one output, and states
 Artifact checks validate that this lowers through
 `cabolIntegerEquals (cabolOutputsAtScriptHashCount ...) (1)` and
 records theorem diagnostics in the generated manifest; it is not yet a
-strict proof target. Generated theorem
+strict proof target.
+`blaster_redeemer_tag_accepts_theorem_test` is now the second strict
+validator-backed predicate proof target: it branches on the current
+redeemer constructor with `EVALUATE MATCHING`, states
+`CURRENT-REDEEMER CONSTR-TAG IS 1 THEN SCRIPT ACCEPTS`, and reaches
+Blaster `Valid` under Lake. The strict smoke script proves both the
+deadline/time-range acceptance theorem and this redeemer-tag
+acceptance theorem. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
@@ -384,11 +391,12 @@ repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
-generates only `blaster_deadline_accepts_theorem_test`, sets
-`#prep_uplc` fuel to 10000, and requires Lake to build
-`CabolBlaster` plus diagnostics, thereby validating a
-validator-backed predicate-bearing theorem and the shared obligations
-module through the flake. Use that target for
+generates `blaster_deadline_accepts_theorem_test` and
+`blaster_redeemer_tag_accepts_theorem_test`, sets `#prep_uplc` fuel to
+10000, and requires Lake to build `CabolBlaster` plus diagnostics for
+both projects, thereby validating two validator-backed
+predicate-bearing theorems and their shared obligations modules
+through the flake. Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations
 matrix once the Lake build is allowed to fetch the pinned proof

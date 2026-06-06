@@ -380,6 +380,13 @@ Current 2026-06-05 syntax / maintenance round:
     `cabolIntegerEquals (cabolOutputsAtScriptHashCount ...) (1)` and
     records theorem diagnostics in the generated manifest; it is not
     yet a strict proof target.
+    `blaster_redeemer_tag_accepts_theorem_test` is now the second
+    strict validator-backed predicate proof target: it branches on the
+    current redeemer constructor with `EVALUATE MATCHING`, states
+    `CURRENT-REDEEMER CONSTR-TAG IS 1 THEN SCRIPT ACCEPTS`, and
+    reaches Blaster `Valid` under Lake. The strict smoke script proves
+    both the deadline/time-range acceptance theorem and this
+    redeemer-tag acceptance theorem.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -477,12 +484,13 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Spec` and `CabolBlaster.Obligations` for the rich
     generated theorem corpus before reserving actual theorem proof
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
-    routine strict proof gate: it generates only
-    `blaster_deadline_accepts_theorem_test` with prep fuel 10000 and
-    requires Lake, via the flake when needed, to build `CabolBlaster`
-    and `CabolBlaster.Diagnostics`, which validates a
-    validator-backed predicate-bearing theorem plus the shared
-    `CabolBlaster.Obligations` module. The `blaster-requirements` flake check
+    routine strict proof gate: it generates
+    `blaster_deadline_accepts_theorem_test` and
+    `blaster_redeemer_tag_accepts_theorem_test` with prep fuel 10000
+    and requires Lake, via the flake when needed, to build
+    `CabolBlaster` and `CabolBlaster.Diagnostics` for both projects,
+    which validates two validator-backed predicate-bearing theorems
+    plus their shared `CabolBlaster.Obligations` modules. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):
