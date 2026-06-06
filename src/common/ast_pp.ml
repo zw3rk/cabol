@@ -676,6 +676,10 @@ let show_blaster_predicate = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d EQUAL TO %s"
         idx

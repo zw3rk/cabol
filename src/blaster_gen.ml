@@ -152,6 +152,10 @@ let show_predicate = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d EQUAL TO %s"
         idx
@@ -205,7 +209,9 @@ let predicate_required_purpose = function
   | BlasterCurrentProposalDataFieldEquals _
   | BlasterCurrentProposalIndexIs _ ->
       Some Proposing
-  | BlasterCurrentStakeCredentialScriptHashIs _ -> Some Rewarding
+  | BlasterCurrentStakeCredentialScriptHashIs _
+  | BlasterCurrentStakeCredentialDataFieldEquals _ ->
+      Some Rewarding
   | BlasterCurrentVoterDataFieldEquals _
   | BlasterCurrentVoterCommitteeScriptHashIs _
   | BlasterCurrentVoterDRepScriptHashIs _
@@ -716,6 +722,8 @@ let placeholders_for_predicate = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+  | BlasterCurrentStakeCredentialDataFieldEquals (_, expected) ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentVoterDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
@@ -1220,6 +1228,16 @@ def cabolCurrentStakeCredentialScriptHashIs (expected : ScriptHash) (ctx : Scrip
   | .RewardingScript (.ScriptCredential sh) => sh = expected
   | _ => False
 
+def cabolCurrentStakeCredentialPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .RewardingScript cred => cabolDataPathField path (IsData.toData cred)
+  | _ => none
+
+def cabolCurrentStakeCredentialDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
+  match cabolCurrentStakeCredentialPathField [idx] ctx with
+  | some value => value = expected
+  | none => False
+
 def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected
@@ -1339,6 +1357,11 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
         (lean_bytes_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldEquals (idx, expected) ->
+      Printf.sprintf
+        "cabolCurrentStakeCredentialDataFieldEquals %d (%s) ctx"
+        idx
+        (lean_data_operand expected)
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf
         "cabolCurrentVoterDataFieldEquals %d (%s) ctx"

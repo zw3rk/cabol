@@ -106,6 +106,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   `CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD`,
   current proposal data-field assertions such as
   `CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS`,
+  current stake credential data-field assertions such as
+  `CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO EXPECTED-STAKE-CREDENTIAL`,
   current voter data-field assertions such as
   `CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL`,
   and output asset-total assertions; `make test-blaster` proves the

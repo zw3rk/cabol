@@ -1145,6 +1145,68 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential theorem fixture generation${NC}"
 
+stake_data_src="test/contracts/blaster_stake_credential_data_field_theorem_test.cabol"
+stake_data_uplc="$TMPDIR/blaster_stake_credential_data_field_theorem_test.uplc"
+stake_data_project="$TMPDIR/blaster-stake-credential-data-field"
+stake_data_spec="$stake_data_project/CabolBlaster/Spec.lean"
+stake_data_theorems="$stake_data_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$stake_data_src" -o "$stake_data_uplc" --blaster "$stake_data_project" >/dev/null
+
+for path in \
+  "$stake_data_project/lakefile.lean" \
+  "$stake_data_project/lean-toolchain" \
+  "$stake_data_project/CabolBlaster.lean" \
+  "$stake_data_project/artifacts/blaster_stake_cred_data_field_theorem_test.uplc" \
+  "$stake_data_project/artifacts/blaster_stake_cred_data_field_theorem_test.flat" \
+  "$stake_data_project/artifacts/blaster_stake_cred_data_field_theorem_test.single-cbor.hex" \
+  "$stake_data_spec" \
+  "$stake_data_theorems" \
+  "$stake_data_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential-data-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_stake_credential_of_reward_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolCurrentStakeCredentialPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .RewardingScript cred => cabolDataPathField path (IsData.toData cred)' \
+  'def cabolCurrentStakeCredentialDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF "$expected" "$stake_data_spec"; then
+    echo -e "${RED}missing stake-credential-data-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_data_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_expected_stake_credential_of_reward_redeemer'
+do
+  if grep -qF "$forbidden" "$stake_data_spec"; then
+    echo -e "${RED}unexpected stake-credential-data-field Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$stake_data_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem reward_success_uses_expected_stake_credential' \
+  'cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_redeemer ctx) ctx'
+do
+  if ! grep -qF "$expected" "$stake_data_theorems"; then
+    echo -e "${RED}missing stake-credential-data-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_data_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential-data-field theorem fixture generation${NC}"
+
 voter_src="test/contracts/blaster_voter_drep_theorem_test.cabol"
 voter_uplc="$TMPDIR/blaster_voter_drep_theorem_test.uplc"
 voter_project="$TMPDIR/blaster-voter-drep"
@@ -1452,6 +1514,14 @@ echo -e "${GREEN}✓ Blaster Lake cert-data-field spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec build${NC}"
+
+(
+  cd "$stake_data_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field spec build${NC}"
 
 (
   cd "$voter_data_project"

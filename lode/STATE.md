@@ -13,11 +13,11 @@
 > reasons, numeric separators, `USAGE BPS`, optional dummy context
 > records, ignored matching binders, and Blaster theorem
 > annotation / project-generation support, including certifying
-> current-certificate, proposing current-proposal, and voting
-> current-voter data-field predicates.)
+> current-certificate, proposing current-proposal, rewarding
+> current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 133 unit/regression test contracts in
+2 at top-level + 134 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -109,7 +109,9 @@ Current 2026-06-05 syntax / maintenance round:
     comparing fields inside the current proposal procedure's raw
     Plutus `Data`. Rewarding theorems
     can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
-    decoder-backed bytes fields or literal hashes. Voting theorems can
+    decoder-backed bytes fields or literal hashes. They can also assert
+    `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...`, comparing fields
+    inside the current stake credential's raw Plutus `Data`. Voting theorems can
     assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
     `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
@@ -156,7 +158,8 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed input-UTxO, reference-input-UTxO,
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field, output asset-total,
-    cert-data-field, proposal-data-field, and voter-data-field
+    cert-data-field, proposal-data-field, stake-credential-data-field,
+    and voter-data-field
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
@@ -889,7 +892,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 133 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 134 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

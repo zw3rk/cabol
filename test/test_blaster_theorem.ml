@@ -1500,6 +1500,88 @@ END-THEOREM.
 END CONTRACT BLASTER-STAKE-CRED-BAD-FIELD-THEOREM-TEST.
 |}
 
+let rewarding_stake_credential_data_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-DATA-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 EXPECTED-STAKE-CREDENTIAL USAGE DATA.
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-EXPECTED-STAKE-CREDENTIAL.
+   FOR REWARDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO EXPECTED-STAKE-CREDENTIAL OF REWARD-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-DATA-FIELD-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_data_field_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-DATA-FIELD-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 FILLER PIC X(1).
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-LITERAL-STAKE-CREDENTIAL-FIELD.
+   FOR REWARDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-DATA-FIELD-LITERAL-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_data_field_wrong_current_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 FILLER PIC X(1).
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-WRONG-CURRENT.
+   FOR REWARDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
+|}
+
 let voting_drep_script_hash_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-VOTER-DREP-THEOREM-TEST.
@@ -3168,6 +3250,51 @@ let test_generator_rejects_current_stake_credential_integer_field _ =
        "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as bytes, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_stake_credential_data_field _ =
+  let program = parse rewarding_stake_credential_data_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_stake_cred_data_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO EXPECTED-STAKE-CREDENTIAL OF REWARD-REDEEMER";
+  assert_contains spec
+    "def cabolData_expected_stake_credential_of_reward_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentStakeCredentialPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "| .RewardingScript cred => cabolDataPathField path (IsData.toData cred)";
+  assert_contains spec
+    "def cabolCurrentStakeCredentialDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_stake_credential_of_reward_redeemer"
+
+let test_generated_current_stake_credential_data_field_literal_has_no_placeholder _ =
+  let program = parse rewarding_stake_credential_data_field_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_stake_cred_data_field_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolData_";
+  assert_contains lean
+    "cabolCurrentStakeCredentialDataFieldEquals 0 (Data.I 42) ctx"
+
+let test_generator_rejects_current_stake_credential_data_field_wrong_current _ =
+  let program = parse rewarding_stake_credential_data_field_wrong_current_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem REWARD-SUCCESS-USES-WRONG-CURRENT uses CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42, but that predicate requires VOTING and theorem targets REWARDING")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_voter_drep_script_hash _ =
   let program = parse voting_drep_script_hash_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -3495,6 +3622,12 @@ let suite =
       test_generated_current_stake_credential_literal_has_no_placeholder;
     "generator_rejects_current_stake_credential_integer_field" >::
       test_generator_rejects_current_stake_credential_integer_field;
+    "generated_spec_lowers_current_stake_credential_data_field" >::
+      test_generated_spec_lowers_current_stake_credential_data_field;
+    "generated_current_stake_credential_data_field_literal_has_no_placeholder" >::
+      test_generated_current_stake_credential_data_field_literal_has_no_placeholder;
+    "generator_rejects_current_stake_credential_data_field_wrong_current" >::
+      test_generator_rejects_current_stake_credential_data_field_wrong_current;
     "generated_spec_lowers_current_voter_drep_script_hash" >::
       test_generated_spec_lowers_current_voter_drep_script_hash;
     "generated_current_voter_drep_script_hash_literal_has_no_placeholder" >::
