@@ -219,7 +219,7 @@ test-blaster: ## Generate Blaster projects and prove the smoke theorem when lake
 	@dune build src/cabol.exe
 	@./scripts/test_blaster.sh
 
-test-blaster-strict: ## Generate Blaster projects and require the Lake proof build
+test-blaster-strict: ## Generate Blaster projects and require Lake, using nix develop if needed
 	@dune build src/cabol.exe
 	@REQUIRE_LAKE=1 ./scripts/test_blaster.sh
 

@@ -227,9 +227,13 @@ result for the generated theorem. Lake invocations are wrapped with
 `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200) because Blaster's tactic
 `timeout` applies to the backend SMT solver, not to the full Lean
 elaboration / optimization path. Rich predicate-bearing vesting/minting
-theorem proofs remain follow-up work. CI should use
-`make test-blaster-strict` once the Lake build is allowed to fetch the
-pinned proof dependencies.
+theorem proofs remain follow-up work. `make test-blaster-strict` now
+requires a Lake build and, when `lake` is not on PATH, uses the
+repository flake with `nix develop ... --command lake` if `nix` is
+available. Plain `make test-blaster` keeps the fast artifact-only
+default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
+CI should use `make test-blaster-strict` once the Lake build is
+allowed to fetch the pinned proof dependencies.
 
 ## Deferred items (multi-session, not blocking)
 
@@ -565,8 +569,10 @@ Open implementation questions before wiring CI:
   `leanprover/lean4:v4.24.0` and exact known-good revisions for
   `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
   `Lean-blaster`. The Nix dev shell carries `elan`, `cvc5`, and
-  `z3`; the remaining CI work is to run `make test-blaster-strict`
-  in a job allowed to fetch the pinned Lake dependencies.
+  `z3`; `make test-blaster-strict` will enter that flake dev shell
+  automatically when ambient `lake` is absent and `nix` is available.
+  The remaining CI work is to run that target in a job allowed to
+  fetch the pinned Lake dependencies.
 - Decide whether committed proof fixtures live under
   `comparison/blaster/` or a new `test/blaster/` tree. Prefer a
   focused spike first: one CABOL `.uplc` artifact, one Lean file, one

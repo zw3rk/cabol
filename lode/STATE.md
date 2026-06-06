@@ -285,7 +285,11 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster (timeout: 10)` so solver failures are bounded once the
     tactic reaches the backend. The Nix dev shell includes `elan`,
     `cvc5`, and `z3` for the generated `lean-toolchain` and solver
-    backend after the environment is reloaded.
+    backend. `make test-blaster-strict` now falls back to
+    `nix develop ... --command lake` when `lake` is absent from the
+    ambient PATH, while plain `make test-blaster` keeps the fast
+    artifact-only default unless ambient `lake` exists or
+    `USE_NIX_LAKE=1` is set.
 
 Round 5 — quick wins (suite 631 → 668):
 

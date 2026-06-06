@@ -14,6 +14,10 @@ RED='\033[0;31m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 REQUIRE_LAKE=${REQUIRE_LAKE:-0}
+USE_NIX_LAKE=${USE_NIX_LAKE:-0}
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 
 if [ -n "${CABOL:-}" ]; then
   :
@@ -33,14 +37,28 @@ fi
 
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
-if [ -z "$LAKE" ]; then
-  if [ "$REQUIRE_LAKE" = "1" ] || [ "$REQUIRE_LAKE" = "true" ]; then
-    echo -e "${RED}lake not found; Blaster theorem proof build is required${NC}" >&2
+LAKE_AVAILABLE=0
+LAKE_CMD=()
+if [ -n "$LAKE" ]; then
+  if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
+    echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
     exit 1
   fi
-elif [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
-  echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
-  exit 1
+  LAKE_AVAILABLE=1
+  LAKE_CMD=("$LAKE")
+elif { [ "$REQUIRE_LAKE" = "1" ] || [ "$REQUIRE_LAKE" = "true" ] || \
+       [ "$USE_NIX_LAKE" = "1" ] || [ "$USE_NIX_LAKE" = "true" ]; } \
+     && command -v nix >/dev/null 2>&1; then
+  LAKE_AVAILABLE=1
+  LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
+  echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
+fi
+
+if [ "$LAKE_AVAILABLE" -eq 0 ]; then
+  if [ "$REQUIRE_LAKE" = "1" ] || [ "$REQUIRE_LAKE" = "true" ]; then
+    echo -e "${RED}lake not found and nix fallback unavailable; Blaster theorem proof build is required${NC}" >&2
+    exit 1
+  fi
 fi
 
 run_lake() {
@@ -66,8 +84,8 @@ run_lake_project() {
   local target=$2
   (
     cd "$dir"
-    run_lake "update" "$LAKE" update
-    run_lake "build $target" "$LAKE" build "$target"
+    run_lake "update" "${LAKE_CMD[@]}" update
+    run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
   )
 }
 
@@ -4087,7 +4105,7 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter stake-pool theorem fixture generation${NC}"
 
-if [ -z "$LAKE" ]; then
+if [ "$LAKE_AVAILABLE" -eq 0 ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0
 fi
