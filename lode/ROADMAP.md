@@ -289,18 +289,21 @@ current redeemer presence, script-info validity, and the non-balance
 `cabolValidTreasuryAmount`, `cabolValidTreasuryDonation`, and
 `cabolValidScriptInfo`.
 The next blocker is proof-friendly transaction balance lowering:
-direct `isBalanced`, Prop equality, and `equalsInteger` helper
-experiments currently hit Blaster's unsupported `Eq` path.
+direct `isBalanced`, Prop equality, `equalsInteger`, and fee-coverage
+helper experiments currently hit Blaster's unsupported `Eq` path.
 Validity-range endpoint theorem predicates now match CABOL's compiled
 finite endpoint extraction for `VALIDATE TIME-RANGE`, so
 `VALIDITY-RANGE START/END ...` no longer accepts infinite bounds in
 generated proofs.
+Single-signer and validity-range theorem predicates now read the same
+serialized TxInfo fields the compiled UPLC reads: signatories from
+TxInfo field 8 and validity range from TxInfo field 7.
 The latest lowered-fuel predicate theorem spike reaches
 `CabolBlaster.Spec` and then falsifies at `CabolBlaster.Theorems` on a
 narrow typed spending context with own input, inline datum, signer,
-finite range, and non-balance ledger-shape checks present; the
-counterexample is unbalanced, so balance support is the next proof
-lowering target.
+finite range, serialized TxInfo predicate helpers, and non-balance
+ledger-shape checks present; the counterexample is still unbalanced,
+so balance support is the next proof lowering target.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is

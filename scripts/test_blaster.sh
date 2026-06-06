@@ -171,8 +171,10 @@ for expected in \
   'match cabolDatumIntegerPathField [1] ctx with' \
   'def cabolInteger_expiry_timestamp' \
   'match cabolDatumIntegerPathField [2] ctx with' \
+  'def cabolTxInfoDataField (idx : Nat) (ctx : ScriptContext) : Option Data :=' \
+  'match IsData.toData ctx.scriptContextTxInfo with' \
   'def cabolValidityRangeEndBefore' \
-  '| .FiniteUpperBound finish _ => finish < deadline' \
+  '| some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)' \
   'def cabolValidityRangeStartAfter'
 do
   if ! grep -qF "$expected" "$spec"; then
@@ -354,6 +356,8 @@ for expected in \
   'def cabolPubKeyHash_beneficiary_pkh' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
+  'match cabolTxInfoDataField 8 ctx with' \
+  '| some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))' \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolInteger_deadline_timestamp' \
   'match cabolDatumIntegerPathField [1] ctx with'
@@ -571,9 +575,9 @@ done
 
 for expected in \
   'def cabolValidityRangeStartBefore' \
-  '| .FiniteLowerBound start _ => start < deadline' \
+  '| some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger start deadline)' \
   'def cabolValidityRangeEndAfter' \
-  '| .FiniteUpperBound finish _ => deadline < finish' \
+  '| some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline finish)' \
   'def cabolInteger_lock_until_timestamp'
 do
   if ! grep -qF "$expected" "$ctf_vesting_spec"; then

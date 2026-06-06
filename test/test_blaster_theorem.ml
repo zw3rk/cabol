@@ -4643,7 +4643,15 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec "match cabolDatumIntegerPathField [1] ctx with";
   assert_contains spec "def cabolBoolHolds (b : Bool) : Prop :=";
   assert_contains spec
+    "def cabolTxInfoDataField (idx : Nat) (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "match IsData.toData ctx.scriptContextTxInfo with";
+  assert_contains spec
     "def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "match cabolTxInfoDataField 8 ctx with";
+  assert_contains spec
+    "| some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))";
   assert_contains spec
     "def cabolValidTxRange (ctx : ScriptContext) : Prop :=";
   assert_contains spec
@@ -4717,7 +4725,13 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "| some tin => cabolBoolHolds (validInputDatum datum tin.txInInfoResolved ctx)";
   assert_contains spec
-    "| .FiniteLowerBound start _ => deadline < start";
+    "def cabolFiniteLowerBoundStartFromData : Data -> Option Integer";
+  assert_contains spec
+    "def cabolFiniteUpperBoundEndFromData : Data -> Option Integer";
+  assert_contains spec
+    "match cabolTxInfoDataField 7 ctx with";
+  assert_contains spec
+    "| some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)";
   assert_contains lean "import CabolBlaster.Spec";
   assert_contains lean "import PlutusCore.Data";
   assert_contains lean "open PlutusCore.Data (Data)";
@@ -4945,11 +4959,11 @@ let test_generated_validity_range_endpoint_predicates _ =
   assert_contains spec
     "def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "| .FiniteLowerBound start _ => start < deadline";
+    "| some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger start deadline)";
   assert_contains spec
     "def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "| .FiniteUpperBound finish _ => deadline < finish";
+    "| some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline finish)";
   assert_contains lean
     "cabolValidityRangeStartBefore (cabolInteger_deadline_timestamp ctx) ctx ->";
   assert_contains lean
@@ -5075,7 +5089,7 @@ let test_generated_spec_lowers_validity_range_end_before _ =
   assert_contains spec
     "def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "| .FiniteUpperBound finish _ => finish < deadline";
+    "| some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)";
   assert_contains spec
     "match cabolDatumIntegerPathField [1] ctx with";
   assert_contains lean

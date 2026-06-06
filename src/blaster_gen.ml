@@ -1747,6 +1747,11 @@ def cabolDatumPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
 def cabolDatumField (idx : Nat) (ctx : ScriptContext) : Option Data :=
   cabolDatumPathField [idx] ctx
 
+def cabolTxInfoDataField (idx : Nat) (ctx : ScriptContext) : Option Data :=
+  match IsData.toData ctx.scriptContextTxInfo with
+  | Data.Constr _ fields => fields[idx]?
+  | _ => none
+
 def cabolDatumBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
   match cabolDatumPathField path ctx with
   | some (Data.B value) => some value
@@ -2319,6 +2324,32 @@ def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptCon
 def cabolBoolHolds (b : Bool) : Prop :=
   if b then True else False
 
+def cabolFiniteLowerBoundStartFromData : Data -> Option Integer
+  | Data.Constr _ fields =>
+      match fields[0]? with
+      | some (Data.Constr _ lowerFields) =>
+          match lowerFields[0]? with
+          | some (Data.Constr _ extendedFields) =>
+              match extendedFields[0]? with
+              | some (Data.I start) => some start
+              | _ => none
+          | _ => none
+      | _ => none
+  | _ => none
+
+def cabolFiniteUpperBoundEndFromData : Data -> Option Integer
+  | Data.Constr _ fields =>
+      match fields[1]? with
+      | some (Data.Constr _ upperFields) =>
+          match upperFields[0]? with
+          | some (Data.Constr _ extendedFields) =>
+              match extendedFields[0]? with
+              | some (Data.I finish) => some finish
+              | _ => none
+          | _ => none
+      | _ => none
+  | _ => none
+
 def cabolValidTxRange (ctx : ScriptContext) : Prop :=
   cabolBoolHolds (validTxRange ctx.scriptContextTxInfo.txInfoValidRange)
 
@@ -2393,38 +2424,40 @@ def cabolSpendingInputDatumValid (ctx : ScriptContext) : Prop :=
   | _ => False
 
 def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
-  cabolBoolHolds (txSignedBy signer ctx.scriptContextTxInfo)
+  match cabolTxInfoDataField 8 ctx with
+  | some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))
+  | _ => False
 
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  match cabolTxInfoDataField 7 ctx with
   | some range =>
-      match range.ivFrom with
-      | .FiniteLowerBound start _ => deadline < start
-      | _ => False
+      match cabolFiniteLowerBoundStartFromData range with
+      | some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)
+      | none => False
   | none => False
 
 def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  match cabolTxInfoDataField 7 ctx with
   | some range =>
-      match range.ivFrom with
-      | .FiniteLowerBound start _ => start < deadline
-      | _ => False
+      match cabolFiniteLowerBoundStartFromData range with
+      | some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger start deadline)
+      | none => False
   | none => False
 
 def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  match cabolTxInfoDataField 7 ctx with
   | some range =>
-      match range.ivTo with
-      | .FiniteUpperBound finish _ => deadline < finish
-      | _ => False
+      match cabolFiniteUpperBoundEndFromData range with
+      | some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline finish)
+      | none => False
   | none => False
 
 def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match (IsData.fromData ctx.scriptContextTxInfo.txInfoValidRange : Option POSIXTimeRange) with
+  match cabolTxInfoDataField 7 ctx with
   | some range =>
-      match range.ivTo with
-      | .FiniteUpperBound finish _ => finish < deadline
-      | _ => False
+      match cabolFiniteUpperBoundEndFromData range with
+      | some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)
+      | none => False
   | none => False
 
 def cabolTransactionSignedByCount

@@ -359,14 +359,20 @@ Current 2026-06-05 syntax / maintenance round:
     instead of the upstream `validScriptContext` predicate. The
     remaining `validTxInfo` piece, exact transaction balance, is still
     deferred because direct `isBalanced`, Prop equality, and
-    `equalsInteger` helper experiments currently hit Blaster's
-    unsupported `Eq` path.
+    `equalsInteger` / fee-coverage helper experiments currently hit
+    Blaster's unsupported `Eq` path.
+    Single-signer and validity-range theorem predicate helpers now
+    mirror the compiled UPLC's serialized TxInfo access paths:
+    signatories are read from TxInfo field 8 and validity range
+    endpoints from TxInfo field 7 instead of relying only on
+    higher-level typed Ledger API predicates.
     A lowered-fuel proof spike on
     `blaster_accepts_from_predicates_theorem_test` showed the next
     blocker: with purpose, range, signatory, non-empty-input,
     current-redeemer, non-balance transaction shape, script-info,
-    spending-own-input, spending-datum, finite endpoint, and linkage
-    shape guarded, the lowered-fuel
+    serialized TxInfo signature/range predicates, spending-own-input,
+    spending-datum, finite endpoint, and linkage shape guarded, the
+    lowered-fuel
     `blaster_accepts_from_predicates_theorem_test` Lake run reaches
     `CabolBlaster.Spec` and then falsifies at
     `CabolBlaster.Theorems` on an unbalanced typed spending context.
