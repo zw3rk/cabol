@@ -640,6 +640,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-script theorem fixture generation${NC}"
 
+outputs_datum_src="test/contracts/blaster_outputs_at_script_datum_field_theorem_test.cabol"
+outputs_datum_uplc="$TMPDIR/blaster_outputs_at_script_datum_field_theorem_test.uplc"
+outputs_datum_project="$TMPDIR/blaster-outputs-at-script-datum-field"
+outputs_datum_spec="$outputs_datum_project/CabolBlaster/Spec.lean"
+outputs_datum_theorems="$outputs_datum_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$outputs_datum_src" -o "$outputs_datum_uplc" --blaster "$outputs_datum_project" >/dev/null
+
+for path in \
+  "$outputs_datum_project/lakefile.lean" \
+  "$outputs_datum_project/lean-toolchain" \
+  "$outputs_datum_project/CabolBlaster.lean" \
+  "$outputs_datum_project/artifacts/blaster_outputs_at_script_datum_field_theorem_test.uplc" \
+  "$outputs_datum_project/artifacts/blaster_outputs_at_script_datum_field_theorem_test.flat" \
+  "$outputs_datum_project/artifacts/blaster_outputs_at_script_datum_field_theorem_test.single-cbor.hex" \
+  "$outputs_datum_spec" \
+  "$outputs_datum_theorems" \
+  "$outputs_datum_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster outputs-at-script datum-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolData_expected_owner_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [1] ctx with' \
+  'def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : TxOut) : Bool :=' \
+  '| .OutputDatum (Data.Constr _ fields) =>' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount'
+do
+  if ! grep -qF "$expected" "$outputs_datum_spec"; then
+    echo -e "${RED}missing outputs-at-script datum-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolScriptHash_pool_script' \
+  'opaque cabolData_expected_owner_of_pool_redeemer' \
+  'opaque cabolInteger_expected_count_of_pool_redeemer'
+do
+  if grep -qF "$forbidden" "$outputs_datum_spec"; then
+    echo -e "${RED}unexpected outputs-at-script datum-field Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$outputs_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_preserves_pool_datum_owner' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$outputs_datum_theorems"; then
+    echo -e "${RED}missing outputs-at-script datum-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_datum_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster outputs-at-script datum-field theorem fixture generation${NC}"
+
 outputs_asset_src="test/contracts/blaster_outputs_at_script_asset_theorem_test.cabol"
 outputs_asset_uplc="$TMPDIR/blaster_outputs_at_script_asset_theorem_test.uplc"
 outputs_asset_project="$TMPDIR/blaster-outputs-at-script-asset"
@@ -1167,6 +1234,14 @@ echo -e "${GREEN}✓ Blaster Lake spending-utxo spec build${NC}"
 )
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec build${NC}"
+
+(
+  cd "$outputs_datum_project"
+  "$LAKE" update
+  "$LAKE" build CabolBlaster.Spec
+)
+
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field spec build${NC}"
 
 (
   cd "$outputs_asset_project"

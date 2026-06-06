@@ -639,6 +639,14 @@ let show_blaster_predicate = function
         (show_operand policy_id)
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterOutputsAtScriptHashDatumFieldEqualsCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)

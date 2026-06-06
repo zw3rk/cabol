@@ -97,6 +97,10 @@ Output predicates can also assert
 against matching token quantities in `txInfoOutputs`, reusing
 selected script-hash constants and decoder-backed policy-id,
 asset-name, and integer quantity fields.
+Output predicates can also count inline datum-field matches with
+`OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`,
+lowering expected values as raw Plutus `Data` from literals or
+decoder-backed datum/redeemer fields.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -107,7 +111,7 @@ test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
-mint asset-total, output-count, and output asset-total
+mint asset-total, output-count, output datum-field, and output asset-total
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
 on `blaster_true_theorem_test`, which currently reaches Blaster's
 `Valid` result for the generated theorem. Rich predicate-bearing
@@ -204,6 +208,10 @@ pinned proof dependencies.
   `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
   with selected script-hash constants and decoder-backed policy-id,
   asset-name, and integer quantity fields.
+  Output datum-field theorems can assert
+  `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`
+  against inline output datums, with selected script-hash constants
+  and literal or decoder-backed raw `Data` expected values.
   Mint asset-total theorems can assert
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with
   decoder-backed policy-id, asset-name, and integer quantity fields;
@@ -223,7 +231,8 @@ pinned proof dependencies.
   CABOL contracts, and prove each translated defect with Blaster from
   theorem annotations inside the relevant `.cabol` source. The CABOL
   compiler should then have `cabol compile --blaster` emit the proof
-  project that demonstrates the specific defect for that source file.
+  project that demonstrates the specific defect for that source file;
+  keep those defect theorems in source, not in detached proof notes.
   Keep the corpus organized so each translated challenge can be
   regenerated and checked independently.
   Relevant public references:

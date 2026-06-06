@@ -15,7 +15,7 @@
 > annotation / project-generation scaffold.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 113 unit/regression test contracts in
+2 at top-level + 130 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -121,7 +121,11 @@ Current 2026-06-05 syntax / maintenance round:
     `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
     TOTAL-QUANTITY ...` over matching output values, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
-    fields, and decoded integer expected quantities. Minting theorems
+    fields, and decoded integer expected quantities. They can also
+    count inline output datum-field matches with
+    `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
+    COUNT ...`, lowering expected values as raw Plutus `Data` from
+    literals or decoder-backed datum/redeemer fields. Minting theorems
     can assert `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
     over `txInfoMint` with decoder-backed policy-id / asset-name
     fields and decoded integer expected quantities; `CURRENT-POLICY-ID`
@@ -141,7 +145,7 @@ Current 2026-06-05 syntax / maintenance round:
     available on PATH, typechecks the rich predicate-bearing vesting,
     decoder-backed input-UTxO, reference-input-UTxO,
     current-spending-UTxO,
-    mint asset-total, outputs-at-script-hash, and output asset-total
+    mint asset-total, outputs-at-script-hash, output datum-field, and output asset-total
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
@@ -874,7 +878,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 53 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 130 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

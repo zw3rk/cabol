@@ -556,6 +556,12 @@ blaster_predicate:
     { expect_keyword "OUTPUTS" outputs;
       BlasterOutputsAtScriptHashCount (script_hash, expected) }
   | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
+    COUNT count = operand
+    { expect_keyword "OUTPUTS" outputs;
+      BlasterOutputsAtScriptHashDatumFieldEqualsCount
+        (script_hash, idx, expected, count) }
+  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
     metric = IDENTIFIER expected = operand
     {
