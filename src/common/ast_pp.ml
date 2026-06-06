@@ -763,6 +763,20 @@ let show_blaster_predicate = function
         source
         replacement_text
         (show_operand count)
+  | BlasterInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand expected)
+        (show_operand count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       Printf.sprintf

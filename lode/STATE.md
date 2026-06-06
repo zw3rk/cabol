@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 178 unit/regression test contracts in
+2 at top-level + 179 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -209,10 +209,12 @@ Current 2026-06-05 syntax / maintenance round:
     COUNT ...`; generated Lean synthesizes the expected `Data.Constr 0`
     from decoded record leaves plus replacement operands, then counts
     outputs whose script hash and whole inline datum both match.
-    Output predicates can
-    also count datum-hash outputs with
-    `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, using
-    selected script-hash constants and literal or decoder-backed
+    Input, reference-input, and output predicates can count
+    datum-hash-bearing resolved outputs with
+    `INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
+    `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
+    and `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
+    using selected script-hash constants and literal or decoder-backed
     datum-hash bytes operands. Output predicates can also count
     payments to datum/redeemer-carried addresses with
     `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
@@ -285,7 +287,7 @@ Current 2026-06-05 syntax / maintenance round:
     reference-input-UTxO, reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,
-    output datum-from, output datum-field-tag, output datum-hash, input asset-total,
+    output datum-from, output datum-field-tag, input/reference-input/output datum-hash, input asset-total,
     output asset-total,
     cert-data-field, cert-current-certificate, proposal-action-data-field,
     proposal-action-data-field-tag, proposal-data-field,

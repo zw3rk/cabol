@@ -1856,6 +1856,112 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-DATUM-HASH-BAD-HASH-THEOREM-TEST.
 |}
 
+let inputs_reference_inputs_at_script_datum_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-REFERENCE-INPUTS-AT-SCRIPT-DATUM-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-DATUM-HASH PIC X(64) USAGE DATUM-HASH.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-INPUT-DATUM-HASHES.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER
+           COUNT EXPECTED-COUNT OF POOL-REDEEMER
+      AND REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER
+           COUNT EXPECTED-COUNT OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-REFERENCE-INPUTS-AT-SCRIPT-DATUM-HASH-THEOREM-TEST.
+|}
+
+let inputs_at_script_datum_hash_bad_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-DATUM-HASH-BAD-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-DATUM-HASH PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-BAD-INPUT-DATUM-HASH.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH "abcdef"
+           WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-DATUM-HASH-BAD-HASH-THEOREM-TEST.
+|}
+
+let reference_inputs_at_script_datum_hash_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUTS-AT-SCRIPT-DATUM-HASH-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-DATUM-HASH PIC X(64) USAGE DATUM-HASH.
+   05 EXPECTED-COUNT PIC X(8).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-BAD-REFERENCE-DATUM-HASH-COUNT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT SCRIPT-HASH "abcdef"
+           WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER
+           COUNT EXPECTED-COUNT OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-DATUM-HASH-BAD-COUNT-THEOREM-TEST.
+|}
+
 let outputs_at_script_asset_selected_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-ASSET-THEOREM-TEST.
@@ -5041,6 +5147,57 @@ let test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash _ =
        "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as bytes, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
+  let program = parse inputs_reference_inputs_at_script_datum_hash_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_inputs_reference_inputs_at_script_datum_hash.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER";
+  assert_contains spec
+    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolBytes_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolRedeemerIntegerPathField [1] ctx with";
+  assert_contains spec
+    "def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=";
+  assert_contains spec
+    "def cabolInputsAtScriptHashDatumHashCount";
+  assert_contains spec
+    "cabolOutputDatumHashIs expected input.txInInfoResolved";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_pool_redeemer ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_datum_hash_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_pool_redeemer"
+
+let test_generator_rejects_inputs_at_script_hash_datum_hash_bad_hash _ =
+  let program = parse inputs_at_script_datum_hash_bad_hash_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_reference_inputs_at_script_hash_datum_hash_bad_count _ =
+  let program = parse reference_inputs_at_script_datum_hash_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-COUNT OF POOL-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
   let program = parse outputs_at_script_asset_selected_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -6277,6 +6434,12 @@ let suite =
       test_generated_outputs_at_script_hash_datum_hash_literal;
     "generator_rejects_outputs_at_script_hash_datum_hash_bad_hash" >::
       test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash;
+    "generated_inputs_reference_inputs_at_script_hash_datum_hash" >::
+      test_generated_inputs_reference_inputs_at_script_hash_datum_hash;
+    "generator_rejects_inputs_at_script_hash_datum_hash_bad_hash" >::
+      test_generator_rejects_inputs_at_script_hash_datum_hash_bad_hash;
+    "generator_rejects_reference_inputs_at_script_hash_datum_hash_bad_count" >::
+      test_generator_rejects_reference_inputs_at_script_hash_datum_hash_bad_count;
     "generated_outputs_at_script_hash_asset_total_selected_binding" >::
       test_generated_outputs_at_script_hash_asset_total_selected_binding;
     "generated_outputs_at_script_hash_asset_total_redeemer_fields" >::

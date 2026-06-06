@@ -3166,6 +3166,76 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-script datum-hash theorem fixture generation${NC}"
 
+inputs_ref_datum_hash_src="test/contracts/blaster_inputs_reference_inputs_at_script_datum_hash_theorem_test.cabol"
+inputs_ref_datum_hash_uplc="$TMPDIR/blaster_inputs_reference_inputs_at_script_datum_hash_theorem_test.uplc"
+inputs_ref_datum_hash_project="$TMPDIR/blaster-inputs-reference-inputs-at-script-datum-hash"
+inputs_ref_datum_hash_spec="$inputs_ref_datum_hash_project/CabolBlaster/Spec.lean"
+inputs_ref_datum_hash_theorems="$inputs_ref_datum_hash_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$inputs_ref_datum_hash_src" -o "$inputs_ref_datum_hash_uplc" --blaster "$inputs_ref_datum_hash_project" >/dev/null
+
+for path in \
+  "$inputs_ref_datum_hash_project/lakefile.lean" \
+  "$inputs_ref_datum_hash_project/lean-toolchain" \
+  "$inputs_ref_datum_hash_project/CabolBlaster.lean" \
+  "$inputs_ref_datum_hash_project/artifacts/blaster_inputs_reference_inputs_at_script_datum_hash_theorem_test.uplc" \
+  "$inputs_ref_datum_hash_project/artifacts/blaster_inputs_reference_inputs_at_script_datum_hash_theorem_test.flat" \
+  "$inputs_ref_datum_hash_project/artifacts/blaster_inputs_reference_inputs_at_script_datum_hash_theorem_test.single-cbor.hex" \
+  "$inputs_ref_datum_hash_spec" \
+  "$inputs_ref_datum_hash_theorems" \
+  "$inputs_ref_datum_hash_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster inputs/reference-inputs datum-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolBytes_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [1] ctx with' \
+  'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
+  'def cabolInputsAtScriptHashDatumHashCount' \
+  'cabolOutputDatumHashIs expected input.txInInfoResolved'
+do
+  if ! grep -qF "$expected" "$inputs_ref_datum_hash_spec"; then
+    echo -e "${RED}missing inputs/reference-inputs datum-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_ref_datum_hash_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolScriptHash_pool_script' \
+  'opaque cabolBytes_expected_datum_hash_of_pool_redeemer' \
+  'opaque cabolInteger_expected_count_of_pool_redeemer'
+do
+  if grep -qF "$forbidden" "$inputs_ref_datum_hash_spec"; then
+    echo -e "${RED}unexpected inputs/reference-inputs datum-hash Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$inputs_ref_datum_hash_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_sees_input_datum_hashes' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
+  'cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_pool_redeemer ctx' \
+  'cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_pool_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$inputs_ref_datum_hash_theorems"; then
+    echo -e "${RED}missing inputs/reference-inputs datum-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_ref_datum_hash_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster inputs/reference-inputs datum-hash theorem fixture generation${NC}"
+
 outputs_asset_src="test/contracts/blaster_outputs_at_script_asset_theorem_test.cabol"
 outputs_asset_uplc="$TMPDIR/blaster_outputs_at_script_asset_theorem_test.uplc"
 outputs_asset_project="$TMPDIR/blaster-outputs-at-script-asset"
@@ -4555,6 +4625,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field-tag spec build${
 run_lake_project "$outputs_datum_hash_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-hash spec build${NC}"
+
+run_lake_project "$inputs_ref_datum_hash_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake inputs/reference-inputs datum-hash spec build${NC}"
 
 run_lake_project "$outputs_asset_project" CabolBlaster.Spec
 

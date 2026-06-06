@@ -185,7 +185,10 @@ continuing-output assertions:
 COUNT ...`. Generated Lean synthesizes the expected `Data.Constr 0`
 from decoded record leaves plus replacement operands, then counts
 outputs whose script hash and whole inline datum both match.
-Output predicates can also count datum-hash outputs with
+Input, reference-input, and output predicates can count datum-hash
+resolved outputs with `INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ...
+COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ...
+COUNT ...`, and
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, lowering
 expected datum hashes from literals or decoder-backed bytes fields.
 Output predicates can also count payments to raw-`Data` addresses via
@@ -234,7 +237,7 @@ inputs-at-script datum-from, inputs-at-address, reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
 output datum-field-tag,
-output datum-hash, input asset-total, output asset-total,
+input/reference-input/output datum-hash, input asset-total, output asset-total,
 cert-data-field, cert-current-certificate, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
 proposal-current-fields, stake-credential-data-field,
@@ -385,9 +388,11 @@ allowed to fetch the pinned proof dependencies.
   COUNT ...`, mirroring runtime `HAS-DATUM FROM` record expansion while
   checking a single output's whole inline datum rather than independent
   field counts.
-  Output datum-hash theorems can assert
-  `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, with
-  selected script-hash constants and literal or decoder-backed
+  Input, reference-input, and output datum-hash theorems can assert
+  `INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
+  `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
+  and `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
+  with selected script-hash constants and literal or decoder-backed
   datum-hash bytes operands.
   Certifying theorems can assert
   `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and

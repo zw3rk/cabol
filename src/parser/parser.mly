@@ -633,13 +633,26 @@ blaster_predicate:
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
-  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand
     COUNT count = operand
-    { expect_keyword "OUTPUTS" outputs;
+    {
       expect_keyword "DATUM-HASH" datum_hash_kw;
-      BlasterOutputsAtScriptHashDatumHashCount
-        (script_hash, expected, count) }
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashDatumHashCount
+            (script_hash, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashDatumHashCount
+            (script_hash, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashDatumHashCount
+            (script_hash, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH ... WITH DATUM-HASH, got %s"
+            io)
+    }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
     metric = IDENTIFIER expected = operand

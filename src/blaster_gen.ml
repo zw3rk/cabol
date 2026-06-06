@@ -256,6 +256,20 @@ let show_predicate = function
         source
         replacement_text
         (show_operand count)
+  | BlasterInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand expected)
+        (show_operand count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       Printf.sprintf
@@ -450,6 +464,8 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashDatumFromCount _
+  | BlasterInputsAtScriptHashDatumHashCount _
+  | BlasterReferenceInputsAtScriptHashDatumHashCount _
   | BlasterOutputsAtScriptHashDatumHashCount _
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
   | BlasterInputsAtAddressLovelaceAtLeastCount _
@@ -1247,6 +1263,16 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash,
        List.concat_map data_placeholders_of_operand replacement_operands)
+  | BlasterInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      ([], bytes_placeholders_of_operand expected, [],
+       integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash, [])
+  | BlasterReferenceInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      ([], bytes_placeholders_of_operand expected, [],
+       integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       ([], bytes_placeholders_of_operand expected, [],
@@ -1861,6 +1887,15 @@ def cabolOutputsAtScriptHashDatumHashCount
           && cabolOutputDatumHashIs expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumHashCount scriptHash expected rest
 
+def cabolInputsAtScriptHashDatumHashCount
+    (scriptHash : ScriptHash)
+    (expected : DatumHash) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved
+          && cabolOutputDatumHashIs expected input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtScriptHashDatumHashCount scriptHash expected rest
+
 def cabolOutputAddressMatches (expected : Data) (output : TxOut) : Bool :=
   match (IsData.fromData expected : Option Address) with
   | some address => output.txOutAddress == address
@@ -2258,6 +2293,20 @@ let predicate_expr ~program = function
         "cabolOutputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
         (lean_script_hash_operand program script_hash)
         (lean_datum_from_expr program source replacements)
+        (lean_integer_operand count)
+  | BlasterInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_bytes_operand expected)
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumHashCount
+      (script_hash, expected, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_bytes_operand expected)
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
