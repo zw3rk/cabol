@@ -155,8 +155,13 @@ expected datum hashes from literals or decoder-backed bytes fields.
 Output predicates can also count payments to raw-`Data` addresses via
 `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`; the
 generated Lean decodes the address with `IsData.fromData` and checks
-`lovelaceOf` on each matching output. The matching runtime helper is
-`CALL "count-tx-outputs-at-address-with-lovelace-at-least"`.
+`lovelaceOf` on each matching output. They can also sum address-held
+native assets with `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ...
+TOTAL-QUANTITY ...`; the generated Lean decodes the address and sums
+matching token quantities in `txInfoOutputs`. The matching runtime
+helpers are
+`CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
+`CALL "sum-output-value-at-address"`.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -327,10 +332,11 @@ pinned proof dependencies.
   can express defect/exploit-style acceptance obligations, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.
-  `test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol` and
-  `test/contracts/ctf_02_vesting_defect.cabol` are the first CTF
-  corpus transcriptions and encode their defect theorems inside the
-  `.cabol` sources.
+  `test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol`,
+  `test/contracts/ctf_02_vesting_defect.cabol`, and
+  `test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol`
+  are the first CTF corpus transcriptions and encode their defect
+  theorems inside the `.cabol` sources.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter

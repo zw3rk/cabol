@@ -487,6 +487,8 @@ and blaster_predicate =
   | BlasterOutputsAtScriptHashDatumHashCount of operand * operand * operand
   | BlasterOutputsAtAddressLovelaceAtLeastCount of
       operand * operand * operand
+  | BlasterOutputsAtAddressAssetTotalQuantity of
+      operand * operand * operand * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand

@@ -607,6 +607,21 @@ blaster_predicate:
       BlasterOutputsAtAddressLovelaceAtLeastCount
         (address, minimum, count)
     }
+  | outputs = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    contain_kw ASSET policy_id = operand asset_name = operand
+    metric = IDENTIFIER expected = operand
+    {
+      expect_keyword "OUTPUTS" outputs;
+      expect_keyword "ADDRESS" address_kw;
+      match String.uppercase_ascii metric with
+      | "TOTAL-QUANTITY" ->
+          BlasterOutputsAtAddressAssetTotalQuantity
+            (address, policy_id, asset_name, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected TOTAL-QUANTITY after OUTPUTS AT ADDRESS ... CONTAINING ASSET, got %s"
+            metric)
+    }
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with

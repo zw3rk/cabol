@@ -1120,6 +1120,26 @@ and count_tx_outputs_at_address_lovelace_at_least ctx call =
         "count-tx-outputs-at-address-with-lovelace-at-least requires \
          (address, minimum-lovelace) and a RETURNING variable")
 
+(** [sum-output-value-at-address address policy name] — aggregates the
+    [(policy, name)] asset amount across every output whose full Address
+    equals [address]. *)
+and sum_output_value_at_address ctx call =
+  match call.using_params, call.returning with
+  | [address_op; policy_op; name_op], Some result ->
+      let address_data_term =
+        Transform_expr.lift_operand_to_data ctx address_op
+      in
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.sum_output_value_at_address_lookup ctx
+          ~address_data_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "sum-output-value-at-address requires (address, policy, name) \
+         and a RETURNING variable")
+
 (** [sum-output-value-at-script script-hash policy name] —
     aggregates the [(policy, name)] asset amount across every
     output whose payment credential is a ScriptCredential
@@ -1351,6 +1371,7 @@ and transform_call_stmt ctx call =
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
     ("count-tx-outputs-at-address-with-lovelace-at-least",
       count_tx_outputs_at_address_lovelace_at_least);
+    ("sum-output-value-at-address",  sum_output_value_at_address);
     ("sum-output-value-at-script",  sum_output_value_at_script);
     ("read-output-datum-field-int",   read_output_datum_field_int);
     ("read-output-datum-field-bytes", read_output_datum_field_bytes);

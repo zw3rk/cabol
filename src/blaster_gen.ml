@@ -153,6 +153,14 @@ let show_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterOutputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -289,7 +297,8 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashDatumHashCount _
-  | BlasterOutputsAtAddressLovelaceAtLeastCount _ ->
+  | BlasterOutputsAtAddressLovelaceAtLeastCount _
+  | BlasterOutputsAtAddressAssetTotalQuantity _ ->
       None
 
 let validate_theorem_predicate_purposes program =
@@ -911,6 +920,13 @@ let placeholders_for_predicate = function
        @ integer_placeholders_of_operand count, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterOutputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
+       [],
+       data_placeholders_of_operand address)
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -1459,6 +1475,17 @@ def cabolAssetQuantityInValue (cs : CurrencySymbol) (name : TokenName) : Value -
       + cabolAssetQuantityInValue cs name rest
   | _ :: rest => cabolAssetQuantityInValue cs name rest
 
+def cabolOutputsAtAddressAssetTotalQuantity
+    (expected : Data)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expected output then
+        cabolAssetQuantityInValue cs name output.txOutValue
+      else 0)
+      + cabolOutputsAtAddressAssetTotalQuantity expected cs name rest
+
 def cabolOutputsAtScriptHashAssetTotalQuantity
     (scriptHash : ScriptHash)
     (cs : CurrencySymbol)
@@ -1709,6 +1736,14 @@ let predicate_expr ~program = function
         (lean_data_operand address)
         (lean_integer_operand minimum)
         (lean_integer_operand count)
+  | BlasterOutputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "cabolOutputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_data_operand address)
+        (lean_bytes_operand policy_id)
+        (lean_token_name_operand asset_name)
+        (lean_integer_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf
         "cabolCurrentPolicyIdIs (%s) ctx"

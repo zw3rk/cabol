@@ -675,6 +675,14 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterOutputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)

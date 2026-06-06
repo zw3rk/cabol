@@ -416,6 +416,72 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF vesting defect fixture generation${NC}"
 
+ctf_purchase_offer_src="test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol"
+ctf_purchase_offer_uplc="$TMPDIR/ctf_05_purchase_offer_shared_sale_defect.uplc"
+ctf_purchase_offer_project="$TMPDIR/blaster-ctf-05-purchase-offer"
+ctf_purchase_offer_spec="$ctf_purchase_offer_project/CabolBlaster/Spec.lean"
+ctf_purchase_offer_theorems="$ctf_purchase_offer_project/CabolBlaster/Theorems.lean"
+ctf_purchase_offer_manifest="$ctf_purchase_offer_project/manifest.json"
+
+"$CABOL" compile "$ctf_purchase_offer_src" -o "$ctf_purchase_offer_uplc" --blaster "$ctf_purchase_offer_project" >/dev/null
+
+for path in \
+  "$ctf_purchase_offer_project/lakefile.lean" \
+  "$ctf_purchase_offer_project/lean-toolchain" \
+  "$ctf_purchase_offer_project/CabolBlaster.lean" \
+  "$ctf_purchase_offer_project/artifacts/ctf_05_purchase_offer_shared_sale_defect.uplc" \
+  "$ctf_purchase_offer_project/artifacts/ctf_05_purchase_offer_shared_sale_defect.flat" \
+  "$ctf_purchase_offer_project/artifacts/ctf_05_purchase_offer_shared_sale_defect.single-cbor.hex" \
+  "$ctf_purchase_offer_spec" \
+  "$ctf_purchase_offer_theorems" \
+  "$ctf_purchase_offer_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF purchase-offer Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem one_sale_output_can_witness_offer' \
+  'cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_ctf_05_purchase_offer_shared_sale_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_purchase_offer_theorems"; then
+    echo -e "${RED}missing CTF purchase-offer Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_purchase_offer_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolOutputsAtAddressAssetTotalQuantity' \
+  'cabolAssetQuantityInValue cs name output.txOutValue' \
+  'def cabolData_owner_address_of_offer_datum' \
+  'def cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer' \
+  'def cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer'
+do
+  if ! grep -qF "$expected" "$ctf_purchase_offer_spec"; then
+    echo -e "${RED}missing CTF purchase-offer Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_purchase_offer_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-05-PURCHASE-OFFER-SHARED-SALE-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_05_purchase_offer_shared_sale_defect.single-cbor.hex"' \
+  '"theorems": ["ONE-SALE-OUTPUT-CAN-WITNESS-OFFER"]'
+do
+  if ! grep -qF "$expected" "$ctf_purchase_offer_manifest"; then
+    echo -e "${RED}missing CTF purchase-offer manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_purchase_offer_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF purchase-offer defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2189,6 +2255,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF sell-nft spec build${NC}"
 run_lake_project "$ctf_vesting_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF vesting spec build${NC}"
+
+run_lake_project "$ctf_purchase_offer_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF purchase-offer spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

@@ -1214,6 +1214,92 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
                     TApp (TVar walker_fn,
                       [TVar outs_l; TVar zero_v]))))))))))
 
+(** sum-output-value-at-address: aggregate [(policy, name)] amount across
+    every output whose full Address Data equals [address_data_term]. *)
+let sum_output_value_at_address_lookup ctx
+    ~address_data_term ~policy_data_term ~name_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d     = fresh_var "soad_outs_d" in
+  let outs_l     = fresh_var "soad_outs_l" in
+  let walker_fn  = fresh_var "soad_walker" in
+  let self_var   = fresh_var "soad_self" in
+  let lst_var    = fresh_var "soad_lst" in
+  let acc_var    = fresh_var "soad_acc" in
+  let zero_v     = fresh_var "soad_zero" in
+
+  let address_var = fresh_var "soad_addr_expected" in
+  let policy_var = fresh_var "soad_policy_b" in
+  let name_var = fresh_var "soad_name_b" in
+
+  let head_out   = fresh_var "soad_head" in
+  let to_flds    = fresh_var "soad_toflds" in
+  let addr_d     = fresh_var "soad_addr" in
+  let value_d    = fresh_var "soad_value" in
+  let outer_pairs = fresh_var "soad_outer" in
+  let amount     = fresh_var "soad_amount" in
+  let new_acc    = fresh_var "soad_acc1" in
+  let tail_lst   = fresh_var "soad_tail" in
+  let is_empty   = fresh_var "soad_empty" in
+  let address_eq = fresh_var "soad_addreq" in
+
+  let k_empty    = fresh_cont "soad_empk" in
+  let k_addr     = fresh_cont "soad_addrk" in
+  let k_add      = fresh_cont "soad_addk" in
+
+  let recurse_with acc_term =
+    bind_primop PTailList [TVar lst_var] tail_lst
+      (TApp (TVar self_var, [TVar tail_lst; acc_term]))
+  in
+  let on_address_match =
+    access_field_at to_flds
+      Cabol_common.Plutus_v3.TxOut.value value_d
+      (bind_primop PUnMapData [TVar value_d] outer_pairs
+        (TLet (amount,
+          value_of_asset_lookup
+            ~policy_data_term:(TVar policy_var)
+            ~name_data_term:(TVar name_var)
+            (TVar outer_pairs),
+          TLetCont (k_add, [new_acc],
+            recurse_with (TVar new_acc),
+            TPrimApp (PAdd, [TVar acc_var; TVar amount], k_add)))))
+  in
+  let inspect_head =
+    bind_primop PHeadList [TVar lst_var] head_out
+      (unpack_constr_fields head_out to_flds
+        (access_field_at to_flds
+           Cabol_common.Plutus_v3.TxOut.address addr_d
+          (TLetCont (k_addr, [address_eq],
+            TIf (TVar address_eq, on_address_match,
+                 recurse_with (TVar acc_var)),
+            TPrimApp (PEqualsData,
+              [TVar addr_d; TVar address_var], k_addr)))))
+  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var, inspect_head),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (address_var, address_data_term,
+    TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+          (bind_primop PUnListData [TVar outs_d] outs_l
+            (TLet (walker_fn, fix_term,
+              TLet (zero_v, mk_value (VInt 0),
+                TApp (TVar walker_fn,
+                  [TVar outs_l; TVar zero_v]))))))))
+
 (** sum-output-value-at-script: aggregate (policy, name) amount
     across every output whose address has a ScriptCredential
     matching [hash_data_term]. *)

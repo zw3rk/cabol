@@ -185,7 +185,13 @@ Current 2026-06-05 syntax / maintenance round:
     payments to datum/redeemer-carried addresses with
     `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
     decoding the expected address from raw `Data` and comparing
-    `lovelaceOf output.txOutValue`; `CURRENT-POLICY-ID`
+    `lovelaceOf output.txOutValue`. They can also sum address-held
+    native assets with `OUTPUTS AT ADDRESS ... CONTAINING ASSET ...
+    ... TOTAL-QUANTITY ...`, decoding the expected address from raw
+    `Data` and comparing matching token quantities in
+    `txInfoOutputs`. The matching runtime helpers are
+    `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
+    `CALL "sum-output-value-at-address"`; `CURRENT-POLICY-ID`
     remains a special policy operand lowered through `ownCurrencySymbol`. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
@@ -210,7 +216,8 @@ Current 2026-06-05 syntax / maintenance round:
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
     accepts-from-predicates, CTF 01 sell-nft shared-payment defect,
-    CTF 02 vesting defect, decoder-backed input-UTxO, reference-input-UTxO,
+    CTF 02 vesting defect, CTF 05 purchase-offer shared-sale defect,
+    decoder-backed input-UTxO, reference-input-UTxO,
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-field-tag, output datum-hash, output asset-total,
