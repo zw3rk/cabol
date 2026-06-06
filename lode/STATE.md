@@ -384,9 +384,22 @@ Current 2026-06-05 syntax / maintenance round:
     strict validator-backed predicate proof target: it branches on the
     current redeemer constructor with `EVALUATE MATCHING`, states
     `CURRENT-REDEEMER CONSTR-TAG IS 1 THEN SCRIPT ACCEPTS`, and
-    reaches Blaster `Valid` under Lake. The strict smoke script proves
-    both the deadline/time-range acceptance theorem and this
-    redeemer-tag acceptance theorem.
+    reaches Blaster `Valid` under Lake.
+    `blaster_redeemer_field_tag_accepts_theorem_test` is the third
+    strict validator-backed predicate proof target: the validator binds
+    the current redeemer with nested `EVALUATE MATCHING`, accepts only
+    when redeemer field 1 has constructor tag 2, states
+    `CURRENT-REDEEMER DATA-FIELD 1 CONSTR-TAG IS 2 THEN SCRIPT
+    ACCEPTS`, and reaches Blaster `Valid` under Lake. Keep this
+    binder-based shape for current-redeemer field-tag proofs; an
+    exploratory version that used `CALL "data-constr-field-data"` on
+    the linkage record name instead of the matching binder produced a
+    genuine Blaster counterexample because that procedure path does
+    not currently constrain exactly the same raw-current-redeemer field
+    as the theorem predicate.
+    The strict smoke script proves the deadline/time-range acceptance,
+    redeemer-tag acceptance, and redeemer-field-tag acceptance
+    theorems.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -487,10 +500,12 @@ Current 2026-06-05 syntax / maintenance round:
     routine strict proof gate: it generates
     `blaster_deadline_accepts_theorem_test` and
     `blaster_redeemer_tag_accepts_theorem_test` with prep fuel 10000
-    and requires Lake, via the flake when needed, to build
-    `CabolBlaster` and `CabolBlaster.Diagnostics` for both projects,
-    which validates two validator-backed predicate-bearing theorems
-    plus their shared `CabolBlaster.Obligations` modules. The `blaster-requirements` flake check
+    and `blaster_redeemer_field_tag_accepts_theorem_test` with prep
+    fuel 10000 and requires Lake, via the flake when needed, to build
+    `CabolBlaster` and `CabolBlaster.Diagnostics` for all three
+    projects, which validates three validator-backed
+    predicate-bearing theorems plus their shared
+    `CabolBlaster.Obligations` modules. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):

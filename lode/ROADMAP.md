@@ -339,9 +339,21 @@ strict proof target.
 validator-backed predicate proof target: it branches on the current
 redeemer constructor with `EVALUATE MATCHING`, states
 `CURRENT-REDEEMER CONSTR-TAG IS 1 THEN SCRIPT ACCEPTS`, and reaches
-Blaster `Valid` under Lake. The strict smoke script proves both the
-deadline/time-range acceptance theorem and this redeemer-tag
-acceptance theorem. Generated theorem
+Blaster `Valid` under Lake.
+`blaster_redeemer_field_tag_accepts_theorem_test` is the third strict
+validator-backed predicate proof target: the validator binds the
+current redeemer with nested `EVALUATE MATCHING`, accepts only when
+redeemer field 1 has constructor tag 2, states
+`CURRENT-REDEEMER DATA-FIELD 1 CONSTR-TAG IS 2 THEN SCRIPT ACCEPTS`,
+and reaches Blaster `Valid` under Lake. Keep this binder-based shape
+for current-redeemer field-tag proofs; an exploratory version that
+used `CALL "data-constr-field-data"` on the linkage record name
+instead of the matching binder produced a genuine Blaster
+counterexample because that procedure path does not currently
+constrain exactly the same raw-current-redeemer field as the theorem
+predicate. The strict smoke script proves the deadline/time-range
+acceptance, redeemer-tag acceptance, and redeemer-field-tag acceptance
+theorems. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
@@ -392,11 +404,12 @@ available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
 generates `blaster_deadline_accepts_theorem_test` and
-`blaster_redeemer_tag_accepts_theorem_test`, sets `#prep_uplc` fuel to
-10000, and requires Lake to build `CabolBlaster` plus diagnostics for
-both projects, thereby validating two validator-backed
-predicate-bearing theorems and their shared obligations modules
-through the flake. Use that target for
+`blaster_redeemer_tag_accepts_theorem_test`, and
+`blaster_redeemer_field_tag_accepts_theorem_test`, sets `#prep_uplc`
+fuel to 10000, and requires Lake to build `CabolBlaster` plus
+diagnostics for all three projects, thereby validating three
+validator-backed predicate-bearing theorems and their shared
+obligations modules through the flake. Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations
 matrix once the Lake build is allowed to fetch the pinned proof
