@@ -234,7 +234,11 @@ building `CabolBlaster.Diagnostics` and evaluating
 `cabolBlasterDiagnosticExecState ctx` on concrete contexts, plus
 `cabolBlasterDiagnosticPropSuccessful ctx` for the symbolic `.prop`
 path used by generated theorems, when a theorem counterexample may be
-a CEK fuel artifact. `make test-blaster` validates
+a CEK fuel artifact. The diagnostics module also emits per-theorem
+`cabolBlasterDiagnostic_<theorem>_hypotheses` and
+`cabolBlasterDiagnostic_<theorem>_goal` definitions so a reported
+counterexample can be checked against the exact lowered source
+obligation without invoking the Blaster tactic. `make test-blaster` validates
 the richer generated vesting artifacts and will run Lake when
 available: it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, threshold signatures,

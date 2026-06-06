@@ -196,6 +196,8 @@ for expected in \
   'def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=' \
   'isSuccessful (diagnostic_blaster_theorem_test.prop ctx)' \
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal (ctx : ScriptContext) : Prop :=' \
   'returns `State.Error` for a context accepted by `pluc`, increase'
 do
   if ! grep -qF -- "$expected" "$diagnostics"; then
@@ -298,12 +300,14 @@ for expected in \
   '#prep_uplc diagnostic_blaster_true_theorem_test blaster_true_theorem_testDiagnosticValidator spendingInputs 200' \
   'def cabolBlasterDiagnosticPrepFuel : Nat := 200' \
   'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' \
+  'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' \
   '"prepFuel": 200'
 do
   target="$custom_fuel_theorems"
   if [[ "$expected" == *'diagnostic_blaster_true_theorem_test'* || \
         "$expected" == 'def cabolBlasterDiagnosticPrepFuel : Nat := 200' || \
-        "$expected" == 'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' ]]; then
+        "$expected" == 'isSuccessful (diagnostic_blaster_true_theorem_test.prop ctx)' || \
+        "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' ]]; then
     target="$custom_fuel_diagnostics"
   fi
   if [[ "$expected" == '"prepFuel": 200' ]]; then

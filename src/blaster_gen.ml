@@ -2952,8 +2952,8 @@ let theorem_constructor_guard_exprs field =
   |> List.filter_map
        (theorem_constructor_guard_expr field.theorem_field_source)
 
-let valid_context_hypothesis_lines ~program theorem =
-  if not theorem.assume_valid_context then ""
+let valid_context_guards ~program theorem =
+  if not theorem.assume_valid_context then []
   else
     let guards =
       [ purpose_context_expr (theorem_purpose program theorem);
@@ -2982,6 +2982,9 @@ let valid_context_hypothesis_lines ~program theorem =
     in
     guards
     |> List.sort_uniq String.compare
+
+let valid_context_hypothesis_lines ~program theorem =
+  valid_context_guards ~program theorem
     |> List.map (fun guard -> Printf.sprintf "    %s ->\n" guard)
     |> String.concat ""
 
@@ -2990,6 +2993,48 @@ let hypothesis_lines ~program predicates =
   |> List.map (fun pred ->
        Printf.sprintf "    %s ->\n" (predicate_expr ~program pred))
   |> String.concat ""
+
+let prop_conjunction exprs =
+  match exprs with
+  | [] -> "True"
+  | [expr] -> expr
+  | exprs ->
+      exprs
+      |> List.map (fun expr -> Printf.sprintf "(%s)" expr)
+      |> String.concat "\n  /\\ "
+
+let diagnostic_theorem_name theorem_name suffix =
+  Printf.sprintf "cabolBlasterDiagnostic_%s_%s"
+    (lower_lean_name theorem_name)
+    suffix
+
+let diagnostic_theorem_defs ~program applied_name theorem =
+  let hypotheses, goal =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies predicates ->
+        ( valid_context_guards ~program theorem
+          @ [Printf.sprintf "isSuccessful (%s.prop ctx)" applied_name],
+          conclusion_expr ~program (BlasterAcceptsImplies predicates) )
+    | BlasterPredicatesImplyAccepts predicates ->
+        ( valid_context_guards ~program theorem
+          @ List.map (predicate_expr ~program) predicates,
+          Printf.sprintf "isSuccessful (%s.prop ctx)" applied_name )
+  in
+  Printf.sprintf
+    {|/-- Hypotheses for CABOL theorem `%s`, lowered without invoking Blaster. -/
+def %s (ctx : ScriptContext) : Prop :=
+  %s
+
+/-- Goal for CABOL theorem `%s`, lowered without invoking Blaster. -/
+def %s (ctx : ScriptContext) : Prop :=
+  %s
+|}
+    theorem.theorem_name
+    (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+    (prop_conjunction hypotheses)
+    theorem.theorem_name
+    (diagnostic_theorem_name theorem.theorem_name "goal")
+    (prop_conjunction [goal])
 
 let theorem_source ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
@@ -3124,6 +3169,12 @@ let diagnostics_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   let validator_name = lower_lean_name contract_id ^ "DiagnosticValidator" in
   let applied_name = "diagnostic_" ^ lower_lean_name contract_id in
   let input_constructor = lean_input_constructor contract_purpose in
+  let theorem_diagnostics =
+    program.verification.node.blaster_theorems
+    |> List.map (fun theorem ->
+         diagnostic_theorem_defs ~program applied_name theorem.node)
+    |> String.concat "\n"
+  in
   Printf.sprintf
     {|import Blaster
 import PlutusCore.Data
@@ -3161,6 +3212,8 @@ def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=
 
 def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=
   isSuccessful (%s.prop ctx)
+
+%s
 |}
     validator_name
     artifact_hex
@@ -3172,6 +3225,7 @@ def cabolBlasterDiagnosticPropSuccessful (ctx : ScriptContext) : Prop :=
     applied_name
     applied_name
     applied_name
+    theorem_diagnostics
 
 let diagnostics_source ~program ~artifact_hex =
   diagnostics_source_with_prep_fuel ~prep_fuel:10000 ~program

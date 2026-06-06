@@ -390,7 +390,10 @@ Current 2026-06-05 syntax / maintenance round:
     `cabolBlasterDiagnosticExecSuccessful ctx`, and
     `cabolBlasterDiagnosticPropSuccessful ctx` for comparing concrete
     `.exec` behavior with the symbolic `.prop` path used by generated
-    theorems.
+    theorems. It also emits per-theorem
+    `cabolBlasterDiagnostic_<theorem>_hypotheses ctx` and
+    `cabolBlasterDiagnostic_<theorem>_goal ctx` definitions, mirroring
+    the exact lowered theorem sides without running the Blaster tactic.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
