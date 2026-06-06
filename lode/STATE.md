@@ -231,6 +231,7 @@ Current 2026-06-05 syntax / maintenance round:
     defect, CTF 07 multisig-treasury-v2 validation-token escape
     defect, CTF 08 lending missing-borrower-payment defect, CTF 09
     multisig-treasury-v3 validation-token double-satisfaction defect,
+    CTF 10 king-of-cardano extra-continuation defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,

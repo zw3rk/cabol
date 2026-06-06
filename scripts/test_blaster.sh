@@ -917,6 +917,80 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF multisig-v3 defect fixture generation${NC}"
 
+ctf_king_src="test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol"
+ctf_king_uplc="$TMPDIR/ctf_10_king_of_cardano_extra_continuation_defect.uplc"
+ctf_king_project="$TMPDIR/blaster-ctf-10-king-of-cardano"
+ctf_king_spec="$ctf_king_project/CabolBlaster/Spec.lean"
+ctf_king_theorems="$ctf_king_project/CabolBlaster/Theorems.lean"
+ctf_king_manifest="$ctf_king_project/manifest.json"
+
+"$CABOL" compile "$ctf_king_src" -o "$ctf_king_uplc" --blaster "$ctf_king_project" >/dev/null
+
+for path in \
+  "$ctf_king_project/lakefile.lean" \
+  "$ctf_king_project/lean-toolchain" \
+  "$ctf_king_project/CabolBlaster.lean" \
+  "$ctf_king_project/artifacts/ctf_10_king_of_cardano_extra_continuation_defect.uplc" \
+  "$ctf_king_project/artifacts/ctf_10_king_of_cardano_extra_continuation_defect.flat" \
+  "$ctf_king_project/artifacts/ctf_10_king_of_cardano_extra_continuation_defect.single-cbor.hex" \
+  "$ctf_king_spec" \
+  "$ctf_king_theorems" \
+  "$ctf_king_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF king Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem overthrow_can_create_extra_king_continuation' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_king_script ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_king_script 0 (cabolData_attacker_address_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_king_script (cabolBytes_unique_policy_id_of_king_redeemer ctx) (cabolTokenName_unique_token_name_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_previous_king_address_of_king_redeemer ctx) (cabolInteger_previous_bid_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_ctf_10_king_of_cardano_extra_continuation_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_king_theorems"; then
+    echo -e "${RED}missing CTF king Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_king_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_king_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40"' \
+  'def cabolBytes_unique_policy_id_of_king_redeemer' \
+  'def cabolTokenName_unique_token_name_of_king_redeemer' \
+  'def cabolInteger_previous_bid_of_king_redeemer' \
+  'def cabolData_attacker_address_of_king_redeemer' \
+  'def cabolData_previous_king_address_of_king_redeemer' \
+  'def cabolOutputsAtScriptHashCount' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$ctf_king_spec"; then
+    echo -e "${RED}missing CTF king Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_king_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-10-KING-OF-CARDANO-EXTRA-CONTINUATION-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_10_king_of_cardano_extra_continuation_defect.single-cbor.hex"' \
+  '"theorems": ["OVERTHROW-CAN-CREATE-EXTRA-KING-CONTINUATION"]'
+do
+  if ! grep -qF "$expected" "$ctf_king_manifest"; then
+    echo -e "${RED}missing CTF king manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_king_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF king defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2788,6 +2862,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF lending spec build${NC}"
 run_lake_project "$ctf_multisig_v3_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF multisig-v3 spec build${NC}"
+
+run_lake_project "$ctf_king_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF king spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

@@ -1,0 +1,96 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-10-KING-OF-CARDANO-EXTRA-CONTINUATION-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * 10_king_of_cardano/validators/king_of_cardano.ak.
+      *
+      * The OverthrowKing branch prevents double satisfaction on the
+      * input side, but it only finds one continuing king output and
+      * checks that selected output. It does not require there to be
+      * exactly one king-script output. A transaction can therefore
+      * satisfy the validator with one valid continuation while also
+      * producing a second king-script output with the attacker's king
+      * datum. Off-chain code that later selects that extra output can
+      * get a king UTxO that cannot be overthrown by the ordinary flow.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT KING-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-KING-OUTPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-UNIQUE-TOKEN      PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-PREVIOUS-PAYMENTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 KING-DATUM.
+          05 CURRENT-KING-ADDRESS USAGE DATA.
+          05 COMPETITION-CLOSED   PIC 9(1).
+       01 KING-REDEEMER.
+          05 PREVIOUS-KING-ADDRESS USAGE DATA.
+          05 PREVIOUS-BID          PIC S9(18) USAGE LOVELACE.
+          05 ATTACKER-ADDRESS      USAGE DATA.
+          05 UNIQUE-POLICY-ID      PIC X(56) USAGE POLICY-ID.
+          05 UNIQUE-TOKEN-NAME     PIC X(56) USAGE ASSET-NAME.
+       01 KING-CONTEXT.
+          05 FILLER     PIC X(1).
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM OVERTHROW-CAN-CREATE-EXTRA-KING-CONTINUATION.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF OUTPUTS AT SCRIPT-HASH KING-SCRIPT COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH KING-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ATTACKER-ADDRESS OF KING-REDEEMER
+                COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH KING-SCRIPT
+                CONTAINING ASSET UNIQUE-POLICY-ID OF KING-REDEEMER
+                                 UNIQUE-TOKEN-NAME OF KING-REDEEMER
+                TOTAL-QUANTITY 1
+             AND OUTPUTS AT ADDRESS PREVIOUS-KING-ADDRESS OF KING-REDEEMER
+                WITH LOVELACE AT LEAST PREVIOUS-BID OF KING-REDEEMER
+                COUNT 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           IF COMPETITION-CLOSED IS NOT EQUAL TO 0
+              REJECT BECAUSE "competition already closed"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING KING-SCRIPT
+                RETURNING WS-KING-OUTPUTS.
+           IF WS-KING-OUTPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected one checked and one extra king output"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING KING-SCRIPT
+                      UNIQUE-POLICY-ID
+                      UNIQUE-TOKEN-NAME
+                RETURNING WS-UNIQUE-TOKEN.
+           IF WS-UNIQUE-TOKEN IS NOT EQUAL TO 1
+              REJECT BECAUSE "unique NFT not preserved once"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING PREVIOUS-KING-ADDRESS
+                      PREVIOUS-BID
+                RETURNING WS-PREVIOUS-PAYMENTS.
+           IF WS-PREVIOUS-PAYMENTS < 1
+              REJECT BECAUSE "previous king not refunded"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT CTF-10-KING-OF-CARDANO-EXTRA-CONTINUATION-DEFECT.
