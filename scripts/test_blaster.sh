@@ -1930,6 +1930,85 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank cheques defect fixture generation${NC}"
 
+bank_replay_src="test/contracts/bank_12_free_pass_replay_defect.cabol"
+bank_replay_uplc="$TMPDIR/bank_12_free_pass_replay_defect.uplc"
+bank_replay_project="$TMPDIR/blaster-bank-12-replay"
+bank_replay_spec="$bank_replay_project/CabolBlaster/Spec.lean"
+bank_replay_theorems="$bank_replay_project/CabolBlaster/Theorems.lean"
+bank_replay_manifest="$bank_replay_project/manifest.json"
+
+"$CABOL" compile "$bank_replay_src" -o "$bank_replay_uplc" --blaster "$bank_replay_project" >/dev/null
+
+for path in \
+  "$bank_replay_project/lakefile.lean" \
+  "$bank_replay_project/lean-toolchain" \
+  "$bank_replay_project/CabolBlaster.lean" \
+  "$bank_replay_project/artifacts/bank_12_free_pass_replay_defect.uplc" \
+  "$bank_replay_project/artifacts/bank_12_free_pass_replay_defect.flat" \
+  "$bank_replay_project/artifacts/bank_12_free_pass_replay_defect.single-cbor.hex" \
+  "$bank_replay_spec" \
+  "$bank_replay_theorems" \
+  "$bank_replay_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank replay Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem replayed_cheque_can_withdraw_again' \
+  'cabolCurrentRedeemerConstrTagIs (2) ctx ->' \
+  'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_cheque_amount_of_account_redeemer ctx) ctx ->' \
+  'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_cheque_key_of_account_redeemer ctx) ctx ->' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 1 (cabolData_owner_data_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_account_balance_after_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_account_redeemer ctx) (cabolInteger_cheque_amount_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_bank_12_free_pass_replay_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_replay_theorems"; then
+    echo -e "${RED}missing bank replay Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_replay_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "62626262626262626262626262626262626262626262626262626262"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef62"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac100", txOutRefIdx := 0 }' \
+  'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolData_cheque_amount_of_account_redeemer' \
+  'def cabolData_cheque_key_of_account_redeemer' \
+  'def cabolData_owner_data_of_account_redeemer' \
+  'def cabolInteger_cheque_amount_of_account_redeemer' \
+  'def cabolInteger_bank_lovelace_after_of_account_redeemer' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$bank_replay_spec"; then
+    echo -e "${RED}missing bank replay Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_replay_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-12-FREE-PASS-REPLAY-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_12_free_pass_replay_defect.single-cbor.hex"' \
+  '"theorems": ["REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN"]'
+do
+  if ! grep -qF "$expected" "$bank_replay_manifest"; then
+    echo -e "${RED}missing bank replay manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_replay_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank replay defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -4029,6 +4108,10 @@ echo -e "${GREEN}✓ Blaster Lake bank transfer spec build${NC}"
 run_lake_project "$bank_cheques_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank cheques spec build${NC}"
+
+run_lake_project "$bank_replay_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank replay spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 

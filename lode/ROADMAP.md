@@ -205,8 +205,8 @@ forged-account defect, and bank 05 misconfiguration fake-config
 defect, bank 06 free-mint extra-account-token defect, and bank 07
 no-mint token-escape defect, and bank 08 self-collision
 token-escape defect, bank 09 twin-bank double-satisfaction
-defect, bank 10 transfer negative-second-output defect, and bank 11
-cheques unbound-key defect
+defect, bank 10 transfer negative-second-output defect, bank 11
+cheques unbound-key defect, and bank 12 free-pass replay defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO, current-redeemer data-field,
@@ -395,8 +395,10 @@ pinned proof dependencies.
   and
   `test/contracts/bank_10_transfer_negative_second_output_defect.cabol`,
   and
-  `test/contracts/bank_11_cheques_unbound_key_defect.cabol`
-  transcribe the original CTF corpus and the first twelve bank-series
+  `test/contracts/bank_11_cheques_unbound_key_defect.cabol`,
+  and
+  `test/contracts/bank_12_free_pass_replay_defect.cabol`
+  transcribe the original CTF corpus and the first thirteen bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -473,12 +475,16 @@ pinned proof dependencies.
   account cheque branch verifies the signature against the public key
   carried in the redeemer but does not require that key to match the
   account datum owner, so an attacker-signed cheque can spend a victim
-  account.
+  account. Bank 12 captures the free-pass replay bug: after the owner
+  key-binding fix, the cheque payload is still only the signed amount
+  and the account datum carries no consumed-cheque id, nonce, account
+  reference, or expiry state, so the same amount/key/signature tuple
+  remains sufficient for any later account state with enough balance.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_12` through `bank_13`), expose source-level
+  (`bank_13`), expose source-level
   `SERIALISE-DATA` so the bank 11 cheque fixture can sign the exact
   serialized amount payload from the Aiken source, and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
