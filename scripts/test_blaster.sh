@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Generate Blaster verification projects from annotated CABOL
 # contracts. The vesting fixture sanity-checks rich generated
-# ledger-helper text; the true theorem fixture is fully proven when
-# Lake is available.
+# ledger-helper text; the true/deadline theorem fixtures are fully
+# proven when Lake is available.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -518,6 +518,107 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster accepts-from-predicates theorem fixture generation${NC}"
+
+deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
+deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
+deadline_project="$TMPDIR/blaster-deadline-accepts"
+deadline_spec="$deadline_project/CabolBlaster/Spec.lean"
+deadline_obligations="$deadline_project/CabolBlaster/Obligations.lean"
+deadline_theorems="$deadline_project/CabolBlaster/Theorems.lean"
+deadline_manifest="$deadline_project/manifest.json"
+
+"$CABOL" compile "$deadline_src" -o "$deadline_uplc" \
+  --blaster "$deadline_project" \
+  --blaster-prep-fuel 10000 \
+  --blaster-solver-timeout 3 >/dev/null
+
+for path in \
+  "$deadline_project/lakefile.lean" \
+  "$deadline_project/lean-toolchain" \
+  "$deadline_project/CabolBlaster.lean" \
+  "$deadline_project/artifacts/blaster_deadline_accepts_theorem_test.uplc" \
+  "$deadline_project/artifacts/blaster_deadline_accepts_theorem_test.flat" \
+  "$deadline_project/artifacts/blaster_deadline_accepts_theorem_test.single-cbor.hex" \
+  "$deadline_spec" \
+  "$deadline_obligations" \
+  "$deadline_theorems" \
+  "$deadline_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster deadline-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem start_after_deadline_implies_accepts' \
+  'Source-level statement:' \
+  'VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS' \
+  '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
+  'cabolSpendingOwnInputPresent ctx ->' \
+  'cabolSpendingInputDatumValid ctx ->' \
+  '(match cabolDatumIntegerPathField [0] ctx with | some _ => True | none => False) ->' \
+  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
+  'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
+  'cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation ctx := by' \
+  'unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_deadline_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 3)'
+do
+  if ! grep -qF -- "$expected" "$deadline_theorems"; then
+    echo -e "${RED}missing deadline-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$deadline_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_deadline_timestamp' \
+  'match cabolDatumIntegerPathField [0] ctx with' \
+  'def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=' \
+  'match cabolTxInfoDataField 7 ctx with'
+do
+  if ! grep -qF -- "$expected" "$deadline_spec"; then
+    echo -e "${RED}missing deadline-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$deadline_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '#prep_uplc applied_blaster_deadline_accepts_theorem_test blaster_deadline_accepts_theorem_testObligationValidator spendingInputs 10000' \
+  'def cabolBlasterPrepFuel : Nat := 10000' \
+  'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_hypotheses (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$deadline_obligations"; then
+    echo -e "${RED}missing deadline-accepts Obligations.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$deadline_obligations" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-DEADLINE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_deadline_accepts_theorem_test.single-cbor.hex"' \
+  '"prepFuel": 10000' \
+  '"solverTimeoutSeconds": 3' \
+  '"theorems": ["START-AFTER-DEADLINE-IMPLIES-ACCEPTS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "start_after_deadline_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$deadline_manifest"; then
+    echo -e "${RED}missing deadline-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$deadline_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster deadline-accepts theorem fixture generation${NC}"
 
 threshold_src="test/contracts/blaster_threshold_signatures_theorem_test.cabol"
 threshold_uplc="$TMPDIR/blaster_threshold_signatures_theorem_test.uplc"
@@ -4948,6 +5049,10 @@ run_lake_project_targets "$accepts_project" CabolBlaster.Spec CabolBlaster.Oblig
 
 echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec/obligations build${NC}"
 
+run_lake_project_targets "$deadline_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake deadline-accepts spec/obligations build${NC}"
+
 run_lake_project_targets "$threshold_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake threshold-signatures spec/obligations build${NC}"
@@ -5179,3 +5284,11 @@ echo -e "${GREEN}✓ Blaster Lake theorem proof build with custom prep fuel${NC}
 run_lake_project "$custom_fuel_project" CabolBlaster.Diagnostics
 
 echo -e "${GREEN}✓ Blaster Lake diagnostics build with custom prep fuel${NC}"
+
+run_lake_project "$deadline_project" CabolBlaster
+
+echo -e "${GREEN}✓ Blaster Lake deadline-accepts theorem proof build${NC}"
+
+run_lake_project "$deadline_project" CabolBlaster.Diagnostics
+
+echo -e "${GREEN}✓ Blaster Lake deadline-accepts diagnostics build${NC}"
