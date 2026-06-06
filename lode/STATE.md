@@ -322,8 +322,9 @@ Current 2026-06-05 syntax / maintenance round:
     stake-credential-current-fields, voter-data-field, and voter-current-fields
     `CabolBlaster.Spec`
     projects before fully building a generated
-    `blaster_true_theorem_test` Lake project; Blaster reports the
-    generated smoke theorem valid. The Lake calls in `test-blaster`
+    `blaster_true_theorem_test` Lake project with lowered
+    `--blaster-prep-fuel`; Blaster reports the generated smoke theorem
+    valid. The Lake calls in `test-blaster`
     are bounded by `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200),
     because Blaster's tactic `timeout` only bounds the backend SMT
     solver and does not bound Lean elaboration / optimization. Generated

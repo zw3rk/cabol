@@ -4982,6 +4982,6 @@ run_lake_project "$voter_current_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake voter-current-fields spec build${NC}"
 
-run_lake_project "$proof_project" CabolBlaster
+run_lake_project "$custom_fuel_project" CabolBlaster
 
-echo -e "${GREEN}✓ Blaster Lake theorem proof build${NC}"
+echo -e "${GREEN}✓ Blaster Lake theorem proof build with custom prep fuel${NC}"
