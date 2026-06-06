@@ -250,6 +250,7 @@ rule token = parse
       
       (* DATA DIVISION keywords *)
       | "DATA" -> DATA
+      | "DATA-FIELD" -> DATA_FIELD
       | "WORKING-STORAGE" -> WORKING_STORAGE
       | "LINKAGE" -> LINKAGE
       | "PICTURE" -> PICTURE
@@ -714,6 +715,7 @@ let string_of_token = function
   | Parser.END_SEARCH -> "END-SEARCH"
   | Parser.AT -> "AT"
   | Parser.DATUM_FIELD -> "DATUM-FIELD"
+  | Parser.DATA_FIELD -> "DATA-FIELD"
   | Parser.THRU -> "THRU"
   | Parser.WHERE -> "WHERE"
   | Parser.LEAST -> "LEAST"

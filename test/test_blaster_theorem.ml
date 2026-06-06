@@ -1090,6 +1090,88 @@ END-THEOREM.
 END CONTRACT BLASTER-CERT-TAG-BAD-FIELD-THEOREM-TEST.
 |}
 
+let cert_data_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-DATA-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 EXPECTED-CERT-PAYLOAD USAGE DATA.
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-EXPECTED-PAYLOAD.
+   FOR CERTIFYING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD OF CERT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-DATA-FIELD-THEOREM-TEST.
+|}
+
+let cert_data_field_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-DATA-FIELD-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-LITERAL-PAYLOAD.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-DATA-FIELD-LITERAL-THEOREM-TEST.
+|}
+
+let cert_data_field_wrong_current_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-WRONG-CURRENT.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERT-INDEX DATA-FIELD 0 EQUAL TO 42.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-DATA-FIELD-WRONG-CURRENT-THEOREM-TEST.
+|}
+
 let proposal_index_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-PROPOSAL-INDEX-THEOREM-TEST.
@@ -2705,6 +2787,47 @@ let test_generator_rejects_current_certificate_constr_tag_bytes_field _ =
        "Blaster theorem field EXPECTED-CERT-TAG OF CERT-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_certificate_data_field _ =
+  let program = parse cert_data_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_cert_data_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD OF CERT-REDEEMER";
+  assert_contains spec
+    "def cabolData_expected_cert_payload_of_cert_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentCertificatePathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "| .CertifyingScript _ cert => cabolDataPathField path (IsData.toData cert)";
+  assert_contains spec
+    "def cabolCurrentCertificateDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_expected_cert_payload_of_cert_redeemer"
+
+let test_generated_current_certificate_data_field_literal_has_no_placeholder _ =
+  let program = parse cert_data_field_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_cert_data_field_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolData_";
+  assert_contains lean
+    "cabolCurrentCertificateDataFieldEquals 0 (Data.I 42) ctx"
+
+let test_parse_rejects_current_certificate_data_field_wrong_current _ =
+  assert_parse_fails cert_data_field_wrong_current_contract
+
 let test_generated_spec_lowers_current_proposal_index_field _ =
   let program = parse proposal_index_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -3084,6 +3207,12 @@ let suite =
       test_generated_current_certificate_constr_tag_literal_has_no_placeholder;
     "generator_rejects_current_certificate_constr_tag_bytes_field" >::
       test_generator_rejects_current_certificate_constr_tag_bytes_field;
+    "generated_spec_lowers_current_certificate_data_field" >::
+      test_generated_spec_lowers_current_certificate_data_field;
+    "generated_current_certificate_data_field_literal_has_no_placeholder" >::
+      test_generated_current_certificate_data_field_literal_has_no_placeholder;
+    "parse_rejects_current_certificate_data_field_wrong_current" >::
+      test_parse_rejects_current_certificate_data_field_wrong_current;
     "generated_spec_lowers_current_proposal_index_field" >::
       test_generated_spec_lowers_current_proposal_index_field;
     "generated_current_proposal_index_literal_has_no_placeholder" >::

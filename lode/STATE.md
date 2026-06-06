@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-05 (Tiers 1–4 shipped + the full
+> Last updated: 2026-06-06 (Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
 > end-to-end; nested-Constr Data destructuring (incl. raw-Data
@@ -11,11 +11,12 @@
 > syntax UX round added helper `FUNCTION` aliases, `USAGE DATA`,
 > continuing-output assertions, threshold signatures, assertion
 > reasons, numeric separators, `USAGE BPS`, optional dummy context
-> records, ignored matching binders, and the first Blaster theorem
-> annotation / project-generation scaffold.)
+> records, ignored matching binders, and Blaster theorem
+> annotation / project-generation support, including certifying
+> current-certificate data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 130 unit/regression test contracts in
+2 at top-level + 131 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -97,7 +98,10 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-CERT-INDEX IS ...` against literal values or
     decoder-backed integer fields, and
     `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
-    decoder-backed integer fields. Proposing theorems can assert
+    decoder-backed integer fields. They can also assert
+    `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...`, comparing a
+    field inside the current certificate's raw Plutus `Data` against
+    a literal or decoder-backed datum/redeemer `Data` operand. Proposing theorems can assert
     `CURRENT-PROPOSAL-INDEX IS ...` and
     `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. Rewarding theorems
     can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
@@ -145,7 +149,8 @@ Current 2026-06-05 syntax / maintenance round:
     available on PATH, typechecks the rich predicate-bearing vesting,
     decoder-backed input-UTxO, reference-input-UTxO,
     current-spending-UTxO,
-    mint asset-total, outputs-at-script-hash, output datum-field, and output asset-total
+    mint asset-total, outputs-at-script-hash, output datum-field, output asset-total,
+    and cert-data-field
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project; Blaster reports the
@@ -878,7 +883,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 130 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 131 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

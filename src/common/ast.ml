@@ -481,6 +481,7 @@ and blaster_predicate =
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand
+  | BlasterCurrentCertificateDataFieldEquals of int * operand
   | BlasterCurrentCertIndexIs of operand
   | BlasterCurrentProposalActionConstrTagIs of operand
   | BlasterCurrentProposalIndexIs of operand

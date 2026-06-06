@@ -656,6 +656,10 @@ let show_blaster_predicate = function
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentCertificateDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s"
         (show_operand expected)

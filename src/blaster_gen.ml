@@ -134,6 +134,10 @@ let show_predicate = function
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentCertificateDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s" (show_operand expected)
   | BlasterCurrentProposalActionConstrTagIs expected ->
@@ -630,6 +634,8 @@ let placeholders_for_predicate = function
       ([], [], [], [], [expected], [], [])
   | BlasterCurrentCertificateConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentCertificateDataFieldEquals (_, expected) ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalActionConstrTagIs expected ->
@@ -1100,6 +1106,16 @@ def cabolCurrentCertificateConstrTagIs (expected : Integer) (ctx : ScriptContext
   | .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)
   | _ => False
 
+def cabolCurrentCertificatePathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match ctx.scriptContextScriptInfo with
+  | .CertifyingScript _ cert => cabolDataPathField path (IsData.toData cert)
+  | _ => none
+
+def cabolCurrentCertificateDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
+  match cabolCurrentCertificatePathField [idx] ctx with
+  | some value => value = expected
+  | none => False
+
 def cabolCurrentCertIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .CertifyingScript idx _ => idx = expected
@@ -1203,6 +1219,11 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentCertificateConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentCertificateDataFieldEquals (idx, expected) ->
+      Printf.sprintf
+        "cabolCurrentCertificateDataFieldEquals %d (%s) ctx"
+        idx
+        (lean_data_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf
         "cabolCurrentCertIndexIs (%s) ctx"
