@@ -340,8 +340,12 @@ requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
-CI should use `make test-blaster-strict` once the Lake build is
-allowed to fetch the pinned proof dependencies.
+`make test-blaster-smoke-strict` is the narrower proof gate: it
+generates only `blaster_true_theorem_test`, lowers `#prep_uplc` fuel,
+and requires Lake to build `CabolBlaster` plus diagnostics through the
+flake. Use that target for routine strict proof CI; reserve
+`make test-blaster-strict` for the full generated-spec matrix once the
+Lake build is allowed to fetch the pinned proof dependencies.
 
 ## Deferred items (multi-session, not blocking)
 

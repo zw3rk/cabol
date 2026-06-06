@@ -417,7 +417,11 @@ Current 2026-06-05 syntax / maintenance round:
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
     artifact-only default unless ambient `lake` exists or
-    `USE_NIX_LAKE=1` is set. The `blaster-requirements` flake check
+    `USE_NIX_LAKE=1` is set. `make test-blaster-smoke-strict` is the
+    routine strict proof gate: it generates only
+    `blaster_true_theorem_test` with lowered prep fuel and requires
+    Lake, via the flake when needed, to build `CabolBlaster` and
+    `CabolBlaster.Diagnostics`. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):
