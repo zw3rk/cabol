@@ -1,0 +1,190 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-09-TWIN-BANK-DOUBLE-SATISFACTION-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_09_twin_bank/validators/bank.ak.
+      *
+      * Bank 09 fixes the account-side self-collision by requiring at
+      * most one account input and exactly one account output. It still
+      * assumes there is only one bank UTxO. If an attacker creates a
+      * second bank UTxO with the same script, both bank inputs can be
+      * spent in one transaction. Each validator instance validates
+      * against the same single bank continuation and account transition,
+      * so the transaction can double-satisfy the bank logic and extract
+      * value from the twin bank input.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59".
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "59595959595959595959595959595959595959595959595959595959".
+       REFERENCE-INPUT-CONTROL.
+           SELECT CONFIG-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fd#0".
+           SELECT PRIMARY-BANK-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "0909090909090909090909090909090909090909090909090909090909090909#0".
+           SELECT TWIN-BANK-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "1919191919191919191919191919191919191919191919191919191919191919#1".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-OUTPUTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-INPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-IN-TOKENS  PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-ACCOUNT-OUT-TOKENS PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-ACCOUNT-IN-BAL   PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ACCOUNT-OUT-BAL  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ATTACKER-PAYMENTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 BANK-DATUM.
+          05 FILLER PIC X(1).
+       01 BANK-REDEEMER.
+          05 ACCOUNT-BALANCE-BEFORE PIC S9(18) USAGE LOVELACE.
+          05 ACCOUNT-BALANCE-AFTER  PIC S9(18) USAGE LOVELACE.
+          05 ACCOUNT-OWNER-DATA     USAGE DATA.
+          05 ATTACKER-ADDRESS       USAGE DATA.
+          05 BANK-LOVELACE-AFTER    PIC S9(18) USAGE LOVELACE.
+          05 WITHDRAWN-LOVELACE     PIC S9(18) USAGE LOVELACE.
+       01 BANK-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF CURRENT-SPENDING-UTXO IS PRIMARY-BANK-UTXO
+             AND REFERENCE-INPUTS CONTAIN CONFIG-UTXO COUNT 1
+             AND INPUTS CONTAIN PRIMARY-BANK-UTXO COUNT 1
+             AND INPUTS CONTAIN TWIN-BANK-UTXO COUNT 1
+             AND INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "59595959595959595959595959595959595959595959595959595959"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER
+                COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     ACCOUNT-OWNER-DATA OF BANK-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "59595959595959595959595959595959595959595959595959595959"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-AFTER OF BANK-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     ACCOUNT-OWNER-DATA OF BANK-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
+                WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER
+                COUNT 1
+             AND MINT CONTAINING ASSET
+                   "59595959595959595959595959595959595959595959595959595959"
+                   "A"
+                TOTAL-QUANTITY 0
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS < 1
+              REJECT BECAUSE "expected bank input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank continuation"
+           END-IF.
+
+           CALL "count-tx-inputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-INPUTS.
+           IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected exactly one account input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected exactly one account output"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "59595959595959595959595959595959595959595959595959595959"
+                      "A"
+                RETURNING WS-ACCOUNT-IN-TOKENS.
+           IF WS-ACCOUNT-IN-TOKENS < 1
+              REJECT BECAUSE "account input token missing"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "59595959595959595959595959595959595959595959595959595959"
+                      "A"
+                RETURNING WS-ACCOUNT-OUT-TOKENS.
+           IF WS-ACCOUNT-OUT-TOKENS < 1
+              REJECT BECAUSE "account output token missing"
+           END-IF.
+
+           CALL "read-input-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-IN-BAL.
+           IF WS-ACCOUNT-IN-BAL IS NOT EQUAL TO ACCOUNT-BALANCE-BEFORE
+              REJECT BECAUSE "account input balance mismatch"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-OUT-BAL.
+           IF WS-ACCOUNT-OUT-BAL IS NOT EQUAL TO ACCOUNT-BALANCE-AFTER
+              REJECT BECAUSE "account output balance mismatch"
+           END-IF.
+           IF WS-ACCOUNT-OUT-BAL < 0
+              REJECT BECAUSE "account balance went negative"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING ATTACKER-ADDRESS
+                      WITHDRAWN-LOVELACE
+                RETURNING WS-ATTACKER-PAYMENTS.
+           IF WS-ATTACKER-PAYMENTS < 1
+              REJECT BECAUSE "withdrawal not paid to attacker"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-09-TWIN-BANK-DOUBLE-SATISFACTION-DEFECT.

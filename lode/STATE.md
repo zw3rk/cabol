@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 166 unit/regression test contracts in
+2 at top-level + 167 unit/regression test contracts in
 `test/contracts/` ; **683 / 683 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -244,6 +244,7 @@ Current 2026-06-05 syntax / maintenance round:
     bank 06 free-mint extra-account-token defect,
     bank 07 no-mint token-escape defect,
     bank 08 self-collision token-escape defect,
+    bank 09 twin-bank double-satisfaction defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,

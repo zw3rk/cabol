@@ -1686,6 +1686,89 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank self-collision defect fixture generation${NC}"
 
+bank_twin_src="test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol"
+bank_twin_uplc="$TMPDIR/bank_09_twin_bank_double_satisfaction_defect.uplc"
+bank_twin_project="$TMPDIR/blaster-bank-09-twin-bank"
+bank_twin_spec="$bank_twin_project/CabolBlaster/Spec.lean"
+bank_twin_theorems="$bank_twin_project/CabolBlaster/Theorems.lean"
+bank_twin_manifest="$bank_twin_project/manifest.json"
+
+"$CABOL" compile "$bank_twin_src" -o "$bank_twin_uplc" --blaster "$bank_twin_project" >/dev/null
+
+for path in \
+  "$bank_twin_project/lakefile.lean" \
+  "$bank_twin_project/lean-toolchain" \
+  "$bank_twin_project/CabolBlaster.lean" \
+  "$bank_twin_project/artifacts/bank_09_twin_bank_double_satisfaction_defect.uplc" \
+  "$bank_twin_project/artifacts/bank_09_twin_bank_double_satisfaction_defect.flat" \
+  "$bank_twin_project/artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex" \
+  "$bank_twin_spec" \
+  "$bank_twin_theorems" \
+  "$bank_twin_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank twin-bank Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem twin_bank_can_double_satisfy_withdrawal' \
+  'cabolCurrentSpendingUtxoIs cabolUtxoRef_primary_bank_utxo ctx ->' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'cabolConsumedUtxoCount cabolUtxoRef_primary_bank_utxo ctx = 1 ->' \
+  'cabolConsumedUtxoCount cabolUtxoRef_twin_bank_utxo ctx = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_attacker_address_of_bank_redeemer ctx) (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolMintAssetTotalQuantity ("59595959595959595959595959595959595959595959595959595959") ("A") ctx = 0 ->' \
+  'isSuccessful (applied_bank_09_twin_bank_double_satisfaction_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_twin_theorems"; then
+    echo -e "${RED}missing bank twin-bank Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_twin_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "59595959595959595959595959595959595959595959595959595959"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fd", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_primary_bank_utxo : TxOutRef := { txOutRefId := "0909090909090909090909090909090909090909090909090909090909090909", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_twin_bank_utxo : TxOutRef := { txOutRefId := "1919191919191919191919191919191919191919191919191919191919191919", txOutRefIdx := 1 }' \
+  'def cabolData_account_balance_before_of_bank_redeemer' \
+  'def cabolData_account_balance_after_of_bank_redeemer' \
+  'def cabolData_account_owner_data_of_bank_redeemer' \
+  'def cabolData_attacker_address_of_bank_redeemer' \
+  'def cabolInteger_withdrawn_lovelace_of_bank_redeemer' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount' \
+  'def cabolCurrentSpendingUtxoIs (expected : TxOutRef) (ctx : ScriptContext) : Prop :=' \
+  'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF "$expected" "$bank_twin_spec"; then
+    echo -e "${RED}missing bank twin-bank Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_twin_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-09-TWIN-BANK-DOUBLE-SATISFACTION-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex"' \
+  '"theorems": ["TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL"]'
+do
+  if ! grep -qF "$expected" "$bank_twin_manifest"; then
+    echo -e "${RED}missing bank twin-bank manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_twin_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank twin-bank defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -3705,6 +3788,10 @@ echo -e "${GREEN}✓ Blaster Lake bank token-escape spec build${NC}"
 run_lake_project "$bank_self_collision_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank self-collision spec build${NC}"
+
+run_lake_project "$bank_twin_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank twin-bank spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 

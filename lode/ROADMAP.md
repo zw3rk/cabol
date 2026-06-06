@@ -201,7 +201,8 @@ increase-balance without-deposit defect, bank 04 lifecycle
 forged-account defect, and bank 05 misconfiguration fake-config
 defect, bank 06 free-mint extra-account-token defect, and bank 07
 no-mint token-escape defect, and bank 08 self-collision
-token-escape defect
+token-escape defect, and bank 09 twin-bank double-satisfaction
+defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO,
@@ -384,9 +385,10 @@ pinned proof dependencies.
   `test/contracts/bank_05_misconfiguration_fake_config_defect.cabol`,
   `test/contracts/bank_06_free_mint_extra_account_token_defect.cabol`,
   `test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol`,
+  `test/contracts/bank_08_self_collision_token_escape_defect.cabol`,
   and
-  `test/contracts/bank_08_self_collision_token_escape_defect.cabol`
-  transcribe the original CTF corpus and the first nine bank-series
+  `test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol`
+  transcribe the original CTF corpus and the first ten bank-series
   challenges, and encode their defect theorems inside the `.cabol`
   sources. CTF 03 uses
   `CALL "read-input-datum-field-data"` plus `CALL "data-equals"` to
@@ -450,12 +452,16 @@ pinned proof dependencies.
   but does not enforce that all account-script inputs and account
   tokens are accounted for by account-script continuations, so a
   transaction can validate one account pair while another account token
-  escapes to an attacker-controlled output.
+  escapes to an attacker-controlled output. Bank 09 captures the
+  twin-bank double-satisfaction bug: the account-side cardinality
+  checks are fixed, but the protocol still allows two bank UTxOs at
+  the same bank script to be spent in one transaction against one bank
+  continuation and one account transition.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter
   syntax is added, transcode the remaining bank-series challenges
-  (`bank_09` through `bank_13`), and make at least one predicate-bearing
+  (`bank_10` through `bank_13`), and make at least one predicate-bearing
   vesting or minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from
