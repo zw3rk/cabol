@@ -289,8 +289,9 @@ current redeemer presence, script-info validity, and the non-balance
 `cabolValidTreasuryAmount`, `cabolValidTreasuryDonation`, and
 `cabolValidScriptInfo`.
 The next blocker is proof-friendly transaction balance lowering:
-direct `isBalanced`, Prop equality, `equalsInteger`, and fee-coverage
-helper experiments currently hit Blaster's unsupported `Eq` path.
+direct `isBalanced`, Prop equality, `equalsInteger`, fee-coverage,
+and order-based lovelace equality helper experiments currently hit
+Blaster's unsupported `Eq` path.
 Validity-range endpoint theorem predicates now match CABOL's compiled
 finite endpoint extraction for `VALIDATE TIME-RANGE`, so
 `VALIDITY-RANGE START/END ...` no longer accepts infinite bounds in

@@ -359,8 +359,8 @@ Current 2026-06-05 syntax / maintenance round:
     instead of the upstream `validScriptContext` predicate. The
     remaining `validTxInfo` piece, exact transaction balance, is still
     deferred because direct `isBalanced`, Prop equality, and
-    `equalsInteger` / fee-coverage helper experiments currently hit
-    Blaster's unsupported `Eq` path.
+    `equalsInteger`, fee-coverage, and order-based lovelace equality
+    helper experiments currently hit Blaster's unsupported `Eq` path.
     Single-signer and validity-range theorem predicate helpers now
     mirror the compiled UPLC's serialized TxInfo access paths:
     signatories are read from TxInfo field 8 and validity range
