@@ -233,6 +233,8 @@ for expected in \
   '"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"' \
   '"spec": "CabolBlaster/Spec.lean"' \
   '"theorems": "CabolBlaster/Theorems.lean"' \
+  '"theoremDeclarations": [' \
+  '"leanName": "vesting_success_implies_unlock_conditions"' \
   '"theoremDiagnostics": [' \
   '"obligation": "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation"'
 do
@@ -294,6 +296,8 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_true_theorem_test.single-cbor.hex"' \
   '"prepFuel": 10000' \
   '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "accept_success_is_true"' \
   '"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"'
 do
   if ! grep -qF -- "$expected" "$proof_manifest"; then
@@ -433,6 +437,8 @@ for expected in \
   '"contract": "BLASTER-ACCEPTS-FROM-PREDICATES-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
   '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "unlock_context_implies_accepts"' \
   '"obligation": "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation"'
 do
   if ! grep -qF -- "$expected" "$accepts_manifest"; then

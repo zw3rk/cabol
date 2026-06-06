@@ -242,11 +242,14 @@ a CEK fuel artifact. The diagnostics module also emits per-theorem
 implication, so a reported counterexample can be checked against the
 exact lowered source obligation without invoking the Blaster tactic.
 `manifest.json` records these theorem-specific diagnostic definition
-names under `theoremDiagnostics`, and the generated package root
-`CabolBlaster.lean` imports `Spec`, `Theorems`, and `Diagnostics`.
+names under `theoremDiagnostics`, records generated Lean theorem
+declaration names under `theoremDeclarations`, and the generated
+package root `CabolBlaster.lean` imports `Spec`, `Theorems`, and
+`Diagnostics`.
 The generator rejects duplicate theorem names after Lean sanitization,
 so source-level theorem naming problems fail before Lake sees
-duplicate declarations.
+duplicate declarations; manifest-only generation runs the same theorem
+validation.
 `make test-blaster` validates
 the richer generated vesting artifacts and will run Lake when
 available: it typechecks the rich predicate-bearing

@@ -3264,9 +3264,23 @@ let diagnostics_source ~program ~artifact_hex =
     ~artifact_hex
 
 let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor_file =
+  validate_theorems program;
   let theorem_names =
     program.verification.node.blaster_theorems
     |> List.map (fun t -> t.node.theorem_name)
+  in
+  let theorem_declarations =
+    program.verification.node.blaster_theorems
+    |> List.map (fun t ->
+         let theorem_name = t.node.theorem_name in
+         Printf.sprintf
+           {|{
+      "theorem": %S,
+      "leanName": %S
+    }|}
+           theorem_name
+           (lower_lean_name theorem_name))
+    |> String.concat ",\n    "
   in
   let theorem_diagnostics =
     program.verification.node.blaster_theorems
@@ -3322,6 +3336,7 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     }
   },
   "theorems": [%s],
+  "theoremDeclarations": [%s],
   "theoremDiagnostics": [%s]
 }
 |}
@@ -3336,6 +3351,7 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     cardano_ledger_api_blaster_rev
     lean_blaster_rev
     (quoted theorem_names)
+    theorem_declarations
     theorem_diagnostics
 
 let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =

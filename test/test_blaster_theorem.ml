@@ -5210,7 +5210,17 @@ let test_generator_rejects_duplicate_theorem_name _ =
        ignore
          (Cabol_blaster.Blaster_gen.lean_source
             ~program
-            ~artifact_hex:"artifacts/duplicate.single-cbor.hex"))
+            ~artifact_hex:"artifacts/duplicate.single-cbor.hex"));
+  assert_raises
+    (Failure
+       "Blaster theorem DUPLICATE-NAME lowers to Lean name duplicate_name, already used by theorem DUPLICATE-NAME; theorem names must be unique after Lean sanitization")
+    (fun () ->
+       ignore
+         (Cabol_blaster.Blaster_gen.manifest_json
+            ~program
+            ~uplc_file:"artifacts/duplicate.uplc"
+            ~flat_file:"artifacts/duplicate.flat"
+            ~cbor_file:"artifacts/duplicate.single-cbor.hex"))
 
 let test_generated_root_module _ =
   assert_contains Cabol_blaster.Blaster_gen.root_source
@@ -5253,6 +5263,8 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"Lean-blaster": {|};
   assert_contains manifest
     {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|};
+  assert_contains manifest {|"theoremDeclarations": [|};
+  assert_contains manifest {|"leanName": "accept_success_is_true"|};
   assert_contains manifest {|"theoremDiagnostics": [|};
   assert_contains manifest {|"theorem": "ACCEPT-SUCCESS-IS-TRUE"|};
   assert_contains manifest
