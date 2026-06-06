@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Strict Blaster smoke proof: generate the smallest in-source theorem
-# project and require Lake to prove it through the repository flake.
+# Strict Blaster smoke proof: generate a small predicate-bearing
+# in-source theorem project and require Lake to prove it through the
+# repository flake.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -67,8 +68,8 @@ run_lake() {
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-src="$REPO_ROOT/test/contracts/blaster_true_theorem_test.cabol"
-uplc="$TMPDIR/blaster_true_theorem_test.uplc"
+src="$REPO_ROOT/test/contracts/blaster_range_accepts_theorem_test.cabol"
+uplc="$TMPDIR/blaster_range_accepts_theorem_test.uplc"
 project="$TMPDIR/blaster-smoke"
 
 "$CABOL" compile "$src" -o "$uplc" \
@@ -83,4 +84,4 @@ project="$TMPDIR/blaster-smoke"
   run_lake "build CabolBlaster.Diagnostics" "${LAKE_CMD[@]}" build CabolBlaster.Diagnostics
 )
 
-echo -e "${GREEN}✓ strict Blaster smoke theorem proof build${NC}"
+echo -e "${GREEN}✓ strict Blaster predicate theorem proof build${NC}"

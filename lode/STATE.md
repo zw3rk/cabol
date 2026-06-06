@@ -335,9 +335,11 @@ Current 2026-06-05 syntax / maintenance round:
     solver and does not bound Lean elaboration / optimization. Generated
     Lake projects now pin Lean 4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
-    `lakefile.lean` and `manifest.json`. Predicate-bearing
-    vesting/minting theorems are still generated but are not yet
-    reliable default proof targets. Generated theorem declarations use
+    `lakefile.lean` and `manifest.json`. The strict smoke theorem is
+    now predicate-bearing (`blaster_range_accepts_theorem_test`) and
+    reaches Blaster `Valid` with lowered prep fuel; richer
+    vesting/minting predicate theorems are still generated but are not
+    yet reliable default proof targets. Generated theorem declarations use
     `blaster (timeout: 10)` by default so solver failures are bounded
     once the tactic reaches the backend; `cabol compile
     --blaster-solver-timeout N` writes `blaster (timeout: N)` and
@@ -350,8 +352,10 @@ Current 2026-06-05 syntax / maintenance round:
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
     operational behavior instead of broader interval-inclusion helpers.
-    `ASSUME VALID LEDGER CONTEXT` now lowers to proof-friendly script
-    purpose hypotheses, `cabolValidTxRange` /
+    Generated theorem obligations now always include the theorem's
+    `FOR ...` script-purpose guard plus purpose-specific script-shape
+    guards such as the spending own-input and datum checks. `ASSUME
+    VALID LEDGER CONTEXT` adds proof-friendly `cabolValidTxRange` /
     `cabolValidSignatories` wrappers, the non-empty-input
     `cabolHasTxInputs` transaction-shape guard, the current-redeemer
     map guard `cabolCurrentRedeemerPresent`, non-balance `validTxInfo`
@@ -429,10 +433,10 @@ Current 2026-06-05 syntax / maintenance round:
     generated theorem corpus before reserving actual theorem proof
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
     routine strict proof gate: it generates only
-    `blaster_true_theorem_test` with lowered prep fuel and requires
-    Lake, via the flake when needed, to build `CabolBlaster` and
-    `CabolBlaster.Diagnostics`, which also validates the shared
-    `CabolBlaster.Obligations` module. The `blaster-requirements` flake check
+    `blaster_range_accepts_theorem_test` with lowered prep fuel and
+    requires Lake, via the flake when needed, to build `CabolBlaster`
+    and `CabolBlaster.Diagnostics`, which validates a predicate-bearing
+    theorem plus the shared `CabolBlaster.Obligations` module. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):

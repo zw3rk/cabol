@@ -299,19 +299,21 @@ proposal-action-data-field-tag, proposal-data-field,
 proposal-current-fields, stake-credential-data-field,
 stake-credential-current-fields, voter-data-field, and voter-current-fields
 `CabolBlaster.Spec` projects, then runs a bounded Lake build on
-`blaster_true_theorem_test` generated with lowered
+`blaster_range_accepts_theorem_test` generated with lowered
 `--blaster-prep-fuel`, which currently reaches Blaster's `Valid` result
-for the generated theorem. Lake invocations are wrapped with
+for a predicate-bearing generated theorem. Lake invocations are wrapped with
 `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200) because Blaster's tactic
 `timeout` applies to the backend SMT solver, not to the full Lean
 elaboration / optimization path. Rich predicate-bearing vesting/minting
 theorem proofs remain follow-up work. The current predicate-proof spike
 removed direct generated `... = true` assumptions for transaction
 signatures and Boolean validity-range endpoint helpers by routing them
-through `cabolBoolHolds` / `cabolTxSignedBy`, and `ASSUME VALID
-LEDGER CONTEXT` now lowers to proof-friendly purpose plus CABOL
-datum/redeemer linkage-shape assumptions instead of upstream
-`validScriptContext`; it also exposes validity-range, signatory,
+through `cabolBoolHolds` / `cabolTxSignedBy`. Generated theorem
+obligations now always include the theorem's `FOR ...` script-purpose
+guard plus purpose-specific script shape guards such as the spending
+own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
+CABOL datum/redeemer linkage-shape assumptions instead of upstream
+`validScriptContext`, and also exposes validity-range, signatory,
 non-empty-input, spending-own-input, spending datum well-formedness,
 current redeemer presence, script-info validity, and the non-balance
 `validTxInfo` shape checks through generated wrappers including
@@ -348,10 +350,11 @@ repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
-generates only `blaster_true_theorem_test`, lowers `#prep_uplc` fuel,
-and requires Lake to build `CabolBlaster` plus diagnostics, thereby
-validating the shared obligations module, through the flake. Use that
-target for routine strict proof CI; reserve
+generates only `blaster_range_accepts_theorem_test`, lowers
+`#prep_uplc` fuel, and requires Lake to build `CabolBlaster` plus
+diagnostics, thereby validating a predicate-bearing theorem and the
+shared obligations module through the flake. Use that target for
+routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations
 matrix once the Lake build is allowed to fetch the pinned proof
 dependencies.

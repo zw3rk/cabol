@@ -2970,11 +2970,16 @@ let theorem_constructor_guard_exprs field =
        (theorem_constructor_guard_expr field.theorem_field_source)
 
 let valid_context_guards ~program theorem =
-  if not theorem.assume_valid_context then []
+  let purpose = theorem_purpose program theorem in
+  let purpose_guards =
+    purpose_context_expr purpose :: purpose_shape_guards purpose
+  in
+  if not theorem.assume_valid_context then
+    purpose_guards
   else
     let guards =
-      [ purpose_context_expr (theorem_purpose program theorem);
-        "cabolCurrentRedeemerPresent ctx";
+      purpose_guards
+      @ [ "cabolCurrentRedeemerPresent ctx";
         "cabolHasTxInputs ctx";
         "cabolValidInputs ctx";
         "cabolValidReferenceInputs ctx";
@@ -2990,7 +2995,6 @@ let valid_context_guards ~program theorem =
         "cabolValidScriptInfo ctx";
         "cabolValidTxRange ctx";
         "cabolValidSignatories ctx" ]
-      @ purpose_shape_guards (theorem_purpose program theorem)
       @
       (theorem_fields program
        |> List.concat_map (fun field ->
