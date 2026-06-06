@@ -637,6 +637,9 @@ let show_blaster_predicate = function
   | BlasterInputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "INPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
+      Printf.sprintf "REFERENCE-INPUTS AT SCRIPT-HASH %s COUNT %s"
+        (show_operand script_hash) (show_operand expected)
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -645,10 +648,26 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
         "INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
         (show_operand script_hash)
         idx
         (show_operand expected)
@@ -669,6 +688,22 @@ let show_blaster_predicate = function
         source
         replacement_text
         (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map show_datum_replacement rs)
+      in
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand script_hash)
+        source
+        replacement_text
+        (show_operand count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
@@ -676,6 +711,14 @@ let show_blaster_predicate = function
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
         "INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
         (show_operand script_hash)
         (show_operand policy_id)
         (show_operand asset_name)

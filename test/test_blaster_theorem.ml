@@ -865,6 +865,126 @@ END-THEOREM.
 END CONTRACT BLASTER-REFERENCE-INPUT-UTXO-BAD-FIELD-THEOREM-TEST.
 |}
 
+let reference_inputs_at_script_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUTS-AT-SCRIPT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ORACLE-DATUM.
+   05 PRICE-DATA USAGE DATA.
+   05 OWNER-DATA USAGE DATA.
+   05 STATUS-DATA USAGE DATA.
+01 ORACLE-REDEEMER.
+   05 EXPECTED-PRICE USAGE DATA.
+   05 EXPECTED-TAG PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+   05 POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 ORACLE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-READS-ORACLE-REFERENCE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT
+           COUNT EXPECTED-COUNT OF ORACLE-REDEEMER
+      AND REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-PRICE OF ORACLE-REDEEMER
+           COUNT EXPECTED-COUNT OF ORACLE-REDEEMER
+      AND REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT
+           WITH DATUM-FIELD 2 CONSTR-TAG IS EXPECTED-TAG OF ORACLE-REDEEMER
+           COUNT EXPECTED-COUNT OF ORACLE-REDEEMER
+      AND REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT
+           WITH DATUM FROM ORACLE-DATUM
+              REPLACING PRICE-DATA BY EXPECTED-PRICE OF ORACLE-REDEEMER
+           COUNT EXPECTED-COUNT OF ORACLE-REDEEMER
+      AND REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT
+           CONTAINING ASSET POLICY-ID OF ORACLE-REDEEMER
+                            ASSET-NAME OF ORACLE-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF ORACLE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-THEOREM-TEST.
+|}
+
+let reference_inputs_at_script_hash_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ORACLE-DATUM.
+   05 FILLER PIC X(1).
+01 ORACLE-REDEEMER.
+   05 EXPECTED-COUNT PIC X(8).
+01 ORACLE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-READS-BAD-ORACLE-COUNT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT SCRIPT-HASH "abcdef"
+           COUNT EXPECTED-COUNT OF ORACLE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-COUNT-THEOREM-TEST.
+|}
+
+let reference_inputs_at_script_hash_bad_asset_name_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-ASSET-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ORACLE-DATUM.
+   05 FILLER PIC X(1).
+01 ORACLE-REDEEMER.
+   05 ASSET-NAME PIC S9(18) USAGE COMP-5.
+01 ORACLE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-READS-BAD-ORACLE-ASSET.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT SCRIPT-HASH "abcdef"
+           CONTAINING ASSET "ffee" ASSET-NAME OF ORACLE-REDEEMER
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-ASSET-THEOREM-TEST.
+|}
+
 let spending_current_utxo_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SPENDING-UTXO-REDEEMER-THEOREM-TEST.
@@ -4413,6 +4533,75 @@ let test_generator_rejects_reference_input_utxo_ref_bytes_field _ =
        "Blaster theorem field ORACLE-UTXO OF ORACLE-REDEEMER is used as TxOutRef, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_reference_inputs_at_script_hash_predicates _ =
+  let program = parse reference_inputs_at_script_hash_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_reference_inputs_at_script.single-cbor.hex"
+  in
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT COUNT EXPECTED-COUNT OF ORACLE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-PRICE OF ORACLE-REDEEMER COUNT EXPECTED-COUNT OF ORACLE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT WITH DATUM-FIELD 2 CONSTR-TAG IS EXPECTED-TAG OF ORACLE-REDEEMER COUNT EXPECTED-COUNT OF ORACLE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT WITH DATUM FROM ORACLE-DATUM REPLACING PRICE-DATA BY EXPECTED-PRICE OF ORACLE-REDEEMER COUNT EXPECTED-COUNT OF ORACLE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT CONTAINING ASSET POLICY-ID OF ORACLE-REDEEMER ASSET-NAME OF ORACLE-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF ORACLE-REDEEMER";
+  assert_contains spec
+    "def cabolScriptHash_oracle_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolData_expected_price_of_oracle_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_expected_tag_of_oracle_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolTokenName_asset_name_of_oracle_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer";
+  assert_contains spec
+    "def cabolInputsAtScriptHashDatumFieldEqualsCount";
+  assert_contains spec
+    "def cabolInputsAtScriptHashDatumFieldConstrTagCount";
+  assert_contains spec
+    "def cabolInputsAtScriptHashDatumEqualsCount";
+  assert_contains spec
+    "def cabolInputsAtScriptHashAssetTotalQuantity";
+  assert_contains lean
+    "cabolInputsAtScriptHashCount cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_expected_price_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_oracle_script (Data.Constr 0 [cabolData_expected_price_of_oracle_redeemer ctx";
+  assert_contains lean
+    "ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx";
+  assert_contains lean
+    "cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx";
+  assert_not_contains spec "opaque cabolScriptHash_oracle_script";
+  assert_not_contains spec
+    "opaque cabolData_expected_price_of_oracle_redeemer";
+  assert_not_contains spec
+    "opaque cabolTokenName_asset_name_of_oracle_redeemer"
+
+let test_generator_rejects_reference_inputs_at_script_hash_bad_count _ =
+  let program = parse reference_inputs_at_script_hash_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-COUNT OF ORACLE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_reference_inputs_at_script_hash_bad_asset_name _ =
+  let program = parse reference_inputs_at_script_hash_bad_asset_name_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field ASSET-NAME OF ORACLE-REDEEMER is used as TokenName, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_spending_utxo_field _ =
   let program = parse spending_current_utxo_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -6032,6 +6221,12 @@ let suite =
       test_generated_reference_input_utxo_redeemer_field;
     "generator_rejects_reference_input_utxo_ref_bytes_field" >::
       test_generator_rejects_reference_input_utxo_ref_bytes_field;
+    "generated_reference_inputs_at_script_hash_predicates" >::
+      test_generated_reference_inputs_at_script_hash_predicates;
+    "generator_rejects_reference_inputs_at_script_hash_bad_count" >::
+      test_generator_rejects_reference_inputs_at_script_hash_bad_count;
+    "generator_rejects_reference_inputs_at_script_hash_bad_asset_name" >::
+      test_generator_rejects_reference_inputs_at_script_hash_bad_asset_name;
     "generated_spec_lowers_current_spending_utxo_field" >::
       test_generated_spec_lowers_current_spending_utxo_field;
     "generated_current_spending_utxo_selected_binding" >::

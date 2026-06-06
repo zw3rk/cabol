@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 177 unit/regression test contracts in
+2 at top-level + 178 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -157,6 +157,15 @@ Current 2026-06-05 syntax / maintenance round:
     `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same
     selected or decoder-backed `TxOutRef` operands against
     `txInfoReferenceInputs`.
+    `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
+    `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
+    COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ...
+    WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
+    `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ...
+    BY ... COUNT ...`, and
+    `REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
+    TOTAL-QUANTITY ...` lower over resolved reference inputs, covering
+    oracle/config proof predicates without requiring a preselected UTxO.
     Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...`
     against the same `TxOutRef` operands. Theorem predicates can also
     assert `INPUTS AT SCRIPT-HASH ... COUNT ...` over resolved
@@ -273,7 +282,7 @@ Current 2026-06-05 syntax / maintenance round:
     bank 13 almost-there cheque-id defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     inputs-at-script datum-from, inputs-at-address,
-    reference-input-UTxO,
+    reference-input-UTxO, reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-from, output datum-field-tag, output datum-hash, input asset-total,

@@ -455,14 +455,23 @@ and blaster_predicate =
   | BlasterInputsContainCount of operand * operand
   | BlasterReferenceInputsContainCount of operand * operand
   | BlasterInputsAtScriptHashCount of operand * operand
+  | BlasterReferenceInputsAtScriptHashCount of operand * operand
   | BlasterInputsAtScriptHashDatumFieldEqualsCount of
+      operand * int * operand * operand
+  | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount of
       operand * int * operand * operand
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount of
       operand * int * operand * operand
+  | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount of
+      operand * int * operand * operand
   | BlasterInputsAtScriptHashDatumFromCount of
+      operand * identifier * datum_replacement list * operand
+  | BlasterReferenceInputsAtScriptHashDatumFromCount of
       operand * identifier * datum_replacement list * operand
   | BlasterOutputsAtScriptHashCount of operand * operand
   | BlasterInputsAtScriptHashAssetTotalQuantity of
+      operand * operand * operand * operand
+  | BlasterReferenceInputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterOutputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand

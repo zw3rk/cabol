@@ -2638,6 +2638,82 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster reference-input-utxo theorem fixture generation${NC}"
 
+reference_inputs_script_src="test/contracts/blaster_reference_inputs_at_script_theorem_test.cabol"
+reference_inputs_script_uplc="$TMPDIR/blaster_reference_inputs_at_script_theorem_test.uplc"
+reference_inputs_script_project="$TMPDIR/blaster-reference-inputs-at-script"
+reference_inputs_script_spec="$reference_inputs_script_project/CabolBlaster/Spec.lean"
+reference_inputs_script_theorems="$reference_inputs_script_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$reference_inputs_script_src" -o "$reference_inputs_script_uplc" --blaster "$reference_inputs_script_project" >/dev/null
+
+for path in \
+  "$reference_inputs_script_project/lakefile.lean" \
+  "$reference_inputs_script_project/lean-toolchain" \
+  "$reference_inputs_script_project/CabolBlaster.lean" \
+  "$reference_inputs_script_project/artifacts/blaster_reference_inputs_at_script_theorem_test.uplc" \
+  "$reference_inputs_script_project/artifacts/blaster_reference_inputs_at_script_theorem_test.flat" \
+  "$reference_inputs_script_project/artifacts/blaster_reference_inputs_at_script_theorem_test.single-cbor.hex" \
+  "$reference_inputs_script_spec" \
+  "$reference_inputs_script_theorems" \
+  "$reference_inputs_script_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster reference-inputs-at-script artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_oracle_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolData_expected_price_of_oracle_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolInteger_expected_tag_of_oracle_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_count_of_oracle_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolBytes_policy_id_of_oracle_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_asset_name_of_oracle_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolInputsAtScriptHashDatumFieldConstrTagCount' \
+  'def cabolInputsAtScriptHashDatumEqualsCount' \
+  'def cabolInputsAtScriptHashAssetTotalQuantity'
+do
+  if ! grep -qF "$expected" "$reference_inputs_script_spec"; then
+    echo -e "${RED}missing reference-inputs-at-script Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_inputs_script_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolScriptHash_oracle_script' \
+  'opaque cabolData_expected_price_of_oracle_redeemer' \
+  'opaque cabolTokenName_asset_name_of_oracle_redeemer'
+do
+  if grep -qF "$forbidden" "$reference_inputs_script_spec"; then
+    echo -e "${RED}unexpected reference-inputs-at-script Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$reference_inputs_script_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_reads_oracle_reference' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT COUNT EXPECTED-COUNT OF ORACLE-REDEEMER' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_expected_price_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
+  'cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
+  'cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_oracle_script (Data.Constr 0 [cabolData_expected_price_of_oracle_redeemer ctx' \
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$reference_inputs_script_theorems"; then
+    echo -e "${RED}missing reference-inputs-at-script Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_inputs_script_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster reference-inputs-at-script theorem fixture generation${NC}"
+
 spending_utxo_src="test/contracts/blaster_spending_utxo_theorem_test.cabol"
 spending_utxo_uplc="$TMPDIR/blaster_spending_utxo_theorem_test.uplc"
 spending_utxo_project="$TMPDIR/blaster-spending-utxo"
@@ -4447,6 +4523,10 @@ echo -e "${GREEN}✓ Blaster Lake inputs-at-script datum-field spec build${NC}"
 run_lake_project "$reference_input_utxo_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake reference-input-utxo spec build${NC}"
+
+run_lake_project "$reference_inputs_script_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-script spec build${NC}"
 
 run_lake_project "$spending_utxo_project" CabolBlaster.Spec
 

@@ -565,10 +565,13 @@ blaster_predicate:
     {
       match String.uppercase_ascii io with
       | "INPUTS" -> BlasterInputsAtScriptHashCount (script_hash, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashCount
+            (script_hash, expected)
       | "OUTPUTS" -> BlasterOutputsAtScriptHashCount (script_hash, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
@@ -579,12 +582,15 @@ blaster_predicate:
       | "INPUTS" ->
           BlasterInputsAtScriptHashDatumFieldEqualsCount
             (script_hash, idx, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
+            (script_hash, idx, expected, count)
       | "OUTPUTS" ->
           BlasterOutputsAtScriptHashDatumFieldEqualsCount
             (script_hash, idx, expected, count)
       | _ ->
           failwith (Printf.sprintf
-            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
@@ -595,12 +601,15 @@ blaster_predicate:
       | "INPUTS" ->
           BlasterInputsAtScriptHashDatumFieldConstrTagCount
             (script_hash, idx, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
+            (script_hash, idx, expected, count)
       | "OUTPUTS" ->
           BlasterOutputsAtScriptHashDatumFieldConstrTagCount
             (script_hash, idx, expected, count)
       | _ ->
           failwith (Printf.sprintf
-            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
@@ -613,12 +622,15 @@ blaster_predicate:
       | "INPUTS" ->
           BlasterInputsAtScriptHashDatumFromCount
             (script_hash, source, opt_value replacements, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashDatumFromCount
+            (script_hash, source, opt_value replacements, count)
       | "OUTPUTS" ->
           BlasterOutputsAtScriptHashDatumFromCount
             (script_hash, source, opt_value replacements, count)
       | _ ->
           failwith (Printf.sprintf
-            "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
   | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
@@ -638,16 +650,19 @@ blaster_predicate:
            | "INPUTS" ->
                BlasterInputsAtScriptHashAssetTotalQuantity
                  (script_hash, policy_id, asset_name, expected)
+           | "REFERENCE-INPUTS" ->
+               BlasterReferenceInputsAtScriptHashAssetTotalQuantity
+                 (script_hash, policy_id, asset_name, expected)
            | "OUTPUTS" ->
                BlasterOutputsAtScriptHashAssetTotalQuantity
                  (script_hash, policy_id, asset_name, expected)
            | _ ->
                failwith (Printf.sprintf
-                 "Expected INPUTS or OUTPUTS before AT SCRIPT-HASH, got %s"
+                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
                  io))
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after INPUTS/OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
+            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
             metric)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand

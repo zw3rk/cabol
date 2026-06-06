@@ -137,6 +137,15 @@ decoder-backed `TxOutRef` accessor instead of an opaque reference.
 `REFERENCE-INPUTS CONTAIN ... COUNT ...` uses the same operand forms
 against `txInfoReferenceInputs`, for oracle/reference-input
 properties.
+Reference-input predicates can also assert
+`REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
+`REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
+COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ...
+WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
+`REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ...
+BY ... COUNT ...`, and
+`REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
+TOTAL-QUANTITY ...` over resolved `txInfoReferenceInputs`.
 Spending predicates can also assert `CURRENT-SPENDING-UTXO IS ...`
 against the same selected or decoder-backed `TxOutRef` operands.
 Input predicates can assert `INPUTS AT SCRIPT-HASH ... COUNT ...`
@@ -221,7 +230,7 @@ cheques unbound-key defect, bank 12 free-pass replay defect, and
 bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
-inputs-at-script datum-from, inputs-at-address,
+inputs-at-script datum-from, inputs-at-address, reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
 output datum-field-tag,
@@ -332,6 +341,16 @@ allowed to fetch the pinned proof dependencies.
   UTxO constants or decoder-backed datum/redeemer `TxOutRef` groups.
   `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same selected
   or decoder-backed `TxOutRef` operand forms.
+  Reference-input script-hash theorems can assert
+  `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
+  `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
+  COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ...
+  WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
+  `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ...
+  BY ... COUNT ...`, and
+  `REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
+  TOTAL-QUANTITY ...` over resolved reference inputs, reusing selected
+  script-hash constants and decoder-backed datum/redeemer operands.
   Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...` against
   the same `TxOutRef` operand forms.
   Output-count theorems can assert

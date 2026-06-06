@@ -115,10 +115,21 @@ let show_predicate = function
   | BlasterInputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "INPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
+      Printf.sprintf "REFERENCE-INPUTS AT SCRIPT-HASH %s COUNT %s"
+        (show_operand script_hash) (show_operand expected)
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
         "INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
         (show_operand script_hash)
         idx
         (show_operand expected)
@@ -131,6 +142,14 @@ let show_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
@@ -138,6 +157,14 @@ let show_predicate = function
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
         "INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
         (show_operand script_hash)
         (show_operand policy_id)
         (show_operand asset_name)
@@ -183,6 +210,27 @@ let show_predicate = function
       in
       Printf.sprintf
         "INPUTS AT SCRIPT-HASH %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand script_hash)
+        source
+        replacement_text
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map
+                   (fun r ->
+                      Printf.sprintf "%s BY %s"
+                        r.replace_field
+                        (show_operand r.replace_value))
+                   rs)
+      in
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM FROM %s%s COUNT %s"
         (show_operand script_hash)
         source
         replacement_text
@@ -387,11 +435,16 @@ let predicate_required_purpose = function
   | BlasterInputsContainCount _
   | BlasterReferenceInputsContainCount _
   | BlasterInputsAtScriptHashCount _
+  | BlasterReferenceInputsAtScriptHashCount _
   | BlasterInputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount _
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
+  | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterInputsAtScriptHashDatumFromCount _
+  | BlasterReferenceInputsAtScriptHashDatumFromCount _
   | BlasterOutputsAtScriptHashCount _
   | BlasterInputsAtScriptHashAssetTotalQuantity _
+  | BlasterReferenceInputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
   | BlasterMintAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
@@ -1116,7 +1169,15 @@ let placeholders_for_predicate ~program = function
   | BlasterInputsAtScriptHashCount (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
+      (script_hash, _, expected, count) ->
+      ([], [], [], integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash,
+       data_placeholders_of_operand expected)
+  | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, _, expected, count) ->
       ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash,
@@ -1126,10 +1187,21 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected
        @ integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, _, expected, count) ->
+      ([], [], [], integer_placeholders_of_operand expected
+       @ integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
   | BlasterInputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
+  | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
        token_name_placeholders_of_operand asset_name,
@@ -1152,6 +1224,14 @@ let placeholders_for_predicate ~program = function
        @ integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
   | BlasterInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_operands =
+        datum_replacement_operands program source replacements
+      in
+      ([], [], [], integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash,
+       List.concat_map data_placeholders_of_operand replacement_operands)
+  | BlasterReferenceInputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
       let replacement_operands =
         datum_replacement_operands program source replacements
@@ -2076,6 +2156,11 @@ let predicate_expr ~program = function
         "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoInputs = %s"
         (lean_script_hash_operand program script_hash)
         (lean_integer_operand expected)
+  | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_integer_operand expected)
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -2084,10 +2169,26 @@ let predicate_expr ~program = function
         idx
         (lean_data_operand expected)
         (lean_integer_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        idx
+        (lean_data_operand expected)
+        (lean_integer_operand count)
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
         "cabolInputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        idx
+        (lean_integer_operand expected)
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
         (lean_script_hash_operand program script_hash)
         idx
         (lean_integer_operand expected)
@@ -2101,6 +2202,14 @@ let predicate_expr ~program = function
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
         "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_bytes_operand policy_id)
+        (lean_token_name_operand asset_name)
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
         (lean_script_hash_operand program script_hash)
         (lean_bytes_operand policy_id)
         (lean_token_name_operand asset_name)
@@ -2133,6 +2242,13 @@ let predicate_expr ~program = function
       (script_hash, source, replacements, count) ->
       Printf.sprintf
         "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_datum_from_expr program source replacements)
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
         (lean_script_hash_operand program script_hash)
         (lean_datum_from_expr program source replacements)
         (lean_integer_operand count)
