@@ -54,6 +54,49 @@ END-THEOREM.
 
 |}
 
+let missing_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MISSING-DEADLINE-IS-REJECTED.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER MISSING-DEADLINE.
+END-THEOREM.
+
+|}
+
+let raw_data_as_integer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-RAW-DATA-AS-INTEGER-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RAW-DATUM.
+   05 RAW-EXPECTED USAGE DATA.
+01 RAW-REDEEMER.
+   05 FILLER PIC X(1).
+01 RAW-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM RAW-DATA-CANNOT-BE-DEADLINE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER RAW-EXPECTED.
+END-THEOREM.
+
+END CONTRACT BLASTER-RAW-DATA-AS-INTEGER-TEST.
+|}
+
 let minting_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-THEOREM-TEST.
@@ -3164,6 +3207,20 @@ let test_generated_validity_range_end_before_literal _ =
   assert_contains lean
     "cabolValidityRangeEndBefore (1700000000) ctx"
 
+let test_generator_rejects_missing_theorem_operand _ =
+  let program = parse missing_theorem_operand_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand MISSING-DEADLINE is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_raw_data_as_integer_operand _ =
+  let program = parse raw_data_as_integer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field RAW-EXPECTED is used as Integer, but field is data")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_missing_qualified_field _ =
   let program = parse missing_qualified_field_contract in
   assert_raises
@@ -4669,6 +4726,10 @@ let suite =
       test_generated_spec_lowers_validity_range_end_before;
     "generated_validity_range_end_before_literal" >::
       test_generated_validity_range_end_before_literal;
+    "generator_rejects_missing_theorem_operand" >::
+      test_generator_rejects_missing_theorem_operand;
+    "generator_rejects_raw_data_as_integer_operand" >::
+      test_generator_rejects_raw_data_as_integer_operand;
     "generator_rejects_missing_qualified_field" >::
       test_generator_rejects_missing_qualified_field;
     "generated_root_module" >:: test_generated_root_module;

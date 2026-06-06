@@ -185,9 +185,9 @@ Current 2026-06-05 syntax / maintenance round:
     COBOL qualification (`FIELD OF GROUP OF RECORD`) to select a
     theorem field explicitly; ambiguous unqualified duplicate theorem
     field names across supported theorem linkage records fail with an
-    actionable generator error. Unsupported theorem operand sources still
-    fall back to generated opaque placeholders until broader
-    linkage-record decoder generation lands. `make test-blaster` now checks the
+    actionable generator error. Unsupported theorem operands now fail
+    with an actionable generator error instead of silently becoming
+    unconstrained opaque Lean declarations. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
     decoder-backed input-UTxO, reference-input-UTxO,

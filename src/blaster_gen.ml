@@ -532,6 +532,25 @@ let show_lean_field_kind = function
   | LeanInteger -> "integer"
   | LeanTxOutRef -> "tx-out-ref"
 
+let show_optional_lean_field_kind = function
+  | Some kind -> show_lean_field_kind kind
+  | None -> "data"
+
+let fail_theorem_field_type ~operand ~expected actual =
+  failwith
+    (Printf.sprintf
+       "Blaster theorem field %s is used as %s, but field is %s"
+       (show_operand operand)
+       expected
+       (show_optional_lean_field_kind actual))
+
+let fail_unsupported_theorem_operand ~operand ~expected =
+  failwith
+    (Printf.sprintf
+       "Blaster theorem operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
+       (show_operand operand)
+       expected)
+
 let usage_field_kind = function
   | Display -> None
   | Comp5 | Binary -> Some LeanInteger
@@ -966,16 +985,11 @@ let spec_source ~program =
                (placeholder_pubkey_operand_name operand)
                (lean_path_accessor theorem_field_source LeanBytes)
                (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind = Some kind; _ } ->
-             failwith
-               (Printf.sprintf
-                  "Blaster theorem field %s is used as PubKeyHash, but field is %s"
-                  (show_operand operand)
-                  (show_lean_field_kind kind))
-         | Some { theorem_field_kind = None; _ } | None ->
-             Printf.sprintf
-               "opaque %s : ScriptContext -> PubKeyHash"
-               (placeholder_pubkey_operand_name operand))
+         | Some { theorem_field_kind; _ } ->
+             fail_theorem_field_type ~operand ~expected:"PubKeyHash"
+               theorem_field_kind
+         | None ->
+             fail_unsupported_theorem_operand ~operand ~expected:"PubKeyHash")
     |> String.concat "\n"
   in
   let bytes_decls =
@@ -993,16 +1007,11 @@ let spec_source ~program =
                (placeholder_bytes_operand_name operand)
                (lean_path_accessor theorem_field_source LeanBytes)
                (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind = Some kind; _ } ->
-             failwith
-               (Printf.sprintf
-                  "Blaster theorem field %s is used as bytes, but field is %s"
-                  (show_operand operand)
-                  (show_lean_field_kind kind))
-         | Some { theorem_field_kind = None; _ } | None ->
-             Printf.sprintf
-               "opaque %s : ScriptContext -> CurrencySymbol"
-               (placeholder_bytes_operand_name operand))
+         | Some { theorem_field_kind; _ } ->
+             fail_theorem_field_type ~operand ~expected:"bytes"
+               theorem_field_kind
+         | None ->
+             fail_unsupported_theorem_operand ~operand ~expected:"bytes")
     |> String.concat "\n"
   in
   let token_name_decls =
@@ -1020,16 +1029,11 @@ let spec_source ~program =
                (placeholder_token_name_operand_name operand)
                (lean_path_accessor theorem_field_source LeanBytes)
                (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind = Some kind; _ } ->
-             failwith
-               (Printf.sprintf
-                  "Blaster theorem field %s is used as TokenName, but field is %s"
-                  (show_operand operand)
-                  (show_lean_field_kind kind))
-         | Some { theorem_field_kind = None; _ } | None ->
-             Printf.sprintf
-               "opaque %s : ScriptContext -> TokenName"
-               (placeholder_token_name_operand_name operand))
+         | Some { theorem_field_kind; _ } ->
+             fail_theorem_field_type ~operand ~expected:"TokenName"
+               theorem_field_kind
+         | None ->
+             fail_unsupported_theorem_operand ~operand ~expected:"TokenName")
     |> String.concat "\n"
   in
   let script_hash_decls =
@@ -1059,16 +1063,11 @@ let spec_source ~program =
                    (placeholder_script_hash_operand_name operand)
                    (lean_path_accessor theorem_field_source LeanBytes)
                    (lean_nat_list theorem_field_path)
-             | Some { theorem_field_kind = Some kind; _ } ->
-                 failwith
-                   (Printf.sprintf
-                      "Blaster theorem field %s is used as ScriptHash, but field is %s"
-                      (show_operand operand)
-                      (show_lean_field_kind kind))
-             | Some { theorem_field_kind = None; _ } | None ->
-                 Printf.sprintf
-                   "opaque %s : ScriptContext -> ScriptHash"
-                   (placeholder_script_hash_operand_name operand))
+             | Some { theorem_field_kind; _ } ->
+                 fail_theorem_field_type ~operand ~expected:"ScriptHash"
+                   theorem_field_kind
+             | None ->
+                 fail_unsupported_theorem_operand ~operand ~expected:"ScriptHash")
     |> String.concat "\n"
   in
   let int_decls =
@@ -1086,16 +1085,11 @@ let spec_source ~program =
                (placeholder_integer_operand_name operand)
                (lean_path_accessor theorem_field_source LeanInteger)
                (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind = Some kind; _ } ->
-             failwith
-               (Printf.sprintf
-                  "Blaster theorem field %s is used as Integer, but field is %s"
-                  (show_operand operand)
-                  (show_lean_field_kind kind))
-         | Some { theorem_field_kind = None; _ } | None ->
-             Printf.sprintf
-               "opaque %s : ScriptContext -> Integer"
-               (placeholder_integer_operand_name operand))
+         | Some { theorem_field_kind; _ } ->
+             fail_theorem_field_type ~operand ~expected:"Integer"
+               theorem_field_kind
+         | None ->
+             fail_unsupported_theorem_operand ~operand ~expected:"Integer")
     |> String.concat "\n"
   in
   let data_decls =
@@ -1109,9 +1103,7 @@ let spec_source ~program =
                (lean_data_path_accessor theorem_field_source)
                (lean_nat_list theorem_field_path)
          | None ->
-             Printf.sprintf
-               "opaque %s : ScriptContext -> Data"
-               (placeholder_data_operand_name operand))
+             fail_unsupported_theorem_operand ~operand ~expected:"Data")
     |> String.concat "\n"
   in
   let selected_utxo_decls =
@@ -1137,16 +1129,11 @@ let spec_source ~program =
                (placeholder_utxo_operand_name operand)
                (lean_path_accessor theorem_field_source LeanTxOutRef)
                (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind = Some kind; _ } ->
-             failwith
-               (Printf.sprintf
-                  "Blaster theorem field %s is used as TxOutRef, but field is %s"
-                  (show_operand operand)
-                  (show_lean_field_kind kind))
-         | Some { theorem_field_kind = None; _ } | None ->
-             Printf.sprintf
-               "opaque %s : ScriptContext -> TxOutRef"
-               (placeholder_utxo_operand_name operand))
+         | Some { theorem_field_kind; _ } ->
+             fail_theorem_field_type ~operand ~expected:"TxOutRef"
+               theorem_field_kind
+         | None ->
+             fail_unsupported_theorem_operand ~operand ~expected:"TxOutRef")
     |> String.concat "\n"
   in
   let generated_decls =

@@ -62,8 +62,10 @@ recorded 2026-06-05: Blaster theorem predicates use standard COBOL
 `FIELD OF GROUP OF RECORD` qualification to disambiguate duplicate
 datum/redeemer field names; do not introduce a separate theorem-only
 qualification syntax unless this becomes insufficient. Unsupported
-theorem operand sources still fall back to generated opaque placeholders
-until broader Lean decoder generation is added. Validity-window
+theorem operands now fail during Blaster spec generation instead of
+silently becoming unconstrained opaque Lean declarations; add an
+explicit external-theorem-parameter syntax later if that workflow
+becomes necessary. Validity-window
 predicates cover both `VALIDITY-RANGE START IS AFTER ...` and
 `VALIDITY-RANGE END IS BEFORE ...`. Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
@@ -308,10 +310,10 @@ pinned proof dependencies.
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.
   Deferred follow-up: generate Lean decoders for any remaining
-  unsupported theorem operand sources, replace the remaining opaque
-  field placeholders with decoder-backed expressions, and make at least one
-  predicate-bearing vesting or minting theorem prove reliably enough
-  for CI.
+  unsupported theorem operand sources, keep unresolved theorem operands
+  as actionable generator errors unless an explicit external-parameter
+  syntax is added, and make at least one predicate-bearing vesting or
+  minting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
