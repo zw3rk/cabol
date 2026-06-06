@@ -590,7 +590,24 @@ let validate_theorem_predicate_purposes program =
     (fun theorem -> check_conclusion theorem theorem.node.conclusion)
     program.verification.node.blaster_theorems
 
+let validate_theorem_names program =
+  let seen = Hashtbl.create 16 in
+  program.verification.node.blaster_theorems
+  |> List.iter (fun theorem ->
+       let source_name = theorem.node.theorem_name in
+       let lean_name = lower_lean_name source_name in
+       match Hashtbl.find_opt seen lean_name with
+       | None -> Hashtbl.add seen lean_name source_name
+       | Some previous ->
+           failwith
+             (Printf.sprintf
+                "Blaster theorem %s lowers to Lean name %s, already used by theorem %s; theorem names must be unique after Lean sanitization"
+                source_name
+                lean_name
+                previous))
+
 let validate_theorems program =
+  validate_theorem_names program;
   validate_theorem_purposes program;
   validate_theorem_predicate_purposes program
 

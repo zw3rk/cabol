@@ -54,6 +54,20 @@ END-THEOREM.
 
 |}
 
+let duplicate_theorem_name = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DUPLICATE-NAME.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS THEN TRUE.
+END-THEOREM.
+THEOREM DUPLICATE-NAME.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS THEN TRUE.
+END-THEOREM.
+
+|}
+
 let accepts_from_predicates_theorem = {|
 VERIFICATION DIVISION.
 BLASTER SECTION.
@@ -5187,6 +5201,17 @@ let test_generator_rejects_missing_qualified_field _ =
        "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared theorem linkage records")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_duplicate_theorem_name _ =
+  let program = parse (base_contract duplicate_theorem_name) in
+  assert_raises
+    (Failure
+       "Blaster theorem DUPLICATE-NAME lowers to Lean name duplicate_name, already used by theorem DUPLICATE-NAME; theorem names must be unique after Lean sanitization")
+    (fun () ->
+       ignore
+         (Cabol_blaster.Blaster_gen.lean_source
+            ~program
+            ~artifact_hex:"artifacts/duplicate.single-cbor.hex"))
+
 let test_generated_root_module _ =
   assert_contains Cabol_blaster.Blaster_gen.root_source
     "import CabolBlaster.Spec";
@@ -7382,6 +7407,8 @@ let suite =
       test_generator_rejects_raw_data_as_integer_operand;
     "generator_rejects_missing_qualified_field" >::
       test_generator_rejects_missing_qualified_field;
+    "generator_rejects_duplicate_theorem_name" >::
+      test_generator_rejects_duplicate_theorem_name;
     "generated_root_module" >:: test_generated_root_module;
     "generated_lakefile_pins_blaster_dependencies" >::
       test_generated_lakefile_pins_blaster_dependencies;

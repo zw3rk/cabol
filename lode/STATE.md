@@ -398,7 +398,9 @@ Current 2026-06-05 syntax / maintenance round:
     running the Blaster tactic. `manifest.json` records these
     theorem-specific diagnostic definition names under
     `theoremDiagnostics`, and generated `CabolBlaster.lean` imports
-    `Spec`, `Theorems`, and `Diagnostics`.
+    `Spec`, `Theorems`, and `Diagnostics`. Blaster project generation
+    now rejects duplicate theorem names after Lean sanitization before
+    emitting duplicate Lean declarations.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast

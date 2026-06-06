@@ -244,6 +244,9 @@ exact lowered source obligation without invoking the Blaster tactic.
 `manifest.json` records these theorem-specific diagnostic definition
 names under `theoremDiagnostics`, and the generated package root
 `CabolBlaster.lean` imports `Spec`, `Theorems`, and `Diagnostics`.
+The generator rejects duplicate theorem names after Lean sanitization,
+so source-level theorem naming problems fail before Lake sees
+duplicate declarations.
 `make test-blaster` validates
 the richer generated vesting artifacts and will run Lake when
 available: it typechecks the rich predicate-bearing
