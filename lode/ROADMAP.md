@@ -339,12 +339,16 @@ The latest validator-backed predicate theorem spike shows that
 `CabolBlaster.Theorems` when generated with `--blaster-prep-fuel 200`,
 but reaches `Valid` at prep fuel 10000 for the same source-level
 obligation. Treat the 200-fuel counterexample as a CEK fuel-exhaustion
-artifact unless it reproduces at a sufficient prep fuel. Direct balance
-lowering remains deferred because `isBalanced`, Prop equality,
-`equalsInteger`, fee-coverage, and order-based lovelace equality helper
-experiments still hit Blaster's unsupported `Eq` path, but it is not
-currently proven to be the cause of this narrow lowered-fuel
-falsification.
+artifact unless it reproduces at a sufficient prep fuel. A 2026-06-07
+exploratory run of the richer
+`blaster_accepts_from_predicates_theorem_test` at prep fuel 10000 did
+not reach the theorem tactic quickly enough to promote; it spent
+several minutes in the generated obligations module before being
+stopped. Direct balance lowering remains deferred because `isBalanced`,
+Prop equality, `equalsInteger`, fee-coverage, and order-based lovelace
+equality helper experiments still hit Blaster's unsupported `Eq` path,
+but it is not currently proven to be the cause of this narrow
+lowered-fuel falsification.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is

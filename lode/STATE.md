@@ -388,7 +388,11 @@ Current 2026-06-05 syntax / maintenance round:
     `--blaster-prep-fuel 200`, but reaches `Valid` at prep fuel 10000
     for the same source-level validity-range-acceptance obligation;
     treat the 200-fuel counterexample as CEK fuel exhaustion unless it
-    reproduces at a sufficient prep fuel.
+    reproduces at a sufficient prep fuel. A 2026-06-07 exploratory run
+    of `blaster_accepts_from_predicates_theorem_test` with prep fuel
+    10000 did not reach the theorem tactic quickly enough to promote:
+    it spent several minutes in `CabolBlaster.Obligations` before being
+    stopped.
     Direct proof-friendly balance lowering remains deferred because
     `isBalanced`, Prop equality, `equalsInteger`, fee-coverage, and
     order-based lovelace equality helpers still hit Blaster's
