@@ -227,7 +227,8 @@ Current 2026-06-05 syntax / maintenance round:
     accepts-from-predicates, CTF 01 sell-nft shared-payment defect,
     CTF 02 vesting defect, CTF 03 multisig-treasury forged-multisig
     defect, CTF 04 tipjar unbounded-message defect, CTF 05
-    purchase-offer shared-sale defect,
+    purchase-offer shared-sale defect, CTF 06 tipjar-v2 token-bloat
+    defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,

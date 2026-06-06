@@ -624,6 +624,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF purchase-offer defect fixture generation${NC}"
 
+ctf_tipjar_v2_src="test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol"
+ctf_tipjar_v2_uplc="$TMPDIR/ctf_06_tipjar_v2_token_bloat_defect.uplc"
+ctf_tipjar_v2_project="$TMPDIR/blaster-ctf-06-tipjar-v2"
+ctf_tipjar_v2_spec="$ctf_tipjar_v2_project/CabolBlaster/Spec.lean"
+ctf_tipjar_v2_theorems="$ctf_tipjar_v2_project/CabolBlaster/Theorems.lean"
+ctf_tipjar_v2_manifest="$ctf_tipjar_v2_project/manifest.json"
+
+"$CABOL" compile "$ctf_tipjar_v2_src" -o "$ctf_tipjar_v2_uplc" --blaster "$ctf_tipjar_v2_project" >/dev/null
+
+for path in \
+  "$ctf_tipjar_v2_project/lakefile.lean" \
+  "$ctf_tipjar_v2_project/lean-toolchain" \
+  "$ctf_tipjar_v2_project/CabolBlaster.lean" \
+  "$ctf_tipjar_v2_project/artifacts/ctf_06_tipjar_v2_token_bloat_defect.uplc" \
+  "$ctf_tipjar_v2_project/artifacts/ctf_06_tipjar_v2_token_bloat_defect.flat" \
+  "$ctf_tipjar_v2_project/artifacts/ctf_06_tipjar_v2_token_bloat_defect.single-cbor.hex" \
+  "$ctf_tipjar_v2_spec" \
+  "$ctf_tipjar_v2_theorems" \
+  "$ctf_tipjar_v2_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF tipjar-v2 Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem token_bloat_can_continue_tipjar' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_required_lovelace_of_tip_redeemer ctx ->' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script (cabolBytes_junk_policy_id_of_tip_redeemer ctx) (cabolTokenName_junk_asset_name_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_junk_quantity_of_tip_redeemer ctx ->' \
+  'isSuccessful (applied_ctf_06_tipjar_v2_token_bloat_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_tipjar_v2_theorems"; then
+    echo -e "${RED}missing CTF tipjar-v2 Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_tipjar_v2_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_tipjar_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36"' \
+  'def cabolBytes_junk_policy_id_of_tip_redeemer' \
+  'def cabolTokenName_junk_asset_name_of_tip_redeemer' \
+  'def cabolInteger_junk_quantity_of_tip_redeemer' \
+  'def cabolInteger_required_lovelace_of_tip_redeemer' \
+  'def cabolData_owner_pkh_of_tip_datum' \
+  'def cabolData_updated_messages_of_tip_redeemer' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity'
+do
+  if ! grep -qF "$expected" "$ctf_tipjar_v2_spec"; then
+    echo -e "${RED}missing CTF tipjar-v2 Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_tipjar_v2_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-06-TIPJAR-V2-TOKEN-BLOAT-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_06_tipjar_v2_token_bloat_defect.single-cbor.hex"' \
+  '"theorems": ["TOKEN-BLOAT-CAN-CONTINUE-TIPJAR"]'
+do
+  if ! grep -qF "$expected" "$ctf_tipjar_v2_manifest"; then
+    echo -e "${RED}missing CTF tipjar-v2 manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_tipjar_v2_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF tipjar-v2 defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -2479,6 +2552,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF tipjar spec build${NC}"
 run_lake_project "$ctf_purchase_offer_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF purchase-offer spec build${NC}"
+
+run_lake_project "$ctf_tipjar_v2_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF tipjar-v2 spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 
