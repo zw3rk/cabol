@@ -503,6 +503,12 @@ and blaster_predicate =
   | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity of
       operand * operand
   | BlasterOutputsAtScriptHashLovelaceTotalQuantity of operand * operand
+  | BlasterInputsAtScriptHashLovelaceAtLeastCount of
+      operand * operand * operand
+  | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount of
+      operand * operand * operand
+  | BlasterOutputsAtScriptHashLovelaceAtLeastCount of
+      operand * operand * operand
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount of
       operand * int * operand * operand
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount of

@@ -199,6 +199,27 @@ let show_predicate = function
         "OUTPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
         (show_operand script_hash)
         (show_operand expected)
+  | BlasterInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand minimum)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand minimum)
+        (show_operand count)
+  | BlasterOutputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand minimum)
+        (show_operand count)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -517,6 +538,9 @@ let predicate_required_purpose = function
   | BlasterInputsAtScriptHashLovelaceTotalQuantity _
   | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity _
   | BlasterOutputsAtScriptHashLovelaceTotalQuantity _
+  | BlasterInputsAtScriptHashLovelaceAtLeastCount _
+  | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount _
+  | BlasterOutputsAtScriptHashLovelaceAtLeastCount _
   | BlasterMintAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
@@ -1302,6 +1326,16 @@ let placeholders_for_predicate ~program = function
       (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count)
+  | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count)
+  | BlasterOutputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand minimum
+       @ integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, _, expected, count) ->
       ([], [], [], integer_placeholders_of_operand count, [],
@@ -1907,6 +1941,24 @@ def cabolInputsAtScriptHashLovelaceTotalQuantity
       else 0)
       + cabolInputsAtScriptHashLovelaceTotalQuantity scriptHash rest
 
+def cabolOutputsAtScriptHashLovelaceAtLeastCount
+    (scriptHash : ScriptHash)
+    (minimum : Integer) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasScriptAddress scriptHash output
+          && lovelaceOf output.txOutValue >= minimum then 1 else 0)
+      + cabolOutputsAtScriptHashLovelaceAtLeastCount scriptHash minimum rest
+
+def cabolInputsAtScriptHashLovelaceAtLeastCount
+    (scriptHash : ScriptHash)
+    (minimum : Integer) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved
+          && lovelaceOf input.txInInfoResolved.txOutValue >= minimum then 1 else 0)
+      + cabolInputsAtScriptHashLovelaceAtLeastCount scriptHash minimum rest
+
 def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : TxOut) : Bool :=
   match output.txOutDatum with
   | .OutputDatum (Data.Constr _ fields) =>
@@ -2427,6 +2479,27 @@ let predicate_expr ~program = function
         "cabolOutputsAtScriptHashLovelaceTotalQuantity %s ctx.scriptContextTxInfo.txInfoOutputs = %s"
         (lean_script_hash_operand program script_hash)
         (lean_integer_operand expected)
+  | BlasterInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_integer_operand minimum)
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "cabolInputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_integer_operand minimum)
+        (lean_integer_operand count)
+  | BlasterOutputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "cabolOutputsAtScriptHashLovelaceAtLeastCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_integer_operand minimum)
+        (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf

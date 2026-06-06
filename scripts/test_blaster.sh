@@ -2761,6 +2761,7 @@ for expected in \
   'def cabolInputsAtScriptHashDatumEqualsCount' \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
   'def cabolInputsAtScriptHashLovelaceTotalQuantity' \
+  'def cabolInputsAtScriptHashLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue'
 do
   if ! grep -qF "$expected" "$reference_inputs_script_spec"; then
@@ -2791,6 +2792,7 @@ for expected in \
   'cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_oracle_script 2 (cabolInteger_expected_tag_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
   'cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_oracle_script (Data.Constr 0 [cabolData_expected_price_of_oracle_redeemer ctx' \
   'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_oracle_script (cabolBytes_policy_id_of_oracle_redeemer ctx) (cabolTokenName_asset_name_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_oracle_redeemer ctx' \
+  'cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_oracle_script (cabolInteger_expected_lovelace_of_oracle_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_oracle_redeemer ctx' \
   'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_oracle_script ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_oracle_redeemer ctx'
 do
   if ! grep -qF "$expected" "$reference_inputs_script_theorems"; then
@@ -3356,6 +3358,7 @@ for expected in \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
   'cabolAssetQuantityInValue cs name output.txOutValue' \
   'def cabolOutputsAtScriptHashLovelaceTotalQuantity' \
+  'def cabolOutputsAtScriptHashLovelaceAtLeastCount' \
   'lovelaceOf output.txOutValue'
 do
   if ! grep -qF "$expected" "$outputs_asset_spec"; then
@@ -3380,7 +3383,9 @@ for expected in \
   'theorem spend_success_preserves_pool_asset' \
   'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_quantity_of_pool_redeemer ctx' \
   'theorem spend_success_preserves_pool_lovelace' \
-  'cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_pool_redeemer ctx'
+  'cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_pool_redeemer ctx' \
+  'theorem spend_success_preserves_pool_min_lovelace' \
+  'cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (cabolInteger_expected_lovelace_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1'
 do
   if ! grep -qF "$expected" "$outputs_asset_theorems"; then
     echo -e "${RED}missing outputs-at-script asset Theorems.lean text:${NC} $expected" >&2
@@ -3423,6 +3428,7 @@ for expected in \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
   'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue' \
   'def cabolInputsAtScriptHashLovelaceTotalQuantity' \
+  'def cabolInputsAtScriptHashLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue'
 do
   if ! grep -qF "$expected" "$inputs_asset_spec"; then
@@ -3447,7 +3453,9 @@ for expected in \
   'theorem spend_success_consumes_account_asset' \
   'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_account_script (cabolBytes_expected_policy_id_of_account_redeemer ctx) (cabolTokenName_expected_asset_name_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_account_redeemer ctx' \
   'theorem spend_success_consumes_account_lovelace' \
-  'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_lovelace_of_account_redeemer ctx'
+  'cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_lovelace_of_account_redeemer ctx' \
+  'theorem spend_success_consumes_account_min_lovelace' \
+  'cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_account_script (cabolInteger_expected_lovelace_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1'
 do
   if ! grep -qF "$expected" "$inputs_asset_theorems"; then
     echo -e "${RED}missing inputs-at-script asset Theorems.lean text:${NC} $expected" >&2

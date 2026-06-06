@@ -144,9 +144,10 @@ This document summarizes the extended CABOL syntax features that have been imple
   `CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO EXPECTED-STAKE-CREDENTIAL`,
   current voter data-field assertions such as
   `CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL`,
-  output asset-total assertions, and script-held lovelace totals such
-  as `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE
-  TOTAL-QUANTITY EXPECTED-LOVELACE`. Runtime validation can aggregate
+  output asset-total assertions, and script-held lovelace assertions
+  such as `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE AT LEAST
+  EXPECTED-LOVELACE COUNT 1` or `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+  WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE`. Runtime validation can aggregate
   matching address-held assets with
   `CALL "sum-output-value-at-address"`, read raw partner-script
   datum fields with `CALL "read-input-datum-field-data"`, and compare

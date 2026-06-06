@@ -753,6 +753,27 @@ let show_blaster_predicate = function
         "OUTPUTS AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
         (show_operand script_hash)
         (show_operand expected)
+  | BlasterInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand minimum)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand minimum)
+        (show_operand count)
+  | BlasterOutputsAtScriptHashLovelaceAtLeastCount
+      (script_hash, minimum, count) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand minimum)
+        (show_operand count)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf

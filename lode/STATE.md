@@ -169,9 +169,11 @@ Current 2026-06-05 syntax / maintenance round:
     BY ... COUNT ...`, and
     `REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
     TOTAL-QUANTITY ...`, plus `REFERENCE-INPUTS AT SCRIPT-HASH ...
-    WITH LOVELACE TOTAL-QUANTITY ...`, lower over resolved reference
-    inputs, covering oracle/config proof predicates without requiring
-    a preselected UTxO.
+    WITH LOVELACE AT LEAST ... COUNT ...` and
+    `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH LOVELACE
+    TOTAL-QUANTITY ...`, lower over resolved reference inputs,
+    covering oracle/config proof predicates without requiring a
+    preselected UTxO.
     Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...`
     against the same `TxOutRef` operands. Theorem predicates can also
     assert `INPUTS AT SCRIPT-HASH ... COUNT ...` over resolved
@@ -183,7 +185,8 @@ Current 2026-06-05 syntax / maintenance round:
     TOTAL-QUANTITY ...` over resolved spending inputs, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
     fields, and decoded integer expected quantities. They can also
-    assert `INPUTS AT SCRIPT-HASH ... WITH LOVELACE
+    assert `INPUTS AT SCRIPT-HASH ... WITH LOVELACE AT LEAST ...
+    COUNT ...` and `INPUTS AT SCRIPT-HASH ... WITH LOVELACE
     TOTAL-QUANTITY ...` over resolved spending inputs. Together with
     runtime `CALL "read-input-datum-field-data"` and
     `CALL "data-equals"`, this covers the CTF level 03
@@ -197,7 +200,8 @@ Current 2026-06-05 syntax / maintenance round:
     TOTAL-QUANTITY ...` over matching output values, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
     fields, and decoded integer expected quantities. They can assert
-    `OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE TOTAL-QUANTITY ...`
+    `OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE AT LEAST ... COUNT ...`
+    and `OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE TOTAL-QUANTITY ...`
     over matching output lovelace, and can also count inline output
     datum-field matches with
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
@@ -305,7 +309,7 @@ Current 2026-06-05 syntax / maintenance round:
     threshold signatures,
     reference-input-UTxO, reference-inputs-at-address,
     outputs-at-address lovelace-total,
-    script-hash lovelace-total,
+    script-hash lovelace thresholds/totals,
     reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,

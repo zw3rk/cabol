@@ -684,6 +684,26 @@ blaster_predicate:
             metric)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
+    COUNT count = operand
+    {
+      expect_keyword "LOVELACE" lovelace_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashLovelaceAtLeastCount
+            (script_hash, minimum, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
+            (script_hash, minimum, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashLovelaceAtLeastCount
+            (script_hash, minimum, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = operand
     {
       expect_keyword "LOVELACE" lovelace_kw;
