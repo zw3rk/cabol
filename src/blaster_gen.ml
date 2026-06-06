@@ -146,6 +146,13 @@ let show_predicate = function
         (show_operand script_hash)
         (show_operand expected)
         (show_operand count)
+  | BlasterOutputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand address)
+        (show_operand minimum)
+        (show_operand count)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -281,7 +288,8 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
-  | BlasterOutputsAtScriptHashDatumHashCount _ ->
+  | BlasterOutputsAtScriptHashDatumHashCount _
+  | BlasterOutputsAtAddressLovelaceAtLeastCount _ ->
       None
 
 let validate_theorem_predicate_purposes program =
@@ -896,6 +904,13 @@ let placeholders_for_predicate = function
       ([], bytes_placeholders_of_operand expected, [],
        integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterOutputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand minimum
+       @ integer_placeholders_of_operand count, [],
+       [],
+       data_placeholders_of_operand address)
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -1416,6 +1431,20 @@ def cabolOutputsAtScriptHashDatumHashCount
           && cabolOutputDatumHashIs expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumHashCount scriptHash expected rest
 
+def cabolOutputAddressMatches (expected : Data) (output : TxOut) : Bool :=
+  match (IsData.fromData expected : Option Address) with
+  | some address => output.txOutAddress == address
+  | none => false
+
+def cabolOutputsAtAddressLovelaceAtLeastCount
+    (expected : Data)
+    (minimum : Integer) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expected output
+          && lovelaceOf output.txOutValue >= minimum then 1 else 0)
+      + cabolOutputsAtAddressLovelaceAtLeastCount expected minimum rest
+
 def cabolAssetQuantityInTokens (name : TokenName) : List (Prod Data Data) -> Integer
   | [] => 0
   | (Data.B name', Data.I n) :: rest =>
@@ -1672,6 +1701,13 @@ let predicate_expr ~program = function
         "cabolOutputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
         (lean_script_hash_operand program script_hash)
         (lean_bytes_operand expected)
+        (lean_integer_operand count)
+  | BlasterOutputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_data_operand address)
+        (lean_integer_operand minimum)
         (lean_integer_operand count)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf

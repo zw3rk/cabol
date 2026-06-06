@@ -742,6 +742,71 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-BAD-FIELD-THEOREM-TEST.
 |}
 
+let outputs_at_address_lovelace_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SALE-REDEEMER.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-THEOREM-TEST.
+|}
+
+let outputs_at_address_lovelace_bad_minimum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-MIN-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC X(56).
+01 SALE-REDEEMER.
+   05 FILLER PIC X(1).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-MIN-THEOREM-TEST.
+|}
+
 let outputs_at_script_datum_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
@@ -3620,6 +3685,45 @@ let test_generator_rejects_outputs_at_script_hash_integer_field _ =
        "Blaster theorem field EXPECTED-SCRIPT-HASH OF POOL-REDEEMER is used as ScriptHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_outputs_at_address_lovelace_redeemer_fields _ =
+  let program = parse outputs_at_address_lovelace_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_outputs_at_address_lovelace.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains spec
+    "def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec "match cabolDatumPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_price_lovelace_of_sale_datum (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolDatumIntegerPathField [1] ctx with";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolOutputAddressMatches (expected : Data) (output : TxOut) : Bool :=";
+  assert_contains spec
+    "match (IsData.fromData expected : Option Address) with";
+  assert_contains spec
+    "&& lovelaceOf output.txOutValue >= minimum then 1 else 0";
+  assert_contains lean
+    "cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_count_of_sale_redeemer ctx";
+  assert_not_contains spec "opaque cabolData_seller_address_of_sale_datum";
+  assert_not_contains spec "opaque cabolInteger_price_lovelace_of_sale_datum";
+  assert_not_contains spec "opaque cabolInteger_expected_count_of_sale_redeemer"
+
+let test_generator_rejects_outputs_at_address_lovelace_bytes_minimum _ =
+  let program = parse outputs_at_address_lovelace_bad_minimum_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field PRICE-LOVELACE OF SALE-DATUM is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_outputs_at_script_hash_datum_field_redeemer_value _ =
   let program = parse outputs_at_script_datum_field_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -4921,6 +5025,10 @@ let suite =
       test_generated_outputs_at_script_hash_redeemer_field;
     "generator_rejects_outputs_at_script_hash_integer_field" >::
       test_generator_rejects_outputs_at_script_hash_integer_field;
+    "generated_outputs_at_address_lovelace_redeemer_fields" >::
+      test_generated_outputs_at_address_lovelace_redeemer_fields;
+    "generator_rejects_outputs_at_address_lovelace_bytes_minimum" >::
+      test_generator_rejects_outputs_at_address_lovelace_bytes_minimum;
     "generated_outputs_at_script_hash_datum_field_redeemer_value" >::
       test_generated_outputs_at_script_hash_datum_field_redeemer_value;
     "generated_outputs_at_script_hash_datum_field_literal" >::

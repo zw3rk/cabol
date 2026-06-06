@@ -152,6 +152,11 @@ integer datum/redeemer fields.
 Output predicates can also count datum-hash outputs with
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, lowering
 expected datum hashes from literals or decoder-backed bytes fields.
+Output predicates can also count payments to raw-`Data` addresses via
+`OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`; the
+generated Lean decodes the address with `IsData.fromData` and checks
+`lovelaceOf` on each matching output. The matching runtime helper is
+`CALL "count-tx-outputs-at-address-with-lovelace-at-least"`.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -160,7 +165,8 @@ The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
 has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
-vesting, accepts-from-predicates, and CTF 02 vesting defect
+vesting, accepts-from-predicates, CTF 01 sell-nft shared-payment
+defect, and CTF 02 vesting defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
@@ -321,9 +327,10 @@ pinned proof dependencies.
   can express defect/exploit-style acceptance obligations, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.
-  `test/contracts/ctf_02_vesting_defect.cabol` is the first CTF
-  corpus transcription and encodes the early-unlock defect theorem
-  inside the `.cabol` source.
+  `test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol` and
+  `test/contracts/ctf_02_vesting_defect.cabol` are the first CTF
+  corpus transcriptions and encode their defect theorems inside the
+  `.cabol` sources.
   Deferred follow-up: generate Lean decoders for any remaining
   unsupported theorem operand sources, keep unresolved theorem operands
   as actionable generator errors unless an explicit external-parameter

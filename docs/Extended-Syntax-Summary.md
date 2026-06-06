@@ -120,6 +120,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   asset assertions such as `MINT CONTAINING ASSET "abcd" "POOL"
   TOTAL-QUANTITY 1`, output datum assertions such as `OUTPUTS AT
   SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 42 COUNT 1`,
+  seller/buyer payment assertions such as `OUTPUTS AT ADDRESS
+  SELLER-ADDRESS WITH LOVELACE AT LEAST PRICE-LOVELACE COUNT 1`,
   current certificate data-field assertions such as
   `CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD`,
   current proposal data-field assertions such as

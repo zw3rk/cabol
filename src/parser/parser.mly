@@ -597,6 +597,16 @@ blaster_predicate:
             "Expected TOTAL-QUANTITY after OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
             metric)
     }
+  | outputs = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
+    COUNT count = operand
+    {
+      expect_keyword "OUTPUTS" outputs;
+      expect_keyword "ADDRESS" address_kw;
+      expect_keyword "LOVELACE" lovelace_kw;
+      BlasterOutputsAtAddressLovelaceAtLeastCount
+        (address, minimum, count)
+    }
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with

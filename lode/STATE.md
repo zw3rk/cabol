@@ -101,7 +101,14 @@ Current 2026-06-05 syntax / maintenance round:
     checks, which is enough to encode the CTF level 02 early-unlock
     vesting defect. Runtime validation also accepts
     `VALIDATE VALIDITY-RANGE END IS AFTER ...` for that upper-bound
-    pattern. Minting theorems can
+    pattern. Output predicates can now assert
+    `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
+    decoding the expected address from raw datum/redeemer `Data` and
+    using `lovelaceOf` over `txInfoOutputs`; the matching runtime
+    helper is
+    `CALL "count-tx-outputs-at-address-with-lovelace-at-least"`.
+    This is enough to encode the local CTF level 01 shared-payment
+    NFT-sale defect. Minting theorems can
     assert `CURRENT-POLICY-ID IS ...` against decoder-backed redeemer
     bytes fields or literal policy ids. Certifying theorems can assert
     `CURRENT-CERT-INDEX IS ...` against literal values or
@@ -174,7 +181,11 @@ Current 2026-06-05 syntax / maintenance round:
     also count datum-hash outputs with
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, using
     selected script-hash constants and literal or decoder-backed
-    datum-hash bytes operands; `CURRENT-POLICY-ID`
+    datum-hash bytes operands. Output predicates can also count
+    payments to datum/redeemer-carried addresses with
+    `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
+    decoding the expected address from raw `Data` and comparing
+    `lovelaceOf output.txOutValue`; `CURRENT-POLICY-ID`
     remains a special policy operand lowered through `ownCurrencySymbol`. Spending datum fields from
     `*-DATUM` linkage records, including nested group fields, are
     decoded into generated Lean accessors via path-aware `Data.Constr`
@@ -198,7 +209,8 @@ Current 2026-06-05 syntax / maintenance round:
     unconstrained opaque Lean declarations. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
-    accepts-from-predicates, CTF 02 vesting defect, decoder-backed input-UTxO, reference-input-UTxO,
+    accepts-from-predicates, CTF 01 sell-nft shared-payment defect,
+    CTF 02 vesting defect, decoder-backed input-UTxO, reference-input-UTxO,
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-field-tag, output datum-hash, output asset-total,

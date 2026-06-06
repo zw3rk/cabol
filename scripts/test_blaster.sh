@@ -281,6 +281,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster accepts-from-predicates theorem fixture generation${NC}"
 
+ctf_sell_nft_src="test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol"
+ctf_sell_nft_uplc="$TMPDIR/ctf_01_sell_nft_shared_payment_defect.uplc"
+ctf_sell_nft_project="$TMPDIR/blaster-ctf-01-sell-nft"
+ctf_sell_nft_spec="$ctf_sell_nft_project/CabolBlaster/Spec.lean"
+ctf_sell_nft_theorems="$ctf_sell_nft_project/CabolBlaster/Theorems.lean"
+ctf_sell_nft_manifest="$ctf_sell_nft_project/manifest.json"
+
+"$CABOL" compile "$ctf_sell_nft_src" -o "$ctf_sell_nft_uplc" --blaster "$ctf_sell_nft_project" >/dev/null
+
+for path in \
+  "$ctf_sell_nft_project/lakefile.lean" \
+  "$ctf_sell_nft_project/lean-toolchain" \
+  "$ctf_sell_nft_project/CabolBlaster.lean" \
+  "$ctf_sell_nft_project/artifacts/ctf_01_sell_nft_shared_payment_defect.uplc" \
+  "$ctf_sell_nft_project/artifacts/ctf_01_sell_nft_shared_payment_defect.flat" \
+  "$ctf_sell_nft_project/artifacts/ctf_01_sell_nft_shared_payment_defect.single-cbor.hex" \
+  "$ctf_sell_nft_spec" \
+  "$ctf_sell_nft_theorems" \
+  "$ctf_sell_nft_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF sell-nft Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem one_payment_can_witness_sale' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_ctf_01_sell_nft_shared_payment_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_sell_nft_theorems"; then
+    echo -e "${RED}missing CTF sell-nft Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_sell_nft_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolOutputAddressMatches' \
+  'match (IsData.fromData expected : Option Address) with' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount' \
+  'lovelaceOf output.txOutValue >= minimum' \
+  'def cabolData_seller_address_of_sale_datum' \
+  'def cabolInteger_price_lovelace_of_sale_datum'
+do
+  if ! grep -qF "$expected" "$ctf_sell_nft_spec"; then
+    echo -e "${RED}missing CTF sell-nft Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_sell_nft_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-01-SELL-NFT-SHARED-PAYMENT-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_01_sell_nft_shared_payment_defect.single-cbor.hex"' \
+  '"theorems": ["ONE-PAYMENT-CAN-WITNESS-SALE"]'
+do
+  if ! grep -qF "$expected" "$ctf_sell_nft_manifest"; then
+    echo -e "${RED}missing CTF sell-nft manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_sell_nft_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF sell-nft defect fixture generation${NC}"
+
 ctf_vesting_src="test/contracts/ctf_02_vesting_defect.cabol"
 ctf_vesting_uplc="$TMPDIR/ctf_02_vesting_defect.uplc"
 ctf_vesting_project="$TMPDIR/blaster-ctf-02-vesting"
@@ -2114,6 +2181,10 @@ echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
 run_lake_project "$accepts_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec build${NC}"
+
+run_lake_project "$ctf_sell_nft_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF sell-nft spec build${NC}"
 
 run_lake_project "$ctf_vesting_project" CabolBlaster.Spec
 

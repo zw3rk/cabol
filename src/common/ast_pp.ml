@@ -668,6 +668,13 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         (show_operand expected)
         (show_operand count)
+  | BlasterOutputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand address)
+        (show_operand minimum)
+        (show_operand count)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s"
         (show_operand expected)

@@ -1082,6 +1082,44 @@ and count_tx_outputs_at_script ctx call =
         "count-tx-outputs-at-script requires (script-hash) and a \
          RETURNING variable")
 
+(** [count-tx-outputs-at-address-with-lovelace-at-least address min] —
+    folds over [txInfo.outputs] counting entries whose full Address
+    equals [address] and whose lovelace quantity is >= [min]. This is
+    useful for marketplace-style checks where the seller/buyer address
+    comes from datum data rather than a bare payment key hash. *)
+and count_tx_outputs_at_address_lovelace_at_least ctx call =
+  match call.using_params, call.returning with
+  | [address_op; minimum_op], Some result ->
+      let address_data_term =
+        Transform_expr.lift_operand_to_data ctx address_op
+      in
+      let minimum_raw = Transform_expr.transform_operand ctx minimum_op in
+      let minimum_expr =
+        Cabol_common.Ast.{
+          loc = { filename = ""; line_start = 0; col_start = 0;
+                  line_end = 0; col_end = 0 };
+          node = AEOperand minimum_op;
+        }
+      in
+      let minimum_needs_unwrap =
+        Transform_expr.is_linkage_field_expr ctx minimum_expr
+      in
+      let minimum_raw_var = fresh_var "coal_min_raw" in
+      let minimum_term =
+        TLet (minimum_raw_var, minimum_raw,
+          Transform_expr.maybe_unwrap_int minimum_needs_unwrap
+            minimum_raw_var
+            (fun minimum_ref -> TVar minimum_ref))
+      in
+      TLet (result,
+        Transform_v3_helpers.count_outputs_at_address_lovelace_at_least_lookup
+          ctx ~address_data_term ~minimum_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "count-tx-outputs-at-address-with-lovelace-at-least requires \
+         (address, minimum-lovelace) and a RETURNING variable")
+
 (** [sum-output-value-at-script script-hash policy name] —
     aggregates the [(policy, name)] asset amount across every
     output whose payment credential is a ScriptCredential
@@ -1311,6 +1349,8 @@ and transform_call_stmt ctx call =
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
+    ("count-tx-outputs-at-address-with-lovelace-at-least",
+      count_tx_outputs_at_address_lovelace_at_least);
     ("sum-output-value-at-script",  sum_output_value_at_script);
     ("read-output-datum-field-int",   read_output_datum_field_int);
     ("read-output-datum-field-bytes", read_output_datum_field_bytes);

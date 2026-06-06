@@ -1,0 +1,46 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-01-SELL-NFT-SHARED-PAYMENT-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf 01_sell_nft/validators/nft_sell.ak.
+      *
+      * The original validator checks only that some output pays the
+      * seller at least the datum price. When a transaction spends two
+      * sale UTxOs with the same seller, the same seller payment output
+      * can satisfy both validators independently.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-SELLER-PAYMENTS PIC S9(18) USAGE COMP-5.
+       LINKAGE SECTION.
+       01 SALE-DATUM.
+          05 SELLER-ADDRESS  USAGE DATA.
+          05 PRICE-LOVELACE  PIC S9(18) USAGE LOVELACE.
+       01 SALE-REDEEMER.
+          05 FILLER          PIC X(1).
+       01 SALE-CONTEXT.
+          05 FILLER          PIC X(1).
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM ONE-PAYMENT-CAN-WITNESS-SALE.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+                WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM
+                COUNT 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING SELLER-ADDRESS PRICE-LOVELACE
+                RETURNING WS-SELLER-PAYMENTS.
+           IF WS-SELLER-PAYMENTS < 1
+              REJECT BECAUSE "seller not paid"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT CTF-01-SELL-NFT-SHARED-PAYMENT-DEFECT.
