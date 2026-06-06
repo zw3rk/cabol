@@ -97,6 +97,7 @@ uplc="$TMPDIR/blaster_theorem_test.uplc"
 project="$TMPDIR/blaster"
 spec="$project/CabolBlaster/Spec.lean"
 theorems="$project/CabolBlaster/Theorems.lean"
+diagnostics="$project/CabolBlaster/Diagnostics.lean"
 manifest="$project/manifest.json"
 
 "$CABOL" compile "$src" -o "$uplc" --blaster "$project" >/dev/null
@@ -110,6 +111,7 @@ for path in \
   "$project/artifacts/blaster_theorem_test.single-cbor.hex" \
   "$spec" \
   "$theorems" \
+  "$diagnostics" \
   "$manifest"
 do
   if [ ! -s "$path" ]; then
@@ -185,9 +187,27 @@ do
 done
 
 for expected in \
+  'import CabolBlaster.Spec' \
+  '#import_uplc blaster_theorem_testDiagnosticValidator PlutusV3 single_cbor_hex "artifacts/blaster_theorem_test.single-cbor.hex"' \
+  '#prep_uplc diagnostic_blaster_theorem_test blaster_theorem_testDiagnosticValidator spendingInputs 10000' \
+  'def cabolBlasterDiagnosticPrepFuel : Nat := 10000' \
+  'def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=' \
+  'diagnostic_blaster_theorem_test.exec ctx' \
+  'def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=' \
+  'returns `State.Error` for a context accepted by `pluc`, increase'
+do
+  if ! grep -qF -- "$expected" "$diagnostics"; then
+    echo -e "${RED}missing Diagnostics.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$diagnostics" >&2
+    exit 1
+  fi
+done
+
+for expected in \
   '"root": "CabolBlaster.lean"' \
   '"singleCborHex": "artifacts/blaster_theorem_test.single-cbor.hex"' \
   '"toolchain": "leanprover/lean4:v4.24.0"' \
+  '"diagnostics": "CabolBlaster/Diagnostics.lean"' \
   '"PlutusCoreBlaster": {' \
   '"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"' \
   '"CardanoLedgerApiBlaster": {' \
@@ -210,6 +230,7 @@ proof_src="test/contracts/blaster_true_theorem_test.cabol"
 proof_uplc="$TMPDIR/blaster_true_theorem_test.uplc"
 proof_project="$TMPDIR/blaster-proof"
 proof_theorems="$proof_project/CabolBlaster/Theorems.lean"
+proof_diagnostics="$proof_project/CabolBlaster/Diagnostics.lean"
 proof_manifest="$proof_project/manifest.json"
 
 "$CABOL" compile "$proof_src" -o "$proof_uplc" --blaster "$proof_project" >/dev/null
@@ -223,6 +244,7 @@ for path in \
   "$proof_project/artifacts/blaster_true_theorem_test.single-cbor.hex" \
   "$proof_project/CabolBlaster/Spec.lean" \
   "$proof_theorems" \
+  "$proof_diagnostics" \
   "$proof_manifest"
 do
   if [ ! -s "$path" ]; then
@@ -263,6 +285,7 @@ done
 
 custom_fuel_project="$TMPDIR/blaster-proof-fuel"
 custom_fuel_theorems="$custom_fuel_project/CabolBlaster/Theorems.lean"
+custom_fuel_diagnostics="$custom_fuel_project/CabolBlaster/Diagnostics.lean"
 custom_fuel_manifest="$custom_fuel_project/manifest.json"
 
 "$CABOL" compile "$proof_src" -o "$TMPDIR/blaster_true_theorem_test_fuel.uplc" \
@@ -270,9 +293,15 @@ custom_fuel_manifest="$custom_fuel_project/manifest.json"
 
 for expected in \
   '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testValidator spendingInputs 200' \
+  '#prep_uplc diagnostic_blaster_true_theorem_test blaster_true_theorem_testDiagnosticValidator spendingInputs 200' \
+  'def cabolBlasterDiagnosticPrepFuel : Nat := 200' \
   '"prepFuel": 200'
 do
   target="$custom_fuel_theorems"
+  if [[ "$expected" == *'diagnostic_blaster_true_theorem_test'* || \
+        "$expected" == 'def cabolBlasterDiagnosticPrepFuel : Nat := 200' ]]; then
+    target="$custom_fuel_diagnostics"
+  fi
   if [[ "$expected" == '"prepFuel": 200' ]]; then
     target="$custom_fuel_manifest"
   fi
@@ -283,9 +312,11 @@ do
   fi
 done
 
-if grep -qF -- 'spendingInputs 10000' "$custom_fuel_theorems"; then
+if grep -qF -- 'spendingInputs 10000' "$custom_fuel_theorems" || \
+   grep -qF -- 'spendingInputs 10000' "$custom_fuel_diagnostics"; then
   echo -e "${RED}custom Blaster prep fuel kept default #prep_uplc fuel${NC}" >&2
   sed 's/^/  /' "$custom_fuel_theorems" >&2
+  sed 's/^/  /' "$custom_fuel_diagnostics" >&2
   exit 1
 fi
 
@@ -5042,3 +5073,7 @@ echo -e "${GREEN}✓ Blaster Lake voter-current-fields spec build${NC}"
 run_lake_project "$custom_fuel_project" CabolBlaster
 
 echo -e "${GREEN}✓ Blaster Lake theorem proof build with custom prep fuel${NC}"
+
+run_lake_project "$custom_fuel_project" CabolBlaster.Diagnostics
+
+echo -e "${GREEN}✓ Blaster Lake diagnostics build with custom prep fuel${NC}"

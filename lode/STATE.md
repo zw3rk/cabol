@@ -84,8 +84,8 @@ Current 2026-06-05 syntax / maintenance round:
     contracts. `cabol compile --blaster DIR` emits a focused
     Lake project scaffold with textual UPLC, flat bytes,
     single-CBOR hex, `manifest.json`,
-    `CabolBlaster/Spec.lean`, and
-    `CabolBlaster/Theorems.lean`. The generated Lean now uses the
+    `CabolBlaster/Spec.lean`, `CabolBlaster/Theorems.lean`, and
+    `CabolBlaster/Diagnostics.lean`. The generated Lean now uses the
     current V3 `ScriptContext` API, emits reusable predicate helpers
     for selected UTxO consumption, current-policy mint asset counts,
     current-policy mint quantity, exact current-policy mint asset

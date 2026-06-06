@@ -4829,6 +4829,30 @@ let test_generated_theorem_uses_custom_prep_fuel _ =
   assert_not_contains lean
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testValidator spendingInputs 10000"
 
+let test_generated_diagnostics_module _ =
+  let program = parse (base_contract accepts_from_predicates_theorem) in
+  let lean =
+    Cabol_blaster.Blaster_gen.diagnostics_source_with_prep_fuel
+      ~program
+      ~artifact_hex:"artifacts/blaster_accepts_from_predicates.single-cbor.hex"
+      ~prep_fuel:200
+  in
+  assert_contains lean "import CabolBlaster.Spec";
+  assert_contains lean
+    "#import_uplc blaster_theorem_testDiagnosticValidator PlutusV3 single_cbor_hex \"artifacts/blaster_accepts_from_predicates.single-cbor.hex\"";
+  assert_contains lean
+    "#prep_uplc diagnostic_blaster_theorem_test blaster_theorem_testDiagnosticValidator spendingInputs 200";
+  assert_contains lean
+    "def cabolBlasterDiagnosticPrepFuel : Nat := 200";
+  assert_contains lean
+    "def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=";
+  assert_contains lean
+    "diagnostic_blaster_theorem_test.exec ctx";
+  assert_contains lean
+    "def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "-- returns `State.Error` for a context accepted by `pluc`, increase"
+
 let test_generated_accepts_from_predicates_theorem _ =
   let program = parse (base_contract accepts_from_predicates_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -5163,6 +5187,7 @@ let test_generated_manifest_records_blaster_pins _ =
   in
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
+  assert_contains manifest {|"diagnostics": "CabolBlaster/Diagnostics.lean"|};
   assert_contains manifest {|"PlutusCoreBlaster": {|};
   assert_contains manifest
     {|"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"|};
@@ -7279,6 +7304,7 @@ let suite =
     "generated_true_theorem" >:: test_generated_true_theorem;
     "generated_theorem_uses_custom_prep_fuel" >::
       test_generated_theorem_uses_custom_prep_fuel;
+    "generated_diagnostics_module" >:: test_generated_diagnostics_module;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
     "generated_threshold_signature_theorem" >::

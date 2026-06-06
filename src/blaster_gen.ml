@@ -3117,6 +3117,60 @@ open PlutusCore.UPLC.Utils
 let lean_source ~program ~artifact_hex =
   lean_source_with_prep_fuel ~prep_fuel:10000 ~program ~artifact_hex
 
+let diagnostics_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
+  validate_theorems program;
+  let contract_id = program.identification.node.contract_id in
+  let contract_purpose = program.identification.node.script_purpose in
+  let validator_name = lower_lean_name contract_id ^ "DiagnosticValidator" in
+  let applied_name = "diagnostic_" ^ lower_lean_name contract_id in
+  let input_constructor = lean_input_constructor contract_purpose in
+  Printf.sprintf
+    {|import Blaster
+import PlutusCore.Data
+import PlutusCore.UPLC
+import PlutusCore.UPLC.Utils
+import CardanoLedgerApi.V3
+import CabolBlaster.Spec
+
+open CardanoLedgerApi.V3
+open PlutusCore.Data (Data)
+open PlutusCore.UPLC.Utils
+
+#import_uplc %s PlutusV3 single_cbor_hex %S
+
+-- This module intentionally declares no theorems. Build it with
+-- `lake build CabolBlaster.Diagnostics`, then import it from a scratch
+-- Lean file and evaluate `reprStr (cabolBlasterDiagnosticExecState ctx)`
+-- for a concrete context when theorem proof search reports a
+-- counterexample or appears fuel-bound.
+--
+-- `#prep_uplc` fuel bounds the generated CEK evaluator. If this module
+-- returns `State.Error` for a context accepted by `pluc`, increase
+-- `cabol compile --blaster-prep-fuel`.
+#prep_uplc %s %s %s %d
+
+def cabolBlasterDiagnosticPrepFuel : Nat := %d
+
+def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=
+  %s.exec ctx
+
+def cabolBlasterDiagnosticExecSuccessful (ctx : ScriptContext) : Prop :=
+  isSuccessful (%s.exec ctx)
+|}
+    validator_name
+    artifact_hex
+    applied_name
+    validator_name
+    input_constructor
+    prep_fuel
+    prep_fuel
+    applied_name
+    applied_name
+
+let diagnostics_source ~program ~artifact_hex =
+  diagnostics_source_with_prep_fuel ~prep_fuel:10000 ~program
+    ~artifact_hex
+
 let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor_file =
   let theorem_names =
     program.verification.node.blaster_theorems
@@ -3141,6 +3195,7 @@ let manifest_json_with_prep_fuel ~prep_fuel ~program ~uplc_file ~flat_file ~cbor
     "root": "CabolBlaster.lean",
     "spec": "CabolBlaster/Spec.lean",
     "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
     "prepFuel": %d
   },
   "blasterDependencies": {
@@ -3223,6 +3278,10 @@ let generate_with_prep_fuel ~prep_fuel ~program ~uplc_text ~flat_bytes ~output_d
     write_text_file
       (Filename.concat lean_dir "Theorems.lean")
       (lean_source_with_prep_fuel ~program
+         ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
+    write_text_file
+      (Filename.concat lean_dir "Diagnostics.lean")
+      (diagnostics_source_with_prep_fuel ~program
          ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
     write_text_file
       (Filename.concat output_dir "manifest.json")
