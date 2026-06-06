@@ -163,10 +163,10 @@ Current 2026-06-05 syntax / maintenance round:
     spending inputs, and can count matching inline datum fields with
     `INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...` or constructor tags with `INPUTS AT SCRIPT-HASH ...
-    WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`. This covers the
-    theorem-side shape needed by CTF level 03 multisig-treasury; the
-    runtime follow-up is raw `read-input-datum-field-data` extraction
-    for datum-carried beneficiary addresses.
+    WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`. Together with
+    runtime `CALL "read-input-datum-field-data"` and
+    `CALL "data-equals"`, this covers the CTF level 03
+    multisig-treasury forged-multisig transcription.
     Theorem predicates can also
     assert `OUTPUTS AT SCRIPT-HASH ... COUNT ...` over
     `txInfoOutputs`, using either selected `SCRIPT-HASH` constants or
@@ -225,7 +225,8 @@ Current 2026-06-05 syntax / maintenance round:
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
     accepts-from-predicates, CTF 01 sell-nft shared-payment defect,
-    CTF 02 vesting defect, CTF 05 purchase-offer shared-sale defect,
+    CTF 02 vesting defect, CTF 03 multisig-treasury forged-multisig
+    defect, CTF 05 purchase-offer shared-sale defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     reference-input-UTxO,
     current-spending-UTxO,
@@ -766,11 +767,16 @@ Latest compiler enhancements
   hash. Powers the Phase 3 v5 per-script aggregate-flow check.
 - `read-input-datum-field-int` (script-hash, field-idx-literal) → int
 - `read-input-datum-field-bytes` (script-hash, field-idx-literal) → bytes
+- `read-input-datum-field-data` (script-hash, field-idx-literal) → data
   — walk txInfo.inputs, find the FIRST input at the target
   script-hash with an inline datum, pull field [field-idx] of
-  the inner Constr and unwrap via PUnIData / PUnBData. Aborts
+  the inner Constr and unwrap via PUnIData / PUnBData, or return raw
+  Plutus `Data` for the `-data` variant. Aborts
   via TError on no match or non-inline datum. Powers the
   Phase 5 v5 execution-payload coupling.
+- `data-equals` (data, data) → int
+  — compare two raw Plutus `Data` values via `equalsData`, returning
+  1 for equal and 0 otherwise.
   **First-match semantics caveat (#156)**: when multiple inputs
   at the target script-hash are spent in the same tx, only the
   first in txInfo.inputs order is consulted. Safe for treasury_

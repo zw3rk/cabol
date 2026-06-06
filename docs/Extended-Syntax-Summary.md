@@ -128,6 +128,9 @@ This document summarizes the extended CABOL syntax features that have been imple
   address-held asset assertions such as `OUTPUTS AT ADDRESS
   OWNER-ADDRESS CONTAINING ASSET POLICY-ID ASSET-NAME
   TOTAL-QUANTITY 1`,
+  script-input datum-field assertions such as
+  `INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 3
+  EQUAL TO OWNERS COUNT 1`,
   current certificate data-field assertions such as
   `CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD`,
   current proposal data-field assertions such as
@@ -140,8 +143,10 @@ This document summarizes the extended CABOL syntax features that have been imple
   `CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL`,
   and output asset-total assertions. Runtime validation can aggregate
   matching address-held assets with
-  `CALL "sum-output-value-at-address"`. `make test-blaster` proves
-  the smoke theorem when `lake` is available.
+  `CALL "sum-output-value-at-address"`, read raw partner-script
+  datum fields with `CALL "read-input-datum-field-data"`, and compare
+  raw `Data` values with `CALL "data-equals"`. `make test-blaster`
+  proves the smoke theorem when `lake` is available.
 
 ## Partially Implemented Features
 

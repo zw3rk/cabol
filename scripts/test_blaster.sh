@@ -416,6 +416,77 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster CTF vesting defect fixture generation${NC}"
 
+ctf_treasury_src="test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol"
+ctf_treasury_uplc="$TMPDIR/ctf_03_multisig_treasury_forged_multisig_defect.uplc"
+ctf_treasury_project="$TMPDIR/blaster-ctf-03-multisig-treasury"
+ctf_treasury_spec="$ctf_treasury_project/CabolBlaster/Spec.lean"
+ctf_treasury_theorems="$ctf_treasury_project/CabolBlaster/Theorems.lean"
+ctf_treasury_manifest="$ctf_treasury_project/manifest.json"
+
+"$CABOL" compile "$ctf_treasury_src" -o "$ctf_treasury_uplc" --blaster "$ctf_treasury_project" >/dev/null
+
+for path in \
+  "$ctf_treasury_project/lakefile.lean" \
+  "$ctf_treasury_project/lean-toolchain" \
+  "$ctf_treasury_project/CabolBlaster.lean" \
+  "$ctf_treasury_project/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.uplc" \
+  "$ctf_treasury_project/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.flat" \
+  "$ctf_treasury_project/artifacts/ctf_03_multisig_treasury_forged_multisig_defect.single-cbor.hex" \
+  "$ctf_treasury_spec" \
+  "$ctf_treasury_theorems" \
+  "$ctf_treasury_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty CTF multisig-treasury Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem forged_multisig_input_can_unlock_treasury' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 0 (cabolData_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 1 (cabolData_beneficiary_address_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_owners_of_treasury_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_beneficiary_address_of_treasury_redeemer ctx) (cabolInteger_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'isSuccessful (applied_ctf_03_multisig_treasury_forged_multisig_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$ctf_treasury_theorems"; then
+    echo -e "${RED}missing CTF multisig-treasury Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_treasury_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'input.txInInfoResolved' \
+  'def cabolData_release_value_of_treasury_redeemer' \
+  'def cabolData_beneficiary_address_of_treasury_redeemer' \
+  'def cabolData_owners_of_treasury_datum' \
+  'def cabolInteger_release_value_of_treasury_redeemer' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+do
+  if ! grep -qF "$expected" "$ctf_treasury_spec"; then
+    echo -e "${RED}missing CTF multisig-treasury Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_treasury_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "CTF-03-MULTISIG-TREASURY-FORGED-MULTISIG-DEFECT"' \
+  '"singleCborHex": "artifacts/ctf_03_multisig_treasury_forged_multisig_defect.single-cbor.hex"' \
+  '"theorems": ["FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY"]'
+do
+  if ! grep -qF "$expected" "$ctf_treasury_manifest"; then
+    echo -e "${RED}missing CTF multisig-treasury manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_treasury_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CTF multisig-treasury defect fixture generation${NC}"
+
 ctf_purchase_offer_src="test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol"
 ctf_purchase_offer_uplc="$TMPDIR/ctf_05_purchase_offer_shared_sale_defect.uplc"
 ctf_purchase_offer_project="$TMPDIR/blaster-ctf-05-purchase-offer"
@@ -2325,6 +2396,10 @@ echo -e "${GREEN}✓ Blaster Lake CTF sell-nft spec build${NC}"
 run_lake_project "$ctf_vesting_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake CTF vesting spec build${NC}"
+
+run_lake_project "$ctf_treasury_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake CTF multisig-treasury spec build${NC}"
 
 run_lake_project "$ctf_purchase_offer_project" CabolBlaster.Spec
 
