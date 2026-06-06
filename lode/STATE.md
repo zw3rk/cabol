@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 181 unit/regression test contracts in
+2 at top-level + 182 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -224,16 +224,21 @@ Current 2026-06-05 syntax / maintenance round:
     `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
     decoding the expected address from raw `Data` and comparing
     `lovelaceOf output.txOutValue`. They can also sum address-held
-    native assets with `OUTPUTS AT ADDRESS ... CONTAINING ASSET ...
-    ... TOTAL-QUANTITY ...`, decoding the expected address from raw
-    `Data` and comparing matching token quantities in
-    `txInfoOutputs`. Input and reference-input predicates can assert
+    lovelace with `OUTPUTS AT ADDRESS ... WITH LOVELACE
+    TOTAL-QUANTITY ...`, and sum address-held native assets with
+    `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ...
+    TOTAL-QUANTITY ...`, decoding the expected address from raw
+    `Data` and comparing matching quantities in `txInfoOutputs`.
+    Input and reference-input predicates can assert
     the matching `INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ...
     COUNT ...` / `REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE AT
-    LEAST ... COUNT ...` and `INPUTS AT ADDRESS ... CONTAINING ASSET ...
+    LEAST ... COUNT ...`, `INPUTS AT ADDRESS ... WITH LOVELACE
     TOTAL-QUANTITY ...` / `REFERENCE-INPUTS AT ADDRESS ...
-    CONTAINING ASSET ... TOTAL-QUANTITY ...` forms over resolved
-    spending and reference inputs.
+    WITH LOVELACE TOTAL-QUANTITY ...`, and `INPUTS AT ADDRESS ...
+    CONTAINING ASSET ... TOTAL-QUANTITY ...` /
+    `REFERENCE-INPUTS AT ADDRESS ... CONTAINING ASSET ...
+    TOTAL-QUANTITY ...` forms over resolved spending and reference
+    inputs.
     The matching runtime helpers are
     `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
     `CALL "sum-output-value-at-address"`; `CURRENT-POLICY-ID`
@@ -293,6 +298,7 @@ Current 2026-06-05 syntax / maintenance round:
     inputs-at-script datum-from, inputs-at-address,
     threshold signatures,
     reference-input-UTxO, reference-inputs-at-address,
+    outputs-at-address lovelace-total,
     reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,

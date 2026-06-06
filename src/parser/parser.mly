@@ -705,6 +705,32 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      expect_keyword "LOVELACE" lovelace_kw;
+      match String.uppercase_ascii metric with
+      | "TOTAL-QUANTITY" ->
+          (match String.uppercase_ascii io with
+           | "INPUTS" ->
+               BlasterInputsAtAddressLovelaceTotalQuantity
+                 (address, expected)
+           | "REFERENCE-INPUTS" ->
+               BlasterReferenceInputsAtAddressLovelaceTotalQuantity
+                 (address, expected)
+           | "OUTPUTS" ->
+               BlasterOutputsAtAddressLovelaceTotalQuantity
+                 (address, expected)
+           | _ ->
+               failwith (Printf.sprintf
+                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
+                 io))
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT ADDRESS ... WITH LOVELACE, got %s"
+            metric)
+    }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand
     metric = IDENTIFIER expected = operand
     {

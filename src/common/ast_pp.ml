@@ -802,6 +802,17 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterInputsAtAddressLovelaceTotalQuantity (address, expected) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand expected)
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity
+      (address, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand expected)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -825,6 +836,11 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterOutputsAtAddressLovelaceTotalQuantity (address, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf

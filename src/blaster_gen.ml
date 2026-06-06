@@ -295,6 +295,17 @@ let show_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterInputsAtAddressLovelaceTotalQuantity (address, expected) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand expected)
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity
+      (address, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand expected)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -318,6 +329,11 @@ let show_predicate = function
         (show_operand address)
         (show_operand minimum)
         (show_operand count)
+  | BlasterOutputsAtAddressLovelaceTotalQuantity (address, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -490,6 +506,9 @@ let predicate_required_purpose = function
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
   | BlasterInputsAtAddressLovelaceAtLeastCount _
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount _
+  | BlasterOutputsAtAddressLovelaceTotalQuantity _
+  | BlasterInputsAtAddressLovelaceTotalQuantity _
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
@@ -1324,6 +1343,14 @@ let placeholders_for_predicate ~program = function
        @ integer_placeholders_of_operand count, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterOutputsAtAddressLovelaceTotalQuantity
+      (address, expected)
+  | BlasterInputsAtAddressLovelaceTotalQuantity
+      (address, expected)
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity
+      (address, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [],
+       data_placeholders_of_operand address)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
@@ -1958,6 +1985,24 @@ def cabolInputsAtAddressLovelaceAtLeastCount
           && lovelaceOf input.txInInfoResolved.txOutValue >= minimum then 1 else 0)
       + cabolInputsAtAddressLovelaceAtLeastCount expected minimum rest
 
+def cabolOutputsAtAddressLovelaceTotalQuantity
+    (expected : Data) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expected output then
+        lovelaceOf output.txOutValue
+      else 0)
+      + cabolOutputsAtAddressLovelaceTotalQuantity expected rest
+
+def cabolInputsAtAddressLovelaceTotalQuantity
+    (expected : Data) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expected input.txInInfoResolved then
+        lovelaceOf input.txInInfoResolved.txOutValue
+      else 0)
+      + cabolInputsAtAddressLovelaceTotalQuantity expected rest
+
 def cabolAssetQuantityInTokens (name : TokenName) : List (Prod Data Data) -> Integer
   | [] => 0
   | (Data.B name', Data.I n) :: rest =>
@@ -2396,6 +2441,24 @@ let predicate_expr ~program = function
         (lean_data_operand address)
         (lean_integer_operand minimum)
         (lean_integer_operand count)
+  | BlasterOutputsAtAddressLovelaceTotalQuantity
+      (address, expected) ->
+      Printf.sprintf
+        "cabolOutputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_data_operand address)
+        (lean_integer_operand expected)
+  | BlasterInputsAtAddressLovelaceTotalQuantity
+      (address, expected) ->
+      Printf.sprintf
+        "cabolInputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_data_operand address)
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity
+      (address, expected) ->
+      Printf.sprintf
+        "cabolInputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs = %s"
+        (lean_data_operand address)
+        (lean_integer_operand expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf

@@ -198,9 +198,11 @@ Output predicates can also count payments to raw-`Data` addresses via
 `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`; the
 generated Lean decodes the address with `IsData.fromData` and checks
 `lovelaceOf` on each matching output. They can also sum address-held
-native assets with `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ...
-TOTAL-QUANTITY ...`; the generated Lean decodes the address and sums
-matching token quantities in `txInfoOutputs`. The matching runtime
+lovelace with `OUTPUTS AT ADDRESS ... WITH LOVELACE
+TOTAL-QUANTITY ...`, and sum address-held native assets with
+`OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`;
+the generated Lean decodes the address and sums matching quantities
+in `txInfoOutputs`. The matching runtime
 helpers are
 `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
 `CALL "sum-output-value-at-address"`.
@@ -239,6 +241,7 @@ bank 13 almost-there cheque-id defect
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 inputs-at-script datum-from, inputs-at-address, threshold signatures,
 reference-inputs-at-address,
+outputs-at-address lovelace-total,
 reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
@@ -377,10 +380,12 @@ allowed to fetch the pinned proof dependencies.
   Input and reference-input address theorems can assert
   `INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...` /
   `REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ...
-  COUNT ...` and `INPUTS AT ADDRESS ... CONTAINING ASSET ...
-  TOTAL-QUANTITY ...` / `REFERENCE-INPUTS AT ADDRESS ...
-  CONTAINING ASSET ... TOTAL-QUANTITY ...` over resolved spending and
-  reference inputs.
+  COUNT ...`, `INPUTS AT ADDRESS ... WITH LOVELACE
+  TOTAL-QUANTITY ...` / `REFERENCE-INPUTS AT ADDRESS ... WITH
+  LOVELACE TOTAL-QUANTITY ...`, and `INPUTS AT ADDRESS ...
+  CONTAINING ASSET ... TOTAL-QUANTITY ...` /
+  `REFERENCE-INPUTS AT ADDRESS ... CONTAINING ASSET ...
+  TOTAL-QUANTITY ...` over resolved spending and reference inputs.
   Input datum-from theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
   COUNT ...`, mirroring the output whole-datum form over resolved

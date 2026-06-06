@@ -490,12 +490,16 @@ and blaster_predicate =
       operand * operand * operand
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount of
       operand * operand * operand
+  | BlasterInputsAtAddressLovelaceTotalQuantity of operand * operand
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity of
+      operand * operand
   | BlasterInputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterReferenceInputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterOutputsAtAddressLovelaceAtLeastCount of
       operand * operand * operand
+  | BlasterOutputsAtAddressLovelaceTotalQuantity of operand * operand
   | BlasterOutputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterCurrentRedeemerConstrTagIs of operand

@@ -126,6 +126,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   COUNT 1`,
   seller/buyer payment assertions such as `OUTPUTS AT ADDRESS
   SELLER-ADDRESS WITH LOVELACE AT LEAST PRICE-LOVELACE COUNT 1`,
+  address-held lovelace totals such as `OUTPUTS AT ADDRESS
+  SELLER-ADDRESS WITH LOVELACE TOTAL-QUANTITY PRICE-LOVELACE`,
   address-held asset assertions such as `OUTPUTS AT ADDRESS
   OWNER-ADDRESS CONTAINING ASSET POLICY-ID ASSET-NAME
   TOTAL-QUANTITY 1`,

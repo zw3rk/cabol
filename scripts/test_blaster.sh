@@ -3461,9 +3461,12 @@ done
 for expected in \
   'def cabolData_owner_address_of_offer_datum (ctx : ScriptContext) : Data :=' \
   'def cabolInteger_min_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolTokenName_sold_asset_name_of_offer_redeemer (ctx : ScriptContext) : TokenName :=' \
   'def cabolInputsAtAddressLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
+  'def cabolInputsAtAddressLovelaceTotalQuantity' \
+  'lovelaceOf input.txInInfoResolved.txOutValue' \
   'def cabolInputsAtAddressAssetTotalQuantity' \
   'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
 do
@@ -3477,6 +3480,7 @@ done
 for forbidden in \
   'opaque cabolData_owner_address_of_offer_datum' \
   'opaque cabolInteger_min_lovelace_of_offer_redeemer' \
+  'opaque cabolInteger_expected_lovelace_of_offer_redeemer' \
   'opaque cabolTokenName_sold_asset_name_of_offer_redeemer'
 do
   if grep -qF "$forbidden" "$inputs_address_spec"; then
@@ -3489,6 +3493,8 @@ done
 for expected in \
   'theorem spend_success_sees_owner_input' \
   'cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_offer_redeemer ctx' \
+  'theorem spend_success_sees_owner_lovelace_input' \
+  'cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_lovelace_of_offer_redeemer ctx' \
   'theorem spend_success_sees_owner_asset_input' \
   'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
 do
@@ -3529,9 +3535,12 @@ done
 for expected in \
   'def cabolData_owner_address_of_offer_datum (ctx : ScriptContext) : Data :=' \
   'def cabolInteger_min_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolTokenName_sold_asset_name_of_offer_redeemer (ctx : ScriptContext) : TokenName :=' \
   'def cabolInputsAtAddressLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
+  'def cabolInputsAtAddressLovelaceTotalQuantity' \
+  'lovelaceOf input.txInInfoResolved.txOutValue' \
   'def cabolInputsAtAddressAssetTotalQuantity' \
   'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
 do
@@ -3545,6 +3554,7 @@ done
 for forbidden in \
   'opaque cabolData_owner_address_of_offer_datum' \
   'opaque cabolInteger_min_lovelace_of_offer_redeemer' \
+  'opaque cabolInteger_expected_lovelace_of_offer_redeemer' \
   'opaque cabolTokenName_sold_asset_name_of_offer_redeemer'
 do
   if grep -qF "$forbidden" "$reference_inputs_address_spec"; then
@@ -3557,6 +3567,8 @@ done
 for expected in \
   'theorem spend_success_sees_owner_reference_input' \
   'cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_count_of_offer_redeemer ctx' \
+  'theorem spend_success_sees_owner_lovelace_reference_input' \
+  'cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_lovelace_of_offer_redeemer ctx' \
   'theorem spend_success_sees_owner_asset_reference_input' \
   'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
 do
@@ -3568,6 +3580,68 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster reference-inputs-at-address theorem fixture generation${NC}"
+
+outputs_address_lovelace_total_src="test/contracts/blaster_outputs_at_address_lovelace_total_theorem_test.cabol"
+outputs_address_lovelace_total_uplc="$TMPDIR/blaster_outputs_at_address_lovelace_total_theorem_test.uplc"
+outputs_address_lovelace_total_project="$TMPDIR/blaster-outputs-at-address-lovelace-total"
+outputs_address_lovelace_total_spec="$outputs_address_lovelace_total_project/CabolBlaster/Spec.lean"
+outputs_address_lovelace_total_theorems="$outputs_address_lovelace_total_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$outputs_address_lovelace_total_src" -o "$outputs_address_lovelace_total_uplc" --blaster "$outputs_address_lovelace_total_project" >/dev/null
+
+for path in \
+  "$outputs_address_lovelace_total_project/lakefile.lean" \
+  "$outputs_address_lovelace_total_project/lean-toolchain" \
+  "$outputs_address_lovelace_total_project/CabolBlaster.lean" \
+  "$outputs_address_lovelace_total_project/artifacts/blaster_outputs_at_address_lovelace_total_theorem_test.uplc" \
+  "$outputs_address_lovelace_total_project/artifacts/blaster_outputs_at_address_lovelace_total_theorem_test.flat" \
+  "$outputs_address_lovelace_total_project/artifacts/blaster_outputs_at_address_lovelace_total_theorem_test.single-cbor.hex" \
+  "$outputs_address_lovelace_total_spec" \
+  "$outputs_address_lovelace_total_theorems" \
+  "$outputs_address_lovelace_total_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster outputs-at-address lovelace-total artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=' \
+  'def cabolInteger_expected_lovelace_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolOutputsAtAddressLovelaceTotalQuantity' \
+  'lovelaceOf output.txOutValue'
+do
+  if ! grep -qF "$expected" "$outputs_address_lovelace_total_spec"; then
+    echo -e "${RED}missing outputs-at-address lovelace-total Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_address_lovelace_total_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_seller_address_of_sale_datum' \
+  'opaque cabolInteger_expected_lovelace_of_sale_redeemer'
+do
+  if grep -qF "$forbidden" "$outputs_address_lovelace_total_spec"; then
+    echo -e "${RED}unexpected outputs-at-address lovelace-total Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$outputs_address_lovelace_total_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem sale_success_pays_seller_total' \
+  'cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs = cabolInteger_expected_lovelace_of_sale_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$outputs_address_lovelace_total_theorems"; then
+    echo -e "${RED}missing outputs-at-address lovelace-total Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_address_lovelace_total_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster outputs-at-address lovelace-total theorem fixture generation${NC}"
 
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
@@ -4800,6 +4874,10 @@ echo -e "${GREEN}✓ Blaster Lake inputs-at-address spec build${NC}"
 run_lake_project "$reference_inputs_address_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec build${NC}"
+
+run_lake_project "$outputs_address_lovelace_total_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake outputs-at-address lovelace-total spec build${NC}"
 
 run_lake_project "$cert_data_project" CabolBlaster.Spec
 
