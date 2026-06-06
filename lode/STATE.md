@@ -17,8 +17,8 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 174 unit/regression test contracts in
-`test/contracts/` ; **683 / 683 pluc-integration tests pass**
+2 at top-level + 175 unit/regression test contracts in
+`test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
 **5 / 5 property tests pass** (determinism / O1-O3 idempotence
@@ -194,6 +194,13 @@ Current 2026-06-05 syntax / maintenance round:
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ...
     COUNT ...`, with selected script-hash constants and literal or
     decoder-backed integer tag/count operands. Output predicates can
+    also count full inline datums built from a linkage record with
+    runtime-style replacement syntax via
+    `OUTPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
+    COUNT ...`; generated Lean synthesizes the expected `Data.Constr 0`
+    from decoded record leaves plus replacement operands, then counts
+    outputs whose script hash and whole inline datum both match.
+    Output predicates can
     also count datum-hash outputs with
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, using
     selected script-hash constants and literal or decoder-backed
@@ -264,7 +271,7 @@ Current 2026-06-05 syntax / maintenance round:
     reference-input-UTxO,
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,
-    output datum-field-tag, output datum-hash, input asset-total,
+    output datum-from, output datum-field-tag, output datum-hash, input asset-total,
     output asset-total,
     cert-data-field, cert-current-certificate, proposal-action-data-field,
     proposal-action-data-field-tag, proposal-data-field,

@@ -166,6 +166,27 @@ let show_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterOutputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map
+                   (fun r ->
+                      Printf.sprintf "%s BY %s"
+                        r.replace_field
+                        (show_operand r.replace_value))
+                   rs)
+      in
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand script_hash)
+        source
+        replacement_text
+        (show_operand count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       Printf.sprintf
@@ -338,6 +359,7 @@ let predicate_required_purpose = function
   | BlasterMintAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
+  | BlasterOutputsAtScriptHashDatumFromCount _
   | BlasterOutputsAtScriptHashDatumHashCount _
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
   | BlasterCurrentRedeemerConstrTagIs _
@@ -917,10 +939,128 @@ let lean_data_path_accessor = function
   | SourceCurrentStakeCredential -> "cabolCurrentStakeCredentialPathField"
   | SourceCurrentVoter -> "cabolCurrentVoterPathField"
 
+let same_identifier a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
+let rec int_list_is_prefix prefix xs =
+  match prefix, xs with
+  | [], _ -> true
+  | _ :: _, [] -> false
+  | p :: ps, x :: xs -> p = x && int_list_is_prefix ps xs
+
+let theorem_leaf_fields_for_source program source =
+  let fields =
+    theorem_fields program
+    |> List.filter (fun field ->
+         qualifier_chain_matches
+           ~wanted:[source]
+           ~actual:field.theorem_field_qualifiers)
+  in
+  let leaf_fields =
+    fields
+    |> List.filter (fun field ->
+         not
+           (List.exists
+              (fun other ->
+                 List.length other.theorem_field_path >
+                   List.length field.theorem_field_path
+                 && int_list_is_prefix field.theorem_field_path
+                      other.theorem_field_path)
+              fields))
+  in
+  match leaf_fields with
+  | [] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM %s: source record not found or has no leaf fields"
+           source)
+  | fields -> fields
+
+let validate_datum_replacements ~source fields replacements =
+  List.iter
+    (fun r ->
+       let matches =
+         List.filter
+           (fun field -> same_identifier r.replace_field field.theorem_field_name)
+           fields
+       in
+       match matches with
+       | [] ->
+           failwith
+             (Printf.sprintf
+                "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM %s: replacement field %s not found"
+                source r.replace_field)
+       | _ -> ())
+    replacements;
+  replacements
+  |> List.iter (fun r ->
+       let duplicates =
+         List.filter
+           (fun other -> same_identifier r.replace_field other.replace_field)
+           replacements
+       in
+       match duplicates with
+       | [] | [_] -> ()
+       | _ ->
+           failwith
+             (Printf.sprintf
+                "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM %s: duplicate replacement for %s"
+                source r.replace_field))
+
+let replacement_for_field field replacements =
+  replacements
+  |> List.find_map (fun r ->
+       if same_identifier r.replace_field field.theorem_field_name then
+         Some r.replace_value
+       else
+         None)
+
+let lean_data_expr_for_theorem_field field =
+  let path = lean_nat_list field.theorem_field_path in
+  match field.theorem_field_kind with
+  | Some LeanBytes ->
+      Printf.sprintf
+        "(match %s %s ctx with\n       | some value => Data.B value\n       | none => Data.B \"\")"
+        (lean_path_accessor field.theorem_field_source LeanBytes)
+        path
+  | Some LeanInteger ->
+      Printf.sprintf
+        "(match %s %s ctx with\n       | some value => Data.I value\n       | none => Data.I 0)"
+        (lean_path_accessor field.theorem_field_source LeanInteger)
+        path
+  | Some LeanTxOutRef ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem OUTPUTS AT SCRIPT-HASH WITH DATUM FROM cannot synthesize grouped TxOutRef field %s; replace its leaf fields explicitly"
+           field.theorem_field_name)
+  | None ->
+      Printf.sprintf
+        "(match %s %s ctx with\n       | some value => value\n       | none => Data.Constr 0 [])"
+        (lean_data_path_accessor field.theorem_field_source)
+        path
+
+let lean_datum_from_expr program source replacements =
+  let fields = theorem_leaf_fields_for_source program source in
+  validate_datum_replacements ~source fields replacements;
+  let field_exprs =
+    fields
+    |> List.map (fun field ->
+         match replacement_for_field field replacements with
+         | Some operand -> lean_data_operand operand
+         | None -> lean_data_expr_for_theorem_field field)
+  in
+  Printf.sprintf "Data.Constr 0 [%s]"
+    (String.concat ", " field_exprs)
+
+let datum_replacement_operands program source replacements =
+  let fields = theorem_leaf_fields_for_source program source in
+  validate_datum_replacements ~source fields replacements;
+  List.map (fun r -> r.replace_value) replacements
+
 let unique xs =
   List.sort_uniq String.compare xs
 
-let placeholders_for_predicate = function
+let placeholders_for_predicate ~program = function
   | BlasterTransactionSignedBy operand -> ([operand], [], [], [], [], [], [])
   | BlasterValidityRangeStartAfter operand ->
       ([], [], [], integer_placeholders_of_operand operand, [], [], [])
@@ -972,6 +1112,14 @@ let placeholders_for_predicate = function
       ([], [], [], integer_placeholders_of_operand expected
        @ integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterOutputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      let replacement_operands =
+        datum_replacement_operands program source replacements
+      in
+      ([], [], [], integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash,
+       List.concat_map data_placeholders_of_operand replacement_operands)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       ([], bytes_placeholders_of_operand expected, [],
@@ -1048,19 +1196,23 @@ let placeholders_for_predicate = function
        token_name_placeholders_of_operand asset_name,
        integer_placeholders_of_operand expected, [], [], [])
 
-let placeholders_for_theorem theorem =
+let placeholders_for_theorem ~program theorem =
   match theorem.conclusion with
   | BlasterAcceptsImplies predicates ->
       List.fold_left
         (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) pred ->
-           let p, b, tn, i, u, s, d = placeholders_for_predicate pred in
+           let p, b, tn, i, u, s, d =
+             placeholders_for_predicate ~program pred
+           in
            (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
             u @ utxos, s @ scripts, d @ datas))
         ([], [], [], [], [], [], []) predicates
   | BlasterPredicatesImplyAccepts predicates ->
       List.fold_left
         (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) pred ->
-           let p, b, tn, i, u, s, d = placeholders_for_predicate pred in
+           let p, b, tn, i, u, s, d =
+             placeholders_for_predicate ~program pred
+           in
            (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
             u @ utxos, s @ scripts, d @ datas))
         ([], [], [], [], [], [], []) predicates
@@ -1069,7 +1221,9 @@ let placeholders_for_program program =
   program.verification.node.blaster_theorems
   |> List.fold_left
        (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) theorem ->
-          let p, b, tn, i, u, s, d = placeholders_for_theorem theorem.node in
+          let p, b, tn, i, u, s, d =
+            placeholders_for_theorem ~program theorem.node
+          in
           (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
            u @ utxos, s @ scripts, d @ datas))
        ([], [], [], [], [], [], [])
@@ -1481,6 +1635,11 @@ def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : Tx
       | none => false
   | _ => false
 
+def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=
+  match output.txOutDatum with
+  | .OutputDatum actual => actual == expected
+  | _ => false
+
 def cabolOutputsAtScriptHashDatumFieldEqualsCount
     (scriptHash : ScriptHash)
     (idx : Nat)
@@ -1490,6 +1649,15 @@ def cabolOutputsAtScriptHashDatumFieldEqualsCount
       (if hasScriptAddress scriptHash output
           && cabolOutputInlineDatumFieldEquals idx expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumFieldEqualsCount scriptHash idx expected rest
+
+def cabolOutputsAtScriptHashDatumEqualsCount
+    (scriptHash : ScriptHash)
+    (expected : Data) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasScriptAddress scriptHash output
+          && cabolOutputInlineDatumEquals expected output then 1 else 0)
+      + cabolOutputsAtScriptHashDatumEqualsCount scriptHash expected rest
 
 def cabolInputsAtScriptHashDatumFieldEqualsCount
     (scriptHash : ScriptHash)
@@ -1870,6 +2038,13 @@ let predicate_expr ~program = function
         (lean_script_hash_operand program script_hash)
         idx
         (lean_integer_operand expected)
+        (lean_integer_operand count)
+  | BlasterOutputsAtScriptHashDatumFromCount
+      (script_hash, source, replacements, count) ->
+      Printf.sprintf
+        "cabolOutputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_script_hash_operand program script_hash)
+        (lean_datum_from_expr program source replacements)
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->

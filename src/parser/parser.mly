@@ -604,6 +604,16 @@ blaster_predicate:
             io)
     }
   | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    WITH_KW datum_kw = IDENTIFIER FROM source = IDENTIFIER
+    replacements = option(datum_replacement_clause)
+    COUNT count = operand
+    {
+      expect_keyword "OUTPUTS" outputs;
+      expect_keyword "DATUM" datum_kw;
+      BlasterOutputsAtScriptHashDatumFromCount
+        (script_hash, source, opt_value replacements, count)
+    }
+  | outputs = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand
     COUNT count = operand
     { expect_keyword "OUTPUTS" outputs;

@@ -169,6 +169,13 @@ has a specific constructor tag with
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
 lowering expected tags and counts from literals or decoder-backed
 integer datum/redeemer fields.
+Output predicates can also count full inline datums built from a
+linkage record with the same replacement surface as runtime
+continuing-output assertions:
+`OUTPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
+COUNT ...`. Generated Lean synthesizes the expected `Data.Constr 0`
+from decoded record leaves plus replacement operands, then counts
+outputs whose script hash and whole inline datum both match.
 Output predicates can also count datum-hash outputs with
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, lowering
 expected datum hashes from literals or decoder-backed bytes fields.
@@ -215,7 +222,8 @@ bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 current-spending-UTxO, current-redeemer data-field,
-mint asset-total, output-count, output datum-field, output datum-field-tag,
+mint asset-total, output-count, output datum-field, output datum-from,
+output datum-field-tag,
 output datum-hash, input asset-total, output asset-total,
 cert-data-field, cert-current-certificate, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
@@ -335,6 +343,11 @@ allowed to fetch the pinned proof dependencies.
   `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ...
   COUNT ...` against inline output datums, with selected script-hash
   constants and literal or decoder-backed integer tag/count operands.
+  Output datum-from theorems can assert
+  `OUTPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
+  COUNT ...`, mirroring runtime `HAS-DATUM FROM` record expansion while
+  checking a single output's whole inline datum rather than independent
+  field counts.
   Output datum-hash theorems can assert
   `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, with
   selected script-hash constants and literal or decoder-backed
