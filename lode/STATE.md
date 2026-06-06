@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 176 unit/regression test contracts in
+2 at top-level + 177 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -212,7 +212,11 @@ Current 2026-06-05 syntax / maintenance round:
     native assets with `OUTPUTS AT ADDRESS ... CONTAINING ASSET ...
     ... TOTAL-QUANTITY ...`, decoding the expected address from raw
     `Data` and comparing matching token quantities in
-    `txInfoOutputs`. The matching runtime helpers are
+    `txInfoOutputs`. Input predicates can assert the matching
+    `INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`
+    and `INPUTS AT ADDRESS ... CONTAINING ASSET ... TOTAL-QUANTITY ...`
+    forms over resolved spending inputs.
+    The matching runtime helpers are
     `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
     `CALL "sum-output-value-at-address"`; `CURRENT-POLICY-ID`
     remains a special policy operand lowered through `ownCurrencySymbol`.
@@ -268,7 +272,7 @@ Current 2026-06-05 syntax / maintenance round:
     bank 12 free-pass replay defect,
     bank 13 almost-there cheque-id defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
-    inputs-at-script datum-from,
+    inputs-at-script datum-from, inputs-at-address,
     reference-input-UTxO,
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,

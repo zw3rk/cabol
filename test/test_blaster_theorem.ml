@@ -1194,6 +1194,116 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-ASSET-BAD-NAME-THEOREM-TEST.
 |}
 
+let inputs_at_address_lovelace_asset_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-ADDRESS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 OFFER-DATUM.
+   05 OWNER-ADDRESS USAGE DATA.
+01 OFFER-REDEEMER.
+   05 MIN-LOVELACE PIC S9(18) USAGE LOVELACE.
+   05 SOLD-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 SOLD-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 OFFER-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-OWNER-INPUT.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM
+           WITH LOVELACE AT LEAST MIN-LOVELACE OF OFFER-REDEEMER
+           COUNT EXPECTED-COUNT OF OFFER-REDEEMER.
+END-THEOREM.
+
+THEOREM SPEND-SUCCESS-SEES-OWNER-ASSET-INPUT.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM
+           CONTAINING ASSET SOLD-POLICY-ID OF OFFER-REDEEMER
+                            SOLD-ASSET-NAME OF OFFER-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF OFFER-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-ADDRESS-THEOREM-TEST.
+|}
+
+let inputs_at_address_lovelace_bad_minimum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-ADDRESS-LOVELACE-BAD-MIN-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 MIN-LOVELACE PIC X(56).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-SELLER-INPUT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH LOVELACE AT LEAST MIN-LOVELACE OF SALE-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-ADDRESS-LOVELACE-BAD-MIN-THEOREM-TEST.
+|}
+
+let inputs_at_address_asset_bad_name_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-ADDRESS-ASSET-BAD-NAME-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 OFFER-DATUM.
+   05 OWNER-ADDRESS USAGE DATA.
+01 OFFER-REDEEMER.
+   05 SOLD-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 SOLD-ASSET-NAME PIC S9(18) USAGE COMP-5.
+01 OFFER-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-OWNER-ASSET-INPUT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM
+           CONTAINING ASSET SOLD-POLICY-ID OF OFFER-REDEEMER
+                            SOLD-ASSET-NAME OF OFFER-REDEEMER
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-ADDRESS-ASSET-BAD-NAME-THEOREM-TEST.
+|}
+
 let outputs_at_script_datum_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
@@ -4478,6 +4588,59 @@ let test_generator_rejects_outputs_at_address_asset_integer_name_field _ =
        "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_inputs_at_address_lovelace_and_asset _ =
+  let program = parse inputs_at_address_lovelace_asset_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_inputs_at_address.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM WITH LOVELACE AT LEAST MIN-LOVELACE OF OFFER-REDEEMER COUNT EXPECTED-COUNT OF OFFER-REDEEMER";
+  assert_contains rendered
+    "INPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM CONTAINING ASSET SOLD-POLICY-ID OF OFFER-REDEEMER SOLD-ASSET-NAME OF OFFER-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF OFFER-REDEEMER";
+  assert_contains spec
+    "def cabolData_owner_address_of_offer_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_min_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolBytes_sold_policy_id_of_offer_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_sold_asset_name_of_offer_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_quantity_of_offer_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInputsAtAddressLovelaceAtLeastCount";
+  assert_contains spec
+    "lovelaceOf input.txInInfoResolved.txOutValue >= minimum";
+  assert_contains spec
+    "def cabolInputsAtAddressAssetTotalQuantity";
+  assert_contains spec
+    "cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue";
+  assert_contains lean
+    "cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_offer_redeemer ctx";
+  assert_contains lean
+    "cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx";
+  assert_not_contains spec "opaque cabolData_owner_address_of_offer_datum";
+  assert_not_contains spec "opaque cabolInteger_min_lovelace_of_offer_redeemer";
+  assert_not_contains spec "opaque cabolTokenName_sold_asset_name_of_offer_redeemer"
+
+let test_generator_rejects_inputs_at_address_lovelace_bytes_minimum _ =
+  let program = parse inputs_at_address_lovelace_bad_minimum_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field MIN-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_inputs_at_address_asset_integer_name_field _ =
+  let program = parse inputs_at_address_asset_bad_name_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_outputs_at_script_hash_datum_field_redeemer_value _ =
   let program = parse outputs_at_script_datum_field_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -5889,6 +6052,12 @@ let suite =
       test_generated_outputs_at_address_asset_redeemer_fields;
     "generator_rejects_outputs_at_address_asset_integer_name_field" >::
       test_generator_rejects_outputs_at_address_asset_integer_name_field;
+    "generated_inputs_at_address_lovelace_and_asset" >::
+      test_generated_inputs_at_address_lovelace_and_asset;
+    "generator_rejects_inputs_at_address_lovelace_bytes_minimum" >::
+      test_generator_rejects_inputs_at_address_lovelace_bytes_minimum;
+    "generator_rejects_inputs_at_address_asset_integer_name_field" >::
+      test_generator_rejects_inputs_at_address_asset_integer_name_field;
     "generated_outputs_at_script_hash_datum_field_redeemer_value" >::
       test_generated_outputs_at_script_hash_datum_field_redeemer_value;
     "generated_outputs_at_script_hash_datum_from_replacing" >::

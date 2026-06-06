@@ -215,6 +215,21 @@ let show_predicate = function
         (show_operand script_hash)
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
+        (show_operand address)
+        (show_operand minimum)
+        (show_operand count)
+  | BlasterInputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       Printf.sprintf
@@ -384,9 +399,11 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashDatumFromCount _
   | BlasterOutputsAtScriptHashDatumHashCount _
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
+  | BlasterInputsAtAddressLovelaceAtLeastCount _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
+  | BlasterInputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressAssetTotalQuantity _ ->
       None
 
@@ -1162,7 +1179,21 @@ let placeholders_for_predicate ~program = function
        @ integer_placeholders_of_operand count, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterInputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand minimum
+       @ integer_placeholders_of_operand count, [],
+       [],
+       data_placeholders_of_operand address)
   | BlasterOutputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
+       [],
+       data_placeholders_of_operand address)
+  | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
        token_name_placeholders_of_operand asset_name,
@@ -1764,6 +1795,15 @@ def cabolOutputsAtAddressLovelaceAtLeastCount
           && lovelaceOf output.txOutValue >= minimum then 1 else 0)
       + cabolOutputsAtAddressLovelaceAtLeastCount expected minimum rest
 
+def cabolInputsAtAddressLovelaceAtLeastCount
+    (expected : Data)
+    (minimum : Integer) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expected input.txInInfoResolved
+          && lovelaceOf input.txInInfoResolved.txOutValue >= minimum then 1 else 0)
+      + cabolInputsAtAddressLovelaceAtLeastCount expected minimum rest
+
 def cabolAssetQuantityInTokens (name : TokenName) : List (Prod Data Data) -> Integer
   | [] => 0
   | (Data.B name', Data.I n) :: rest =>
@@ -1788,6 +1828,17 @@ def cabolOutputsAtAddressAssetTotalQuantity
         cabolAssetQuantityInValue cs name output.txOutValue
       else 0)
       + cabolOutputsAtAddressAssetTotalQuantity expected cs name rest
+
+def cabolInputsAtAddressAssetTotalQuantity
+    (expected : Data)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expected input.txInInfoResolved then
+        cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
+      else 0)
+      + cabolInputsAtAddressAssetTotalQuantity expected cs name rest
 
 def cabolOutputsAtScriptHashAssetTotalQuantity
     (scriptHash : ScriptHash)
@@ -2106,10 +2157,25 @@ let predicate_expr ~program = function
         (lean_data_operand address)
         (lean_integer_operand minimum)
         (lean_integer_operand count)
+  | BlasterInputsAtAddressLovelaceAtLeastCount
+      (address, minimum, count) ->
+      Printf.sprintf
+        "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
+        (lean_data_operand address)
+        (lean_integer_operand minimum)
+        (lean_integer_operand count)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
         "cabolOutputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_data_operand address)
+        (lean_bytes_operand policy_id)
+        (lean_token_name_operand asset_name)
+        (lean_integer_operand expected)
+  | BlasterInputsAtAddressAssetTotalQuantity
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs = %s"
         (lean_data_operand address)
         (lean_bytes_operand policy_id)
         (lean_token_name_operand asset_name)

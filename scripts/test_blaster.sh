@@ -3204,6 +3204,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster inputs-at-script asset theorem fixture generation${NC}"
 
+inputs_address_src="test/contracts/blaster_inputs_at_address_theorem_test.cabol"
+inputs_address_uplc="$TMPDIR/blaster_inputs_at_address_theorem_test.uplc"
+inputs_address_project="$TMPDIR/blaster-inputs-at-address"
+inputs_address_spec="$inputs_address_project/CabolBlaster/Spec.lean"
+inputs_address_theorems="$inputs_address_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$inputs_address_src" -o "$inputs_address_uplc" --blaster "$inputs_address_project" >/dev/null
+
+for path in \
+  "$inputs_address_project/lakefile.lean" \
+  "$inputs_address_project/lean-toolchain" \
+  "$inputs_address_project/CabolBlaster.lean" \
+  "$inputs_address_project/artifacts/blaster_inputs_at_address_theorem_test.uplc" \
+  "$inputs_address_project/artifacts/blaster_inputs_at_address_theorem_test.flat" \
+  "$inputs_address_project/artifacts/blaster_inputs_at_address_theorem_test.single-cbor.hex" \
+  "$inputs_address_spec" \
+  "$inputs_address_theorems" \
+  "$inputs_address_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster inputs-at-address artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_owner_address_of_offer_datum (ctx : ScriptContext) : Data :=' \
+  'def cabolInteger_min_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolTokenName_sold_asset_name_of_offer_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInputsAtAddressLovelaceAtLeastCount' \
+  'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
+  'def cabolInputsAtAddressAssetTotalQuantity' \
+  'cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue'
+do
+  if ! grep -qF "$expected" "$inputs_address_spec"; then
+    echo -e "${RED}missing inputs-at-address Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_address_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_owner_address_of_offer_datum' \
+  'opaque cabolInteger_min_lovelace_of_offer_redeemer' \
+  'opaque cabolTokenName_sold_asset_name_of_offer_redeemer'
+do
+  if grep -qF "$forbidden" "$inputs_address_spec"; then
+    echo -e "${RED}unexpected inputs-at-address Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$inputs_address_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_sees_owner_input' \
+  'cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_count_of_offer_redeemer ctx' \
+  'theorem spend_success_sees_owner_asset_input' \
+  'cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs = cabolInteger_expected_quantity_of_offer_redeemer ctx'
+do
+  if ! grep -qF "$expected" "$inputs_address_theorems"; then
+    echo -e "${RED}missing inputs-at-address Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_address_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster inputs-at-address theorem fixture generation${NC}"
+
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
 cert_project="$TMPDIR/blaster-cert-index"
@@ -4415,6 +4483,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec build${NC}"
 run_lake_project "$inputs_asset_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake inputs-at-script asset spec build${NC}"
+
+run_lake_project "$inputs_address_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake inputs-at-address spec build${NC}"
 
 run_lake_project "$cert_data_project" CabolBlaster.Spec
 
