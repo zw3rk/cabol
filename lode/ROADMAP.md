@@ -113,6 +113,11 @@ Output predicates can also count inline datum-field matches with
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`,
 lowering expected values as raw Plutus `Data` from literals or
 decoder-backed datum/redeemer fields.
+Output predicates can also count inline datum fields whose field value
+has a specific constructor tag with
+`OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
+lowering expected tags and counts from literals or decoder-backed
+integer datum/redeemer fields.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
 proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
@@ -123,7 +128,8 @@ test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
 vesting `CabolBlaster.Spec`, typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
-mint asset-total, output-count, output datum-field, output asset-total,
+mint asset-total, output-count, output datum-field, output datum-field-tag,
+output asset-total,
 cert-data-field, proposal-action-data-field, proposal-data-field,
 stake-credential-data-field, and voter-data-field
 `CabolBlaster.Spec` projects, then runs `lake update && lake build`
@@ -226,6 +232,10 @@ pinned proof dependencies.
   `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`
   against inline output datums, with selected script-hash constants
   and literal or decoder-backed raw `Data` expected values.
+  Output datum-field-tag theorems can assert
+  `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N CONSTR-TAG IS ...
+  COUNT ...` against inline output datums, with selected script-hash
+  constants and literal or decoder-backed integer tag/count operands.
   Certifying theorems can assert
   `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...`, using the current
   certificate from `ScriptInfo` rather than an opaque theorem input.

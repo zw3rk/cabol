@@ -127,6 +127,14 @@ let show_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_operand expected)
+        (show_operand count)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -229,7 +237,8 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsContainCount _
   | BlasterOutputsAtScriptHashCount _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
-  | BlasterOutputsAtScriptHashDatumFieldEqualsCount _ ->
+  | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _ ->
       None
 
 let validate_theorem_predicate_purposes program =
@@ -709,6 +718,11 @@ let placeholders_for_predicate = function
       ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash,
        data_placeholders_of_operand expected)
+  | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, _, expected, count) ->
+      ([], [], [], integer_placeholders_of_operand expected
+       @ integer_placeholders_of_operand count, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterCurrentPolicyIdIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentSpendingUtxoIs expected ->
@@ -1112,6 +1126,24 @@ def cabolOutputsAtScriptHashDatumFieldEqualsCount
           && cabolOutputInlineDatumFieldEquals idx expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumFieldEqualsCount scriptHash idx expected rest
 
+def cabolOutputInlineDatumFieldConstrTagIs (idx : Nat) (expected : Integer) (output : TxOut) : Bool :=
+  match output.txOutDatum with
+  | .OutputDatum (Data.Constr _ fields) =>
+      match fields[idx]? with
+      | some (Data.Constr tag _) => tag = expected
+      | _ => false
+  | _ => false
+
+def cabolOutputsAtScriptHashDatumFieldConstrTagCount
+    (scriptHash : ScriptHash)
+    (idx : Nat)
+    (expected : Integer) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasScriptAddress scriptHash output
+          && cabolOutputInlineDatumFieldConstrTagIs idx expected output then 1 else 0)
+      + cabolOutputsAtScriptHashDatumFieldConstrTagCount scriptHash idx expected rest
+
 def cabolAssetQuantityInTokens (name : TokenName) : List (Prod Data Data) -> Integer
   | [] => 0
   | (Data.B name', Data.I n) :: rest =>
@@ -1335,6 +1367,14 @@ let predicate_expr ~program = function
         (lean_script_hash_operand program script_hash)
         idx
         (lean_data_operand expected)
+        (lean_integer_operand count)
+  | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
+      (script_hash, idx, expected, count) ->
+      Printf.sprintf
+        "cabolOutputsAtScriptHashDatumFieldConstrTagCount %s %d (%s) ctx.scriptContextTxInfo.txInfoOutputs = %s"
+        (lean_script_hash_operand program script_hash)
+        idx
+        (lean_integer_operand expected)
         (lean_integer_operand count)
   | BlasterCurrentPolicyIdIs expected ->
       Printf.sprintf
