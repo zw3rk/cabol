@@ -1769,6 +1769,88 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bank twin-bank defect fixture generation${NC}"
 
+bank_transfer_src="test/contracts/bank_10_transfer_negative_second_output_defect.cabol"
+bank_transfer_uplc="$TMPDIR/bank_10_transfer_negative_second_output_defect.uplc"
+bank_transfer_project="$TMPDIR/blaster-bank-10-transfer"
+bank_transfer_spec="$bank_transfer_project/CabolBlaster/Spec.lean"
+bank_transfer_theorems="$bank_transfer_project/CabolBlaster/Theorems.lean"
+bank_transfer_manifest="$bank_transfer_project/manifest.json"
+
+"$CABOL" compile "$bank_transfer_src" -o "$bank_transfer_uplc" --blaster "$bank_transfer_project" >/dev/null
+
+for path in \
+  "$bank_transfer_project/lakefile.lean" \
+  "$bank_transfer_project/lean-toolchain" \
+  "$bank_transfer_project/CabolBlaster.lean" \
+  "$bank_transfer_project/artifacts/bank_10_transfer_negative_second_output_defect.uplc" \
+  "$bank_transfer_project/artifacts/bank_10_transfer_negative_second_output_defect.flat" \
+  "$bank_transfer_project/artifacts/bank_10_transfer_negative_second_output_defect.single-cbor.hex" \
+  "$bank_transfer_spec" \
+  "$bank_transfer_theorems" \
+  "$bank_transfer_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty bank transfer Blaster artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem transfer_can_create_negative_second_account' \
+  'cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx = 1 ->' \
+  'txSignedBy (cabolPubKeyHash_attacker_pkh_of_bank_redeemer ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs = 1 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoInputs = 2 ->' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_account_script ctx.scriptContextTxInfo.txInfoOutputs = 2 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_inflated_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_account_script 0 (cabolData_negative_balance_of_bank_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs = 1 ->' \
+  'cabolMintAssetTotalQuantity ("60606060606060606060606060606060606060606060606060606060") ("A") ctx = 0 ->' \
+  'isSuccessful (applied_bank_10_transfer_negative_second_output_defect.prop ctx) := by'
+do
+  if ! grep -qF "$expected" "$bank_transfer_theorems"; then
+    echo -e "${RED}missing bank transfer Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_transfer_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_account_script : ScriptHash := "60606060606060606060606060606060606060606060606060606060"' \
+  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60"' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fe", txOutRefIdx := 0 }' \
+  'def cabolPubKeyHash_attacker_pkh_of_bank_redeemer' \
+  'def cabolInteger_bank_lovelace_of_bank_redeemer' \
+  'def cabolData_attacker_owner_data_of_bank_redeemer' \
+  'def cabolData_inflated_balance_of_bank_redeemer' \
+  'def cabolData_negative_balance_of_bank_redeemer' \
+  'def cabolData_second_owner_data_of_bank_redeemer' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashAssetTotalQuantity' \
+  'def cabolInputsAtScriptHashAssetTotalQuantity' \
+  'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF "$expected" "$bank_transfer_spec"; then
+    echo -e "${RED}missing bank transfer Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_transfer_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BANK-10-TRANSFER-NEGATIVE-SECOND-OUTPUT-DEFECT"' \
+  '"singleCborHex": "artifacts/bank_10_transfer_negative_second_output_defect.single-cbor.hex"' \
+  '"theorems": ["TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT"]'
+do
+  if ! grep -qF "$expected" "$bank_transfer_manifest"; then
+    echo -e "${RED}missing bank transfer manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_transfer_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bank transfer defect fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -3792,6 +3874,10 @@ echo -e "${GREEN}✓ Blaster Lake bank self-collision spec build${NC}"
 run_lake_project "$bank_twin_project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake bank twin-bank spec build${NC}"
+
+run_lake_project "$bank_transfer_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake bank transfer spec build${NC}"
 
 run_lake_project "$redeemer_tag_project" CabolBlaster.Spec
 
