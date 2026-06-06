@@ -466,6 +466,7 @@ type blaster_theorem = {
 
 and blaster_conclusion =
   | BlasterAcceptsImplies of blaster_predicate list
+  | BlasterPredicatesImplyAccepts of blaster_predicate list
 
 and blaster_predicate =
   | BlasterTransactionSignedBy of operand

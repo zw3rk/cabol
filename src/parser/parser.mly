@@ -42,7 +42,7 @@ let expect_keyword expected actual =
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH KEY_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
 %token DATA WORKING_STORAGE LINKAGE
-%token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME
+%token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME SCRIPT ACCEPTS THEN
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
@@ -491,6 +491,9 @@ blaster_conclusion:
     preds = separated_nonempty_list(AND, blaster_predicate)
     DOT
     { BlasterAcceptsImplies preds }
+  | IF preds = separated_nonempty_list(AND, blaster_predicate)
+    then_kw script_kw accepts_kw DOT
+    { BlasterPredicatesImplyAccepts preds }
 
 blaster_predicate:
   | transaction = IDENTIFIER signed_kw BY signer = blaster_field_operand
@@ -708,13 +711,13 @@ context_kw:
   | id = IDENTIFIER { expect_keyword "CONTEXT" id }
 
 script_kw:
-  | id = IDENTIFIER { expect_keyword "SCRIPT" id }
+  | SCRIPT { () }
 
 accepts_kw:
-  | id = IDENTIFIER { expect_keyword "ACCEPTS" id }
+  | ACCEPTS { () }
 
 then_kw:
-  | id = IDENTIFIER { expect_keyword "THEN" id }
+  | THEN { () }
 
 signed_kw:
   | id = IDENTIFIER { expect_keyword "SIGNED" id }

@@ -92,6 +92,16 @@ This document summarizes the extended CABOL syntax features that have been imple
              OF CLAIM-DATUM.
   END-THEOREM.
   ```
+  Defect/exploit-style obligations can use the opposite implication:
+  ```cobol
+  THEOREM UNLOCK-CONTEXT-IMPLIES-ACCEPTS.
+     FOR SPENDING.
+     ASSUME VALID LEDGER CONTEXT.
+     IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+         AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP
+        THEN SCRIPT ACCEPTS.
+  END-THEOREM.
+  ```
 - **Status**: `cabol compile --blaster DIR` emits a Lake project
   with UPLC artifacts, generated `Spec.lean`, and generated
   `Theorems.lean`; theorem predicates can use COBOL `OF`

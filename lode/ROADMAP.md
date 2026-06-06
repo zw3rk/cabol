@@ -76,6 +76,9 @@ token-name quantities in `txInfoMint`, with literal or
 decoder-backed policy-id, asset-name, and integer quantity operands.
 `CURRENT-POLICY-ID` remains a first-class policy operand and lowers
 through `ownCurrencySymbol`.
+`IF ... THEN SCRIPT ACCEPTS.` is supported for defect/exploit-style
+acceptance obligations with predicate antecedents, complementing the
+existing `IF SCRIPT ACCEPTS THEN ...` safety direction.
 Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
 literal values or decoder-backed integer fields, and
 `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
@@ -153,7 +156,8 @@ The Nix dev shell includes `elan`, `cvc5`, and `z3`; `flake check`
 has a `blaster-requirements` check for that tooling surface. `make
 test-blaster` validates the richer generated vesting artifacts and
 will run Lake when available: it typechecks the rich predicate-bearing
-vesting `CabolBlaster.Spec`, typechecks the decoder-backed
+vesting and accepts-from-predicates `CabolBlaster.Spec` projects,
+typechecks the decoder-backed
 input-UTxO, reference-input-UTxO, current-spending-UTxO,
 mint asset-total, output-count, output datum-field, output datum-field-tag,
 output datum-hash, output asset-total,
@@ -309,7 +313,8 @@ pinned proof dependencies.
   decoder-backed policy-id, asset-name, and integer quantity fields;
   the `CURRENT-POLICY-ID` policy operand remains supported.
   Spending datum fields and redeemer fields, including
-  nested group fields, are decoder-backed, and a generated
+  nested group fields, are decoder-backed, `IF ... THEN SCRIPT ACCEPTS.`
+  can express defect/exploit-style acceptance obligations, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.
   Deferred follow-up: generate Lean decoders for any remaining

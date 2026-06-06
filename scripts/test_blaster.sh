@@ -213,6 +213,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster theorem proof fixture generation${NC}"
 
+accepts_src="test/contracts/blaster_accepts_from_predicates_theorem_test.cabol"
+accepts_uplc="$TMPDIR/blaster_accepts_from_predicates_theorem_test.uplc"
+accepts_project="$TMPDIR/blaster-accepts-from-predicates"
+accepts_spec="$accepts_project/CabolBlaster/Spec.lean"
+accepts_theorems="$accepts_project/CabolBlaster/Theorems.lean"
+accepts_manifest="$accepts_project/manifest.json"
+
+"$CABOL" compile "$accepts_src" -o "$accepts_uplc" --blaster "$accepts_project" >/dev/null
+
+for path in \
+  "$accepts_project/lakefile.lean" \
+  "$accepts_project/lean-toolchain" \
+  "$accepts_project/CabolBlaster.lean" \
+  "$accepts_project/artifacts/blaster_accepts_from_predicates_theorem_test.uplc" \
+  "$accepts_project/artifacts/blaster_accepts_from_predicates_theorem_test.flat" \
+  "$accepts_project/artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex" \
+  "$accepts_spec" \
+  "$accepts_theorems" \
+  "$accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster accepts-from-predicates artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem unlock_context_implies_accepts' \
+  'validScriptContext ctx ->' \
+  'txSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx.scriptContextTxInfo = true ->' \
+  'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
+  'isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF "$expected" "$accepts_theorems"; then
+    echo -e "${RED}missing accepts-from-predicates Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolPubKeyHash_beneficiary_pkh' \
+  'match cabolDatumBytesPathField [0] ctx with' \
+  'def cabolInteger_deadline_timestamp' \
+  'match cabolDatumIntegerPathField [1] ctx with'
+do
+  if ! grep -qF "$expected" "$accepts_spec"; then
+    echo -e "${RED}missing accepts-from-predicates Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-ACCEPTS-FROM-PREDICATES-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
+  '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF "$expected" "$accepts_manifest"; then
+    echo -e "${RED}missing accepts-from-predicates manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster accepts-from-predicates theorem fixture generation${NC}"
+
 redeemer_src="test/contracts/blaster_redeemer_theorem_test.cabol"
 redeemer_uplc="$TMPDIR/blaster_redeemer_theorem_test.uplc"
 redeemer_project="$TMPDIR/blaster-redeemer"
@@ -1974,6 +2042,10 @@ fi
 run_lake_project "$project" CabolBlaster.Spec
 
 echo -e "${GREEN}✓ Blaster Lake rich predicate spec build${NC}"
+
+run_lake_project "$accepts_project" CabolBlaster.Spec
+
+echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec build${NC}"
 
 run_lake_project "$mint_asset_project" CabolBlaster.Spec
 

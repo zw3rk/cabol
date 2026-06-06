@@ -93,7 +93,9 @@ Current 2026-06-05 syntax / maintenance round:
     validity-range end-before checks, then
     writes theorem declarations discharged with `by blaster`. The
     theorem language also accepts `IF SCRIPT ACCEPTS THEN TRUE.`
-    for proof-pipeline smoke obligations, and minting theorems can
+    for proof-pipeline smoke obligations and
+    `IF ... THEN SCRIPT ACCEPTS.` for exploit/defect-style
+    acceptance obligations with predicate antecedents. Minting theorems can
     assert `CURRENT-POLICY-ID IS ...` against decoder-backed redeemer
     bytes fields or literal policy ids. Certifying theorems can assert
     `CURRENT-CERT-INDEX IS ...` against literal values or
@@ -190,7 +192,7 @@ Current 2026-06-05 syntax / maintenance round:
     unconstrained opaque Lean declarations. `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
-    decoder-backed input-UTxO, reference-input-UTxO,
+    accepts-from-predicates, decoder-backed input-UTxO, reference-input-UTxO,
     current-spending-UTxO,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-field-tag, output datum-hash, output asset-total,

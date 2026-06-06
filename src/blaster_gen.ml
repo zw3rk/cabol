@@ -232,6 +232,9 @@ let show_conclusion = function
   | BlasterAcceptsImplies predicates ->
       Printf.sprintf "SCRIPT ACCEPTS THEN %s"
         (String.concat " AND " (List.map show_predicate predicates))
+  | BlasterPredicatesImplyAccepts predicates ->
+      Printf.sprintf "%s THEN SCRIPT ACCEPTS"
+        (String.concat " AND " (List.map show_predicate predicates))
 
 let predicate_required_purpose = function
   | BlasterCurrentSpendingUtxoIs _ -> Some Spending
@@ -295,6 +298,8 @@ let validate_theorem_predicate_purposes program =
   in
   let check_conclusion theorem = function
     | BlasterAcceptsImplies predicates ->
+        List.iter (check_predicate theorem) predicates
+    | BlasterPredicatesImplyAccepts predicates ->
         List.iter (check_predicate theorem) predicates
   in
   List.iter
@@ -935,6 +940,13 @@ let placeholders_for_predicate = function
 let placeholders_for_theorem theorem =
   match theorem.conclusion with
   | BlasterAcceptsImplies predicates ->
+      List.fold_left
+        (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) pred ->
+           let p, b, tn, i, u, s, d = placeholders_for_predicate pred in
+           (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
+            u @ utxos, s @ scripts, d @ datas))
+        ([], [], [], [], [], [], []) predicates
+  | BlasterPredicatesImplyAccepts predicates ->
       List.fold_left
         (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) pred ->
            let p, b, tn, i, u, s, d = placeholders_for_predicate pred in
@@ -1745,12 +1757,22 @@ let predicate_expr ~program = function
 
 let conclusion_expr ~program = function
   | BlasterAcceptsImplies predicates ->
-      match List.map (predicate_expr ~program) predicates with
+      let exprs = List.map (predicate_expr ~program) predicates in
+      (match exprs with
       | [] -> "True"
       | [ p ] -> p
       | ps ->
           Printf.sprintf "(%s)"
-            (String.concat "\n     /\\ " ps)
+            (String.concat "\n     /\\ " ps))
+  | BlasterPredicatesImplyAccepts _ ->
+      invalid_arg
+        "BlasterPredicatesImplyAccepts does not have an accept-implies conclusion expression"
+
+let hypothesis_lines ~program predicates =
+  predicates
+  |> List.map (fun pred ->
+       Printf.sprintf "    %s ->\n" (predicate_expr ~program pred))
+  |> String.concat ""
 
 let theorem_source ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
@@ -1758,8 +1780,10 @@ let theorem_source ~program applied_name theorem =
     if theorem.assume_valid_context then "    validScriptContext ctx ->\n"
     else ""
   in
-  Printf.sprintf
-    {|/--
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ ->
+      Printf.sprintf
+        {|/--
 CABOL theorem `%s`.
 
 Source-level statement:
@@ -1777,6 +1801,25 @@ theorem %s :
     context_hypothesis
     applied_name
     (conclusion_expr ~program theorem.conclusion)
+  | BlasterPredicatesImplyAccepts predicates ->
+      Printf.sprintf
+        {|/--
+CABOL theorem `%s`.
+
+Source-level statement:
+  %s
+-/
+theorem %s :
+  forall (ctx : ScriptContext),
+%s%s    isSuccessful (%s.prop ctx) := by
+  blaster (timeout: 10)
+|}
+        theorem.theorem_name
+        (show_conclusion theorem.conclusion)
+        theorem_name
+        context_hypothesis
+        (hypothesis_lines ~program predicates)
+        applied_name
 
 let lean_toolchain = "leanprover/lean4:v4.24.0"
 

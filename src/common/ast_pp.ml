@@ -758,6 +758,10 @@ let show_blaster_conclusion = function
       Printf.sprintf "IF SCRIPT ACCEPTS\n       THEN %s."
         (String.concat "\n        AND "
            (List.map show_blaster_predicate predicates))
+  | BlasterPredicatesImplyAccepts predicates ->
+      Printf.sprintf "IF %s\n       THEN SCRIPT ACCEPTS."
+        (String.concat "\n        AND "
+           (List.map show_blaster_predicate predicates))
 
 let show_blaster_theorem theorem =
   let purpose =
