@@ -257,13 +257,14 @@ pinned proof dependencies.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   challenge contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
-  CABOL contracts, and prove each translated defect with Blaster from
-  theorem annotations inside the relevant `.cabol` source. The CABOL
-  compiler should then have `cabol compile --blaster` emit the proof
-  project that demonstrates the specific defect for that source file;
-  keep those defect theorems in source, not in detached proof notes.
-  Keep the corpus organized so each translated challenge can be
-  regenerated and checked independently.
+  CABOL contracts. For each translated challenge, encode the defect
+  theorem inside that challenge's own `.cabol` source using its
+  `VERIFICATION DIVISION` / `BLASTER SECTION`, then have
+  `cabol compile --blaster` emit the proof project that demonstrates
+  the specific defect for that source file. Keep those defect
+  theorems in source, not in detached proof notes. Keep the corpus
+  organized so each translated challenge can be regenerated and
+  checked independently.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .
