@@ -3743,6 +3743,7 @@ let manifest_json_with_prep_fuel_with_profile
   "lean": {
     "toolchain": %S,
     "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
     "spec": "CabolBlaster/Spec.lean",
     "prepared": "CabolBlaster/Prepared.lean",
     "obligations": "CabolBlaster/Obligations.lean",
@@ -3901,6 +3902,12 @@ lake build CabolBlaster.Spec
 lake build CabolBlaster.Obligations
 lake build CabolBlaster.Theorems
 lake build CabolBlaster.Diagnostics
+```
+
+To build the package root that imports every generated module:
+
+```sh
+lake build CabolBlaster
 ```
 
 Default `#prep_uplc` fuel: `%d`

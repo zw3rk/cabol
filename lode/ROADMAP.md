@@ -266,10 +266,14 @@ obligations module as
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
 `Diagnostics`. It also records the Lake module build targets under
 `lean.buildTargets` so tooling can build generated projects directly
-from `manifest.json`. `scripts/run_blaster_manifest.sh` is the
+from `manifest.json`, and records the aggregate package build under
+`lean.rootTarget`. `scripts/run_blaster_manifest.sh` is the
 manifest-driven runner for that field, with dry-run support, optional
 target overrides, per-Lake-command timeout, and the same `nix develop
 ... --command lake` fallback used by the strict Blaster test path.
+Target overrides are rejected unless they are declared by
+`lean.buildTargets` or `lean.rootTarget`, keeping proof automation tied
+to generated manifest metadata.
 The optional Lake phase in `scripts/test_blaster.sh` and the required
 Lake phase in `scripts/test_blaster_smoke_strict.sh` both delegate to
 that runner, so test gates and external proof automation use the same

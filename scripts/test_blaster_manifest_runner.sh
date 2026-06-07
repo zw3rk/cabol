@@ -35,10 +35,12 @@ mkdir -p "$project"
 cat > "$project/manifest.json" <<'JSON'
 {
   "lean": {
+    "rootTarget": "CabolBlaster",
     "buildTargets": [
       "CabolBlaster.Spec",
       "CabolBlaster.Obligations",
-      "CabolBlaster.Theorems"
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics"
     ]
   }
 }
@@ -53,6 +55,21 @@ assert_contains "$output" "DRY-RUN build CabolBlaster.Theorems: lake build Cabol
 override_output=$("$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics)
 assert_contains "$override_output" "DRY-RUN update: lake update"
 assert_contains "$override_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
+root_output=$("$RUNNER" --dry-run "$project" CabolBlaster)
+assert_contains "$root_output" "DRY-RUN update: lake update"
+assert_contains "$root_output" "DRY-RUN build CabolBlaster: lake build CabolBlaster"
+
+if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
+  fail "runner accepted an undeclared target override"
+fi
+unknown_output=$(cat "$tmpdir/unknown.out")
+assert_contains "$unknown_output" "Blaster Lake target is not declared by manifest:"
+assert_contains "$unknown_output" "CabolBlaster.Unknown"
+assert_contains "$unknown_output" "allowed targets: CabolBlaster.Spec CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics CabolBlaster"
+
+extra_output=$(BLASTER_ALLOW_EXTRA_TARGETS=1 "$RUNNER" --dry-run "$project" CabolBlaster.Unknown)
+assert_contains "$extra_output" "DRY-RUN build CabolBlaster.Unknown: lake build CabolBlaster.Unknown"
 
 bad_project="$tmpdir/bad-project"
 mkdir -p "$bad_project"

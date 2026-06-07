@@ -5517,6 +5517,7 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
   assert_contains manifest {|"solverTimeoutSeconds": 10|};
+  assert_contains manifest {|"rootTarget": "CabolBlaster"|};
   assert_contains manifest {|"proofPreparation": {|};
   assert_contains manifest {|"recursiveUplc": false|};
   assert_contains manifest {|"recursiveListWalker": false|};
@@ -5670,6 +5671,9 @@ let test_generated_readme_records_runbook _ =
     "scripts/run_blaster_manifest.sh path/to/blaster-project";
   assert_contains readme
     "The runner reads `lean.buildTargets` from `manifest.json`";
+  assert_contains readme
+    "To build the package root that imports every generated module:";
+  assert_contains readme "lake build CabolBlaster";
   assert_contains readme "lake build CabolBlaster.Obligations";
   assert_contains readme "lake build CabolBlaster.Diagnostics";
   assert_contains readme "Default `#prep_uplc` fuel: `10000`";

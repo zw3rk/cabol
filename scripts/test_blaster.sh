@@ -102,6 +102,8 @@ validate_all_manifest_json() {
       '# CABOL Blaster Project' \
       'scripts/run_blaster_manifest.sh path/to/blaster-project' \
       'The runner reads `lean.buildTargets` from `manifest.json`' \
+      'To build the package root that imports every generated module:' \
+      'lake build CabolBlaster' \
       'lake build CabolBlaster.Spec' \
       'lake build CabolBlaster.Obligations' \
       'lake build CabolBlaster.Theorems' \

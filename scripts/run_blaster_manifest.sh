@@ -25,12 +25,16 @@ Usage: scripts/run_blaster_manifest.sh [--dry-run] PROJECT_DIR [TARGET...]
 Runs `lake update` and then `lake build TARGET` for each target.
 When TARGET arguments are omitted, targets are read from
 PROJECT_DIR/manifest.json at lean.buildTargets.
+When TARGET arguments are provided, each target must be listed in
+lean.buildTargets or match lean.rootTarget.
 
 Environment:
   BLASTER_RUN_DRY_RUN=1          Print commands without running Lake.
   BLASTER_LAKE_TIMEOUT_SECONDS   Wall-clock timeout per Lake command.
   BLASTER_LAKE_QUIET_NIX_FALLBACK=1
                                   Do not print the nix fallback notice.
+  BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
+                                  by the manifest.
   LAKE                           Lake executable override.
 EOF
 }
@@ -85,6 +89,32 @@ for target in targets:
 PY
 )
 
+readarray -t manifest_allowed_targets < <("$PYTHON3" - "$manifest" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    manifest = json.load(handle)
+
+lean = manifest.get("lean", {})
+targets = lean.get("buildTargets")
+if not isinstance(targets, list) or not targets:
+    raise SystemExit("manifest lean.buildTargets is missing or empty")
+
+for target in targets:
+    if not isinstance(target, str) or not target:
+        raise SystemExit("manifest lean.buildTargets must contain non-empty strings")
+    print(target)
+
+root_target = lean.get("rootTarget")
+if root_target is not None:
+    if not isinstance(root_target, str) or not root_target:
+        raise SystemExit("manifest lean.rootTarget must be a non-empty string")
+    print(root_target)
+PY
+)
+
 if [ "$#" -gt 0 ]; then
   targets=("$@")
 else
@@ -94,6 +124,25 @@ fi
 if [ "${#targets[@]}" -eq 0 ]; then
   echo -e "${RED}no Blaster Lake targets selected${NC}" >&2
   exit 1
+fi
+
+if [ "$#" -gt 0 ] && \
+   [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "1" ] && \
+   [ "${BLASTER_ALLOW_EXTRA_TARGETS:-0}" != "true" ]; then
+  for target in "${targets[@]}"; do
+    found=0
+    for allowed in "${manifest_allowed_targets[@]}"; do
+      if [ "$target" = "$allowed" ]; then
+        found=1
+        break
+      fi
+    done
+    if [ "$found" -eq 0 ]; then
+      echo -e "${RED}Blaster Lake target is not declared by manifest:${NC} $target" >&2
+      echo "allowed targets: ${manifest_allowed_targets[*]}" >&2
+      exit 1
+    fi
+  done
 fi
 
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
