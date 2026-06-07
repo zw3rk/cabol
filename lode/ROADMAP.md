@@ -463,7 +463,15 @@ two raw redeemer fields with `EVALUATE MATCHING`, checks them with
 EQ-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
 Lake. This gives the first strict proof target for current-redeemer
 raw `DATA-FIELD ... EQUAL TO ...` predicates.
-`blaster_redeemer_equals_accepts_theorem_test` is the fifth strict
+`blaster_redeemer_field_compare_accepts_theorem_test` is the fifth
+strict validator-backed predicate proof target: the validator binds
+the current redeemer's integer payload with `EVALUATE MATCHING`,
+accepts only when it is not below the decoded lower bound, states
+`CURRENT-REDEEMER DATA-FIELD 1 IS NOT LESS THAN LOWER-BOUND OF
+CMP-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
+Lake. This promotes current-redeemer raw `DATA-FIELD ...`
+integer-comparison predicates into the strict proof smoke set.
+`blaster_redeemer_equals_accepts_theorem_test` is the sixth strict
 validator-backed predicate proof target: the validator compares the
 whole raw redeemer with the spending datum via `CALL "data-equals"`,
 states `IF SCRIPT ACCEPTS THEN CURRENT-REDEEMER IS EQ-DATUM`, and
@@ -471,7 +479,8 @@ reaches Blaster `Valid` under Lake. This covers whole-current-redeemer
 equality in the success-implies-predicate direction. The strict smoke
 script proves the deadline/time-range acceptance, redeemer-tag
 acceptance, redeemer-field-tag acceptance, redeemer-field-equality
-acceptance, and whole-redeemer equality safety theorems. Generated theorem
+acceptance, redeemer-field integer-comparison acceptance, and
+whole-redeemer equality safety theorems. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
@@ -535,16 +544,17 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_tag_accepts_theorem_test`, and
 `blaster_redeemer_field_tag_accepts_theorem_test`, and
 `blaster_redeemer_field_equals_accepts_theorem_test`, and
+`blaster_redeemer_field_compare_accepts_theorem_test`, and
 `blaster_redeemer_equals_accepts_theorem_test`, sets
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all five
-projects, thereby validating five validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all six
+projects, thereby validating six validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the five smoke labels for focused Lake runs during proof work. Evidence
+the six smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -563,7 +573,12 @@ command with `BLASTER_SMOKE_CASES=redeemer-field-equals-accepts` built
 all four generated Lean modules for
 `blaster_redeemer_field_equals_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the current-redeemer data-field equality
-acceptance theorem. Evidence recorded 2026-06-07: a focused manifest run
+acceptance theorem. Evidence recorded 2026-06-07: the same focused
+command with `BLASTER_SMOKE_CASES=redeemer-field-compare-accepts` built
+all four generated Lean modules for
+`blaster_redeemer_field_compare_accepts_theorem_test`; the theorem
+build reported `✅ Valid` for the current-redeemer data-field
+integer-comparison acceptance theorem. Evidence recorded 2026-06-07: a focused manifest run
 built all four generated Lean modules for
 `blaster_redeemer_equals_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the whole-current-redeemer equality safety
