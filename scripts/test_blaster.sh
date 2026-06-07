@@ -5589,6 +5589,71 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster cert-index theorem fixture generation${NC}"
 
+cert_accepts_src="test/contracts/blaster_cert_index_accepts_theorem_test.cabol"
+cert_accepts_uplc="$TMPDIR/blaster_cert_index_accepts_theorem_test.uplc"
+cert_accepts_project="$TMPDIR/blaster-cert-index-accepts"
+cert_accepts_spec="$cert_accepts_project/CabolBlaster/Spec.lean"
+cert_accepts_theorems="$cert_accepts_project/CabolBlaster/Theorems.lean"
+cert_accepts_manifest="$cert_accepts_project/manifest.json"
+
+"$CABOL" compile "$cert_accepts_src" -o "$cert_accepts_uplc" --blaster "$cert_accepts_project" >/dev/null
+
+for path in \
+  "$cert_accepts_project/lakefile.lean" \
+  "$cert_accepts_project/lean-toolchain" \
+  "$cert_accepts_project/CabolBlaster.lean" \
+  "$cert_accepts_project/artifacts/blaster_cert_index_accepts_theorem_test.uplc" \
+  "$cert_accepts_project/artifacts/blaster_cert_index_accepts_theorem_test.flat" \
+  "$cert_accepts_project/artifacts/blaster_cert_index_accepts_theorem_test.single-cbor.hex" \
+  "$cert_accepts_spec" \
+  "$cert_accepts_theorems" \
+  "$cert_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster cert-index accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_cert_index_of_cert_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentCertIndexIs' \
+  '| .CertifyingScript idx _ => idx = expected'
+do
+  if ! grep -qF -- "$expected" "$cert_accepts_spec"; then
+    echo -e "${RED}missing cert-index accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem cert_index_implies_accepts' \
+  'cabolCurrentCertIndexIs (cabolInteger_expected_cert_index_of_cert_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_cert_index_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$cert_accepts_theorems"; then
+    echo -e "${RED}missing cert-index accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-CERT-INDEX-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_cert_index_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["CERT-INDEX-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$cert_accepts_manifest"; then
+    echo -e "${RED}missing cert-index accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster cert-index accepts theorem fixture generation${NC}"
+
 cert_index_compare_src="test/contracts/blaster_cert_index_comparison_theorem_test.cabol"
 cert_index_compare_uplc="$TMPDIR/blaster_cert_index_comparison_theorem_test.uplc"
 cert_index_compare_project="$TMPDIR/blaster-cert-index-comparison"
