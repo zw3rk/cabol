@@ -84,8 +84,9 @@ Current 2026-06-05 syntax / maintenance round:
     contracts. `cabol compile --blaster DIR` emits a focused
     Lake project scaffold with textual UPLC, flat bytes,
     single-CBOR hex, `manifest.json`,
-    `CabolBlaster/Spec.lean`, `CabolBlaster/Obligations.lean`,
-    `CabolBlaster/Theorems.lean`, and `CabolBlaster/Diagnostics.lean`.
+    `CabolBlaster/Spec.lean`, `CabolBlaster/Prepared.lean`,
+    `CabolBlaster/Obligations.lean`, `CabolBlaster/Theorems.lean`,
+    and `CabolBlaster/Diagnostics.lean`.
     The generated Lean now uses the
     current V3 `ScriptContext` API, emits reusable predicate helpers
     for selected UTxO consumption, current-policy mint asset counts,
@@ -366,11 +367,12 @@ Current 2026-06-05 syntax / maintenance round:
     `VALIDATE SIGNATURE OF BENEFICIARY-PKH` and states
     `TRANSACTION SIGNED BY BENEFICIARY-PKH THEN SCRIPT ACCEPTS`.
     Artifact checks validate the generated theorem, helper, and
-    manifest text, but a 2026-06-07 Lake run reached
-    `CabolBlaster.Spec` and then spent several minutes compiling
-    `CabolBlaster.Obligations`; do not promote it to the strict proof
-    gate until obligation generation/elaboration is reduced or the
-    proof completes within the bounded Lake window.
+    manifest text. After the `Prepared.lean` / `Obligations.lean`
+    split, a 2026-06-07 Lake run built
+    `CabolBlaster.Obligations` in a few seconds but spent several
+    minutes in `CabolBlaster.Prepared`; do not promote it to the strict
+    proof gate until `#prep_uplc` preparation completes within the
+    bounded Lake window or the validator lowering is reduced.
     `blaster_output_count_accepts_theorem_test` adds the analogous
     validator-backed proof-promotion fixture for output cardinality:
     the validator calls `count-tx-outputs-at-script`, rejects unless
@@ -378,8 +380,10 @@ Current 2026-06-05 syntax / maintenance round:
     `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS`.
     Artifact checks validate that this lowers through
     `cabolIntegerEquals (cabolOutputsAtScriptHashCount ...) (1)` and
-    records theorem diagnostics in the generated manifest; it is not
-    yet a strict proof target.
+    records theorem diagnostics in the generated manifest. A
+    2026-06-07 post-split Lake run likewise built
+    `CabolBlaster.Obligations` quickly but then sat in
+    `CabolBlaster.Prepared`; it is not yet a strict proof target.
     `blaster_redeemer_tag_accepts_theorem_test` is now the second
     strict validator-backed predicate proof target: it branches on the
     current redeemer constructor with `EVALUATE MATCHING`, states
@@ -458,15 +462,16 @@ Current 2026-06-05 syntax / maintenance round:
     treat the 200-fuel counterexample as CEK fuel exhaustion unless it
     reproduces at a sufficient prep fuel. A 2026-06-07 exploratory run
     of `blaster_accepts_from_predicates_theorem_test` with prep fuel
-    10000 did not reach the theorem tactic quickly enough to promote:
-    it spent several minutes in `CabolBlaster.Obligations` before being
-    stopped.
+    10000 did not reach the theorem tactic quickly enough to promote
+    before the `Prepared.lean` split; this fixture still needs a
+    post-split full proof rerun.
     A 2026-06-07 exploratory run of
     `blaster_signature_accepts_theorem_test` with prep fuel 10000 and
-    solver timeout 3 likewise compiled `CabolBlaster.Spec` but did not
-    finish `CabolBlaster.Obligations` within several minutes, despite
-    the source theorem containing only the single-signature predicate
-    mirrored by `VALIDATE SIGNATURE`.
+    solver timeout 3 now builds `CabolBlaster.Obligations` quickly
+    after the module split, but a full proof run spent several minutes
+    in `CabolBlaster.Prepared`, despite the source theorem containing
+    only the single-signature predicate mirrored by
+    `VALIDATE SIGNATURE`.
     Direct proof-friendly balance lowering remains deferred because
     `isBalanced`, fee-coverage, and order-based lovelace equality
     helpers still hit Blaster's unsupported `Eq` path, but balance is
@@ -528,10 +533,12 @@ Current 2026-06-05 syntax / maintenance round:
     and `blaster_redeemer_field_tag_accepts_theorem_test` with prep
     fuel 10000 and `blaster_redeemer_field_equals_accepts_theorem_test`
     with prep fuel 10000 and requires Lake, via the flake when needed,
-    to build `CabolBlaster` and `CabolBlaster.Diagnostics` for all
+    to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
     four projects, which validates four validator-backed
-    predicate-bearing theorems plus their shared
-    `CabolBlaster.Obligations` modules. The `blaster-requirements` flake check
+    predicate-bearing theorems while reporting whether a future failure
+    is in UPLC preparation, source obligation lowering, theorem
+    proving, or diagnostics. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):

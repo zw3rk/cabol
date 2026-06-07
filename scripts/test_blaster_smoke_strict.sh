@@ -82,7 +82,9 @@ build_smoke() {
   (
     cd "$project"
     run_lake "$label update" "${LAKE_CMD[@]}" update
-    run_lake "$label build CabolBlaster" "${LAKE_CMD[@]}" build CabolBlaster
+    run_lake "$label build CabolBlaster.Prepared" "${LAKE_CMD[@]}" build CabolBlaster.Prepared
+    run_lake "$label build CabolBlaster.Obligations" "${LAKE_CMD[@]}" build CabolBlaster.Obligations
+    run_lake "$label build CabolBlaster.Theorems" "${LAKE_CMD[@]}" build CabolBlaster.Theorems
     run_lake "$label build CabolBlaster.Diagnostics" "${LAKE_CMD[@]}" build CabolBlaster.Diagnostics
   )
 }

@@ -325,11 +325,12 @@ obligations compile. A focused
 proof-promotion target: the validator performs
 `VALIDATE SIGNATURE OF BENEFICIARY-PKH` and the source theorem states
 `TRANSACTION SIGNED BY BENEFICIARY-PKH THEN SCRIPT ACCEPTS`. Artifact
-checks validate its generated theorem, helper, and manifest text, but a
-2026-06-07 Lake run reached `CabolBlaster.Spec` and then spent several
-minutes compiling `CabolBlaster.Obligations`; keep it out of the
-strict proof gate until obligation generation/elaboration is reduced or
-the proof completes within the bounded Lake window.
+checks validate its generated theorem, helper, and manifest text. After
+the `Prepared.lean` / `Obligations.lean` split, a 2026-06-07 Lake run
+built `CabolBlaster.Obligations` in a few seconds but spent several
+minutes in `CabolBlaster.Prepared`; keep it out of the strict proof
+gate until `#prep_uplc` preparation completes within the bounded Lake
+window or validator lowering is reduced.
 `blaster_output_count_accepts_theorem_test` adds the analogous
 validator-backed proof-promotion fixture for output cardinality: the
 validator calls `count-tx-outputs-at-script`, rejects unless the
@@ -337,7 +338,9 @@ selected script hash has exactly one output, and states
 `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS`.
 Artifact checks validate that this lowers through
 `cabolIntegerEquals (cabolOutputsAtScriptHashCount ...) (1)` and
-records theorem diagnostics in the generated manifest; it is not yet a
+records theorem diagnostics in the generated manifest. A 2026-06-07
+post-split Lake run built its source obligations quickly, but the full
+`CabolBlaster` build sat in `CabolBlaster.Prepared`; it is not yet a
 strict proof target.
 `blaster_redeemer_tag_accepts_theorem_test` is now the second strict
 validator-backed predicate proof target: it branches on the current
@@ -409,16 +412,17 @@ obligation. Treat the 200-fuel counterexample as a CEK fuel-exhaustion
 artifact unless it reproduces at a sufficient prep fuel. A 2026-06-07
 exploratory run of the richer
 `blaster_accepts_from_predicates_theorem_test` at prep fuel 10000 did
-not reach the theorem tactic quickly enough to promote; it spent
-several minutes in the generated obligations module before being
-stopped. Direct balance lowering remains deferred because `isBalanced`,
+not reach the theorem tactic quickly enough to promote before the
+`Prepared.lean` split; it still needs a post-split full proof rerun.
+Direct balance lowering remains deferred because `isBalanced`,
 fee-coverage, and order-based lovelace equality helper experiments
 still hit Blaster's unsupported `Eq` path, but it is not currently
 proven to be the cause of this narrow lowered-fuel falsification.
 A 2026-06-07 exploratory run of
 `blaster_signature_accepts_theorem_test` with prep fuel 10000 and
-solver timeout 3 likewise compiled `CabolBlaster.Spec` but did not
-finish `CabolBlaster.Obligations` within several minutes.
+solver timeout 3 now builds `CabolBlaster.Obligations` quickly after
+the module split, but a full proof run spent several minutes in
+`CabolBlaster.Prepared`.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
@@ -430,10 +434,11 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_field_tag_accepts_theorem_test`, and
 `blaster_redeemer_field_equals_accepts_theorem_test`, sets
 `#prep_uplc` fuel to 10000, and requires Lake to build
-`CabolBlaster` plus diagnostics for all four projects, thereby
-validating four
-validator-backed predicate-bearing theorems and their shared
-obligations modules through the flake. Use that target for
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all four
+projects, thereby validating four validator-backed predicate-bearing
+theorems while reporting whether failures occur in UPLC preparation,
+source obligations, theorem proving, or diagnostics. Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations
 matrix once the Lake build is allowed to fetch the pinned proof
