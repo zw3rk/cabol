@@ -447,7 +447,14 @@ generates `blaster_deadline_accepts_theorem_test` and
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all four
 projects, thereby validating four validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
-source obligations, theorem proving, or diagnostics. Use that target for
+source obligations, theorem proving, or diagnostics. Set
+`BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
+the four smoke labels for focused Lake runs during proof work. Evidence
+recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
+`blaster_deadline_accepts_theorem_test`; the theorem build reported
+`✅ Valid`. Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations
 matrix once the Lake build is allowed to fetch the pinned proof

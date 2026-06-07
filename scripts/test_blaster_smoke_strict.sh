@@ -34,6 +34,7 @@ fi
 
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
+BLASTER_SMOKE_CASES=${BLASTER_SMOKE_CASES:-all}
 LAKE_CMD=()
 if [ -n "$LAKE" ]; then
   if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
@@ -65,6 +66,27 @@ run_lake() {
   "$@"
 }
 
+case_requested() {
+  local label=$1
+  local requested
+  local requested_case
+
+  if [ "$BLASTER_SMOKE_CASES" = "all" ]; then
+    return 0
+  fi
+
+  IFS=',' read -r -a requested <<< "$BLASTER_SMOKE_CASES"
+  for requested_case in "${requested[@]}"; do
+    if [ "$requested_case" = "$label" ]; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+ran_case=0
+
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
@@ -73,6 +95,11 @@ build_smoke() {
   local src=$2
   local artifact=$3
   local project=$4
+
+  if ! case_requested "$label"; then
+    return 0
+  fi
+  ran_case=1
 
   "$CABOL" compile "$src" -o "$TMPDIR/$artifact.uplc" \
     --blaster "$project" \
@@ -112,5 +139,11 @@ build_smoke \
   "$REPO_ROOT/test/contracts/blaster_redeemer_field_equals_accepts_theorem_test.cabol" \
   "blaster_redeemer_field_equals_accepts_theorem_test" \
   "$TMPDIR/blaster-redeemer-field-equals-smoke"
+
+if [ "$ran_case" -eq 0 ]; then
+  echo -e "${RED}no strict Blaster smoke cases matched:${NC} $BLASTER_SMOKE_CASES" >&2
+  echo "known cases: deadline-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts" >&2
+  exit 1
+fi
 
 echo -e "${GREEN}✓ strict Blaster predicate theorem proof builds${NC}"

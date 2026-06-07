@@ -545,7 +545,16 @@ Current 2026-06-05 syntax / maintenance round:
     four projects, which validates four validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
-    proving, or diagnostics. The `blaster-requirements` flake check
+    proving, or diagnostics. Set
+    `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
+    of the four smoke labels) to run one focused strict project when
+    investigating Lake performance. Verified 2026-06-07: with ambient
+    `lake` absent, the Nix fallback generated
+    `blaster_deadline_accepts_theorem_test` and built
+    `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+    build reported `✅ Valid` for the generated deadline acceptance
+    theorem. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):
