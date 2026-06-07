@@ -2209,6 +2209,14 @@ let spec_source ~program =
   let int_decls =
     ints
     |> List.map (fun operand ->
+         (match operand with
+          | OpIdentifier id ->
+              (match find_selected_byte_constant program id with
+               | Some (_, kind, _) ->
+                   fail_selected_constant_type ~operand
+                     ~selected_kind:kind ~expected:"Integer"
+               | None -> ())
+          | _ -> ());
          match theorem_field_for_operand program operand with
          | Some {
              theorem_field_source;

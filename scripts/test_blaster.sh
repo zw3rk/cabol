@@ -4115,6 +4115,70 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-script datum-hash theorem fixture generation${NC}"
 
+outputs_selected_datum_hash_src="test/contracts/blaster_outputs_at_script_selected_datum_hash_theorem_test.cabol"
+outputs_selected_datum_hash_uplc="$TMPDIR/blaster_outputs_at_script_selected_datum_hash_theorem_test.uplc"
+outputs_selected_datum_hash_project="$TMPDIR/blaster-outputs-at-script-selected-datum-hash"
+outputs_selected_datum_hash_spec="$outputs_selected_datum_hash_project/CabolBlaster/Spec.lean"
+outputs_selected_datum_hash_theorems="$outputs_selected_datum_hash_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$outputs_selected_datum_hash_src" -o "$outputs_selected_datum_hash_uplc" --blaster "$outputs_selected_datum_hash_project" >/dev/null
+
+for path in \
+  "$outputs_selected_datum_hash_project/lakefile.lean" \
+  "$outputs_selected_datum_hash_project/lean-toolchain" \
+  "$outputs_selected_datum_hash_project/CabolBlaster.lean" \
+  "$outputs_selected_datum_hash_project/artifacts/blaster_outputs_at_script_selected_datum_hash_theorem_test.uplc" \
+  "$outputs_selected_datum_hash_project/artifacts/blaster_outputs_at_script_selected_datum_hash_theorem_test.flat" \
+  "$outputs_selected_datum_hash_project/artifacts/blaster_outputs_at_script_selected_datum_hash_theorem_test.single-cbor.hex" \
+  "$outputs_selected_datum_hash_spec" \
+  "$outputs_selected_datum_hash_theorems" \
+  "$outputs_selected_datum_hash_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster outputs-at-script selected-datum-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
+  'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
+  'def cabolOutputsAtScriptHashDatumHashCount'
+do
+  if ! grep -qF -- "$expected" "$outputs_selected_datum_hash_spec"; then
+    echo -e "${RED}missing outputs-at-script selected-datum-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_selected_datum_hash_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolScriptHash_pool_script' \
+  'opaque cabolBytes_expected_datum_hash' \
+  'opaque cabolInteger_1'
+do
+  if grep -qF -- "$forbidden" "$outputs_selected_datum_hash_spec"; then
+    echo -e "${RED}unexpected outputs-at-script selected-datum-hash Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$outputs_selected_datum_hash_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_preserves_selected_datum_hash' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)'
+do
+  if ! grep -qF -- "$expected" "$outputs_selected_datum_hash_theorems"; then
+    echo -e "${RED}missing outputs-at-script selected-datum-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_selected_datum_hash_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster outputs-at-script selected-datum-hash theorem fixture generation${NC}"
+
 inputs_ref_datum_hash_src="test/contracts/blaster_inputs_reference_inputs_at_script_datum_hash_theorem_test.cabol"
 inputs_ref_datum_hash_uplc="$TMPDIR/blaster_inputs_reference_inputs_at_script_datum_hash_theorem_test.uplc"
 inputs_ref_datum_hash_project="$TMPDIR/blaster-inputs-reference-inputs-at-script-datum-hash"
@@ -6434,6 +6498,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field-tag spec/obligat
 run_lake_project_targets "$outputs_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake outputs-at-script selected-datum-hash spec/obligations build${NC}"
 
 run_lake_project_targets "$inputs_ref_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 

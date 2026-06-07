@@ -2777,6 +2777,84 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-DATUM-HASH-LITERAL-THEOREM-TEST.
 |}
 
+let outputs_at_script_datum_hash_selected_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-SELECTED-DATUM-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+    SELECT EXPECTED-DATUM-HASH ASSIGN TO
+        DATUM-HASH "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-SELECTED-DATUM-HASH.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM-HASH EXPECTED-DATUM-HASH
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-SELECTED-DATUM-HASH-THEOREM-TEST.
+|}
+
+let outputs_at_script_datum_hash_selected_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-SELECTED-DATUM-HASH-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-DATUM-HASH ASSIGN TO
+        DATUM-HASH "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-SELECTED-DATUM-HASH-AS-COUNT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH "abcdef"
+           WITH DATUM-HASH "abcd"
+           COUNT EXPECTED-DATUM-HASH.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-SELECTED-DATUM-HASH-BAD-COUNT-THEOREM-TEST.
+|}
+
 let outputs_at_script_datum_hash_bad_hash_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-DATUM-HASH-BAD-HASH-THEOREM-TEST.
@@ -8115,6 +8193,36 @@ let test_generated_outputs_at_script_hash_datum_hash_literal _ =
   assert_not_contains spec "opaque cabolBytes";
   assert_not_contains spec "opaque cabolInteger_1"
 
+let test_generated_outputs_at_script_hash_datum_hash_selected_binding _ =
+  let program = parse outputs_at_script_datum_hash_selected_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_outputs_at_script_selected_datum_hash.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SELECT EXPECTED-DATUM-HASH ASSIGN TO DATUM-HASH";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1";
+  assert_contains spec
+    "def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
+  assert_not_contains spec "opaque cabolBytes_expected_datum_hash";
+  assert_not_contains spec "opaque cabolInteger_1"
+
+let test_generator_rejects_selected_datum_hash_as_integer _ =
+  let program = parse outputs_at_script_datum_hash_selected_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-DATUM-HASH is used as Integer, but selected binding is DATUM-HASH")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash _ =
   let program = parse outputs_at_script_datum_hash_bad_hash_contract in
   assert_raises
@@ -9904,6 +10012,10 @@ let suite =
       test_generated_outputs_at_script_hash_datum_hash_redeemer_value;
     "generated_outputs_at_script_hash_datum_hash_literal" >::
       test_generated_outputs_at_script_hash_datum_hash_literal;
+    "generated_outputs_at_script_hash_datum_hash_selected_binding" >::
+      test_generated_outputs_at_script_hash_datum_hash_selected_binding;
+    "generator_rejects_selected_datum_hash_as_integer" >::
+      test_generator_rejects_selected_datum_hash_as_integer;
     "generator_rejects_outputs_at_script_hash_datum_hash_bad_hash" >::
       test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash;
     "generated_inputs_reference_inputs_at_script_hash_datum_hash" >::
