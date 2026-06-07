@@ -512,10 +512,10 @@ Current 2026-06-05 syntax / maintenance round:
     definition names under
     `theoremDiagnostics`, records generated Lean theorem declaration
     names under `theoremDeclarations`, records source theorem metadata
-    under `sourceTheorems` (source purpose, `ASSUME VALID LEDGER
-    CONTEXT` status, accepts-implies vs predicates-imply-accepts
-    direction, conclusion text, and predicate text), records the
-    prepared module as
+    under `sourceTheorems` (source location, source purpose, `ASSUME
+    VALID LEDGER CONTEXT` status, accepts-implies vs
+    predicates-imply-accepts direction, conclusion text, and predicate
+    text), records the prepared module as
     `lean.prepared`, records the obligations module as
     `lean.obligations`, and generated `CabolBlaster.lean` imports
     `Spec`, `Prepared`, `Obligations`, `Theorems`, and `Diagnostics`.

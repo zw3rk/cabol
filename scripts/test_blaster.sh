@@ -524,6 +524,8 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
   '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]' \
   '"sourceTheorems": [' \
+  '"sourceLocation": {' \
+  '"filename": "test/contracts/blaster_accepts_from_predicates_theorem_test.cabol"' \
   '"assumeValidLedgerContext": true' \
   '"assumptions": ["VALID LEDGER CONTEXT"]' \
   '"direction": "predicates-imply-accepts"' \

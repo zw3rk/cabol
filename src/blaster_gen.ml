@@ -495,6 +495,21 @@ let conclusion_predicates = function
   | BlasterPredicatesImplyAccepts predicates ->
       predicates
 
+let source_location_json loc =
+  Printf.sprintf
+    {|{
+        "filename": %S,
+        "lineStart": %d,
+        "lineEnd": %d,
+        "columnStart": %d,
+        "columnEnd": %d
+      }|}
+    loc.filename
+    loc.line_start
+    loc.line_end
+    loc.col_start
+    loc.col_end
+
 let predicate_required_purpose = function
   | BlasterCurrentSpendingUtxoIs _ -> Some Spending
   | BlasterCurrentPolicyIdIs _
@@ -3648,6 +3663,7 @@ let manifest_json_with_prep_fuel_with_profile
       "theorem": %S,
       "leanName": %S,
       "forPurpose": %S,
+      "sourceLocation": %s,
       "assumeValidLedgerContext": %s,
       "assumptions": [%s],
       "direction": %S,
@@ -3657,6 +3673,7 @@ let manifest_json_with_prep_fuel_with_profile
            theorem.theorem_name
            (lower_lean_name theorem.theorem_name)
            for_purpose
+           (source_location_json t.loc)
            (if theorem.assume_valid_context then "true" else "false")
            (if theorem.assume_valid_context then
               "\"VALID LEDGER CONTEXT\""
