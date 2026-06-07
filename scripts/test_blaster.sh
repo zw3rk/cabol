@@ -6495,6 +6495,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-data-field theorem fixture generation${NC}"
 
+proposal_data_accepts_src="test/contracts/blaster_proposal_data_field_accepts_theorem_test.cabol"
+proposal_data_accepts_uplc="$TMPDIR/blaster_proposal_data_field_accepts_theorem_test.uplc"
+proposal_data_accepts_project="$TMPDIR/blaster-proposal-data-field-accepts"
+proposal_data_accepts_spec="$proposal_data_accepts_project/CabolBlaster/Spec.lean"
+proposal_data_accepts_theorems="$proposal_data_accepts_project/CabolBlaster/Theorems.lean"
+proposal_data_accepts_manifest="$proposal_data_accepts_project/manifest.json"
+
+"$CABOL" compile "$proposal_data_accepts_src" -o "$proposal_data_accepts_uplc" --blaster "$proposal_data_accepts_project" >/dev/null
+
+for path in \
+  "$proposal_data_accepts_project/lakefile.lean" \
+  "$proposal_data_accepts_project/lean-toolchain" \
+  "$proposal_data_accepts_project/CabolBlaster.lean" \
+  "$proposal_data_accepts_project/artifacts/blaster_proposal_data_field_accepts_theorem_test.uplc" \
+  "$proposal_data_accepts_project/artifacts/blaster_proposal_data_field_accepts_theorem_test.flat" \
+  "$proposal_data_accepts_project/artifacts/blaster_proposal_data_field_accepts_theorem_test.single-cbor.hex" \
+  "$proposal_data_accepts_spec" \
+  "$proposal_data_accepts_theorems" \
+  "$proposal_data_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-data-field accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_return_address_of_proposal_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)' \
+  'def cabolCurrentProposalDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'match cabolCurrentProposalPathField [idx] ctx with'
+do
+  if ! grep -qF -- "$expected" "$proposal_data_accepts_spec"; then
+    echo -e "${RED}missing proposal-data-field accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_return_address_implies_accepts' \
+  'cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_proposal_data_field_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$proposal_data_accepts_theorems"; then
+    echo -e "${RED}missing proposal-data-field accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-PROPOSAL-DATA-FIELD-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_proposal_data_field_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["PROPOSAL-RETURN-ADDRESS-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$proposal_data_accepts_manifest"; then
+    echo -e "${RED}missing proposal-data-field accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-data-field accepts theorem fixture generation${NC}"
+
 proposal_current_src="test/contracts/blaster_proposal_current_fields_theorem_test.cabol"
 proposal_current_uplc="$TMPDIR/blaster_proposal_current_fields_theorem_test.uplc"
 proposal_current_project="$TMPDIR/blaster-proposal-current-fields"
