@@ -6831,6 +6831,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-data-field accepts theorem fixture generation${NC}"
 
+proposal_data_tag_accepts_src="test/contracts/blaster_proposal_data_field_tag_accepts_theorem_test.cabol"
+proposal_data_tag_accepts_uplc="$TMPDIR/blaster_proposal_data_field_tag_accepts_theorem_test.uplc"
+proposal_data_tag_accepts_project="$TMPDIR/blaster-proposal-data-field-tag-accepts"
+proposal_data_tag_accepts_spec="$proposal_data_tag_accepts_project/CabolBlaster/Spec.lean"
+proposal_data_tag_accepts_theorems="$proposal_data_tag_accepts_project/CabolBlaster/Theorems.lean"
+proposal_data_tag_accepts_manifest="$proposal_data_tag_accepts_project/manifest.json"
+
+"$CABOL" compile "$proposal_data_tag_accepts_src" -o "$proposal_data_tag_accepts_uplc" --blaster "$proposal_data_tag_accepts_project" >/dev/null
+
+for path in \
+  "$proposal_data_tag_accepts_project/lakefile.lean" \
+  "$proposal_data_tag_accepts_project/lean-toolchain" \
+  "$proposal_data_tag_accepts_project/CabolBlaster.lean" \
+  "$proposal_data_tag_accepts_project/artifacts/blaster_proposal_data_field_tag_accepts_theorem_test.uplc" \
+  "$proposal_data_tag_accepts_project/artifacts/blaster_proposal_data_field_tag_accepts_theorem_test.flat" \
+  "$proposal_data_tag_accepts_project/artifacts/blaster_proposal_data_field_tag_accepts_theorem_test.single-cbor.hex" \
+  "$proposal_data_tag_accepts_spec" \
+  "$proposal_data_tag_accepts_theorems" \
+  "$proposal_data_tag_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-data-field-tag accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_return_address_tag_of_proposal_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolDataConstrTagIs' \
+  '| Data.Constr tag _ => tag = expected' \
+  'def cabolCurrentProposalPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .ProposingScript _ proposal => cabolDataPathField path (IsData.toData proposal)' \
+  'def cabolCurrentProposalDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$proposal_data_tag_accepts_spec"; then
+    echo -e "${RED}missing proposal-data-field-tag accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_tag_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_return_address_tag_implies_accepts' \
+  'cabolCurrentProposalDataFieldConstrTagIs 1 (cabolInteger_expected_return_address_tag_of_proposal_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_proposal_data_field_tag_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$proposal_data_tag_accepts_theorems"; then
+    echo -e "${RED}missing proposal-data-field-tag accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_tag_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-PROPOSAL-DATA-FIELD-TAG-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_proposal_data_field_tag_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["PROPOSAL-RETURN-ADDRESS-TAG-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$proposal_data_tag_accepts_manifest"; then
+    echo -e "${RED}missing proposal-data-field-tag accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_data_tag_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-data-field-tag accepts theorem fixture generation${NC}"
+
 proposal_current_src="test/contracts/blaster_proposal_current_fields_theorem_test.cabol"
 proposal_current_uplc="$TMPDIR/blaster_proposal_current_fields_theorem_test.uplc"
 proposal_current_project="$TMPDIR/blaster-proposal-current-fields"
@@ -8722,6 +8790,10 @@ echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field-tag spec/obligation
 run_lake_project_targets "$proposal_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake proposal-data-field spec/obligations build${NC}"
+
+run_lake_project_targets "$proposal_data_tag_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake proposal-data-field-tag accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$proposal_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
