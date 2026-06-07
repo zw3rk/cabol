@@ -55,12 +55,13 @@ This document provides the formal grammar for the CABOL language, based on the c
                           [ <reference-input-control> ]
 
 <reference-script-control> ::= REFERENCE-SCRIPT-CONTROL.  
-                               { <select-script-statement> }
+                               { <select-script-statement> | <select-key-hash-statement> }
 
 <reference-input-control> ::= REFERENCE-INPUT-CONTROL.  
                               { <select-utxo-statement> }
 
 <select-script-statement> ::= SELECT <identifier> ASSIGN TO SCRIPT-HASH <literal>.  
+<select-key-hash-statement> ::= SELECT <identifier> ASSIGN TO KEY-HASH <literal>.
 <select-utxo-statement>   ::= SELECT <identifier> ASSIGN TO UTXO-REFERENCE <literal>.
 
 ## **4. DATA DIVISION**
@@ -218,4 +219,4 @@ This document provides the formal grammar for the CABOL language, based on the c
 
 <identifier> ::= <a-cobol-like-variable-name>  
 <literal>    ::= "..." | '...'  
-<integer>    ::= <digits>  
+<integer>    ::= <digits>

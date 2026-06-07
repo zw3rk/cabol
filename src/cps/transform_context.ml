@@ -33,7 +33,7 @@ type context = {
       INSPECT TALLYING uses this to project field 0 of TxInInfo
       list elements before comparing via equalsData. *)
   select_script_names : string list;
-  (** Identifiers bound by SELECT ... ASSIGN TO SCRIPT-HASH.
+  (** Identifiers bound by SELECT ... ASSIGN TO SCRIPT-HASH / KEY-HASH.
       Values bound to these names are [B hash] Data ByteStrings.
       [lift_identifier_to_data] consults this set to skip the
       re-lift that would otherwise crash pluc with a type

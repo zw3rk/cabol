@@ -518,6 +518,10 @@ let show_paragraph para =
 let show_select_script (name, hash) =
   Printf.sprintf "SELECT %s ASSIGN TO SCRIPT-HASH \"%s\"." name hash
 
+(** Show select statement for key hashes *)
+let show_select_key_hash (name, hash) =
+  Printf.sprintf "SELECT %s ASSIGN TO KEY-HASH \"%s\"." name hash
+
 (** Show select statement for reference inputs *)
 let show_select_utxo (name, ref_id) =
   Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE \"%s\"." name ref_id
@@ -544,6 +548,7 @@ let show_select_reference_input (name, hash, filters) =
 (** Expand a select_stmt into the right helper *)
 let show_select_stmt = function
   | SelectScript (name, hash) -> show_select_script (name, hash)
+  | SelectKeyHash (name, hash) -> show_select_key_hash (name, hash)
   | SelectUtxo (name, ref_id) -> show_select_utxo (name, ref_id)
   | SelectReferenceInput (name, hash, filters) ->
       show_select_reference_input (name, hash, filters)

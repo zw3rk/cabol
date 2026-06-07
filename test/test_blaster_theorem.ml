@@ -4800,6 +4800,44 @@ END-THEOREM.
 END CONTRACT BLASTER-VOTER-DREP-KEY-HASH-LITERAL-THEOREM-TEST.
 |}
 
+let voting_drep_key_hash_selected_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-SELECTED-KEY-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT DREP-PKH ASSIGN TO
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45".
+    SELECT SIGNER-PKH ASSIGN TO
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-SELECTED-KEYS.
+   FOR VOTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY SIGNER-PKH
+       AND CURRENT-VOTER DREP KEY-HASH IS DREP-PKH.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-SELECTED-KEY-HASH-THEOREM-TEST.
+|}
+
 let voting_drep_key_hash_integer_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-VOTER-DREP-KEY-HASH-BAD-FIELD-THEOREM-TEST.
@@ -4825,6 +4863,40 @@ THEOREM VOTE-SUCCESS-USES-BAD-DREP-KEY.
 END-THEOREM.
 
 END CONTRACT BLASTER-VOTER-DREP-KEY-HASH-BAD-FIELD-THEOREM-TEST.
+|}
+
+let voting_drep_key_hash_selected_bad_integer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-SELECTED-KEY-HASH-BAD-INTEGER-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT DREP-PKH ASSIGN TO
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-SELECTED-DREP-KEY.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER CONSTR-TAG IS DREP-PKH.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-SELECTED-KEY-HASH-BAD-INTEGER-THEOREM-TEST.
 |}
 
 let voting_drep_key_hash_wrong_purpose_contract = {|
@@ -9189,11 +9261,47 @@ let test_generated_current_voter_drep_key_hash_literal_has_no_placeholder _ =
   assert_contains lean
     "cabolCurrentVoterDRepKeyHashIs (\"abcd\") ctx"
 
+let test_generated_current_voter_drep_key_hash_selected_binding _ =
+  let program = parse voting_drep_key_hash_selected_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_voter_drep_selected_key_hash.single-cbor.hex"
+  in
+  assert_contains rendered "SELECT DREP-PKH ASSIGN TO KEY-HASH";
+  assert_contains rendered "SELECT SIGNER-PKH ASSIGN TO KEY-HASH";
+  assert_contains rendered
+    "CURRENT-VOTER DREP KEY-HASH IS DREP-PKH";
+  assert_contains spec
+    "def cabolPubKeyHash_signer_pkh (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46\"";
+  assert_contains spec
+    "def cabolBytes_drep_pkh (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45\"";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_signer_pkh ctx) ctx";
+  assert_contains lean
+    "cabolCurrentVoterDRepKeyHashIs (cabolBytes_drep_pkh ctx) ctx";
+  assert_not_contains spec "opaque cabolPubKeyHash_signer_pkh";
+  assert_not_contains spec "opaque cabolBytes_drep_pkh"
+
 let test_generator_rejects_current_voter_drep_key_hash_integer_field _ =
   let program = parse voting_drep_key_hash_integer_field_contract in
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-DREP-KEY-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_key_hash_as_integer _ =
+  let program = parse voting_drep_key_hash_selected_bad_integer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand DREP-PKH is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_voter_drep_key_hash_wrong_purpose _ =
@@ -9851,8 +9959,12 @@ let suite =
       test_generated_spec_lowers_current_voter_drep_key_hash;
     "generated_current_voter_drep_key_hash_literal_has_no_placeholder" >::
       test_generated_current_voter_drep_key_hash_literal_has_no_placeholder;
+    "generated_current_voter_drep_key_hash_selected_binding" >::
+      test_generated_current_voter_drep_key_hash_selected_binding;
     "generator_rejects_current_voter_drep_key_hash_integer_field" >::
       test_generator_rejects_current_voter_drep_key_hash_integer_field;
+    "generator_rejects_selected_key_hash_as_integer" >::
+      test_generator_rejects_selected_key_hash_as_integer;
     "generator_rejects_current_voter_drep_key_hash_wrong_purpose" >::
       test_generator_rejects_current_voter_drep_key_hash_wrong_purpose;
     "generated_spec_lowers_current_voter_constr_tag" >::

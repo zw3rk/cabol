@@ -213,6 +213,8 @@ reference_input_statement:
 select_script_statement:
   | SELECT id = IDENTIFIER ASSIGN TO SCRIPT_HASH hash = STRING_LITERAL DOT
     { SelectScript (id, hash) }
+  | SELECT id = IDENTIFIER ASSIGN TO KEY_HASH hash = STRING_LITERAL DOT
+    { SelectKeyHash (id, hash) }
 
 select_utxo_statement:
   | SELECT id = IDENTIFIER ASSIGN TO UTXO_REFERENCE ref = STRING_LITERAL DOT

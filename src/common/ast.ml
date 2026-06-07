@@ -401,9 +401,10 @@ type sentence = statement node list
 type paragraph = { name : identifier; sentences : sentence list }
 (** Paragraph *)
 
-(** Select statements for reference scripts and UTXOs *)
+(** Select statements for on-chain constants and reference inputs *)
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
+  | SelectKeyHash of identifier * literal (* name, key-hash *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
   | SelectReferenceInput of identifier * script_hash_target * reference_input_filter list
     (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH <target>.

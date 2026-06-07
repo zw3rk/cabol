@@ -2409,6 +2409,8 @@ let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
         bind_utxo_reference name lit acc
     | Cabol_common.Ast.SelectScript (name, hash) ->
         bind_script_hash name hash acc
+    | Cabol_common.Ast.SelectKeyHash (name, hash) ->
+        bind_script_hash name hash acc
     | Cabol_common.Ast.SelectReferenceInput _ ->
         (* REFERENCE-INPUT bindings are synthesised by the V3 preamble
            *after* it has destructured txInfo, since they iterate
@@ -2443,13 +2445,14 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | _ -> None)
       prog.environment.node.reference_inputs
   in
-  (* SELECT SCRIPT-HASH bindings live in the REFERENCE-SCRIPT-CONTROL
-     paragraph (separate from REFERENCE-INPUT-CONTROL where the UTxO
-     refs live). Collect them so [lift_identifier_to_data] knows to
-     skip the re-lift on already-Data bindings. *)
+  (* SELECT SCRIPT-HASH / KEY-HASH bindings live in
+     REFERENCE-SCRIPT-CONTROL (separate from REFERENCE-INPUT-CONTROL
+     where the UTxO refs live). Collect them so [lift_identifier_to_data]
+     knows to skip the re-lift on already-Data bindings. *)
   let select_script_names =
     List.filter_map (function
       | Cabol_common.Ast.SelectScript (name, _) -> Some name
+      | Cabol_common.Ast.SelectKeyHash (name, _) -> Some name
       | _ -> None)
       prog.environment.node.reference_scripts
   in

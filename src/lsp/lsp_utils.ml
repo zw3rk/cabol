@@ -42,6 +42,7 @@ let extract_symbols (prog : program) =
   (* Extract from select statement *)
   let extract_select_stmt = function
     | SelectScript (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
+    | SelectKeyHash (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectUtxo (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectReferenceInput (name, _, _) ->
         add_symbol name SymbolKind.Variable (dummy_loc)
@@ -631,6 +632,10 @@ let build_document_symbols (prog : program) =
             let stmt_range = env_range in  (* We don't have individual locations *)
             make_symbol (Printf.sprintf "REFERENCE-SCRIPT %s: %s" name hash)
               SymbolKind.File stmt_range []
+        | SelectKeyHash (name, hash) ->
+            let stmt_range = env_range in
+            make_symbol (Printf.sprintf "REFERENCE-KEY %s: %s" name hash)
+              SymbolKind.File stmt_range []
         | SelectUtxo (name, ref) ->
             let stmt_range = env_range in
             make_symbol (Printf.sprintf "REFERENCE-UTXO %s: %s" name ref)
@@ -653,6 +658,10 @@ let build_document_symbols (prog : program) =
         | SelectScript (name, hash) ->
             let stmt_range = env_range in
             make_symbol (Printf.sprintf "INPUT-SCRIPT %s: %s" name hash)
+              SymbolKind.File stmt_range []
+        | SelectKeyHash (name, hash) ->
+            let stmt_range = env_range in
+            make_symbol (Printf.sprintf "INPUT-KEY %s: %s" name hash)
               SymbolKind.File stmt_range []
         | SelectUtxo (name, ref) ->
             let stmt_range = env_range in

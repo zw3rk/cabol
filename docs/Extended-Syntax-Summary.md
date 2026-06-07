@@ -93,6 +93,17 @@ This document summarizes the extended CABOL syntax features that have been imple
              OF CLAIM-DATUM.
   END-THEOREM.
   ```
+  Blaster theorem operands can use selected key-hash constants:
+  ```cobol
+  REFERENCE-SCRIPT-CONTROL.
+      SELECT SIGNER-PKH ASSIGN TO KEY-HASH "abcdef...".
+
+  THEOREM VOTE-SUCCESS-USES-SIGNER.
+     FOR VOTING.
+     IF SCRIPT ACCEPTS
+        THEN TRANSACTION SIGNED BY SIGNER-PKH.
+  END-THEOREM.
+  ```
   Defect/exploit-style obligations can use the opposite implication:
   ```cobol
   THEOREM UNLOCK-CONTEXT-IMPLIES-ACCEPTS.

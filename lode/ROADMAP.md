@@ -358,8 +358,8 @@ proposal-action-data-field, proposal-action-data-field-tag,
 proposal-data-field, proposal-current-fields, stake-credential-key-hash,
 stake-credential-tag, stake-credential-data-field,
 stake-credential-current-fields, voter-drep-selected-script,
-voter-drep-key-hash, voter-tag, voter-data-field, voter-current-fields,
-and voter-committee-key-hash
+voter-drep-key-hash, voter-drep-selected-key-hash, voter-tag,
+voter-data-field, voter-current-fields, and voter-committee-key-hash
 `CabolBlaster.Spec` projects, then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's
@@ -636,7 +636,11 @@ dependencies.
   current-object predicates such as
   `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, so those facts can use a
   named `SELECT ... ASSIGN TO SCRIPT-HASH ...` binding instead of a
-  redeemer field or string literal.
+  redeemer field or string literal. Selected key-hash constants via
+  `SELECT ... ASSIGN TO KEY-HASH ...` are valid `PubKeyHash` operands
+  for transaction-signature predicates and valid bytes operands for
+  key-hash-shaped predicates such as
+  `CURRENT-VOTER DREP KEY-HASH IS ...`.
   Reference-input script-hash theorems can assert
   `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
   `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...

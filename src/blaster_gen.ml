@@ -877,7 +877,7 @@ let selected_utxo_refs program =
   program.environment.node.reference_inputs
   |> List.filter_map (function
        | SelectUtxo (name, ref_id) -> Some (name, ref_id)
-       | SelectScript _ | SelectReferenceInput _ -> None)
+       | SelectScript _ | SelectKeyHash _ | SelectReferenceInput _ -> None)
 
 let find_selected_utxo program name =
   selected_utxo_refs program |> List.assoc_opt name
@@ -886,10 +886,19 @@ let selected_script_hashes program =
   program.environment.node.reference_scripts
   |> List.filter_map (function
        | SelectScript (name, hash) -> Some (name, hash)
-       | SelectUtxo _ | SelectReferenceInput _ -> None)
+       | SelectKeyHash _ | SelectUtxo _ | SelectReferenceInput _ -> None)
 
 let find_selected_script_hash program name =
   selected_script_hashes program |> List.assoc_opt name
+
+let selected_key_hashes program =
+  program.environment.node.reference_scripts
+  |> List.filter_map (function
+       | SelectKeyHash (name, hash) -> Some (name, hash)
+       | SelectScript _ | SelectUtxo _ | SelectReferenceInput _ -> None)
+
+let find_selected_key_hash program name =
+  selected_key_hashes program |> List.assoc_opt name
 
 let lean_utxo_ref_literal name ref_id =
   match split_once '#' ref_id with
@@ -994,6 +1003,11 @@ let selected_utxo_operand_name program = function
 let selected_script_hash_operand_name program = function
   | OpIdentifier id when Option.is_some (find_selected_script_hash program id) ->
       Some ("cabolScriptHash_" ^ lower_lean_name id)
+  | _ -> None
+
+let selected_key_hash_operand_name program = function
+  | OpIdentifier id when Option.is_some (find_selected_key_hash program id) ->
+      Some ("cabolKeyHash_" ^ lower_lean_name id)
   | _ -> None
 
 let lean_script_hash_operand program operand =
@@ -1984,30 +1998,45 @@ let spec_source ~program =
   let pkh_decls =
     pkhs
     |> List.map (fun operand ->
-         match theorem_field_for_operand program operand with
-         | Some {
-             theorem_field_source;
-             theorem_field_path;
-             theorem_field_kind = Some LeanBytes;
-             _;
-           } ->
+         match selected_key_hash_operand_name program operand, operand with
+         | Some _, OpIdentifier id ->
+             let hash =
+               match find_selected_key_hash program id with
+               | Some hash -> hash
+               | None -> assert false
+             in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  %s"
                (placeholder_pubkey_operand_name operand)
-               (lean_path_accessor theorem_field_source LeanBytes)
-               (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind; _ } ->
-             fail_theorem_field_type ~operand ~expected:"PubKeyHash"
-               theorem_field_kind
-         | None ->
-             fail_unsupported_theorem_operand ~operand ~expected:"PubKeyHash")
+               (lean_string hash)
+         | Some _, _ -> assert false
+         | None, _ ->
+             match theorem_field_for_operand program operand with
+             | Some {
+                 theorem_field_source;
+                 theorem_field_path;
+                 theorem_field_kind = Some LeanBytes;
+                 _;
+               } ->
+                 Printf.sprintf
+                   "def %s (ctx : ScriptContext) : PubKeyHash :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+                   (placeholder_pubkey_operand_name operand)
+                   (lean_path_accessor theorem_field_source LeanBytes)
+                   (lean_nat_list theorem_field_path)
+             | Some { theorem_field_kind; _ } ->
+                 fail_theorem_field_type ~operand ~expected:"PubKeyHash"
+                   theorem_field_kind
+             | None ->
+                 fail_unsupported_theorem_operand ~operand ~expected:"PubKeyHash")
     |> String.concat "\n"
   in
   let bytes_decls =
     bytes
     |> List.map (fun operand ->
-         match selected_script_hash_operand_name program operand, operand with
-         | Some _, OpIdentifier id ->
+         match (selected_script_hash_operand_name program operand,
+                selected_key_hash_operand_name program operand,
+                operand) with
+         | Some _, _, OpIdentifier id ->
              let hash =
                match find_selected_script_hash program id with
                | Some hash -> hash
@@ -2017,8 +2046,18 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string hash)
-         | Some _, _ -> assert false
-         | None, _ ->
+         | _, Some _, OpIdentifier id ->
+             let hash =
+               match find_selected_key_hash program id with
+               | Some hash -> hash
+               | None -> assert false
+             in
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
+               (placeholder_bytes_operand_name operand)
+               (lean_string hash)
+         | Some _, _, _ | _, Some _, _ -> assert false
+         | None, None, _ ->
              match theorem_field_for_operand program operand with
              | Some {
                  theorem_field_source;

@@ -5812,6 +5812,60 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep key-hash theorem fixture generation${NC}"
 
+voter_drep_selected_key_src="test/contracts/blaster_voter_drep_selected_key_hash_theorem_test.cabol"
+voter_drep_selected_key_uplc="$TMPDIR/blaster_voter_drep_selected_key_hash_theorem_test.uplc"
+voter_drep_selected_key_project="$TMPDIR/blaster-voter-drep-selected-key-hash"
+voter_drep_selected_key_spec="$voter_drep_selected_key_project/CabolBlaster/Spec.lean"
+voter_drep_selected_key_theorems="$voter_drep_selected_key_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$voter_drep_selected_key_src" -o "$voter_drep_selected_key_uplc" --blaster "$voter_drep_selected_key_project" >/dev/null
+
+for path in \
+  "$voter_drep_selected_key_project/lakefile.lean" \
+  "$voter_drep_selected_key_project/lean-toolchain" \
+  "$voter_drep_selected_key_project/CabolBlaster.lean" \
+  "$voter_drep_selected_key_project/artifacts/blaster_voter_drep_selected_key_hash_theorem_test.uplc" \
+  "$voter_drep_selected_key_project/artifacts/blaster_voter_drep_selected_key_hash_theorem_test.flat" \
+  "$voter_drep_selected_key_project/artifacts/blaster_voter_drep_selected_key_hash_theorem_test.single-cbor.hex" \
+  "$voter_drep_selected_key_spec" \
+  "$voter_drep_selected_key_theorems" \
+  "$voter_drep_selected_key_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter DRep selected-key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolPubKeyHash_signer_pkh (ctx : ScriptContext) : PubKeyHash :=' \
+  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46"' \
+  'def cabolBytes_drep_pkh (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45"' \
+  'def cabolCurrentVoterDRepKeyHashIs' \
+  '| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_selected_key_spec"; then
+    echo -e "${RED}missing voter DRep selected-key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_selected_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_selected_keys' \
+  'cabolTxSignedBy (cabolPubKeyHash_signer_pkh ctx) ctx' \
+  'cabolCurrentVoterDRepKeyHashIs (cabolBytes_drep_pkh ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_selected_key_theorems"; then
+    echo -e "${RED}missing voter DRep selected-key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_selected_key_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter DRep selected-key-hash theorem fixture generation${NC}"
+
 voter_tag_src="test/contracts/blaster_voter_tag_theorem_test.cabol"
 voter_tag_uplc="$TMPDIR/blaster_voter_tag_theorem_test.uplc"
 voter_tag_project="$TMPDIR/blaster-voter-tag"
