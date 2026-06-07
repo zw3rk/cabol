@@ -29,6 +29,8 @@ PROJECT_DIR/manifest.json at lean.buildTargets.
 Environment:
   BLASTER_RUN_DRY_RUN=1          Print commands without running Lake.
   BLASTER_LAKE_TIMEOUT_SECONDS   Wall-clock timeout per Lake command.
+  BLASTER_LAKE_QUIET_NIX_FALLBACK=1
+                                  Do not print the nix fallback notice.
   LAKE                           Lake executable override.
 EOF
 }
@@ -108,7 +110,10 @@ elif [ -n "$LAKE" ]; then
   LAKE_CMD=("$LAKE")
 elif command -v nix >/dev/null 2>&1; then
   LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
-  echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
+  if [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "1" ] && \
+     [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "true" ]; then
+    echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
+  fi
 else
   echo -e "${RED}lake not found and nix fallback unavailable${NC}" >&2
   exit 1

@@ -10,7 +10,6 @@ set -euo pipefail
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
-YELLOW='\033[1;33m'
 NC='\033[0m'
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -32,39 +31,13 @@ if [ ! -x "$CABOL" ]; then
   exit 1
 fi
 
-LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
-BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
 BLASTER_SMOKE_CASES=${BLASTER_SMOKE_CASES:-all}
-LAKE_CMD=()
-if [ -n "$LAKE" ]; then
-  if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
-    echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
-    exit 1
-  fi
-  LAKE_CMD=("$LAKE")
-elif command -v nix >/dev/null 2>&1; then
-  LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
-  echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
-else
-  echo -e "${RED}lake not found and nix fallback unavailable; strict Blaster smoke proof cannot run${NC}" >&2
+BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
+
+if [ ! -x "$BLASTER_MANIFEST_RUNNER" ]; then
+  echo -e "${RED}Blaster manifest runner not executable:${NC} $BLASTER_MANIFEST_RUNNER" >&2
   exit 1
 fi
-
-run_lake() {
-  local label=$1
-  shift
-  if command -v timeout >/dev/null 2>&1; then
-    timeout "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"
-    local status=$?
-    if [ "$status" -eq 124 ]; then
-      echo -e "${RED}Blaster Lake ${label} timed out after ${BLASTER_LAKE_TIMEOUT_SECONDS}s:${NC} $*" >&2
-    fi
-    return "$status"
-  fi
-
-  echo -e "${YELLOW}timeout not found; running Blaster Lake ${label} without wall-clock limit${NC}" >&2
-  "$@"
-}
 
 case_requested() {
   local label=$1
@@ -106,14 +79,11 @@ build_smoke() {
     --blaster-prep-fuel 10000 \
     --blaster-solver-timeout 3 >/dev/null
 
-  (
-    cd "$project"
-    run_lake "$label update" "${LAKE_CMD[@]}" update
-    run_lake "$label build CabolBlaster.Prepared" "${LAKE_CMD[@]}" build CabolBlaster.Prepared
-    run_lake "$label build CabolBlaster.Obligations" "${LAKE_CMD[@]}" build CabolBlaster.Obligations
-    run_lake "$label build CabolBlaster.Theorems" "${LAKE_CMD[@]}" build CabolBlaster.Theorems
-    run_lake "$label build CabolBlaster.Diagnostics" "${LAKE_CMD[@]}" build CabolBlaster.Diagnostics
-  )
+  "$BLASTER_MANIFEST_RUNNER" "$project" \
+    CabolBlaster.Prepared \
+    CabolBlaster.Obligations \
+    CabolBlaster.Theorems \
+    CabolBlaster.Diagnostics
 }
 
 build_smoke \

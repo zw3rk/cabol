@@ -37,21 +37,19 @@ fi
 
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
-BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
+BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
 LAKE_AVAILABLE=0
-LAKE_CMD=()
 if [ -n "$LAKE" ]; then
   if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
     echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
     exit 1
   fi
   LAKE_AVAILABLE=1
-  LAKE_CMD=("$LAKE")
 elif { [ "$REQUIRE_LAKE" = "1" ] || [ "$REQUIRE_LAKE" = "true" ] || \
        [ "$USE_NIX_LAKE" = "1" ] || [ "$USE_NIX_LAKE" = "true" ]; } \
      && command -v nix >/dev/null 2>&1; then
   LAKE_AVAILABLE=1
-  LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
+  export BLASTER_LAKE_QUIET_NIX_FALLBACK=1
   echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
 fi
 
@@ -62,45 +60,16 @@ if [ "$LAKE_AVAILABLE" -eq 0 ]; then
   fi
 fi
 
-run_lake() {
-  local label=$1
-  shift
-  if command -v timeout >/dev/null 2>&1; then
-    timeout "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"
-    local status=$?
-    if [ "$status" -ne 0 ]; then
-      if [ "$status" -eq 124 ]; then
-        echo -e "${RED}Blaster Lake ${label} timed out after ${BLASTER_LAKE_TIMEOUT_SECONDS}s:${NC} $*" >&2
-      fi
-      return "$status"
-    fi
-  else
-    echo -e "${YELLOW}⚠ timeout not found; running Blaster Lake ${label} without wall-clock limit${NC}" >&2
-    "$@"
-  fi
-}
-
 run_lake_project() {
   local dir=$1
   local target=$2
-  (
-    cd "$dir"
-    run_lake "update" "${LAKE_CMD[@]}" update
-    run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
-  )
+  "$BLASTER_MANIFEST_RUNNER" "$dir" "$target"
 }
 
 run_lake_project_targets() {
   local dir=$1
   shift
-  (
-    cd "$dir"
-    run_lake "update" "${LAKE_CMD[@]}" update
-    local target
-    for target in "$@"; do
-      run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
-    done
-  )
+  "$BLASTER_MANIFEST_RUNNER" "$dir" "$@"
 }
 
 validate_manifest_json() {
@@ -5554,6 +5523,11 @@ validate_all_manifest_json
 if [ "$LAKE_AVAILABLE" -eq 0 ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"
   exit 0
+fi
+
+if [ ! -x "$BLASTER_MANIFEST_RUNNER" ]; then
+  echo -e "${RED}Blaster manifest runner not executable:${NC} $BLASTER_MANIFEST_RUNNER" >&2
+  exit 1
 fi
 
 run_lake_project_targets "$project" CabolBlaster.Spec CabolBlaster.Obligations

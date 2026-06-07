@@ -550,12 +550,17 @@ Current 2026-06-05 syntax / maintenance round:
     smoke target checks that every generated project has that README.
     `make test-blaster-manifest-runner` exercises the standalone
     manifest runner in dry-run mode, including manifest target
-    overrides and missing-target validation.
+    overrides and missing-target validation. The optional Lake phase of
+    `scripts/test_blaster.sh` and the required Lake phase of
+    `scripts/test_blaster_smoke_strict.sh` now delegate to that same
+    manifest runner, so CI and external proof runners consume one
+    build-target interface.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
     artifact-only default unless ambient `lake` exists or
-    `USE_NIX_LAKE=1` is set. The strict/full path builds both
+    `USE_NIX_LAKE=1` is set. The strict/full path uses the manifest
+    runner to build both
     `CabolBlaster.Spec` and `CabolBlaster.Obligations` for the rich
     generated theorem corpus before reserving actual theorem proof
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
@@ -564,8 +569,8 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_redeemer_tag_accepts_theorem_test` with prep fuel 10000
     and `blaster_redeemer_field_tag_accepts_theorem_test` with prep
     fuel 10000 and `blaster_redeemer_field_equals_accepts_theorem_test`
-    with prep fuel 10000 and requires Lake, via the flake when needed,
-    to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    with prep fuel 10000 and requires Lake through the manifest runner,
+    via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
     four projects, which validates four validator-backed
     predicate-bearing theorems while reporting whether a future failure

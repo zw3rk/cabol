@@ -270,6 +270,10 @@ from `manifest.json`. `scripts/run_blaster_manifest.sh` is the
 manifest-driven runner for that field, with dry-run support, optional
 target overrides, per-Lake-command timeout, and the same `nix develop
 ... --command lake` fallback used by the strict Blaster test path.
+The optional Lake phase in `scripts/test_blaster.sh` and the required
+Lake phase in `scripts/test_blaster_smoke_strict.sh` both delegate to
+that runner, so test gates and external proof automation use the same
+manifest-backed target interface.
 `manifest.json` also records a `proofPreparation` profile. When CABOL
 detects the inlined strict fix-combinator plus `nullList` /
 `headList` / `tailList` pattern used by recursive ledger scans, the
@@ -457,7 +461,8 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_tag_accepts_theorem_test`, and
 `blaster_redeemer_field_tag_accepts_theorem_test`, and
 `blaster_redeemer_field_equals_accepts_theorem_test`, sets
-`#prep_uplc` fuel to 10000, and requires Lake to build
+`#prep_uplc` fuel to 10000, and requires Lake through the manifest
+runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all four
 projects, thereby validating four validator-backed predicate-bearing
