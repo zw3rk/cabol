@@ -647,6 +647,17 @@ reports that it equals the decoder-backed redeemer data field, states
 EXPECTED-ACTION-DESTINATION OF PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`,
 and reaches Blaster `Valid` under Lake. This adds strict proof coverage
 for current-proposal governance-action data-field equality.
+`blaster_proposal_action_data_field_tag_accepts_theorem_test` is the
+twenty-sixth strict validator-backed predicate proof target: the
+proposing validator extracts `CURRENT-PROPOSAL` field 2 as the
+governance action, extracts that action's field 0, extracts the nested
+field's constructor tag with `CALL "data-constr-tag"`, accepts only
+when it equals the decoder-backed redeemer integer field, states
+`CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS
+EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-REDEEMER THEN SCRIPT
+ACCEPTS`, and reaches Blaster `Valid` under Lake. This adds strict
+proof coverage for current-proposal governance-action data-field
+constructor-tag predicates.
 The strict smoke script proves the
 deadline/time-range acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
@@ -655,6 +666,7 @@ safety, current-policy-id acceptance, current-cert-index acceptance,
 current-certificate tag acceptance, current-proposal-index acceptance,
 current-proposal tag acceptance, current-proposal action tag acceptance,
 current-proposal action data-field equality acceptance,
+current-proposal action data-field constructor-tag acceptance,
 current-proposal data-field equality acceptance, current-stake-cred key-hash acceptance, current-stake-cred script-hash
 acceptance, current-stake-cred tag acceptance, and current-voter
 committee script-hash, committee key-hash, DRep script-hash, DRep
@@ -734,6 +746,7 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_proposal_tag_accepts_theorem_test`, and
 `blaster_proposal_action_tag_accepts_theorem_test`, and
 `blaster_proposal_action_data_field_accepts_theorem_test`, and
+`blaster_proposal_action_data_field_tag_accepts_theorem_test`, and
 `blaster_proposal_data_field_accepts_theorem_test`, and
 `blaster_stake_credential_key_hash_accepts_theorem_test`, and
 `blaster_stake_credential_script_hash_accepts_theorem_test`, and
@@ -748,12 +761,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all twenty-five
-projects, thereby validating twenty-five validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all twenty-six
+projects, thereby validating twenty-six validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the twenty-five smoke labels for focused Lake runs during proof work. Evidence
+the twenty-six smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -822,6 +835,12 @@ four generated Lean modules for
 `blaster_proposal_action_data_field_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-proposal governance-action
 data-field equality acceptance theorem.
+Evidence recorded 2026-06-07: the same focused command with
+`BLASTER_SMOKE_CASES=proposal-action-data-field-tag-accepts` built all
+four generated Lean modules for
+`blaster_proposal_action_data_field_tag_accepts_theorem_test`; the theorem
+build reported `✅ Valid` for the current-proposal governance-action
+data-field constructor-tag acceptance theorem.
 Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=proposal-data-field-accepts` built all four
 generated Lean modules for
@@ -966,7 +985,7 @@ dependencies.
   of representative production shapes, not as release blockers.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Decision reaffirmed 2026-06-07:
+  for the CTF transcode track. Todo reaffirmed 2026-06-07:
   transcode the upstream CTF challenges to CABOL, audit every upstream
   challenge folder, including the original CTF levels, the bank series,
   and any future upstream additions, and prove each defect with
