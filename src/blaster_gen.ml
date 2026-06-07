@@ -172,6 +172,30 @@ let show_predicate = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
+  | BlasterInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterOutputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -372,6 +396,22 @@ let show_predicate = function
         "REFERENCE-INPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
         (show_operand address)
         (show_operand expected)
+  | BlasterInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -399,6 +439,14 @@ let show_predicate = function
       Printf.sprintf
         "OUTPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
         (show_operand address)
+        (show_operand expected)
+  | BlasterOutputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
         (show_operand expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
@@ -755,6 +803,9 @@ let predicate_required_purpose = function
   | BlasterInputsAtScriptHashDatumFromCount _
   | BlasterReferenceInputsAtScriptHashDatumFromCount _
   | BlasterOutputsAtScriptHashCount _
+  | BlasterInputsAtScriptHashAssetCount _
+  | BlasterReferenceInputsAtScriptHashAssetCount _
+  | BlasterOutputsAtScriptHashAssetCount _
   | BlasterInputsAtScriptHashAssetTotalQuantity _
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
@@ -784,8 +835,11 @@ let predicate_required_purpose = function
   | BlasterCurrentRedeemerDataFieldEquals _
   | BlasterCurrentRedeemerIs _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
+  | BlasterInputsAtAddressAssetCount _
+  | BlasterReferenceInputsAtAddressAssetCount _
   | BlasterInputsAtAddressAssetTotalQuantity _
   | BlasterReferenceInputsAtAddressAssetTotalQuantity _
+  | BlasterOutputsAtAddressAssetCount _
   | BlasterInputsAtAddressDatumFieldEqualsCount _
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount _
   | BlasterInputsAtAddressDatumFieldConstrTagCount _
@@ -1800,6 +1854,12 @@ let placeholders_for_predicate ~program = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected)
+  | BlasterReferenceInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected)
+  | BlasterOutputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected)
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
@@ -1919,6 +1979,8 @@ let placeholders_for_predicate ~program = function
       (address, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [],
        data_placeholders_of_operand address)
+  | BlasterOutputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
@@ -1926,6 +1988,8 @@ let placeholders_for_predicate ~program = function
        integer_placeholders_of_operand expected, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
@@ -1933,6 +1997,8 @@ let placeholders_for_predicate ~program = function
        integer_placeholders_of_operand expected, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterReferenceInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected)
   | BlasterReferenceInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       ([], bytes_placeholders_of_operand policy_id,
@@ -2119,6 +2185,9 @@ let datum_from_source_fields program = function
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashCount _
+  | BlasterInputsAtScriptHashAssetCount _
+  | BlasterReferenceInputsAtScriptHashAssetCount _
+  | BlasterOutputsAtScriptHashAssetCount _
   | BlasterInputsAtScriptHashAssetTotalQuantity _
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity _
   | BlasterOutputsAtScriptHashAssetTotalQuantity _
@@ -2142,6 +2211,9 @@ let datum_from_source_fields program = function
   | BlasterInputsAtAddressLovelaceTotalQuantity _
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity _
   | BlasterOutputsAtAddressLovelaceTotalQuantity _
+  | BlasterInputsAtAddressAssetCount _
+  | BlasterReferenceInputsAtAddressAssetCount _
+  | BlasterOutputsAtAddressAssetCount _
   | BlasterInputsAtAddressAssetTotalQuantity _
   | BlasterReferenceInputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressAssetTotalQuantity _
@@ -3006,6 +3078,42 @@ def cabolAssetQuantityInValue (cs : CurrencySymbol) (name : TokenName) : Value -
       + cabolAssetQuantityInValue cs name rest
   | _ :: rest => cabolAssetQuantityInValue cs name rest
 
+def cabolAssetPresentInTokens (name : TokenName) : List (Prod Data Data) -> Bool
+  | [] => false
+  | (Data.B name', Data.I n) :: rest =>
+      if name == name' then
+        if n == 0 then false else true
+      else cabolAssetPresentInTokens name rest
+  | _ :: rest => cabolAssetPresentInTokens name rest
+
+def cabolAssetPresentInValue (cs : CurrencySymbol) (name : TokenName) : Value -> Bool
+  | [] => false
+  | (Data.B cs', Data.Map tokens) :: rest =>
+      if cs == cs' then
+        cabolAssetPresentInTokens name tokens
+      else cabolAssetPresentInValue cs name rest
+  | _ :: rest => cabolAssetPresentInValue cs name rest
+
+def cabolOutputsAtAddressAssetCount
+    (expected : Data)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expected output
+          && cabolAssetPresentInValue cs name output.txOutValue then 1 else 0)
+      + cabolOutputsAtAddressAssetCount expected cs name rest
+
+def cabolInputsAtAddressAssetCount
+    (expected : Data)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expected input.txInInfoResolved
+          && cabolAssetPresentInValue cs name input.txInInfoResolved.txOutValue then 1 else 0)
+      + cabolInputsAtAddressAssetCount expected cs name rest
+
 def cabolOutputsAtAddressAssetTotalQuantity
     (expected : Data)
     (cs : CurrencySymbol)
@@ -3125,6 +3233,26 @@ def cabolInputsAtScriptHashAssetTotalQuantity
         cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
       else 0)
       + cabolInputsAtScriptHashAssetTotalQuantity scriptHash cs name rest
+
+def cabolOutputsAtScriptHashAssetCount
+    (scriptHash : ScriptHash)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasScriptAddress scriptHash output
+          && cabolAssetPresentInValue cs name output.txOutValue then 1 else 0)
+      + cabolOutputsAtScriptHashAssetCount scriptHash cs name rest
+
+def cabolInputsAtScriptHashAssetCount
+    (scriptHash : ScriptHash)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved
+          && cabolAssetPresentInValue cs name input.txInInfoResolved.txOutValue then 1 else 0)
+      + cabolInputsAtScriptHashAssetCount scriptHash cs name rest
 
 def cabolTokenCountInValue (cs : CurrencySymbol) (value : Value) : Integer :=
   match value with
@@ -3602,6 +3730,33 @@ let predicate_expr ~program = function
            "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
            (lean_script_hash_operand program script_hash))
         (lean_integer_operand expected)
+  | BlasterInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashAssetCount %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashAssetCount %s (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
+        (lean_integer_operand expected)
+  | BlasterOutputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashAssetCount %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
+        (lean_integer_operand expected)
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       lean_integer_equals
@@ -3802,6 +3957,33 @@ let predicate_expr ~program = function
         (Printf.sprintf
            "cabolInputsAtAddressLovelaceTotalQuantity (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
            (lean_data_operand address))
+        (lean_integer_operand expected)
+  | BlasterOutputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressAssetCount (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
+        (lean_integer_operand expected)
+  | BlasterInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressAssetCount (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressAssetCount (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address)
+           (lean_bytes_operand policy_id)
+           (lean_token_name_operand asset_name))
         (lean_integer_operand expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->

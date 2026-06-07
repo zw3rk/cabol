@@ -509,6 +509,12 @@ and blaster_predicate =
   | BlasterReferenceInputsAtScriptHashDatumFromCount of
       operand * identifier * datum_replacement list * operand
   | BlasterOutputsAtScriptHashCount of operand * operand
+  | BlasterInputsAtScriptHashAssetCount of
+      operand * operand * operand * operand
+  | BlasterReferenceInputsAtScriptHashAssetCount of
+      operand * operand * operand * operand
+  | BlasterOutputsAtScriptHashAssetCount of
+      operand * operand * operand * operand
   | BlasterInputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity of
@@ -544,6 +550,10 @@ and blaster_predicate =
   | BlasterInputsAtAddressLovelaceTotalQuantity of operand * operand
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity of
       operand * operand
+  | BlasterInputsAtAddressAssetCount of
+      operand * operand * operand * operand
+  | BlasterReferenceInputsAtAddressAssetCount of
+      operand * operand * operand * operand
   | BlasterInputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterReferenceInputsAtAddressAssetTotalQuantity of
@@ -567,6 +577,8 @@ and blaster_predicate =
   | BlasterOutputsAtAddressLovelaceAtLeastCount of
       operand * operand * operand
   | BlasterOutputsAtAddressLovelaceTotalQuantity of operand * operand
+  | BlasterOutputsAtAddressAssetCount of
+      operand * operand * operand * operand
   | BlasterOutputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterOutputsAtAddressDatumFieldEqualsCount of

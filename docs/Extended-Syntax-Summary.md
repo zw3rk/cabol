@@ -166,6 +166,10 @@ This document summarizes the extended CABOL syntax features that have been imple
   address-held asset assertions such as `OUTPUTS AT ADDRESS
   OWNER-ADDRESS CONTAINING ASSET POLICY-ID ASSET-NAME
   TOTAL-QUANTITY 1`,
+  UTxO asset-count assertions such as `OUTPUTS AT SCRIPT-HASH
+  POOL-SCRIPT CONTAINING ASSET POLICY-ID ASSET-NAME COUNT 1` and
+  `INPUTS AT ADDRESS OWNER-ADDRESS CONTAINING ASSET POLICY-ID
+  ASSET-NAME COUNT 1`,
   script-input datum-field assertions such as
   `INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 3
   EQUAL TO OWNERS COUNT 1`,

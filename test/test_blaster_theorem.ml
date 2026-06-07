@@ -3386,6 +3386,99 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-REDEEMER-THEOREM-TEST.
 |}
 
+let utxo_asset_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-UTXO-ASSET-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 OWNER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-MATCHING-ASSET-UTXOS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH POOL-SCRIPT
+              CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER
+                 EXPECTED-ASSET-NAME OF SALE-REDEEMER
+              COUNT EXPECTED-COUNT OF SALE-REDEEMER
+       AND REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT
+              CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER
+                 EXPECTED-ASSET-NAME OF SALE-REDEEMER
+              COUNT EXPECTED-COUNT OF SALE-REDEEMER
+       AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+              CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER
+                 EXPECTED-ASSET-NAME OF SALE-REDEEMER
+              COUNT EXPECTED-COUNT OF SALE-REDEEMER
+       AND INPUTS AT ADDRESS OWNER-ADDRESS OF SALE-DATUM
+              CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER
+                 EXPECTED-ASSET-NAME OF SALE-REDEEMER
+              COUNT EXPECTED-COUNT OF SALE-REDEEMER
+       AND REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS OF SALE-DATUM
+              CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER
+                 EXPECTED-ASSET-NAME OF SALE-REDEEMER
+              COUNT EXPECTED-COUNT OF SALE-REDEEMER
+       AND OUTPUTS AT ADDRESS OWNER-ADDRESS OF SALE-DATUM
+              CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER
+                 EXPECTED-ASSET-NAME OF SALE-REDEEMER
+              COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-UTXO-ASSET-COUNT-THEOREM-TEST.
+|}
+
+let utxo_asset_count_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-UTXO-ASSET-COUNT-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 FILLER PIC X(1).
+01 SALE-REDEEMER.
+   05 EXPECTED-COUNT PIC X(8).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-BAD-ASSET-COUNT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH "abcdef"
+              CONTAINING ASSET "abcd" "POOL"
+              COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-UTXO-ASSET-COUNT-BAD-COUNT-THEOREM-TEST.
+|}
+
 let outputs_at_script_asset_bad_name_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-ASSET-BAD-NAME-THEOREM-TEST.
@@ -9101,6 +9194,63 @@ let test_generated_outputs_at_script_hash_asset_total_redeemer_fields _ =
   assert_not_contains spec
     "opaque cabolInteger_expected_lovelace_of_pool_redeemer"
 
+let test_generated_utxo_asset_count_predicates _ =
+  let program = parse utxo_asset_count_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_utxo_asset_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS OWNER-ADDRESS OF SALE-DATUM CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains spec "def cabolAssetPresentInTokens";
+  assert_contains spec "def cabolAssetPresentInValue";
+  assert_contains spec "def cabolInputsAtScriptHashAssetCount";
+  assert_contains spec "def cabolOutputsAtScriptHashAssetCount";
+  assert_contains spec "def cabolInputsAtAddressAssetCount";
+  assert_contains spec "def cabolOutputsAtAddressAssetCount";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_sale_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_sale_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolData_owner_address_of_sale_datum (ctx : ScriptContext) : Data :=";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressAssetCount (cabolData_owner_address_of_sale_datum ctx) (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressAssetCount (cabolData_owner_address_of_sale_datum ctx) (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressAssetCount (cabolData_owner_address_of_sale_datum ctx) (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_policy_id_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolData_owner_address_of_sale_datum"
+
+let test_generator_rejects_utxo_asset_count_bad_count _ =
+  let program = parse utxo_asset_count_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_outputs_at_script_hash_asset_integer_name_field _ =
   let program = parse outputs_at_script_asset_bad_name_field_contract in
   assert_raises
@@ -10863,6 +11013,10 @@ let suite =
       test_generated_outputs_at_script_hash_asset_total_selected_binding;
     "generated_outputs_at_script_hash_asset_total_redeemer_fields" >::
       test_generated_outputs_at_script_hash_asset_total_redeemer_fields;
+    "generated_utxo_asset_count_predicates" >::
+      test_generated_utxo_asset_count_predicates;
+    "generator_rejects_utxo_asset_count_bad_count" >::
+      test_generator_rejects_utxo_asset_count_bad_count;
     "generator_rejects_outputs_at_script_hash_asset_integer_name_field" >::
       test_generator_rejects_outputs_at_script_hash_asset_integer_name_field;
     "generator_rejects_outputs_at_script_hash_lovelace_bad_total" >::

@@ -1025,7 +1025,7 @@ END CONTRACT blaster-current-policy-data-field-negative.
 
 let test_inputs_at_script_asset_metric_rejected _ =
   assert_parse_fails
-    ~msg:"Expected input asset theorem predicate to require TOTAL-QUANTITY"
+    ~msg:"Expected input asset theorem predicate to reject ASSET-COUNT"
 {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. bad-input-script-asset-metric.
@@ -1054,7 +1054,7 @@ THEOREM BAD-INPUT-ASSET-METRIC.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
-           CONTAINING ASSET "" "" COUNT 1.
+           CONTAINING ASSET "" "" ASSET-COUNT 1.
 END-THEOREM.
 END CONTRACT bad-input-script-asset-metric.
 |}

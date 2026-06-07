@@ -693,6 +693,25 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
+    COUNT expected = operand
+    {
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashAssetCount
+            (script_hash, policy_id, asset_name, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashAssetCount
+            (script_hash, policy_id, asset_name, expected)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashAssetCount
+            (script_hash, policy_id, asset_name, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    contain_kw ASSET policy_id = operand asset_name = operand
     metric = IDENTIFIER expected = operand
     {
       match String.uppercase_ascii metric with
@@ -864,6 +883,26 @@ blaster_predicate:
           failwith (Printf.sprintf
             "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT ADDRESS ... WITH LOVELACE, got %s"
             metric)
+    }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    contain_kw ASSET policy_id = operand asset_name = operand
+    COUNT expected = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressAssetCount
+            (address, policy_id, asset_name, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressAssetCount
+            (address, policy_id, asset_name, expected)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressAssetCount
+            (address, policy_id, asset_name, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
+            io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand

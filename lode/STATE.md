@@ -257,6 +257,12 @@ Current 2026-06-05 syntax / maintenance round:
     `txInfoOutputs`, using either selected `SCRIPT-HASH` constants or
     decoder-backed datum/redeemer bytes fields for the script hash and
     literal or decoded integer counts. They can also assert
+    `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... COUNT ...`,
+    `REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
+    COUNT ...`, and `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ...
+    ... COUNT ...`, counting resolved inputs/reference inputs or
+    outputs whose matching value contains a non-zero quantity of the
+    named asset. They can also assert
     `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
     TOTAL-QUANTITY ...` over matching output values, with selected
     `SCRIPT-HASH` constants, decoder-backed policy-id / asset-name
@@ -306,7 +312,9 @@ Current 2026-06-05 syntax / maintenance round:
     decoding the expected address from raw `Data` and comparing
     `lovelaceOf output.txOutValue`. They can also sum address-held
     lovelace with `OUTPUTS AT ADDRESS ... WITH LOVELACE
-    TOTAL-QUANTITY ...`, and sum address-held native assets with
+    TOTAL-QUANTITY ...`, count address-held native-asset UTxOs with
+    `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ... COUNT ...`, and
+    sum address-held native assets with
     `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ...
     TOTAL-QUANTITY ...`, decoding the expected address from raw
     `Data` and comparing matching quantities in `txInfoOutputs`.
@@ -315,7 +323,9 @@ Current 2026-06-05 syntax / maintenance round:
     COUNT ...` / `REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE AT
     LEAST ... COUNT ...`, `INPUTS AT ADDRESS ... WITH LOVELACE
     TOTAL-QUANTITY ...` / `REFERENCE-INPUTS AT ADDRESS ...
-    WITH LOVELACE TOTAL-QUANTITY ...`, and `INPUTS AT ADDRESS ...
+    WITH LOVELACE TOTAL-QUANTITY ...`, `INPUTS AT ADDRESS ...
+    CONTAINING ASSET ... COUNT ...` / `REFERENCE-INPUTS AT ADDRESS
+    ... CONTAINING ASSET ... COUNT ...`, and `INPUTS AT ADDRESS ...
     CONTAINING ASSET ... TOTAL-QUANTITY ...` /
     `REFERENCE-INPUTS AT ADDRESS ... CONTAINING ASSET ...
     TOTAL-QUANTITY ...` forms over resolved spending and reference

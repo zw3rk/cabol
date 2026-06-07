@@ -719,6 +719,12 @@ dependencies.
   Input asset-total theorems can assert the matching
   `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`
   form over resolved spending inputs.
+  Input, reference-input, and output asset-count theorems can assert
+  `INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ... COUNT ...`,
+  `REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... ...
+  COUNT ...`, and `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ...
+  ... COUNT ...`, counting matching resolved UTxOs whose value
+  contains a non-zero quantity of the named asset.
   Input, reference-input, and output script-hash lovelace threshold
   and total theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH LOVELACE
@@ -739,10 +745,15 @@ dependencies.
   `REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ...
   COUNT ...`, `INPUTS AT ADDRESS ... WITH LOVELACE
   TOTAL-QUANTITY ...` / `REFERENCE-INPUTS AT ADDRESS ... WITH
-  LOVELACE TOTAL-QUANTITY ...`, and `INPUTS AT ADDRESS ...
+  LOVELACE TOTAL-QUANTITY ...`, `INPUTS AT ADDRESS ... CONTAINING
+  ASSET ... COUNT ...` / `REFERENCE-INPUTS AT ADDRESS ... CONTAINING
+  ASSET ... COUNT ...`, and `INPUTS AT ADDRESS ...
   CONTAINING ASSET ... TOTAL-QUANTITY ...` /
   `REFERENCE-INPUTS AT ADDRESS ... CONTAINING ASSET ...
   TOTAL-QUANTITY ...` over resolved spending and reference inputs.
+  Output address theorems support the matching
+  `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... COUNT ...` asset-count
+  form over `txInfoOutputs`.
   Input, reference-input, and output address theorems can assert
   `INPUTS AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`,
   `REFERENCE-INPUTS AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ...

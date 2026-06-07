@@ -4473,6 +4473,88 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-script asset theorem fixture generation${NC}"
 
+utxo_asset_count_src="test/contracts/blaster_utxo_asset_count_theorem_test.cabol"
+utxo_asset_count_uplc="$TMPDIR/blaster_utxo_asset_count_theorem_test.uplc"
+utxo_asset_count_project="$TMPDIR/blaster-utxo-asset-count"
+utxo_asset_count_spec="$utxo_asset_count_project/CabolBlaster/Spec.lean"
+utxo_asset_count_theorems="$utxo_asset_count_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$utxo_asset_count_src" -o "$utxo_asset_count_uplc" --blaster "$utxo_asset_count_project" >/dev/null
+
+for path in \
+  "$utxo_asset_count_project/lakefile.lean" \
+  "$utxo_asset_count_project/lean-toolchain" \
+  "$utxo_asset_count_project/CabolBlaster.lean" \
+  "$utxo_asset_count_project/artifacts/blaster_utxo_asset_count_theorem_test.uplc" \
+  "$utxo_asset_count_project/artifacts/blaster_utxo_asset_count_theorem_test.flat" \
+  "$utxo_asset_count_project/artifacts/blaster_utxo_asset_count_theorem_test.single-cbor.hex" \
+  "$utxo_asset_count_spec" \
+  "$utxo_asset_count_theorems" \
+  "$utxo_asset_count_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster UTxO asset-count artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolBytes_expected_policy_id_of_sale_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_expected_asset_name_of_sale_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolData_owner_address_of_sale_datum (ctx : ScriptContext) : Data :=' \
+  'def cabolAssetPresentInTokens' \
+  'def cabolAssetPresentInValue' \
+  'def cabolInputsAtScriptHashAssetCount' \
+  'def cabolOutputsAtScriptHashAssetCount' \
+  'def cabolInputsAtAddressAssetCount' \
+  'def cabolOutputsAtAddressAssetCount'
+do
+  if ! grep -qF -- "$expected" "$utxo_asset_count_spec"; then
+    echo -e "${RED}missing UTxO asset-count Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$utxo_asset_count_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolBytes_expected_policy_id_of_sale_redeemer' \
+  'opaque cabolTokenName_expected_asset_name_of_sale_redeemer' \
+  'opaque cabolInteger_expected_count_of_sale_redeemer' \
+  'opaque cabolData_owner_address_of_sale_datum'
+do
+  if grep -qF -- "$forbidden" "$utxo_asset_count_spec"; then
+    echo -e "${RED}unexpected UTxO asset-count Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$utxo_asset_count_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_sees_matching_asset_utxos' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS OF SALE-DATUM CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS OF SALE-DATUM CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS OF SALE-DATUM CONTAINING ASSET EXPECTED-POLICY-ID OF SALE-REDEEMER EXPECTED-ASSET-NAME OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressAssetCount (cabolData_owner_address_of_sale_datum ctx) (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressAssetCount (cabolData_owner_address_of_sale_datum ctx) (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetCount (cabolData_owner_address_of_sale_datum ctx) (cabolBytes_expected_policy_id_of_sale_redeemer ctx) (cabolTokenName_expected_asset_name_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
+do
+  if ! grep -qF -- "$expected" "$utxo_asset_count_theorems"; then
+    echo -e "${RED}missing UTxO asset-count Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$utxo_asset_count_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster UTxO asset-count theorem fixture generation${NC}"
+
 inputs_asset_src="test/contracts/blaster_inputs_at_script_asset_theorem_test.cabol"
 inputs_asset_uplc="$TMPDIR/blaster_inputs_at_script_asset_theorem_test.uplc"
 inputs_asset_project="$TMPDIR/blaster-inputs-at-script-asset"
@@ -6761,6 +6843,10 @@ echo -e "${GREEN}✓ Blaster Lake inputs/reference-inputs datum-hash spec/obliga
 run_lake_project_targets "$outputs_asset_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script asset spec/obligations build${NC}"
+
+run_lake_project_targets "$utxo_asset_count_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake UTxO asset-count spec/obligations build${NC}"
 
 run_lake_project_targets "$inputs_asset_project" CabolBlaster.Spec CabolBlaster.Obligations
 

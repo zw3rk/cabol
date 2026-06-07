@@ -746,6 +746,30 @@ let show_blaster_predicate = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_operand expected)
+  | BlasterInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterOutputsAtScriptHashAssetCount
+      (script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -887,6 +911,22 @@ let show_blaster_predicate = function
         "REFERENCE-INPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
         (show_operand address)
         (show_operand expected)
+  | BlasterInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
+  | BlasterReferenceInputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -991,6 +1031,14 @@ let show_blaster_predicate = function
       Printf.sprintf
         "OUTPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
         (show_operand address)
+        (show_operand expected)
+  | BlasterOutputsAtAddressAssetCount
+      (address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s CONTAINING ASSET %s %s COUNT %s"
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
         (show_operand expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
