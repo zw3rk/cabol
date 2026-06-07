@@ -6124,6 +6124,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-tag theorem fixture generation${NC}"
 
+proposal_tag_accepts_src="test/contracts/blaster_proposal_tag_accepts_theorem_test.cabol"
+proposal_tag_accepts_uplc="$TMPDIR/blaster_proposal_tag_accepts_theorem_test.uplc"
+proposal_tag_accepts_project="$TMPDIR/blaster-proposal-tag-accepts"
+proposal_tag_accepts_spec="$proposal_tag_accepts_project/CabolBlaster/Spec.lean"
+proposal_tag_accepts_theorems="$proposal_tag_accepts_project/CabolBlaster/Theorems.lean"
+proposal_tag_accepts_manifest="$proposal_tag_accepts_project/manifest.json"
+
+"$CABOL" compile "$proposal_tag_accepts_src" -o "$proposal_tag_accepts_uplc" --blaster "$proposal_tag_accepts_project" >/dev/null
+
+for path in \
+  "$proposal_tag_accepts_project/lakefile.lean" \
+  "$proposal_tag_accepts_project/lean-toolchain" \
+  "$proposal_tag_accepts_project/CabolBlaster.lean" \
+  "$proposal_tag_accepts_project/artifacts/blaster_proposal_tag_accepts_theorem_test.uplc" \
+  "$proposal_tag_accepts_project/artifacts/blaster_proposal_tag_accepts_theorem_test.flat" \
+  "$proposal_tag_accepts_project/artifacts/blaster_proposal_tag_accepts_theorem_test.single-cbor.hex" \
+  "$proposal_tag_accepts_spec" \
+  "$proposal_tag_accepts_theorems" \
+  "$proposal_tag_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-tag accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_proposal_tag_of_proposal_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolDataConstrTagIs' \
+  '| Data.Constr tag _ => tag = expected' \
+  'def cabolCurrentProposalConstrTagIs' \
+  '| .ProposingScript _ proposal => cabolDataConstrTagIs expected (IsData.toData proposal)'
+do
+  if ! grep -qF -- "$expected" "$proposal_tag_accepts_spec"; then
+    echo -e "${RED}missing proposal-tag accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_tag_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_tag_implies_accepts' \
+  'cabolCurrentProposalConstrTagIs (cabolInteger_expected_proposal_tag_of_proposal_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_proposal_tag_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$proposal_tag_accepts_theorems"; then
+    echo -e "${RED}missing proposal-tag accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_tag_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-PROPOSAL-TAG-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_proposal_tag_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["PROPOSAL-TAG-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$proposal_tag_accepts_manifest"; then
+    echo -e "${RED}missing proposal-tag accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_tag_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-tag accepts theorem fixture generation${NC}"
+
 proposal_action_src="test/contracts/blaster_proposal_action_tag_theorem_test.cabol"
 proposal_action_uplc="$TMPDIR/blaster_proposal_action_tag_theorem_test.uplc"
 proposal_action_project="$TMPDIR/blaster-proposal-action-tag"
