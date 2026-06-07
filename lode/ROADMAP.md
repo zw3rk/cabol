@@ -572,13 +572,15 @@ dependencies.
   of representative production shapes, not as release blockers.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Decision reaffirmed 2026-06-07: audit
-  every upstream challenge folder, including the original CTF levels,
-  the bank series, and any future upstream additions before marking
-  the track done. This explicitly covers the upstream original
-  vulnerable CTF challenges, currently `01_sell_nft` through
-  `10_king_of_cardano`, plus the `bank_*` challenge series; keep
-  `00_hello_world` skipped as the non-defect warmup.
+  for the CTF transcode track. Decision reaffirmed 2026-06-07:
+  transcode the CTF challenges to CABOL, audit every upstream
+  challenge folder, including the original CTF levels, the bank series,
+  and any future upstream additions, and prove each defect with
+  Blaster inside the relevant `.cabol` file before marking the track
+  done. This explicitly covers the upstream original vulnerable CTF
+  challenges, currently `01_sell_nft` through `10_king_of_cardano`,
+  plus the `bank_*` challenge series; keep `00_hello_world` skipped as
+  the non-defect warmup.
   `make audit-cardano-ctf` checks that every local defect
   transcription carries an in-file `VERIFICATION DIVISION` /
   `BLASTER SECTION` theorem, closes it with `END-THEOREM`, uses the
