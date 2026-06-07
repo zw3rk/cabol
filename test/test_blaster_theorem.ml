@@ -4556,6 +4556,20 @@ let assert_not_contains haystack needle =
     (Printf.sprintf "expected generated text not to contain: %s" needle)
     (not (string_contains haystack needle))
 
+let assert_failure_contains needle f =
+  try
+    f ();
+    assert_failure
+      (Printf.sprintf "expected Failure containing: %s" needle)
+  with
+  | Failure msg ->
+      assert_contains msg needle
+  | exn ->
+      assert_failure
+        (Printf.sprintf "expected Failure containing %s, got %s"
+           needle
+           (Printexc.to_string exn))
+
 let compile_to_uplc program =
   Cabol_cps.Transform_utils.reset_var_counter ();
   Cabol_uplc.Codegen_textual.reset_codegen_counter ();
@@ -5454,17 +5468,15 @@ let test_generator_rejects_missing_qualified_field _ =
 
 let test_generator_rejects_duplicate_theorem_name _ =
   let program = parse (base_contract duplicate_theorem_name) in
-  assert_raises
-    (Failure
-       "Blaster theorem DUPLICATE-NAME lowers to Lean name duplicate_name, already used by theorem DUPLICATE-NAME; theorem names must be unique after Lean sanitization")
+  assert_failure_contains
+    "Blaster theorem DUPLICATE-NAME lowers to Lean name duplicate_name, already used by theorem DUPLICATE-NAME at blaster_test.cabol:"
     (fun () ->
        ignore
          (Cabol_blaster.Blaster_gen.lean_source
             ~program
             ~artifact_hex:"artifacts/duplicate.single-cbor.hex"));
-  assert_raises
-    (Failure
-       "Blaster theorem DUPLICATE-NAME lowers to Lean name duplicate_name, already used by theorem DUPLICATE-NAME; theorem names must be unique after Lean sanitization")
+  assert_failure_contains
+    "; theorem names must be unique after Lean sanitization (at blaster_test.cabol:"
     (fun () ->
        ignore
          (Cabol_blaster.Blaster_gen.manifest_json
@@ -6838,9 +6850,8 @@ let test_generated_spending_mint_policy_asset_total_redeemer_fields _ =
 
 let test_generator_rejects_spending_current_policy_mint_asset_total _ =
   let program = parse spending_mint_current_policy_asset_total_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem SPEND-SUCCESS-USES-CURRENT-POLICY-MINT uses MINT CONTAINING ASSET CURRENT-POLICY-ID \"A\" TOTAL-QUANTITY 0, but that predicate requires MINTING and theorem targets SPENDING")
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-CURRENT-POLICY-MINT uses MINT CONTAINING ASSET CURRENT-POLICY-ID \"A\" TOTAL-QUANTITY 0, but that predicate requires MINTING and theorem targets SPENDING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_mint_asset_total_integer_policy_field _ =
@@ -7020,9 +7031,8 @@ let test_generated_current_certificate_data_field_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_certificate_data_field_wrong_current _ =
   let program = parse cert_data_field_wrong_current_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT uses CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets CERTIFYING")
+  assert_failure_contains
+    "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT uses CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets CERTIFYING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_certificate_data_field_constr_tag _ =
@@ -7070,9 +7080,8 @@ let test_generator_rejects_current_certificate_data_field_constr_tag_bytes_field
 
 let test_generator_rejects_current_certificate_data_field_constr_tag_wrong_current _ =
   let program = parse cert_data_field_constr_tag_wrong_current_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT-SHAPE uses CURRENT-PROPOSAL DATA-FIELD 0 CONSTR-TAG IS 42, but that predicate requires PROPOSING and theorem targets CERTIFYING")
+  assert_failure_contains
+    "Blaster theorem CERT-SUCCESS-USES-WRONG-CURRENT-SHAPE uses CURRENT-PROPOSAL DATA-FIELD 0 CONSTR-TAG IS 42, but that predicate requires PROPOSING and theorem targets CERTIFYING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_certificate_linkage_fields _ =
@@ -7284,9 +7293,8 @@ let test_generated_current_proposal_action_data_field_literal_has_no_placeholder
 
 let test_generator_rejects_current_proposal_action_data_field_wrong_purpose _ =
   let program = parse proposal_action_data_field_wrong_purpose_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL-ACTION uses CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets SPENDING")
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL-ACTION uses CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets SPENDING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_action_data_field_constr_tag _ =
@@ -7329,9 +7337,8 @@ let test_generator_rejects_current_proposal_action_data_field_constr_tag_wrong_p
   let program =
     parse proposal_action_data_field_constr_tag_wrong_purpose_contract
   in
-  assert_raises
-    (Failure
-       "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL-ACTION-SHAPE uses CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS 3, but that predicate requires PROPOSING and theorem targets SPENDING")
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL-ACTION-SHAPE uses CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS 3, but that predicate requires PROPOSING and theorem targets SPENDING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_data_field _ =
@@ -7374,9 +7381,8 @@ let test_generated_current_proposal_data_field_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_proposal_data_field_wrong_current _ =
   let program = parse proposal_data_field_wrong_current_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem PROPOSAL-SUCCESS-USES-WRONG-CURRENT uses CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42, but that predicate requires VOTING and theorem targets PROPOSING")
+  assert_failure_contains
+    "Blaster theorem PROPOSAL-SUCCESS-USES-WRONG-CURRENT uses CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42, but that predicate requires VOTING and theorem targets PROPOSING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_stake_credential_script_hash _ =
@@ -7462,9 +7468,8 @@ let test_generated_current_stake_credential_data_field_literal_has_no_placeholde
 
 let test_generator_rejects_current_stake_credential_data_field_wrong_current _ =
   let program = parse rewarding_stake_credential_data_field_wrong_current_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem REWARD-SUCCESS-USES-WRONG-CURRENT uses CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42, but that predicate requires VOTING and theorem targets REWARDING")
+  assert_failure_contains
+    "Blaster theorem REWARD-SUCCESS-USES-WRONG-CURRENT uses CURRENT-VOTER DATA-FIELD 0 EQUAL TO 42, but that predicate requires VOTING and theorem targets REWARDING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_stake_credential_linkage_fields _ =
@@ -7587,9 +7592,8 @@ let test_generated_current_voter_data_field_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_voter_data_field_wrong_current _ =
   let program = parse voting_data_field_wrong_current_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem VOTE-SUCCESS-USES-WRONG-CURRENT uses CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets VOTING")
+  assert_failure_contains
+    "Blaster theorem VOTE-SUCCESS-USES-WRONG-CURRENT uses CURRENT-PROPOSAL DATA-FIELD 0 EQUAL TO 42, but that predicate requires PROPOSING and theorem targets VOTING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_linkage_fields _ =
@@ -7729,9 +7733,8 @@ let test_generator_rejects_purpose_mismatch _ =
     ]
   in
   let program = parse (base_contract mismatched_theorem) in
-  assert_raises
-    (Failure
-       "Blaster theorem WRONG-PURPOSE targets MINTING, but contract purpose is SPENDING")
+  assert_failure_contains
+    "Blaster theorem WRONG-PURPOSE targets MINTING, but contract purpose is SPENDING (at blaster_test.cabol:"
     (fun () ->
        ignore
          (Cabol_blaster.Blaster_gen.lean_source

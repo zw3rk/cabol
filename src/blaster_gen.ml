@@ -53,6 +53,20 @@ let show_script_purpose = function
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
 
+let show_source_location loc =
+  if loc.filename = "" then
+    "unknown source location"
+  else
+    Printf.sprintf "%s:%d:%d-%d:%d"
+      loc.filename
+      loc.line_start
+      loc.col_start
+      loc.line_end
+      loc.col_end
+
+let with_source_location loc message =
+  Printf.sprintf "%s (at %s)" message (show_source_location loc)
+
 let validate_theorem_purposes program =
   let contract_purpose = program.identification.node.script_purpose in
   program.verification.node.blaster_theorems
@@ -62,11 +76,12 @@ let validate_theorem_purposes program =
        | Some purpose when purpose = contract_purpose -> ()
        | Some purpose ->
            failwith
-             (Printf.sprintf
-                "Blaster theorem %s targets %s, but contract purpose is %s"
-                theorem.node.theorem_name
-                (show_script_purpose purpose)
-                (show_script_purpose contract_purpose)))
+             (with_source_location theorem.loc
+                (Printf.sprintf
+                   "Blaster theorem %s targets %s, but contract purpose is %s"
+                   theorem.node.theorem_name
+                   (show_script_purpose purpose)
+                   (show_script_purpose contract_purpose))))
 
 let lean_input_constructor = function
   | Spending -> "spendingInputs"
@@ -597,12 +612,13 @@ let validate_theorem_predicate_purposes program =
     | Some required when required = theorem_purpose -> ()
     | Some required ->
         failwith
-          (Printf.sprintf
-             "Blaster theorem %s uses %s, but that predicate requires %s and theorem targets %s"
-             theorem.node.theorem_name
-             (show_predicate pred)
-             (show_script_purpose required)
-             (show_script_purpose theorem_purpose))
+          (with_source_location theorem.loc
+             (Printf.sprintf
+                "Blaster theorem %s uses %s, but that predicate requires %s and theorem targets %s"
+                theorem.node.theorem_name
+                (show_predicate pred)
+                (show_script_purpose required)
+                (show_script_purpose theorem_purpose)))
   in
   let check_conclusion theorem = function
     | BlasterAcceptsImplies predicates ->
@@ -621,14 +637,16 @@ let validate_theorem_names program =
        let source_name = theorem.node.theorem_name in
        let lean_name = lower_lean_name source_name in
        match Hashtbl.find_opt seen lean_name with
-       | None -> Hashtbl.add seen lean_name source_name
-       | Some previous ->
+       | None -> Hashtbl.add seen lean_name (source_name, theorem.loc)
+       | Some (previous, previous_loc) ->
            failwith
-             (Printf.sprintf
-                "Blaster theorem %s lowers to Lean name %s, already used by theorem %s; theorem names must be unique after Lean sanitization"
-                source_name
-                lean_name
-                previous))
+             (with_source_location theorem.loc
+                (Printf.sprintf
+                   "Blaster theorem %s lowers to Lean name %s, already used by theorem %s at %s; theorem names must be unique after Lean sanitization"
+                   source_name
+                   lean_name
+                   previous
+                   (show_source_location previous_loc))))
 
 let validate_theorems program =
   validate_theorem_names program;

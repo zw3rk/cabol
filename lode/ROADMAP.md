@@ -277,7 +277,10 @@ time preparing recursive UPLC list walkers.
 The generator rejects duplicate theorem names after Lean sanitization,
 so source-level theorem naming problems fail before Lake sees
 duplicate declarations; manifest-only generation runs the same theorem
-validation.
+validation. The same validation pass now appends CABOL source spans to
+duplicate-name, theorem-purpose mismatch, and current-purpose
+predicate mismatch errors, so users can jump directly to the offending
+`THEOREM` block before inspecting generated Lean.
 `make test-blaster` validates
 the richer generated vesting artifacts, checks that every generated
 `manifest.json` is parseable JSON, and will run Lake when available:
