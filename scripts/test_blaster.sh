@@ -5630,7 +5630,10 @@ done
 for expected in \
   'def cabolData_proposal (ctx : ScriptContext) : Data :=' \
   '| .ProposingScript _ proposal => IsData.toData proposal' \
+  'def cabolData_proposal_action (ctx : ScriptContext) : Data :=' \
+  '| .ProposingScript _ proposal => proposal.ppGovernanceAction' \
   'def cabolCurrentProposalIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolCurrentProposalActionIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_expected_action_destination_of_proposal_action (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentProposalActionPathField [0] ctx with' \
   'def cabolInteger_expected_action_destination_tag_of_proposal_action (ctx : ScriptContext) : Integer :=' \
@@ -5647,6 +5650,7 @@ done
 
 for forbidden in \
   'opaque cabolData_expected_action_destination_of_proposal_action' \
+  'opaque cabolData_proposal_action' \
   'opaque cabolInteger_expected_action_destination_tag_of_proposal_action' \
   'opaque cabolData_expected_return_address_of_proposal'
 do
@@ -5660,6 +5664,7 @@ done
 for expected in \
   'theorem proposal_success_uses_current_fields' \
   'cabolCurrentProposalIs (cabolData_proposal ctx) ctx' \
+  'cabolCurrentProposalActionIs (cabolData_proposal_action ctx) ctx' \
   'cabolCurrentProposalActionDataFieldEquals 0 (cabolData_expected_action_destination_of_proposal_action ctx) ctx' \
   'cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_action ctx) ctx' \
   'cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal ctx) ctx'

@@ -570,6 +570,9 @@ let show_predicate = function
         (show_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s" (show_operand expected)
+  | BlasterCurrentProposalActionIs expected ->
+      Printf.sprintf "CURRENT-PROPOSAL-ACTION IS %s"
+        (show_operand expected)
   | BlasterCurrentProposalActionConstrTagIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL ACTION CONSTR-TAG IS %s"
         (show_operand expected)
@@ -708,6 +711,7 @@ let predicate_required_purpose = function
   | BlasterCurrentCertificateDataFieldConstrTagIs _
   | BlasterCurrentCertIndexIs _ ->
       Some Certifying
+  | BlasterCurrentProposalActionIs _
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
@@ -1974,6 +1978,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentCertIndexIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentProposalActionIs expected ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalActionConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalActionDataFieldEquals (_, expected) ->
@@ -2127,6 +2133,7 @@ let datum_from_source_fields program = function
   | BlasterCurrentCertificateDataFieldEquals _
   | BlasterCurrentCertificateDataFieldConstrTagIs _
   | BlasterCurrentCertIndexIs _
+  | BlasterCurrentProposalActionIs _
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
@@ -3169,6 +3176,11 @@ def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptCont
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction
   | _ => False
 
+def cabolCurrentProposalActionIs (expected : Data) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => proposal.ppGovernanceAction = expected
+  | _ => False
+
 def cabolCurrentProposalConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected (IsData.toData proposal)
@@ -3926,6 +3938,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalActionConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentProposalActionIs expected ->
+      Printf.sprintf
+        "cabolCurrentProposalActionIs (%s) ctx"
+        (lean_data_operand expected)
   | BlasterCurrentProposalIs expected ->
       Printf.sprintf
         "cabolCurrentProposalIs (%s) ctx"

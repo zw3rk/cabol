@@ -3978,6 +3978,7 @@ THEOREM PROPOSAL-SUCCESS-USES-CURRENT-FIELDS.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN CURRENT-PROPOSAL IS PROPOSAL
+       AND CURRENT-PROPOSAL-ACTION IS PROPOSAL-ACTION
        AND CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION OF PROPOSAL-ACTION
        AND CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-ACTION
        AND CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS OF PROPOSAL.
@@ -4013,6 +4014,35 @@ THEOREM PROPOSAL-SUCCESS-USES-BAD-CURRENT-FIELD.
 END-THEOREM.
 
 END CONTRACT BLASTER-PROPOSAL-CURRENT-BAD-INTEGER-FIELD-THEOREM-TEST.
+|}
+
+let proposal_action_is_context_record_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-ACTION-IS-CONTEXT-RECORD-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-ACTION.
+   05 EXPECTED-ACTION-DESTINATION USAGE DATA.
+01 PROPOSAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-BAD-ACTION.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL-ACTION IS PROPOSAL-CONTEXT.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-ACTION-IS-CONTEXT-RECORD-THEOREM-TEST.
 |}
 
 let proposal_index_contract = {|
@@ -9439,6 +9469,8 @@ let test_generated_spec_lowers_current_proposal_linkage_fields _ =
   assert_contains rendered
     "CURRENT-PROPOSAL IS PROPOSAL";
   assert_contains rendered
+    "CURRENT-PROPOSAL-ACTION IS PROPOSAL-ACTION";
+  assert_contains rendered
     "CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION OF PROPOSAL-ACTION";
   assert_contains rendered
     "CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS OF PROPOSAL";
@@ -9447,7 +9479,13 @@ let test_generated_spec_lowers_current_proposal_linkage_fields _ =
   assert_contains spec
     "| .ProposingScript _ proposal => IsData.toData proposal";
   assert_contains spec
+    "def cabolData_proposal_action (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "| .ProposingScript _ proposal => proposal.ppGovernanceAction";
+  assert_contains spec
     "def cabolCurrentProposalIs (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "def cabolCurrentProposalActionIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "def cabolData_expected_action_destination_of_proposal_action (ctx : ScriptContext) : Data :=";
   assert_contains spec
@@ -9463,6 +9501,8 @@ let test_generated_spec_lowers_current_proposal_linkage_fields _ =
   assert_contains lean
     "cabolCurrentProposalIs (cabolData_proposal ctx) ctx";
   assert_contains lean
+    "cabolCurrentProposalActionIs (cabolData_proposal_action ctx) ctx";
+  assert_contains lean
     "cabolCurrentProposalActionDataFieldEquals 0 (cabolData_expected_action_destination_of_proposal_action ctx) ctx";
   assert_contains lean
     "cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_action ctx) ctx";
@@ -9470,6 +9510,8 @@ let test_generated_spec_lowers_current_proposal_linkage_fields _ =
     "cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal ctx) ctx";
   assert_not_contains spec
     "opaque cabolData_expected_action_destination_of_proposal_action";
+  assert_not_contains spec
+    "opaque cabolData_proposal_action";
   assert_not_contains spec
     "opaque cabolInteger_expected_action_destination_tag_of_proposal_action";
   assert_not_contains spec
@@ -9480,6 +9522,13 @@ let test_generator_rejects_current_proposal_linkage_integer_type_mismatch _ =
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-ACTION is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_proposal_action_is_context_record _ =
+  let program = parse proposal_action_is_context_record_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand PROPOSAL-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_index_field _ =
@@ -10739,6 +10788,8 @@ let suite =
       test_generated_spec_lowers_current_proposal_linkage_fields;
     "generator_rejects_current_proposal_linkage_integer_type_mismatch" >::
       test_generator_rejects_current_proposal_linkage_integer_type_mismatch;
+    "generator_rejects_current_proposal_action_is_context_record" >::
+      test_generator_rejects_current_proposal_action_is_context_record;
     "generated_spec_lowers_current_proposal_index_field" >::
       test_generated_spec_lowers_current_proposal_index_field;
     "generated_current_proposal_index_literal_has_no_placeholder" >::

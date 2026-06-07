@@ -148,6 +148,15 @@ Current 2026-06-05 syntax / maintenance round:
     current proposal procedure's raw Plutus `Data` against a literal,
     selected, or decoder-backed raw `Data` operand, including the
     top-level `PROPOSAL` / `*-PROPOSAL` linkage record. They
+    can also assert `CURRENT-PROPOSAL-ACTION IS ...`, comparing the
+    whole governance action raw Plutus `Data` against a literal,
+    selected, or decoder-backed raw `Data` operand, including the
+    top-level `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` linkage record.
+    Syntax decision recorded 2026-06-07: use this single-token
+    `CURRENT-PROPOSAL-ACTION` spelling for whole action equality rather
+    than `CURRENT-PROPOSAL ACTION IS ...`, so `ACTION` remains usable as
+    a normal field name and the theorem grammar does not collide with
+    two-word predicates such as `VALIDITY-RANGE START IS ...`. They
     can also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`
     and `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`,
     comparing fields inside the current proposal's governance action.
@@ -335,7 +344,8 @@ Current 2026-06-05 syntax / maintenance round:
     rewarding theorem operands from `STAKE-CRED` / `*-STAKE-CRED`
     linkage records, and voting theorem operands from `VOTER` /
     `*-VOTER` linkage records are also decoded from their matching
-    current `ScriptInfo` values.
+    current `ScriptInfo` values. Whole governance action equality uses
+    `CURRENT-PROPOSAL-ACTION IS ...`.
     Theorem predicates can use normal
     COBOL qualification (`FIELD OF GROUP OF RECORD`) to select a
     theorem field explicitly; ambiguous unqualified duplicate theorem

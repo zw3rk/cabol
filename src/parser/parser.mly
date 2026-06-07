@@ -929,13 +929,14 @@ blaster_predicate:
       | "CURRENT-SPENDING-UTXO" -> BlasterCurrentSpendingUtxoIs expected
       | "CURRENT-CERTIFICATE" -> BlasterCurrentCertificateIs expected
       | "CURRENT-PROPOSAL" -> BlasterCurrentProposalIs expected
+      | "CURRENT-PROPOSAL-ACTION" -> BlasterCurrentProposalActionIs expected
       | "CURRENT-STAKE-CRED" -> BlasterCurrentStakeCredentialIs expected
       | "CURRENT-VOTER" -> BlasterCurrentVoterIs expected
       | "CURRENT-CERT-INDEX" -> BlasterCurrentCertIndexIs expected
       | "CURRENT-PROPOSAL-INDEX" -> BlasterCurrentProposalIndexIs expected
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-REDEEMER, CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, CURRENT-VOTER, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
+            "Expected CURRENT-REDEEMER, CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-PROPOSAL-ACTION, CURRENT-STAKE-CRED, CURRENT-VOTER, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
             current)
     }
   | current = IDENTIFIER SCRIPT_HASH IS expected = operand

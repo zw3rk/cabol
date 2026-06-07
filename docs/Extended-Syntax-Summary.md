@@ -175,6 +175,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   `CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS`,
   whole current proposal assertions such as
   `CURRENT-PROPOSAL IS PROPOSAL`,
+  whole current proposal action assertions such as
+  `CURRENT-PROPOSAL-ACTION IS PROPOSAL-ACTION`,
   current proposal action data-field assertions such as
   `CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION`,
   current stake credential data-field assertions such as
