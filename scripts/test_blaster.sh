@@ -7632,6 +7632,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter-data-field theorem fixture generation${NC}"
 
+voter_data_accepts_src="test/contracts/blaster_voter_data_field_accepts_theorem_test.cabol"
+voter_data_accepts_uplc="$TMPDIR/blaster_voter_data_field_accepts_theorem_test.uplc"
+voter_data_accepts_project="$TMPDIR/blaster-voter-data-field-accepts"
+voter_data_accepts_spec="$voter_data_accepts_project/CabolBlaster/Spec.lean"
+voter_data_accepts_theorems="$voter_data_accepts_project/CabolBlaster/Theorems.lean"
+voter_data_accepts_manifest="$voter_data_accepts_project/manifest.json"
+
+"$CABOL" compile "$voter_data_accepts_src" -o "$voter_data_accepts_uplc" --blaster "$voter_data_accepts_project" >/dev/null
+
+for path in \
+  "$voter_data_accepts_project/lakefile.lean" \
+  "$voter_data_accepts_project/lean-toolchain" \
+  "$voter_data_accepts_project/CabolBlaster.lean" \
+  "$voter_data_accepts_project/artifacts/blaster_voter_data_field_accepts_theorem_test.uplc" \
+  "$voter_data_accepts_project/artifacts/blaster_voter_data_field_accepts_theorem_test.flat" \
+  "$voter_data_accepts_project/artifacts/blaster_voter_data_field_accepts_theorem_test.single-cbor.hex" \
+  "$voter_data_accepts_spec" \
+  "$voter_data_accepts_theorems" \
+  "$voter_data_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter-data-field accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_voter_credential_of_vote_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .VotingScript voter => cabolDataPathField path (IsData.toData voter)' \
+  'def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'match cabolCurrentVoterPathField [idx] ctx with'
+do
+  if ! grep -qF -- "$expected" "$voter_data_accepts_spec"; then
+    echo -e "${RED}missing voter-data-field accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem voter_credential_implies_accepts' \
+  'cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_voter_data_field_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$voter_data_accepts_theorems"; then
+    echo -e "${RED}missing voter-data-field accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-DATA-FIELD-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_data_field_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTER-CREDENTIAL-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$voter_data_accepts_manifest"; then
+    echo -e "${RED}missing voter-data-field accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter-data-field accepts theorem fixture generation${NC}"
+
 voter_current_src="test/contracts/blaster_voter_current_fields_theorem_test.cabol"
 voter_current_uplc="$TMPDIR/blaster_voter_current_fields_theorem_test.uplc"
 voter_current_project="$TMPDIR/blaster-voter-current-fields"

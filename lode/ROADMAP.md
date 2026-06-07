@@ -618,6 +618,15 @@ states `CURRENT-VOTER CONSTR-TAG IS EXPECTED-VOTER-TAG OF
 VOTE-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
 Lake. This adds strict proof coverage for the current voter's raw
 `Data` shape and tag predicate.
+`blaster_voter_data_field_accepts_theorem_test` is the twenty-third
+strict validator-backed predicate proof target: the voting validator
+extracts `CURRENT-VOTER` field 0 with
+`CALL "data-constr-field-data"`, accepts only when `CALL "data-equals"`
+reports that it equals the decoder-backed redeemer data field, states
+`CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL OF
+VOTE-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
+Lake. This adds strict proof coverage for current-voter data-field
+equality, not just its raw constructor tag.
 The strict smoke script proves the
 deadline/time-range acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
@@ -628,7 +637,8 @@ current-proposal tag acceptance, current-proposal action tag acceptance,
 current-stake-cred key-hash acceptance, current-stake-cred script-hash
 acceptance, current-stake-cred tag acceptance, and current-voter
 committee script-hash, committee key-hash, DRep script-hash, DRep
-key-hash, stake-pool key-hash, and tag acceptance theorems.
+key-hash, stake-pool key-hash, and tag acceptance, plus current-voter
+data-field equality acceptance theorems.
 Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
@@ -706,6 +716,7 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_stake_credential_script_hash_accepts_theorem_test`, and
 `blaster_stake_credential_tag_accepts_theorem_test`, and
 `blaster_voter_tag_accepts_theorem_test`, and
+`blaster_voter_data_field_accepts_theorem_test`, and
 `blaster_voter_committee_script_hash_accepts_theorem_test`, and
 `blaster_voter_committee_key_hash_accepts_theorem_test`, and
 `blaster_voter_drep_script_hash_accepts_theorem_test`, and
@@ -714,12 +725,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all twenty-two
-projects, thereby validating twenty-two validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all twenty-three
+projects, thereby validating twenty-three validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the twenty-two smoke labels for focused Lake runs during proof work. Evidence
+the twenty-three smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -834,6 +845,12 @@ Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=voter-tag-accepts` built all four generated Lean
 modules for `blaster_voter_tag_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-voter constructor-tag
+acceptance theorem.
+Evidence recorded 2026-06-07: the same focused command with
+`BLASTER_SMOKE_CASES=voter-data-field-accepts` built all four
+generated Lean modules for
+`blaster_voter_data_field_accepts_theorem_test`; the theorem build
+reported `✅ Valid` for the current-voter data-field equality
 acceptance theorem.
 Use that target for
 routine strict proof CI; reserve
