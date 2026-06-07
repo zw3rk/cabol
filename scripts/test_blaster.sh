@@ -6639,6 +6639,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-action-data-field accepts theorem fixture generation${NC}"
 
+proposal_action_data_compare_accepts_src="test/contracts/blaster_proposal_action_data_field_compare_accepts_theorem_test.cabol"
+proposal_action_data_compare_accepts_uplc="$TMPDIR/blaster_proposal_action_data_field_compare_accepts_theorem_test.uplc"
+proposal_action_data_compare_accepts_project="$TMPDIR/blaster-proposal-action-data-field-compare-accepts"
+proposal_action_data_compare_accepts_spec="$proposal_action_data_compare_accepts_project/CabolBlaster/Spec.lean"
+proposal_action_data_compare_accepts_theorems="$proposal_action_data_compare_accepts_project/CabolBlaster/Theorems.lean"
+proposal_action_data_compare_accepts_manifest="$proposal_action_data_compare_accepts_project/manifest.json"
+
+"$CABOL" compile "$proposal_action_data_compare_accepts_src" -o "$proposal_action_data_compare_accepts_uplc" --blaster "$proposal_action_data_compare_accepts_project" >/dev/null
+
+for path in \
+  "$proposal_action_data_compare_accepts_project/lakefile.lean" \
+  "$proposal_action_data_compare_accepts_project/lean-toolchain" \
+  "$proposal_action_data_compare_accepts_project/CabolBlaster.lean" \
+  "$proposal_action_data_compare_accepts_project/artifacts/blaster_proposal_action_data_field_compare_accepts_theorem_test.uplc" \
+  "$proposal_action_data_compare_accepts_project/artifacts/blaster_proposal_action_data_field_compare_accepts_theorem_test.flat" \
+  "$proposal_action_data_compare_accepts_project/artifacts/blaster_proposal_action_data_field_compare_accepts_theorem_test.single-cbor.hex" \
+  "$proposal_action_data_compare_accepts_spec" \
+  "$proposal_action_data_compare_accepts_theorems" \
+  "$proposal_action_data_compare_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-action-data-field-compare accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_action_lower_bound_of_proposal_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentProposalActionPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .ProposingScript _ proposal => cabolDataPathField path proposal.ppGovernanceAction' \
+  'def cabolDataIntegerCompare' \
+  'def cabolCurrentProposalActionDataFieldIntegerCompare'
+do
+  if ! grep -qF -- "$expected" "$proposal_action_data_compare_accepts_spec"; then
+    echo -e "${RED}missing proposal-action-data-field-compare accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_action_data_compare_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_action_value_bound_implies_accepts' \
+  'cabolCurrentProposalActionDataFieldIntegerCompare 0 CabolIntegerComparison.greaterThan (cabolInteger_action_lower_bound_of_proposal_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_proposal_action_data_field_compare_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$proposal_action_data_compare_accepts_theorems"; then
+    echo -e "${RED}missing proposal-action-data-field-compare accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_action_data_compare_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-PROPOSAL-ACTION-DATA-FIELD-COMPARE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_proposal_action_data_field_compare_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["PROPOSAL-ACTION-VALUE-BOUND-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$proposal_action_data_compare_accepts_manifest"; then
+    echo -e "${RED}missing proposal-action-data-field-compare accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_action_data_compare_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-action-data-field-compare accepts theorem fixture generation${NC}"
+
 proposal_action_data_tag_src="test/contracts/blaster_proposal_action_data_field_tag_theorem_test.cabol"
 proposal_action_data_tag_uplc="$TMPDIR/blaster_proposal_action_data_field_tag_theorem_test.uplc"
 proposal_action_data_tag_project="$TMPDIR/blaster-proposal-action-data-field-tag"
@@ -9056,6 +9123,10 @@ echo -e "${GREEN}✓ Blaster Lake cert-current-certificate spec/obligations buil
 run_lake_project_targets "$proposal_action_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field spec/obligations build${NC}"
+
+run_lake_project_targets "$proposal_action_data_compare_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field-compare accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$proposal_action_data_tag_project" CabolBlaster.Spec CabolBlaster.Obligations
 

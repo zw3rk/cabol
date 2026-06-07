@@ -730,6 +730,17 @@ Current 2026-06-05 syntax / maintenance round:
     ACCEPTS`, and reaches Blaster `Valid` under Lake. This adds strict
     proof coverage for current-proposal governance-action data-field
     equality.
+    `blaster_proposal_action_data_field_compare_accepts_theorem_test`
+    is the thirty-fifth strict validator-backed predicate proof target:
+    the proposing validator extracts `CURRENT-PROPOSAL` field 2 as the
+    governance action, extracts that action's field 0 with `CALL
+    "data-constr-field-int"`, accepts only when it is greater than the
+    decoder-backed redeemer integer field, states `CURRENT-PROPOSAL
+    ACTION DATA-FIELD 0 IS GREATER THAN ACTION-LOWER-BOUND OF
+    PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster
+    `Valid` under Lake. This adds strict proof coverage for
+    current-proposal governance-action data-field integer-comparison
+    predicates.
     `blaster_proposal_action_data_field_tag_accepts_theorem_test` is
     the twenty-sixth strict validator-backed predicate proof target: the
     proposing validator extracts `CURRENT-PROPOSAL` field 2 as the
@@ -826,6 +837,7 @@ Current 2026-06-05 syntax / maintenance round:
     current-proposal-index acceptance, current-proposal tag acceptance,
     current-proposal action tag acceptance, current-proposal action
     data-field equality acceptance, current-proposal action data-field
+    integer-comparison acceptance, current-proposal action data-field
     constructor-tag acceptance, current-proposal data-field
     equality acceptance, current-proposal data-field integer-comparison
     acceptance, current-proposal data-field constructor-tag
@@ -1013,6 +1025,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_proposal_tag_accepts_theorem_test`, and
     `blaster_proposal_action_tag_accepts_theorem_test`, and
     `blaster_proposal_action_data_field_accepts_theorem_test`, and
+    `blaster_proposal_action_data_field_compare_accepts_theorem_test`, and
     `blaster_proposal_action_data_field_tag_accepts_theorem_test`, and
     `blaster_proposal_data_field_accepts_theorem_test`, and
     `blaster_proposal_data_field_compare_accepts_theorem_test`, and
@@ -1033,12 +1046,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    thirty-four projects, which validates thirty-four validator-backed
+    thirty-five projects, which validates thirty-five validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the thirty-four smoke labels) to run one focused strict project when
+    of the thirty-five smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1134,6 +1147,13 @@ Current 2026-06-05 syntax / maintenance round:
     theorem build reported `✅ Valid` for the current-proposal
     governance-action data-field equality acceptance theorem. Verified
     2026-06-07 as well:
+    `BLASTER_SMOKE_CASES=proposal-action-data-field-compare-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for
+    `blaster_proposal_action_data_field_compare_accepts_theorem_test`;
+    the theorem build reported `✅ Valid` for the current-proposal
+    governance-action data-field integer-comparison acceptance theorem.
+    Verified 2026-06-08:
     `BLASTER_SMOKE_CASES=proposal-action-data-field-tag-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for
