@@ -919,6 +919,35 @@ let show_select_bytes_kind = function
   | SelectAssetName -> "ASSET-NAME"
   | SelectDatumHash -> "DATUM-HASH"
 
+type selected_binding_kind =
+  | SelectedUtxoRef
+  | SelectedScriptHash
+  | SelectedKeyHash
+  | SelectedByteConstant of select_bytes_kind
+
+let show_selected_binding_kind = function
+  | SelectedUtxoRef -> "UTXO-REFERENCE"
+  | SelectedScriptHash -> "SCRIPT-HASH"
+  | SelectedKeyHash -> "KEY-HASH"
+  | SelectedByteConstant kind -> show_select_bytes_kind kind
+
+let selected_binding_kind program name =
+  match find_selected_utxo program name with
+  | Some _ -> Some SelectedUtxoRef
+  | None ->
+      (match find_selected_script_hash program name with
+       | Some _ -> Some SelectedScriptHash
+       | None ->
+           (match find_selected_key_hash program name with
+            | Some _ -> Some SelectedKeyHash
+            | None ->
+                find_selected_byte_constant program name
+                |> Option.map (fun (_, kind, _) -> SelectedByteConstant kind)))
+
+let selected_binding_kind_of_operand program = function
+  | OpIdentifier id -> selected_binding_kind program id
+  | _ -> None
+
 let lean_utxo_ref_literal name ref_id =
   match split_once '#' ref_id with
   | Some (tx_id, idx) ->
@@ -1147,13 +1176,13 @@ let fail_unsupported_theorem_operand ~operand ~expected =
        (show_operand operand)
        expected)
 
-let fail_selected_constant_type ~operand ~selected_kind ~expected =
+let fail_selected_binding_type ~operand ~selected_kind ~expected =
   failwith
     (Printf.sprintf
        "Blaster theorem operand %s is used as %s, but selected binding is %s"
        (show_operand operand)
        expected
-       (show_select_bytes_kind selected_kind))
+       (show_selected_binding_kind selected_kind))
 
 let usage_field_kind = function
   | Display -> None
@@ -2068,7 +2097,13 @@ let spec_source ~program =
                  fail_theorem_field_type ~operand ~expected:"PubKeyHash"
                    theorem_field_kind
              | None ->
-                 fail_unsupported_theorem_operand ~operand ~expected:"PubKeyHash")
+                 (match selected_binding_kind_of_operand program operand with
+                  | Some selected_kind ->
+                      fail_selected_binding_type ~operand ~selected_kind
+                        ~expected:"PubKeyHash"
+                  | None ->
+                      fail_unsupported_theorem_operand ~operand
+                        ~expected:"PubKeyHash"))
     |> String.concat "\n"
   in
   let bytes_decls =
@@ -2149,8 +2184,9 @@ let spec_source ~program =
               | OpIdentifier id ->
                   (match find_selected_byte_constant program id with
                    | Some (_, kind, _) ->
-                       fail_selected_constant_type ~operand
-                         ~selected_kind:kind ~expected:"TokenName"
+                       fail_selected_binding_type ~operand
+                         ~selected_kind:(SelectedByteConstant kind)
+                         ~expected:"TokenName"
                    | None -> ())
               | _ -> ());
              match theorem_field_for_operand program operand with
@@ -2169,7 +2205,13 @@ let spec_source ~program =
                  fail_theorem_field_type ~operand ~expected:"TokenName"
                    theorem_field_kind
              | None ->
-                 fail_unsupported_theorem_operand ~operand ~expected:"TokenName")
+                 (match selected_binding_kind_of_operand program operand with
+                  | Some selected_kind ->
+                      fail_selected_binding_type ~operand ~selected_kind
+                        ~expected:"TokenName"
+                  | None ->
+                      fail_unsupported_theorem_operand ~operand
+                        ~expected:"TokenName"))
     |> String.concat "\n"
   in
   let script_hash_decls =
@@ -2203,7 +2245,13 @@ let spec_source ~program =
                  fail_theorem_field_type ~operand ~expected:"ScriptHash"
                    theorem_field_kind
              | None ->
-                 fail_unsupported_theorem_operand ~operand ~expected:"ScriptHash")
+                 (match selected_binding_kind_of_operand program operand with
+                  | Some selected_kind ->
+                      fail_selected_binding_type ~operand ~selected_kind
+                        ~expected:"ScriptHash"
+                  | None ->
+                      fail_unsupported_theorem_operand ~operand
+                        ~expected:"ScriptHash"))
     |> String.concat "\n"
   in
   let int_decls =
@@ -2211,10 +2259,10 @@ let spec_source ~program =
     |> List.map (fun operand ->
          (match operand with
           | OpIdentifier id ->
-              (match find_selected_byte_constant program id with
-               | Some (_, kind, _) ->
-                   fail_selected_constant_type ~operand
-                     ~selected_kind:kind ~expected:"Integer"
+              (match selected_binding_kind program id with
+               | Some selected_kind ->
+                   fail_selected_binding_type ~operand ~selected_kind
+                     ~expected:"Integer"
                | None -> ())
           | _ -> ());
          match theorem_field_for_operand program operand with
@@ -2247,7 +2295,12 @@ let spec_source ~program =
                (lean_data_path_accessor theorem_field_source)
                (lean_nat_list theorem_field_path)
          | None ->
-             fail_unsupported_theorem_operand ~operand ~expected:"Data")
+             (match selected_binding_kind_of_operand program operand with
+              | Some selected_kind ->
+                  fail_selected_binding_type ~operand ~selected_kind
+                    ~expected:"Data"
+              | None ->
+                  fail_unsupported_theorem_operand ~operand ~expected:"Data"))
     |> String.concat "\n"
   in
   let selected_utxo_decls =
@@ -2277,7 +2330,12 @@ let spec_source ~program =
              fail_theorem_field_type ~operand ~expected:"TxOutRef"
                theorem_field_kind
          | None ->
-             fail_unsupported_theorem_operand ~operand ~expected:"TxOutRef")
+             (match selected_binding_kind_of_operand program operand with
+              | Some selected_kind ->
+                  fail_selected_binding_type ~operand ~selected_kind
+                    ~expected:"TxOutRef"
+              | None ->
+                  fail_unsupported_theorem_operand ~operand ~expected:"TxOutRef"))
     |> String.concat "\n"
   in
   let generated_decls =

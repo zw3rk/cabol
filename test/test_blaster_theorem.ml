@@ -2855,6 +2855,149 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-SELECTED-DATUM-HASH-BAD-COUNT-THEOREM-TEST.
 |}
 
+let selected_asset_as_signer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-ASSET-AS-SIGNER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-ASSET ASSIGN TO ASSET-NAME "POOL".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-SELECTED-ASSET-AS-SIGNER.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY EXPECTED-ASSET.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-ASSET-AS-SIGNER-THEOREM-TEST.
+|}
+
+let selected_policy_as_script_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-POLICY-AS-SCRIPT-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-POLICY ASSIGN TO
+        POLICY-ID "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-SELECTED-POLICY-AS-SCRIPT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH EXPECTED-POLICY COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-POLICY-AS-SCRIPT-HASH-THEOREM-TEST.
+|}
+
+let selected_policy_as_data_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-POLICY-AS-DATA-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-POLICY ASSIGN TO
+        POLICY-ID "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-SELECTED-POLICY-AS-DATA.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-POLICY.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-POLICY-AS-DATA-THEOREM-TEST.
+|}
+
+let selected_datum_hash_as_utxo_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-DATUM-HASH-AS-UTXO-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-DATUM-HASH ASSIGN TO
+        DATUM-HASH "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-SELECTED-DATUM-HASH-AS-UTXO.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-SPENDING-UTXO IS EXPECTED-DATUM-HASH.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-DATUM-HASH-AS-UTXO-THEOREM-TEST.
+|}
+
 let outputs_at_script_datum_hash_bad_hash_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-DATUM-HASH-BAD-HASH-THEOREM-TEST.
@@ -8223,6 +8366,34 @@ let test_generator_rejects_selected_datum_hash_as_integer _ =
        "Blaster theorem operand EXPECTED-DATUM-HASH is used as Integer, but selected binding is DATUM-HASH")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_selected_asset_as_pubkey_hash _ =
+  let program = parse selected_asset_as_signer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-ASSET is used as PubKeyHash, but selected binding is ASSET-NAME")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_policy_as_script_hash _ =
+  let program = parse selected_policy_as_script_hash_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-POLICY is used as ScriptHash, but selected binding is POLICY-ID")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_policy_as_data _ =
+  let program = parse selected_policy_as_data_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-POLICY is used as Data, but selected binding is POLICY-ID")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_datum_hash_as_utxo _ =
+  let program = parse selected_datum_hash_as_utxo_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-DATUM-HASH is used as TxOutRef, but selected binding is DATUM-HASH")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash _ =
   let program = parse outputs_at_script_datum_hash_bad_hash_contract in
   assert_raises
@@ -9437,7 +9608,7 @@ let test_generator_rejects_selected_script_hash_as_integer _ =
   let program = parse voting_drep_script_hash_selected_bad_integer_contract in
   assert_raises
     (Failure
-       "Blaster theorem operand DREP-SCRIPT is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal")
+       "Blaster theorem operand DREP-SCRIPT is used as Integer, but selected binding is SCRIPT-HASH")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_drep_key_hash _ =
@@ -9516,7 +9687,7 @@ let test_generator_rejects_selected_key_hash_as_integer _ =
   let program = parse voting_drep_key_hash_selected_bad_integer_contract in
   assert_raises
     (Failure
-       "Blaster theorem operand DREP-PKH is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal")
+       "Blaster theorem operand DREP-PKH is used as Integer, but selected binding is KEY-HASH")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_voter_drep_key_hash_wrong_purpose _ =
@@ -10016,6 +10187,14 @@ let suite =
       test_generated_outputs_at_script_hash_datum_hash_selected_binding;
     "generator_rejects_selected_datum_hash_as_integer" >::
       test_generator_rejects_selected_datum_hash_as_integer;
+    "generator_rejects_selected_asset_as_pubkey_hash" >::
+      test_generator_rejects_selected_asset_as_pubkey_hash;
+    "generator_rejects_selected_policy_as_script_hash" >::
+      test_generator_rejects_selected_policy_as_script_hash;
+    "generator_rejects_selected_policy_as_data" >::
+      test_generator_rejects_selected_policy_as_data;
+    "generator_rejects_selected_datum_hash_as_utxo" >::
+      test_generator_rejects_selected_datum_hash_as_utxo;
     "generator_rejects_outputs_at_script_hash_datum_hash_bad_hash" >::
       test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash;
     "generated_inputs_reference_inputs_at_script_hash_datum_hash" >::
