@@ -482,18 +482,23 @@ Current 2026-06-05 syntax / maintenance round:
     tactic failures without hand-editing generated Lean. They also
     expose `cabol compile --blaster-solver-timeout N`, recorded as
     `lean.solverTimeoutSeconds`, to tune the generated
-    `blaster (timeout: N)` tactic backend bound. They also
-    emit `CabolBlaster/Obligations.lean`, which owns the prepared
-    validator, the generated `#prep_uplc` fuel setting, and per-theorem
-    `cabolBlasterDiagnostic_<theorem>_hypotheses ctx`,
-    `cabolBlasterDiagnostic_<theorem>_goal ctx`, and
-    `cabolBlasterDiagnostic_<theorem>_obligation ctx` definitions for
-    the full lowered source obligation without running the Blaster
-    tactic. `CabolBlaster/Theorems.lean` proves those named
+    `blaster (timeout: N)` tactic backend bound. They also emit
+    `CabolBlaster/Prepared.lean`, which owns `#import_uplc`,
+    `#prep_uplc`, and `cabolBlasterPrepFuel`, plus
+    `CabolBlaster/Obligations.lean`, which deliberately avoids UPLC
+    preparation and owns the named lowered source obligations shared by
+    proofs and diagnostics. The per-theorem helpers are
+    `cabolBlasterDiagnostic_<theorem>_hypotheses`,
+    `cabolBlasterDiagnostic_<theorem>_goal`, and
+    `cabolBlasterDiagnostic_<theorem>_obligation`; the obligation takes
+    `scriptAccepts : Prop` explicitly so `Obligations.lean` can build
+    without preparing the validator. `CabolBlaster/Theorems.lean`
+    imports `Prepared` and passes
+    `isSuccessful (applied_<contract>.prop ctx)` into those named
     obligations after unfolding the shared definitions, while preserving
     the expanded lowered obligation in theorem comments for review.
-    `CabolBlaster/Diagnostics.lean` imports that shared
-    obligations module and exposes
+    `CabolBlaster/Diagnostics.lean` imports the prepared and shared
+    obligations modules and exposes
     `cabolBlasterDiagnosticExecState ctx`,
     `cabolBlasterDiagnosticExecSuccessful ctx`, and
     `cabolBlasterDiagnosticPropSuccessful ctx` for comparing concrete
@@ -501,9 +506,11 @@ Current 2026-06-05 syntax / maintenance round:
     theorems. `manifest.json` records these theorem-specific diagnostic
     definition names under
     `theoremDiagnostics`, records generated Lean theorem declaration
-    names under `theoremDeclarations`, records the obligations module as
+    names under `theoremDeclarations`, records the prepared module as
+    `lean.prepared`, records the obligations module as
     `lean.obligations`, and generated `CabolBlaster.lean` imports
-    `Spec`, `Obligations`, `Theorems`, and `Diagnostics`. Blaster project generation
+    `Spec`, `Prepared`, `Obligations`, `Theorems`, and `Diagnostics`.
+    Blaster project generation
     now rejects duplicate theorem names after Lean sanitization before
     emitting duplicate Lean declarations; manifest-only generation runs
     the same theorem validation.

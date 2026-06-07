@@ -233,11 +233,12 @@ without editing generated Lean by hand. They can also tune the solver
 backend bound with `cabol compile --blaster-solver-timeout N`, recorded
 as `lean.solverTimeoutSeconds` and emitted into generated theorem
 declarations as `blaster (timeout: N)`. Generated projects also emit
-`CabolBlaster/Obligations.lean`, which owns the prepared validator,
-the generated `#prep_uplc` fuel setting, and the named lowered theorem
-obligations shared by proofs and diagnostics. They also emit
-`CabolBlaster/Diagnostics.lean`, an executable no-theorem module for
-building `CabolBlaster.Diagnostics` and evaluating
+`CabolBlaster/Prepared.lean`, which owns `#import_uplc`, `#prep_uplc`,
+and `cabolBlasterPrepFuel`, plus `CabolBlaster/Obligations.lean`,
+which deliberately avoids UPLC preparation and owns the named lowered
+source obligations shared by proofs and diagnostics. They also emit
+`CabolBlaster/Diagnostics.lean`, an executable module for building
+`CabolBlaster.Diagnostics` and evaluating
 `cabolBlasterDiagnosticExecState ctx` on concrete contexts, plus
 `cabolBlasterDiagnosticPropSuccessful ctx` for the symbolic `.prop`
 path used by generated theorems, when a theorem counterexample may be
@@ -245,16 +246,19 @@ a CEK fuel artifact. The obligations module emits per-theorem
 `cabolBlasterDiagnostic_<theorem>_hypotheses` and
 `cabolBlasterDiagnostic_<theorem>_goal` definitions, plus
 `cabolBlasterDiagnostic_<theorem>_obligation` for the full lowered
-implication, so a reported counterexample can be checked against the
-exact lowered source obligation without invoking the Blaster tactic.
-`CabolBlaster/Theorems.lean` proves these named obligations after
-unfolding the shared definitions, while keeping the expanded lowered
-obligation text in theorem comments for review.
+implication. The obligation takes `scriptAccepts : Prop` explicitly, so
+source-level obligations can be built or inspected without preparing
+the validator. `CabolBlaster/Theorems.lean` imports `Prepared` and
+proves these named obligations by passing
+`isSuccessful (applied_<contract>.prop ctx)` after unfolding the shared
+definitions, while keeping the expanded lowered obligation text in
+theorem comments for review.
 `manifest.json` records these theorem-specific diagnostic definition
 names under `theoremDiagnostics`, records generated Lean theorem
-declaration names under `theoremDeclarations`, records the obligations
-module as `lean.obligations`, and the generated package root
-`CabolBlaster.lean` imports `Spec`, `Obligations`, `Theorems`, and
+declaration names under `theoremDeclarations`, records the prepared
+module as `lean.prepared`, records the obligations module as
+`lean.obligations`, and the generated package root `CabolBlaster.lean`
+imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
 `Diagnostics`.
 The generator rejects duplicate theorem names after Lean sanitization,
 so source-level theorem naming problems fail before Lake sees

@@ -4707,6 +4707,11 @@ let test_generated_spending_theorem_uses_v3_context _ =
       ~program
       ~artifact_hex:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
+  let prepared =
+    Cabol_blaster.Blaster_gen.prepared_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_theorem_test.single-cbor.hex"
+  in
   assert_contains spec
     "def cabolPubKeyHash_beneficiary_pkh (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec "match cabolDatumBytesPathField [0] ctx with";
@@ -4863,17 +4868,17 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
   assert_contains lean
-    "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation ctx := by";
+    "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal";
-  assert_contains obligations
+  assert_contains prepared
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000";
   assert_contains obligations
-    "def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (ctx : ScriptContext) : Prop :=";
+    "def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=";
   assert_contains lean "  blaster (timeout: 10)"
 
 let test_generated_true_theorem _ =
@@ -4884,23 +4889,23 @@ let test_generated_true_theorem _ =
       ~program
       ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
   in
-  let obligations =
-    Cabol_blaster.Blaster_gen.obligations_source
+  let prepared =
+    Cabol_blaster.Blaster_gen.prepared_source
       ~program
       ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
   in
   assert_contains rendered "IF SCRIPT ACCEPTS";
   assert_contains rendered "THEN TRUE.";
   assert_contains lean "Source-level statement:\n  SCRIPT ACCEPTS THEN TRUE";
-  assert_contains obligations
+  assert_contains prepared
     "-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low";
-  assert_contains obligations
+  assert_contains prepared
     "-- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even";
-  assert_contains obligations
+  assert_contains prepared
     "-- when the script accepts under a larger budget.";
   assert_contains lean "theorem accept_success_is_true :";
   assert_contains lean
-    "cabolBlasterDiagnostic_accept_success_is_true_obligation ctx := by";
+    "cabolBlasterDiagnostic_accept_success_is_true_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_accept_success_is_true_obligation";
   assert_contains lean
@@ -4945,7 +4950,7 @@ let test_generated_range_accepts_theorem_scopes_purpose _ =
   assert_contains lean
     "isSuccessful (applied_blaster_range_accepts_theorem_test.prop ctx) := by";
   assert_contains lean
-    "cabolBlasterDiagnostic_start_after_zero_implies_accepts_obligation ctx := by";
+    "cabolBlasterDiagnostic_start_after_zero_implies_accepts_obligation (isSuccessful (applied_blaster_range_accepts_theorem_test.prop ctx)) ctx := by";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_start_after_zero_implies_accepts_obligation";
   assert_contains lean
@@ -4984,6 +4989,13 @@ let test_generated_deadline_accepts_theorem_uses_high_prep_fuel _ =
         "artifacts/blaster_deadline_accepts_theorem_test.single-cbor.hex"
       ~prep_fuel:10000
   in
+  let prepared =
+    Cabol_blaster.Blaster_gen.prepared_source_with_prep_fuel
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_deadline_accepts_theorem_test.single-cbor.hex"
+      ~prep_fuel:10000
+  in
   assert_contains lean
     "Source-level statement:\n  VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS";
   assert_contains lean
@@ -5001,7 +5013,7 @@ let test_generated_deadline_accepts_theorem_uses_high_prep_fuel _ =
   assert_contains lean
     "isSuccessful (applied_blaster_deadline_accepts_theorem_test.prop ctx) := by";
   assert_contains lean
-    "cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation ctx := by";
+    "cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (isSuccessful (applied_blaster_deadline_accepts_theorem_test.prop ctx)) ctx := by";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation";
   assert_contains lean
@@ -5011,15 +5023,17 @@ let test_generated_deadline_accepts_theorem_uses_high_prep_fuel _ =
   assert_contains obligations
     "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_hypotheses (ctx : ScriptContext) : Prop :=";
   assert_contains obligations
-    "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal (ctx : ScriptContext) : Prop :=";
+    "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=";
   assert_contains obligations
-    "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (ctx : ScriptContext) : Prop :=";
+    "let _ := ctx; scriptAccepts";
+  assert_contains obligations
+    "def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=";
   assert_contains obligations
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
-  assert_contains obligations
+  assert_contains prepared
     "#prep_uplc applied_blaster_deadline_accepts_theorem_test blaster_deadline_accepts_theorem_testObligationValidator spendingInputs 10000";
-  assert_contains obligations "def cabolBlasterPrepFuel : Nat := 10000";
-  assert_not_contains obligations
+  assert_contains prepared "def cabolBlasterPrepFuel : Nat := 10000";
+  assert_not_contains prepared
     "#prep_uplc applied_blaster_deadline_accepts_theorem_test blaster_deadline_accepts_theorem_testObligationValidator spendingInputs 200"
 
 let test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout _ =
@@ -5031,15 +5045,15 @@ let test_generated_theorem_uses_custom_prep_fuel_and_solver_timeout _ =
       ~prep_fuel:200
       ~solver_timeout:3
   in
-  let obligations =
-    Cabol_blaster.Blaster_gen.obligations_source_with_prep_fuel
+  let prepared =
+    Cabol_blaster.Blaster_gen.prepared_source_with_prep_fuel
       ~program
       ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
       ~prep_fuel:200
   in
-  assert_contains obligations
+  assert_contains prepared
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 200";
-  assert_not_contains obligations
+  assert_not_contains prepared
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000";
   assert_contains lean "  blaster (timeout: 3)";
   assert_not_contains lean "blaster (timeout: 10)"
@@ -5058,14 +5072,21 @@ let test_generated_diagnostics_module _ =
       ~artifact_hex:"artifacts/blaster_accepts_from_predicates.single-cbor.hex"
       ~prep_fuel:200
   in
+  let prepared =
+    Cabol_blaster.Blaster_gen.prepared_source_with_prep_fuel
+      ~program
+      ~artifact_hex:"artifacts/blaster_accepts_from_predicates.single-cbor.hex"
+      ~prep_fuel:200
+  in
+  assert_contains lean "import CabolBlaster.Prepared";
   assert_contains lean "import CabolBlaster.Obligations";
   assert_contains lean
     "abbrev cabolBlasterDiagnosticPrepFuel : Nat := cabolBlasterPrepFuel";
-  assert_contains obligations
+  assert_contains prepared
     "#import_uplc blaster_theorem_testObligationValidator PlutusV3 single_cbor_hex \"artifacts/blaster_accepts_from_predicates.single-cbor.hex\"";
-  assert_contains obligations
+  assert_contains prepared
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 200";
-  assert_contains obligations
+  assert_contains prepared
     "def cabolBlasterPrepFuel : Nat := 200";
   assert_contains lean
     "def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=";
@@ -5084,11 +5105,11 @@ let test_generated_diagnostics_module _ =
   assert_contains obligations
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
   assert_contains obligations
-    "def cabolBlasterDiagnostic_unlock_context_implies_accepts_goal (ctx : ScriptContext) : Prop :=";
+    "def cabolBlasterDiagnostic_unlock_context_implies_accepts_goal (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=";
   assert_contains obligations
-    "def cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (ctx : ScriptContext) : Prop :=";
+    "def cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=";
   assert_contains obligations
-    "cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses ctx -> cabolBlasterDiagnostic_unlock_context_implies_accepts_goal ctx";
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses ctx -> cabolBlasterDiagnostic_unlock_context_implies_accepts_goal scriptAccepts ctx";
   assert_contains lean
     "-- returns `State.Error` for a context accepted by `pluc`, increase"
 
@@ -5127,7 +5148,7 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "theorem unlock_context_implies_accepts :";
   assert_contains lean
-    "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation ctx := by";
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation";
   assert_contains lean

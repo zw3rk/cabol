@@ -109,6 +109,7 @@ src="test/contracts/blaster_theorem_test.cabol"
 uplc="$TMPDIR/blaster_theorem_test.uplc"
 project="$TMPDIR/blaster"
 spec="$project/CabolBlaster/Spec.lean"
+prepared="$project/CabolBlaster/Prepared.lean"
 obligations="$project/CabolBlaster/Obligations.lean"
 theorems="$project/CabolBlaster/Theorems.lean"
 diagnostics="$project/CabolBlaster/Diagnostics.lean"
@@ -124,6 +125,7 @@ for path in \
   "$project/artifacts/blaster_theorem_test.flat" \
   "$project/artifacts/blaster_theorem_test.single-cbor.hex" \
   "$spec" \
+  "$prepared" \
   "$obligations" \
   "$theorems" \
   "$diagnostics" \
@@ -137,6 +139,7 @@ done
 
 for expected in \
   'import CabolBlaster.Spec' \
+  'import CabolBlaster.Prepared' \
   'import CabolBlaster.Obligations' \
   'import CabolBlaster.Theorems' \
   'import CabolBlaster.Diagnostics'
@@ -177,7 +180,7 @@ for expected in \
   '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [2] ctx with | some _ => True | none => False) ->' \
   'isSuccessful (applied_blaster_theorem_test.prop ctx) ->' \
-  'cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation ctx := by' \
+  'cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation' \
   'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses' \
   'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal' \
@@ -220,10 +223,20 @@ for expected in \
   'import CabolBlaster.Spec' \
   '#import_uplc blaster_theorem_testObligationValidator PlutusV3 single_cbor_hex "artifacts/blaster_theorem_test.single-cbor.hex"' \
   '#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000' \
-  'def cabolBlasterPrepFuel : Nat := 10000' \
-  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterPrepFuel : Nat := 10000'
+do
+  if ! grep -qF -- "$expected" "$prepared"; then
+    echo -e "${RED}missing Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$prepared" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import CabolBlaster.Spec' \
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal (ctx : ScriptContext) : Prop :=' \
-  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (ctx : ScriptContext) : Prop :='
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :='
 do
   if ! grep -qF -- "$expected" "$obligations"; then
     echo -e "${RED}missing Obligations.lean text:${NC} $expected" >&2
@@ -233,6 +246,7 @@ do
 done
 
 for expected in \
+  'import CabolBlaster.Prepared' \
   'import CabolBlaster.Obligations' \
   'abbrev cabolBlasterDiagnosticPrepFuel : Nat := cabolBlasterPrepFuel' \
   'def cabolBlasterDiagnosticExecState (ctx : ScriptContext) :=' \
@@ -254,6 +268,7 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_theorem_test.single-cbor.hex"' \
   '"toolchain": "leanprover/lean4:v4.24.0"' \
   '"diagnostics": "CabolBlaster/Diagnostics.lean"' \
+  '"prepared": "CabolBlaster/Prepared.lean"' \
   '"obligations": "CabolBlaster/Obligations.lean"' \
   '"PlutusCoreBlaster": {' \
   '"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"' \
@@ -280,6 +295,7 @@ echo -e "${GREEN}✓ CABOL Blaster project generation${NC}"
 proof_src="test/contracts/blaster_true_theorem_test.cabol"
 proof_uplc="$TMPDIR/blaster_true_theorem_test.uplc"
 proof_project="$TMPDIR/blaster-proof"
+proof_prepared="$proof_project/CabolBlaster/Prepared.lean"
 proof_obligations="$proof_project/CabolBlaster/Obligations.lean"
 proof_theorems="$proof_project/CabolBlaster/Theorems.lean"
 proof_diagnostics="$proof_project/CabolBlaster/Diagnostics.lean"
@@ -295,6 +311,7 @@ for path in \
   "$proof_project/artifacts/blaster_true_theorem_test.flat" \
   "$proof_project/artifacts/blaster_true_theorem_test.single-cbor.hex" \
   "$proof_project/CabolBlaster/Spec.lean" \
+  "$proof_prepared" \
   "$proof_obligations" \
   "$proof_theorems" \
   "$proof_diagnostics" \
@@ -309,7 +326,7 @@ done
 for expected in \
   'theorem accept_success_is_true' \
   'isSuccessful (applied_blaster_true_theorem_test.prop ctx) ->' \
-  'cabolBlasterDiagnostic_accept_success_is_true_obligation ctx := by' \
+  'cabolBlasterDiagnostic_accept_success_is_true_obligation (isSuccessful (applied_blaster_true_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_accept_success_is_true_obligation' \
   'unfold cabolBlasterDiagnostic_accept_success_is_true_hypotheses' \
   'unfold cabolBlasterDiagnostic_accept_success_is_true_goal' \
@@ -329,9 +346,9 @@ for expected in \
   '-- when the script accepts under a larger budget.' \
   '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testObligationValidator spendingInputs 10000'
 do
-  if ! grep -qF -- "$expected" "$proof_obligations"; then
-    echo -e "${RED}missing proof Obligations.lean text:${NC} $expected" >&2
-    sed 's/^/  /' "$proof_obligations" >&2
+  if ! grep -qF -- "$expected" "$proof_prepared"; then
+    echo -e "${RED}missing proof Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proof_prepared" >&2
     exit 1
   fi
 done
@@ -354,6 +371,7 @@ do
 done
 
 custom_fuel_project="$TMPDIR/blaster-proof-fuel"
+custom_fuel_prepared="$custom_fuel_project/CabolBlaster/Prepared.lean"
 custom_fuel_obligations="$custom_fuel_project/CabolBlaster/Obligations.lean"
 custom_fuel_theorems="$custom_fuel_project/CabolBlaster/Theorems.lean"
 custom_fuel_diagnostics="$custom_fuel_project/CabolBlaster/Diagnostics.lean"
@@ -371,15 +389,17 @@ for expected in \
   'isSuccessful (applied_blaster_true_theorem_test.prop ctx)' \
   'def cabolBlasterPrepFuel : Nat := 200' \
   'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' \
-  'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_accept_success_is_true_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=' \
   '"prepFuel": 200' \
   '"solverTimeoutSeconds": 3'
 do
   target="$custom_fuel_theorems"
   if [[ "$expected" == '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testObligationValidator spendingInputs 200' || \
-        "$expected" == 'def cabolBlasterPrepFuel : Nat := 200' || \
-        "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' || \
-        "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_obligation (ctx : ScriptContext) : Prop :=' ]]; then
+        "$expected" == 'def cabolBlasterPrepFuel : Nat := 200' ]]; then
+    target="$custom_fuel_prepared"
+  fi
+  if [[ "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_goal (ctx : ScriptContext) : Prop :=' || \
+        "$expected" == 'def cabolBlasterDiagnostic_accept_success_is_true_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=' ]]; then
     target="$custom_fuel_obligations"
   fi
   if [[ "$expected" == 'abbrev cabolBlasterDiagnosticPrepFuel : Nat := cabolBlasterPrepFuel' || \
@@ -398,6 +418,7 @@ do
 done
 
 if grep -qF -- 'spendingInputs 10000' "$custom_fuel_theorems" || \
+   grep -qF -- 'spendingInputs 10000' "$custom_fuel_prepared" || \
    grep -qF -- 'spendingInputs 10000' "$custom_fuel_obligations" || \
    grep -qF -- 'spendingInputs 10000' "$custom_fuel_diagnostics"; then
   echo -e "${RED}custom Blaster prep fuel kept default #prep_uplc fuel${NC}" >&2
@@ -467,7 +488,7 @@ for expected in \
   '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
-  'cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation ctx := by' \
+  'cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses' \
   'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_goal' \
@@ -548,7 +569,7 @@ for expected in \
   'cabolValidSignatories ctx ->' \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
-  'cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation ctx := by' \
+  'cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation (isSuccessful (applied_blaster_signature_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_hypotheses' \
   'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_goal' \
@@ -624,7 +645,7 @@ for expected in \
   'theorem one_pool_output_implies_accepts' \
   'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS' \
   'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation ctx := by' \
+  'cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation (isSuccessful (applied_blaster_output_count_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_hypotheses' \
   'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_goal' \
@@ -708,7 +729,7 @@ for expected in \
   'theorem tag_one_implies_accepts' \
   'CURRENT-REDEEMER CONSTR-TAG IS 1 THEN SCRIPT ACCEPTS' \
   'cabolCurrentRedeemerConstrTagIs (1) ctx ->' \
-  'cabolBlasterDiagnostic_tag_one_implies_accepts_obligation ctx := by' \
+  'cabolBlasterDiagnostic_tag_one_implies_accepts_obligation (isSuccessful (applied_blaster_redeemer_tag_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_tag_one_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_tag_one_implies_accepts_hypotheses' \
   'unfold cabolBlasterDiagnostic_tag_one_implies_accepts_goal' \
@@ -784,7 +805,7 @@ for expected in \
   'theorem payload_tag_implies_accepts' \
   'CURRENT-REDEEMER DATA-FIELD 1 CONSTR-TAG IS 2 THEN SCRIPT ACCEPTS' \
   'cabolCurrentRedeemerDataFieldConstrTagIs 1 (2) ctx ->' \
-  'cabolBlasterDiagnostic_payload_tag_implies_accepts_obligation ctx := by' \
+  'cabolBlasterDiagnostic_payload_tag_implies_accepts_obligation (isSuccessful (applied_blaster_redeemer_field_tag_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_payload_tag_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_payload_tag_implies_accepts_hypotheses' \
   'unfold cabolBlasterDiagnostic_payload_tag_implies_accepts_goal' \
@@ -859,7 +880,7 @@ for expected in \
   'theorem payload_equals_implies_accepts' \
   'CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF EQ-REDEEMER THEN SCRIPT ACCEPTS' \
   'cabolCurrentRedeemerDataFieldEquals 1 (cabolData_expected_payload_of_eq_redeemer ctx) ctx ->' \
-  'cabolBlasterDiagnostic_payload_equals_implies_accepts_obligation ctx := by' \
+  'cabolBlasterDiagnostic_payload_equals_implies_accepts_obligation (isSuccessful (applied_blaster_redeemer_field_equals_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_payload_equals_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_payload_equals_implies_accepts_hypotheses' \
   'unfold cabolBlasterDiagnostic_payload_equals_implies_accepts_goal' \
@@ -906,6 +927,7 @@ deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
 deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 deadline_project="$TMPDIR/blaster-deadline-accepts"
 deadline_spec="$deadline_project/CabolBlaster/Spec.lean"
+deadline_prepared="$deadline_project/CabolBlaster/Prepared.lean"
 deadline_obligations="$deadline_project/CabolBlaster/Obligations.lean"
 deadline_theorems="$deadline_project/CabolBlaster/Theorems.lean"
 deadline_manifest="$deadline_project/manifest.json"
@@ -923,6 +945,7 @@ for path in \
   "$deadline_project/artifacts/blaster_deadline_accepts_theorem_test.flat" \
   "$deadline_project/artifacts/blaster_deadline_accepts_theorem_test.single-cbor.hex" \
   "$deadline_spec" \
+  "$deadline_prepared" \
   "$deadline_obligations" \
   "$deadline_theorems" \
   "$deadline_manifest"
@@ -942,7 +965,7 @@ for expected in \
   'cabolSpendingInputDatumValid ctx ->' \
   '(match cabolDatumIntegerPathField [0] ctx with | some _ => True | none => False) ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
-  'cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation ctx := by' \
+  'cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (isSuccessful (applied_blaster_deadline_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_hypotheses' \
   'unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal' \
@@ -971,10 +994,19 @@ done
 
 for expected in \
   '#prep_uplc applied_blaster_deadline_accepts_theorem_test blaster_deadline_accepts_theorem_testObligationValidator spendingInputs 10000' \
-  'def cabolBlasterPrepFuel : Nat := 10000' \
+  'def cabolBlasterPrepFuel : Nat := 10000'
+do
+  if ! grep -qF -- "$expected" "$deadline_prepared"; then
+    echo -e "${RED}missing deadline-accepts Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$deadline_prepared" >&2
+    exit 1
+  fi
+done
+
+for expected in \
   'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_hypotheses (ctx : ScriptContext) : Prop :=' \
-  'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal (ctx : ScriptContext) : Prop :=' \
-  'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (ctx : ScriptContext) : Prop :='
+  'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_goal (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :='
 do
   if ! grep -qF -- "$expected" "$deadline_obligations"; then
     echo -e "${RED}missing deadline-accepts Obligations.lean text:${NC} $expected" >&2

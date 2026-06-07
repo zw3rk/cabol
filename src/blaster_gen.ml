@@ -3186,47 +3186,89 @@ let diagnostic_theorem_name theorem_name suffix =
     (lower_lean_name theorem_name)
     suffix
 
+let contains_substring haystack needle =
+  let haystack_len = String.length haystack in
+  let needle_len = String.length needle in
+  let rec loop idx =
+    if idx + needle_len > haystack_len then
+      false
+    else if String.sub haystack idx needle_len = needle then
+      true
+    else
+      loop (idx + 1)
+  in
+  needle_len = 0 || loop 0
+
 let diagnostic_definition_body body =
-  if body = "True" then
-    "let _ := ctx; True"
+  if not (contains_substring body "ctx") then
+    Printf.sprintf "let _ := ctx; %s" body
   else
     body
 
-let diagnostic_theorem_defs ~program applied_name theorem =
+let diagnostic_theorem_defs ~program theorem =
   let hypotheses, goal =
     match theorem.conclusion with
     | BlasterAcceptsImplies predicates ->
-        ( valid_context_guards ~program theorem
-          @ [Printf.sprintf "isSuccessful (%s.prop ctx)" applied_name],
+        ( valid_context_guards ~program theorem @ ["scriptAccepts"],
           conclusion_expr ~program (BlasterAcceptsImplies predicates) )
     | BlasterPredicatesImplyAccepts predicates ->
         ( valid_context_guards ~program theorem
           @ List.map (predicate_expr ~program) predicates,
-          Printf.sprintf "isSuccessful (%s.prop ctx)" applied_name )
+          "scriptAccepts" )
+  in
+  let hypothesis_params =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies _ -> "(scriptAccepts : Prop) "
+    | BlasterPredicatesImplyAccepts _ -> ""
+  in
+  let hypothesis_call =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies _ ->
+        Printf.sprintf "%s scriptAccepts ctx"
+          (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+    | BlasterPredicatesImplyAccepts _ ->
+        Printf.sprintf "%s ctx"
+          (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+  in
+  let goal_params =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies _ -> ""
+    | BlasterPredicatesImplyAccepts _ -> "(scriptAccepts : Prop) "
+  in
+  let goal_call =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies _ ->
+        Printf.sprintf "%s ctx"
+          (diagnostic_theorem_name theorem.theorem_name "goal")
+    | BlasterPredicatesImplyAccepts _ ->
+        Printf.sprintf "%s scriptAccepts ctx"
+          (diagnostic_theorem_name theorem.theorem_name "goal")
   in
   Printf.sprintf
     {|/-- Hypotheses for CABOL theorem `%s`, lowered without invoking Blaster. -/
-def %s (ctx : ScriptContext) : Prop :=
+def %s %s(ctx : ScriptContext) : Prop :=
   %s
 
 /-- Goal for CABOL theorem `%s`, lowered without invoking Blaster. -/
-def %s (ctx : ScriptContext) : Prop :=
+def %s %s(ctx : ScriptContext) : Prop :=
   %s
 
 /-- Full CABOL theorem `%s`, lowered without invoking Blaster. -/
-def %s (ctx : ScriptContext) : Prop :=
-  %s ctx -> %s ctx
+def %s (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=
+  %s -> %s
 |}
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+    hypothesis_params
     (diagnostic_definition_body (prop_conjunction hypotheses))
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "goal")
+    goal_params
     (diagnostic_definition_body (prop_conjunction [goal]))
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "obligation")
-    (diagnostic_theorem_name theorem.theorem_name "hypotheses")
-    (diagnostic_theorem_name theorem.theorem_name "goal")
+    hypothesis_call
+    goal_call
 
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in
@@ -3256,7 +3298,7 @@ Expanded lowered obligation:
 -/
 theorem %s :
   forall (ctx : ScriptContext),
-    %s ctx := by
+    %s (isSuccessful (%s.prop ctx)) ctx := by
   intro ctx
   unfold %s
   unfold %s
@@ -3270,6 +3312,7 @@ theorem %s :
     (conclusion_expr ~program theorem.conclusion)
     theorem_name
     obligation_name
+    applied_name
     obligation_name
     hypotheses_name
     goal_name
@@ -3288,7 +3331,7 @@ Expanded lowered obligation:
 -/
 theorem %s :
   forall (ctx : ScriptContext),
-    %s ctx := by
+    %s (isSuccessful (%s.prop ctx)) ctx := by
   intro ctx
   unfold %s
   unfold %s
@@ -3302,6 +3345,7 @@ theorem %s :
         applied_name
         theorem_name
         obligation_name
+        applied_name
         obligation_name
         hypotheses_name
         goal_name
@@ -3341,24 +3385,19 @@ lean_lib «CabolBlaster» where
 
 let root_source =
   {|import CabolBlaster.Spec
+import CabolBlaster.Prepared
 import CabolBlaster.Obligations
 import CabolBlaster.Theorems
 import CabolBlaster.Diagnostics
 |}
 
-let obligations_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
+let prepared_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
   validate_theorems program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
   let validator_name = lower_lean_name contract_id ^ "ObligationValidator" in
   let applied_name = "applied_" ^ lower_lean_name contract_id in
   let input_constructor = lean_input_constructor contract_purpose in
-  let theorem_diagnostics =
-    program.verification.node.blaster_theorems
-    |> List.map (fun theorem ->
-         diagnostic_theorem_defs ~program applied_name theorem.node)
-    |> String.concat "\n"
-  in
   Printf.sprintf
     {|import Blaster
 import PlutusCore.Data
@@ -3373,17 +3412,12 @@ open PlutusCore.UPLC.Utils
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
 
--- This module owns the prepared validator and named theorem obligations
--- shared by `Theorems.lean` and `Diagnostics.lean`.
---
 -- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low fuel can
 -- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even
 -- when the script accepts under a larger budget.
 #prep_uplc %s %s %s %d
 
 def cabolBlasterPrepFuel : Nat := %d
-
-%s
 |}
     validator_name
     artifact_hex
@@ -3392,6 +3426,32 @@ def cabolBlasterPrepFuel : Nat := %d
     input_constructor
     prep_fuel
     prep_fuel
+
+let prepared_source ~program ~artifact_hex =
+  prepared_source_with_prep_fuel ~prep_fuel:10000 ~program ~artifact_hex
+
+let obligations_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
+  validate_theorems program;
+  let theorem_diagnostics =
+    program.verification.node.blaster_theorems
+    |> List.map (fun theorem ->
+         diagnostic_theorem_defs ~program theorem.node)
+    |> String.concat "\n"
+  in
+  Printf.sprintf
+    {|import PlutusCore.Data
+import CardanoLedgerApi.V3
+import CabolBlaster.Spec
+
+open CardanoLedgerApi.V3
+open PlutusCore.Data (Data)
+
+-- This module owns the named source-level theorem obligations shared by
+-- `Theorems.lean` and `Diagnostics.lean`. It deliberately does not run
+-- `#prep_uplc`; expensive UPLC preparation lives in `Prepared.lean`.
+
+%s
+|}
     theorem_diagnostics
 
 let obligations_source ~program ~artifact_hex =
@@ -3413,6 +3473,7 @@ let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_h
 import PlutusCore.Data
 import PlutusCore.UPLC.Utils
 import CardanoLedgerApi.V3
+import CabolBlaster.Prepared
 import CabolBlaster.Obligations
 
 open CardanoLedgerApi.V3
@@ -3434,6 +3495,7 @@ let diagnostics_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
   Printf.sprintf
     {|import PlutusCore.UPLC.Utils
 import CardanoLedgerApi.V3
+import CabolBlaster.Prepared
 import CabolBlaster.Obligations
 
 open CardanoLedgerApi.V3
@@ -3530,6 +3592,7 @@ let manifest_json_with_prep_fuel
     "toolchain": %S,
     "root": "CabolBlaster.lean",
     "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
     "obligations": "CabolBlaster/Obligations.lean",
     "theorems": "CabolBlaster/Theorems.lean",
     "diagnostics": "CabolBlaster/Diagnostics.lean",
@@ -3624,6 +3687,10 @@ let generate_with_prep_fuel
     write_text_file
       (Filename.concat lean_dir "Spec.lean")
       (spec_source ~program);
+    write_text_file
+      (Filename.concat lean_dir "Prepared.lean")
+      (prepared_source_with_prep_fuel ~program
+         ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
     write_text_file
       (Filename.concat lean_dir "Obligations.lean")
       (obligations_source_with_prep_fuel ~program
