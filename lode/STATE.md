@@ -548,11 +548,20 @@ Current 2026-06-05 syntax / maintenance round:
     whole raw redeemer with the spending datum via `CALL "data-equals"`,
     states `IF SCRIPT ACCEPTS THEN CURRENT-REDEEMER IS EQ-DATUM`, and
     reaches Blaster `Valid` under Lake. This covers whole-current-redeemer
-    equality in the success-implies-predicate direction. The strict smoke
-    script proves the deadline/time-range acceptance, redeemer-tag
-    acceptance, redeemer-field-tag acceptance, redeemer-field-equality
-    acceptance, redeemer-field integer-comparison acceptance, and
-    whole-redeemer equality safety theorems.
+    equality in the success-implies-predicate direction.
+    `blaster_policy_id_accepts_theorem_test` is the eighth strict
+    validator-backed predicate proof target: the minting validator
+    accepts only when `CURRENT-POLICY-ID` equals the decoder-backed
+    redeemer policy field, states `CURRENT-POLICY-ID IS
+    EXPECTED-POLICY-ID OF POLICY-REDEEMER THEN SCRIPT ACCEPTS`, and
+    reaches Blaster `Valid` under Lake. The supporting CPS fix treats
+    procedure-level `CURRENT-POLICY-ID` byte comparisons as
+    Data-backed bytestring comparisons, unwrapping the preamble-bound
+    `Data.B` value before `equalsByteString`. The strict smoke script
+    proves the deadline/time-range acceptance, redeemer-tag acceptance,
+    redeemer-field-tag acceptance, redeemer-field-equality acceptance,
+    redeemer-field integer-comparison acceptance, whole-redeemer
+    equality safety, and current-policy-id acceptance theorems.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -717,16 +726,17 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_redeemer_field_equals_accepts_theorem_test`,
     `blaster_redeemer_field_compare_accepts_theorem_test`, and
     `blaster_redeemer_field_upper_bound_accepts_theorem_test`, and
-    `blaster_redeemer_equals_accepts_theorem_test` with prep fuel 10000
-    and requires Lake through the manifest runner,
+    `blaster_redeemer_equals_accepts_theorem_test`, and
+    `blaster_policy_id_accepts_theorem_test` with prep fuel 10000 and
+    requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    seven projects, which validates seven validator-backed
+    eight projects, which validates eight validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the seven smoke labels) to run one focused strict project when
+    of the eight smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -766,6 +776,11 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Diagnostics` for
     `blaster_redeemer_equals_accepts_theorem_test`; the theorem build
     reported `✅ Valid` for the whole-current-redeemer equality safety
+    theorem. Verified 2026-06-07 as well:
+    `BLASTER_SMOKE_CASES=policy-id-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_policy_id_accepts_theorem_test`; the theorem
+    build reported `✅ Valid` for the current-policy-id acceptance
     theorem. The
     `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.

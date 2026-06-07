@@ -3517,6 +3517,71 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster policy-id theorem fixture generation${NC}"
 
+policy_accepts_src="test/contracts/blaster_policy_id_accepts_theorem_test.cabol"
+policy_accepts_uplc="$TMPDIR/blaster_policy_id_accepts_theorem_test.uplc"
+policy_accepts_project="$TMPDIR/blaster-policy-id-accepts"
+policy_accepts_spec="$policy_accepts_project/CabolBlaster/Spec.lean"
+policy_accepts_theorems="$policy_accepts_project/CabolBlaster/Theorems.lean"
+policy_accepts_manifest="$policy_accepts_project/manifest.json"
+
+"$CABOL" compile "$policy_accepts_src" -o "$policy_accepts_uplc" --blaster "$policy_accepts_project" >/dev/null
+
+for path in \
+  "$policy_accepts_project/lakefile.lean" \
+  "$policy_accepts_project/lean-toolchain" \
+  "$policy_accepts_project/CabolBlaster.lean" \
+  "$policy_accepts_project/artifacts/blaster_policy_id_accepts_theorem_test.uplc" \
+  "$policy_accepts_project/artifacts/blaster_policy_id_accepts_theorem_test.flat" \
+  "$policy_accepts_project/artifacts/blaster_policy_id_accepts_theorem_test.single-cbor.hex" \
+  "$policy_accepts_spec" \
+  "$policy_accepts_theorems" \
+  "$policy_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster policy-id accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_policy_id_of_policy_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentPolicyIdIs' \
+  'ownCurrencySymbol ctx = some expected'
+do
+  if ! grep -qF -- "$expected" "$policy_accepts_spec"; then
+    echo -e "${RED}missing policy-id accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$policy_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem policy_id_implies_accepts' \
+  'cabolCurrentPolicyIdIs (cabolBytes_expected_policy_id_of_policy_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_policy_id_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$policy_accepts_theorems"; then
+    echo -e "${RED}missing policy-id accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$policy_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-POLICY-ID-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_policy_id_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["POLICY-ID-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$policy_accepts_manifest"; then
+    echo -e "${RED}missing policy-id accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$policy_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster policy-id accepts theorem fixture generation${NC}"
+
 mint_asset_src="test/contracts/blaster_mint_asset_theorem_test.cabol"
 mint_asset_uplc="$TMPDIR/blaster_mint_asset_theorem_test.uplc"
 mint_asset_project="$TMPDIR/blaster-mint-asset"

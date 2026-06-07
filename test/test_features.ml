@@ -1,6 +1,37 @@
 (** Feature tests for CABOL *)
 
 open OUnit2
+open Cabol_cps.Cps_ast
+
+let rec count_primop target = function
+  | Cabol_cps.Cps_ast.TPrimApp (op, args, _) ->
+      (if op = target then 1 else 0)
+      + List.fold_left (fun acc term -> acc + count_primop target term) 0 args
+  | TLet (_, bound, body) -> count_primop target bound + count_primop target body
+  | TLetCont (_, _, handler, body) ->
+      count_primop target handler + count_primop target body
+  | TApp (fn, args) ->
+      count_primop target fn
+      + List.fold_left (fun acc term -> acc + count_primop target term) 0 args
+  | TContApp (_, args) ->
+      List.fold_left (fun acc term -> acc + count_primop target term) 0 args
+  | TIf (cond, then_term, else_term) ->
+      count_primop target cond
+      + count_primop target then_term
+      + count_primop target else_term
+  | TRecord fields ->
+      List.fold_left
+        (fun acc (_, term) -> acc + count_primop target term)
+        0 fields
+  | TSelect (term, _) -> count_primop target term
+  | TCase (scrutinee, cases, default) ->
+      count_primop target scrutinee
+      + List.fold_left
+          (fun acc (_, term) -> acc + count_primop target term)
+          0 cases
+      + Option.fold ~none:0 ~some:(count_primop target) default
+  | THalt term -> count_primop target term
+  | TValue _ | TVar _ | TError _ -> 0
 
 let assert_compiles source =
   match Cabol_parser.Parse.parse_string source with
@@ -133,12 +164,55 @@ MAIN.
 END CONTRACT REF-INPUT-LITERAL.
 |}
 
+let test_current_policy_id_byte_compare_unwraps_both_operands _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. POLICY-ID-BYTE-COMPARE.
+SCRIPT-PURPOSE. MINTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POLICY-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+01 POLICY-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    IF CURRENT-POLICY-ID IS EQUAL TO EXPECTED-POLICY-ID OF POLICY-REDEEMER
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "policy mismatch"
+    END-IF.
+
+END CONTRACT POLICY-ID-BYTE-COMPARE.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      let unbdata_count =
+        count_primop Cabol_cps.Cps_ast.PUnBData cps.body
+      in
+      let equals_bs_count =
+        count_primop Cabol_cps.Cps_ast.PEqualsByteString cps.body
+      in
+      assert_bool
+        "CURRENT-POLICY-ID byte comparison should unwrap both Data operands"
+        (unbdata_count >= 2);
+      assert_bool
+        "CURRENT-POLICY-ID byte comparison should use equalsByteString"
+        (equals_bs_count >= 1)
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
     "CPS transform" >:: test_cps_transform;
     "reference input script hash binding" >:: test_reference_input_script_hash_binding;
     "reference input script hash literal regression" >:: test_reference_input_script_hash_literal_regression;
+    "current policy id byte compare unwraps both operands"
+    >:: test_current_policy_id_byte_compare_unwraps_both_operands;
   ]
 
 let () = run_test_tt_main suite

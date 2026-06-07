@@ -939,8 +939,9 @@ let is_linkage_field_expr ctx expr =
          Data anymore inside this scope. Avoid wrapping it again
          with UnIData / UnBData. *)
       not (List.mem_assoc id ctx.local_overrides)
-      && Field_resolver.find_field_hierarchical
-           ctx.linkage_records ctx.linkage_param_names id <> None
+      && (id = "CURRENT-POLICY-ID"
+          || Field_resolver.find_field_hierarchical
+               ctx.linkage_records ctx.linkage_param_names id <> None)
   | AEOperand (OpQualified (field, record)) ->
       Field_resolver.resolve_qualified_field
         ctx.linkage_records ctx.linkage_param_names field [record] <> None
@@ -956,6 +957,7 @@ let is_bytestring_expr ctx expr =
   in
   match expr.node with
   | AEOperand (OpLiteral _) -> true
+  | AEOperand (OpIdentifier "CURRENT-POLICY-ID") -> true
   | AEOperand (OpIdentifier id) ->
       (match find_pic ctx id with
        | Some pic -> pic_is_alphanumeric pic
