@@ -677,11 +677,12 @@ dependencies.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
   for the CTF transcode track. Decision reaffirmed 2026-06-07:
-  transcode the CTF challenges to CABOL, audit every upstream
+  transcode the upstream CTF challenges to CABOL, audit every upstream
   challenge folder, including the original CTF levels, the bank series,
   and any future upstream additions, and prove each defect with
-  Blaster inside the relevant `.cabol` file before marking the track
-  done. This explicitly covers the upstream original vulnerable CTF
+  Blaster within the corresponding CABOL contract's own `.cabol` file
+  before marking the track done. This explicitly covers the upstream
+  original vulnerable CTF
   challenges, currently `01_sell_nft` through `10_king_of_cardano`,
   plus the `bank_*` challenge series; keep `00_hello_world` skipped as
   the non-defect warmup.
@@ -697,7 +698,8 @@ dependencies.
   A web check on 2026-06-07 confirmed the upstream root still lists the
   original challenge series through `10_king_of_cardano` and the bank
   series through `bank_13_almost_there`.
-  Done means each relevant vulnerable validator has a CABOL
+  Done means the upstream corpus is the authoritative checklist, and
+  each relevant vulnerable validator has a CABOL
   transcription plus an in-file theorem proving each corresponding
   defect with Blaster inside that same `.cabol` source, not in a
   detached proof note or external-only Lean module. Keep
@@ -1035,7 +1037,7 @@ dependencies.
   `https://github.com/Invariant-0/cardano-ctf` into representative
   CABOL contracts. Decision recorded 2026-06-06: for each translated
   challenge, including the non-bank CTF levels, encode the defect
-  theorem inside that challenge's own `.cabol` source using its
+  theorem within that challenge's corresponding `.cabol` source using its
   `VERIFICATION DIVISION` / `BLASTER SECTION`, then have
   `cabol compile --blaster` emit the proof project that demonstrates
   the specific defect for that source file. Keep those defect
