@@ -546,8 +546,9 @@ Current 2026-06-05 syntax / maintenance round:
     whole-corpus JSON validity check. Generated Blaster projects now
     include a `README.md` runbook listing source theorem names, Lean
     theorem names, source locations, generated artifacts, default
-    fuel/timeout settings, and the Lake targets to build; the same
-    smoke target checks that every generated project has that README.
+    fuel/timeout settings, the preferred manifest-runner command, and
+    the raw Lake targets to build; the same smoke target checks that
+    every generated project has that README.
     `make test-blaster-manifest-runner` exercises the standalone
     manifest runner in dry-run mode, including manifest target
     overrides and missing-target validation. The optional Lake phase of

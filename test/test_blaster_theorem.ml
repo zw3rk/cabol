@@ -5666,6 +5666,10 @@ let test_generated_readme_records_runbook _ =
   assert_contains readme
     "- `ACCEPT-SUCCESS-IS-TRUE` -> `accept_success_is_true` (`FOR SPENDING`, explicit, at `blaster_test.cabol:";
   assert_contains readme "`CabolBlaster/Theorems.lean`";
+  assert_contains readme
+    "scripts/run_blaster_manifest.sh path/to/blaster-project";
+  assert_contains readme
+    "The runner reads `lean.buildTargets` from `manifest.json`";
   assert_contains readme "lake build CabolBlaster.Obligations";
   assert_contains readme "lake build CabolBlaster.Diagnostics";
   assert_contains readme "Default `#prep_uplc` fuel: `10000`";

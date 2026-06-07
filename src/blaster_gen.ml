@@ -3883,6 +3883,18 @@ This directory was generated from in-source CABOL `VERIFICATION DIVISION`
 
 ## Commands
 
+From the CABOL repository root, prefer the manifest-driven runner:
+
+```sh
+scripts/run_blaster_manifest.sh path/to/blaster-project
+```
+
+The runner reads `lean.buildTargets` from `manifest.json`, applies the
+configured Lake timeout, and can fall back to the CABOL flake dev shell
+when ambient `lake` is unavailable.
+
+Inside this generated project, the equivalent raw Lake commands are:
+
 ```sh
 lake update
 lake build CabolBlaster.Spec
