@@ -266,7 +266,10 @@ obligations module as
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
 `Diagnostics`. It also records the Lake module build targets under
 `lean.buildTargets` so tooling can build generated projects directly
-from `manifest.json`.
+from `manifest.json`. `scripts/run_blaster_manifest.sh` is the
+manifest-driven runner for that field, with dry-run support, optional
+target overrides, per-Lake-command timeout, and the same `nix develop
+... --command lake` fallback used by the strict Blaster test path.
 `manifest.json` also records a `proofPreparation` profile. When CABOL
 detects the inlined strict fix-combinator plus `nullList` /
 `headList` / `tailList` pattern used by recursive ledger scans, the
@@ -575,6 +578,9 @@ dependencies.
   mappings against an upstream checkout. The latest manual upstream
   audit checked `main` at `43de1e4186674f10563f30b29cc2bc1f743cf30d`;
   `00_hello_world` is intentionally skipped as a non-defect warmup.
+  A web check on 2026-06-07 confirmed the upstream root still lists the
+  original challenge series through `10_king_of_cardano` and the bank
+  series through `bank_13_almost_there`.
   Done means each relevant vulnerable validator has a CABOL
   transcription plus an in-file theorem proving each corresponding
   defect with Blaster inside that same `.cabol` source, not in a

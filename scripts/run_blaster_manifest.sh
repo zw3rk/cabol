@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Run Lake targets listed in a generated CABOL Blaster manifest.
+#
+# Usage:
+#   scripts/run_blaster_manifest.sh path/to/blaster-project
+#   BLASTER_RUN_DRY_RUN=1 scripts/run_blaster_manifest.sh path/to/blaster-project
+#
+# Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+# Licensed under Apache 2.0
+
+set -euo pipefail
+
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+
+usage() {
+  cat >&2 <<'EOF'
+Usage: scripts/run_blaster_manifest.sh [--dry-run] PROJECT_DIR [TARGET...]
+
+Runs `lake update` and then `lake build TARGET` for each target.
+When TARGET arguments are omitted, targets are read from
+PROJECT_DIR/manifest.json at lean.buildTargets.
+
+Environment:
+  BLASTER_RUN_DRY_RUN=1          Print commands without running Lake.
+  BLASTER_LAKE_TIMEOUT_SECONDS   Wall-clock timeout per Lake command.
+  LAKE                           Lake executable override.
+EOF
+}
+
+dry_run=${BLASTER_RUN_DRY_RUN:-0}
+if [ "${1:-}" = "--dry-run" ]; then
+  dry_run=1
+  shift
+fi
+
+if [ "$#" -lt 1 ]; then
+  usage
+  exit 2
+fi
+
+project_dir=$1
+shift
+manifest="$project_dir/manifest.json"
+
+if [ ! -d "$project_dir" ]; then
+  echo -e "${RED}Blaster project directory not found:${NC} $project_dir" >&2
+  exit 1
+fi
+
+if [ ! -s "$manifest" ]; then
+  echo -e "${RED}Blaster manifest not found or empty:${NC} $manifest" >&2
+  exit 1
+fi
+
+PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
+if [ -z "$PYTHON3" ]; then
+  echo -e "${RED}python3 not found; cannot read Blaster manifest${NC}" >&2
+  exit 1
+fi
+
+readarray -t manifest_targets < <("$PYTHON3" - "$manifest" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    manifest = json.load(handle)
+
+targets = manifest.get("lean", {}).get("buildTargets")
+if not isinstance(targets, list) or not targets:
+    raise SystemExit("manifest lean.buildTargets is missing or empty")
+
+for target in targets:
+    if not isinstance(target, str) or not target:
+        raise SystemExit("manifest lean.buildTargets must contain non-empty strings")
+    print(target)
+PY
+)
+
+if [ "$#" -gt 0 ]; then
+  targets=("$@")
+else
+  targets=("${manifest_targets[@]}")
+fi
+
+if [ "${#targets[@]}" -eq 0 ]; then
+  echo -e "${RED}no Blaster Lake targets selected${NC}" >&2
+  exit 1
+fi
+
+BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
+LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
+LAKE_CMD=()
+
+if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+  LAKE_CMD=(lake)
+elif [ -n "$LAKE" ]; then
+  if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
+    echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
+    exit 1
+  fi
+  LAKE_CMD=("$LAKE")
+elif command -v nix >/dev/null 2>&1; then
+  LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
+  echo -e "${YELLOW}lake not found on PATH; using flake dev shell via nix develop${NC}" >&2
+else
+  echo -e "${RED}lake not found and nix fallback unavailable${NC}" >&2
+  exit 1
+fi
+
+run_lake() {
+  local label=$1
+  shift
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    printf 'DRY-RUN %s:' "$label"
+    printf ' %q' "$@"
+    printf '\n'
+    return 0
+  fi
+
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"
+    local status=$?
+    if [ "$status" -eq 124 ]; then
+      echo -e "${RED}Blaster Lake ${label} timed out after ${BLASTER_LAKE_TIMEOUT_SECONDS}s:${NC} $*" >&2
+    fi
+    return "$status"
+  fi
+
+  echo -e "${YELLOW}timeout not found; running Blaster Lake ${label} without wall-clock limit${NC}" >&2
+  "$@"
+}
+
+(
+  cd "$project_dir"
+  run_lake "update" "${LAKE_CMD[@]}" update
+  for target in "${targets[@]}"; do
+    run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
+  done
+)
+
+echo -e "${GREEN}✓ Blaster manifest Lake targets complete:${NC} ${targets[*]}"

@@ -523,6 +523,11 @@ Current 2026-06-05 syntax / maintenance round:
     It also records those Lake module build targets under
     `lean.buildTargets`, so external proof runners can drive generated
     projects from `manifest.json` without scraping README text.
+    `scripts/run_blaster_manifest.sh` is the manifest-driven runner for
+    that field: it runs `lake update` and each recorded
+    `lake build <target>`, supports a dry-run mode for CI checks, and
+    falls back to `nix develop ... --command lake` when ambient `lake`
+    is unavailable.
     It also records `proofPreparation.recursiveUplc`,
     `proofPreparation.recursiveListWalker`, and
     `proofPreparation.preparedPhase`; generated `Prepared.lean` carries
@@ -543,6 +548,9 @@ Current 2026-06-05 syntax / maintenance round:
     theorem names, source locations, generated artifacts, default
     fuel/timeout settings, and the Lake targets to build; the same
     smoke target checks that every generated project has that README.
+    `make test-blaster-manifest-runner` exercises the standalone
+    manifest runner in dry-run mode, including manifest target
+    overrides and missing-target validation.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
