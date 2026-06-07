@@ -554,7 +554,12 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
     build reported `✅ Valid` for the generated deadline acceptance
-    theorem. The `blaster-requirements` flake check
+    theorem. Verified 2026-06-07 as well:
+    `BLASTER_SMOKE_CASES=redeemer-tag-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_redeemer_tag_accepts_theorem_test`; the theorem
+    build reported `✅ Valid` for the current-redeemer constructor-tag
+    acceptance theorem. The `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
 Round 5 — quick wins (suite 631 → 668):
