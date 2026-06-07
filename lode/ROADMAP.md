@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-07
+> Last updated: 2026-06-08
 
 ## Status
 
@@ -668,8 +668,18 @@ CERT-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
 Lake. This adds strict proof coverage for current-certificate data-field
 equality, complementing the current-certificate constructor-tag
 acceptance target.
+`blaster_cert_data_field_tag_accepts_theorem_test` is the twenty-eighth
+strict validator-backed predicate proof target: the certifying validator
+extracts `CURRENT-CERTIFICATE` field 0 with `CALL
+"data-constr-field-data"`, extracts that nested field's constructor tag
+with `CALL "data-constr-tag"`, accepts only when it equals the
+decoder-backed redeemer integer field, states `CURRENT-CERTIFICATE
+DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER
+THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under Lake. This adds
+strict proof coverage for current-certificate data-field constructor-tag
+predicates.
 `blaster_stake_credential_data_field_accepts_theorem_test` is the
-twenty-eighth strict validator-backed predicate proof target: the
+twenty-ninth strict validator-backed predicate proof target: the
 rewarding validator extracts `CURRENT-STAKE-CRED` field 0 with `CALL
 "data-constr-field-data"`, accepts only when `CALL "data-equals"`
 reports that it equals the decoder-backed redeemer data field, states
@@ -765,6 +775,7 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_cert_index_accepts_theorem_test`, and
 `blaster_cert_tag_accepts_theorem_test`, and
 `blaster_cert_data_field_accepts_theorem_test`, and
+`blaster_cert_data_field_tag_accepts_theorem_test`, and
 `blaster_proposal_index_accepts_theorem_test`, and
 `blaster_proposal_tag_accepts_theorem_test`, and
 `blaster_proposal_action_tag_accepts_theorem_test`, and
@@ -785,12 +796,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all twenty-eight
-projects, thereby validating twenty-eight validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all twenty-nine
+projects, thereby validating twenty-nine validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the twenty-eight smoke labels for focused Lake runs during proof work. Evidence
+the twenty-nine smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -842,6 +853,12 @@ Evidence recorded 2026-06-07: the same focused command with
 Lean modules for `blaster_cert_data_field_accepts_theorem_test`; the
 theorem build reported `✅ Valid` for the current-certificate data-field
 equality acceptance theorem.
+Evidence recorded 2026-06-08: the same focused command with
+`BLASTER_SMOKE_CASES=cert-data-field-tag-accepts` built all four
+generated Lean modules for
+`blaster_cert_data_field_tag_accepts_theorem_test`; the theorem build
+reported `✅ Valid` for the current-certificate data-field
+constructor-tag acceptance theorem.
 Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=proposal-index-accepts` built all four generated
 Lean modules for `blaster_proposal_index_accepts_theorem_test`; the
@@ -1020,12 +1037,13 @@ dependencies.
   of representative production shapes, not as release blockers.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Todo reaffirmed 2026-06-07:
-  transcode the upstream CTF challenges to CABOL, audit every upstream
-  challenge folder, including the original CTF levels, the bank series,
-  and any future upstream additions, and prove each defect with
-  Blaster within the corresponding CABOL contract's own `.cabol` file
-  before marking the track done. This explicitly covers the upstream
+  for the CTF transcode track. Todo reaffirmed 2026-06-08:
+  transcode the upstream Invariant-0 Cardano CTF challenges to CABOL,
+  audit every upstream challenge folder, including the original CTF
+  levels, the bank series, and any future upstream additions, and prove
+  each defect with Blaster within the corresponding CABOL contract's
+  own `.cabol` file before marking the track done. This explicitly
+  covers the upstream
   original vulnerable CTF
   challenges, currently `01_sell_nft` through `10_king_of_cardano`,
   plus the `bank_*` challenge series; keep `00_hello_world` skipped as
@@ -1039,7 +1057,7 @@ dependencies.
   mappings against an upstream checkout. The latest manual upstream
   audit checked `main` at `43de1e4186674f10563f30b29cc2bc1f743cf30d`;
   `00_hello_world` is intentionally skipped as a non-defect warmup.
-  A web check on 2026-06-07 confirmed the upstream root still lists the
+  A web check on 2026-06-08 confirmed the upstream root still lists the
   original challenge series through `10_king_of_cardano` and the bank
   series through `bank_13_almost_there`.
   Done means the upstream corpus is the authoritative checklist, and

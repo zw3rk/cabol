@@ -740,8 +740,19 @@ Current 2026-06-05 syntax / maintenance round:
     reaches Blaster `Valid` under Lake. This adds strict proof coverage
     for current-certificate data-field equality, complementing the
     current-certificate constructor-tag acceptance target.
-    `blaster_stake_credential_data_field_accepts_theorem_test` is the
+    `blaster_cert_data_field_tag_accepts_theorem_test` is the
     twenty-eighth strict validator-backed predicate proof target: the
+    certifying validator extracts `CURRENT-CERTIFICATE` field 0 with
+    `CALL "data-constr-field-data"`, extracts that nested field's
+    constructor tag with `CALL "data-constr-tag"`, accepts only when it
+    equals the decoder-backed redeemer integer field, states
+    `CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS
+    EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER THEN SCRIPT ACCEPTS`,
+    and reaches Blaster `Valid` under Lake. This adds strict proof
+    coverage for current-certificate data-field constructor-tag
+    predicates.
+    `blaster_stake_credential_data_field_accepts_theorem_test` is the
+    twenty-ninth strict validator-backed predicate proof target: the
     rewarding validator extracts `CURRENT-STAKE-CRED` field 0 with
     `CALL "data-constr-field-data"`, accepts only when `CALL
     "data-equals"` reports that it equals the decoder-backed redeemer
@@ -757,6 +768,7 @@ Current 2026-06-05 syntax / maintenance round:
     equality safety, current-policy-id acceptance, current-cert-index
     acceptance, current-certificate tag acceptance,
     current-certificate data-field equality acceptance,
+    current-certificate data-field constructor-tag acceptance,
     current-proposal-index acceptance, current-proposal tag acceptance,
     current-proposal action tag acceptance, current-proposal action
     data-field equality acceptance, current-proposal action data-field
@@ -938,6 +950,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_cert_index_accepts_theorem_test`, and
     `blaster_cert_tag_accepts_theorem_test`, and
     `blaster_cert_data_field_accepts_theorem_test`, and
+    `blaster_cert_data_field_tag_accepts_theorem_test`, and
     `blaster_proposal_index_accepts_theorem_test`, and
     `blaster_proposal_tag_accepts_theorem_test`, and
     `blaster_proposal_action_tag_accepts_theorem_test`, and
@@ -958,12 +971,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    twenty-eight projects, which validates twenty-eight validator-backed
+    twenty-nine projects, which validates twenty-nine validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the twenty-eight smoke labels) to run one focused strict project when
+    of the twenty-nine smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1023,7 +1036,13 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_cert_data_field_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-certificate
-    data-field equality acceptance theorem. Verified 2026-06-07 as well:
+    data-field equality acceptance theorem. Verified 2026-06-08:
+    `BLASTER_SMOKE_CASES=cert-data-field-tag-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_cert_data_field_tag_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for the current-certificate
+    data-field constructor-tag acceptance theorem. Verified 2026-06-07
+    as well:
     `BLASTER_SMOKE_CASES=proposal-index-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_proposal_index_accepts_theorem_test`; the
