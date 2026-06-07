@@ -3658,11 +3658,17 @@ let manifest_json_with_prep_fuel_with_profile
                show_script_purpose
                  program.identification.node.script_purpose
          in
+         let purpose_source =
+           match theorem.theorem_purpose with
+           | Some _ -> "explicit"
+           | None -> "contract-default"
+         in
          Printf.sprintf
            {|{
       "theorem": %S,
       "leanName": %S,
       "forPurpose": %S,
+      "forPurposeSource": %S,
       "sourceLocation": %s,
       "assumeValidLedgerContext": %s,
       "assumptions": [%s],
@@ -3673,6 +3679,7 @@ let manifest_json_with_prep_fuel_with_profile
            theorem.theorem_name
            (lower_lean_name theorem.theorem_name)
            for_purpose
+           purpose_source
            (source_location_json t.loc)
            (if theorem.assume_valid_context then "true" else "false")
            (if theorem.assume_valid_context then

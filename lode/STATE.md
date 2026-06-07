@@ -512,7 +512,8 @@ Current 2026-06-05 syntax / maintenance round:
     definition names under
     `theoremDiagnostics`, records generated Lean theorem declaration
     names under `theoremDeclarations`, records source theorem metadata
-    under `sourceTheorems` (source location, source purpose, `ASSUME
+    under `sourceTheorems` (source location, source purpose, whether
+    that purpose was explicit or defaulted from the contract, `ASSUME
     VALID LEDGER CONTEXT` status, accepts-implies vs
     predicates-imply-accepts direction, conclusion text, and predicate
     text), records the prepared module as

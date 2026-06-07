@@ -54,6 +54,15 @@ END-THEOREM.
 
 |}
 
+let default_purpose_true_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ACCEPT-SUCCESS-DEFAULTS-PURPOSE.
+   IF SCRIPT ACCEPTS THEN TRUE.
+END-THEOREM.
+
+|}
+
 let duplicate_theorem_name = {|
 VERIFICATION DIVISION.
 BLASTER SECTION.
@@ -5515,6 +5524,7 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"leanName": "accept_success_is_true"|};
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
+  assert_contains manifest {|"forPurposeSource": "explicit"|};
   assert_contains manifest {|"sourceLocation": {|};
   assert_contains manifest {|"filename": "blaster_test.cabol"|};
   assert_contains manifest {|"lineStart": |};
@@ -5546,6 +5556,7 @@ let test_generated_manifest_records_source_theorem_direction _ =
   assert_contains manifest {|"theorem": "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"|};
   assert_contains manifest {|"leanName": "unlock_context_implies_accepts"|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
+  assert_contains manifest {|"forPurposeSource": "explicit"|};
   assert_contains manifest {|"sourceLocation": {|};
   assert_contains manifest {|"filename": "blaster_test.cabol"|};
   assert_contains manifest {|"assumeValidLedgerContext": true|};
@@ -5555,6 +5566,20 @@ let test_generated_manifest_records_source_theorem_direction _ =
     {|"conclusion": "TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS"|};
   assert_contains manifest
     {|"predicates": ["TRANSACTION SIGNED BY BENEFICIARY-PKH", "VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP"]|}
+
+let test_generated_manifest_records_default_theorem_purpose_source _ =
+  let program = parse (base_contract default_purpose_true_theorem) in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json
+      ~program
+      ~uplc_file:"artifacts/blaster_theorem_test.uplc"
+      ~flat_file:"artifacts/blaster_theorem_test.flat"
+      ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
+  in
+  assert_contains manifest {|"theorem": "ACCEPT-SUCCESS-DEFAULTS-PURPOSE"|};
+  assert_contains manifest {|"forPurpose": "SPENDING"|};
+  assert_contains manifest {|"forPurposeSource": "contract-default"|};
+  assert_not_contains manifest {|"forPurposeSource": "explicit"|}
 
 let test_generated_manifest_records_custom_prep_fuel_and_solver_timeout _ =
   let program = parse (base_contract true_theorem) in
@@ -7786,6 +7811,8 @@ let suite =
       test_generated_manifest_records_blaster_pins;
     "generated_manifest_records_source_theorem_direction" >::
       test_generated_manifest_records_source_theorem_direction;
+    "generated_manifest_records_default_theorem_purpose_source" >::
+      test_generated_manifest_records_default_theorem_purpose_source;
     "generated_manifest_records_custom_prep_fuel_and_solver_timeout" >::
       test_generated_manifest_records_custom_prep_fuel_and_solver_timeout;
     "generated_manifest_records_recursive_preparation_profile" >::
