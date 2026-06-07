@@ -3156,6 +3156,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster current-redeemer-data-field theorem fixture generation${NC}"
 
+redeemer_selected_datum_src="test/contracts/blaster_current_redeemer_selected_datum_theorem_test.cabol"
+redeemer_selected_datum_uplc="$TMPDIR/blaster_current_redeemer_selected_datum_theorem_test.uplc"
+redeemer_selected_datum_project="$TMPDIR/blaster-current-redeemer-selected-datum"
+redeemer_selected_datum_spec="$redeemer_selected_datum_project/CabolBlaster/Spec.lean"
+redeemer_selected_datum_theorems="$redeemer_selected_datum_project/CabolBlaster/Theorems.lean"
+redeemer_selected_datum_manifest="$redeemer_selected_datum_project/manifest.json"
+
+"$CABOL" compile "$redeemer_selected_datum_src" -o "$redeemer_selected_datum_uplc" --blaster "$redeemer_selected_datum_project" >/dev/null
+
+for path in \
+  "$redeemer_selected_datum_project/lakefile.lean" \
+  "$redeemer_selected_datum_project/lean-toolchain" \
+  "$redeemer_selected_datum_project/CabolBlaster.lean" \
+  "$redeemer_selected_datum_project/artifacts/blaster_current_redeemer_selected_datum_theorem_test.uplc" \
+  "$redeemer_selected_datum_project/artifacts/blaster_current_redeemer_selected_datum_theorem_test.flat" \
+  "$redeemer_selected_datum_project/artifacts/blaster_current_redeemer_selected_datum_theorem_test.single-cbor.hex" \
+  "$redeemer_selected_datum_spec" \
+  "$redeemer_selected_datum_theorems" \
+  "$redeemer_selected_datum_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster current-redeemer-selected-datum artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolData_expected_payload (ctx : ScriptContext) : Data :=' \
+  'Data.B "payload"'
+do
+  if ! grep -qF -- "$expected" "$redeemer_selected_datum_spec"; then
+    echo -e "${RED}missing current-redeemer-selected-datum Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_selected_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_expected_payload'
+do
+  if grep -qF -- "$forbidden" "$redeemer_selected_datum_spec"; then
+    echo -e "${RED}unexpected current-redeemer-selected-datum Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$redeemer_selected_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_uses_selected_datum' \
+  'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_expected_payload ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$redeemer_selected_datum_theorems"; then
+    echo -e "${RED}missing current-redeemer-selected-datum Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_selected_datum_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_current_redeemer_selected_datum_theorem_test.single-cbor.hex"' \
+  '"theorems": ["SPEND-SUCCESS-USES-SELECTED-DATUM"]'
+do
+  if ! grep -qF -- "$expected" "$redeemer_selected_datum_manifest"; then
+    echo -e "${RED}missing current-redeemer-selected-datum manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_selected_datum_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster current-redeemer-selected-datum theorem fixture generation${NC}"
+
 policy_src="test/contracts/blaster_policy_id_theorem_test.cabol"
 policy_uplc="$TMPDIR/blaster_policy_id_theorem_test.uplc"
 policy_project="$TMPDIR/blaster-policy-id"
