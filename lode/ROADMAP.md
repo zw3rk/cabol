@@ -691,6 +691,11 @@ dependencies.
   `MINT CONTAINING ASSET ...`. Selected `DATUM` constants lower as
   `Data.B` operands for raw `Data` theorem predicates such as
   `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`.
+  Selected address constants via
+  `SELECT ... ASSIGN TO ADDRESS AT SCRIPT-HASH ...` and
+  `SELECT ... ASSIGN TO ADDRESS AT KEY-HASH ...` lower as full Plutus
+  `Address` Data with a no-staking credential and are valid raw `Data`
+  operands for `... AT ADDRESS ...` predicates.
   Reference-input script-hash theorems can assert
   `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
   `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...

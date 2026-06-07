@@ -539,6 +539,16 @@ let show_select_bytes (name, kind, value) =
 let show_select_data (name, value) =
   Printf.sprintf "SELECT %s ASSIGN TO DATUM \"%s\"." name value
 
+let show_select_address_kind = function
+  | SelectScriptAddress -> "SCRIPT-HASH"
+  | SelectKeyAddress -> "KEY-HASH"
+
+let show_select_address (name, kind, hash) =
+  Printf.sprintf "SELECT %s ASSIGN TO ADDRESS AT %s \"%s\"."
+    name
+    (show_select_address_kind kind)
+    hash
+
 (** Show select statement for reference inputs *)
 let show_select_utxo (name, ref_id) =
   Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE \"%s\"." name ref_id
@@ -568,6 +578,7 @@ let show_select_stmt = function
   | SelectKeyHash (name, hash) -> show_select_key_hash (name, hash)
   | SelectBytes (name, kind, value) -> show_select_bytes (name, kind, value)
   | SelectData (name, value) -> show_select_data (name, value)
+  | SelectAddress (name, kind, hash) -> show_select_address (name, kind, hash)
   | SelectUtxo (name, ref_id) -> show_select_utxo (name, ref_id)
   | SelectReferenceInput (name, hash, filters) ->
       show_select_reference_input (name, hash, filters)

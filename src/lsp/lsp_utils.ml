@@ -45,6 +45,7 @@ let extract_symbols (prog : program) =
     | SelectKeyHash (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectBytes (name, _, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectData (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
+    | SelectAddress (name, _, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectUtxo (name, _) -> add_symbol name SymbolKind.Variable (dummy_loc)
     | SelectReferenceInput (name, _, _) ->
         add_symbol name SymbolKind.Variable (dummy_loc)
@@ -652,6 +653,16 @@ let build_document_symbols (prog : program) =
             let stmt_range = env_range in
             make_symbol (Printf.sprintf "REFERENCE-DATUM %s: %s" name value)
               SymbolKind.File stmt_range []
+        | SelectAddress (name, kind, hash) ->
+            let stmt_range = env_range in
+            let kind =
+              match kind with
+              | SelectScriptAddress -> "SCRIPT-HASH"
+              | SelectKeyAddress -> "KEY-HASH"
+            in
+            make_symbol
+              (Printf.sprintf "REFERENCE-ADDRESS %s @ %s: %s" name kind hash)
+              SymbolKind.File stmt_range []
         | SelectUtxo (name, ref) ->
             let stmt_range = env_range in
             make_symbol (Printf.sprintf "REFERENCE-UTXO %s: %s" name ref)
@@ -692,6 +703,16 @@ let build_document_symbols (prog : program) =
         | SelectData (name, value) ->
             let stmt_range = env_range in
             make_symbol (Printf.sprintf "INPUT-DATUM %s: %s" name value)
+              SymbolKind.File stmt_range []
+        | SelectAddress (name, kind, hash) ->
+            let stmt_range = env_range in
+            let kind =
+              match kind with
+              | SelectScriptAddress -> "SCRIPT-HASH"
+              | SelectKeyAddress -> "KEY-HASH"
+            in
+            make_symbol
+              (Printf.sprintf "INPUT-ADDRESS %s @ %s: %s" name kind hash)
               SymbolKind.File stmt_range []
         | SelectUtxo (name, ref) ->
             let stmt_range = env_range in

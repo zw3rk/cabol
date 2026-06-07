@@ -2028,6 +2028,32 @@ let bind_script_hash var_name hash_hex body =
 let bind_byte_string var_name value body =
   bind_primop PBData [mk_value (VByteString (Bytes.of_string value))] var_name body
 
+let bind_selected_address var_name kind hash_hex body =
+  let hash_bytes = hex_to_bytes hash_hex in
+  let credential_tag =
+    match kind with
+    | Cabol_common.Ast.SelectKeyAddress -> 0
+    | Cabol_common.Ast.SelectScriptAddress -> 1
+  in
+  let nil_var = fresh_var "addr_nil" in
+  let hash_data = fresh_var "addr_hash_d" in
+  let cred_fields = fresh_var "addr_cred_fields" in
+  let cred_data = fresh_var "addr_cred_d" in
+  let staking_fields = fresh_var "addr_stake_fields" in
+  let staking_data = fresh_var "addr_stake_d" in
+  let fields_tail = fresh_var "addr_fields_tail" in
+  let fields = fresh_var "addr_fields" in
+  bind_primop PMkNilData [mk_value VUnit] nil_var (
+    bind_primop PBData [mk_value (VByteString hash_bytes)] hash_data (
+      bind_primop PMkCons [TVar hash_data; TVar nil_var] cred_fields (
+        bind_primop PConstrData [mk_value (VInt credential_tag); TVar cred_fields] cred_data (
+          bind_primop PMkNilData [mk_value VUnit] staking_fields (
+            bind_primop PConstrData [mk_value (VInt 1); TVar staking_fields] staking_data (
+              bind_primop PMkCons [TVar staking_data; TVar nil_var] fields_tail (
+                bind_primop PMkCons [TVar cred_data; TVar fields_tail] fields (
+                  bind_primop PConstrData [mk_value (VInt 0); TVar fields] var_name
+                    body))))))))
+
 (** Synthesise the lookup of a single reference-input UTxO and bind
     its inline datum.
 
@@ -2431,6 +2457,8 @@ let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
     | Cabol_common.Ast.SelectBytes
         (name, Cabol_common.Ast.SelectDatumHash, value) ->
         bind_script_hash name value acc
+    | Cabol_common.Ast.SelectAddress (name, kind, hash) ->
+        bind_selected_address name kind hash acc
     | Cabol_common.Ast.SelectReferenceInput _ ->
         (* REFERENCE-INPUT bindings are synthesised by the V3 preamble
            *after* it has destructured txInfo, since they iterate

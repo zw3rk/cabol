@@ -350,9 +350,14 @@ Current 2026-06-05 syntax / maintenance round:
     COBOL qualification (`FIELD OF GROUP OF RECORD`) to select a
     theorem field explicitly; ambiguous unqualified duplicate theorem
     field names across supported theorem linkage records fail with an
-    actionable generator error. Unsupported theorem operands now fail
-    with an actionable generator error instead of silently becoming
-    unconstrained opaque Lean declarations. `make test-blaster` now checks the
+    actionable generator error. Selected address constants via
+    `SELECT ... ASSIGN TO ADDRESS AT SCRIPT-HASH ...` and
+    `SELECT ... ASSIGN TO ADDRESS AT KEY-HASH ...` lower as full Plutus
+    `Address` Data with a no-staking credential and are valid raw `Data`
+    operands for `... AT ADDRESS ...` theorem predicates. Unsupported
+    theorem operands now fail with an actionable generator error instead
+    of silently becoming unconstrained opaque Lean declarations.
+    `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
     accepts-from-predicates, CTF 01 sell-nft shared-payment defect,

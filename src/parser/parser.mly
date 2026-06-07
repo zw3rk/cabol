@@ -222,6 +222,12 @@ select_script_statement:
       | `Bytes kind -> SelectBytes (id, kind, value)
       | `Data -> SelectData (id, value)
     }
+  | SELECT id = IDENTIFIER ASSIGN TO address = IDENTIFIER AT
+      kind = select_address_kind hash = STRING_LITERAL DOT
+    {
+      expect_keyword "ADDRESS" address;
+      SelectAddress (id, kind, hash)
+    }
 
 select_literal_kind:
   | kind = IDENTIFIER
@@ -233,9 +239,13 @@ select_literal_kind:
       | "DATUM" -> `Data
       | _ ->
           failwith (Printf.sprintf
-            "Expected POLICY-ID, ASSET-NAME, DATUM-HASH, or DATUM after SELECT ... ASSIGN TO, got %s"
+            "Expected POLICY-ID, ASSET-NAME, DATUM-HASH, DATUM, or ADDRESS AT ... after SELECT ... ASSIGN TO, got %s"
             kind)
     }
+
+select_address_kind:
+  | SCRIPT_HASH { SelectScriptAddress }
+  | KEY_HASH { SelectKeyAddress }
 
 select_utxo_statement:
   | SELECT id = IDENTIFIER ASSIGN TO UTXO_REFERENCE ref = STRING_LITERAL DOT

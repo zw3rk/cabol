@@ -384,6 +384,10 @@ type select_bytes_kind =
   | SelectAssetName
   | SelectDatumHash
 
+type select_address_kind =
+  | SelectScriptAddress
+  | SelectKeyAddress
+
 (** Select statements for on-chain constants and reference inputs *)
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
@@ -391,6 +395,8 @@ type select_stmt =
   | SelectBytes of identifier * select_bytes_kind * literal
       (* name, bytes-kind, value *)
   | SelectData of identifier * literal (* name, Data.B literal *)
+  | SelectAddress of identifier * select_address_kind * literal
+      (* name, payment-credential-kind, hash *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
   | SelectReferenceInput of identifier * script_hash_target * reference_input_filter list
     (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH <target> —

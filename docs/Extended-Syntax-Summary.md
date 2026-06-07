@@ -157,6 +157,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   COUNT 1`,
   address cardinality assertions such as `OUTPUTS AT ADDRESS
   SELLER-ADDRESS COUNT 1`,
+  selected address constants such as `SELECT SELLER-ADDRESS ASSIGN TO
+  ADDRESS AT SCRIPT-HASH "..."` for `AT ADDRESS` theorem operands,
   seller/buyer payment assertions such as `OUTPUTS AT ADDRESS
   SELLER-ADDRESS WITH LOVELACE AT LEAST PRICE-LOVELACE COUNT 1`,
   address-held lovelace totals such as `OUTPUTS AT ADDRESS

@@ -4621,6 +4621,68 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster inputs-at-address theorem fixture generation${NC}"
 
+selected_address_src="test/contracts/blaster_selected_address_theorem_test.cabol"
+selected_address_uplc="$TMPDIR/blaster_selected_address_theorem_test.uplc"
+selected_address_project="$TMPDIR/blaster-selected-address"
+selected_address_spec="$selected_address_project/CabolBlaster/Spec.lean"
+selected_address_theorems="$selected_address_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$selected_address_src" -o "$selected_address_uplc" --blaster "$selected_address_project" >/dev/null
+
+for path in \
+  "$selected_address_project/lakefile.lean" \
+  "$selected_address_project/lean-toolchain" \
+  "$selected_address_project/CabolBlaster.lean" \
+  "$selected_address_project/artifacts/blaster_selected_address_theorem_test.uplc" \
+  "$selected_address_project/artifacts/blaster_selected_address_theorem_test.flat" \
+  "$selected_address_project/artifacts/blaster_selected_address_theorem_test.single-cbor.hex" \
+  "$selected_address_spec" \
+  "$selected_address_theorems" \
+  "$selected_address_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster selected-address artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"], Data.Constr 1 []]' \
+  'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolOutputsAtAddressCount'
+do
+  if ! grep -qF -- "$expected" "$selected_address_spec"; then
+    echo -e "${RED}missing selected-address Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_address_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_seller_address' \
+  'opaque cabolInteger_expected_count_of_sale_redeemer'
+do
+  if grep -qF -- "$forbidden" "$selected_address_spec"; then
+    echo -e "${RED}unexpected selected-address Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$selected_address_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem sale_success_counts_selected_address' \
+  'cabolIntegerEquals (cabolOutputsAtAddressCount (cabolData_seller_address ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
+do
+  if ! grep -qF -- "$expected" "$selected_address_theorems"; then
+    echo -e "${RED}missing selected-address Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_address_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster selected-address theorem fixture generation${NC}"
+
 reference_inputs_address_src="test/contracts/blaster_reference_inputs_at_address_theorem_test.cabol"
 reference_inputs_address_uplc="$TMPDIR/blaster_reference_inputs_at_address_theorem_test.uplc"
 reference_inputs_address_project="$TMPDIR/blaster-reference-inputs-at-address"
@@ -6707,6 +6769,10 @@ echo -e "${GREEN}✓ Blaster Lake inputs-at-script asset spec/obligations build$
 run_lake_project_targets "$inputs_address_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake inputs-at-address spec/obligations build${NC}"
+
+run_lake_project_targets "$selected_address_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake selected-address spec/obligations build${NC}"
 
 run_lake_project_targets "$reference_inputs_address_project" CabolBlaster.Spec CabolBlaster.Obligations
 

@@ -1605,6 +1605,91 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-ADDRESS-COUNT-THEOREM-TEST.
 |}
 
+let inputs_reference_outputs_at_selected_address_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-SELECTED-ADDRESS-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+    SELECT BUYER-ADDRESS ASSIGN TO ADDRESS AT
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 FILLER PIC X(1).
+01 SALE-REDEEMER.
+   05 INPUT-COUNT PIC S9(18) USAGE COMP-5.
+   05 REFERENCE-COUNT PIC S9(18) USAGE COMP-5.
+   05 OUTPUT-COUNT PIC S9(18) USAGE COMP-5.
+   05 KEY-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-COUNTS-SELECTED-ADDRESS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS SELLER-ADDRESS
+           COUNT INPUT-COUNT OF SALE-REDEEMER
+       AND REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS
+           COUNT REFERENCE-COUNT OF SALE-REDEEMER
+       AND OUTPUTS AT ADDRESS SELLER-ADDRESS
+           COUNT OUTPUT-COUNT OF SALE-REDEEMER
+       AND OUTPUTS AT ADDRESS BUYER-ADDRESS
+           COUNT KEY-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-SELECTED-ADDRESS-COUNT-THEOREM-TEST.
+|}
+
+let outputs_at_selected_address_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-SELECTED-ADDRESS-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 FILLER PIC X(1).
+01 SALE-REDEEMER.
+   05 FILLER PIC X(1).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-COUNTS-BAD-SELECTED-ADDRESS.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS COUNT SELLER-ADDRESS.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-SELECTED-ADDRESS-BAD-COUNT-THEOREM-TEST.
+|}
+
 let outputs_at_address_count_bad_count_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-COUNT-BAD-COUNT-THEOREM-TEST.
@@ -8128,6 +8213,64 @@ let test_generated_inputs_reference_outputs_at_address_count _ =
   assert_not_contains spec
     "opaque cabolInteger_output_count_of_sale_redeemer"
 
+let test_generated_inputs_reference_outputs_at_selected_address_count _ =
+  let program =
+    parse inputs_reference_outputs_at_selected_address_count_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_inputs_reference_outputs_at_selected_address_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT SCRIPT-HASH";
+  assert_contains rendered
+    "SELECT BUYER-ADDRESS ASSIGN TO ADDRESS AT KEY-HASH";
+  assert_contains rendered
+    "INPUTS AT ADDRESS SELLER-ADDRESS COUNT INPUT-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS COUNT REFERENCE-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS COUNT OUTPUT-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS BUYER-ADDRESS COUNT KEY-COUNT OF SALE-REDEEMER";
+  assert_contains spec
+    "def cabolData_seller_address (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "Data.Constr 0 [Data.Constr 1 [Data.B \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"], Data.Constr 1 []]";
+  assert_contains spec
+    "def cabolData_buyer_address (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "Data.Constr 0 [Data.Constr 0 [Data.B \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34\"], Data.Constr 1 []]";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_seller_address ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_input_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_seller_address ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_reference_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressCount (cabolData_seller_address ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_output_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressCount (cabolData_buyer_address ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_key_count_of_sale_redeemer ctx)";
+  assert_not_contains spec "opaque cabolData_seller_address";
+  assert_not_contains spec "opaque cabolData_buyer_address";
+  assert_not_contains spec
+    "opaque cabolInteger_input_count_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_reference_count_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_output_count_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_key_count_of_sale_redeemer"
+
+let test_generator_rejects_outputs_at_selected_address_bad_count _ =
+  let program = parse outputs_at_selected_address_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand SELLER-ADDRESS is used as Integer, but selected binding is ADDRESS AT SCRIPT-HASH")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_outputs_at_address_count_bad_count _ =
   let program = parse outputs_at_address_count_bad_count_contract in
   assert_raises
@@ -10622,6 +10765,10 @@ let suite =
       test_generator_rejects_outputs_at_address_lovelace_bytes_total;
     "generated_inputs_reference_outputs_at_address_count" >::
       test_generated_inputs_reference_outputs_at_address_count;
+    "generated_inputs_reference_outputs_at_selected_address_count" >::
+      test_generated_inputs_reference_outputs_at_selected_address_count;
+    "generator_rejects_outputs_at_selected_address_bad_count" >::
+      test_generator_rejects_outputs_at_selected_address_bad_count;
     "generator_rejects_outputs_at_address_count_bad_count" >::
       test_generator_rejects_outputs_at_address_count_bad_count;
     "generated_outputs_at_address_asset_redeemer_fields" >::
