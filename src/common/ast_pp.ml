@@ -868,6 +868,38 @@ let show_blaster_predicate = function
         (show_operand policy_id)
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterInputsAtAddressDatumFieldEqualsCount
+      (address, idx, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumFieldEqualsCount
+      (address, idx, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterInputsAtAddressDatumFieldConstrTagCount
+      (address, idx, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount
+      (address, idx, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_operand expected)
+        (show_operand count)
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       Printf.sprintf
@@ -888,6 +920,22 @@ let show_blaster_predicate = function
         (show_operand policy_id)
         (show_operand asset_name)
         (show_operand expected)
+  | BlasterOutputsAtAddressDatumFieldEqualsCount
+      (address, idx, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtAddressDatumFieldConstrTagCount
+      (address, idx, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_operand expected)
+        (show_operand count)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf "CURRENT-REDEEMER CONSTR-TAG IS %s"
         (show_operand expected)

@@ -801,6 +801,46 @@ blaster_predicate:
             "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT ADDRESS ... CONTAINING ASSET, got %s"
             metric)
     }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
+    COUNT count = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressDatumFieldEqualsCount
+            (address, idx, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressDatumFieldEqualsCount
+            (address, idx, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressDatumFieldEqualsCount
+            (address, idx, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
+    COUNT count = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressDatumFieldConstrTagCount
+            (address, idx, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressDatumFieldConstrTagCount
+            (address, idx, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressDatumFieldConstrTagCount
+            (address, idx, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
+            io)
+    }
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with

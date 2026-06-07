@@ -4483,6 +4483,129 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster outputs-at-address lovelace-total theorem fixture generation${NC}"
 
+outputs_address_datum_field_src="test/contracts/blaster_outputs_at_address_datum_field_theorem_test.cabol"
+outputs_address_datum_field_uplc="$TMPDIR/blaster_outputs_at_address_datum_field_theorem_test.uplc"
+outputs_address_datum_field_project="$TMPDIR/blaster-outputs-at-address-datum-field"
+outputs_address_datum_field_spec="$outputs_address_datum_field_project/CabolBlaster/Spec.lean"
+outputs_address_datum_field_theorems="$outputs_address_datum_field_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$outputs_address_datum_field_src" -o "$outputs_address_datum_field_uplc" --blaster "$outputs_address_datum_field_project" >/dev/null
+
+for path in \
+  "$outputs_address_datum_field_project/lakefile.lean" \
+  "$outputs_address_datum_field_project/lean-toolchain" \
+  "$outputs_address_datum_field_project/CabolBlaster.lean" \
+  "$outputs_address_datum_field_project/artifacts/blaster_outputs_at_address_datum_field_theorem_test.uplc" \
+  "$outputs_address_datum_field_project/artifacts/blaster_outputs_at_address_datum_field_theorem_test.flat" \
+  "$outputs_address_datum_field_project/artifacts/blaster_outputs_at_address_datum_field_theorem_test.single-cbor.hex" \
+  "$outputs_address_datum_field_spec" \
+  "$outputs_address_datum_field_theorems" \
+  "$outputs_address_datum_field_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster outputs-at-address datum-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=' \
+  'def cabolData_expected_owner_of_sale_redeemer (ctx : ScriptContext) : Data :=' \
+  'def cabolInteger_expected_owner_tag_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolOutputsAtAddressDatumFieldEqualsCount' \
+  'def cabolOutputsAtAddressDatumFieldConstrTagCount' \
+  '&& cabolOutputInlineDatumFieldEquals idx expectedDatum output then 1 else 0' \
+  '&& cabolOutputInlineDatumFieldConstrTagIs idx expectedTag output then 1 else 0'
+do
+  if ! grep -qF -- "$expected" "$outputs_address_datum_field_spec"; then
+    echo -e "${RED}missing outputs-at-address datum-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_address_datum_field_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_seller_address_of_sale_datum' \
+  'opaque cabolData_expected_owner_of_sale_redeemer' \
+  'opaque cabolInteger_expected_owner_tag_of_sale_redeemer' \
+  'opaque cabolInteger_expected_count_of_sale_redeemer'
+do
+  if grep -qF -- "$forbidden" "$outputs_address_datum_field_spec"; then
+    echo -e "${RED}unexpected outputs-at-address datum-field Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$outputs_address_datum_field_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem sale_success_pays_seller_datum' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumFieldEqualsCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolData_expected_owner_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'theorem sale_success_pays_seller_datum_tag' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumFieldConstrTagCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolInteger_expected_owner_tag_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
+do
+  if ! grep -qF -- "$expected" "$outputs_address_datum_field_theorems"; then
+    echo -e "${RED}missing outputs-at-address datum-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$outputs_address_datum_field_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster outputs-at-address datum-field theorem fixture generation${NC}"
+
+inputs_reference_inputs_address_datum_field_src="test/contracts/blaster_inputs_reference_inputs_at_address_datum_field_theorem_test.cabol"
+inputs_reference_inputs_address_datum_field_uplc="$TMPDIR/blaster_inputs_reference_inputs_at_address_datum_field_theorem_test.uplc"
+inputs_reference_inputs_address_datum_field_project="$TMPDIR/blaster-inputs-reference-inputs-at-address-datum-field"
+inputs_reference_inputs_address_datum_field_spec="$inputs_reference_inputs_address_datum_field_project/CabolBlaster/Spec.lean"
+inputs_reference_inputs_address_datum_field_theorems="$inputs_reference_inputs_address_datum_field_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$inputs_reference_inputs_address_datum_field_src" -o "$inputs_reference_inputs_address_datum_field_uplc" --blaster "$inputs_reference_inputs_address_datum_field_project" >/dev/null
+
+for path in \
+  "$inputs_reference_inputs_address_datum_field_project/lakefile.lean" \
+  "$inputs_reference_inputs_address_datum_field_project/lean-toolchain" \
+  "$inputs_reference_inputs_address_datum_field_project/CabolBlaster.lean" \
+  "$inputs_reference_inputs_address_datum_field_project/artifacts/blaster_inputs_reference_inputs_at_address_datum_field_theorem_test.uplc" \
+  "$inputs_reference_inputs_address_datum_field_project/artifacts/blaster_inputs_reference_inputs_at_address_datum_field_theorem_test.flat" \
+  "$inputs_reference_inputs_address_datum_field_project/artifacts/blaster_inputs_reference_inputs_at_address_datum_field_theorem_test.single-cbor.hex" \
+  "$inputs_reference_inputs_address_datum_field_spec" \
+  "$inputs_reference_inputs_address_datum_field_theorems" \
+  "$inputs_reference_inputs_address_datum_field_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster inputs/reference-inputs-at-address datum-field artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInputsAtAddressDatumFieldEqualsCount' \
+  'def cabolInputsAtAddressDatumFieldConstrTagCount' \
+  '&& cabolOutputInlineDatumFieldEquals idx expectedDatum input.txInInfoResolved then 1 else 0' \
+  '&& cabolOutputInlineDatumFieldConstrTagIs idx expectedTag input.txInInfoResolved then 1 else 0'
+do
+  if ! grep -qF -- "$expected" "$inputs_reference_inputs_address_datum_field_spec"; then
+    echo -e "${RED}missing inputs/reference-inputs-at-address datum-field Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_reference_inputs_address_datum_field_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldEqualsCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolData_expected_owner_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldConstrTagCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolInteger_expected_owner_tag_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldEqualsCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolData_expected_owner_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldConstrTagCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolInteger_expected_owner_tag_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
+do
+  if ! grep -qF -- "$expected" "$inputs_reference_inputs_address_datum_field_theorems"; then
+    echo -e "${RED}missing inputs/reference-inputs-at-address datum-field Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_reference_inputs_address_datum_field_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster inputs/reference-inputs-at-address datum-field theorem fixture generation${NC}"
+
 cert_src="test/contracts/blaster_cert_index_theorem_test.cabol"
 cert_uplc="$TMPDIR/blaster_cert_index_theorem_test.uplc"
 cert_project="$TMPDIR/blaster-cert-index"

@@ -211,8 +211,12 @@ lovelace with `OUTPUTS AT ADDRESS ... WITH LOVELACE
 TOTAL-QUANTITY ...`, and sum address-held native assets with
 `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`;
 the generated Lean decodes the address and sums matching quantities
-in `txInfoOutputs`. The matching runtime
-helpers are
+in `txInfoOutputs`. Address-filtered theorem predicates can also count
+inline datum fields on inputs, reference inputs, and outputs with
+`... AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...` and
+`... AT ADDRESS ... WITH DATUM-FIELD N CONSTR-TAG IS ... COUNT ...`,
+reusing the same address decoder plus inline datum field helpers. The
+matching runtime helpers are
 `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
 `CALL "sum-output-value-at-address"`.
 Source-level `FUNCTION SERIALISE-DATA(...)` lowers to UPLC
@@ -649,6 +653,14 @@ dependencies.
   CONTAINING ASSET ... TOTAL-QUANTITY ...` /
   `REFERENCE-INPUTS AT ADDRESS ... CONTAINING ASSET ...
   TOTAL-QUANTITY ...` over resolved spending and reference inputs.
+  Input, reference-input, and output address theorems can assert
+  `INPUTS AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`,
+  `REFERENCE-INPUTS AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ...
+  COUNT ...`, `OUTPUTS AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ...
+  COUNT ...`, and the matching `CONSTR-TAG IS ...` forms against
+  inline datums on address-filtered resolved inputs/reference inputs
+  and outputs, with decoder-backed raw `Data` addresses and literal or
+  decoder-backed expected datum/tag/count operands.
   Input datum-from theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
   COUNT ...`, mirroring the output whole-datum form over resolved

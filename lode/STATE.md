@@ -109,6 +109,12 @@ Current 2026-06-05 syntax / maintenance round:
     using `lovelaceOf` over `txInfoOutputs`; the matching runtime
     helper is
     `CALL "count-tx-outputs-at-address-with-lovelace-at-least"`.
+    Address-filtered theorem predicates can also count inline datum
+    fields on inputs, reference inputs, and outputs with
+    `... AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`
+    and `... AT ADDRESS ... WITH DATUM-FIELD N CONSTR-TAG IS ...
+    COUNT ...`, using the same raw-`Data` address decoder and inline
+    datum helpers as the script-hash predicates.
     This is enough to encode the local CTF level 01 shared-payment
     NFT-sale defect. Minting theorems can
     assert `CURRENT-POLICY-ID IS ...` against decoder-backed redeemer

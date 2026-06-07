@@ -1564,6 +1564,176 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-ASSET-BAD-NAME-THEOREM-TEST.
 |}
 
+let outputs_at_address_datum_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 EXPECTED-OWNER USAGE DATA.
+   05 EXPECTED-OWNER-TAG PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER-DATUM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+THEOREM SALE-SUCCESS-PAYS-SELLER-DATUM-TAG.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 CONSTR-TAG IS
+                EXPECTED-OWNER-TAG OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FIELD-THEOREM-TEST.
+|}
+
+let outputs_at_address_datum_field_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FIELD-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 EXPECTED-COUNT PIC X(56).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER-DATUM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 EQUAL TO 42
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FIELD-BAD-COUNT-THEOREM-TEST.
+|}
+
+let outputs_at_address_datum_field_bad_tag_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FIELD-BAD-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 EXPECTED-OWNER-TAG PIC X(56).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER-DATUM-TAG.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 CONSTR-TAG IS
+                EXPECTED-OWNER-TAG OF SALE-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FIELD-BAD-TAG-THEOREM-TEST.
+|}
+
+let inputs_reference_inputs_at_address_datum_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-REFERENCE-INPUTS-AT-ADDRESS-DATUM-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 EXPECTED-OWNER USAGE DATA.
+   05 EXPECTED-OWNER-TAG PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-SPENDS-SELLER-DATUM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+THEOREM SALE-SUCCESS-SPENDS-SELLER-DATUM-TAG.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 CONSTR-TAG IS
+                EXPECTED-OWNER-TAG OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+THEOREM SALE-SUCCESS-READS-SELLER-DATUM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+THEOREM SALE-SUCCESS-READS-SELLER-DATUM-TAG.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM-FIELD 0 CONSTR-TAG IS
+                EXPECTED-OWNER-TAG OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-REFERENCE-INPUTS-AT-ADDRESS-DATUM-FIELD-THEOREM-TEST.
+|}
+
 let inputs_at_address_lovelace_asset_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-INPUTS-AT-ADDRESS-THEOREM-TEST.
@@ -6239,6 +6409,106 @@ let test_generator_rejects_outputs_at_address_asset_integer_name_field _ =
        "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_outputs_at_address_datum_field_redeemer_fields _ =
+  let program = parse outputs_at_address_datum_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_outputs_at_address_datum_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM-FIELD 0 CONSTR-TAG IS EXPECTED-OWNER-TAG OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains spec
+    "def cabolOutputsAtAddressDatumFieldEqualsCount";
+  assert_contains spec
+    "def cabolOutputsAtAddressDatumFieldConstrTagCount";
+  assert_contains spec
+    "&& cabolOutputInlineDatumFieldEquals idx expectedDatum output then 1 else 0";
+  assert_contains spec
+    "&& cabolOutputInlineDatumFieldConstrTagIs idx expectedTag output then 1 else 0";
+  assert_contains spec
+    "def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolData_expected_owner_of_sale_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_expected_owner_tag_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressDatumFieldEqualsCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolData_expected_owner_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressDatumFieldConstrTagCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolInteger_expected_owner_tag_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_not_contains spec
+    "opaque cabolData_seller_address_of_sale_datum";
+  assert_not_contains spec
+    "opaque cabolData_expected_owner_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_owner_tag_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_sale_redeemer"
+
+let test_generator_rejects_outputs_at_address_datum_field_bad_count _ =
+  let program = parse outputs_at_address_datum_field_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_outputs_at_address_datum_field_bad_tag _ =
+  let program = parse outputs_at_address_datum_field_bad_tag_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-OWNER-TAG OF SALE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_inputs_reference_inputs_at_address_datum_field _ =
+  let program = parse inputs_reference_inputs_at_address_datum_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_inputs_reference_inputs_at_address_datum_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM-FIELD 0 CONSTR-TAG IS EXPECTED-OWNER-TAG OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM-FIELD 0 CONSTR-TAG IS EXPECTED-OWNER-TAG OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains spec
+    "def cabolInputsAtAddressDatumFieldEqualsCount";
+  assert_contains spec
+    "def cabolInputsAtAddressDatumFieldConstrTagCount";
+  assert_contains spec
+    "&& cabolOutputInlineDatumFieldEquals idx expectedDatum input.txInInfoResolved then 1 else 0";
+  assert_contains spec
+    "&& cabolOutputInlineDatumFieldConstrTagIs idx expectedTag input.txInInfoResolved then 1 else 0";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressDatumFieldEqualsCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolData_expected_owner_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressDatumFieldConstrTagCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolInteger_expected_owner_tag_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressDatumFieldEqualsCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolData_expected_owner_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressDatumFieldConstrTagCount (cabolData_seller_address_of_sale_datum ctx) 0 (cabolInteger_expected_owner_tag_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_not_contains spec
+    "opaque cabolData_seller_address_of_sale_datum";
+  assert_not_contains spec
+    "opaque cabolData_expected_owner_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_owner_tag_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_sale_redeemer"
+
 let test_generated_inputs_at_address_lovelace_and_asset _ =
   let program = parse inputs_at_address_lovelace_asset_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -7939,6 +8209,14 @@ let suite =
       test_generated_outputs_at_address_asset_redeemer_fields;
     "generator_rejects_outputs_at_address_asset_integer_name_field" >::
       test_generator_rejects_outputs_at_address_asset_integer_name_field;
+    "generated_outputs_at_address_datum_field_redeemer_fields" >::
+      test_generated_outputs_at_address_datum_field_redeemer_fields;
+    "generator_rejects_outputs_at_address_datum_field_bad_count" >::
+      test_generator_rejects_outputs_at_address_datum_field_bad_count;
+    "generator_rejects_outputs_at_address_datum_field_bad_tag" >::
+      test_generator_rejects_outputs_at_address_datum_field_bad_tag;
+    "generated_inputs_reference_inputs_at_address_datum_field" >::
+      test_generated_inputs_reference_inputs_at_address_datum_field;
     "generated_inputs_at_address_lovelace_and_asset" >::
       test_generated_inputs_at_address_lovelace_and_asset;
     "generated_reference_inputs_at_address_lovelace_and_asset" >::
