@@ -237,6 +237,9 @@ let show_predicate = function
   | BlasterOutputsAtAddressCount (address, expected) ->
       Printf.sprintf "OUTPUTS AT ADDRESS %s COUNT %s"
         (show_operand address) (show_operand expected)
+  | BlasterCurrentRedeemerIs expected ->
+      Printf.sprintf "CURRENT-REDEEMER IS %s"
+        (show_operand expected)
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount
       (script_hash, minimum, count) ->
       Printf.sprintf
@@ -763,6 +766,7 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
+  | BlasterCurrentRedeemerIs _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
   | BlasterInputsAtAddressAssetTotalQuantity _
   | BlasterReferenceInputsAtAddressAssetTotalQuantity _
@@ -1864,6 +1868,8 @@ let placeholders_for_predicate ~program = function
       ([], bytes_placeholders_of_operand expected, [],
        integer_placeholders_of_operand count, [],
        [], data_placeholders_of_operand address)
+  | BlasterCurrentRedeemerIs expected ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentRedeemerDataFieldEquals (_, expected) ->
@@ -2018,6 +2024,7 @@ let datum_from_source_fields program = function
   | BlasterInputsAtAddressDatumHashCount _
   | BlasterReferenceInputsAtAddressDatumHashCount _
   | BlasterOutputsAtAddressDatumHashCount _
+  | BlasterCurrentRedeemerIs _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
@@ -2993,6 +3000,9 @@ def cabolDataConstrTagIs (expected : Integer) (data : Data) : Prop :=
 def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   cabolDataConstrTagIs expected ctx.scriptContextRedeemer
 
+def cabolCurrentRedeemerIs (expected : Data) (ctx : ScriptContext) : Prop :=
+  ctx.scriptContextRedeemer = expected
+
 def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolRedeemerPathField [idx] ctx with
   | some value => value = expected
@@ -3722,6 +3732,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentRedeemerConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentRedeemerIs expected ->
+      Printf.sprintf
+        "cabolCurrentRedeemerIs (%s) ctx"
+        (lean_data_operand expected)
   | BlasterCurrentRedeemerDataFieldEquals (idx, expected) ->
       Printf.sprintf
         "cabolCurrentRedeemerDataFieldEquals %d (%s) ctx"

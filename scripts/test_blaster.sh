@@ -3184,6 +3184,8 @@ done
 
 for expected in \
   'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolCurrentRedeemerIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'ctx.scriptContextRedeemer = expected' \
   'def cabolData_expected_payload (ctx : ScriptContext) : Data :=' \
   'Data.B "payload"'
 do
@@ -3206,7 +3208,9 @@ done
 
 for expected in \
   'theorem spend_success_uses_selected_datum' \
-  'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_expected_payload ctx) ctx'
+  'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_expected_payload ctx) ctx' \
+  'theorem spend_success_uses_selected_redeemer' \
+  'cabolCurrentRedeemerIs (cabolData_expected_payload ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$redeemer_selected_datum_theorems"; then
     echo -e "${RED}missing current-redeemer-selected-datum Theorems.lean text:${NC} $expected" >&2
@@ -3218,7 +3222,7 @@ done
 for expected in \
   '"contract": "BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_current_redeemer_selected_datum_theorem_test.single-cbor.hex"' \
-  '"theorems": ["SPEND-SUCCESS-USES-SELECTED-DATUM"]'
+  '"theorems": ["SPEND-SUCCESS-USES-SELECTED-DATUM", "SPEND-SUCCESS-USES-SELECTED-REDEEMER"]'
 do
   if ! grep -qF -- "$expected" "$redeemer_selected_datum_manifest"; then
     echo -e "${RED}missing current-redeemer-selected-datum manifest field:${NC} $expected" >&2

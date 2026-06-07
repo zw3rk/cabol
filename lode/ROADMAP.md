@@ -84,9 +84,10 @@ Spending predicates can assert `CURRENT-REDEEMER CONSTR-TAG IS ...`
 against the raw Plutus `Data` constructor tag of
 `ctx.scriptContextRedeemer`, which is needed for CTF shapes where an
 attacker-chosen branch redeemer is the defect trigger.
-They can also assert `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`
-and `CURRENT-REDEEMER DATA-FIELD N CONSTR-TAG IS ...`, comparing
-fields inside the raw current redeemer `Data`.
+They can also assert `CURRENT-REDEEMER IS ...`,
+`CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`, and
+`CURRENT-REDEEMER DATA-FIELD N CONSTR-TAG IS ...`, comparing the
+whole raw current redeemer `Data` or fields inside it.
 `IF ... THEN SCRIPT ACCEPTS.` is supported for defect/exploit-style
 acceptance obligations with predicate antecedents, complementing the
 existing `IF SCRIPT ACCEPTS THEN ...` safety direction.
@@ -786,8 +787,10 @@ dependencies.
   lowering signer operands through the same decoder-backed
   `PubKeyHash` path as single-signer predicates and lowering the
   threshold through integer theorem operands.
-  Spending datum fields and redeemer fields, including
-  nested group fields, are decoder-backed, `IF ... THEN SCRIPT ACCEPTS.`
+  Spending theorems can assert `CURRENT-REDEEMER IS ...` against a
+  literal/selected/decoder-backed raw `Data` operand. Spending datum
+  fields and redeemer fields, including nested group fields, are
+  decoder-backed, `IF ... THEN SCRIPT ACCEPTS.`
   can express defect/exploit-style acceptance obligations, and a generated
   `IF SCRIPT ACCEPTS THEN TRUE.`
   smoke theorem builds under Lake/Blaster via `make test-blaster`.

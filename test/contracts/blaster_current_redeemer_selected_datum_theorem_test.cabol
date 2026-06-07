@@ -26,6 +26,12 @@
                      EXPECTED-PAYLOAD.
        END-THEOREM.
       *
+       THEOREM SPEND-SUCCESS-USES-SELECTED-REDEEMER.
+          FOR SPENDING.
+          IF SCRIPT ACCEPTS
+             THEN CURRENT-REDEEMER IS EXPECTED-PAYLOAD.
+       END-THEOREM.
+      *
        PROCEDURE DIVISION.
        MAIN.
            ACCEPT.

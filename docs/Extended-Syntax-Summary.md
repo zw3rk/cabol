@@ -149,6 +149,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   asset assertions such as `MINT CONTAINING ASSET "abcd" "POOL"
   TOTAL-QUANTITY 1`, output datum assertions such as `OUTPUTS AT
   SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 42 COUNT 1`,
+  whole-current-redeemer assertions such as `CURRENT-REDEEMER IS
+  EXPECTED-REDEEMER`,
   script-input datum assertions such as `INPUTS AT SCRIPT-HASH
   MULTISIG-SCRIPT WITH DATUM-FIELD 3 EQUAL TO EXPECTED-SIGNERS
   COUNT 1`,

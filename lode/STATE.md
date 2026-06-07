@@ -357,7 +357,7 @@ Current 2026-06-05 syntax / maintenance round:
     outputs-at-address count/lovelace-total,
     script-hash lovelace thresholds/totals,
     reference-inputs-at-script,
-    current-spending-UTxO, current-redeemer data-field,
+    current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum,
     mint asset-total, mint-selected-policy-asset,
     outputs-at-script-hash, output datum-field,

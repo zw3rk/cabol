@@ -6126,7 +6126,48 @@ THEOREM SPEND-SUCCESS-USES-SELECTED-DATUM.
       THEN CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD.
 END-THEOREM.
 
+THEOREM SPEND-SUCCESS-USES-SELECTED-REDEEMER.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS EXPECTED-PAYLOAD.
+END-THEOREM.
+
 END CONTRACT BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST.
+|}
+
+let current_redeemer_bad_data_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-REDEEMER-BAD-DATA-OPERAND-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-PAYLOAD ASSIGN TO POLICY-ID "abcd".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-CURRENT-REDEEMER.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS EXPECTED-PAYLOAD.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-REDEEMER-BAD-DATA-OPERAND-THEOREM-TEST.
 |}
 
 let current_redeemer_selected_datum_bad_integer_contract = {|
@@ -7039,12 +7080,27 @@ let test_generated_current_redeemer_selected_datum _ =
   assert_contains rendered "SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM";
   assert_contains rendered
     "CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD";
+  assert_contains rendered
+    "CURRENT-REDEEMER IS EXPECTED-PAYLOAD";
+  assert_contains spec
+    "def cabolCurrentRedeemerIs (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "ctx.scriptContextRedeemer = expected";
   assert_contains spec
     "def cabolData_expected_payload (ctx : ScriptContext) : Data :=";
   assert_contains spec "Data.B \"payload\"";
   assert_contains lean
     "cabolCurrentRedeemerDataFieldEquals 0 (cabolData_expected_payload ctx) ctx";
+  assert_contains lean
+    "cabolCurrentRedeemerIs (cabolData_expected_payload ctx) ctx";
   assert_not_contains spec "opaque cabolData_expected_payload"
+
+let test_generator_rejects_current_redeemer_policy_id_operand _ =
+  let program = parse current_redeemer_bad_data_operand_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-PAYLOAD is used as Data, but selected binding is POLICY-ID")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_datum_as_integer _ =
   let program = parse current_redeemer_selected_datum_bad_integer_contract in
@@ -10248,6 +10304,8 @@ let suite =
       test_generator_rejects_current_redeemer_data_field_bad_tag;
     "generated_current_redeemer_selected_datum" >::
       test_generated_current_redeemer_selected_datum;
+    "generator_rejects_current_redeemer_policy_id_operand" >::
+      test_generator_rejects_current_redeemer_policy_id_operand;
     "generator_rejects_selected_datum_as_integer" >::
       test_generator_rejects_selected_datum_as_integer;
     "generator_rejects_ambiguous_datum_redeemer_field" >::
