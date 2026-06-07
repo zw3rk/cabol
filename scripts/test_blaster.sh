@@ -6854,6 +6854,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential-tag theorem fixture generation${NC}"
 
+stake_tag_accepts_src="test/contracts/blaster_stake_credential_tag_accepts_theorem_test.cabol"
+stake_tag_accepts_uplc="$TMPDIR/blaster_stake_credential_tag_accepts_theorem_test.uplc"
+stake_tag_accepts_project="$TMPDIR/blaster-stake-credential-tag-accepts"
+stake_tag_accepts_spec="$stake_tag_accepts_project/CabolBlaster/Spec.lean"
+stake_tag_accepts_theorems="$stake_tag_accepts_project/CabolBlaster/Theorems.lean"
+stake_tag_accepts_manifest="$stake_tag_accepts_project/manifest.json"
+
+"$CABOL" compile "$stake_tag_accepts_src" -o "$stake_tag_accepts_uplc" --blaster "$stake_tag_accepts_project" >/dev/null
+
+for path in \
+  "$stake_tag_accepts_project/lakefile.lean" \
+  "$stake_tag_accepts_project/lean-toolchain" \
+  "$stake_tag_accepts_project/CabolBlaster.lean" \
+  "$stake_tag_accepts_project/artifacts/blaster_stake_cred_tag_accepts_theorem_test.uplc" \
+  "$stake_tag_accepts_project/artifacts/blaster_stake_cred_tag_accepts_theorem_test.flat" \
+  "$stake_tag_accepts_project/artifacts/blaster_stake_cred_tag_accepts_theorem_test.single-cbor.hex" \
+  "$stake_tag_accepts_spec" \
+  "$stake_tag_accepts_theorems" \
+  "$stake_tag_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential-tag accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_stake_cred_tag_of_reward_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolDataConstrTagIs' \
+  '| Data.Constr tag _ => tag = expected' \
+  'def cabolCurrentStakeCredentialConstrTagIs' \
+  '| .RewardingScript cred => cabolDataConstrTagIs expected (IsData.toData cred)'
+do
+  if ! grep -qF -- "$expected" "$stake_tag_accepts_spec"; then
+    echo -e "${RED}missing stake-credential-tag accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_tag_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem stake_cred_tag_implies_accepts' \
+  'cabolCurrentStakeCredentialConstrTagIs (cabolInteger_expected_stake_cred_tag_of_reward_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_stake_cred_tag_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$stake_tag_accepts_theorems"; then
+    echo -e "${RED}missing stake-credential-tag accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_tag_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-STAKE-CRED-TAG-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_stake_cred_tag_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["STAKE-CRED-TAG-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$stake_tag_accepts_manifest"; then
+    echo -e "${RED}missing stake-credential-tag accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_tag_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential-tag accepts theorem fixture generation${NC}"
+
 stake_data_src="test/contracts/blaster_stake_credential_data_field_theorem_test.cabol"
 stake_data_uplc="$TMPDIR/blaster_stake_credential_data_field_theorem_test.uplc"
 stake_data_project="$TMPDIR/blaster-stake-credential-data-field"
