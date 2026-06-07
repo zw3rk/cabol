@@ -1530,6 +1530,100 @@ let placeholders_for_theorem ~program theorem =
             u @ utxos, s @ scripts, d @ datas))
         ([], [], [], [], [], [], []) predicates
 
+let referenced_fields_for_operand program operand =
+  match theorem_field_for_operand program operand with
+  | Some field -> [field]
+  | None -> []
+
+let datum_from_source_fields program = function
+  | BlasterInputsAtScriptHashDatumFromCount (_, source, _, _)
+  | BlasterReferenceInputsAtScriptHashDatumFromCount (_, source, _, _)
+  | BlasterOutputsAtScriptHashDatumFromCount (_, source, _, _) ->
+      theorem_leaf_fields_for_source program source
+  | BlasterTransactionSignedBy _
+  | BlasterTransactionSignedByAtLeast _
+  | BlasterValidityRangeStartAfter _
+  | BlasterValidityRangeStartBefore _
+  | BlasterValidityRangeEndAfter _
+  | BlasterValidityRangeEndBefore _
+  | BlasterInputsContainCount _
+  | BlasterReferenceInputsContainCount _
+  | BlasterInputsAtScriptHashCount _
+  | BlasterReferenceInputsAtScriptHashCount _
+  | BlasterInputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
+  | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount _
+  | BlasterOutputsAtScriptHashCount _
+  | BlasterInputsAtScriptHashAssetTotalQuantity _
+  | BlasterReferenceInputsAtScriptHashAssetTotalQuantity _
+  | BlasterOutputsAtScriptHashAssetTotalQuantity _
+  | BlasterInputsAtScriptHashLovelaceTotalQuantity _
+  | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity _
+  | BlasterOutputsAtScriptHashLovelaceTotalQuantity _
+  | BlasterInputsAtScriptHashLovelaceAtLeastCount _
+  | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount _
+  | BlasterOutputsAtScriptHashLovelaceAtLeastCount _
+  | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
+  | BlasterInputsAtScriptHashDatumHashCount _
+  | BlasterReferenceInputsAtScriptHashDatumHashCount _
+  | BlasterOutputsAtScriptHashDatumHashCount _
+  | BlasterInputsAtAddressLovelaceAtLeastCount _
+  | BlasterReferenceInputsAtAddressLovelaceAtLeastCount _
+  | BlasterOutputsAtAddressLovelaceAtLeastCount _
+  | BlasterInputsAtAddressLovelaceTotalQuantity _
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity _
+  | BlasterOutputsAtAddressLovelaceTotalQuantity _
+  | BlasterInputsAtAddressAssetTotalQuantity _
+  | BlasterReferenceInputsAtAddressAssetTotalQuantity _
+  | BlasterOutputsAtAddressAssetTotalQuantity _
+  | BlasterCurrentRedeemerConstrTagIs _
+  | BlasterCurrentRedeemerDataFieldEquals _
+  | BlasterCurrentRedeemerDataFieldConstrTagIs _
+  | BlasterCurrentPolicyIdIs _
+  | BlasterCurrentSpendingUtxoIs _
+  | BlasterCurrentCertificateConstrTagIs _
+  | BlasterCurrentCertificateDataFieldEquals _
+  | BlasterCurrentCertificateDataFieldConstrTagIs _
+  | BlasterCurrentCertIndexIs _
+  | BlasterCurrentProposalActionConstrTagIs _
+  | BlasterCurrentProposalActionDataFieldEquals _
+  | BlasterCurrentProposalActionDataFieldConstrTagIs _
+  | BlasterCurrentProposalDataFieldEquals _
+  | BlasterCurrentProposalDataFieldConstrTagIs _
+  | BlasterCurrentProposalIndexIs _
+  | BlasterCurrentStakeCredentialScriptHashIs _
+  | BlasterCurrentStakeCredentialDataFieldEquals _
+  | BlasterCurrentStakeCredentialDataFieldConstrTagIs _
+  | BlasterCurrentVoterDataFieldEquals _
+  | BlasterCurrentVoterDataFieldConstrTagIs _
+  | BlasterCurrentVoterCommitteeScriptHashIs _
+  | BlasterCurrentVoterDRepScriptHashIs _
+  | BlasterCurrentVoterStakePoolKeyHashIs _
+  | BlasterMintCurrentPolicyAssetCount _
+  | BlasterMintCurrentPolicyTotalQuantity _
+  | BlasterMintCurrentPolicyAssetTotalQuantity _
+  | BlasterMintAssetTotalQuantity _ ->
+      []
+
+let referenced_fields_for_predicate ~program predicate =
+  let pkhs, bytes, token_names, ints, utxos, scripts, datas =
+    placeholders_for_predicate ~program predicate
+  in
+  let operands = pkhs @ bytes @ token_names @ ints @ utxos @ scripts @ datas in
+  List.concat_map (referenced_fields_for_operand program) operands
+  @ datum_from_source_fields program predicate
+
+let referenced_fields_for_theorem ~program theorem =
+  let predicates =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies predicates
+    | BlasterPredicatesImplyAccepts predicates ->
+        predicates
+  in
+  List.concat_map (referenced_fields_for_predicate ~program) predicates
+
 let placeholders_for_program program =
   program.verification.node.blaster_theorems
   |> List.fold_left
@@ -3017,6 +3111,20 @@ let theorem_constructor_guard_exprs field =
   |> List.filter_map
        (theorem_constructor_guard_expr field.theorem_field_source)
 
+let theorem_linkage_root_guard_exprs program =
+  theorem_fields program
+  |> List.filter_map (fun field ->
+       match field.theorem_field_source with
+       | SourceDatum | SourceRedeemer ->
+           theorem_constructor_guard_expr field.theorem_field_source []
+       | SourceCurrentCertificate
+       | SourceCurrentProposalAction
+       | SourceCurrentProposal
+       | SourceCurrentStakeCredential
+       | SourceCurrentVoter ->
+           None)
+  |> List.sort_uniq String.compare
+
 let valid_context_guards ~program theorem =
   let purpose = theorem_purpose program theorem in
   let purpose_guards =
@@ -3043,8 +3151,9 @@ let valid_context_guards ~program theorem =
         "cabolValidScriptInfo ctx";
         "cabolValidTxRange ctx";
         "cabolValidSignatories ctx" ]
+      @ theorem_linkage_root_guard_exprs program
       @
-      (theorem_fields program
+      (referenced_fields_for_theorem ~program theorem
        |> List.concat_map (fun field ->
             theorem_constructor_guard_exprs field
             @ [theorem_field_guard_expr field]))

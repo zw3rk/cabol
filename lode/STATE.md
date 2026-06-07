@@ -426,9 +426,19 @@ Current 2026-06-05 syntax / maintenance round:
     `cabolValidTreasuryAmount`, `cabolValidTreasuryDonation`), the
     `cabolValidScriptInfo` guard, a spending-specific
     `cabolSpendingOwnInputPresent` guard, a spending datum-shape
-    `cabolSpendingInputDatumValid` guard, and generated linkage-field
-    type plus constructor-shape guards for CABOL datum/redeemer records
-    instead of the upstream `validScriptContext` predicate. The
+    `cabolSpendingInputDatumValid` guard, and generated datum/redeemer
+    linkage-shape guards for the CABOL record model instead of the
+    upstream `validScriptContext` predicate. Linkage-shape guards now
+    keep broad root constructor assumptions for datum/redeemer records,
+    but leaf field presence/type guards are theorem-specific: they are
+    emitted only for fields referenced by theorem operands or needed to
+    synthesize `... WITH DATUM FROM ...` predicates. This avoids
+    irrelevant filler datum/redeemer guards in fixtures such as
+    output-count acceptance while preserving the root redeemer
+    constructor guard needed by current-redeemer field predicates; a
+    targeted Lake rerun of
+    `blaster_redeemer_field_tag_accepts_theorem_test` still reaches
+    Blaster `Valid`. The
     remaining `validTxInfo` piece, exact transaction balance, is still
     deferred because direct `isBalanced`, fee-coverage, and
     order-based lovelace equality helper experiments currently hit

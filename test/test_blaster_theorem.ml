@@ -4854,7 +4854,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->";
-  assert_contains lean
+  assert_not_contains lean
     "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
@@ -4994,7 +4994,7 @@ let test_generated_deadline_accepts_theorem_uses_high_prep_fuel _ =
     "cabolSpendingInputDatumValid ctx ->";
   assert_contains lean
     "(match cabolDatumIntegerPathField [0] ctx with | some _ => True | none => False) ->";
-  assert_contains lean
+  assert_not_contains lean
     "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->";
@@ -5180,7 +5180,7 @@ let test_generated_accepts_from_predicates_theorem _ =
     "(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->";
-  assert_contains lean
+  assert_not_contains lean
     "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->";
@@ -5326,6 +5326,10 @@ let test_generated_spec_lowers_current_redeemer_data_fields _ =
     "cabolCurrentRedeemerDataFieldEquals 1 (cabolData_expected_payload_of_spend_redeemer ctx) ctx";
   assert_contains lean
     "cabolCurrentRedeemerDataFieldConstrTagIs 2 (cabolInteger_expected_payload_tag_of_spend_redeemer ctx) ctx";
+  assert_contains lean
+    "(match cabolRedeemerPathField [0] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False) ->";
   assert_not_contains spec
     "opaque cabolData_expected_payload_of_spend_redeemer";
   assert_not_contains spec
@@ -5892,6 +5896,10 @@ let test_generated_outputs_at_script_hash_selected_binding _ =
     "if hasScriptAddress scriptHash output then 1 else 0";
   assert_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1)";
+  assert_not_contains lean
+    "(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->";
+  assert_not_contains lean
+    "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_not_contains spec "opaque cabolScriptHash_pool_script";
   assert_not_contains spec "opaque cabolInteger_1"
 
@@ -6229,6 +6237,14 @@ let test_generated_outputs_at_script_hash_datum_from_replacing _ =
     "| some value => Data.B value";
   assert_contains lean
     "(match cabolDatumPathField [2] ctx with";
+  assert_contains lean
+    "(match cabolDatumBytesPathField [1] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolDatumPathField [2] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolRedeemerIntegerPathField [0] ctx with | some _ => True | none => False) ->";
+  assert_contains lean
+    "(match cabolRedeemerIntegerPathField [1] ctx with | some _ => True | none => False) ->";
   assert_contains lean
     "ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_next_reserve_a_of_pool_redeemer"

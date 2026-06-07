@@ -376,6 +376,15 @@ current redeemer presence, script-info validity, and the non-balance
 `cabolValidRedeemerMap`, `cabolValidDatumMap`, `cabolValidVoterMap`,
 `cabolValidTreasuryAmount`, `cabolValidTreasuryDonation`, and
 `cabolValidScriptInfo`.
+The generated datum/redeemer linkage-shape assumptions now keep broad
+root constructor guards for CABOL record shape, but leaf field
+presence/type guards are emitted only for fields referenced by theorem
+operands or needed to synthesize `... WITH DATUM FROM ...` predicates.
+This trims irrelevant filler field guards from obligations such as
+output-count acceptance without dropping the root redeemer constructor
+guard needed by current-redeemer field predicates; a targeted Lake
+rerun of `blaster_redeemer_field_tag_accepts_theorem_test` still
+reaches Blaster `Valid`.
 The next blocker is proof-friendly transaction balance lowering:
 direct `isBalanced`, fee-coverage, and order-based lovelace equality
 helper experiments currently hit Blaster's unsupported `Eq` path. This

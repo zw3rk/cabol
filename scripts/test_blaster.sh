@@ -155,7 +155,6 @@ for expected in \
   'forall (ctx : ScriptContext),' \
   '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
   '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
-  '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
   'cabolCurrentRedeemerPresent ctx ->' \
   'cabolHasTxInputs ctx ->' \
   'cabolValidInputs ctx ->' \
@@ -177,7 +176,6 @@ for expected in \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [2] ctx with | some _ => True | none => False) ->' \
-  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'isSuccessful (applied_blaster_theorem_test.prop ctx) ->' \
   'cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation ctx := by' \
   'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation' \
@@ -447,7 +445,6 @@ for expected in \
   'theorem unlock_context_implies_accepts' \
   '(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->' \
   '(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->' \
-  '(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->' \
   'cabolCurrentRedeemerPresent ctx ->' \
   'cabolHasTxInputs ctx ->' \
   'cabolValidInputs ctx ->' \
@@ -468,7 +465,6 @@ for expected in \
   'cabolValidTxRange ctx ->' \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
-  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
   'cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation ctx := by' \
@@ -551,7 +547,6 @@ for expected in \
   'cabolCurrentRedeemerPresent ctx ->' \
   'cabolValidSignatories ctx ->' \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
-  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation ctx := by' \
   'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation' \
@@ -638,6 +633,17 @@ for expected in \
 do
   if ! grep -qF -- "$expected" "$output_count_accepts_theorems"; then
     echo -e "${RED}missing output-count-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
+  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->'
+do
+  if grep -qF -- "$unexpected" "$output_count_accepts_theorems"; then
+    echo -e "${RED}unexpected output-count-accepts Theorems.lean text:${NC} $unexpected" >&2
     sed 's/^/  /' "$output_count_accepts_theorems" >&2
     exit 1
   fi
@@ -935,7 +941,6 @@ for expected in \
   'cabolSpendingOwnInputPresent ctx ->' \
   'cabolSpendingInputDatumValid ctx ->' \
   '(match cabolDatumIntegerPathField [0] ctx with | some _ => True | none => False) ->' \
-  '(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
   'cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation ctx := by' \
   'unfold cabolBlasterDiagnostic_start_after_deadline_implies_accepts_obligation' \
