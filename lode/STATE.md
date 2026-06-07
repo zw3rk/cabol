@@ -709,6 +709,16 @@ Current 2026-06-05 syntax / maintenance round:
     and reaches Blaster `Valid` under Lake. This adds strict proof
     coverage for current-proposal data-field equality, complementing the
     current-proposal tag and action-tag acceptance targets.
+    `blaster_proposal_data_field_compare_accepts_theorem_test` is the
+    thirty-fourth strict validator-backed predicate proof target: the
+    proposing validator extracts `CURRENT-PROPOSAL` field 1 with `CALL
+    "data-constr-field-int"`, accepts only when it is not greater than
+    the decoder-backed redeemer integer field, states
+    `CURRENT-PROPOSAL DATA-FIELD 1 IS NOT GREATER THAN
+    PROPOSAL-UPPER-BOUND OF PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`,
+    and reaches Blaster `Valid` under Lake. This adds strict proof
+    coverage for current-proposal data-field integer-comparison
+    predicates.
     `blaster_proposal_action_data_field_accepts_theorem_test` is the
     twenty-fifth strict validator-backed predicate proof target: the
     proposing validator extracts `CURRENT-PROPOSAL` field 2 as the
@@ -817,7 +827,8 @@ Current 2026-06-05 syntax / maintenance round:
     current-proposal action tag acceptance, current-proposal action
     data-field equality acceptance, current-proposal action data-field
     constructor-tag acceptance, current-proposal data-field
-    equality acceptance, current-proposal data-field constructor-tag
+    equality acceptance, current-proposal data-field integer-comparison
+    acceptance, current-proposal data-field constructor-tag
     acceptance, current-stake-cred key-hash
     acceptance, current-stake-cred script-hash acceptance,
     current-stake-cred tag acceptance, current-stake-cred data-field
@@ -1004,6 +1015,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_proposal_action_data_field_accepts_theorem_test`, and
     `blaster_proposal_action_data_field_tag_accepts_theorem_test`, and
     `blaster_proposal_data_field_accepts_theorem_test`, and
+    `blaster_proposal_data_field_compare_accepts_theorem_test`, and
     `blaster_proposal_data_field_tag_accepts_theorem_test`, and
     `blaster_stake_credential_key_hash_accepts_theorem_test`, and
     `blaster_stake_credential_script_hash_accepts_theorem_test`, and
@@ -1021,12 +1033,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    thirty-three projects, which validates thirty-three validator-backed
+    thirty-four projects, which validates thirty-four validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the thirty-three smoke labels) to run one focused strict project when
+    of the thirty-four smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1134,6 +1146,13 @@ Current 2026-06-05 syntax / maintenance round:
     modules for `blaster_proposal_data_field_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-proposal
     data-field equality acceptance theorem. Verified 2026-06-08:
+    `BLASTER_SMOKE_CASES=proposal-data-field-compare-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for
+    `blaster_proposal_data_field_compare_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for the current-proposal
+    data-field integer-comparison acceptance theorem. Verified
+    2026-06-08:
     `BLASTER_SMOKE_CASES=proposal-data-field-tag-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_proposal_data_field_tag_accepts_theorem_test`;

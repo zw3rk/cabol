@@ -638,6 +638,15 @@ PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
 under Lake. This adds strict proof coverage for current-proposal
 data-field equality, complementing the current-proposal tag and
 action-tag acceptance targets.
+`blaster_proposal_data_field_compare_accepts_theorem_test` is the
+thirty-fourth strict validator-backed predicate proof target: the
+proposing validator extracts `CURRENT-PROPOSAL` field 1 with `CALL
+"data-constr-field-int"`, accepts only when it is not greater than the
+decoder-backed redeemer integer field, states `CURRENT-PROPOSAL
+DATA-FIELD 1 IS NOT GREATER THAN PROPOSAL-UPPER-BOUND OF
+PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
+under Lake. This adds strict proof coverage for current-proposal
+data-field integer-comparison predicates.
 `blaster_proposal_action_data_field_accepts_theorem_test` is the
 twenty-fifth strict validator-backed predicate proof target: the
 proposing validator extracts `CURRENT-PROPOSAL` field 2 as the
@@ -740,7 +749,8 @@ current-proposal tag acceptance, current-proposal action tag acceptance,
 current-proposal action data-field equality acceptance,
 current-proposal action data-field constructor-tag acceptance,
 current-proposal data-field equality acceptance, current-proposal
-data-field constructor-tag acceptance, current-stake-cred key-hash acceptance, current-stake-cred script-hash
+data-field integer-comparison acceptance, current-proposal data-field
+constructor-tag acceptance, current-stake-cred key-hash acceptance, current-stake-cred script-hash
 acceptance, current-stake-cred tag acceptance, current-stake-cred
 data-field equality acceptance, current-stake-cred data-field
 constructor-tag acceptance, and current-voter
@@ -826,6 +836,7 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_proposal_action_data_field_accepts_theorem_test`, and
 `blaster_proposal_action_data_field_tag_accepts_theorem_test`, and
 `blaster_proposal_data_field_accepts_theorem_test`, and
+`blaster_proposal_data_field_compare_accepts_theorem_test`, and
 `blaster_proposal_data_field_tag_accepts_theorem_test`, and
 `blaster_stake_credential_key_hash_accepts_theorem_test`, and
 `blaster_stake_credential_script_hash_accepts_theorem_test`, and
@@ -843,12 +854,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all thirty-three
-projects, thereby validating thirty-three validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all thirty-four
+projects, thereby validating thirty-four validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the thirty-three smoke labels for focused Lake runs during proof work. Evidence
+the thirty-four smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -946,6 +957,12 @@ generated Lean modules for
 `blaster_proposal_data_field_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the current-proposal data-field equality
 acceptance theorem.
+Evidence recorded 2026-06-08: the same focused command with
+`BLASTER_SMOKE_CASES=proposal-data-field-compare-accepts` built all
+four generated Lean modules for
+`blaster_proposal_data_field_compare_accepts_theorem_test`; the theorem
+build reported `✅ Valid` for the current-proposal data-field
+integer-comparison acceptance theorem.
 Evidence recorded 2026-06-08: the same focused command with
 `BLASTER_SMOKE_CASES=proposal-data-field-tag-accepts` built all four
 generated Lean modules for
