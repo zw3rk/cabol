@@ -36,6 +36,7 @@ if [ ! -x "$CABOL" ]; then
 fi
 
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
+PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
 LAKE_AVAILABLE=0
 LAKE_CMD=()
@@ -100,6 +101,33 @@ run_lake_project_targets() {
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
   )
+}
+
+validate_manifest_json() {
+  local path=$1
+  if [ -z "$PYTHON3" ]; then
+    echo -e "${RED}python3 not found; cannot validate Blaster manifest JSON${NC}" >&2
+    exit 1
+  fi
+  if ! "$PYTHON3" -m json.tool "$path" >/dev/null; then
+    echo -e "${RED}invalid Blaster manifest JSON:${NC} $path" >&2
+    sed 's/^/  /' "$path" >&2
+    exit 1
+  fi
+}
+
+validate_all_manifest_json() {
+  local count=0
+  local path
+  while IFS= read -r -d '' path; do
+    validate_manifest_json "$path"
+    count=$((count + 1))
+  done < <(find "$TMPDIR" -type f -name manifest.json -print0)
+  if [ "$count" -eq 0 ]; then
+    echo -e "${RED}no Blaster manifests were generated${NC}" >&2
+    exit 1
+  fi
+  echo -e "${GREEN}✓ validated ${count} Blaster manifest JSON files${NC}"
 }
 
 TMPDIR=$(mktemp -d)
@@ -5493,6 +5521,8 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster voter stake-pool theorem fixture generation${NC}"
+
+validate_all_manifest_json
 
 if [ "$LAKE_AVAILABLE" -eq 0 ]; then
   echo -e "${YELLOW}⚠ lake not found; skipped Blaster theorem proof build${NC}"

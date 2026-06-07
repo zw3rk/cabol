@@ -279,8 +279,9 @@ so source-level theorem naming problems fail before Lake sees
 duplicate declarations; manifest-only generation runs the same theorem
 validation.
 `make test-blaster` validates
-the richer generated vesting artifacts and will run Lake when
-available: it typechecks the rich predicate-bearing
+the richer generated vesting artifacts, checks that every generated
+`manifest.json` is parseable JSON, and will run Lake when available:
+it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, threshold signatures,
 CTF 01 sell-nft shared-payment
 defect, CTF 02 vesting defect, and CTF 03 multisig-treasury

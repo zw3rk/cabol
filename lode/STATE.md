@@ -531,6 +531,9 @@ Current 2026-06-05 syntax / maintenance round:
     now rejects duplicate theorem names after Lean sanitization before
     emitting duplicate Lean declarations; manifest-only generation runs
     the same theorem validation.
+    Plain `make test-blaster` also parses every generated
+    `manifest.json`, so manifest field assertions are backed by a
+    whole-corpus JSON validity check.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
