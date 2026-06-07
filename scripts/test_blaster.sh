@@ -1073,6 +1073,84 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster redeemer-field-compare-accepts theorem fixture generation${NC}"
 
+redeemer_field_upper_bound_accepts_src="test/contracts/blaster_redeemer_field_upper_bound_accepts_theorem_test.cabol"
+redeemer_field_upper_bound_accepts_uplc="$TMPDIR/blaster_redeemer_field_upper_bound_accepts_theorem_test.uplc"
+redeemer_field_upper_bound_accepts_project="$TMPDIR/blaster-redeemer-field-upper-bound-accepts"
+redeemer_field_upper_bound_accepts_spec="$redeemer_field_upper_bound_accepts_project/CabolBlaster/Spec.lean"
+redeemer_field_upper_bound_accepts_theorems="$redeemer_field_upper_bound_accepts_project/CabolBlaster/Theorems.lean"
+redeemer_field_upper_bound_accepts_manifest="$redeemer_field_upper_bound_accepts_project/manifest.json"
+
+"$CABOL" compile "$redeemer_field_upper_bound_accepts_src" -o "$redeemer_field_upper_bound_accepts_uplc" \
+  --blaster "$redeemer_field_upper_bound_accepts_project" \
+  --blaster-solver-timeout 3 >/dev/null
+
+for path in \
+  "$redeemer_field_upper_bound_accepts_project/lakefile.lean" \
+  "$redeemer_field_upper_bound_accepts_project/lean-toolchain" \
+  "$redeemer_field_upper_bound_accepts_project/CabolBlaster.lean" \
+  "$redeemer_field_upper_bound_accepts_project/artifacts/blaster_redeemer_field_upper_bound_accepts_theorem_test.uplc" \
+  "$redeemer_field_upper_bound_accepts_project/artifacts/blaster_redeemer_field_upper_bound_accepts_theorem_test.flat" \
+  "$redeemer_field_upper_bound_accepts_project/artifacts/blaster_redeemer_field_upper_bound_accepts_theorem_test.single-cbor.hex" \
+  "$redeemer_field_upper_bound_accepts_spec" \
+  "$redeemer_field_upper_bound_accepts_theorems" \
+  "$redeemer_field_upper_bound_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster redeemer-field-upper-bound-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem payload_upper_bound_implies_accepts' \
+  'CURRENT-REDEEMER DATA-FIELD 1 IS NOT GREATER THAN UPPER-BOUND OF BOUND-REDEEMER THEN SCRIPT ACCEPTS' \
+  'cabolCurrentRedeemerDataFieldIntegerCompare 1 CabolIntegerComparison.notGreaterThan (cabolInteger_upper_bound_of_bound_redeemer ctx) ctx ->' \
+  'cabolBlasterDiagnostic_payload_upper_bound_implies_accepts_obligation (isSuccessful (applied_blaster_redeemer_field_upper_bound_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_payload_upper_bound_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_payload_upper_bound_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_payload_upper_bound_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_redeemer_field_upper_bound_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 3)'
+do
+  if ! grep -qF -- "$expected" "$redeemer_field_upper_bound_accepts_theorems"; then
+    echo -e "${RED}missing redeemer-field-upper-bound-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_field_upper_bound_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolCurrentRedeemerDataFieldIntegerCompare' \
+  '(cmp : CabolIntegerComparison)' \
+  '(expected : Integer)' \
+  'match cabolRedeemerPathField [idx] ctx with' \
+  '| some value => cabolDataIntegerCompare cmp expected value' \
+  'def cabolInteger_upper_bound_of_bound_redeemer (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF -- "$expected" "$redeemer_field_upper_bound_accepts_spec"; then
+    echo -e "${RED}missing redeemer-field-upper-bound-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_field_upper_bound_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-REDEEMER-FIELD-UPPER-BOUND-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_redeemer_field_upper_bound_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["PAYLOAD-UPPER-BOUND-IMPLIES-ACCEPTS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "payload_upper_bound_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_payload_upper_bound_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$redeemer_field_upper_bound_accepts_manifest"; then
+    echo -e "${RED}missing redeemer-field-upper-bound-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_field_upper_bound_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster redeemer-field-upper-bound-accepts theorem fixture generation${NC}"
+
 redeemer_equals_accepts_src="test/contracts/blaster_redeemer_equals_accepts_theorem_test.cabol"
 redeemer_equals_accepts_uplc="$TMPDIR/blaster_redeemer_equals_accepts_theorem_test.uplc"
 redeemer_equals_accepts_project="$TMPDIR/blaster-redeemer-equals-accepts"
@@ -7154,6 +7232,10 @@ echo -e "${GREEN}✓ Blaster Lake current-data-field comparison spec/obligations
 run_lake_project_targets "$redeemer_field_compare_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake redeemer-field comparison accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$redeemer_field_upper_bound_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake redeemer-field upper-bound accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$cert_index_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
 

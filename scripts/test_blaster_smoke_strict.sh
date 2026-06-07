@@ -117,6 +117,12 @@ build_smoke \
   "$TMPDIR/blaster-redeemer-field-compare-smoke"
 
 build_smoke \
+  "redeemer-field-upper-bound-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_redeemer_field_upper_bound_accepts_theorem_test.cabol" \
+  "blaster_redeemer_field_upper_bound_accepts_theorem_test" \
+  "$TMPDIR/blaster-redeemer-field-upper-bound-smoke"
+
+build_smoke \
   "redeemer-equals-accepts" \
   "$REPO_ROOT/test/contracts/blaster_redeemer_equals_accepts_theorem_test.cabol" \
   "blaster_redeemer_equals_accepts_theorem_test" \
@@ -124,7 +130,7 @@ build_smoke \
 
 if [ "$ran_case" -eq 0 ]; then
   echo -e "${RED}no strict Blaster smoke cases matched:${NC} $BLASTER_SMOKE_CASES" >&2
-  echo "known cases: deadline-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts,redeemer-field-compare-accepts,redeemer-equals-accepts" >&2
+  echo "known cases: deadline-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts,redeemer-field-compare-accepts,redeemer-field-upper-bound-accepts,redeemer-equals-accepts" >&2
   exit 1
 fi
 

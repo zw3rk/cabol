@@ -471,7 +471,15 @@ accepts only when it is not below the decoded lower bound, states
 CMP-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
 Lake. This promotes current-redeemer raw `DATA-FIELD ...`
 integer-comparison predicates into the strict proof smoke set.
-`blaster_redeemer_equals_accepts_theorem_test` is the sixth strict
+`blaster_redeemer_field_upper_bound_accepts_theorem_test` is the sixth
+strict validator-backed predicate proof target: the validator binds
+the current redeemer's integer payload with `EVALUATE MATCHING`,
+accepts only when it is not above the decoded upper bound, states
+`CURRENT-REDEEMER DATA-FIELD 1 IS NOT GREATER THAN UPPER-BOUND OF
+BOUND-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
+Lake. This covers the upper-bound side of current-redeemer raw
+`DATA-FIELD ...` integer-comparison acceptance proofs.
+`blaster_redeemer_equals_accepts_theorem_test` is the seventh strict
 validator-backed predicate proof target: the validator compares the
 whole raw redeemer with the spending datum via `CALL "data-equals"`,
 states `IF SCRIPT ACCEPTS THEN CURRENT-REDEEMER IS EQ-DATUM`, and
@@ -545,16 +553,17 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_field_tag_accepts_theorem_test`, and
 `blaster_redeemer_field_equals_accepts_theorem_test`, and
 `blaster_redeemer_field_compare_accepts_theorem_test`, and
+`blaster_redeemer_field_upper_bound_accepts_theorem_test`, and
 `blaster_redeemer_equals_accepts_theorem_test`, sets
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all six
-projects, thereby validating six validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all seven
+projects, thereby validating seven validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the six smoke labels for focused Lake runs during proof work. Evidence
+the seven smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -578,7 +587,13 @@ command with `BLASTER_SMOKE_CASES=redeemer-field-compare-accepts` built
 all four generated Lean modules for
 `blaster_redeemer_field_compare_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-redeemer data-field
-integer-comparison acceptance theorem. Evidence recorded 2026-06-07: a focused manifest run
+integer-comparison acceptance theorem. Evidence recorded 2026-06-07:
+the same focused command with
+`BLASTER_SMOKE_CASES=redeemer-field-upper-bound-accepts` built all
+four generated Lean modules for
+`blaster_redeemer_field_upper_bound_accepts_theorem_test`; the theorem
+build reported `✅ Valid` for the current-redeemer data-field
+upper-bound acceptance theorem. Evidence recorded 2026-06-07: a focused manifest run
 built all four generated Lean modules for
 `blaster_redeemer_equals_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the whole-current-redeemer equality safety
