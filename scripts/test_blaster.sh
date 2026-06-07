@@ -523,6 +523,10 @@ for expected in \
   '"contract": "BLASTER-ACCEPTS-FROM-PREDICATES-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
   '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]' \
+  '"sourceTheorems": [' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["TRANSACTION SIGNED BY BENEFICIARY-PKH", "VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP"]' \
   '"theoremDeclarations": [' \
   '"leanName": "unlock_context_implies_accepts"' \
   '"obligation": "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation"'

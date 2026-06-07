@@ -486,6 +486,15 @@ let show_conclusion = function
       Printf.sprintf "%s THEN SCRIPT ACCEPTS"
         (String.concat " AND " (List.map show_predicate predicates))
 
+let conclusion_direction = function
+  | BlasterAcceptsImplies _ -> "accepts-implies"
+  | BlasterPredicatesImplyAccepts _ -> "predicates-imply-accepts"
+
+let conclusion_predicates = function
+  | BlasterAcceptsImplies predicates
+  | BlasterPredicatesImplyAccepts predicates ->
+      predicates
+
 let predicate_required_purpose = function
   | BlasterCurrentSpendingUtxoIs _ -> Some Spending
   | BlasterCurrentPolicyIdIs _
@@ -3616,6 +3625,41 @@ let manifest_json_with_prep_fuel_with_profile
            (lower_lean_name theorem_name))
     |> String.concat ",\n    "
   in
+  let source_theorems =
+    program.verification.node.blaster_theorems
+    |> List.map (fun t ->
+         let theorem = t.node in
+         let predicates =
+           theorem.conclusion
+           |> conclusion_predicates
+           |> List.map (fun predicate ->
+                Printf.sprintf "%S" (show_predicate predicate))
+           |> String.concat ", "
+         in
+         let for_purpose =
+           match theorem.theorem_purpose with
+           | Some purpose -> show_script_purpose purpose
+           | None ->
+               show_script_purpose
+                 program.identification.node.script_purpose
+         in
+         Printf.sprintf
+           {|{
+      "theorem": %S,
+      "leanName": %S,
+      "forPurpose": %S,
+      "direction": %S,
+      "conclusion": %S,
+      "predicates": [%s]
+    }|}
+           theorem.theorem_name
+           (lower_lean_name theorem.theorem_name)
+           for_purpose
+           (conclusion_direction theorem.conclusion)
+           (show_conclusion theorem.conclusion)
+           predicates)
+    |> String.concat ",\n    "
+  in
   let theorem_diagnostics =
     program.verification.node.blaster_theorems
     |> List.map (fun t ->
@@ -3678,6 +3722,7 @@ let manifest_json_with_prep_fuel_with_profile
     }
   },
   "theorems": [%s],
+  "sourceTheorems": [%s],
   "theoremDeclarations": [%s],
   "theoremDiagnostics": [%s]
 }
@@ -3702,6 +3747,7 @@ let manifest_json_with_prep_fuel_with_profile
     cardano_ledger_api_blaster_rev
     lean_blaster_rev
     (quoted theorem_names)
+    source_theorems
     theorem_declarations
     theorem_diagnostics
 

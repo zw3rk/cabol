@@ -255,8 +255,11 @@ definitions, while keeping the expanded lowered obligation text in
 theorem comments for review.
 `manifest.json` records these theorem-specific diagnostic definition
 names under `theoremDiagnostics`, records generated Lean theorem
-declaration names under `theoremDeclarations`, records the prepared
-module as `lean.prepared`, records the obligations module as
+declaration names under `theoremDeclarations`, records source theorem
+metadata under `sourceTheorems` (source purpose, accepts-implies vs
+predicates-imply-accepts direction, conclusion text, and predicate
+text), records the prepared module as `lean.prepared`, records the
+obligations module as
 `lean.obligations`, and the generated package root `CabolBlaster.lean`
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
 `Diagnostics`.

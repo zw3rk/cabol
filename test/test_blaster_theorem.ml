@@ -5513,6 +5513,11 @@ let test_generated_manifest_records_blaster_pins _ =
     {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|};
   assert_contains manifest {|"theoremDeclarations": [|};
   assert_contains manifest {|"leanName": "accept_success_is_true"|};
+  assert_contains manifest {|"sourceTheorems": [|};
+  assert_contains manifest {|"forPurpose": "SPENDING"|};
+  assert_contains manifest {|"direction": "accepts-implies"|};
+  assert_contains manifest {|"conclusion": "SCRIPT ACCEPTS THEN TRUE"|};
+  assert_contains manifest {|"predicates": []|};
   assert_contains manifest {|"theoremDiagnostics": [|};
   assert_contains manifest {|"theorem": "ACCEPT-SUCCESS-IS-TRUE"|};
   assert_contains manifest
@@ -5521,6 +5526,25 @@ let test_generated_manifest_records_blaster_pins _ =
     {|"goal": "cabolBlasterDiagnostic_accept_success_is_true_goal"|};
   assert_contains manifest
     {|"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"|}
+
+let test_generated_manifest_records_source_theorem_direction _ =
+  let program = parse (base_contract accepts_from_predicates_theorem) in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json
+      ~program
+      ~uplc_file:"artifacts/blaster_theorem_test.uplc"
+      ~flat_file:"artifacts/blaster_theorem_test.flat"
+      ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
+  in
+  assert_contains manifest {|"sourceTheorems": [|};
+  assert_contains manifest {|"theorem": "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"|};
+  assert_contains manifest {|"leanName": "unlock_context_implies_accepts"|};
+  assert_contains manifest {|"forPurpose": "SPENDING"|};
+  assert_contains manifest {|"direction": "predicates-imply-accepts"|};
+  assert_contains manifest
+    {|"conclusion": "TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS"|};
+  assert_contains manifest
+    {|"predicates": ["TRANSACTION SIGNED BY BENEFICIARY-PKH", "VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP"]|}
 
 let test_generated_manifest_records_custom_prep_fuel_and_solver_timeout _ =
   let program = parse (base_contract true_theorem) in
@@ -7750,6 +7774,8 @@ let suite =
       test_generated_lakefile_pins_blaster_dependencies;
     "generated_manifest_records_blaster_pins" >::
       test_generated_manifest_records_blaster_pins;
+    "generated_manifest_records_source_theorem_direction" >::
+      test_generated_manifest_records_source_theorem_direction;
     "generated_manifest_records_custom_prep_fuel_and_solver_timeout" >::
       test_generated_manifest_records_custom_prep_fuel_and_solver_timeout;
     "generated_manifest_records_recursive_preparation_profile" >::
