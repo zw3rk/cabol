@@ -1063,6 +1063,9 @@ let show_blaster_predicate = function
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentStakeCredentialKeyHashIs expected ->
+      Printf.sprintf "CURRENT-STAKE-CRED KEY-HASH IS %s"
+        (show_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)

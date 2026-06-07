@@ -901,6 +901,11 @@ blaster_predicate:
       expect_keyword "CURRENT-STAKE-CRED" current;
       BlasterCurrentStakeCredentialScriptHashIs expected
     }
+  | current = IDENTIFIER KEY_HASH IS expected = operand
+    {
+      expect_keyword "CURRENT-STAKE-CRED" current;
+      BlasterCurrentStakeCredentialKeyHashIs expected
+    }
   | current = IDENTIFIER CONSTR_TAG IS expected = operand
     {
       match String.uppercase_ascii current with

@@ -4233,6 +4233,115 @@ END-THEOREM.
 END CONTRACT BLASTER-STAKE-CRED-BAD-FIELD-THEOREM-TEST.
 |}
 
+let rewarding_stake_credential_key_hash_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-KEY-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 EXPECTED-STAKE-KEY-HASH PIC X(56).
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-EXPECTED-STAKE-KEY.
+   FOR REWARDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED KEY-HASH IS EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-KEY-HASH-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_key_hash_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-KEY-HASH-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 FILLER PIC X(1).
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-LITERAL-STAKE-KEY.
+   FOR REWARDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED KEY-HASH IS "abcd".
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-KEY-HASH-LITERAL-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_key_hash_integer_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-KEY-HASH-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 EXPECTED-STAKE-KEY-HASH PIC S9(18) USAGE COMP-5.
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-BAD-STAKE-KEY.
+   FOR REWARDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED KEY-HASH IS EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-KEY-HASH-BAD-FIELD-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_key_hash_wrong_purpose_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-KEY-HASH-WRONG-PURPOSE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-STAKE-KEY.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED KEY-HASH IS "abcd".
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-KEY-HASH-WRONG-PURPOSE-THEOREM-TEST.
+|}
+
 let rewarding_stake_credential_constr_tag_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-STAKE-CRED-TAG-THEOREM-TEST.
@@ -8536,6 +8645,55 @@ let test_generator_rejects_current_stake_credential_integer_field _ =
        "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as bytes, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_stake_credential_key_hash _ =
+  let program = parse rewarding_stake_credential_key_hash_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_stake_cred_key_hash.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-STAKE-CRED KEY-HASH IS EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER";
+  assert_contains spec
+    "def cabolBytes_expected_stake_key_hash_of_reward_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentStakeCredentialKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .RewardingScript (.PubKeyCredential pkh) => pkh = expected";
+  assert_contains lean
+    "cabolCurrentStakeCredentialKeyHashIs (cabolBytes_expected_stake_key_hash_of_reward_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_stake_key_hash_of_reward_redeemer"
+
+let test_generated_current_stake_credential_key_hash_literal_has_no_placeholder _ =
+  let program = parse rewarding_stake_credential_key_hash_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_stake_cred_key_hash_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolBytes";
+  assert_contains lean
+    "cabolCurrentStakeCredentialKeyHashIs (\"abcd\") ctx"
+
+let test_generator_rejects_current_stake_credential_key_hash_integer_field _ =
+  let program = parse rewarding_stake_credential_key_hash_integer_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_stake_credential_key_hash_wrong_purpose _ =
+  let program = parse rewarding_stake_credential_key_hash_wrong_purpose_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-STAKE-KEY uses CURRENT-STAKE-CRED KEY-HASH IS \"abcd\", but that predicate requires REWARDING and theorem targets SPENDING (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_stake_credential_constr_tag _ =
   let program = parse rewarding_stake_credential_constr_tag_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -9272,6 +9430,14 @@ let suite =
       test_generated_current_stake_credential_literal_has_no_placeholder;
     "generator_rejects_current_stake_credential_integer_field" >::
       test_generator_rejects_current_stake_credential_integer_field;
+    "generated_spec_lowers_current_stake_credential_key_hash" >::
+      test_generated_spec_lowers_current_stake_credential_key_hash;
+    "generated_current_stake_credential_key_hash_literal_has_no_placeholder" >::
+      test_generated_current_stake_credential_key_hash_literal_has_no_placeholder;
+    "generator_rejects_current_stake_credential_key_hash_integer_field" >::
+      test_generator_rejects_current_stake_credential_key_hash_integer_field;
+    "generator_rejects_current_stake_credential_key_hash_wrong_purpose" >::
+      test_generator_rejects_current_stake_credential_key_hash_wrong_purpose;
     "generated_spec_lowers_current_stake_credential_constr_tag" >::
       test_generated_spec_lowers_current_stake_credential_constr_tag;
     "generated_current_stake_credential_constr_tag_literal_has_no_placeholder" >::

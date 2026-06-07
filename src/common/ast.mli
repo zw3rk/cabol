@@ -551,6 +551,7 @@ and blaster_predicate =
   | BlasterCurrentProposalDataFieldConstrTagIs of int * operand
   | BlasterCurrentProposalIndexIs of operand
   | BlasterCurrentStakeCredentialConstrTagIs of operand
+  | BlasterCurrentStakeCredentialKeyHashIs of operand
   | BlasterCurrentStakeCredentialScriptHashIs of operand
   | BlasterCurrentStakeCredentialDataFieldEquals of int * operand
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs of int * operand

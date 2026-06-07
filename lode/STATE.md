@@ -151,6 +151,8 @@ Current 2026-06-05 syntax / maintenance round:
     `ScriptInfo` values. Rewarding theorems
     can assert `CURRENT-STAKE-CRED CONSTR-TAG IS ...` against
     literal values or decoder-backed integer fields, and
+    `CURRENT-STAKE-CRED KEY-HASH IS ...` against decoder-backed bytes
+    fields or literal hashes for pubkey stake credentials, and
     `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also assert
     `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
@@ -346,9 +348,10 @@ Current 2026-06-05 syntax / maintenance round:
     reference-input address, output asset-total,
     cert-data-field, cert-current-certificate, proposal-tag,
     proposal-action-data-field, proposal-action-data-field-tag,
-    proposal-data-field, proposal-current-fields, stake-credential-tag,
-    stake-credential-data-field, stake-credential-current-fields, voter-tag,
-    voter-data-field, and voter-current-fields
+    proposal-data-field, proposal-current-fields, stake-credential-key-hash,
+    stake-credential-tag, stake-credential-data-field,
+    stake-credential-current-fields, voter-tag, voter-data-field, and
+    voter-current-fields
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project with lowered

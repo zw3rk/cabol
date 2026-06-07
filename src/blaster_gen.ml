@@ -584,6 +584,9 @@ let show_predicate = function
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED CONSTR-TAG IS %s"
         (show_operand expected)
+  | BlasterCurrentStakeCredentialKeyHashIs expected ->
+      Printf.sprintf "CURRENT-STAKE-CRED KEY-HASH IS %s"
+        (show_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
@@ -687,6 +690,7 @@ let predicate_required_purpose = function
   | BlasterCurrentProposalIndexIs _ ->
       Some Proposing
   | BlasterCurrentStakeCredentialConstrTagIs _
+  | BlasterCurrentStakeCredentialKeyHashIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _ ->
@@ -1770,6 +1774,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentStakeCredentialKeyHashIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentStakeCredentialDataFieldEquals (_, expected) ->
@@ -1898,6 +1904,7 @@ let datum_from_source_fields program = function
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _
   | BlasterCurrentStakeCredentialConstrTagIs _
+  | BlasterCurrentStakeCredentialKeyHashIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _
@@ -2784,6 +2791,11 @@ def cabolCurrentStakeCredentialConstrTagIs (expected : Integer) (ctx : ScriptCon
   | .RewardingScript cred => cabolDataConstrTagIs expected (IsData.toData cred)
   | _ => False
 
+def cabolCurrentStakeCredentialKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .RewardingScript (.PubKeyCredential pkh) => pkh = expected
+  | _ => False
+
 def cabolCurrentStakeCredentialScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .RewardingScript (.ScriptCredential sh) => sh = expected
@@ -3482,6 +3494,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentStakeCredentialConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentStakeCredentialKeyHashIs expected ->
+      Printf.sprintf
+        "cabolCurrentStakeCredentialKeyHashIs (%s) ctx"
+        (lean_bytes_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"

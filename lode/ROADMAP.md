@@ -117,6 +117,8 @@ those same current values.
 Rewarding
 predicates can assert `CURRENT-STAKE-CRED CONSTR-TAG IS ...` against
 literal values or decoder-backed integer fields, and
+`CURRENT-STAKE-CRED KEY-HASH IS ...` against decoder-backed bytes
+fields or literal hashes for pubkey stake credentials, and
 `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against decoder-backed bytes
 fields or literal hashes. They can also
 assert `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
@@ -350,9 +352,10 @@ input asset-total,
 reference-input address, output asset-total,
 cert-data-field, cert-current-certificate, proposal-tag,
 proposal-action-data-field, proposal-action-data-field-tag,
-proposal-data-field, proposal-current-fields, stake-credential-tag,
-stake-credential-data-field, stake-credential-current-fields, voter-tag,
-voter-data-field, and voter-current-fields
+proposal-data-field, proposal-current-fields, stake-credential-key-hash,
+stake-credential-tag, stake-credential-data-field,
+stake-credential-current-fields, voter-tag, voter-data-field, and
+voter-current-fields
 `CabolBlaster.Spec` projects, then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's

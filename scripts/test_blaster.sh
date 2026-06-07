@@ -5432,6 +5432,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential theorem fixture generation${NC}"
 
+stake_key_src="test/contracts/blaster_stake_credential_key_hash_theorem_test.cabol"
+stake_key_uplc="$TMPDIR/blaster_stake_credential_key_hash_theorem_test.uplc"
+stake_key_project="$TMPDIR/blaster-stake-credential-key-hash"
+stake_key_spec="$stake_key_project/CabolBlaster/Spec.lean"
+stake_key_theorems="$stake_key_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$stake_key_src" -o "$stake_key_uplc" --blaster "$stake_key_project" >/dev/null
+
+for path in \
+  "$stake_key_project/lakefile.lean" \
+  "$stake_key_project/lean-toolchain" \
+  "$stake_key_project/CabolBlaster.lean" \
+  "$stake_key_project/artifacts/blaster_stake_cred_key_hash_theorem_test.uplc" \
+  "$stake_key_project/artifacts/blaster_stake_cred_key_hash_theorem_test.flat" \
+  "$stake_key_project/artifacts/blaster_stake_cred_key_hash_theorem_test.single-cbor.hex" \
+  "$stake_key_spec" \
+  "$stake_key_theorems" \
+  "$stake_key_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential-key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_stake_key_hash_of_reward_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentStakeCredentialKeyHashIs' \
+  '| .RewardingScript (.PubKeyCredential pkh) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$stake_key_spec"; then
+    echo -e "${RED}missing stake-credential-key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem reward_success_uses_expected_stake_key' \
+  'cabolCurrentStakeCredentialKeyHashIs (cabolBytes_expected_stake_key_hash_of_reward_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$stake_key_theorems"; then
+    echo -e "${RED}missing stake-credential-key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_key_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential-key-hash theorem fixture generation${NC}"
+
 stake_tag_src="test/contracts/blaster_stake_credential_tag_theorem_test.cabol"
 stake_tag_uplc="$TMPDIR/blaster_stake_credential_tag_theorem_test.uplc"
 stake_tag_project="$TMPDIR/blaster-stake-credential-tag"
