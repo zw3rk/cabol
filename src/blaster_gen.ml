@@ -3648,6 +3648,8 @@ let manifest_json_with_prep_fuel_with_profile
       "theorem": %S,
       "leanName": %S,
       "forPurpose": %S,
+      "assumeValidLedgerContext": %s,
+      "assumptions": [%s],
       "direction": %S,
       "conclusion": %S,
       "predicates": [%s]
@@ -3655,6 +3657,11 @@ let manifest_json_with_prep_fuel_with_profile
            theorem.theorem_name
            (lower_lean_name theorem.theorem_name)
            for_purpose
+           (if theorem.assume_valid_context then "true" else "false")
+           (if theorem.assume_valid_context then
+              "\"VALID LEDGER CONTEXT\""
+            else
+              "")
            (conclusion_direction theorem.conclusion)
            (show_conclusion theorem.conclusion)
            predicates)

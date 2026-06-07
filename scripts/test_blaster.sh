@@ -524,6 +524,8 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
   '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]' \
   '"sourceTheorems": [' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
   '"direction": "predicates-imply-accepts"' \
   '"conclusion": "TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS"' \
   '"predicates": ["TRANSACTION SIGNED BY BENEFICIARY-PKH", "VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP"]' \

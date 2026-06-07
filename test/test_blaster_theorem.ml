@@ -5515,6 +5515,8 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"leanName": "accept_success_is_true"|};
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
+  assert_contains manifest {|"assumeValidLedgerContext": false|};
+  assert_contains manifest {|"assumptions": []|};
   assert_contains manifest {|"direction": "accepts-implies"|};
   assert_contains manifest {|"conclusion": "SCRIPT ACCEPTS THEN TRUE"|};
   assert_contains manifest {|"predicates": []|};
@@ -5540,6 +5542,8 @@ let test_generated_manifest_records_source_theorem_direction _ =
   assert_contains manifest {|"theorem": "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"|};
   assert_contains manifest {|"leanName": "unlock_context_implies_accepts"|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
+  assert_contains manifest {|"assumeValidLedgerContext": true|};
+  assert_contains manifest {|"assumptions": ["VALID LEDGER CONTEXT"]|};
   assert_contains manifest {|"direction": "predicates-imply-accepts"|};
   assert_contains manifest
     {|"conclusion": "TRANSACTION SIGNED BY BENEFICIARY-PKH AND VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP THEN SCRIPT ACCEPTS"|};
