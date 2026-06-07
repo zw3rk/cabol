@@ -752,6 +752,20 @@ blaster_predicate:
             metric)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    COUNT expected = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" -> BlasterInputsAtAddressCount (address, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressCount (address, expected)
+      | "OUTPUTS" -> BlasterOutputsAtAddressCount (address, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
     COUNT count = operand
     {

@@ -1027,6 +1027,15 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressCount (address, expected) ->
+      Printf.sprintf "INPUTS AT ADDRESS %s COUNT %s"
+        (show_operand address) (show_operand expected)
+  | BlasterReferenceInputsAtAddressCount (address, expected) ->
+      Printf.sprintf "REFERENCE-INPUTS AT ADDRESS %s COUNT %s"
+        (show_operand address) (show_operand expected)
+  | BlasterOutputsAtAddressCount (address, expected) ->
+      Printf.sprintf "OUTPUTS AT ADDRESS %s COUNT %s"
+        (show_operand address) (show_operand expected)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf "CURRENT-REDEEMER CONSTR-TAG IS %s"
         (show_operand expected)

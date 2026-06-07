@@ -1568,6 +1568,73 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-TOTAL-THEOREM-TEST.
 |}
 
+let inputs_reference_outputs_at_address_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-ADDRESS-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 INPUT-COUNT PIC S9(18) USAGE COMP-5.
+   05 REFERENCE-COUNT PIC S9(18) USAGE COMP-5.
+   05 OUTPUT-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-COUNTS-SELLER-ADDRESS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           COUNT INPUT-COUNT OF SALE-REDEEMER
+       AND REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           COUNT REFERENCE-COUNT OF SALE-REDEEMER
+       AND OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           COUNT OUTPUT-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-ADDRESS-COUNT-THEOREM-TEST.
+|}
+
+let outputs_at_address_count_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-COUNT-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SALE-REDEEMER.
+   05 OUTPUT-COUNT PIC X(56).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-COUNTS-SELLER-ADDRESS.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           COUNT OUTPUT-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-COUNT-BAD-COUNT-THEOREM-TEST.
+|}
+
 let outputs_at_address_asset_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-ASSET-THEOREM-TEST.
@@ -7803,6 +7870,60 @@ let test_generator_rejects_outputs_at_address_lovelace_bytes_total _ =
        "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_inputs_reference_outputs_at_address_count _ =
+  let program = parse inputs_reference_outputs_at_address_count_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_inputs_reference_outputs_at_address_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM COUNT INPUT-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM COUNT REFERENCE-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM COUNT OUTPUT-COUNT OF SALE-REDEEMER";
+  assert_contains spec
+    "def cabolOutputsAtAddressCount";
+  assert_contains spec
+    "def cabolInputsAtAddressCount";
+  assert_contains spec
+    "if cabolOutputAddressMatches expected output then 1 else 0";
+  assert_contains spec
+    "if cabolOutputAddressMatches expected input.txInInfoResolved then 1 else 0";
+  assert_contains spec
+    "def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_input_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_reference_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_output_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_input_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_reference_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressCount (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_output_count_of_sale_redeemer ctx)";
+  assert_not_contains spec
+    "opaque cabolData_seller_address_of_sale_datum";
+  assert_not_contains spec
+    "opaque cabolInteger_input_count_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_reference_count_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_output_count_of_sale_redeemer"
+
+let test_generator_rejects_outputs_at_address_count_bad_count _ =
+  let program = parse outputs_at_address_count_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field OUTPUT-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_outputs_at_address_asset_redeemer_fields _ =
   let program = parse outputs_at_address_asset_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -10216,6 +10337,10 @@ let suite =
       test_generator_rejects_outputs_at_address_lovelace_bytes_minimum;
     "generator_rejects_outputs_at_address_lovelace_bytes_total" >::
       test_generator_rejects_outputs_at_address_lovelace_bytes_total;
+    "generated_inputs_reference_outputs_at_address_count" >::
+      test_generated_inputs_reference_outputs_at_address_count;
+    "generator_rejects_outputs_at_address_count_bad_count" >::
+      test_generator_rejects_outputs_at_address_count_bad_count;
     "generated_outputs_at_address_asset_redeemer_fields" >::
       test_generated_outputs_at_address_asset_redeemer_fields;
     "generator_rejects_outputs_at_address_asset_integer_name_field" >::

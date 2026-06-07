@@ -104,6 +104,7 @@ Current 2026-06-05 syntax / maintenance round:
     vesting defect. Runtime validation also accepts
     `VALIDATE VALIDITY-RANGE END IS AFTER ...` for that upper-bound
     pattern. Output predicates can now assert
+    `OUTPUTS AT ADDRESS ... COUNT ...` and
     `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
     decoding the expected address from raw datum/redeemer `Data` and
     using `lovelaceOf` over `txInfoOutputs`; the matching runtime
@@ -272,10 +273,11 @@ Current 2026-06-05 syntax / maintenance round:
     datum-hash bytes operands. Input, reference-input, and output
     predicates can also count datum-hash-bearing resolved outputs at a
     raw-`Data` address with
-    `... AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`. Output
-    predicates can also count
-    payments to datum/redeemer-carried addresses with
-    `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
+    `... AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`. Input,
+    reference-input, and output predicates can also count payments to
+    datum/redeemer-carried addresses with
+    `... AT ADDRESS ... COUNT ...`; output predicates additionally
+    support `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
     decoding the expected address from raw `Data` and comparing
     `lovelaceOf output.txOutValue`. They can also sum address-held
     lovelace with `OUTPUTS AT ADDRESS ... WITH LOVELACE
@@ -349,10 +351,10 @@ Current 2026-06-05 syntax / maintenance round:
     bank 12 free-pass replay defect,
     bank 13 almost-there cheque-id defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
-    inputs-at-script datum-from, inputs-at-address,
+    inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
     threshold signatures,
-    reference-input-UTxO, reference-inputs-at-address,
-    outputs-at-address lovelace-total,
+    reference-input-UTxO, reference-inputs-at-address count/lovelace/asset,
+    outputs-at-address count/lovelace-total,
     script-hash lovelace thresholds/totals,
     reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,

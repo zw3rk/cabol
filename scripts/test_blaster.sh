@@ -4492,6 +4492,8 @@ for expected in \
   'def cabolInteger_min_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInteger_expected_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolTokenName_sold_asset_name_of_offer_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInputsAtAddressCount' \
+  'if cabolOutputAddressMatches expected input.txInInfoResolved then 1 else 0' \
   'def cabolInputsAtAddressLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
   'def cabolInputsAtAddressLovelaceTotalQuantity' \
@@ -4522,6 +4524,8 @@ done
 for expected in \
   'theorem spend_success_sees_owner_input' \
   'cabolIntegerEquals (cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)' \
+  'theorem spend_success_counts_owner_input' \
+  'cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_lovelace_input' \
   'cabolIntegerEquals (cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_lovelace_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_asset_input' \
@@ -4566,6 +4570,8 @@ for expected in \
   'def cabolInteger_min_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInteger_expected_lovelace_of_offer_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolTokenName_sold_asset_name_of_offer_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInputsAtAddressCount' \
+  'if cabolOutputAddressMatches expected input.txInInfoResolved then 1 else 0' \
   'def cabolInputsAtAddressLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
   'def cabolInputsAtAddressLovelaceTotalQuantity' \
@@ -4596,6 +4602,8 @@ done
 for expected in \
   'theorem spend_success_sees_owner_reference_input' \
   'cabolIntegerEquals (cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address_of_offer_datum ctx) (cabolInteger_min_lovelace_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)' \
+  'theorem spend_success_counts_owner_reference_input' \
+  'cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_lovelace_reference_input' \
   'cabolIntegerEquals (cabolInputsAtAddressLovelaceTotalQuantity (cabolData_owner_address_of_offer_datum ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_lovelace_of_offer_redeemer ctx)' \
   'theorem spend_success_sees_owner_asset_reference_input' \
@@ -4638,6 +4646,9 @@ done
 for expected in \
   'def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=' \
   'def cabolInteger_expected_lovelace_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolOutputsAtAddressCount' \
+  'if cabolOutputAddressMatches expected output then 1 else 0' \
   'def cabolOutputsAtAddressLovelaceTotalQuantity' \
   'lovelaceOf output.txOutValue'
 do
@@ -4650,7 +4661,8 @@ done
 
 for forbidden in \
   'opaque cabolData_seller_address_of_sale_datum' \
-  'opaque cabolInteger_expected_lovelace_of_sale_redeemer'
+  'opaque cabolInteger_expected_lovelace_of_sale_redeemer' \
+  'opaque cabolInteger_expected_count_of_sale_redeemer'
 do
   if grep -qF -- "$forbidden" "$outputs_address_lovelace_total_spec"; then
     echo -e "${RED}unexpected outputs-at-address lovelace-total Spec.lean text:${NC} $forbidden" >&2
@@ -4661,7 +4673,9 @@ done
 
 for expected in \
   'theorem sale_success_pays_seller_total' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_lovelace_of_sale_redeemer ctx)'
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceTotalQuantity (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_lovelace_of_sale_redeemer ctx)' \
+  'theorem sale_success_counts_seller_output' \
+  'cabolIntegerEquals (cabolOutputsAtAddressCount (cabolData_seller_address_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$outputs_address_lovelace_total_theorems"; then
     echo -e "${RED}missing outputs-at-address lovelace-total Theorems.lean text:${NC} $expected" >&2

@@ -228,6 +228,15 @@ let show_predicate = function
         (show_operand script_hash)
         (show_operand minimum)
         (show_operand count)
+  | BlasterInputsAtAddressCount (address, expected) ->
+      Printf.sprintf "INPUTS AT ADDRESS %s COUNT %s"
+        (show_operand address) (show_operand expected)
+  | BlasterReferenceInputsAtAddressCount (address, expected) ->
+      Printf.sprintf "REFERENCE-INPUTS AT ADDRESS %s COUNT %s"
+        (show_operand address) (show_operand expected)
+  | BlasterOutputsAtAddressCount (address, expected) ->
+      Printf.sprintf "OUTPUTS AT ADDRESS %s COUNT %s"
+        (show_operand address) (show_operand expected)
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount
       (script_hash, minimum, count) ->
       Printf.sprintf
@@ -746,6 +755,9 @@ let predicate_required_purpose = function
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
   | BlasterInputsAtAddressLovelaceAtLeastCount _
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount _
+  | BlasterOutputsAtAddressCount _
+  | BlasterInputsAtAddressCount _
+  | BlasterReferenceInputsAtAddressCount _
   | BlasterOutputsAtAddressLovelaceTotalQuantity _
   | BlasterInputsAtAddressLovelaceTotalQuantity _
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity _
@@ -1756,6 +1768,11 @@ let placeholders_for_predicate ~program = function
        @ integer_placeholders_of_operand count, [],
        [],
        data_placeholders_of_operand address)
+  | BlasterInputsAtAddressCount (address, expected)
+  | BlasterReferenceInputsAtAddressCount (address, expected)
+  | BlasterOutputsAtAddressCount (address, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [],
+       data_placeholders_of_operand address)
   | BlasterInputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       ([], [], [],
@@ -1983,6 +2000,9 @@ let datum_from_source_fields program = function
   | BlasterInputsAtAddressLovelaceAtLeastCount _
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount _
   | BlasterOutputsAtAddressLovelaceAtLeastCount _
+  | BlasterInputsAtAddressCount _
+  | BlasterReferenceInputsAtAddressCount _
+  | BlasterOutputsAtAddressCount _
   | BlasterInputsAtAddressLovelaceTotalQuantity _
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity _
   | BlasterOutputsAtAddressLovelaceTotalQuantity _
@@ -2732,6 +2752,20 @@ def cabolOutputAddressMatches (expected : Data) (output : TxOut) : Bool :=
   match (IsData.fromData expected : Option Address) with
   | some address => output.txOutAddress == address
   | none => false
+
+def cabolOutputsAtAddressCount
+    (expected : Data) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expected output then 1 else 0)
+      + cabolOutputsAtAddressCount expected rest
+
+def cabolInputsAtAddressCount
+    (expected : Data) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expected input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtAddressCount expected rest
 
 def cabolOutputsAtAddressLovelaceAtLeastCount
     (expected : Data)
@@ -3497,6 +3531,24 @@ let predicate_expr ~program = function
            (lean_data_operand address)
            (lean_integer_operand minimum))
         (lean_integer_operand count)
+  | BlasterInputsAtAddressCount (address, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressCount (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address))
+        (lean_integer_operand expected)
+  | BlasterReferenceInputsAtAddressCount (address, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressCount (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address))
+        (lean_integer_operand expected)
+  | BlasterOutputsAtAddressCount (address, expected) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressCount (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address))
+        (lean_integer_operand expected)
   | BlasterInputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       lean_integer_equals

@@ -152,6 +152,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   script-input datum assertions such as `INPUTS AT SCRIPT-HASH
   MULTISIG-SCRIPT WITH DATUM-FIELD 3 EQUAL TO EXPECTED-SIGNERS
   COUNT 1`,
+  address cardinality assertions such as `OUTPUTS AT ADDRESS
+  SELLER-ADDRESS COUNT 1`,
   seller/buyer payment assertions such as `OUTPUTS AT ADDRESS
   SELLER-ADDRESS WITH LOVELACE AT LEAST PRICE-LOVELACE COUNT 1`,
   address-held lovelace totals such as `OUTPUTS AT ADDRESS

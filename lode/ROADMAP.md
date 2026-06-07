@@ -220,10 +220,14 @@ Input, reference-input, and output predicates can also count
 datum-hash-bearing resolved outputs at raw-`Data` addresses with
 `... AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`, reusing the same
 address decoder and datum-hash helper.
-Output predicates can also count payments to raw-`Data` addresses via
+Input, reference-input, and output predicates can also count payments
+to raw-`Data` addresses via `... AT ADDRESS ... COUNT ...`; the
+generated Lean decodes the address with `IsData.fromData` and counts
+matching resolved inputs/reference inputs or outputs. Output
+predicates also support
 `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`; the
-generated Lean decodes the address with `IsData.fromData` and checks
-`lovelaceOf` on each matching output. They can also sum address-held
+generated Lean checks `lovelaceOf` on each matching output. They can
+also sum address-held
 lovelace with `OUTPUTS AT ADDRESS ... WITH LOVELACE
 TOTAL-QUANTITY ...`, and sum address-held native assets with
 `OUTPUTS AT ADDRESS ... CONTAINING ASSET ... ... TOTAL-QUANTITY ...`;
@@ -342,9 +346,10 @@ cheques unbound-key defect, bank 12 free-pass replay defect, and
 bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
-inputs-at-script datum-from, inputs-at-address, threshold signatures,
-reference-inputs-at-address,
-outputs-at-address lovelace-total,
+inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
+threshold signatures,
+reference-inputs-at-address count/lovelace/asset,
+outputs-at-address count/lovelace-total,
 script-hash lovelace thresholds/totals,
 reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
@@ -682,6 +687,11 @@ dependencies.
   `OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE AT LEAST ... COUNT ...` /
   `OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE TOTAL-QUANTITY ...` over
   resolved inputs, reference inputs, and outputs.
+  Input, reference-input, and output address theorems can assert
+  `INPUTS AT ADDRESS ... COUNT ...`,
+  `REFERENCE-INPUTS AT ADDRESS ... COUNT ...`, and
+  `OUTPUTS AT ADDRESS ... COUNT ...` against resolved inputs,
+  reference inputs, and outputs.
   Input and reference-input address theorems can assert
   `INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...` /
   `REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ...
