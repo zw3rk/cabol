@@ -510,7 +510,16 @@ reaches Blaster `Valid` under Lake. This records the selected
 script-purpose index binding support for proposing validators and
 should not be re-opened without a concrete compiler or Blaster modeling
 issue.
-`blaster_voter_drep_key_hash_accepts_theorem_test` is the eleventh
+`blaster_stake_credential_key_hash_accepts_theorem_test` is the
+eleventh strict validator-backed predicate proof target: the rewarding
+validator pattern-matches `CURRENT-STAKE-CRED` as a public-key
+credential, accepts only when the nested key hash equals the
+decoder-backed redeemer bytes field, states `CURRENT-STAKE-CRED
+KEY-HASH IS EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER THEN SCRIPT
+ACCEPTS`, and reaches Blaster `Valid` under Lake. This adds strict
+proof coverage for rewarding script-purpose preamble bindings and the
+stake credential Data shape.
+`blaster_voter_drep_key_hash_accepts_theorem_test` is the twelfth
 strict validator-backed predicate proof target: the voting validator
 pattern-matches `CURRENT-VOTER` as a DRep voter with a public-key
 credential, accepts only when the nested key hash equals the
@@ -523,8 +532,9 @@ deadline/time-range acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
 redeemer-field integer-comparison acceptance, whole-redeemer equality
 safety, current-policy-id acceptance, current-cert-index acceptance,
-current-proposal-index acceptance, and current-voter DRep key-hash
-acceptance theorems. Generated theorem
+current-proposal-index acceptance, current-stake-cred key-hash
+acceptance, and current-voter DRep key-hash acceptance theorems.
+Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
@@ -594,16 +604,17 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_policy_id_accepts_theorem_test`, and
 `blaster_cert_index_accepts_theorem_test`, and
 `blaster_proposal_index_accepts_theorem_test`, and
+`blaster_stake_credential_key_hash_accepts_theorem_test`, and
 `blaster_voter_drep_key_hash_accepts_theorem_test`, sets
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all eleven
-projects, thereby validating eleven validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all twelve
+projects, thereby validating twelve validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the eleven smoke labels for focused Lake runs during proof work. Evidence
+the twelve smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -649,6 +660,12 @@ Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=proposal-index-accepts` built all four generated
 Lean modules for `blaster_proposal_index_accepts_theorem_test`; the
 theorem build reported `✅ Valid` for the current-proposal-index
+acceptance theorem.
+Evidence recorded 2026-06-07: the same focused command with
+`BLASTER_SMOKE_CASES=stake-credential-key-hash-accepts` built all four
+generated Lean modules for
+`blaster_stake_credential_key_hash_accepts_theorem_test`; the theorem
+build reported `✅ Valid` for the current-stake-cred key-hash
 acceptance theorem.
 Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=voter-drep-key-hash-accepts` built all four
