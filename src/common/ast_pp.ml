@@ -522,6 +522,19 @@ let show_select_script (name, hash) =
 let show_select_key_hash (name, hash) =
   Printf.sprintf "SELECT %s ASSIGN TO KEY-HASH \"%s\"." name hash
 
+(** Show selected byte constant kind *)
+let show_select_bytes_kind = function
+  | SelectPolicyId -> "POLICY-ID"
+  | SelectAssetName -> "ASSET-NAME"
+  | SelectDatumHash -> "DATUM-HASH"
+
+(** Show selected byte constants *)
+let show_select_bytes (name, kind, value) =
+  Printf.sprintf "SELECT %s ASSIGN TO %s \"%s\"."
+    name
+    (show_select_bytes_kind kind)
+    value
+
 (** Show select statement for reference inputs *)
 let show_select_utxo (name, ref_id) =
   Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE \"%s\"." name ref_id
@@ -549,6 +562,7 @@ let show_select_reference_input (name, hash, filters) =
 let show_select_stmt = function
   | SelectScript (name, hash) -> show_select_script (name, hash)
   | SelectKeyHash (name, hash) -> show_select_key_hash (name, hash)
+  | SelectBytes (name, kind, value) -> show_select_bytes (name, kind, value)
   | SelectUtxo (name, ref_id) -> show_select_utxo (name, ref_id)
   | SelectReferenceInput (name, hash, filters) ->
       show_select_reference_input (name, hash, filters)

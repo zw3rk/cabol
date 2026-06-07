@@ -55,13 +55,15 @@ This document provides the formal grammar for the CABOL language, based on the c
                           [ <reference-input-control> ]
 
 <reference-script-control> ::= REFERENCE-SCRIPT-CONTROL.  
-                               { <select-script-statement> | <select-key-hash-statement> }
+                               { <select-script-statement> | <select-key-hash-statement> | <select-byte-constant-statement> }
 
 <reference-input-control> ::= REFERENCE-INPUT-CONTROL.  
                               { <select-utxo-statement> }
 
 <select-script-statement> ::= SELECT <identifier> ASSIGN TO SCRIPT-HASH <literal>.  
 <select-key-hash-statement> ::= SELECT <identifier> ASSIGN TO KEY-HASH <literal>.
+<select-byte-constant-statement> ::= SELECT <identifier> ASSIGN TO <select-byte-kind> <literal>.
+<select-byte-kind> ::= POLICY-ID | ASSET-NAME | DATUM-HASH
 <select-utxo-statement>   ::= SELECT <identifier> ASSIGN TO UTXO-REFERENCE <literal>.
 
 ## **4. DATA DIVISION**

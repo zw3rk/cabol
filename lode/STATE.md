@@ -174,7 +174,11 @@ Current 2026-06-05 syntax / maintenance round:
     instead of a redeemer field or string literal. Selected key-hash
     constants via `SELECT ... ASSIGN TO KEY-HASH ...` are valid
     `PubKeyHash` operands for transaction-signature predicates and
-    valid bytes operands for key-hash-shaped predicates. They can also
+    valid bytes operands for key-hash-shaped predicates. Selected
+    `POLICY-ID`, `ASSET-NAME`, and `DATUM-HASH` constants are valid
+    bytes operands for Blaster theorem predicates; selected
+    `ASSET-NAME` constants are also valid `TokenName` operands for
+    asset predicates. They can also
     assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
     `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
     fields inside the current voter's raw Plutus `Data`. Voting theorem
@@ -350,7 +354,8 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash lovelace thresholds/totals,
     reference-inputs-at-script,
     current-spending-UTxO, current-redeemer data-field,
-    mint asset-total, outputs-at-script-hash, output datum-field,
+    mint asset-total, mint-selected-policy-asset,
+    outputs-at-script-hash, output datum-field,
     output datum-from, output datum-field-tag,
     input/reference-input/output datum-hash, address datum-from,
     address datum-hash,

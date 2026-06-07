@@ -532,6 +532,78 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-POLICY-ASSET-TOTAL-LITERAL-THEOREM-TEST.
 |}
 
+let minting_selected_policy_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-SELECTED-POLICY-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-POLICY ASSIGN TO
+        POLICY-ID "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47".
+    SELECT EXPECTED-ASSET ASSIGN TO
+        ASSET-NAME "POOL".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 FILLER PIC X(1).
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-MINTS-SELECTED-POLICY-ASSET.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-SELECTED-POLICY-ASSET-TOTAL-THEOREM-TEST.
+|}
+
+let minting_selected_policy_as_asset_name_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-SELECTED-POLICY-AS-ASSET-NAME-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-POLICY ASSIGN TO
+        POLICY-ID "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 FILLER PIC X(1).
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-MISUSES-SELECTED-POLICY-AS-ASSET.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET "abcd" EXPECTED-POLICY
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-SELECTED-POLICY-AS-ASSET-NAME-THEOREM-TEST.
+|}
+
 let spending_mint_policy_asset_total_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SPENDING-MINT-POLICY-ASSET-TOTAL-THEOREM-TEST.
@@ -8318,6 +8390,41 @@ let test_generated_mint_policy_asset_total_literal _ =
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_1"
 
+let test_generated_mint_selected_policy_asset_total _ =
+  let program = parse minting_selected_policy_asset_total_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_mint_selected_policy_asset_total.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SELECT EXPECTED-POLICY ASSIGN TO POLICY-ID";
+  assert_contains rendered
+    "SELECT EXPECTED-ASSET ASSIGN TO ASSET-NAME";
+  assert_contains rendered
+    "MINT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 1";
+  assert_contains spec
+    "def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47\"";
+  assert_contains spec
+    "def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec "\"POOL\"";
+  assert_contains lean
+    "cabolIntegerEquals (cabolMintAssetTotalQuantity (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx) (1)";
+  assert_not_contains spec "opaque cabolBytes_expected_policy";
+  assert_not_contains spec "opaque cabolTokenName_expected_asset"
+
+let test_generator_rejects_selected_policy_as_asset_name _ =
+  let program = parse minting_selected_policy_as_asset_name_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-POLICY is used as TokenName, but selected binding is POLICY-ID")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spending_mint_policy_asset_total_redeemer_fields _ =
   let program = parse spending_mint_policy_asset_total_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -9829,6 +9936,10 @@ let suite =
       test_generated_mint_policy_asset_total_redeemer_fields;
     "generated_mint_policy_asset_total_literal" >::
       test_generated_mint_policy_asset_total_literal;
+    "generated_mint_selected_policy_asset_total" >::
+      test_generated_mint_selected_policy_asset_total;
+    "generator_rejects_selected_policy_as_asset_name" >::
+      test_generator_rejects_selected_policy_as_asset_name;
     "generated_spending_mint_policy_asset_total_redeemer_fields" >::
       test_generated_spending_mint_policy_asset_total_redeemer_fields;
     "generator_rejects_spending_current_policy_mint_asset_total" >::

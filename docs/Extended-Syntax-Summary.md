@@ -93,15 +93,25 @@ This document summarizes the extended CABOL syntax features that have been imple
              OF CLAIM-DATUM.
   END-THEOREM.
   ```
-  Blaster theorem operands can use selected key-hash constants:
+  Blaster theorem operands can use selected byte constants:
   ```cobol
   REFERENCE-SCRIPT-CONTROL.
       SELECT SIGNER-PKH ASSIGN TO KEY-HASH "abcdef...".
+      SELECT NFT-POLICY ASSIGN TO POLICY-ID "abcdef...".
+      SELECT NFT-NAME ASSIGN TO ASSET-NAME "POOL".
+      SELECT STATE-DATUM-HASH ASSIGN TO DATUM-HASH "abcdef...".
 
   THEOREM VOTE-SUCCESS-USES-SIGNER.
      FOR VOTING.
      IF SCRIPT ACCEPTS
         THEN TRANSACTION SIGNED BY SIGNER-PKH.
+  END-THEOREM.
+
+  THEOREM MINT-SUCCESS-MINTS-NFT.
+     FOR MINTING.
+     IF SCRIPT ACCEPTS
+        THEN MINT CONTAINING ASSET NFT-POLICY NFT-NAME
+             TOTAL-QUANTITY 1.
   END-THEOREM.
   ```
   Defect/exploit-style obligations can use the opposite implication:

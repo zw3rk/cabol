@@ -401,10 +401,18 @@ type sentence = statement node list
 type paragraph = { name : identifier; sentences : sentence list }
 (** Paragraph *)
 
+(** Named byte constant kinds. *)
+type select_bytes_kind =
+  | SelectPolicyId
+  | SelectAssetName
+  | SelectDatumHash
+
 (** Select statements for on-chain constants and reference inputs *)
 type select_stmt =
   | SelectScript of identifier * literal (* name, script-hash *)
   | SelectKeyHash of identifier * literal (* name, key-hash *)
+  | SelectBytes of identifier * select_bytes_kind * literal
+      (* name, bytes-kind, value *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
   | SelectReferenceInput of identifier * script_hash_target * reference_input_filter list
     (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH <target>.

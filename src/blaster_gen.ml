@@ -877,7 +877,8 @@ let selected_utxo_refs program =
   program.environment.node.reference_inputs
   |> List.filter_map (function
        | SelectUtxo (name, ref_id) -> Some (name, ref_id)
-       | SelectScript _ | SelectKeyHash _ | SelectReferenceInput _ -> None)
+       | SelectScript _ | SelectKeyHash _ | SelectBytes _
+       | SelectReferenceInput _ -> None)
 
 let find_selected_utxo program name =
   selected_utxo_refs program |> List.assoc_opt name
@@ -886,7 +887,8 @@ let selected_script_hashes program =
   program.environment.node.reference_scripts
   |> List.filter_map (function
        | SelectScript (name, hash) -> Some (name, hash)
-       | SelectKeyHash _ | SelectUtxo _ | SelectReferenceInput _ -> None)
+       | SelectKeyHash _ | SelectBytes _ | SelectUtxo _
+       | SelectReferenceInput _ -> None)
 
 let find_selected_script_hash program name =
   selected_script_hashes program |> List.assoc_opt name
@@ -895,10 +897,27 @@ let selected_key_hashes program =
   program.environment.node.reference_scripts
   |> List.filter_map (function
        | SelectKeyHash (name, hash) -> Some (name, hash)
-       | SelectScript _ | SelectUtxo _ | SelectReferenceInput _ -> None)
+       | SelectScript _ | SelectBytes _ | SelectUtxo _
+       | SelectReferenceInput _ -> None)
 
 let find_selected_key_hash program name =
   selected_key_hashes program |> List.assoc_opt name
+
+let selected_byte_constants program =
+  program.environment.node.reference_scripts
+  |> List.filter_map (function
+       | SelectBytes (name, kind, value) -> Some (name, kind, value)
+       | SelectScript _ | SelectKeyHash _ | SelectUtxo _
+       | SelectReferenceInput _ -> None)
+
+let find_selected_byte_constant program name =
+  selected_byte_constants program
+  |> List.find_opt (fun (selected_name, _, _) -> selected_name = name)
+
+let show_select_bytes_kind = function
+  | SelectPolicyId -> "POLICY-ID"
+  | SelectAssetName -> "ASSET-NAME"
+  | SelectDatumHash -> "DATUM-HASH"
 
 let lean_utxo_ref_literal name ref_id =
   match split_once '#' ref_id with
@@ -1010,6 +1029,20 @@ let selected_key_hash_operand_name program = function
       Some ("cabolKeyHash_" ^ lower_lean_name id)
   | _ -> None
 
+let selected_byte_constant_operand_name program = function
+  | OpIdentifier id
+    when Option.is_some (find_selected_byte_constant program id) ->
+      Some ("cabolBytes_" ^ lower_lean_name id)
+  | _ -> None
+
+let selected_asset_name_operand_name program = function
+  | OpIdentifier id ->
+      (match find_selected_byte_constant program id with
+       | Some (_, SelectAssetName, _) ->
+           Some ("cabolTokenName_" ^ lower_lean_name id)
+       | _ -> None)
+  | _ -> None
+
 let lean_script_hash_operand program operand =
   match operand with
   | OpLiteral s -> lean_string s
@@ -1113,6 +1146,14 @@ let fail_unsupported_theorem_operand ~operand ~expected =
        "Blaster theorem operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
        (show_operand operand)
        expected)
+
+let fail_selected_constant_type ~operand ~selected_kind ~expected =
+  failwith
+    (Printf.sprintf
+       "Blaster theorem operand %s is used as %s, but selected binding is %s"
+       (show_operand operand)
+       expected
+       (show_select_bytes_kind selected_kind))
 
 let usage_field_kind = function
   | Display -> None
@@ -2035,8 +2076,9 @@ let spec_source ~program =
     |> List.map (fun operand ->
          match (selected_script_hash_operand_name program operand,
                 selected_key_hash_operand_name program operand,
+                selected_byte_constant_operand_name program operand,
                 operand) with
-         | Some _, _, OpIdentifier id ->
+         | Some _, _, _, OpIdentifier id ->
              let hash =
                match find_selected_script_hash program id with
                | Some hash -> hash
@@ -2046,7 +2088,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string hash)
-         | _, Some _, OpIdentifier id ->
+         | _, Some _, _, OpIdentifier id ->
              let hash =
                match find_selected_key_hash program id with
                | Some hash -> hash
@@ -2056,8 +2098,18 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string hash)
-         | Some _, _, _ | _, Some _, _ -> assert false
-         | None, None, _ ->
+         | _, _, Some _, OpIdentifier id ->
+             let value =
+               match find_selected_byte_constant program id with
+               | Some (_, _, value) -> value
+               | None -> assert false
+             in
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
+               (placeholder_bytes_operand_name operand)
+               (lean_string value)
+         | Some _, _, _, _ | _, Some _, _, _ | _, _, Some _, _ -> assert false
+         | None, None, None, _ ->
              match theorem_field_for_operand program operand with
              | Some {
                  theorem_field_source;
@@ -2080,23 +2132,44 @@ let spec_source ~program =
   let token_name_decls =
     token_names
     |> List.map (fun operand ->
-         match theorem_field_for_operand program operand with
-         | Some {
-             theorem_field_source;
-             theorem_field_path;
-             theorem_field_kind = Some LeanBytes;
-             _;
-           } ->
+         match selected_asset_name_operand_name program operand, operand with
+         | Some _, OpIdentifier id ->
+             let value =
+               match find_selected_byte_constant program id with
+               | Some (_, SelectAssetName, value) -> value
+               | _ -> assert false
+             in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : TokenName :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+               "def %s (ctx : ScriptContext) : TokenName :=\n  %s"
                (placeholder_token_name_operand_name operand)
-               (lean_path_accessor theorem_field_source LeanBytes)
-               (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind; _ } ->
-             fail_theorem_field_type ~operand ~expected:"TokenName"
-               theorem_field_kind
-         | None ->
-             fail_unsupported_theorem_operand ~operand ~expected:"TokenName")
+               (lean_string value)
+         | Some _, _ -> assert false
+         | None, _ ->
+             (match operand with
+              | OpIdentifier id ->
+                  (match find_selected_byte_constant program id with
+                   | Some (_, kind, _) ->
+                       fail_selected_constant_type ~operand
+                         ~selected_kind:kind ~expected:"TokenName"
+                   | None -> ())
+              | _ -> ());
+             match theorem_field_for_operand program operand with
+             | Some {
+                 theorem_field_source;
+                 theorem_field_path;
+                 theorem_field_kind = Some LeanBytes;
+                 _;
+               } ->
+                 Printf.sprintf
+                   "def %s (ctx : ScriptContext) : TokenName :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+                   (placeholder_token_name_operand_name operand)
+                   (lean_path_accessor theorem_field_source LeanBytes)
+                   (lean_nat_list theorem_field_path)
+             | Some { theorem_field_kind; _ } ->
+                 fail_theorem_field_type ~operand ~expected:"TokenName"
+                   theorem_field_kind
+             | None ->
+                 fail_unsupported_theorem_operand ~operand ~expected:"TokenName")
     |> String.concat "\n"
   in
   let script_hash_decls =

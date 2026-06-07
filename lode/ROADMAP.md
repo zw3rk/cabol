@@ -348,8 +348,8 @@ outputs-at-address lovelace-total,
 script-hash lovelace thresholds/totals,
 reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
-mint asset-total, output-count, output datum-field, output datum-from,
-output datum-field-tag,
+mint asset-total, mint-selected-policy-asset, output-count,
+output datum-field, output datum-from, output datum-field-tag,
 input/reference-input/output datum-hash, address datum-from,
 input asset-total,
 reference-input address, output asset-total,
@@ -640,7 +640,11 @@ dependencies.
   `SELECT ... ASSIGN TO KEY-HASH ...` are valid `PubKeyHash` operands
   for transaction-signature predicates and valid bytes operands for
   key-hash-shaped predicates such as
-  `CURRENT-VOTER DREP KEY-HASH IS ...`.
+  `CURRENT-VOTER DREP KEY-HASH IS ...`. Selected `POLICY-ID`,
+  `ASSET-NAME`, and `DATUM-HASH` constants are valid bytes operands
+  for Blaster theorem predicates, and selected `ASSET-NAME` constants
+  are valid `TokenName` operands for asset predicates such as
+  `MINT CONTAINING ASSET ...`.
   Reference-input script-hash theorems can assert
   `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
   `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...

@@ -98,6 +98,7 @@ In traditional COBOL, this division manages dependencies on the host system's ha
   * **REFERENCE-SCRIPT-CONTROL.**: This paragraph is used to declare dependencies on other validator scripts that will be used as reference scripts in a transaction. The familiar SELECT...ASSIGN TO syntax is repurposed.  
     * SELECT ORACLE-VALIDATOR ASSIGN TO SCRIPT-HASH 'hash\_of\_oracle\_script'. This statement would allow the PROCEDURE DIVISION to refer to ORACLE-VALIDATOR and let the compiler and off-chain tooling know that a transaction calling this contract must include the specified script as a reference input.  
     * SELECT SIGNER-PKH ASSIGN TO KEY-HASH 'hash\_of\_signer\_key'. This gives contracts and verification annotations a named public key hash constant for signature and key-hash checks.
+    * SELECT NFT-POLICY ASSIGN TO POLICY-ID 'policy\_id', SELECT NFT-NAME ASSIGN TO ASSET-NAME 'asset\_name', and SELECT STATE-DATUM-HASH ASSIGN TO DATUM-HASH 'datum\_hash'. These give contracts and verification annotations named byte constants for asset and datum-hash predicates.
   * **REFERENCE-INPUT-CONTROL.**: This paragraph declares a dependency on a specific, non-script UTXO. This is critical for patterns like "one-shot" minting policies, where spending a particular UTXO grants the authority to mint.  
     * SELECT MINT-AUTHORITY-UTXO ASSIGN TO UTXO-REFERENCE 'tx\_hash\#index'. This links the logical name MINT-AUTHORITY-UTXO to a concrete on-chain UTXO, which can then be validated in the PROCEDURE DIVISION.
 

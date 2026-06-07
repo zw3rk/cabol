@@ -215,6 +215,22 @@ select_script_statement:
     { SelectScript (id, hash) }
   | SELECT id = IDENTIFIER ASSIGN TO KEY_HASH hash = STRING_LITERAL DOT
     { SelectKeyHash (id, hash) }
+  | SELECT id = IDENTIFIER ASSIGN TO kind = select_bytes_kind
+      value = STRING_LITERAL DOT
+    { SelectBytes (id, kind, value) }
+
+select_bytes_kind:
+  | kind = IDENTIFIER
+    {
+      match String.uppercase_ascii kind with
+      | "POLICY-ID" -> SelectPolicyId
+      | "ASSET-NAME" -> SelectAssetName
+      | "DATUM-HASH" -> SelectDatumHash
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected POLICY-ID, ASSET-NAME, or DATUM-HASH after SELECT ... ASSIGN TO, got %s"
+            kind)
+    }
 
 select_utxo_statement:
   | SELECT id = IDENTIFIER ASSIGN TO UTXO_REFERENCE ref = STRING_LITERAL DOT

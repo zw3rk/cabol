@@ -2020,6 +2020,14 @@ let bind_script_hash var_name hash_hex body =
   let hash_bytes = hex_to_bytes hash_hex in
   bind_primop PBData [mk_value (VByteString hash_bytes)] var_name body
 
+(** Bind an arbitrary byte-string literal as a Data ByteString constant.
+
+    Unlike hash-shaped constants, asset names may be authored as raw
+    CABOL string literals for readability in tests and theorem
+    annotations. *)
+let bind_byte_string var_name value body =
+  bind_primop PBData [mk_value (VByteString (Bytes.of_string value))] var_name body
+
 (** Synthesise the lookup of a single reference-input UTxO and bind
     its inline datum.
 
@@ -2399,7 +2407,9 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
     Wraps the body with bindings for each SELECT clause:
     * UTXO-REFERENCE → TxOutRef Data constant
       ([Constr 0 [B hash, I idx]])
-    * SCRIPT-HASH → Data ByteString constant ([B hash])
+    * SCRIPT-HASH / KEY-HASH / selected hash constants →
+      hex-decoded Data ByteString constant ([B hash])
+    * ASSET-NAME → raw Data ByteString constant ([B bytes])
     * REFERENCE-INPUT → handled separately in
       [wrap_reference_input_lookups], not here. *)
 let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
@@ -2411,6 +2421,14 @@ let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
         bind_script_hash name hash acc
     | Cabol_common.Ast.SelectKeyHash (name, hash) ->
         bind_script_hash name hash acc
+    | Cabol_common.Ast.SelectBytes
+        (name, Cabol_common.Ast.SelectAssetName, value) ->
+        bind_byte_string name value acc
+    | Cabol_common.Ast.SelectBytes
+        (name, Cabol_common.Ast.SelectPolicyId, value)
+    | Cabol_common.Ast.SelectBytes
+        (name, Cabol_common.Ast.SelectDatumHash, value) ->
+        bind_script_hash name value acc
     | Cabol_common.Ast.SelectReferenceInput _ ->
         (* REFERENCE-INPUT bindings are synthesised by the V3 preamble
            *after* it has destructured txInfo, since they iterate
@@ -2445,7 +2463,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | _ -> None)
       prog.environment.node.reference_inputs
   in
-  (* SELECT SCRIPT-HASH / KEY-HASH bindings live in
+  (* SELECT SCRIPT-HASH / KEY-HASH / byte-constant bindings live in
      REFERENCE-SCRIPT-CONTROL (separate from REFERENCE-INPUT-CONTROL
      where the UTxO refs live). Collect them so [lift_identifier_to_data]
      knows to skip the re-lift on already-Data bindings. *)
@@ -2453,6 +2471,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     List.filter_map (function
       | Cabol_common.Ast.SelectScript (name, _) -> Some name
       | Cabol_common.Ast.SelectKeyHash (name, _) -> Some name
+      | Cabol_common.Ast.SelectBytes (name, _, _) -> Some name
       | _ -> None)
       prog.environment.node.reference_scripts
   in
