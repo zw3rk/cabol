@@ -572,6 +572,11 @@ Current 2026-06-05 syntax / maintenance round:
     data-field equality acceptance theorem. The
     `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
+    `make audit-cardano-ctf` now shares one upstream-to-local mapping
+    table, requires every local CTF/bank defect transcription to close
+    its in-source Blaster theorem with `END-THEOREM`, enforces the
+    defect-proof direction `THEN SCRIPT ACCEPTS.`, and still checks
+    that `scripts/test_blaster.sh` generates each transcription.
 
 Round 5 — quick wins (suite 631 → 668):
 
