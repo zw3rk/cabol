@@ -7299,6 +7299,71 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter-current-fields theorem fixture generation${NC}"
 
+committee_script_accepts_src="test/contracts/blaster_voter_committee_script_hash_accepts_theorem_test.cabol"
+committee_script_accepts_uplc="$TMPDIR/blaster_voter_committee_script_hash_accepts_theorem_test.uplc"
+committee_script_accepts_project="$TMPDIR/blaster-voter-committee-script-hash-accepts"
+committee_script_accepts_spec="$committee_script_accepts_project/CabolBlaster/Spec.lean"
+committee_script_accepts_theorems="$committee_script_accepts_project/CabolBlaster/Theorems.lean"
+committee_script_accepts_manifest="$committee_script_accepts_project/manifest.json"
+
+"$CABOL" compile "$committee_script_accepts_src" -o "$committee_script_accepts_uplc" --blaster "$committee_script_accepts_project" >/dev/null
+
+for path in \
+  "$committee_script_accepts_project/lakefile.lean" \
+  "$committee_script_accepts_project/lean-toolchain" \
+  "$committee_script_accepts_project/CabolBlaster.lean" \
+  "$committee_script_accepts_project/artifacts/blaster_voter_committee_script_hash_accepts_theorem_test.uplc" \
+  "$committee_script_accepts_project/artifacts/blaster_voter_committee_script_hash_accepts_theorem_test.flat" \
+  "$committee_script_accepts_project/artifacts/blaster_voter_committee_script_hash_accepts_theorem_test.single-cbor.hex" \
+  "$committee_script_accepts_spec" \
+  "$committee_script_accepts_theorems" \
+  "$committee_script_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter committee script-hash accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_committee_script_hash_of_vote_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentVoterCommitteeScriptHashIs' \
+  '| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected'
+do
+  if ! grep -qF -- "$expected" "$committee_script_accepts_spec"; then
+    echo -e "${RED}missing voter committee script-hash accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_script_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem committee_script_hash_implies_accepts' \
+  'cabolCurrentVoterCommitteeScriptHashIs (cabolBytes_expected_committee_script_hash_of_vote_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_voter_committee_script_hash_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$committee_script_accepts_theorems"; then
+    echo -e "${RED}missing voter committee script-hash accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_script_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-COMMITTEE-SCRIPT-HASH-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_committee_script_hash_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["COMMITTEE-SCRIPT-HASH-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$committee_script_accepts_manifest"; then
+    echo -e "${RED}missing voter committee script-hash accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_script_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter committee script-hash accepts theorem fixture generation${NC}"
+
 committee_src="test/contracts/blaster_voter_committee_theorem_test.cabol"
 committee_uplc="$TMPDIR/blaster_voter_committee_theorem_test.uplc"
 committee_project="$TMPDIR/blaster-voter-committee"

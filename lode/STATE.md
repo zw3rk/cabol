@@ -593,8 +593,18 @@ Current 2026-06-05 syntax / maintenance round:
     REWARD-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
     under Lake. This adds strict proof coverage for the script
     credential branch of rewarding script-purpose preamble bindings.
-    `blaster_voter_drep_script_hash_accepts_theorem_test` is the
+    `blaster_voter_committee_script_hash_accepts_theorem_test` is the
     thirteenth strict validator-backed predicate proof target: the
+    voting validator pattern-matches `CURRENT-VOTER` as a committee
+    voter with a script credential, accepts only when the nested script
+    hash equals the decoder-backed redeemer bytes field, states
+    `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS
+    EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER THEN SCRIPT
+    ACCEPTS`, and reaches Blaster `Valid` under Lake. This adds strict
+    proof coverage for the nested committee script credential branch
+    of voting script-purpose preamble bindings.
+    `blaster_voter_drep_script_hash_accepts_theorem_test` is the
+    fourteenth strict validator-backed predicate proof target: the
     voting validator pattern-matches `CURRENT-VOTER` as a DRep voter
     with a script credential, accepts only when the nested script hash
     equals the decoder-backed redeemer bytes field, states
@@ -603,7 +613,7 @@ Current 2026-06-05 syntax / maintenance round:
     under Lake. This adds strict proof coverage for the nested DRep
     script credential branch of voting script-purpose preamble
     bindings.
-    `blaster_voter_drep_key_hash_accepts_theorem_test` is the fourteenth
+    `blaster_voter_drep_key_hash_accepts_theorem_test` is the fifteenth
     strict validator-backed predicate proof target: the voting
     validator pattern-matches `CURRENT-VOTER` as a DRep voter with a
     public-key credential, accepts only when the nested key hash equals
@@ -620,7 +630,8 @@ Current 2026-06-05 syntax / maintenance round:
     equality safety, current-policy-id acceptance, current-cert-index
     acceptance, current-proposal-index acceptance, current-stake-cred
     key-hash acceptance, current-stake-cred script-hash acceptance, and
-    current-voter DRep script-hash and key-hash acceptance theorems.
+    current-voter committee script-hash, DRep script-hash, and DRep
+    key-hash acceptance theorems.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -791,17 +802,18 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_proposal_index_accepts_theorem_test`, and
     `blaster_stake_credential_key_hash_accepts_theorem_test`, and
     `blaster_stake_credential_script_hash_accepts_theorem_test`, and
+    `blaster_voter_committee_script_hash_accepts_theorem_test`, and
     `blaster_voter_drep_script_hash_accepts_theorem_test`, and
     `blaster_voter_drep_key_hash_accepts_theorem_test` with prep fuel 10000 and
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    fourteen projects, which validates fourteen validator-backed
+    fifteen projects, which validates fifteen validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the fourteen smoke labels) to run one focused strict project when
+    of the fifteen smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -867,6 +879,12 @@ Current 2026-06-05 syntax / maintenance round:
     modules for
     `blaster_stake_credential_script_hash_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-stake-cred
+    script-hash acceptance theorem. Verified 2026-06-07 as well:
+    `BLASTER_SMOKE_CASES=voter-committee-script-hash-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for
+    `blaster_voter_committee_script_hash_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for the current-voter committee
     script-hash acceptance theorem. Verified 2026-06-07 as well:
     `BLASTER_SMOKE_CASES=voter-drep-script-hash-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
