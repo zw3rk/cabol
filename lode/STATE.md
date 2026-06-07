@@ -432,7 +432,7 @@ Current 2026-06-05 syntax / maintenance round:
     address datum-hash,
     input asset-total,
     reference-input address, output asset-total,
-    cert-data-field, cert-current-certificate, proposal-tag,
+    cert-data-field, cert-current-certificate, proposal-index comparison, proposal-tag,
     proposal-action-data-field, proposal-action-data-field-tag,
     proposal-data-field, proposal-current-fields, stake-credential-key-hash,
     stake-credential-tag, stake-credential-data-field,
@@ -583,6 +583,14 @@ Current 2026-06-05 syntax / maintenance round:
     `Valid` under Lake. This records the selected proposal-index
     binding support for proposing scripts and should not be re-opened
     without a concrete compiler or Blaster modeling issue.
+    `blaster_proposal_index_compare_accepts_theorem_test` is the
+    thirty-ninth strict validator-backed predicate proof target: the
+    proposing validator accepts only when `CURRENT-PROPOSAL-INDEX` is
+    not less than the decoder-backed redeemer integer field, states
+    `CURRENT-PROPOSAL-INDEX IS NOT LESS THAN MIN-PROPOSAL-INDEX OF
+    PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster
+    `Valid` under Lake. This adds strict proof coverage for proposing
+    script-purpose index integer-comparison predicates.
     `blaster_stake_credential_key_hash_accepts_theorem_test` is the
     eleventh strict validator-backed predicate proof target: the
     rewarding validator pattern-matches `CURRENT-STAKE-CRED` as a
@@ -1077,12 +1085,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    thirty-eight projects, which validates thirty-eight validator-backed
+    thirty-nine projects, which validates thirty-nine validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the thirty-eight smoke labels) to run one focused strict project when
+    of the thirty-nine smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1164,7 +1172,12 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_proposal_index_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-proposal-index
-    acceptance theorem. Verified 2026-06-07 as well:
+    acceptance theorem. Verified 2026-06-08:
+    `BLASTER_SMOKE_CASES=proposal-index-compare-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_proposal_index_compare_accepts_theorem_test`;
+    the theorem build reported `✅ Valid` for the current-proposal-index
+    integer-comparison acceptance theorem. Verified 2026-06-07 as well:
     `BLASTER_SMOKE_CASES=proposal-tag-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_proposal_tag_accepts_theorem_test`; the

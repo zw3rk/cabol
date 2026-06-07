@@ -6340,6 +6340,72 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-index accepts theorem fixture generation${NC}"
 
+proposal_index_compare_accepts_src="test/contracts/blaster_proposal_index_compare_accepts_theorem_test.cabol"
+proposal_index_compare_accepts_uplc="$TMPDIR/blaster_proposal_index_compare_accepts_theorem_test.uplc"
+proposal_index_compare_accepts_project="$TMPDIR/blaster-proposal-index-compare-accepts"
+proposal_index_compare_accepts_spec="$proposal_index_compare_accepts_project/CabolBlaster/Spec.lean"
+proposal_index_compare_accepts_theorems="$proposal_index_compare_accepts_project/CabolBlaster/Theorems.lean"
+proposal_index_compare_accepts_manifest="$proposal_index_compare_accepts_project/manifest.json"
+
+"$CABOL" compile "$proposal_index_compare_accepts_src" -o "$proposal_index_compare_accepts_uplc" --blaster "$proposal_index_compare_accepts_project" >/dev/null
+
+for path in \
+  "$proposal_index_compare_accepts_project/lakefile.lean" \
+  "$proposal_index_compare_accepts_project/lean-toolchain" \
+  "$proposal_index_compare_accepts_project/CabolBlaster.lean" \
+  "$proposal_index_compare_accepts_project/artifacts/blaster_proposal_index_compare_accepts_theorem_test.uplc" \
+  "$proposal_index_compare_accepts_project/artifacts/blaster_proposal_index_compare_accepts_theorem_test.flat" \
+  "$proposal_index_compare_accepts_project/artifacts/blaster_proposal_index_compare_accepts_theorem_test.single-cbor.hex" \
+  "$proposal_index_compare_accepts_spec" \
+  "$proposal_index_compare_accepts_theorems" \
+  "$proposal_index_compare_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-index-compare accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_min_proposal_index_of_proposal_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentProposalIndexIntegerCompare' \
+  '| .ProposingScript idx _ =>' \
+  'if cabolCompareInteger cmp idx expected then True else False'
+do
+  if ! grep -qF -- "$expected" "$proposal_index_compare_accepts_spec"; then
+    echo -e "${RED}missing proposal-index-compare accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_index_compare_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_index_bound_implies_accepts' \
+  'cabolCurrentProposalIndexIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_proposal_index_of_proposal_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_proposal_index_compare_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$proposal_index_compare_accepts_theorems"; then
+    echo -e "${RED}missing proposal-index-compare accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_index_compare_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-PROPOSAL-INDEX-COMPARE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_proposal_index_compare_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["PROPOSAL-INDEX-BOUND-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$proposal_index_compare_accepts_manifest"; then
+    echo -e "${RED}missing proposal-index-compare accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_index_compare_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-index-compare accepts theorem fixture generation${NC}"
+
 proposal_tag_src="test/contracts/blaster_proposal_tag_theorem_test.cabol"
 proposal_tag_uplc="$TMPDIR/blaster_proposal_tag_theorem_test.uplc"
 proposal_tag_project="$TMPDIR/blaster-proposal-tag"
@@ -9303,6 +9369,10 @@ echo -e "${GREEN}✓ Blaster Lake cert-index comparison spec/obligations build${
 run_lake_project_targets "$cert_index_compare_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake cert-index-compare accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$proposal_index_compare_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake proposal-index-compare accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$cert_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
