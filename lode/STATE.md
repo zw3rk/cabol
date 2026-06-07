@@ -140,8 +140,13 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed `CERTIFICATE` / `*-CERTIFICATE` linkage field, and
     comparing that field's constructor tag against a literal,
     decoder-backed integer operand, or decoder-backed current-certificate
-    integer field. Proposing theorems can assert
+    integer field. `CURRENT-CERT-INDEX` also supports
+    `IS LESS THAN`, `IS GREATER THAN`, `IS NOT LESS THAN`, and
+    `IS NOT GREATER THAN` against literal or decoder-backed integer
+    operands. Proposing theorems can assert
     `CURRENT-PROPOSAL-INDEX IS ...`,
+    `CURRENT-PROPOSAL-INDEX IS LESS THAN ...`, `IS GREATER THAN`,
+    `IS NOT LESS THAN`, and `IS NOT GREATER THAN`,
     `CURRENT-PROPOSAL CONSTR-TAG IS ...`, and
     `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They
     can also assert `CURRENT-PROPOSAL IS ...`, comparing the whole
@@ -289,7 +294,10 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-PROPOSAL DATA-FIELD N ...`,
     `CURRENT-STAKE-CRED DATA-FIELD N ...`, and
     `CURRENT-VOTER DATA-FIELD N ...`, comparing `Data.I` fields to
-    literal or decoder-backed integer operands. The matching
+    literal or decoder-backed integer operands. Current cert/proposal
+    index predicates can likewise compare `CURRENT-CERT-INDEX` and
+    `CURRENT-PROPOSAL-INDEX` with those same comparison words. The
+    matching
     runtime raw-Data helper is
     `CALL "read-output-datum-field-data"`, symmetric with
     `CALL "read-input-datum-field-data"`. Minting theorems

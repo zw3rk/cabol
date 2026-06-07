@@ -3840,6 +3840,60 @@ END-THEOREM.
 END CONTRACT BLASTER-CERT-INDEX-LITERAL-THEOREM-TEST.
 |}
 
+let cert_index_comparison_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-INDEX-COMPARISON-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 MAX-CERT-INDEX PIC S9(18) USAGE COMP-5.
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-BOUNDS-INDEX.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERT-INDEX IS NOT GREATER THAN MAX-CERT-INDEX OF CERT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-INDEX-COMPARISON-THEOREM-TEST.
+|}
+
+let cert_index_comparison_bad_bound_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-INDEX-COMPARISON-BAD-BOUND-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-REDEEMER.
+   05 MAX-CERT-INDEX PIC X(8).
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-MISUSES-BYTES-AS-INDEX-BOUND.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERT-INDEX IS LESS THAN MAX-CERT-INDEX OF CERT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-INDEX-COMPARISON-BAD-BOUND-THEOREM-TEST.
+|}
+
 let cert_index_bytes_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CERT-INDEX-BAD-FIELD-THEOREM-TEST.
@@ -4376,6 +4430,33 @@ THEOREM PROPOSAL-SUCCESS-USES-LITERAL-INDEX.
 END-THEOREM.
 
 END CONTRACT BLASTER-PROPOSAL-INDEX-LITERAL-THEOREM-TEST.
+|}
+
+let proposal_index_comparison_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-INDEX-COMPARISON-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 MIN-PROPOSAL-INDEX PIC S9(18) USAGE COMP-5.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-BOUNDS-INDEX.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL-INDEX IS NOT LESS THAN MIN-PROPOSAL-INDEX OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-INDEX-COMPARISON-THEOREM-TEST.
 |}
 
 let proposal_index_bytes_field_contract = {|
@@ -9859,6 +9940,34 @@ let test_generated_current_cert_index_literal_has_no_placeholder _ =
   assert_not_contains spec "opaque cabolInteger_2";
   assert_contains lean "cabolCurrentCertIndexIs (2) ctx"
 
+let test_generated_current_cert_index_comparison _ =
+  let program = parse cert_index_comparison_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_cert_index_comparison.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-CERT-INDEX IS NOT GREATER THAN MAX-CERT-INDEX OF CERT-REDEEMER";
+  assert_contains spec
+    "def cabolCurrentCertIndexIntegerCompare";
+  assert_contains spec
+    "def cabolInteger_max_cert_index_of_cert_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolCurrentCertIndexIntegerCompare CabolIntegerComparison.notGreaterThan (cabolInteger_max_cert_index_of_cert_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_max_cert_index_of_cert_redeemer"
+
+let test_generator_rejects_current_cert_index_comparison_bad_bound _ =
+  let program = parse cert_index_comparison_bad_bound_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field MAX-CERT-INDEX OF CERT-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_current_cert_index_bytes_field _ =
   let program = parse cert_index_bytes_field_contract in
   assert_raises
@@ -10170,6 +10279,27 @@ let test_generated_current_proposal_index_literal_has_no_placeholder _ =
   in
   assert_not_contains spec "opaque cabolInteger_3";
   assert_contains lean "cabolCurrentProposalIndexIs (3) ctx"
+
+let test_generated_current_proposal_index_comparison _ =
+  let program = parse proposal_index_comparison_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_proposal_index_comparison.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-PROPOSAL-INDEX IS NOT LESS THAN MIN-PROPOSAL-INDEX OF PROPOSAL-REDEEMER";
+  assert_contains spec
+    "def cabolCurrentProposalIndexIntegerCompare";
+  assert_contains spec
+    "def cabolInteger_min_proposal_index_of_proposal_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolCurrentProposalIndexIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_proposal_index_of_proposal_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_min_proposal_index_of_proposal_redeemer"
 
 let test_generator_rejects_current_proposal_index_bytes_field _ =
   let program = parse proposal_index_bytes_field_contract in
@@ -11377,6 +11507,10 @@ let suite =
       test_generated_spec_lowers_current_cert_index_field;
     "generated_current_cert_index_literal_has_no_placeholder" >::
       test_generated_current_cert_index_literal_has_no_placeholder;
+    "generated_current_cert_index_comparison" >::
+      test_generated_current_cert_index_comparison;
+    "generator_rejects_current_cert_index_comparison_bad_bound" >::
+      test_generator_rejects_current_cert_index_comparison_bad_bound;
     "generator_rejects_current_cert_index_bytes_field" >::
       test_generator_rejects_current_cert_index_bytes_field;
     "generated_spec_lowers_current_certificate_constr_tag" >::
@@ -11415,6 +11549,8 @@ let suite =
       test_generated_spec_lowers_current_proposal_index_field;
     "generated_current_proposal_index_literal_has_no_placeholder" >::
       test_generated_current_proposal_index_literal_has_no_placeholder;
+    "generated_current_proposal_index_comparison" >::
+      test_generated_current_proposal_index_comparison;
     "generator_rejects_current_proposal_index_bytes_field" >::
       test_generator_rejects_current_proposal_index_bytes_field;
     "generated_spec_lowers_current_proposal_constr_tag" >::

@@ -91,7 +91,9 @@ whole raw current redeemer `Data` or fields inside it.
 `IF ... THEN SCRIPT ACCEPTS.` is supported for defect/exploit-style
 acceptance obligations with predicate antecedents, complementing the
 existing `IF SCRIPT ACCEPTS THEN ...` safety direction.
-Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
+Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` and
+`CURRENT-CERT-INDEX IS LESS THAN ...` / `IS GREATER THAN ...` /
+`IS NOT LESS THAN ...` / `IS NOT GREATER THAN ...` against
 literal values or decoder-backed integer fields, and
 `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
 decoder-backed integer fields. They can also assert
@@ -108,6 +110,9 @@ field's constructor tag against a literal, decoder-backed integer
 operand, or decoder-backed current-certificate integer field.
 Proposing predicates can assert
 `CURRENT-PROPOSAL-INDEX IS ...`,
+`CURRENT-PROPOSAL-INDEX IS LESS THAN ...`,
+`IS GREATER THAN ...`, `IS NOT LESS THAN ...`, and
+`IS NOT GREATER THAN ...`,
 `CURRENT-PROPOSAL CONSTR-TAG IS ...`, and
 `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They can
 also assert `CURRENT-PROPOSAL IS ...`, comparing the whole current
@@ -739,6 +744,9 @@ dependencies.
   `CURRENT-STAKE-CRED DATA-FIELD N`, and
   `CURRENT-VOTER DATA-FIELD N`, comparing `Data.I` fields to literal
   or decoder-backed integer operands.
+  Current cert/proposal index comparison theorems can assert the same
+  comparison words over `CURRENT-CERT-INDEX` and
+  `CURRENT-PROPOSAL-INDEX`.
   Input, reference-input, and output script-hash lovelace threshold
   and total theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH LOVELACE

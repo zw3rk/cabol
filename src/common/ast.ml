@@ -615,6 +615,7 @@ and blaster_predicate =
       int * comparison_op * operand
   | BlasterCurrentCertificateDataFieldConstrTagIs of int * operand
   | BlasterCurrentCertIndexIs of operand
+  | BlasterCurrentCertIndexCompare of comparison_op * operand
   | BlasterCurrentProposalActionIs of operand
   | BlasterCurrentProposalActionConstrTagIs of operand
   | BlasterCurrentProposalActionDataFieldEquals of int * operand
@@ -628,6 +629,7 @@ and blaster_predicate =
       int * comparison_op * operand
   | BlasterCurrentProposalDataFieldConstrTagIs of int * operand
   | BlasterCurrentProposalIndexIs of operand
+  | BlasterCurrentProposalIndexCompare of comparison_op * operand
   | BlasterCurrentStakeCredentialIs of operand
   | BlasterCurrentStakeCredentialConstrTagIs of operand
   | BlasterCurrentStakeCredentialKeyHashIs of operand

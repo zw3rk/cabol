@@ -5368,6 +5368,59 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster cert-index theorem fixture generation${NC}"
 
+cert_index_compare_src="test/contracts/blaster_cert_index_comparison_theorem_test.cabol"
+cert_index_compare_uplc="$TMPDIR/blaster_cert_index_comparison_theorem_test.uplc"
+cert_index_compare_project="$TMPDIR/blaster-cert-index-comparison"
+cert_index_compare_spec="$cert_index_compare_project/CabolBlaster/Spec.lean"
+cert_index_compare_theorems="$cert_index_compare_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$cert_index_compare_src" -o "$cert_index_compare_uplc" --blaster "$cert_index_compare_project" >/dev/null
+
+for path in \
+  "$cert_index_compare_project/lakefile.lean" \
+  "$cert_index_compare_project/lean-toolchain" \
+  "$cert_index_compare_project/CabolBlaster.lean" \
+  "$cert_index_compare_project/artifacts/blaster_cert_index_comparison_theorem_test.uplc" \
+  "$cert_index_compare_project/artifacts/blaster_cert_index_comparison_theorem_test.flat" \
+  "$cert_index_compare_project/artifacts/blaster_cert_index_comparison_theorem_test.single-cbor.hex" \
+  "$cert_index_compare_spec" \
+  "$cert_index_compare_theorems" \
+  "$cert_index_compare_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster cert-index comparison artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_max_cert_index_of_cert_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentCertIndexIntegerCompare' \
+  '| .CertifyingScript idx _ =>' \
+  'if cabolCompareInteger cmp idx expected then True else False'
+do
+  if ! grep -qF -- "$expected" "$cert_index_compare_spec"; then
+    echo -e "${RED}missing cert-index comparison Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_index_compare_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem cert_success_bounds_index' \
+  'CURRENT-CERT-INDEX IS NOT GREATER THAN MAX-CERT-INDEX OF CERT-REDEEMER' \
+  'cabolCurrentCertIndexIntegerCompare CabolIntegerComparison.notGreaterThan (cabolInteger_max_cert_index_of_cert_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$cert_index_compare_theorems"; then
+    echo -e "${RED}missing cert-index comparison Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_index_compare_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster cert-index comparison theorem fixture generation${NC}"
+
 cert_tag_src="test/contracts/blaster_cert_tag_theorem_test.cabol"
 cert_tag_uplc="$TMPDIR/blaster_cert_tag_theorem_test.uplc"
 cert_tag_project="$TMPDIR/blaster-cert-tag"
@@ -7019,6 +7072,10 @@ echo -e "${GREEN}✓ Blaster Lake datum-field comparison spec/obligations build$
 run_lake_project_targets "$current_data_field_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake current-data-field comparison spec/obligations build${NC}"
+
+run_lake_project_targets "$cert_index_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake cert-index comparison spec/obligations build${NC}"
 
 run_lake_project_targets "$cert_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 

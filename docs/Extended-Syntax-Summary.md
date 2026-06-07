@@ -177,6 +177,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   ACCOUNT-SCRIPT WITH DATUM-FIELD 0 IS LESS THAN 0 COUNT 1`,
   current raw-Data field comparisons such as
   `CURRENT-REDEEMER DATA-FIELD 0 IS NOT LESS THAN MINIMUM-BALANCE`,
+  current index comparisons such as
+  `CURRENT-CERT-INDEX IS NOT GREATER THAN MAX-CERT-INDEX`,
   current certificate data-field assertions such as
   `CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD`,
   whole current certificate assertions such as

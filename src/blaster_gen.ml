@@ -690,6 +690,10 @@ let show_predicate = function
         (show_operand expected)
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s" (show_operand expected)
+  | BlasterCurrentCertIndexCompare (op, expected) ->
+      Printf.sprintf "CURRENT-CERT-INDEX %s %s"
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentProposalActionIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-ACTION IS %s"
         (show_operand expected)
@@ -730,6 +734,10 @@ let show_predicate = function
         (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s" (show_operand expected)
+  | BlasterCurrentProposalIndexCompare (op, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL-INDEX %s %s"
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentStakeCredentialIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED IS %s" (show_operand expected)
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
@@ -850,7 +858,8 @@ let predicate_required_purpose = function
   | BlasterCurrentCertificateDataFieldEquals _
   | BlasterCurrentCertificateDataFieldCompare _
   | BlasterCurrentCertificateDataFieldConstrTagIs _
-  | BlasterCurrentCertIndexIs _ ->
+  | BlasterCurrentCertIndexIs _
+  | BlasterCurrentCertIndexCompare _ ->
       Some Certifying
   | BlasterCurrentProposalActionIs _
   | BlasterCurrentProposalActionConstrTagIs _
@@ -862,7 +871,8 @@ let predicate_required_purpose = function
   | BlasterCurrentProposalDataFieldEquals _
   | BlasterCurrentProposalDataFieldCompare _
   | BlasterCurrentProposalDataFieldConstrTagIs _
-  | BlasterCurrentProposalIndexIs _ ->
+  | BlasterCurrentProposalIndexIs _
+  | BlasterCurrentProposalIndexCompare _ ->
       Some Proposing
   | BlasterCurrentStakeCredentialIs _
   | BlasterCurrentStakeCredentialConstrTagIs _
@@ -2212,6 +2222,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentCertIndexIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentCertIndexCompare (_, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalActionIs expected ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalActionConstrTagIs expected ->
@@ -2233,6 +2245,8 @@ let placeholders_for_predicate ~program = function
   | BlasterCurrentProposalDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalIndexIs expected ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentProposalIndexCompare (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialIs expected ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
@@ -2389,6 +2403,7 @@ let datum_from_source_fields program = function
   | BlasterCurrentCertificateDataFieldCompare _
   | BlasterCurrentCertificateDataFieldConstrTagIs _
   | BlasterCurrentCertIndexIs _
+  | BlasterCurrentCertIndexCompare _
   | BlasterCurrentProposalActionIs _
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
@@ -2400,6 +2415,7 @@ let datum_from_source_fields program = function
   | BlasterCurrentProposalDataFieldCompare _
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _
+  | BlasterCurrentProposalIndexCompare _
   | BlasterCurrentStakeCredentialIs _
   | BlasterCurrentStakeCredentialConstrTagIs _
   | BlasterCurrentStakeCredentialKeyHashIs _
@@ -3603,6 +3619,15 @@ def cabolCurrentCertIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   | .CertifyingScript idx _ => idx = expected
   | _ => False
 
+def cabolCurrentCertIndexIntegerCompare
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .CertifyingScript idx _ =>
+      if cabolCompareInteger cmp idx expected then True else False
+  | _ => False
+
 def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction
@@ -3664,6 +3689,15 @@ def cabolCurrentProposalDataFieldConstrTagIs (idx : Nat) (expected : Integer) (c
 def cabolCurrentProposalIndexIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .ProposingScript idx _ => idx = expected
+  | _ => False
+
+def cabolCurrentProposalIndexIntegerCompare
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript idx _ =>
+      if cabolCompareInteger cmp idx expected then True else False
   | _ => False
 
 def cabolCurrentStakeCredentialConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
@@ -4537,6 +4571,11 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentCertIndexIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentCertIndexCompare (op, expected) ->
+      Printf.sprintf
+        "cabolCurrentCertIndexIntegerCompare %s (%s) ctx"
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterCurrentProposalActionConstrTagIs expected ->
       Printf.sprintf
         "cabolCurrentProposalActionConstrTagIs (%s) ctx"
@@ -4588,6 +4627,11 @@ let predicate_expr ~program = function
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf
         "cabolCurrentProposalIndexIs (%s) ctx"
+        (lean_integer_operand expected)
+  | BlasterCurrentProposalIndexCompare (op, expected) ->
+      Printf.sprintf
+        "cabolCurrentProposalIndexIntegerCompare %s (%s) ctx"
+        (lean_integer_comparison op)
         (lean_integer_operand expected)
   | BlasterCurrentStakeCredentialIs expected ->
       Printf.sprintf

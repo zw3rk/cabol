@@ -1204,6 +1204,10 @@ let show_blaster_predicate = function
   | BlasterCurrentCertIndexIs expected ->
       Printf.sprintf "CURRENT-CERT-INDEX IS %s"
         (show_operand expected)
+  | BlasterCurrentCertIndexCompare (op, expected) ->
+      Printf.sprintf "CURRENT-CERT-INDEX %s %s"
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentProposalActionIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-ACTION IS %s"
         (show_operand expected)
@@ -1245,6 +1249,10 @@ let show_blaster_predicate = function
         (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s"
+        (show_operand expected)
+  | BlasterCurrentProposalIndexCompare (op, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL-INDEX %s %s"
+        (show_theorem_comparison_op op)
         (show_operand expected)
   | BlasterCurrentStakeCredentialIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED IS %s"

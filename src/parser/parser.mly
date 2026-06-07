@@ -1011,6 +1011,18 @@ blaster_predicate:
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
             io)
     }
+  | current = IDENTIFIER op = blaster_integer_comparison expected = operand
+    {
+      match String.uppercase_ascii current with
+      | "CURRENT-CERT-INDEX" ->
+          BlasterCurrentCertIndexCompare (op, expected)
+      | "CURRENT-PROPOSAL-INDEX" ->
+          BlasterCurrentProposalIndexCompare (op, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected CURRENT-CERT-INDEX or CURRENT-PROPOSAL-INDEX before integer comparison, got %s"
+            current)
+    }
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with
