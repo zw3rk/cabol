@@ -463,6 +463,11 @@ command with `BLASTER_SMOKE_CASES=redeemer-field-tag-accepts` built all
 four generated Lean modules for
 `blaster_redeemer_field_tag_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the current-redeemer data-field constructor-tag
+acceptance theorem. Evidence recorded 2026-06-07: the same focused
+command with `BLASTER_SMOKE_CASES=redeemer-field-equals-accepts` built
+all four generated Lean modules for
+`blaster_redeemer_field_equals_accepts_theorem_test`; the theorem build
+reported `✅ Valid` for the current-redeemer data-field equality
 acceptance theorem. Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations

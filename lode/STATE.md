@@ -564,7 +564,12 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_redeemer_field_tag_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-redeemer
-    data-field constructor-tag acceptance theorem. The
+    data-field constructor-tag acceptance theorem. Verified 2026-06-07
+    as well: `BLASTER_SMOKE_CASES=redeemer-field-equals-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_redeemer_field_equals_accepts_theorem_test`;
+    the theorem build reported `✅ Valid` for the current-redeemer
+    data-field equality acceptance theorem. The
     `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
 
