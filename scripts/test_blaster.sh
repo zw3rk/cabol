@@ -5889,6 +5889,72 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster cert-data-field theorem fixture generation${NC}"
 
+cert_data_accepts_src="test/contracts/blaster_cert_data_field_accepts_theorem_test.cabol"
+cert_data_accepts_uplc="$TMPDIR/blaster_cert_data_field_accepts_theorem_test.uplc"
+cert_data_accepts_project="$TMPDIR/blaster-cert-data-field-accepts"
+cert_data_accepts_spec="$cert_data_accepts_project/CabolBlaster/Spec.lean"
+cert_data_accepts_theorems="$cert_data_accepts_project/CabolBlaster/Theorems.lean"
+cert_data_accepts_manifest="$cert_data_accepts_project/manifest.json"
+
+"$CABOL" compile "$cert_data_accepts_src" -o "$cert_data_accepts_uplc" --blaster "$cert_data_accepts_project" >/dev/null
+
+for path in \
+  "$cert_data_accepts_project/lakefile.lean" \
+  "$cert_data_accepts_project/lean-toolchain" \
+  "$cert_data_accepts_project/CabolBlaster.lean" \
+  "$cert_data_accepts_project/artifacts/blaster_cert_data_field_accepts_theorem_test.uplc" \
+  "$cert_data_accepts_project/artifacts/blaster_cert_data_field_accepts_theorem_test.flat" \
+  "$cert_data_accepts_project/artifacts/blaster_cert_data_field_accepts_theorem_test.single-cbor.hex" \
+  "$cert_data_accepts_spec" \
+  "$cert_data_accepts_theorems" \
+  "$cert_data_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster cert-data-field accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_cert_payload_of_cert_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolCurrentCertificatePathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .CertifyingScript _ cert => cabolDataPathField path (IsData.toData cert)' \
+  'def cabolCurrentCertificateDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$cert_data_accepts_spec"; then
+    echo -e "${RED}missing cert-data-field accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_data_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem cert_payload_implies_accepts' \
+  'cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_cert_data_field_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$cert_data_accepts_theorems"; then
+    echo -e "${RED}missing cert-data-field accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_data_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-CERT-DATA-FIELD-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_cert_data_field_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["CERT-PAYLOAD-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$cert_data_accepts_manifest"; then
+    echo -e "${RED}missing cert-data-field accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_data_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster cert-data-field accepts theorem fixture generation${NC}"
+
 cert_current_src="test/contracts/blaster_cert_current_certificate_fields_theorem_test.cabol"
 cert_current_uplc="$TMPDIR/blaster_cert_current_certificate_fields_theorem_test.uplc"
 cert_current_project="$TMPDIR/blaster-cert-current-certificate-fields"
@@ -8498,6 +8564,10 @@ echo -e "${GREEN}✓ Blaster Lake cert-index comparison spec/obligations build${
 run_lake_project_targets "$cert_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake cert-data-field spec/obligations build${NC}"
+
+run_lake_project_targets "$cert_data_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake cert-data-field accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$cert_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
