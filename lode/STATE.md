@@ -559,6 +559,19 @@ Current 2026-06-05 syntax / maintenance round:
     procedure-level `CURRENT-POLICY-ID` byte comparisons as
     Data-backed bytestring comparisons, unwrapping the preamble-bound
     `Data.B` value before `equalsByteString`.
+    `blaster_spending_utxo_accepts_theorem_test` is the fortieth
+    strict validator-backed predicate proof target: the spending
+    validator binds `CURRENT-SPENDING-UTXO` from the V3
+    `SpendingScript` preamble, accepts only when it equals selected
+    UTxO `EXPECTED-UTXO`, states `CURRENT-SPENDING-UTXO IS
+    EXPECTED-UTXO THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
+    under Lake. This adds strict proof coverage for
+    current-spending-UTxO acceptance from selected-UTxO assumptions.
+    The validator body uses field-wise TxOutRef checks because
+    Blaster preparation currently rejects the simplified Boolean shape
+    produced by whole-TxOutRef `equalsData`; direct procedure-side
+    TxOutRef `equalsData` lowering is covered by compiler unit and
+    negative tests.
     `blaster_cert_index_accepts_theorem_test` is the ninth strict
     validator-backed predicate proof target: the certifying validator
     accepts only when `CURRENT-CERT-INDEX` equals the decoder-backed
@@ -1085,12 +1098,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    thirty-nine projects, which validates thirty-nine validator-backed
+    forty projects, which validates forty validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the thirty-nine smoke labels) to run one focused strict project when
+    of the forty smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1135,7 +1148,12 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_policy_id_accepts_theorem_test`; the theorem
     build reported `✅ Valid` for the current-policy-id acceptance
-    theorem. Verified 2026-06-07 as well:
+    theorem. Verified 2026-06-08:
+    `BLASTER_SMOKE_CASES=spending-utxo-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_spending_utxo_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for the current-spending-UTxO
+    acceptance theorem. Verified 2026-06-07 as well:
     `BLASTER_SMOKE_CASES=cert-index-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_cert_index_accepts_theorem_test`; the theorem

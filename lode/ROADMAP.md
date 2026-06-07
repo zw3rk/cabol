@@ -495,6 +495,17 @@ under Lake. The supporting CPS fix treats procedure-level
 `CURRENT-POLICY-ID` byte comparisons as Data-backed bytestring
 comparisons, unwrapping the preamble-bound `Data.B` value before
 `equalsByteString`.
+`blaster_spending_utxo_accepts_theorem_test` is the fortieth strict
+validator-backed predicate proof target: the spending validator binds
+`CURRENT-SPENDING-UTXO` from the V3 `SpendingScript` preamble, accepts
+only when it equals selected UTxO `EXPECTED-UTXO`, states
+`CURRENT-SPENDING-UTXO IS EXPECTED-UTXO THEN SCRIPT ACCEPTS`, and
+reaches Blaster `Valid` under Lake. This adds strict proof coverage
+for current-spending-UTxO acceptance from selected-UTxO assumptions.
+The validator body uses field-wise TxOutRef checks because Blaster
+preparation currently rejects the simplified Boolean shape produced by
+whole-TxOutRef `equalsData`; direct procedure-side TxOutRef
+`equalsData` lowering is covered by compiler unit and negative tests.
 `blaster_cert_index_accepts_theorem_test` is the ninth strict
 validator-backed predicate proof target: the certifying validator
 accepts only when `CURRENT-CERT-INDEX` equals the decoder-backed
@@ -905,12 +916,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all thirty-nine
-projects, thereby validating thirty-nine validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all forty
+projects, thereby validating forty validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the thirty-nine smoke labels for focused Lake runs during proof work. Evidence
+the forty smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -948,6 +959,11 @@ theorem. Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=policy-id-accepts` built all four generated Lean
 modules for `blaster_policy_id_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-policy-id acceptance theorem.
+Evidence recorded 2026-06-08: the same focused command with
+`BLASTER_SMOKE_CASES=spending-utxo-accepts` built all four generated
+Lean modules for `blaster_spending_utxo_accepts_theorem_test`; the
+theorem build reported `✅ Valid` for the current-spending-UTxO
+acceptance theorem.
 Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=cert-index-accepts` built all four generated Lean
 modules for `blaster_cert_index_accepts_theorem_test`; the theorem
@@ -1566,9 +1582,10 @@ dependencies.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original CTF challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
-  CABOL contracts. Decision recorded 2026-06-06: for each translated
-  challenge, including the non-bank CTF levels, encode the defect
-  theorem within that challenge's corresponding `.cabol` source using its
+  CABOL contracts. Decision recorded 2026-06-06 and reaffirmed
+  2026-06-08: for each translated challenge, including the non-bank CTF
+  levels from Invariant-0/cardano-ctf, encode the defect theorem within
+  that challenge's corresponding `.cabol` source using its
   `VERIFICATION DIVISION` / `BLASTER SECTION`, then have
   `cabol compile --blaster` emit the proof project that demonstrates
   the specific defect for that source file. Keep those defect

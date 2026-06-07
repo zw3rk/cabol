@@ -4095,6 +4095,70 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster spending-utxo theorem fixture generation${NC}"
 
+spending_utxo_accepts_src="test/contracts/blaster_spending_utxo_accepts_theorem_test.cabol"
+spending_utxo_accepts_uplc="$TMPDIR/blaster_spending_utxo_accepts_theorem_test.uplc"
+spending_utxo_accepts_project="$TMPDIR/blaster-spending-utxo-accepts"
+spending_utxo_accepts_spec="$spending_utxo_accepts_project/CabolBlaster/Spec.lean"
+spending_utxo_accepts_theorems="$spending_utxo_accepts_project/CabolBlaster/Theorems.lean"
+spending_utxo_accepts_manifest="$spending_utxo_accepts_project/manifest.json"
+
+"$CABOL" compile "$spending_utxo_accepts_src" -o "$spending_utxo_accepts_uplc" --blaster "$spending_utxo_accepts_project" >/dev/null
+
+for path in \
+  "$spending_utxo_accepts_project/lakefile.lean" \
+  "$spending_utxo_accepts_project/lean-toolchain" \
+  "$spending_utxo_accepts_project/CabolBlaster.lean" \
+  "$spending_utxo_accepts_project/artifacts/blaster_spending_utxo_accepts_theorem_test.uplc" \
+  "$spending_utxo_accepts_project/artifacts/blaster_spending_utxo_accepts_theorem_test.flat" \
+  "$spending_utxo_accepts_project/artifacts/blaster_spending_utxo_accepts_theorem_test.single-cbor.hex" \
+  "$spending_utxo_accepts_spec" \
+  "$spending_utxo_accepts_theorems" \
+  "$spending_utxo_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster spending-utxo accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000", txOutRefIdx := 1 }' \
+  'def cabolCurrentSpendingUtxoIs' \
+  '| .SpendingScript ref _ => ref = expected'
+do
+  if ! grep -qF -- "$expected" "$spending_utxo_accepts_spec"; then
+    echo -e "${RED}missing spending-utxo accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$spending_utxo_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spending_utxo_implies_accepts' \
+  'cabolCurrentSpendingUtxoIs cabolUtxoRef_expected_utxo ctx' \
+  'isSuccessful (applied_blaster_spending_utxo_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$spending_utxo_accepts_theorems"; then
+    echo -e "${RED}missing spending-utxo accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$spending_utxo_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-SPENDING-UTXO-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_spending_utxo_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["SPENDING-UTXO-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$spending_utxo_accepts_manifest"; then
+    echo -e "${RED}missing spending-utxo accepts manifest text:${NC} $expected" >&2
+    sed 's/^/  /' "$spending_utxo_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster spending-utxo accepts theorem fixture generation${NC}"
+
 outputs_script_src="test/contracts/blaster_outputs_at_script_theorem_test.cabol"
 outputs_script_uplc="$TMPDIR/blaster_outputs_at_script_theorem_test.uplc"
 outputs_script_project="$TMPDIR/blaster-outputs-at-script"
@@ -9285,6 +9349,10 @@ echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-script spec/obligations bu
 run_lake_project_targets "$spending_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake spending-utxo spec/obligations build${NC}"
+
+run_lake_project_targets "$spending_utxo_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake spending-utxo accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_script_project" CabolBlaster.Spec CabolBlaster.Obligations
 

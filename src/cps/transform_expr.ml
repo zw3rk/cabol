@@ -172,6 +172,7 @@ and transform_operand ctx = function
             match key_op with
             | Cabol_common.Ast.OpIdentifier id ->
                 id = "CURRENT-POLICY-ID"
+                || id = "CURRENT-SPENDING-UTXO"
                 || id = "CURRENT-CERTIFICATE"
                 || id = "CURRENT-STAKE-CRED"
                 || id = "CURRENT-VOTER"
@@ -634,6 +635,7 @@ and transform_operand ctx = function
           match op with
           | Cabol_common.Ast.OpIdentifier id ->
               id = "CURRENT-POLICY-ID"
+              || id = "CURRENT-SPENDING-UTXO"
               || id = "CURRENT-CERTIFICATE"
               || id = "CURRENT-STAKE-CRED"
               || id = "CURRENT-VOTER"
@@ -858,6 +860,7 @@ and transform_operand ctx = function
                match op with
                | Cabol_common.Ast.OpIdentifier id ->
                    id = "CURRENT-POLICY-ID"
+                   || id = "CURRENT-SPENDING-UTXO"
                    || List.mem id ctx.select_utxo_names
                    || List.mem id ctx.select_script_names
                    || Field_resolver.find_field_hierarchical
@@ -886,6 +889,7 @@ and transform_operand ctx = function
                match op with
                | Cabol_common.Ast.OpIdentifier id ->
                    id = "CURRENT-POLICY-ID"
+                   || id = "CURRENT-SPENDING-UTXO"
                    || List.mem id ctx.select_utxo_names
                    || List.mem id ctx.select_script_names
                    || Field_resolver.find_field_hierarchical
@@ -976,6 +980,12 @@ let is_bytestring_expr ctx expr =
        | None -> false)
   | _ -> false
 
+let is_txoutref_data_expr ctx expr =
+  match expr.node with
+  | AEOperand (OpIdentifier id) ->
+      id = "CURRENT-SPENDING-UTXO" || List.mem id ctx.select_utxo_names
+  | _ -> false
+
 (** Optionally wrap a variable with UnIData if it holds a Data value *)
 let maybe_unwrap_int needs_unwrap var_name body =
   if needs_unwrap then
@@ -1033,6 +1043,7 @@ let lift_operand_to_data ctx op =
            integers (the preamble applies UnIData), so they are NOT
            in this list. *)
         id = "CURRENT-POLICY-ID"
+        || id = "CURRENT-SPENDING-UTXO"
         || id = "CURRENT-CERTIFICATE"
         || id = "CURRENT-STAKE-CRED"
         || id = "CURRENT-VOTER"
@@ -1212,10 +1223,22 @@ let rec transform_condition ctx cond =
       let k = fresh_cont "cmp" in
       let cmp_result = fresh_var "cmp_result" in
       let either_bs = is_bytestring_expr ctx left || is_bytestring_expr ctx right in
+      let either_txoutref =
+        is_txoutref_data_expr ctx left || is_txoutref_data_expr ctx right
+      in
+      if either_txoutref then
+        (match op with
+         | Equal | NotEqual -> ()
+         | LessThan | NotLessThan | GreaterThan | NotGreaterThan ->
+             Error.raise (UnsupportedPattern
+               "CURRENT-SPENDING-UTXO and UTXO-REFERENCE operands only \
+                support equality comparisons in procedure conditions"));
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
       let wrap_operands body_fn =
-        if either_bs then
+        if either_txoutref then
+          body_fn x y
+        else if either_bs then
           (* Symmetric to the integer path: PUnBData a LINKAGE
              Data operand so PEqualsByteString sees a native
              ByteString (#135). *)
@@ -1227,7 +1250,11 @@ let rec transform_condition ctx cond =
             maybe_unwrap_int right_is_data y (fun y_ref ->
               body_fn x_ref y_ref))
       in
-      let eq_op = if either_bs then PEqualsByteString else PEq in
+      let eq_op =
+        if either_txoutref then PEqualsData
+        else if either_bs then PEqualsByteString
+        else PEq
+      in
       let lt_op = if either_bs then PLessThanByteString else PLt in
       (* Bind [k] as the identity continuation so the resulting CPS
          term is closed under the "every cont reference is bound"

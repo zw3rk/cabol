@@ -205,6 +205,51 @@ END CONTRACT POLICY-ID-BYTE-COMPARE.
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
 
+let test_current_spending_utxo_compare_uses_equals_data _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SPENDING-UTXO-DATA-COMPARE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT EXPECTED-UTXO ASSIGN TO
+        UTXO-REFERENCE
+        "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000#1".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    IF CURRENT-SPENDING-UTXO IS EQUAL TO EXPECTED-UTXO
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "wrong spending utxo"
+    END-IF.
+
+END CONTRACT SPENDING-UTXO-DATA-COMPARE.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      let equals_data_count =
+        count_primop Cabol_cps.Cps_ast.PEqualsData cps.body
+      in
+      assert_bool
+        "CURRENT-SPENDING-UTXO comparison should use equalsData"
+        (equals_data_count >= 1)
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -213,6 +258,8 @@ let suite =
     "reference input script hash literal regression" >:: test_reference_input_script_hash_literal_regression;
     "current policy id byte compare unwraps both operands"
     >:: test_current_policy_id_byte_compare_unwraps_both_operands;
+    "current spending utxo compare uses equalsData"
+    >:: test_current_spending_utxo_compare_uses_equals_data;
   ]
 
 let () = run_test_tt_main suite

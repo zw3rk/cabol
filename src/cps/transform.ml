@@ -2329,12 +2329,14 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
       (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)] *)
       bind_primop PUnConstrData [TVar "v3_scriptInfo"] "v3_si_pair" (
         bind_primop PSndPair [TVar "v3_si_pair"] "v3_si_fields" (
-          bind_primop PTailList [TVar "v3_si_fields"] "v3_si_tail" (
-            bind_primop PHeadList [TVar "v3_si_tail"] "v3_maybeDatum" (
-              bind_primop PUnConstrData [TVar "v3_maybeDatum"] "v3_md_pair" (
-                bind_primop PSndPair [TVar "v3_md_pair"] "v3_md_fields" (
-                  bind_primop PHeadList [TVar "v3_md_fields"] datum_var
-                    body
+          bind_primop PHeadList [TVar "v3_si_fields"] "CURRENT-SPENDING-UTXO" (
+            bind_primop PTailList [TVar "v3_si_fields"] "v3_si_tail" (
+              bind_primop PHeadList [TVar "v3_si_tail"] "v3_maybeDatum" (
+                bind_primop PUnConstrData [TVar "v3_maybeDatum"] "v3_md_pair" (
+                  bind_primop PSndPair [TVar "v3_md_pair"] "v3_md_fields" (
+                    bind_primop PHeadList [TVar "v3_md_fields"] datum_var
+                      body
+                  )
                 )
               )
             )

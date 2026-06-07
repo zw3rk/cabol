@@ -1059,6 +1059,38 @@ END-THEOREM.
 END CONTRACT bad-input-script-asset-metric.
 |}
 
+let test_current_spending_utxo_ordering_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected CURRENT-SPENDING-UTXO ordering comparison to fail"
+{|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. bad-current-spending-utxo-order.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT EXPECTED-UTXO ASSIGN TO
+        UTXO-REFERENCE
+        "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000#1".
+DATA DIVISION.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    IF CURRENT-SPENDING-UTXO IS LESS THAN EXPECTED-UTXO
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "wrong spending utxo"
+    END-IF.
+END CONTRACT bad-current-spending-utxo-order.
+|}
+
 let suite =
   "Negative Tests" >::: [
     (* Parse error tests *)
@@ -1128,6 +1160,8 @@ let suite =
     "current policy data-field unsupported" >:: test_current_policy_data_field_unsupported;
     "input script asset metric rejected" >::
       test_inputs_at_script_asset_metric_rejected;
+    "current spending utxo ordering rejected" >::
+      test_current_spending_utxo_ordering_rejected;
   ]
 
 let () =
