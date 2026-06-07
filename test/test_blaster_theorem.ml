@@ -6027,6 +6027,76 @@ END-THEOREM.
 END CONTRACT BLASTER-CURRENT-REDEEMER-DATA-FIELD-BAD-TAG-THEOREM-TEST.
 |}
 
+let current_redeemer_selected_datum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM "payload".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-SELECTED-DATUM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST.
+|}
+
+let current_redeemer_selected_datum_bad_integer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-BAD-INTEGER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM "payload".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-SELECTED-DATUM-AS-TAG.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER DATA-FIELD 0 CONSTR-TAG IS EXPECTED-PAYLOAD.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-BAD-INTEGER-THEOREM-TEST.
+|}
+
 let parse code =
   match Cabol_parser.Parse.parse_string ~filename:"blaster_test.cabol" code with
   | Ok program -> program
@@ -6887,6 +6957,33 @@ let test_generator_rejects_current_redeemer_data_field_bad_tag _ =
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_current_redeemer_selected_datum _ =
+  let program = parse current_redeemer_selected_datum_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_current_redeemer_selected_datum.single-cbor.hex"
+  in
+  assert_contains rendered "SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM";
+  assert_contains rendered
+    "CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD";
+  assert_contains spec
+    "def cabolData_expected_payload (ctx : ScriptContext) : Data :=";
+  assert_contains spec "Data.B \"payload\"";
+  assert_contains lean
+    "cabolCurrentRedeemerDataFieldEquals 0 (cabolData_expected_payload ctx) ctx";
+  assert_not_contains spec "opaque cabolData_expected_payload"
+
+let test_generator_rejects_selected_datum_as_integer _ =
+  let program = parse current_redeemer_selected_datum_bad_integer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand EXPECTED-PAYLOAD is used as Integer, but selected binding is DATUM")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_ambiguous_datum_redeemer_field _ =
@@ -10028,6 +10125,10 @@ let suite =
       test_generated_spec_lowers_current_redeemer_data_fields;
     "generator_rejects_current_redeemer_data_field_bad_tag" >::
       test_generator_rejects_current_redeemer_data_field_bad_tag;
+    "generated_current_redeemer_selected_datum" >::
+      test_generated_current_redeemer_selected_datum;
+    "generator_rejects_selected_datum_as_integer" >::
+      test_generator_rejects_selected_datum_as_integer;
     "generator_rejects_ambiguous_datum_redeemer_field" >::
       test_generator_rejects_ambiguous_datum_redeemer_field;
     "generated_spec_decodes_qualified_fields" >::

@@ -645,7 +645,9 @@ dependencies.
   `ASSET-NAME`, and `DATUM-HASH` constants are valid bytes operands
   for Blaster theorem predicates, and selected `ASSET-NAME` constants
   are valid `TokenName` operands for asset predicates such as
-  `MINT CONTAINING ASSET ...`.
+  `MINT CONTAINING ASSET ...`. Selected `DATUM` constants lower as
+  `Data.B` operands for raw `Data` theorem predicates such as
+  `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`.
   Reference-input script-hash theorems can assert
   `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
   `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...

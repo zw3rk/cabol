@@ -390,6 +390,7 @@ type select_stmt =
   | SelectKeyHash of identifier * literal (* name, key-hash *)
   | SelectBytes of identifier * select_bytes_kind * literal
       (* name, bytes-kind, value *)
+  | SelectData of identifier * literal (* name, Data.B literal *)
   | SelectUtxo of identifier * literal (* name, utxo-reference *)
   | SelectReferenceInput of identifier * script_hash_target * reference_input_filter list
     (** SELECT name ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH <target> —

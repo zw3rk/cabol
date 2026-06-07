@@ -877,7 +877,7 @@ let selected_utxo_refs program =
   program.environment.node.reference_inputs
   |> List.filter_map (function
        | SelectUtxo (name, ref_id) -> Some (name, ref_id)
-       | SelectScript _ | SelectKeyHash _ | SelectBytes _
+       | SelectScript _ | SelectKeyHash _ | SelectBytes _ | SelectData _
        | SelectReferenceInput _ -> None)
 
 let find_selected_utxo program name =
@@ -887,7 +887,7 @@ let selected_script_hashes program =
   program.environment.node.reference_scripts
   |> List.filter_map (function
        | SelectScript (name, hash) -> Some (name, hash)
-       | SelectKeyHash _ | SelectBytes _ | SelectUtxo _
+       | SelectKeyHash _ | SelectBytes _ | SelectData _ | SelectUtxo _
        | SelectReferenceInput _ -> None)
 
 let find_selected_script_hash program name =
@@ -897,7 +897,7 @@ let selected_key_hashes program =
   program.environment.node.reference_scripts
   |> List.filter_map (function
        | SelectKeyHash (name, hash) -> Some (name, hash)
-       | SelectScript _ | SelectBytes _ | SelectUtxo _
+       | SelectScript _ | SelectBytes _ | SelectData _ | SelectUtxo _
        | SelectReferenceInput _ -> None)
 
 let find_selected_key_hash program name =
@@ -907,12 +907,22 @@ let selected_byte_constants program =
   program.environment.node.reference_scripts
   |> List.filter_map (function
        | SelectBytes (name, kind, value) -> Some (name, kind, value)
-       | SelectScript _ | SelectKeyHash _ | SelectUtxo _
+       | SelectScript _ | SelectKeyHash _ | SelectData _ | SelectUtxo _
        | SelectReferenceInput _ -> None)
 
 let find_selected_byte_constant program name =
   selected_byte_constants program
   |> List.find_opt (fun (selected_name, _, _) -> selected_name = name)
+
+let selected_data_constants program =
+  program.environment.node.reference_scripts
+  |> List.filter_map (function
+       | SelectData (name, value) -> Some (name, value)
+       | SelectScript _ | SelectKeyHash _ | SelectBytes _ | SelectUtxo _
+       | SelectReferenceInput _ -> None)
+
+let find_selected_data_constant program name =
+  selected_data_constants program |> List.assoc_opt name
 
 let show_select_bytes_kind = function
   | SelectPolicyId -> "POLICY-ID"
@@ -924,12 +934,14 @@ type selected_binding_kind =
   | SelectedScriptHash
   | SelectedKeyHash
   | SelectedByteConstant of select_bytes_kind
+  | SelectedData
 
 let show_selected_binding_kind = function
   | SelectedUtxoRef -> "UTXO-REFERENCE"
   | SelectedScriptHash -> "SCRIPT-HASH"
   | SelectedKeyHash -> "KEY-HASH"
   | SelectedByteConstant kind -> show_select_bytes_kind kind
+  | SelectedData -> "DATUM"
 
 let selected_binding_kind program name =
   match find_selected_utxo program name with
@@ -941,8 +953,11 @@ let selected_binding_kind program name =
            (match find_selected_key_hash program name with
             | Some _ -> Some SelectedKeyHash
             | None ->
-                find_selected_byte_constant program name
-                |> Option.map (fun (_, kind, _) -> SelectedByteConstant kind)))
+                (match find_selected_byte_constant program name with
+                 | Some (_, kind, _) -> Some (SelectedByteConstant kind)
+                 | None ->
+                     Option.map (fun _ -> SelectedData)
+                       (find_selected_data_constant program name))))
 
 let selected_binding_kind_of_operand program = function
   | OpIdentifier id -> selected_binding_kind program id
@@ -2285,22 +2300,40 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let data_decls =
+    let data_decl_for_field operand theorem_field_source theorem_field_path =
+      Printf.sprintf
+        "def %s (ctx : ScriptContext) : Data :=\n  match %s %s ctx with\n  | some value => value\n  | none => Data.Constr 0 []"
+        (placeholder_data_operand_name operand)
+        (lean_data_path_accessor theorem_field_source)
+        (lean_nat_list theorem_field_path)
+    in
     datas
     |> List.map (fun operand ->
-         match theorem_field_for_operand program operand with
-         | Some { theorem_field_source; theorem_field_path; _ } ->
+         match operand with
+         | OpIdentifier id
+           when Option.is_some (find_selected_data_constant program id) ->
+             let value =
+               match find_selected_data_constant program id with
+               | Some value -> value
+               | None -> assert false
+             in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : Data :=\n  match %s %s ctx with\n  | some value => value\n  | none => Data.Constr 0 []"
+               "def %s (ctx : ScriptContext) : Data :=\n  Data.B %s"
                (placeholder_data_operand_name operand)
-               (lean_data_path_accessor theorem_field_source)
-               (lean_nat_list theorem_field_path)
-         | None ->
-             (match selected_binding_kind_of_operand program operand with
-              | Some selected_kind ->
-                  fail_selected_binding_type ~operand ~selected_kind
-                    ~expected:"Data"
+               (lean_string value)
+         | _ ->
+             (match theorem_field_for_operand program operand with
+              | Some { theorem_field_source; theorem_field_path; _ } ->
+                  data_decl_for_field operand theorem_field_source
+                    theorem_field_path
               | None ->
-                  fail_unsupported_theorem_operand ~operand ~expected:"Data"))
+                  (match selected_binding_kind_of_operand program operand with
+                   | Some selected_kind ->
+                       fail_selected_binding_type ~operand ~selected_kind
+                         ~expected:"Data"
+                   | None ->
+                       fail_unsupported_theorem_operand ~operand
+                         ~expected:"Data")))
     |> String.concat "\n"
   in
   let selected_utxo_decls =

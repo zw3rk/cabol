@@ -100,6 +100,7 @@ This document summarizes the extended CABOL syntax features that have been imple
       SELECT NFT-POLICY ASSIGN TO POLICY-ID "abcdef...".
       SELECT NFT-NAME ASSIGN TO ASSET-NAME "POOL".
       SELECT STATE-DATUM-HASH ASSIGN TO DATUM-HASH "abcdef...".
+      SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM "payload".
 
   THEOREM VOTE-SUCCESS-USES-SIGNER.
      FOR VOTING.
@@ -112,6 +113,12 @@ This document summarizes the extended CABOL syntax features that have been imple
      IF SCRIPT ACCEPTS
         THEN MINT CONTAINING ASSET NFT-POLICY NFT-NAME
              TOTAL-QUANTITY 1.
+  END-THEOREM.
+
+  THEOREM SPEND-SUCCESS-USES-PAYLOAD.
+     FOR SPENDING.
+     IF SCRIPT ACCEPTS
+        THEN CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD.
   END-THEOREM.
   ```
   Defect/exploit-style obligations can use the opposite implication:

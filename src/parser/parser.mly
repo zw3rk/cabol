@@ -215,20 +215,25 @@ select_script_statement:
     { SelectScript (id, hash) }
   | SELECT id = IDENTIFIER ASSIGN TO KEY_HASH hash = STRING_LITERAL DOT
     { SelectKeyHash (id, hash) }
-  | SELECT id = IDENTIFIER ASSIGN TO kind = select_bytes_kind
+  | SELECT id = IDENTIFIER ASSIGN TO kind = select_literal_kind
       value = STRING_LITERAL DOT
-    { SelectBytes (id, kind, value) }
+    {
+      match kind with
+      | `Bytes kind -> SelectBytes (id, kind, value)
+      | `Data -> SelectData (id, value)
+    }
 
-select_bytes_kind:
+select_literal_kind:
   | kind = IDENTIFIER
     {
       match String.uppercase_ascii kind with
-      | "POLICY-ID" -> SelectPolicyId
-      | "ASSET-NAME" -> SelectAssetName
-      | "DATUM-HASH" -> SelectDatumHash
+      | "POLICY-ID" -> `Bytes SelectPolicyId
+      | "ASSET-NAME" -> `Bytes SelectAssetName
+      | "DATUM-HASH" -> `Bytes SelectDatumHash
+      | "DATUM" -> `Data
       | _ ->
           failwith (Printf.sprintf
-            "Expected POLICY-ID, ASSET-NAME, or DATUM-HASH after SELECT ... ASSIGN TO, got %s"
+            "Expected POLICY-ID, ASSET-NAME, DATUM-HASH, or DATUM after SELECT ... ASSIGN TO, got %s"
             kind)
     }
 

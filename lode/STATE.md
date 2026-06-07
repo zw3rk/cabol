@@ -178,7 +178,9 @@ Current 2026-06-05 syntax / maintenance round:
     `POLICY-ID`, `ASSET-NAME`, and `DATUM-HASH` constants are valid
     bytes operands for Blaster theorem predicates; selected
     `ASSET-NAME` constants are also valid `TokenName` operands for
-    asset predicates. They can also
+    asset predicates. Selected `DATUM` constants lower as `Data.B`
+    operands for raw `Data` theorem predicates such as
+    `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`. They can also
     assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
     `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
     fields inside the current voter's raw Plutus `Data`. Voting theorem

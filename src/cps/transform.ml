@@ -2424,6 +2424,8 @@ let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
     | Cabol_common.Ast.SelectBytes
         (name, Cabol_common.Ast.SelectAssetName, value) ->
         bind_byte_string name value acc
+    | Cabol_common.Ast.SelectData (name, value) ->
+        bind_byte_string name value acc
     | Cabol_common.Ast.SelectBytes
         (name, Cabol_common.Ast.SelectPolicyId, value)
     | Cabol_common.Ast.SelectBytes
@@ -2472,6 +2474,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | Cabol_common.Ast.SelectScript (name, _) -> Some name
       | Cabol_common.Ast.SelectKeyHash (name, _) -> Some name
       | Cabol_common.Ast.SelectBytes (name, _, _) -> Some name
+      | Cabol_common.Ast.SelectData (name, _) -> Some name
       | _ -> None)
       prog.environment.node.reference_scripts
   in

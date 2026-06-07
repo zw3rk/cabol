@@ -535,6 +535,10 @@ let show_select_bytes (name, kind, value) =
     (show_select_bytes_kind kind)
     value
 
+(** Show selected Data constants *)
+let show_select_data (name, value) =
+  Printf.sprintf "SELECT %s ASSIGN TO DATUM \"%s\"." name value
+
 (** Show select statement for reference inputs *)
 let show_select_utxo (name, ref_id) =
   Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE \"%s\"." name ref_id
@@ -563,6 +567,7 @@ let show_select_stmt = function
   | SelectScript (name, hash) -> show_select_script (name, hash)
   | SelectKeyHash (name, hash) -> show_select_key_hash (name, hash)
   | SelectBytes (name, kind, value) -> show_select_bytes (name, kind, value)
+  | SelectData (name, value) -> show_select_data (name, value)
   | SelectUtxo (name, ref_id) -> show_select_utxo (name, ref_id)
   | SelectReferenceInput (name, hash, filters) ->
       show_select_reference_input (name, hash, filters)
