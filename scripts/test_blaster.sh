@@ -8505,6 +8505,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter-data-field accepts theorem fixture generation${NC}"
 
+voter_data_compare_accepts_src="test/contracts/blaster_voter_data_field_compare_accepts_theorem_test.cabol"
+voter_data_compare_accepts_uplc="$TMPDIR/blaster_voter_data_field_compare_accepts_theorem_test.uplc"
+voter_data_compare_accepts_project="$TMPDIR/blaster-voter-data-field-compare-accepts"
+voter_data_compare_accepts_spec="$voter_data_compare_accepts_project/CabolBlaster/Spec.lean"
+voter_data_compare_accepts_theorems="$voter_data_compare_accepts_project/CabolBlaster/Theorems.lean"
+voter_data_compare_accepts_manifest="$voter_data_compare_accepts_project/manifest.json"
+
+"$CABOL" compile "$voter_data_compare_accepts_src" -o "$voter_data_compare_accepts_uplc" --blaster "$voter_data_compare_accepts_project" >/dev/null
+
+for path in \
+  "$voter_data_compare_accepts_project/lakefile.lean" \
+  "$voter_data_compare_accepts_project/lean-toolchain" \
+  "$voter_data_compare_accepts_project/CabolBlaster.lean" \
+  "$voter_data_compare_accepts_project/artifacts/blaster_voter_data_field_compare_accepts_theorem_test.uplc" \
+  "$voter_data_compare_accepts_project/artifacts/blaster_voter_data_field_compare_accepts_theorem_test.flat" \
+  "$voter_data_compare_accepts_project/artifacts/blaster_voter_data_field_compare_accepts_theorem_test.single-cbor.hex" \
+  "$voter_data_compare_accepts_spec" \
+  "$voter_data_compare_accepts_theorems" \
+  "$voter_data_compare_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter-data-field-compare accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_voter_credential_lower_bound_of_vote_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .VotingScript voter => cabolDataPathField path (IsData.toData voter)' \
+  'def cabolDataIntegerCompare' \
+  'def cabolCurrentVoterDataFieldIntegerCompare'
+do
+  if ! grep -qF -- "$expected" "$voter_data_compare_accepts_spec"; then
+    echo -e "${RED}missing voter-data-field-compare accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_compare_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem voter_credential_value_bound_implies_accepts' \
+  'cabolCurrentVoterDataFieldIntegerCompare 0 CabolIntegerComparison.notLessThan (cabolInteger_voter_credential_lower_bound_of_vote_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_voter_data_field_compare_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$voter_data_compare_accepts_theorems"; then
+    echo -e "${RED}missing voter-data-field-compare accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_compare_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-DATA-FIELD-COMPARE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_data_field_compare_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTER-CREDENTIAL-VALUE-BOUND-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$voter_data_compare_accepts_manifest"; then
+    echo -e "${RED}missing voter-data-field-compare accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_compare_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter-data-field-compare accepts theorem fixture generation${NC}"
+
 voter_data_tag_accepts_src="test/contracts/blaster_voter_data_field_tag_accepts_theorem_test.cabol"
 voter_data_tag_accepts_uplc="$TMPDIR/blaster_voter_data_field_tag_accepts_theorem_test.uplc"
 voter_data_tag_accepts_project="$TMPDIR/blaster-voter-data-field-tag-accepts"
@@ -9238,6 +9305,10 @@ echo -e "${GREEN}✓ Blaster Lake stake-credential-current-fields spec/obligatio
 run_lake_project_targets "$voter_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake voter-data-field spec/obligations build${NC}"
+
+run_lake_project_targets "$voter_data_compare_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter-data-field-compare accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$voter_data_tag_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 

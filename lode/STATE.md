@@ -699,6 +699,15 @@ Current 2026-06-05 syntax / maintenance round:
     and reaches Blaster `Valid` under Lake. This adds strict proof
     coverage for current-voter data-field equality, not just its raw
     constructor tag.
+    `blaster_voter_data_field_compare_accepts_theorem_test` is the
+    thirty-seventh strict validator-backed predicate proof target: the
+    voting validator extracts `CURRENT-VOTER` field 0 with `CALL
+    "data-constr-field-int"`, accepts only when it is not less than the
+    decoder-backed redeemer integer field, states `CURRENT-VOTER
+    DATA-FIELD 0 IS NOT LESS THAN VOTER-CREDENTIAL-LOWER-BOUND OF
+    VOTE-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
+    under Lake. This adds strict proof coverage for current-voter
+    data-field integer-comparison predicates.
     `blaster_proposal_data_field_accepts_theorem_test` is the
     twenty-fourth strict validator-backed predicate proof target: the
     proposing validator extracts `CURRENT-PROPOSAL` field 1 with
@@ -1048,6 +1057,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_stake_credential_data_field_tag_accepts_theorem_test`, and
     `blaster_voter_tag_accepts_theorem_test`, and
     `blaster_voter_data_field_accepts_theorem_test`, and
+    `blaster_voter_data_field_compare_accepts_theorem_test`, and
     `blaster_voter_data_field_tag_accepts_theorem_test`, and
     `blaster_voter_committee_script_hash_accepts_theorem_test`, and
     `blaster_voter_committee_key_hash_accepts_theorem_test`, and
@@ -1057,12 +1067,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    thirty-six projects, which validates thirty-six validator-backed
+    thirty-seven projects, which validates thirty-seven validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the thirty-six smoke labels) to run one focused strict project when
+    of the thirty-seven smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1264,6 +1274,12 @@ Current 2026-06-05 syntax / maintenance round:
     modules for `blaster_voter_data_field_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-voter data-field
     equality acceptance theorem. Verified 2026-06-08:
+    `BLASTER_SMOKE_CASES=voter-data-field-compare-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_voter_data_field_compare_accepts_theorem_test`;
+    the theorem build reported `✅ Valid` for the current-voter
+    data-field integer-comparison acceptance theorem. Verified
+    2026-06-08:
     `BLASTER_SMOKE_CASES=voter-data-field-tag-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_voter_data_field_tag_accepts_theorem_test`;

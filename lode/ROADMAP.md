@@ -628,6 +628,15 @@ reports that it equals the decoder-backed redeemer data field, states
 VOTE-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
 Lake. This adds strict proof coverage for current-voter data-field
 equality, not just its raw constructor tag.
+`blaster_voter_data_field_compare_accepts_theorem_test` is the
+thirty-seventh strict validator-backed predicate proof target: the
+voting validator extracts `CURRENT-VOTER` field 0 with `CALL
+"data-constr-field-int"`, accepts only when it is not less than the
+decoder-backed redeemer integer field, states `CURRENT-VOTER
+DATA-FIELD 0 IS NOT LESS THAN VOTER-CREDENTIAL-LOWER-BOUND OF
+VOTE-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid` under
+Lake. This adds strict proof coverage for current-voter data-field
+integer-comparison predicates.
 `blaster_proposal_data_field_accepts_theorem_test` is the
 twenty-fourth strict validator-backed predicate proof target: the
 proposing validator extracts `CURRENT-PROPOSAL` field 1 with
@@ -867,6 +876,7 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_stake_credential_data_field_tag_accepts_theorem_test`, and
 `blaster_voter_tag_accepts_theorem_test`, and
 `blaster_voter_data_field_accepts_theorem_test`, and
+`blaster_voter_data_field_compare_accepts_theorem_test`, and
 `blaster_voter_data_field_tag_accepts_theorem_test`, and
 `blaster_voter_committee_script_hash_accepts_theorem_test`, and
 `blaster_voter_committee_key_hash_accepts_theorem_test`, and
@@ -876,12 +886,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all thirty-six
-projects, thereby validating thirty-six validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all thirty-seven
+projects, thereby validating thirty-seven validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the thirty-six smoke labels for focused Lake runs during proof work. Evidence
+the thirty-seven smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -1074,6 +1084,12 @@ generated Lean modules for
 `blaster_voter_data_field_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the current-voter data-field equality
 acceptance theorem.
+Evidence recorded 2026-06-08: the same focused command with
+`BLASTER_SMOKE_CASES=voter-data-field-compare-accepts` built all four
+generated Lean modules for
+`blaster_voter_data_field_compare_accepts_theorem_test`; the theorem
+build reported `✅ Valid` for the current-voter data-field
+integer-comparison acceptance theorem.
 Evidence recorded 2026-06-08: the same focused command with
 `BLASTER_SMOKE_CASES=voter-data-field-tag-accepts` built all four
 generated Lean modules for
