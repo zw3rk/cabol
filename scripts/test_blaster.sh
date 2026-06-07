@@ -8237,6 +8237,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter-data-field accepts theorem fixture generation${NC}"
 
+voter_data_tag_accepts_src="test/contracts/blaster_voter_data_field_tag_accepts_theorem_test.cabol"
+voter_data_tag_accepts_uplc="$TMPDIR/blaster_voter_data_field_tag_accepts_theorem_test.uplc"
+voter_data_tag_accepts_project="$TMPDIR/blaster-voter-data-field-tag-accepts"
+voter_data_tag_accepts_spec="$voter_data_tag_accepts_project/CabolBlaster/Spec.lean"
+voter_data_tag_accepts_theorems="$voter_data_tag_accepts_project/CabolBlaster/Theorems.lean"
+voter_data_tag_accepts_manifest="$voter_data_tag_accepts_project/manifest.json"
+
+"$CABOL" compile "$voter_data_tag_accepts_src" -o "$voter_data_tag_accepts_uplc" --blaster "$voter_data_tag_accepts_project" >/dev/null
+
+for path in \
+  "$voter_data_tag_accepts_project/lakefile.lean" \
+  "$voter_data_tag_accepts_project/lean-toolchain" \
+  "$voter_data_tag_accepts_project/CabolBlaster.lean" \
+  "$voter_data_tag_accepts_project/artifacts/blaster_voter_data_field_tag_accepts_theorem_test.uplc" \
+  "$voter_data_tag_accepts_project/artifacts/blaster_voter_data_field_tag_accepts_theorem_test.flat" \
+  "$voter_data_tag_accepts_project/artifacts/blaster_voter_data_field_tag_accepts_theorem_test.single-cbor.hex" \
+  "$voter_data_tag_accepts_spec" \
+  "$voter_data_tag_accepts_theorems" \
+  "$voter_data_tag_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter-data-field-tag accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_voter_credential_tag_of_vote_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolDataConstrTagIs' \
+  '| Data.Constr tag _ => tag = expected' \
+  'def cabolCurrentVoterPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .VotingScript voter => cabolDataPathField path (IsData.toData voter)' \
+  'def cabolCurrentVoterDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$voter_data_tag_accepts_spec"; then
+    echo -e "${RED}missing voter-data-field-tag accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_tag_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem voter_credential_tag_implies_accepts' \
+  'cabolCurrentVoterDataFieldConstrTagIs 0 (cabolInteger_expected_voter_credential_tag_of_vote_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_voter_data_field_tag_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$voter_data_tag_accepts_theorems"; then
+    echo -e "${RED}missing voter-data-field-tag accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_tag_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-DATA-FIELD-TAG-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_data_field_tag_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTER-CREDENTIAL-TAG-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$voter_data_tag_accepts_manifest"; then
+    echo -e "${RED}missing voter-data-field-tag accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_data_tag_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter-data-field-tag accepts theorem fixture generation${NC}"
+
 voter_current_src="test/contracts/blaster_voter_current_fields_theorem_test.cabol"
 voter_current_uplc="$TMPDIR/blaster_voter_current_fields_theorem_test.uplc"
 voter_current_project="$TMPDIR/blaster-voter-current-fields"
@@ -8886,6 +8954,10 @@ echo -e "${GREEN}✓ Blaster Lake stake-credential-current-fields spec/obligatio
 run_lake_project_targets "$voter_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake voter-data-field spec/obligations build${NC}"
+
+run_lake_project_targets "$voter_data_tag_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter-data-field-tag accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$voter_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
