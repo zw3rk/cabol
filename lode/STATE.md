@@ -535,7 +535,11 @@ Current 2026-06-05 syntax / maintenance round:
     current-purpose predicate mismatches include CABOL source spans.
     Plain `make test-blaster` also parses every generated
     `manifest.json`, so manifest field assertions are backed by a
-    whole-corpus JSON validity check.
+    whole-corpus JSON validity check. Generated Blaster projects now
+    include a `README.md` runbook listing source theorem names, Lean
+    theorem names, source locations, generated artifacts, default
+    fuel/timeout settings, and the Lake targets to build; the same
+    smoke target checks that every generated project has that README.
     `make test-blaster-strict` now falls back to
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast

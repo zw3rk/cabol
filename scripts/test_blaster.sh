@@ -119,15 +119,36 @@ validate_manifest_json() {
 validate_all_manifest_json() {
   local count=0
   local path
+  local project_dir
+  local readme
   while IFS= read -r -d '' path; do
     validate_manifest_json "$path"
+    project_dir=$(dirname "$path")
+    readme="$project_dir/README.md"
+    if [ ! -s "$readme" ]; then
+      echo -e "${RED}missing or empty Blaster README:${NC} $readme" >&2
+      exit 1
+    fi
+    for expected in \
+      '# CABOL Blaster Project' \
+      'lake build CabolBlaster.Spec' \
+      'lake build CabolBlaster.Obligations' \
+      'lake build CabolBlaster.Theorems' \
+      'lake build CabolBlaster.Diagnostics'
+    do
+      if ! grep -qF -- "$expected" "$readme"; then
+        echo -e "${RED}missing Blaster README text:${NC} $expected" >&2
+        sed 's/^/  /' "$readme" >&2
+        exit 1
+      fi
+    done
     count=$((count + 1))
   done < <(find "$TMPDIR" -type f -name manifest.json -print0)
   if [ "$count" -eq 0 ]; then
     echo -e "${RED}no Blaster manifests were generated${NC}" >&2
     exit 1
   fi
-  echo -e "${GREEN}✓ validated ${count} Blaster manifest JSON files${NC}"
+  echo -e "${GREEN}✓ validated ${count} Blaster manifest JSON files and READMEs${NC}"
 }
 
 TMPDIR=$(mktemp -d)

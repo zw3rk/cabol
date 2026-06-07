@@ -5645,6 +5645,49 @@ let test_generated_manifest_records_recursive_preparation_profile _ =
   assert_contains manifest {|"recursiveListWalker": true|};
   assert_contains manifest {|"preparedPhase": "recursive-list-walker"|}
 
+let test_generated_readme_records_runbook _ =
+  let program = parse (base_contract true_theorem) in
+  let readme =
+    Cabol_blaster.Blaster_gen.readme_source
+      ~program
+      ~uplc_file:"artifacts/blaster_theorem_test.uplc"
+      ~flat_file:"artifacts/blaster_theorem_test.flat"
+      ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
+  in
+  assert_contains readme "# CABOL Blaster Project";
+  assert_contains readme "Contract: `BLASTER-THEOREM-TEST`";
+  assert_contains readme "Purpose: `SPENDING`";
+  assert_contains readme
+    "- `ACCEPT-SUCCESS-IS-TRUE` -> `accept_success_is_true` (`FOR SPENDING`, explicit, at `blaster_test.cabol:";
+  assert_contains readme "`CabolBlaster/Theorems.lean`";
+  assert_contains readme "lake build CabolBlaster.Obligations";
+  assert_contains readme "lake build CabolBlaster.Diagnostics";
+  assert_contains readme "Default `#prep_uplc` fuel: `10000`";
+  assert_contains readme "Default `blaster` solver timeout: `10` seconds";
+  assert_contains readme
+    "The prepared validator is nonrecursive under the current CABOL proof-preparation profile."
+
+let test_generated_readme_warns_for_recursive_list_walker _ =
+  let program = parse (base_contract true_theorem) in
+  let proof_profile =
+    Cabol_blaster.Blaster_gen.proof_preparation_profile_of_uplc_text
+      recursive_list_walker_uplc_text
+  in
+  let readme =
+    Cabol_blaster.Blaster_gen.readme_source_with_prep_fuel_with_profile
+      ~proof_profile
+      ~program
+      ~uplc_file:"artifacts/blaster_theorem_test.uplc"
+      ~flat_file:"artifacts/blaster_theorem_test.flat"
+      ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
+      ~prep_fuel:200
+      ~solver_timeout:3
+  in
+  assert_contains readme "Default `#prep_uplc` fuel: `200`";
+  assert_contains readme "Default `blaster` solver timeout: `3` seconds";
+  assert_contains readme
+    "This validator contains recursive CABOL list-walker UPLC; `CabolBlaster/Prepared.lean` records the preparation warning."
+
 let test_generated_prepared_source_warns_for_recursive_list_walker _ =
   let program = parse (base_contract true_theorem) in
   let proof_profile =
@@ -7820,6 +7863,10 @@ let suite =
       test_generated_manifest_records_custom_prep_fuel_and_solver_timeout;
     "generated_manifest_records_recursive_preparation_profile" >::
       test_generated_manifest_records_recursive_preparation_profile;
+    "generated_readme_records_runbook" >::
+      test_generated_readme_records_runbook;
+    "generated_readme_warns_for_recursive_list_walker" >::
+      test_generated_readme_warns_for_recursive_list_walker;
     "generated_prepared_source_warns_for_recursive_list_walker" >::
       test_generated_prepared_source_warns_for_recursive_list_walker;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::

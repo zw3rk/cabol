@@ -283,7 +283,8 @@ predicate mismatch errors, so users can jump directly to the offending
 `THEOREM` block before inspecting generated Lean.
 `make test-blaster` validates
 the richer generated vesting artifacts, checks that every generated
-`manifest.json` is parseable JSON, and will run Lake when available:
+`manifest.json` is parseable JSON, checks every generated `README.md`
+for the standalone Lake runbook, and will run Lake when available:
 it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, threshold signatures,
 CTF 01 sell-nft shared-payment

@@ -3810,6 +3810,105 @@ let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
   manifest_json_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
     ~program ~uplc_file ~flat_file ~cbor_file
 
+let readme_source_with_prep_fuel_with_profile
+      ~proof_profile
+      ~prep_fuel
+      ~solver_timeout
+      ~program
+      ~uplc_file
+      ~flat_file
+      ~cbor_file =
+  validate_theorems program;
+  let purpose = program.identification.node.script_purpose in
+  let theorem_lines =
+    program.verification.node.blaster_theorems
+    |> List.map (fun theorem ->
+         let source = theorem.node in
+         let theorem_purpose =
+           Option.value source.theorem_purpose ~default:purpose
+         in
+         let purpose_source =
+           match source.theorem_purpose with
+           | Some _ -> "explicit"
+           | None -> "contract default"
+         in
+         Printf.sprintf
+           "- `%s` -> `%s` (`FOR %s`, %s, at `%s`)"
+           source.theorem_name
+           (lower_lean_name source.theorem_name)
+           (show_script_purpose theorem_purpose)
+           purpose_source
+           (show_source_location theorem.loc))
+    |> String.concat "\n"
+  in
+  let preparation_note =
+    if proof_profile.recursive_list_walker then
+      "This validator contains recursive CABOL list-walker UPLC; `CabolBlaster/Prepared.lean` records the preparation warning."
+    else if proof_profile.recursive_uplc then
+      "This validator contains recursive UPLC; `CabolBlaster/Prepared.lean` records the preparation warning."
+    else
+      "The prepared validator is nonrecursive under the current CABOL proof-preparation profile."
+  in
+  Printf.sprintf
+    {|# CABOL Blaster Project
+
+Contract: `%s`
+Purpose: `%s`
+
+This directory was generated from in-source CABOL `VERIFICATION DIVISION`
+/ `BLASTER SECTION` theorem annotations.
+
+## Source Theorems
+
+%s
+
+## Generated Artifacts
+
+- `%s`
+- `%s`
+- `%s`
+- `manifest.json`
+- `CabolBlaster/Spec.lean`
+- `CabolBlaster/Prepared.lean`
+- `CabolBlaster/Obligations.lean`
+- `CabolBlaster/Theorems.lean`
+- `CabolBlaster/Diagnostics.lean`
+
+## Commands
+
+```sh
+lake update
+lake build CabolBlaster.Spec
+lake build CabolBlaster.Obligations
+lake build CabolBlaster.Theorems
+lake build CabolBlaster.Diagnostics
+```
+
+Default `#prep_uplc` fuel: `%d`
+Default `blaster` solver timeout: `%d` seconds
+
+%s
+|}
+    program.identification.node.contract_id
+    (show_script_purpose purpose)
+    (if theorem_lines = "" then "- No source theorems." else theorem_lines)
+    uplc_file
+    flat_file
+    cbor_file
+    prep_fuel
+    solver_timeout
+    preparation_note
+
+let readme_source_with_prep_fuel ~prep_fuel ~solver_timeout ~program
+      ~uplc_file ~flat_file ~cbor_file =
+  readme_source_with_prep_fuel_with_profile
+    ~proof_profile:nonrecursive_proof_preparation_profile
+    ~prep_fuel ~solver_timeout ~program ~uplc_file ~flat_file ~cbor_file
+
+let readme_source ~program ~uplc_file ~flat_file ~cbor_file =
+  readme_source_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
+    ~program ~uplc_file ~flat_file ~cbor_file
+
 let hex_of_bytes bytes =
   let hex = Buffer.create (Bytes.length bytes * 2) in
   Bytes.iter
@@ -3882,6 +3981,15 @@ let generate_with_prep_fuel
     write_text_file
       (Filename.concat output_dir "manifest.json")
       (manifest_json_with_prep_fuel_with_profile ~program
+         ~proof_profile
+         ~uplc_file:("artifacts/" ^ uplc_name)
+         ~flat_file:("artifacts/" ^ flat_name)
+         ~cbor_file:("artifacts/" ^ cbor_name)
+         ~prep_fuel
+         ~solver_timeout);
+    write_text_file
+      (Filename.concat output_dir "README.md")
+      (readme_source_with_prep_fuel_with_profile ~program
          ~proof_profile
          ~uplc_file:("artifacts/" ^ uplc_name)
          ~flat_file:("artifacts/" ^ flat_name)
