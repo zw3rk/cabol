@@ -168,7 +168,10 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
     decoder-backed bytes fields or literal hashes, covering both
     script and pubkey committee/DRep credentials plus stake-pool key
-    hashes. They can also
+    hashes. Selected script-hash constants are valid byte operands
+    for script-hash-shaped current-object predicates, so these facts
+    can use a named `SELECT ... ASSIGN TO SCRIPT-HASH ...` binding
+    instead of a redeemer field or string literal. They can also
     assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
     `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
     fields inside the current voter's raw Plutus `Data`. Voting theorem
@@ -354,8 +357,9 @@ Current 2026-06-05 syntax / maintenance round:
     proposal-action-data-field, proposal-action-data-field-tag,
     proposal-data-field, proposal-current-fields, stake-credential-key-hash,
     stake-credential-tag, stake-credential-data-field,
-    stake-credential-current-fields, voter-drep-key-hash, voter-tag,
-    voter-data-field, voter-current-fields, and voter-committee-key-hash
+    stake-credential-current-fields, voter-drep-selected-script,
+    voter-drep-key-hash, voter-tag, voter-data-field, voter-current-fields,
+    and voter-committee-key-hash
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project with lowered

@@ -2006,23 +2006,36 @@ let spec_source ~program =
   let bytes_decls =
     bytes
     |> List.map (fun operand ->
-         match theorem_field_for_operand program operand with
-         | Some {
-             theorem_field_source;
-             theorem_field_path;
-             theorem_field_kind = Some LeanBytes;
-             _;
-           } ->
+         match selected_script_hash_operand_name program operand, operand with
+         | Some _, OpIdentifier id ->
+             let hash =
+               match find_selected_script_hash program id with
+               | Some hash -> hash
+               | None -> assert false
+             in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
                (placeholder_bytes_operand_name operand)
-               (lean_path_accessor theorem_field_source LeanBytes)
-               (lean_nat_list theorem_field_path)
-         | Some { theorem_field_kind; _ } ->
-             fail_theorem_field_type ~operand ~expected:"bytes"
-               theorem_field_kind
-         | None ->
-             fail_unsupported_theorem_operand ~operand ~expected:"bytes")
+               (lean_string hash)
+         | Some _, _ -> assert false
+         | None, _ ->
+             match theorem_field_for_operand program operand with
+             | Some {
+                 theorem_field_source;
+                 theorem_field_path;
+                 theorem_field_kind = Some LeanBytes;
+                 _;
+               } ->
+                 Printf.sprintf
+                   "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+                   (placeholder_bytes_operand_name operand)
+                   (lean_path_accessor theorem_field_source LeanBytes)
+                   (lean_nat_list theorem_field_path)
+             | Some { theorem_field_kind; _ } ->
+                 fail_theorem_field_type ~operand ~expected:"bytes"
+                   theorem_field_kind
+             | None ->
+                 fail_unsupported_theorem_operand ~operand ~expected:"bytes")
     |> String.concat "\n"
   in
   let token_name_decls =

@@ -4649,6 +4649,41 @@ END-THEOREM.
 END CONTRACT BLASTER-VOTER-DREP-LITERAL-THEOREM-TEST.
 |}
 
+let voting_drep_script_hash_selected_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-SELECTED-SCRIPT-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT DREP-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-SELECTED-DREP-SCRIPT.
+   FOR VOTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP SCRIPT-HASH IS DREP-SCRIPT.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-SELECTED-SCRIPT-THEOREM-TEST.
+|}
+
 let voting_drep_script_hash_integer_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
@@ -4674,6 +4709,40 @@ THEOREM VOTE-SUCCESS-USES-BAD-DREP-SCRIPT.
 END-THEOREM.
 
 END CONTRACT BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
+|}
+
+let voting_drep_script_hash_selected_bad_integer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-SELECTED-SCRIPT-BAD-INTEGER-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT DREP-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-SELECTED-DREP-SCRIPT.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER CONSTR-TAG IS DREP-SCRIPT.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-SELECTED-SCRIPT-BAD-INTEGER-THEOREM-TEST.
 |}
 
 let voting_drep_key_hash_contract = {|
@@ -9050,11 +9119,38 @@ let test_generated_current_voter_drep_script_hash_literal_has_no_placeholder _ =
   assert_contains lean
     "cabolCurrentVoterDRepScriptHashIs (\"abcd\") ctx"
 
+let test_generated_current_voter_drep_script_hash_selected_binding _ =
+  let program = parse voting_drep_script_hash_selected_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_voter_drep_selected_script.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-VOTER DREP SCRIPT-HASH IS DREP-SCRIPT";
+  assert_contains spec
+    "def cabolBytes_drep_script (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44\"";
+  assert_contains lean
+    "cabolCurrentVoterDRepScriptHashIs (cabolBytes_drep_script ctx) ctx";
+  assert_not_contains spec "opaque cabolBytes_drep_script"
+
 let test_generator_rejects_current_voter_drep_script_hash_integer_field _ =
   let program = parse voting_drep_script_hash_integer_field_contract in
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_script_hash_as_integer _ =
+  let program = parse voting_drep_script_hash_selected_bad_integer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand DREP-SCRIPT is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_drep_key_hash _ =
@@ -9745,8 +9841,12 @@ let suite =
       test_generated_spec_lowers_current_voter_drep_script_hash;
     "generated_current_voter_drep_script_hash_literal_has_no_placeholder" >::
       test_generated_current_voter_drep_script_hash_literal_has_no_placeholder;
+    "generated_current_voter_drep_script_hash_selected_binding" >::
+      test_generated_current_voter_drep_script_hash_selected_binding;
     "generator_rejects_current_voter_drep_script_hash_integer_field" >::
       test_generator_rejects_current_voter_drep_script_hash_integer_field;
+    "generator_rejects_selected_script_hash_as_integer" >::
+      test_generator_rejects_selected_script_hash_as_integer;
     "generated_spec_lowers_current_voter_drep_key_hash" >::
       test_generated_spec_lowers_current_voter_drep_key_hash;
     "generated_current_voter_drep_key_hash_literal_has_no_placeholder" >::

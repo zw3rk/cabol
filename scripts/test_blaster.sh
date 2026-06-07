@@ -5710,6 +5710,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep theorem fixture generation${NC}"
 
+voter_drep_selected_src="test/contracts/blaster_voter_drep_selected_script_theorem_test.cabol"
+voter_drep_selected_uplc="$TMPDIR/blaster_voter_drep_selected_script_theorem_test.uplc"
+voter_drep_selected_project="$TMPDIR/blaster-voter-drep-selected-script"
+voter_drep_selected_spec="$voter_drep_selected_project/CabolBlaster/Spec.lean"
+voter_drep_selected_theorems="$voter_drep_selected_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$voter_drep_selected_src" -o "$voter_drep_selected_uplc" --blaster "$voter_drep_selected_project" >/dev/null
+
+for path in \
+  "$voter_drep_selected_project/lakefile.lean" \
+  "$voter_drep_selected_project/lean-toolchain" \
+  "$voter_drep_selected_project/CabolBlaster.lean" \
+  "$voter_drep_selected_project/artifacts/blaster_voter_drep_selected_script_theorem_test.uplc" \
+  "$voter_drep_selected_project/artifacts/blaster_voter_drep_selected_script_theorem_test.flat" \
+  "$voter_drep_selected_project/artifacts/blaster_voter_drep_selected_script_theorem_test.single-cbor.hex" \
+  "$voter_drep_selected_spec" \
+  "$voter_drep_selected_theorems" \
+  "$voter_drep_selected_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter DRep selected-script artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_drep_script (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44"' \
+  'def cabolCurrentVoterDRepScriptHashIs' \
+  '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_selected_spec"; then
+    echo -e "${RED}missing voter DRep selected-script Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_selected_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_selected_drep_script' \
+  'cabolCurrentVoterDRepScriptHashIs (cabolBytes_drep_script ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_selected_theorems"; then
+    echo -e "${RED}missing voter DRep selected-script Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_selected_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter DRep selected-script theorem fixture generation${NC}"
+
 voter_drep_key_src="test/contracts/blaster_voter_drep_key_hash_theorem_test.cabol"
 voter_drep_key_uplc="$TMPDIR/blaster_voter_drep_key_hash_theorem_test.uplc"
 voter_drep_key_project="$TMPDIR/blaster-voter-drep-key-hash"

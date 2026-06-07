@@ -357,8 +357,9 @@ cert-data-field, cert-current-certificate, proposal-tag,
 proposal-action-data-field, proposal-action-data-field-tag,
 proposal-data-field, proposal-current-fields, stake-credential-key-hash,
 stake-credential-tag, stake-credential-data-field,
-stake-credential-current-fields, voter-drep-key-hash, voter-tag,
-voter-data-field, voter-current-fields, and voter-committee-key-hash
+stake-credential-current-fields, voter-drep-selected-script,
+voter-drep-key-hash, voter-tag, voter-data-field, voter-current-fields,
+and voter-committee-key-hash
 `CabolBlaster.Spec` projects, then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's
@@ -630,7 +631,12 @@ dependencies.
   assertions. `INPUTS CONTAIN ... COUNT ...` can now target selected
   UTxO constants or decoder-backed datum/redeemer `TxOutRef` groups.
   `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same selected
-  or decoder-backed `TxOutRef` operand forms.
+  or decoder-backed `TxOutRef` operand forms. Selected script-hash
+  constants are also valid byte operands for script-hash-shaped
+  current-object predicates such as
+  `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, so those facts can use a
+  named `SELECT ... ASSIGN TO SCRIPT-HASH ...` binding instead of a
+  redeemer field or string literal.
   Reference-input script-hash theorems can assert
   `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
   `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
