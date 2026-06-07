@@ -5710,6 +5710,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep theorem fixture generation${NC}"
 
+voter_drep_key_src="test/contracts/blaster_voter_drep_key_hash_theorem_test.cabol"
+voter_drep_key_uplc="$TMPDIR/blaster_voter_drep_key_hash_theorem_test.uplc"
+voter_drep_key_project="$TMPDIR/blaster-voter-drep-key-hash"
+voter_drep_key_spec="$voter_drep_key_project/CabolBlaster/Spec.lean"
+voter_drep_key_theorems="$voter_drep_key_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$voter_drep_key_src" -o "$voter_drep_key_uplc" --blaster "$voter_drep_key_project" >/dev/null
+
+for path in \
+  "$voter_drep_key_project/lakefile.lean" \
+  "$voter_drep_key_project/lean-toolchain" \
+  "$voter_drep_key_project/CabolBlaster.lean" \
+  "$voter_drep_key_project/artifacts/blaster_voter_drep_key_hash_theorem_test.uplc" \
+  "$voter_drep_key_project/artifacts/blaster_voter_drep_key_hash_theorem_test.flat" \
+  "$voter_drep_key_project/artifacts/blaster_voter_drep_key_hash_theorem_test.single-cbor.hex" \
+  "$voter_drep_key_spec" \
+  "$voter_drep_key_theorems" \
+  "$voter_drep_key_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter DRep key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_drep_key_hash_of_vote_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentVoterDRepKeyHashIs' \
+  '| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_key_spec"; then
+    echo -e "${RED}missing voter DRep key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_expected_drep_key' \
+  'cabolCurrentVoterDRepKeyHashIs (cabolBytes_expected_drep_key_hash_of_vote_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_key_theorems"; then
+    echo -e "${RED}missing voter DRep key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_key_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter DRep key-hash theorem fixture generation${NC}"
+
 voter_tag_src="test/contracts/blaster_voter_tag_theorem_test.cabol"
 voter_tag_uplc="$TMPDIR/blaster_voter_tag_theorem_test.uplc"
 voter_tag_project="$TMPDIR/blaster-voter-tag"
@@ -5936,6 +5987,57 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster voter committee theorem fixture generation${NC}"
+
+committee_key_src="test/contracts/blaster_voter_committee_key_hash_theorem_test.cabol"
+committee_key_uplc="$TMPDIR/blaster_voter_committee_key_hash_theorem_test.uplc"
+committee_key_project="$TMPDIR/blaster-voter-committee-key-hash"
+committee_key_spec="$committee_key_project/CabolBlaster/Spec.lean"
+committee_key_theorems="$committee_key_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$committee_key_src" -o "$committee_key_uplc" --blaster "$committee_key_project" >/dev/null
+
+for path in \
+  "$committee_key_project/lakefile.lean" \
+  "$committee_key_project/lean-toolchain" \
+  "$committee_key_project/CabolBlaster.lean" \
+  "$committee_key_project/artifacts/blaster_voter_committee_key_hash_theorem_test.uplc" \
+  "$committee_key_project/artifacts/blaster_voter_committee_key_hash_theorem_test.flat" \
+  "$committee_key_project/artifacts/blaster_voter_committee_key_hash_theorem_test.single-cbor.hex" \
+  "$committee_key_spec" \
+  "$committee_key_theorems" \
+  "$committee_key_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter committee key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_committee_key_hash_of_vote_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentVoterCommitteeKeyHashIs' \
+  '| .VotingScript (.CommitteeVoter (.PubKeyCredential pkh)) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$committee_key_spec"; then
+    echo -e "${RED}missing voter committee key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_expected_committee_key' \
+  'cabolCurrentVoterCommitteeKeyHashIs (cabolBytes_expected_committee_key_hash_of_vote_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$committee_key_theorems"; then
+    echo -e "${RED}missing voter committee key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_key_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter committee key-hash theorem fixture generation${NC}"
 
 stake_pool_src="test/contracts/blaster_voter_stake_pool_theorem_test.cabol"
 stake_pool_uplc="$TMPDIR/blaster_voter_stake_pool_theorem_test.uplc"

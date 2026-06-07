@@ -1088,8 +1088,14 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
+  | BlasterCurrentVoterCommitteeKeyHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER COMMITTEE KEY-HASH IS %s"
+        (show_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       Printf.sprintf "CURRENT-VOTER COMMITTEE SCRIPT-HASH IS %s"
+        (show_operand expected)
+  | BlasterCurrentVoterDRepKeyHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER DREP KEY-HASH IS %s"
         (show_operand expected)
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf "CURRENT-VOTER DREP SCRIPT-HASH IS %s"

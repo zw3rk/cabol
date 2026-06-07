@@ -162,9 +162,13 @@ Current 2026-06-05 syntax / maintenance round:
     are decoded from that same current credential. Voting theorems can
     assert `CURRENT-VOTER CONSTR-TAG IS ...`,
     `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
-    `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
+    `CURRENT-VOTER COMMITTEE KEY-HASH IS ...`,
+    `CURRENT-VOTER DREP SCRIPT-HASH IS ...`,
+    `CURRENT-VOTER DREP KEY-HASH IS ...`, and
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
-    decoder-backed bytes fields or literal hashes. They can also
+    decoder-backed bytes fields or literal hashes, covering both
+    script and pubkey committee/DRep credentials plus stake-pool key
+    hashes. They can also
     assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
     `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
     fields inside the current voter's raw Plutus `Data`. Voting theorem
@@ -350,8 +354,8 @@ Current 2026-06-05 syntax / maintenance round:
     proposal-action-data-field, proposal-action-data-field-tag,
     proposal-data-field, proposal-current-fields, stake-credential-key-hash,
     stake-credential-tag, stake-credential-data-field,
-    stake-credential-current-fields, voter-tag, voter-data-field, and
-    voter-current-fields
+    stake-credential-current-fields, voter-drep-key-hash, voter-tag,
+    voter-data-field, voter-current-fields, and voter-committee-key-hash
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project with lowered

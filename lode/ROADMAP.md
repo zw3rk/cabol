@@ -128,9 +128,12 @@ Operands declared in `STAKE-CRED` / `*-STAKE-CRED` linkage records are
 decoder-backed from that same current credential. Voting
 predicates can assert `CURRENT-VOTER CONSTR-TAG IS ...`,
 `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
-`CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
+`CURRENT-VOTER COMMITTEE KEY-HASH IS ...`,
+`CURRENT-VOTER DREP SCRIPT-HASH IS ...`,
+`CURRENT-VOTER DREP KEY-HASH IS ...`, and
 `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against decoder-backed
-bytes fields or literal hashes. They can also assert
+bytes fields or literal hashes, covering both script and pubkey
+committee/DRep credentials plus stake-pool key hashes. They can also assert
 `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
 `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing fields inside
 the current voter's raw Plutus `Data`. Operands declared in `VOTER` /
@@ -354,8 +357,8 @@ cert-data-field, cert-current-certificate, proposal-tag,
 proposal-action-data-field, proposal-action-data-field-tag,
 proposal-data-field, proposal-current-fields, stake-credential-key-hash,
 stake-credential-tag, stake-credential-data-field,
-stake-credential-current-fields, voter-tag, voter-data-field, and
-voter-current-fields
+stake-credential-current-fields, voter-drep-key-hash, voter-tag,
+voter-data-field, voter-current-fields, and voter-committee-key-hash
 `CabolBlaster.Spec` projects, then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's

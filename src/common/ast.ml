@@ -581,7 +581,9 @@ and blaster_predicate =
   | BlasterCurrentVoterConstrTagIs of operand
   | BlasterCurrentVoterDataFieldEquals of int * operand
   | BlasterCurrentVoterDataFieldConstrTagIs of int * operand
+  | BlasterCurrentVoterCommitteeKeyHashIs of operand
   | BlasterCurrentVoterCommitteeScriptHashIs of operand
+  | BlasterCurrentVoterDRepKeyHashIs of operand
   | BlasterCurrentVoterDRepScriptHashIs of operand
   | BlasterCurrentVoterStakePoolKeyHashIs of operand
   | BlasterMintCurrentPolicyAssetCount of operand

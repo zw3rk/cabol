@@ -609,8 +609,14 @@ let show_predicate = function
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
+  | BlasterCurrentVoterCommitteeKeyHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER COMMITTEE KEY-HASH IS %s"
+        (show_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       Printf.sprintf "CURRENT-VOTER COMMITTEE SCRIPT-HASH IS %s"
+        (show_operand expected)
+  | BlasterCurrentVoterDRepKeyHashIs expected ->
+      Printf.sprintf "CURRENT-VOTER DREP KEY-HASH IS %s"
         (show_operand expected)
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf "CURRENT-VOTER DREP SCRIPT-HASH IS %s"
@@ -698,7 +704,9 @@ let predicate_required_purpose = function
   | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
   | BlasterCurrentVoterDataFieldConstrTagIs _
+  | BlasterCurrentVoterCommitteeKeyHashIs _
   | BlasterCurrentVoterCommitteeScriptHashIs _
+  | BlasterCurrentVoterDRepKeyHashIs _
   | BlasterCurrentVoterDRepScriptHashIs _
   | BlasterCurrentVoterStakePoolKeyHashIs _ ->
       Some Voting
@@ -1788,7 +1796,11 @@ let placeholders_for_predicate ~program = function
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentVoterDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentVoterCommitteeKeyHashIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
+      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+  | BlasterCurrentVoterDRepKeyHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
@@ -1911,7 +1923,9 @@ let datum_from_source_fields program = function
   | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
   | BlasterCurrentVoterDataFieldConstrTagIs _
+  | BlasterCurrentVoterCommitteeKeyHashIs _
   | BlasterCurrentVoterCommitteeScriptHashIs _
+  | BlasterCurrentVoterDRepKeyHashIs _
   | BlasterCurrentVoterDRepScriptHashIs _
   | BlasterCurrentVoterStakePoolKeyHashIs _
   | BlasterMintCurrentPolicyAssetCount _
@@ -2821,6 +2835,11 @@ def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : Script
   | .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected
   | _ => False
 
+def cabolCurrentVoterCommitteeKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript (.CommitteeVoter (.PubKeyCredential pkh)) => pkh = expected
+  | _ => False
+
 def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentVoterPathField [idx] ctx with
   | some value => value = expected
@@ -2834,6 +2853,11 @@ def cabolCurrentVoterDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx 
 def cabolCurrentVoterDRepScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected
+  | _ => False
+
+def cabolCurrentVoterDRepKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected
   | _ => False
 
 def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=
@@ -3526,9 +3550,17 @@ let predicate_expr ~program = function
         "cabolCurrentVoterDataFieldConstrTagIs %d (%s) ctx"
         idx
         (lean_integer_operand expected)
+  | BlasterCurrentVoterCommitteeKeyHashIs expected ->
+      Printf.sprintf
+        "cabolCurrentVoterCommitteeKeyHashIs (%s) ctx"
+        (lean_bytes_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterCommitteeScriptHashIs (%s) ctx"
+        (lean_bytes_operand expected)
+  | BlasterCurrentVoterDRepKeyHashIs expected ->
+      Printf.sprintf
+        "cabolCurrentVoterDRepKeyHashIs (%s) ctx"
         (lean_bytes_operand expected)
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf

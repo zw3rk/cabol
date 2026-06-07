@@ -985,11 +985,17 @@ blaster_predicate:
             "Expected COMMITTEE or DREP after CURRENT-VOTER, got %s"
             role)
     }
-  | current = IDENTIFIER stake_pool = IDENTIFIER KEY_HASH IS expected = operand
+  | current = IDENTIFIER role = IDENTIFIER KEY_HASH IS expected = operand
     {
       expect_keyword "CURRENT-VOTER" current;
-      expect_keyword "STAKE-POOL" stake_pool;
-      BlasterCurrentVoterStakePoolKeyHashIs expected
+      match String.uppercase_ascii role with
+      | "COMMITTEE" -> BlasterCurrentVoterCommitteeKeyHashIs expected
+      | "DREP" -> BlasterCurrentVoterDRepKeyHashIs expected
+      | "STAKE-POOL" -> BlasterCurrentVoterStakePoolKeyHashIs expected
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected COMMITTEE, DREP, or STAKE-POOL after CURRENT-VOTER, got %s"
+            role)
     }
 
 blaster_field_operand:
