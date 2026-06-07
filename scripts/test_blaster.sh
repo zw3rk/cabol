@@ -5760,6 +5760,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster cert-tag theorem fixture generation${NC}"
 
+cert_tag_accepts_src="test/contracts/blaster_cert_tag_accepts_theorem_test.cabol"
+cert_tag_accepts_uplc="$TMPDIR/blaster_cert_tag_accepts_theorem_test.uplc"
+cert_tag_accepts_project="$TMPDIR/blaster-cert-tag-accepts"
+cert_tag_accepts_spec="$cert_tag_accepts_project/CabolBlaster/Spec.lean"
+cert_tag_accepts_theorems="$cert_tag_accepts_project/CabolBlaster/Theorems.lean"
+cert_tag_accepts_manifest="$cert_tag_accepts_project/manifest.json"
+
+"$CABOL" compile "$cert_tag_accepts_src" -o "$cert_tag_accepts_uplc" --blaster "$cert_tag_accepts_project" >/dev/null
+
+for path in \
+  "$cert_tag_accepts_project/lakefile.lean" \
+  "$cert_tag_accepts_project/lean-toolchain" \
+  "$cert_tag_accepts_project/CabolBlaster.lean" \
+  "$cert_tag_accepts_project/artifacts/blaster_cert_tag_accepts_theorem_test.uplc" \
+  "$cert_tag_accepts_project/artifacts/blaster_cert_tag_accepts_theorem_test.flat" \
+  "$cert_tag_accepts_project/artifacts/blaster_cert_tag_accepts_theorem_test.single-cbor.hex" \
+  "$cert_tag_accepts_spec" \
+  "$cert_tag_accepts_theorems" \
+  "$cert_tag_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster cert-tag accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_cert_tag_of_cert_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolDataConstrTagIs' \
+  '| Data.Constr tag _ => tag = expected' \
+  'def cabolCurrentCertificateConstrTagIs' \
+  '| .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)'
+do
+  if ! grep -qF -- "$expected" "$cert_tag_accepts_spec"; then
+    echo -e "${RED}missing cert-tag accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_tag_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem cert_tag_implies_accepts' \
+  'cabolCurrentCertificateConstrTagIs (cabolInteger_expected_cert_tag_of_cert_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_cert_tag_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$cert_tag_accepts_theorems"; then
+    echo -e "${RED}missing cert-tag accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_tag_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-CERT-TAG-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_cert_tag_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["CERT-TAG-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$cert_tag_accepts_manifest"; then
+    echo -e "${RED}missing cert-tag accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$cert_tag_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster cert-tag accepts theorem fixture generation${NC}"
+
 cert_data_src="test/contracts/blaster_cert_data_field_theorem_test.cabol"
 cert_data_uplc="$TMPDIR/blaster_cert_data_field_theorem_test.uplc"
 cert_data_project="$TMPDIR/blaster-cert-data-field"

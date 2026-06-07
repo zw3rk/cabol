@@ -642,13 +642,23 @@ Current 2026-06-05 syntax / maintenance round:
     VOTE-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
     under Lake. This adds strict proof coverage for the stake-pool
     voter branch of voting script-purpose preamble bindings.
+    `blaster_cert_tag_accepts_theorem_test` is the eighteenth strict
+    validator-backed predicate proof target: the certifying validator
+    extracts `CURRENT-CERTIFICATE`'s constructor tag with
+    `CALL "data-constr-tag"`, accepts only when it equals the
+    decoder-backed redeemer integer field, states
+    `CURRENT-CERTIFICATE CONSTR-TAG IS EXPECTED-CERT-TAG OF
+    CERT-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
+    under Lake. This adds strict proof coverage for the current
+    certificate's raw `Data` shape and tag predicate.
     The strict smoke script
     proves the deadline/time-range acceptance, redeemer-tag acceptance,
     redeemer-field-tag acceptance, redeemer-field-equality acceptance,
     redeemer-field integer-comparison acceptance, whole-redeemer
     equality safety, current-policy-id acceptance, current-cert-index
-    acceptance, current-proposal-index acceptance, current-stake-cred
-    key-hash acceptance, current-stake-cred script-hash acceptance, and
+    acceptance, current-certificate tag acceptance,
+    current-proposal-index acceptance, current-stake-cred key-hash
+    acceptance, current-stake-cred script-hash acceptance, and
     current-voter committee script-hash, committee key-hash, DRep
     script-hash, DRep key-hash, and stake-pool key-hash acceptance
     theorems.
@@ -819,6 +829,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_redeemer_equals_accepts_theorem_test`, and
     `blaster_policy_id_accepts_theorem_test`, and
     `blaster_cert_index_accepts_theorem_test`, and
+    `blaster_cert_tag_accepts_theorem_test`, and
     `blaster_proposal_index_accepts_theorem_test`, and
     `blaster_stake_credential_key_hash_accepts_theorem_test`, and
     `blaster_stake_credential_script_hash_accepts_theorem_test`, and
@@ -830,12 +841,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    seventeen projects, which validates seventeen validator-backed
+    eighteen projects, which validates eighteen validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the seventeen smoke labels) to run one focused strict project when
+    of the eighteen smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -886,6 +897,11 @@ Current 2026-06-05 syntax / maintenance round:
     modules for `blaster_cert_index_accepts_theorem_test`; the theorem
     build reported `✅ Valid` for the current-cert-index acceptance
     theorem. Verified 2026-06-07 as well:
+    `BLASTER_SMOKE_CASES=cert-tag-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_cert_tag_accepts_theorem_test`; the theorem
+    build reported `✅ Valid` for the current-certificate constructor-tag
+    acceptance theorem. Verified 2026-06-07 as well:
     `BLASTER_SMOKE_CASES=proposal-index-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_proposal_index_accepts_theorem_test`; the

@@ -141,6 +141,12 @@ build_smoke \
   "$TMPDIR/blaster-cert-index-accepts-smoke"
 
 build_smoke \
+  "cert-tag-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_cert_tag_accepts_theorem_test.cabol" \
+  "blaster_cert_tag_accepts_theorem_test" \
+  "$TMPDIR/blaster-cert-tag-accepts-smoke"
+
+build_smoke \
   "proposal-index-accepts" \
   "$REPO_ROOT/test/contracts/blaster_proposal_index_accepts_theorem_test.cabol" \
   "blaster_proposal_index_accepts_theorem_test" \
@@ -190,7 +196,7 @@ build_smoke \
 
 if [ "$ran_case" -eq 0 ]; then
   echo -e "${RED}no strict Blaster smoke cases matched:${NC} $BLASTER_SMOKE_CASES" >&2
-  echo "known cases: deadline-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts,redeemer-field-compare-accepts,redeemer-field-upper-bound-accepts,redeemer-equals-accepts,policy-id-accepts,cert-index-accepts,proposal-index-accepts,stake-credential-key-hash-accepts,stake-credential-script-hash-accepts,voter-committee-script-hash-accepts,voter-committee-key-hash-accepts,voter-drep-script-hash-accepts,voter-drep-key-hash-accepts,voter-stake-pool-key-hash-accepts" >&2
+  echo "known cases: deadline-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts,redeemer-field-compare-accepts,redeemer-field-upper-bound-accepts,redeemer-equals-accepts,policy-id-accepts,cert-index-accepts,cert-tag-accepts,proposal-index-accepts,stake-credential-key-hash-accepts,stake-credential-script-hash-accepts,voter-committee-script-hash-accepts,voter-committee-key-hash-accepts,voter-drep-script-hash-accepts,voter-drep-key-hash-accepts,voter-stake-pool-key-hash-accepts" >&2
   exit 1
 fi
 
