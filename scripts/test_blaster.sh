@@ -7453,6 +7453,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential-data-field accepts theorem fixture generation${NC}"
 
+stake_data_tag_accepts_src="test/contracts/blaster_stake_credential_data_field_tag_accepts_theorem_test.cabol"
+stake_data_tag_accepts_uplc="$TMPDIR/blaster_stake_credential_data_field_tag_accepts_theorem_test.uplc"
+stake_data_tag_accepts_project="$TMPDIR/blaster-stake-credential-data-field-tag-accepts"
+stake_data_tag_accepts_spec="$stake_data_tag_accepts_project/CabolBlaster/Spec.lean"
+stake_data_tag_accepts_theorems="$stake_data_tag_accepts_project/CabolBlaster/Theorems.lean"
+stake_data_tag_accepts_manifest="$stake_data_tag_accepts_project/manifest.json"
+
+"$CABOL" compile "$stake_data_tag_accepts_src" -o "$stake_data_tag_accepts_uplc" --blaster "$stake_data_tag_accepts_project" >/dev/null
+
+for path in \
+  "$stake_data_tag_accepts_project/lakefile.lean" \
+  "$stake_data_tag_accepts_project/lean-toolchain" \
+  "$stake_data_tag_accepts_project/CabolBlaster.lean" \
+  "$stake_data_tag_accepts_project/artifacts/blaster_stake_cred_data_field_tag_accepts_theorem_test.uplc" \
+  "$stake_data_tag_accepts_project/artifacts/blaster_stake_cred_data_field_tag_accepts_theorem_test.flat" \
+  "$stake_data_tag_accepts_project/artifacts/blaster_stake_cred_data_field_tag_accepts_theorem_test.single-cbor.hex" \
+  "$stake_data_tag_accepts_spec" \
+  "$stake_data_tag_accepts_theorems" \
+  "$stake_data_tag_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential-data-field-tag accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_stake_credential_tag_of_reward_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolDataConstrTagIs' \
+  '| Data.Constr tag _ => tag = expected' \
+  'def cabolCurrentStakeCredentialPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  '| .RewardingScript cred => cabolDataPathField path (IsData.toData cred)' \
+  'def cabolCurrentStakeCredentialDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$stake_data_tag_accepts_spec"; then
+    echo -e "${RED}missing stake-credential-data-field-tag accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_data_tag_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem stake_credential_tag_implies_accepts' \
+  'cabolCurrentStakeCredentialDataFieldConstrTagIs 0 (cabolInteger_expected_stake_credential_tag_of_reward_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_stake_cred_data_field_tag_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$stake_data_tag_accepts_theorems"; then
+    echo -e "${RED}missing stake-credential-data-field-tag accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_data_tag_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-STAKE-CRED-DATA-FIELD-TAG-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_stake_cred_data_field_tag_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["STAKE-CREDENTIAL-TAG-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$stake_data_tag_accepts_manifest"; then
+    echo -e "${RED}missing stake-credential-data-field-tag accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_data_tag_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential-data-field-tag accepts theorem fixture generation${NC}"
+
 stake_current_src="test/contracts/blaster_stake_credential_current_fields_theorem_test.cabol"
 stake_current_uplc="$TMPDIR/blaster_stake_credential_current_fields_theorem_test.uplc"
 stake_current_project="$TMPDIR/blaster-stake-credential-current-fields"
@@ -8806,6 +8874,10 @@ echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field spec/obligations b
 run_lake_project_targets "$stake_data_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$stake_data_tag_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field-tag accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$stake_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
