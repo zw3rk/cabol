@@ -197,6 +197,10 @@ continuing-output assertions:
 COUNT ...`. Generated Lean synthesizes the expected `Data.Constr 0`
 from decoded record leaves plus replacement operands, then counts
 outputs whose script hash and whole inline datum both match.
+Input, reference-input, and output predicates can use the same
+whole-inline-datum replacement syntax at raw-`Data` addresses with
+`... AT ADDRESS ... WITH DATUM FROM ... REPLACING ... BY ... COUNT ...`,
+reusing the address decoder and inline datum equality helper.
 Input, reference-input, and output predicates can count datum-hash
 resolved outputs with `INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ...
 COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ...
@@ -337,7 +341,8 @@ reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
 mint asset-total, output-count, output datum-field, output datum-from,
 output datum-field-tag,
-input/reference-input/output datum-hash, input asset-total,
+input/reference-input/output datum-hash, address datum-from,
+input asset-total,
 reference-input address, output asset-total,
 cert-data-field, cert-current-certificate, proposal-action-data-field,
 proposal-action-data-field-tag, proposal-data-field,
@@ -665,6 +670,13 @@ dependencies.
   inline datums on address-filtered resolved inputs/reference inputs
   and outputs, with decoder-backed raw `Data` addresses and literal or
   decoder-backed expected datum/tag/count operands.
+  Input, reference-input, and output address theorems can also assert
+  `INPUTS AT ADDRESS ... WITH DATUM FROM ... REPLACING ... BY ...
+  COUNT ...`, `REFERENCE-INPUTS AT ADDRESS ... WITH DATUM FROM ...
+  REPLACING ... BY ... COUNT ...`, and `OUTPUTS AT ADDRESS ...
+  WITH DATUM FROM ... REPLACING ... BY ... COUNT ...`, synthesizing
+  the expected inline datum from decoder-backed record leaves plus
+  replacement operands.
   Input, reference-input, and output address theorems can also assert
   `INPUTS AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`,
   `REFERENCE-INPUTS AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`,

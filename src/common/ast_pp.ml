@@ -900,6 +900,38 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map show_datum_replacement rs)
+      in
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand address)
+        source
+        replacement_text
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map show_datum_replacement rs)
+      in
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand address)
+        source
+        replacement_text
+        (show_operand count)
   | BlasterInputsAtAddressDatumHashCount (address, expected, count) ->
       Printf.sprintf
         "INPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
@@ -948,6 +980,22 @@ let show_blaster_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map show_datum_replacement rs)
+      in
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand address)
+        source
+        replacement_text
         (show_operand count)
   | BlasterOutputsAtAddressDatumHashCount (address, expected, count) ->
       Printf.sprintf

@@ -115,8 +115,10 @@ Current 2026-06-05 syntax / maintenance round:
     and `... AT ADDRESS ... WITH DATUM-FIELD N CONSTR-TAG IS ...
     COUNT ...`, using the same raw-`Data` address decoder and inline
     datum helpers as the script-hash predicates. They can also count
-    datum-hash-bearing inputs, reference inputs, and outputs at a
-    decoded address with
+    whole inline datums synthesized from linkage records with
+    `... AT ADDRESS ... WITH DATUM FROM ... REPLACING ... BY ...
+    COUNT ...`, and count datum-hash-bearing inputs, reference inputs,
+    and outputs at a decoded address with
     `... AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`.
     This is enough to encode the local CTF level 01 shared-payment
     NFT-sale defect. Minting theorems can
@@ -234,6 +236,11 @@ Current 2026-06-05 syntax / maintenance round:
     COUNT ...`; generated Lean synthesizes the expected `Data.Constr 0`
     from decoded record leaves plus replacement operands, then counts
     outputs whose script hash and whole inline datum both match.
+    Input, reference-input, and output predicates can use the same
+    whole-inline-datum replacement syntax at decoded raw-`Data`
+    addresses with
+    `... AT ADDRESS ... WITH DATUM FROM ... REPLACING ... BY ...
+    COUNT ...`.
     Input, reference-input, and output predicates can count
     datum-hash-bearing resolved outputs with
     `INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
@@ -329,7 +336,8 @@ Current 2026-06-05 syntax / maintenance round:
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-from, output datum-field-tag,
-    input/reference-input/output datum-hash, address datum-hash,
+    input/reference-input/output datum-hash, address datum-from,
+    address datum-hash,
     input asset-total,
     reference-input address, output asset-total,
     cert-data-field, cert-current-certificate, proposal-action-data-field,

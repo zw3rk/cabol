@@ -771,6 +771,28 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    WITH_KW datum_kw = IDENTIFIER FROM source = IDENTIFIER
+    replacements = option(datum_replacement_clause)
+    COUNT count = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      expect_keyword "DATUM" datum_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressDatumFromCount
+            (address, source, opt_value replacements, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressDatumFromCount
+            (address, source, opt_value replacements, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressDatumFromCount
+            (address, source, opt_value replacements, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM FROM, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = operand
     {
       expect_keyword "ADDRESS" address_kw;

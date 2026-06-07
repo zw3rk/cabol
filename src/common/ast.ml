@@ -538,6 +538,10 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount of
       operand * int * operand * operand
+  | BlasterInputsAtAddressDatumFromCount of
+      operand * identifier * datum_replacement list * operand
+  | BlasterReferenceInputsAtAddressDatumFromCount of
+      operand * identifier * datum_replacement list * operand
   | BlasterInputsAtAddressDatumHashCount of operand * operand * operand
   | BlasterReferenceInputsAtAddressDatumHashCount of
       operand * operand * operand
@@ -550,6 +554,8 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterOutputsAtAddressDatumFieldConstrTagCount of
       operand * int * operand * operand
+  | BlasterOutputsAtAddressDatumFromCount of
+      operand * identifier * datum_replacement list * operand
   | BlasterOutputsAtAddressDatumHashCount of operand * operand * operand
   | BlasterCurrentRedeemerConstrTagIs of operand
   | BlasterCurrentRedeemerDataFieldEquals of int * operand

@@ -428,6 +428,48 @@ let show_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map
+                   (fun r ->
+                      Printf.sprintf "%s BY %s"
+                        r.replace_field
+                        (show_operand r.replace_value))
+                   rs)
+      in
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand address)
+        source
+        replacement_text
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map
+                   (fun r ->
+                      Printf.sprintf "%s BY %s"
+                        r.replace_field
+                        (show_operand r.replace_value))
+                   rs)
+      in
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand address)
+        source
+        replacement_text
+        (show_operand count)
   | BlasterOutputsAtAddressDatumFieldEqualsCount
       (address, idx, expected, count) ->
       Printf.sprintf
@@ -443,6 +485,27 @@ let show_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      let replacement_text =
+        match replacements with
+        | [] -> ""
+        | rs ->
+            " REPLACING "
+            ^ String.concat " "
+                (List.map
+                   (fun r ->
+                      Printf.sprintf "%s BY %s"
+                        r.replace_field
+                        (show_operand r.replace_value))
+                   rs)
+      in
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM FROM %s%s COUNT %s"
+        (show_operand address)
+        source
+        replacement_text
         (show_operand count)
   | BlasterInputsAtAddressDatumHashCount
       (address, expected, count) ->
@@ -671,9 +734,12 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount _
   | BlasterInputsAtAddressDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount _
+  | BlasterInputsAtAddressDatumFromCount _
+  | BlasterReferenceInputsAtAddressDatumFromCount _
   | BlasterOutputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressDatumFieldEqualsCount _
   | BlasterOutputsAtAddressDatumFieldConstrTagCount _
+  | BlasterOutputsAtAddressDatumFromCount _
   | BlasterInputsAtAddressDatumHashCount _
   | BlasterReferenceInputsAtAddressDatumHashCount _
   | BlasterOutputsAtAddressDatumHashCount _ ->
@@ -1312,7 +1378,8 @@ let rec int_list_is_prefix prefix xs =
   | _ :: _, [] -> false
   | p :: ps, x :: xs -> p = x && int_list_is_prefix ps xs
 
-let theorem_leaf_fields_for_source program source =
+let theorem_leaf_fields_for_source ?(context = "AT SCRIPT-HASH")
+    program source =
   let fields =
     theorem_fields program
     |> List.filter (fun field ->
@@ -1336,11 +1403,12 @@ let theorem_leaf_fields_for_source program source =
   | [] ->
       failwith
         (Printf.sprintf
-           "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM %s: source record not found or has no leaf fields"
-           source)
+           "Blaster theorem %s WITH DATUM FROM %s: source record not found or has no leaf fields"
+           context source)
   | fields -> fields
 
-let validate_datum_replacements ~source fields replacements =
+let validate_datum_replacements ?(context = "AT SCRIPT-HASH")
+    ~source fields replacements =
   List.iter
     (fun r ->
        let matches =
@@ -1352,8 +1420,8 @@ let validate_datum_replacements ~source fields replacements =
        | [] ->
            failwith
              (Printf.sprintf
-                "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM %s: replacement field %s not found"
-                source r.replace_field)
+                "Blaster theorem %s WITH DATUM FROM %s: replacement field %s not found"
+                context source r.replace_field)
        | _ -> ())
     replacements;
   replacements
@@ -1368,8 +1436,8 @@ let validate_datum_replacements ~source fields replacements =
        | _ ->
            failwith
              (Printf.sprintf
-                "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM %s: duplicate replacement for %s"
-                source r.replace_field))
+                "Blaster theorem %s WITH DATUM FROM %s: duplicate replacement for %s"
+                context source r.replace_field))
 
 let replacement_for_field field replacements =
   replacements
@@ -1379,7 +1447,8 @@ let replacement_for_field field replacements =
        else
          None)
 
-let lean_data_expr_for_theorem_field field =
+let lean_data_expr_for_theorem_field ?(context = "AT SCRIPT-HASH")
+    field =
   let path = lean_nat_list field.theorem_field_path in
   match field.theorem_field_kind with
   | Some LeanBytes ->
@@ -1395,30 +1464,32 @@ let lean_data_expr_for_theorem_field field =
   | Some LeanTxOutRef ->
       failwith
         (Printf.sprintf
-           "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM cannot synthesize grouped TxOutRef field %s; replace its leaf fields explicitly"
-           field.theorem_field_name)
+           "Blaster theorem %s WITH DATUM FROM cannot synthesize grouped TxOutRef field %s; replace its leaf fields explicitly"
+           context field.theorem_field_name)
   | None ->
       Printf.sprintf
         "(match %s %s ctx with\n       | some value => value\n       | none => Data.Constr 0 [])"
         (lean_data_path_accessor field.theorem_field_source)
         path
 
-let lean_datum_from_expr program source replacements =
-  let fields = theorem_leaf_fields_for_source program source in
-  validate_datum_replacements ~source fields replacements;
+let lean_datum_from_expr ?(context = "AT SCRIPT-HASH")
+    program source replacements =
+  let fields = theorem_leaf_fields_for_source ~context program source in
+  validate_datum_replacements ~context ~source fields replacements;
   let field_exprs =
     fields
     |> List.map (fun field ->
          match replacement_for_field field replacements with
          | Some operand -> lean_data_operand operand
-         | None -> lean_data_expr_for_theorem_field field)
+         | None -> lean_data_expr_for_theorem_field ~context field)
   in
   Printf.sprintf "Data.Constr 0 [%s]"
     (String.concat ", " field_exprs)
 
-let datum_replacement_operands program source replacements =
-  let fields = theorem_leaf_fields_for_source program source in
-  validate_datum_replacements ~source fields replacements;
+let datum_replacement_operands ?(context = "AT SCRIPT-HASH")
+    program source replacements =
+  let fields = theorem_leaf_fields_for_source ~context program source in
+  validate_datum_replacements ~context ~source fields replacements;
   List.map (fun r -> r.replace_value) replacements
 
 let unique xs =
@@ -1631,6 +1702,19 @@ let placeholders_for_predicate ~program = function
        integer_placeholders_of_operand expected
        @ integer_placeholders_of_operand count,
        [], [], data_placeholders_of_operand address)
+  | BlasterInputsAtAddressDatumFromCount
+      (address, source, replacements, count)
+  | BlasterReferenceInputsAtAddressDatumFromCount
+      (address, source, replacements, count)
+  | BlasterOutputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      let replacement_operands =
+        datum_replacement_operands
+          ~context:"AT ADDRESS" program source replacements
+      in
+      ([], [], [], integer_placeholders_of_operand count, [], [],
+       data_placeholders_of_operand address
+       @ List.concat_map data_placeholders_of_operand replacement_operands)
   | BlasterInputsAtAddressDatumHashCount
       (address, expected, count)
   | BlasterReferenceInputsAtAddressDatumHashCount
@@ -1728,6 +1812,10 @@ let datum_from_source_fields program = function
   | BlasterReferenceInputsAtScriptHashDatumFromCount (_, source, _, _)
   | BlasterOutputsAtScriptHashDatumFromCount (_, source, _, _) ->
       theorem_leaf_fields_for_source program source
+  | BlasterInputsAtAddressDatumFromCount (_, source, _, _)
+  | BlasterReferenceInputsAtAddressDatumFromCount (_, source, _, _)
+  | BlasterOutputsAtAddressDatumFromCount (_, source, _, _) ->
+      theorem_leaf_fields_for_source ~context:"AT ADDRESS" program source
   | BlasterTransactionSignedBy _
   | BlasterTransactionSignedByAtLeast _
   | BlasterValidityRangeStartAfter _
@@ -2491,6 +2579,24 @@ def cabolInputsAtAddressDatumFieldConstrTagCount
           && cabolOutputInlineDatumFieldConstrTagIs idx expectedTag input.txInInfoResolved then 1 else 0)
       + cabolInputsAtAddressDatumFieldConstrTagCount expectedAddress idx expectedTag rest
 
+def cabolOutputsAtAddressDatumEqualsCount
+    (expectedAddress : Data)
+    (expectedDatum : Data) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expectedAddress output
+          && cabolOutputInlineDatumEquals expectedDatum output then 1 else 0)
+      + cabolOutputsAtAddressDatumEqualsCount expectedAddress expectedDatum rest
+
+def cabolInputsAtAddressDatumEqualsCount
+    (expectedAddress : Data)
+    (expectedDatum : Data) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expectedAddress input.txInInfoResolved
+          && cabolOutputInlineDatumEquals expectedDatum input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtAddressDatumEqualsCount expectedAddress expectedDatum rest
+
 def cabolOutputsAtAddressDatumHashCount
     (expectedAddress : Data)
     (expectedHash : DatumHash) : List TxOut -> Integer
@@ -3212,6 +3318,33 @@ let predicate_expr ~program = function
            (lean_data_operand address)
            idx
            (lean_integer_operand expected))
+        (lean_integer_operand count)
+  | BlasterInputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressDatumEqualsCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address)
+           (lean_datum_from_expr
+              ~context:"AT ADDRESS" program source replacements))
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressDatumEqualsCount (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address)
+           (lean_datum_from_expr
+              ~context:"AT ADDRESS" program source replacements))
+        (lean_integer_operand count)
+  | BlasterOutputsAtAddressDatumFromCount
+      (address, source, replacements, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressDatumEqualsCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address)
+           (lean_datum_from_expr
+              ~context:"AT ADDRESS" program source replacements))
         (lean_integer_operand count)
   | BlasterInputsAtAddressDatumHashCount
       (address, expected, count) ->

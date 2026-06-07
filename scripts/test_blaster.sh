@@ -4606,6 +4606,77 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster inputs/reference-inputs-at-address datum-field theorem fixture generation${NC}"
 
+inputs_reference_outputs_address_datum_from_src="test/contracts/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.cabol"
+inputs_reference_outputs_address_datum_from_uplc="$TMPDIR/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.uplc"
+inputs_reference_outputs_address_datum_from_project="$TMPDIR/blaster-inputs-reference-outputs-at-address-datum-from"
+inputs_reference_outputs_address_datum_from_spec="$inputs_reference_outputs_address_datum_from_project/CabolBlaster/Spec.lean"
+inputs_reference_outputs_address_datum_from_theorems="$inputs_reference_outputs_address_datum_from_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$inputs_reference_outputs_address_datum_from_src" -o "$inputs_reference_outputs_address_datum_from_uplc" --blaster "$inputs_reference_outputs_address_datum_from_project" >/dev/null
+
+for path in \
+  "$inputs_reference_outputs_address_datum_from_project/lakefile.lean" \
+  "$inputs_reference_outputs_address_datum_from_project/lean-toolchain" \
+  "$inputs_reference_outputs_address_datum_from_project/CabolBlaster.lean" \
+  "$inputs_reference_outputs_address_datum_from_project/artifacts/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.uplc" \
+  "$inputs_reference_outputs_address_datum_from_project/artifacts/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.flat" \
+  "$inputs_reference_outputs_address_datum_from_project/artifacts/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.single-cbor.hex" \
+  "$inputs_reference_outputs_address_datum_from_spec" \
+  "$inputs_reference_outputs_address_datum_from_theorems" \
+  "$inputs_reference_outputs_address_datum_from_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster inputs/reference-inputs/outputs-at-address datum-from artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=' \
+  'def cabolData_next_reserve_a_of_sale_redeemer (ctx : ScriptContext) : Data :=' \
+  'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=' \
+  'def cabolInputsAtAddressDatumEqualsCount' \
+  'def cabolOutputsAtAddressDatumEqualsCount' \
+  '&& cabolOutputInlineDatumEquals expectedDatum input.txInInfoResolved then 1 else 0' \
+  '&& cabolOutputInlineDatumEquals expectedDatum output then 1 else 0'
+do
+  if ! grep -qF -- "$expected" "$inputs_reference_outputs_address_datum_from_spec"; then
+    echo -e "${RED}missing inputs/reference-inputs/outputs-at-address datum-from Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_reference_outputs_address_datum_from_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_seller_address_of_sale_datum' \
+  'opaque cabolData_next_reserve_a_of_sale_redeemer' \
+  'opaque cabolInteger_expected_count_of_sale_redeemer'
+do
+  if grep -qF -- "$forbidden" "$inputs_reference_outputs_address_datum_from_spec"; then
+    echo -e "${RED}unexpected inputs/reference-inputs/outputs-at-address datum-from Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$inputs_reference_outputs_address_datum_from_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'cabolInputsAtAddressDatumEqualsCount (cabolData_seller_address_of_sale_datum ctx) (Data.Constr 0 [(match cabolDatumPathField [0] ctx with' \
+  'cabolData_next_reserve_a_of_sale_redeemer ctx' \
+  'ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolOutputsAtAddressDatumEqualsCount (cabolData_seller_address_of_sale_datum ctx) (Data.Constr 0 [(match cabolDatumPathField [0] ctx with' \
+  'ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
+do
+  if ! grep -qF -- "$expected" "$inputs_reference_outputs_address_datum_from_theorems"; then
+    echo -e "${RED}missing inputs/reference-inputs/outputs-at-address datum-from Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$inputs_reference_outputs_address_datum_from_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster inputs/reference-inputs/outputs-at-address datum-from theorem fixture generation${NC}"
+
 inputs_reference_outputs_address_datum_hash_src="test/contracts/blaster_inputs_reference_outputs_at_address_datum_hash_theorem_test.cabol"
 inputs_reference_outputs_address_datum_hash_uplc="$TMPDIR/blaster_inputs_reference_outputs_at_address_datum_hash_theorem_test.uplc"
 inputs_reference_outputs_address_datum_hash_project="$TMPDIR/blaster-inputs-reference-outputs-at-address-datum-hash"

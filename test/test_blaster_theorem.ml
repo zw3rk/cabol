@@ -1734,6 +1734,164 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUTS-REFERENCE-INPUTS-AT-ADDRESS-DATUM-FIELD-THEOREM-TEST.
 |}
 
+let inputs_reference_outputs_at_address_datum_from_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-ADDRESS-DATUM-FROM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+   05 OWNER-PKH PIC X(56) USAGE PKH.
+   05 RAW-PAYLOAD USAGE DATA.
+01 SALE-REDEEMER.
+   05 NEXT-RESERVE-A PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-SPENDS-SELLER-DATUM-FROM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM FROM SALE-DATUM
+              REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+THEOREM SALE-SUCCESS-READS-SELLER-DATUM-FROM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM FROM SALE-DATUM
+              REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+THEOREM SALE-SUCCESS-PAYS-SELLER-DATUM-FROM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM FROM SALE-DATUM
+              REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-ADDRESS-DATUM-FROM-THEOREM-TEST.
+|}
+
+let inputs_at_address_datum_from_unknown_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-ADDRESS-DATUM-FROM-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+01 SALE-REDEEMER.
+   05 NEXT-RESERVE-A PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-SPENDS-SELLER-DATUM-FROM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM FROM SALE-DATUM
+              REPLACING MISSING BY NEXT-RESERVE-A OF SALE-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-ADDRESS-DATUM-FROM-BAD-FIELD-THEOREM-TEST.
+|}
+
+let reference_inputs_at_address_datum_from_duplicate_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUTS-AT-ADDRESS-DATUM-FROM-DUP-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+01 SALE-REDEEMER.
+   05 NEXT-RESERVE-A PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-READS-SELLER-DATUM-FROM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM FROM SALE-DATUM
+              REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER
+                        RESERVE-A BY 7
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUTS-AT-ADDRESS-DATUM-FROM-DUP-FIELD-THEOREM-TEST.
+|}
+
+let outputs_at_address_datum_from_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FROM-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+01 SALE-REDEEMER.
+   05 NEXT-RESERVE-A PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC X(56).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER-DATUM-FROM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH DATUM FROM SALE-DATUM
+              REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER
+           COUNT EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-DATUM-FROM-BAD-COUNT-THEOREM-TEST.
+|}
+
 let inputs_reference_outputs_at_address_datum_hash_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-ADDRESS-DATUM-HASH-THEOREM-TEST.
@@ -6623,6 +6781,81 @@ let test_generated_inputs_reference_inputs_at_address_datum_field _ =
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_sale_redeemer"
 
+let test_generated_inputs_reference_outputs_at_address_datum_from _ =
+  let program = parse inputs_reference_outputs_at_address_datum_from_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_inputs_reference_outputs_at_address_datum_from.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM FROM SALE-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM FROM SALE-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH DATUM FROM SALE-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF SALE-REDEEMER COUNT EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains spec
+    "def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolData_next_reserve_a_of_sale_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=";
+  assert_contains spec
+    "def cabolInputsAtAddressDatumEqualsCount";
+  assert_contains spec
+    "def cabolOutputsAtAddressDatumEqualsCount";
+  assert_contains spec
+    "&& cabolOutputInlineDatumEquals expectedDatum input.txInInfoResolved then 1 else 0";
+  assert_contains spec
+    "&& cabolOutputInlineDatumEquals expectedDatum output then 1 else 0";
+  assert_contains lean
+    "cabolInputsAtAddressDatumEqualsCount (cabolData_seller_address_of_sale_datum ctx) (Data.Constr 0 [(match cabolDatumPathField [0] ctx with";
+  assert_contains lean
+    "cabolData_next_reserve_a_of_sale_redeemer ctx";
+  assert_contains lean
+    "ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "cabolOutputsAtAddressDatumEqualsCount (cabolData_seller_address_of_sale_datum ctx) (Data.Constr 0 [(match cabolDatumPathField [0] ctx with";
+  assert_contains lean
+    "ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_not_contains spec
+    "opaque cabolData_seller_address_of_sale_datum";
+  assert_not_contains spec
+    "opaque cabolData_next_reserve_a_of_sale_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_sale_redeemer"
+
+let test_generator_rejects_inputs_at_address_datum_from_unknown_field _ =
+  let program = parse inputs_at_address_datum_from_unknown_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem AT ADDRESS WITH DATUM FROM SALE-DATUM: replacement field MISSING not found")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_reference_inputs_at_address_datum_from_duplicate_field
+    _ =
+  let program =
+    parse reference_inputs_at_address_datum_from_duplicate_field_contract
+  in
+  assert_raises
+    (Failure
+       "Blaster theorem AT ADDRESS WITH DATUM FROM SALE-DATUM: duplicate replacement for RESERVE-A")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_outputs_at_address_datum_from_bad_count _ =
+  let program = parse outputs_at_address_datum_from_bad_count_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_inputs_reference_outputs_at_address_datum_hash _ =
   let program = parse inputs_reference_outputs_at_address_datum_hash_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -8390,6 +8623,15 @@ let suite =
       test_generator_rejects_outputs_at_address_datum_field_bad_tag;
     "generated_inputs_reference_inputs_at_address_datum_field" >::
       test_generated_inputs_reference_inputs_at_address_datum_field;
+    "generated_inputs_reference_outputs_at_address_datum_from" >::
+      test_generated_inputs_reference_outputs_at_address_datum_from;
+    "generator_rejects_inputs_at_address_datum_from_unknown_field" >::
+      test_generator_rejects_inputs_at_address_datum_from_unknown_field;
+    "generator_rejects_reference_inputs_at_address_datum_from_duplicate_field"
+    >::
+      test_generator_rejects_reference_inputs_at_address_datum_from_duplicate_field;
+    "generator_rejects_outputs_at_address_datum_from_bad_count" >::
+      test_generator_rejects_outputs_at_address_datum_from_bad_count;
     "generated_inputs_reference_outputs_at_address_datum_hash" >::
       test_generated_inputs_reference_outputs_at_address_datum_hash;
     "generator_rejects_inputs_at_address_datum_hash_bad_hash" >::
