@@ -520,6 +520,9 @@ Current 2026-06-05 syntax / maintenance round:
     `lean.prepared`, records the obligations module as
     `lean.obligations`, and generated `CabolBlaster.lean` imports
     `Spec`, `Prepared`, `Obligations`, `Theorems`, and `Diagnostics`.
+    It also records those Lake module build targets under
+    `lean.buildTargets`, so external proof runners can drive generated
+    projects from `manifest.json` without scraping README text.
     It also records `proofPreparation.recursiveUplc`,
     `proofPreparation.recursiveListWalker`, and
     `proofPreparation.preparedPhase`; generated `Prepared.lean` carries

@@ -5523,6 +5523,12 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"preparedPhase": "nonrecursive"|};
   assert_contains manifest {|"obligations": "CabolBlaster/Obligations.lean"|};
   assert_contains manifest {|"diagnostics": "CabolBlaster/Diagnostics.lean"|};
+  assert_contains manifest {|"buildTargets": [|};
+  assert_contains manifest {|"CabolBlaster.Spec"|};
+  assert_contains manifest {|"CabolBlaster.Prepared"|};
+  assert_contains manifest {|"CabolBlaster.Obligations"|};
+  assert_contains manifest {|"CabolBlaster.Theorems"|};
+  assert_contains manifest {|"CabolBlaster.Diagnostics"|};
   assert_contains manifest {|"PlutusCoreBlaster": {|};
   assert_contains manifest
     {|"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"|};

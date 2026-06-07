@@ -572,6 +572,12 @@ for expected in \
   '"contract": "BLASTER-ACCEPTS-FROM-PREDICATES-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_accepts_from_predicates_theorem_test.single-cbor.hex"' \
   '"theorems": ["UNLOCK-CONTEXT-IMPLIES-ACCEPTS"]' \
+  '"buildTargets": [' \
+  '"CabolBlaster.Spec"' \
+  '"CabolBlaster.Prepared"' \
+  '"CabolBlaster.Obligations"' \
+  '"CabolBlaster.Theorems"' \
+  '"CabolBlaster.Diagnostics"' \
   '"sourceTheorems": [' \
   '"forPurpose": "SPENDING"' \
   '"forPurposeSource": "explicit"' \

@@ -3748,6 +3748,13 @@ let manifest_json_with_prep_fuel_with_profile
     "obligations": "CabolBlaster/Obligations.lean",
     "theorems": "CabolBlaster/Theorems.lean",
     "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics"
+    ],
     "prepFuel": %d,
     "solverTimeoutSeconds": %d
   },

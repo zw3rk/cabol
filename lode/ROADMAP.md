@@ -264,7 +264,9 @@ text), records the prepared module as `lean.prepared`, records the
 obligations module as
 `lean.obligations`, and the generated package root `CabolBlaster.lean`
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
-`Diagnostics`.
+`Diagnostics`. It also records the Lake module build targets under
+`lean.buildTargets` so tooling can build generated projects directly
+from `manifest.json`.
 `manifest.json` also records a `proofPreparation` profile. When CABOL
 detects the inlined strict fix-combinator plus `nullList` /
 `headList` / `tailList` pattern used by recursive ledger scans, the
