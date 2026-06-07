@@ -500,12 +500,21 @@ accepts only when `CURRENT-CERT-INDEX` equals the decoder-backed
 redeemer integer field, states `CURRENT-CERT-INDEX IS
 EXPECTED-CERT-INDEX OF CERT-REDEEMER THEN SCRIPT ACCEPTS`, and reaches
 Blaster `Valid` under Lake. This adds strict proof coverage for the
-certifying script-purpose preamble bindings. The strict smoke script proves the
+certifying script-purpose preamble bindings.
+`blaster_proposal_index_accepts_theorem_test` is the tenth strict
+validator-backed predicate proof target: the proposing validator
+accepts only when `CURRENT-PROPOSAL-INDEX` equals the decoder-backed
+redeemer integer field, states `CURRENT-PROPOSAL-INDEX IS
+EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`, and
+reaches Blaster `Valid` under Lake. This records the selected
+script-purpose index binding support for proposing validators and
+should not be re-opened without a concrete compiler or Blaster modeling
+issue. The strict smoke script proves the
 deadline/time-range acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
 redeemer-field integer-comparison acceptance, whole-redeemer equality
-safety, current-policy-id acceptance, and current-cert-index
-acceptance theorems. Generated theorem
+safety, current-policy-id acceptance, current-cert-index acceptance,
+and current-proposal-index acceptance theorems. Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
 own-input / datum checks; `ASSUME VALID LEDGER CONTEXT` adds the wider
@@ -573,16 +582,17 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_field_upper_bound_accepts_theorem_test`, and
 `blaster_redeemer_equals_accepts_theorem_test`, and
 `blaster_policy_id_accepts_theorem_test`, and
-`blaster_cert_index_accepts_theorem_test`, sets
+`blaster_cert_index_accepts_theorem_test`, and
+`blaster_proposal_index_accepts_theorem_test`, sets
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all nine
-projects, thereby validating nine validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all ten
+projects, thereby validating ten validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the nine smoke labels for focused Lake runs during proof work. Evidence
+the ten smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -624,6 +634,11 @@ Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=cert-index-accepts` built all four generated Lean
 modules for `blaster_cert_index_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-cert-index acceptance theorem.
+Evidence recorded 2026-06-07: the same focused command with
+`BLASTER_SMOKE_CASES=proposal-index-accepts` built all four generated
+Lean modules for `blaster_proposal_index_accepts_theorem_test`; the
+theorem build reported `✅ Valid` for the current-proposal-index
+acceptance theorem.
 Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations

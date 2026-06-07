@@ -564,12 +564,22 @@ Current 2026-06-05 syntax / maintenance round:
     redeemer integer field, states `CURRENT-CERT-INDEX IS
     EXPECTED-CERT-INDEX OF CERT-REDEEMER THEN SCRIPT ACCEPTS`, and
     reaches Blaster `Valid` under Lake. This adds strict proof coverage
-    for the certifying script-purpose preamble bindings. The strict smoke script
+    for the certifying script-purpose preamble bindings.
+    `blaster_proposal_index_accepts_theorem_test` is the tenth strict
+    validator-backed predicate proof target: the proposing validator
+    accepts only when `CURRENT-PROPOSAL-INDEX` equals the
+    decoder-backed redeemer integer field, states
+    `CURRENT-PROPOSAL-INDEX IS EXPECTED-PROPOSAL-INDEX OF
+    PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster
+    `Valid` under Lake. This records the selected proposal-index
+    binding support for proposing scripts and should not be re-opened
+    without a concrete compiler or Blaster modeling issue.
+    The strict smoke script
     proves the deadline/time-range acceptance, redeemer-tag acceptance,
     redeemer-field-tag acceptance, redeemer-field-equality acceptance,
     redeemer-field integer-comparison acceptance, whole-redeemer
-    equality safety, current-policy-id acceptance, and current-cert-index
-    acceptance theorems.
+    equality safety, current-policy-id acceptance, current-cert-index
+    acceptance, and current-proposal-index acceptance theorems.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -736,16 +746,17 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_redeemer_field_upper_bound_accepts_theorem_test`, and
     `blaster_redeemer_equals_accepts_theorem_test`, and
     `blaster_policy_id_accepts_theorem_test`, and
-    `blaster_cert_index_accepts_theorem_test` with prep fuel 10000 and
+    `blaster_cert_index_accepts_theorem_test`, and
+    `blaster_proposal_index_accepts_theorem_test` with prep fuel 10000 and
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    nine projects, which validates nine validator-backed
+    ten projects, which validates ten validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the nine smoke labels) to run one focused strict project when
+    of the ten smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -795,7 +806,12 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_cert_index_accepts_theorem_test`; the theorem
     build reported `✅ Valid` for the current-cert-index acceptance
-    theorem. The
+    theorem. Verified 2026-06-07 as well:
+    `BLASTER_SMOKE_CASES=proposal-index-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_proposal_index_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for the current-proposal-index
+    acceptance theorem. The
     `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
     `make audit-cardano-ctf` now shares one upstream-to-local mapping
