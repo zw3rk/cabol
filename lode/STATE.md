@@ -566,6 +566,14 @@ Current 2026-06-05 syntax / maintenance round:
     EXPECTED-CERT-INDEX OF CERT-REDEEMER THEN SCRIPT ACCEPTS`, and
     reaches Blaster `Valid` under Lake. This adds strict proof coverage
     for the certifying script-purpose preamble bindings.
+    `blaster_cert_index_compare_accepts_theorem_test` is the
+    thirty-eighth strict validator-backed predicate proof target: the
+    certifying validator accepts only when `CURRENT-CERT-INDEX` is not
+    greater than the decoder-backed redeemer integer field, states
+    `CURRENT-CERT-INDEX IS NOT GREATER THAN MAX-CERT-INDEX OF
+    CERT-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
+    under Lake. This adds strict proof coverage for certifying
+    script-purpose index integer-comparison predicates.
     `blaster_proposal_index_accepts_theorem_test` is the tenth strict
     validator-backed predicate proof target: the proposing validator
     accepts only when `CURRENT-PROPOSAL-INDEX` equals the
@@ -849,7 +857,8 @@ Current 2026-06-05 syntax / maintenance round:
     redeemer-field-tag acceptance, redeemer-field-equality acceptance,
     redeemer-field integer-comparison acceptance, whole-redeemer
     equality safety, current-policy-id acceptance, current-cert-index
-    acceptance, current-certificate tag acceptance,
+    acceptance, current-cert-index integer-comparison acceptance,
+    current-certificate tag acceptance,
     current-certificate data-field equality acceptance,
     current-certificate data-field integer-comparison acceptance,
     current-certificate data-field constructor-tag acceptance,
@@ -1036,6 +1045,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_redeemer_equals_accepts_theorem_test`, and
     `blaster_policy_id_accepts_theorem_test`, and
     `blaster_cert_index_accepts_theorem_test`, and
+    `blaster_cert_index_compare_accepts_theorem_test`, and
     `blaster_cert_tag_accepts_theorem_test`, and
     `blaster_cert_data_field_accepts_theorem_test`, and
     `blaster_cert_data_field_compare_accepts_theorem_test`, and
@@ -1067,12 +1077,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    thirty-seven projects, which validates thirty-seven validator-backed
+    thirty-eight projects, which validates thirty-eight validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the thirty-seven smoke labels) to run one focused strict project when
+    of the thirty-eight smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1122,7 +1132,12 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_cert_index_accepts_theorem_test`; the theorem
     build reported `✅ Valid` for the current-cert-index acceptance
-    theorem. Verified 2026-06-07 as well:
+    theorem. Verified 2026-06-08:
+    `BLASTER_SMOKE_CASES=cert-index-compare-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for `blaster_cert_index_compare_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for the current-cert-index
+    integer-comparison acceptance theorem. Verified 2026-06-08:
     `BLASTER_SMOKE_CASES=cert-tag-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_cert_tag_accepts_theorem_test`; the theorem

@@ -502,6 +502,14 @@ redeemer integer field, states `CURRENT-CERT-INDEX IS
 EXPECTED-CERT-INDEX OF CERT-REDEEMER THEN SCRIPT ACCEPTS`, and reaches
 Blaster `Valid` under Lake. This adds strict proof coverage for the
 certifying script-purpose preamble bindings.
+`blaster_cert_index_compare_accepts_theorem_test` is the thirty-eighth
+strict validator-backed predicate proof target: the certifying
+validator accepts only when `CURRENT-CERT-INDEX` is not greater than
+the decoder-backed redeemer integer field, states `CURRENT-CERT-INDEX
+IS NOT GREATER THAN MAX-CERT-INDEX OF CERT-REDEEMER THEN SCRIPT
+ACCEPTS`, and reaches Blaster `Valid` under Lake. This adds strict
+proof coverage for certifying script-purpose index integer-comparison
+predicates.
 `blaster_proposal_index_accepts_theorem_test` is the tenth strict
 validator-backed predicate proof target: the proposing validator
 accepts only when `CURRENT-PROPOSAL-INDEX` equals the decoder-backed
@@ -770,6 +778,7 @@ deadline/time-range acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
 redeemer-field integer-comparison acceptance, whole-redeemer equality
 safety, current-policy-id acceptance, current-cert-index acceptance,
+current-cert-index integer-comparison acceptance,
 current-certificate tag acceptance, current-certificate data-field
 equality acceptance, current-certificate data-field integer-comparison
 acceptance, current-proposal-index acceptance,
@@ -855,6 +864,7 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_equals_accepts_theorem_test`, and
 `blaster_policy_id_accepts_theorem_test`, and
 `blaster_cert_index_accepts_theorem_test`, and
+`blaster_cert_index_compare_accepts_theorem_test`, and
 `blaster_cert_tag_accepts_theorem_test`, and
 `blaster_cert_data_field_accepts_theorem_test`, and
 `blaster_cert_data_field_compare_accepts_theorem_test`, and
@@ -886,12 +896,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all thirty-seven
-projects, thereby validating thirty-seven validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all thirty-eight
+projects, thereby validating thirty-eight validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the thirty-seven smoke labels for focused Lake runs during proof work. Evidence
+the thirty-eight smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -933,7 +943,13 @@ Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=cert-index-accepts` built all four generated Lean
 modules for `blaster_cert_index_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-cert-index acceptance theorem.
-Evidence recorded 2026-06-07: the same focused command with
+Evidence recorded 2026-06-08: the same focused command with
+`BLASTER_SMOKE_CASES=cert-index-compare-accepts` built all four
+generated Lean modules for
+`blaster_cert_index_compare_accepts_theorem_test`; the theorem build
+reported `✅ Valid` for the current-cert-index integer-comparison
+acceptance theorem.
+Evidence recorded 2026-06-08: the same focused command with
 `BLASTER_SMOKE_CASES=cert-tag-accepts` built all four generated Lean
 modules for `blaster_cert_tag_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the current-certificate constructor-tag
