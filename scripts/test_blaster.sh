@@ -5221,6 +5221,9 @@ do
 done
 
 for expected in \
+  'def cabolData_cert_certificate (ctx : ScriptContext) : Data :=' \
+  '| .CertifyingScript _ cert => IsData.toData cert' \
+  'def cabolCurrentCertificateIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_expected_cert_payload_of_cert_certificate (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentCertificatePathField [0] ctx with' \
   'def cabolInteger_expected_cert_payload_tag_of_cert_certificate (ctx : ScriptContext) : Integer :=' \
@@ -5247,6 +5250,7 @@ done
 
 for expected in \
   'theorem cert_success_uses_current_certificate_fields' \
+  'cabolCurrentCertificateIs (cabolData_cert_certificate ctx) ctx' \
   'cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_certificate ctx) ctx' \
   'cabolCurrentCertificateDataFieldConstrTagIs 0 (cabolInteger_expected_cert_payload_tag_of_cert_certificate ctx) ctx'
 do
@@ -5624,6 +5628,9 @@ do
 done
 
 for expected in \
+  'def cabolData_proposal (ctx : ScriptContext) : Data :=' \
+  '| .ProposingScript _ proposal => IsData.toData proposal' \
+  'def cabolCurrentProposalIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_expected_action_destination_of_proposal_action (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentProposalActionPathField [0] ctx with' \
   'def cabolInteger_expected_action_destination_tag_of_proposal_action (ctx : ScriptContext) : Integer :=' \
@@ -5652,6 +5659,7 @@ done
 
 for expected in \
   'theorem proposal_success_uses_current_fields' \
+  'cabolCurrentProposalIs (cabolData_proposal ctx) ctx' \
   'cabolCurrentProposalActionDataFieldEquals 0 (cabolData_expected_action_destination_of_proposal_action ctx) ctx' \
   'cabolCurrentProposalActionDataFieldConstrTagIs 0 (cabolInteger_expected_action_destination_tag_of_proposal_action ctx) ctx' \
   'cabolCurrentProposalDataFieldEquals 1 (cabolData_expected_return_address_of_proposal ctx) ctx'
@@ -5906,6 +5914,9 @@ do
 done
 
 for expected in \
+  'def cabolData_reward_stake_cred (ctx : ScriptContext) : Data :=' \
+  '| .RewardingScript cred => IsData.toData cred' \
+  'def cabolCurrentStakeCredentialIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolBytes_expected_stake_script_hash_of_reward_stake_cred (ctx : ScriptContext) : CurrencySymbol :=' \
   'match cabolCurrentStakeCredentialBytesPathField [0] ctx with' \
   'def cabolData_expected_stake_credential_of_reward_stake_cred (ctx : ScriptContext) : Data :=' \
@@ -5931,6 +5942,7 @@ done
 
 for expected in \
   'theorem reward_success_uses_current_stake_fields' \
+  'cabolCurrentStakeCredentialIs (cabolData_reward_stake_cred ctx) ctx' \
   'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_stake_cred ctx) ctx' \
   'cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_stake_cred ctx) ctx'
 do
@@ -6289,6 +6301,9 @@ do
 done
 
 for expected in \
+  'def cabolData_vote_voter (ctx : ScriptContext) : Data :=' \
+  '| .VotingScript voter => IsData.toData voter' \
+  'def cabolCurrentVoterIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolBytes_expected_drep_script_hash_of_vote_voter (ctx : ScriptContext) : CurrencySymbol :=' \
   'match cabolCurrentVoterBytesPathField [0] ctx with' \
   'def cabolData_expected_voter_credential_of_vote_voter (ctx : ScriptContext) : Data :=' \
@@ -6314,6 +6329,7 @@ done
 
 for expected in \
   'theorem vote_success_uses_current_voter_fields' \
+  'cabolCurrentVoterIs (cabolData_vote_voter ctx) ctx' \
   'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_voter ctx) ctx' \
   'cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_voter ctx) ctx'
 do

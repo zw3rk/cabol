@@ -169,14 +169,21 @@ This document summarizes the extended CABOL syntax features that have been imple
   EQUAL TO OWNERS COUNT 1`,
   current certificate data-field assertions such as
   `CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD`,
+  whole current certificate assertions such as
+  `CURRENT-CERTIFICATE IS CERT-CERTIFICATE`,
   current proposal data-field assertions such as
   `CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS`,
+  whole current proposal assertions such as
+  `CURRENT-PROPOSAL IS PROPOSAL`,
   current proposal action data-field assertions such as
   `CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION`,
   current stake credential data-field assertions such as
   `CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO EXPECTED-STAKE-CREDENTIAL`,
+  whole current stake credential assertions such as
+  `CURRENT-STAKE-CRED IS REWARD-STAKE-CRED`,
   current voter data-field assertions such as
   `CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL`,
+  whole current voter assertions such as `CURRENT-VOTER IS VOTE-VOTER`,
   output asset-total assertions, and script-held lovelace assertions
   such as `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE AT LEAST
   EXPECTED-LOVELACE COUNT 1` or `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT

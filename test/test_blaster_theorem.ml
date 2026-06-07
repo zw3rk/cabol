@@ -3887,7 +3887,8 @@ THEOREM CERT-SUCCESS-USES-CURRENT-CERTIFICATE-FIELDS.
    FOR CERTIFYING.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
-      THEN CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD OF CERT-CERTIFICATE
+      THEN CURRENT-CERTIFICATE IS CERT-CERTIFICATE
+       AND CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD OF CERT-CERTIFICATE
        AND CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE.
 END-THEOREM.
 
@@ -3923,6 +3924,31 @@ END-THEOREM.
 END CONTRACT BLASTER-CERT-CURRENT-CERTIFICATE-BAD-INTEGER-FIELD-THEOREM-TEST.
 |}
 
+let cert_current_certificate_bad_data_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CERT-CURRENT-CERTIFICATE-BAD-DATA-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. CERTIFYING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 CERT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CERT-SUCCESS-USES-BAD-CURRENT-CERTIFICATE-DATA.
+   FOR CERTIFYING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-CERTIFICATE IS CERT-CONTEXT.
+END-THEOREM.
+
+END CONTRACT BLASTER-CERT-CURRENT-CERTIFICATE-BAD-DATA-FIELD-THEOREM-TEST.
+|}
+
 let proposal_current_fields_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-PROPOSAL-CURRENT-FIELDS-THEOREM-TEST.
@@ -3951,7 +3977,8 @@ THEOREM PROPOSAL-SUCCESS-USES-CURRENT-FIELDS.
    FOR PROPOSING.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
-      THEN CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION OF PROPOSAL-ACTION
+      THEN CURRENT-PROPOSAL IS PROPOSAL
+       AND CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION OF PROPOSAL-ACTION
        AND CURRENT-PROPOSAL ACTION DATA-FIELD 0 CONSTR-TAG IS EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-ACTION
        AND CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS OF PROPOSAL.
 END-THEOREM.
@@ -4918,7 +4945,8 @@ THEOREM REWARD-SUCCESS-USES-CURRENT-STAKE-FIELDS.
    FOR REWARDING.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
-      THEN CURRENT-STAKE-CRED SCRIPT-HASH IS EXPECTED-STAKE-SCRIPT-HASH OF REWARD-STAKE-CRED
+      THEN CURRENT-STAKE-CRED IS REWARD-STAKE-CRED
+       AND CURRENT-STAKE-CRED SCRIPT-HASH IS EXPECTED-STAKE-SCRIPT-HASH OF REWARD-STAKE-CRED
        AND CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO EXPECTED-STAKE-CREDENTIAL OF REWARD-STAKE-CRED.
 END-THEOREM.
 
@@ -5502,7 +5530,8 @@ THEOREM VOTE-SUCCESS-USES-CURRENT-VOTER-FIELDS.
    FOR VOTING.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
-      THEN CURRENT-VOTER DREP SCRIPT-HASH IS EXPECTED-DREP-SCRIPT-HASH OF VOTE-VOTER
+      THEN CURRENT-VOTER IS VOTE-VOTER
+       AND CURRENT-VOTER DREP SCRIPT-HASH IS EXPECTED-DREP-SCRIPT-HASH OF VOTE-VOTER
        AND CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL OF VOTE-VOTER.
 END-THEOREM.
 
@@ -9352,9 +9381,17 @@ let test_generated_spec_lowers_current_certificate_linkage_fields _ =
         "artifacts/blaster_cert_current_certificate_fields.single-cbor.hex"
   in
   assert_contains rendered
+    "CURRENT-CERTIFICATE IS CERT-CERTIFICATE";
+  assert_contains rendered
     "CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD OF CERT-CERTIFICATE";
   assert_contains rendered
     "CURRENT-CERTIFICATE DATA-FIELD 0 CONSTR-TAG IS EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE";
+  assert_contains spec
+    "def cabolData_cert_certificate (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "| .CertifyingScript _ cert => IsData.toData cert";
+  assert_contains spec
+    "def cabolCurrentCertificateIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "def cabolData_expected_cert_payload_of_cert_certificate (ctx : ScriptContext) : Data :=";
   assert_contains spec
@@ -9365,6 +9402,8 @@ let test_generated_spec_lowers_current_certificate_linkage_fields _ =
     "match cabolCurrentCertificateIntegerPathField [1] ctx with";
   assert_contains spec
     "def cabolCurrentCertificateIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=";
+  assert_contains lean
+    "cabolCurrentCertificateIs (cabolData_cert_certificate ctx) ctx";
   assert_contains lean
     "cabolCurrentCertificateDataFieldEquals 0 (cabolData_expected_cert_payload_of_cert_certificate ctx) ctx";
   assert_contains lean
@@ -9381,6 +9420,13 @@ let test_generator_rejects_current_certificate_linkage_integer_type_mismatch _ =
        "Blaster theorem field EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_current_certificate_is_context_record _ =
+  let program = parse cert_current_certificate_bad_data_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand CERT-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_proposal_linkage_fields _ =
   let program = parse proposal_current_fields_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -9391,9 +9437,17 @@ let test_generated_spec_lowers_current_proposal_linkage_fields _ =
       ~artifact_hex:"artifacts/blaster_proposal_current_fields.single-cbor.hex"
   in
   assert_contains rendered
+    "CURRENT-PROPOSAL IS PROPOSAL";
+  assert_contains rendered
     "CURRENT-PROPOSAL ACTION DATA-FIELD 0 EQUAL TO EXPECTED-ACTION-DESTINATION OF PROPOSAL-ACTION";
   assert_contains rendered
     "CURRENT-PROPOSAL DATA-FIELD 1 EQUAL TO EXPECTED-RETURN-ADDRESS OF PROPOSAL";
+  assert_contains spec
+    "def cabolData_proposal (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "| .ProposingScript _ proposal => IsData.toData proposal";
+  assert_contains spec
+    "def cabolCurrentProposalIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "def cabolData_expected_action_destination_of_proposal_action (ctx : ScriptContext) : Data :=";
   assert_contains spec
@@ -9406,6 +9460,8 @@ let test_generated_spec_lowers_current_proposal_linkage_fields _ =
     "def cabolData_expected_return_address_of_proposal (ctx : ScriptContext) : Data :=";
   assert_contains spec
     "match cabolCurrentProposalPathField [1] ctx with";
+  assert_contains lean
+    "cabolCurrentProposalIs (cabolData_proposal ctx) ctx";
   assert_contains lean
     "cabolCurrentProposalActionDataFieldEquals 0 (cabolData_expected_action_destination_of_proposal_action ctx) ctx";
   assert_contains lean
@@ -9884,9 +9940,17 @@ let test_generated_spec_lowers_current_stake_credential_linkage_fields _ =
       ~artifact_hex:"artifacts/blaster_stake_cred_current_fields.single-cbor.hex"
   in
   assert_contains rendered
+    "CURRENT-STAKE-CRED IS REWARD-STAKE-CRED";
+  assert_contains rendered
     "CURRENT-STAKE-CRED SCRIPT-HASH IS EXPECTED-STAKE-SCRIPT-HASH OF REWARD-STAKE-CRED";
   assert_contains rendered
     "CURRENT-STAKE-CRED DATA-FIELD 0 EQUAL TO EXPECTED-STAKE-CREDENTIAL OF REWARD-STAKE-CRED";
+  assert_contains spec
+    "def cabolData_reward_stake_cred (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "| .RewardingScript cred => IsData.toData cred";
+  assert_contains spec
+    "def cabolCurrentStakeCredentialIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "def cabolBytes_expected_stake_script_hash_of_reward_stake_cred (ctx : ScriptContext) : CurrencySymbol :=";
   assert_contains spec
@@ -9895,6 +9959,8 @@ let test_generated_spec_lowers_current_stake_credential_linkage_fields _ =
     "def cabolData_expected_stake_credential_of_reward_stake_cred (ctx : ScriptContext) : Data :=";
   assert_contains spec
     "match cabolCurrentStakeCredentialPathField [1] ctx with";
+  assert_contains lean
+    "cabolCurrentStakeCredentialIs (cabolData_reward_stake_cred ctx) ctx";
   assert_contains lean
     "cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_stake_cred ctx) ctx";
   assert_contains lean
@@ -10168,9 +10234,17 @@ let test_generated_spec_lowers_current_voter_linkage_fields _ =
       ~artifact_hex:"artifacts/blaster_voter_current_fields.single-cbor.hex"
   in
   assert_contains rendered
+    "CURRENT-VOTER IS VOTE-VOTER";
+  assert_contains rendered
     "CURRENT-VOTER DREP SCRIPT-HASH IS EXPECTED-DREP-SCRIPT-HASH OF VOTE-VOTER";
   assert_contains rendered
     "CURRENT-VOTER DATA-FIELD 0 EQUAL TO EXPECTED-VOTER-CREDENTIAL OF VOTE-VOTER";
+  assert_contains spec
+    "def cabolData_vote_voter (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "| .VotingScript voter => IsData.toData voter";
+  assert_contains spec
+    "def cabolCurrentVoterIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "def cabolBytes_expected_drep_script_hash_of_vote_voter (ctx : ScriptContext) : CurrencySymbol :=";
   assert_contains spec
@@ -10179,6 +10253,8 @@ let test_generated_spec_lowers_current_voter_linkage_fields _ =
     "def cabolData_expected_voter_credential_of_vote_voter (ctx : ScriptContext) : Data :=";
   assert_contains spec
     "match cabolCurrentVoterPathField [1] ctx with";
+  assert_contains lean
+    "cabolCurrentVoterIs (cabolData_vote_voter ctx) ctx";
   assert_contains lean
     "cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_voter ctx) ctx";
   assert_contains lean
@@ -10657,6 +10733,8 @@ let suite =
       test_generated_spec_lowers_current_certificate_linkage_fields;
     "generator_rejects_current_certificate_linkage_integer_type_mismatch" >::
       test_generator_rejects_current_certificate_linkage_integer_type_mismatch;
+    "generator_rejects_current_certificate_is_context_record" >::
+      test_generator_rejects_current_certificate_is_context_record;
     "generated_spec_lowers_current_proposal_linkage_fields" >::
       test_generated_spec_lowers_current_proposal_linkage_fields;
     "generator_rejects_current_proposal_linkage_integer_type_mismatch" >::

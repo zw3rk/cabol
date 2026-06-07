@@ -129,6 +129,10 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed integer fields, and
     `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
     decoder-backed integer fields. They can also assert
+    `CURRENT-CERTIFICATE IS ...`, comparing the whole current
+    certificate's raw Plutus `Data` against a literal, selected, or
+    decoder-backed raw `Data` operand, including the top-level
+    `CERTIFICATE` / `*-CERTIFICATE` linkage record. They can also assert
     `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
     `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, comparing a
     field inside the current certificate's raw Plutus `Data` against
@@ -140,6 +144,10 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-PROPOSAL-INDEX IS ...`,
     `CURRENT-PROPOSAL CONSTR-TAG IS ...`, and
     `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They
+    can also assert `CURRENT-PROPOSAL IS ...`, comparing the whole
+    current proposal procedure's raw Plutus `Data` against a literal,
+    selected, or decoder-backed raw `Data` operand, including the
+    top-level `PROPOSAL` / `*-PROPOSAL` linkage record. They
     can also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`
     and `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`,
     comparing fields inside the current proposal's governance action.
@@ -156,6 +164,10 @@ Current 2026-06-05 syntax / maintenance round:
     fields or literal hashes for pubkey stake credentials, and
     `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also assert
+    `CURRENT-STAKE-CRED IS ...`, comparing the whole current stake
+    credential's raw Plutus `Data` against a literal, selected, or
+    decoder-backed raw `Data` operand, including the top-level
+    `STAKE-CRED` / `*-STAKE-CRED` linkage record. They can also assert
     `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
     `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing fields
     inside the current stake credential's raw Plutus `Data`. Rewarding
@@ -169,7 +181,16 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
     decoder-backed bytes fields or literal hashes, covering both
     script and pubkey committee/DRep credentials plus stake-pool key
-    hashes. Selected script-hash constants are valid byte operands
+    hashes. They can also assert `CURRENT-VOTER IS ...`, comparing
+    the whole current voter's raw Plutus `Data` against a literal,
+    selected, or decoder-backed raw `Data` operand, including the
+    top-level `VOTER` / `*-VOTER` linkage record. They can also assert
+    `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
+    `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
+    fields inside the current voter's raw Plutus `Data`. Voting theorem
+    operands from `VOTER` / `*-VOTER` linkage records are decoded from
+    that same current voter. Selected script-hash constants are valid
+    byte operands
     for script-hash-shaped current-object predicates, so these facts
     can use a named `SELECT ... ASSIGN TO SCRIPT-HASH ...` binding
     instead of a redeemer field or string literal. Selected key-hash
@@ -181,12 +202,7 @@ Current 2026-06-05 syntax / maintenance round:
     `ASSET-NAME` constants are also valid `TokenName` operands for
     asset predicates. Selected `DATUM` constants lower as `Data.B`
     operands for raw `Data` theorem predicates such as
-    `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`. They can also
-    assert `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
-    `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
-    fields inside the current voter's raw Plutus `Data`. Voting theorem
-    operands from `VOTER` / `*-VOTER` linkage records are decoded from
-    that same current voter. `INPUTS CONTAIN ...
+    `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`. `INPUTS CONTAIN ...
     COUNT ...` can target either selected UTxO constants or
     decoder-backed datum/redeemer `TxOutRef` groups whose first two
     serialized fields are bytes tx-id and integer output index.

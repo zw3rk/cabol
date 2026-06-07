@@ -555,6 +555,8 @@ let show_predicate = function
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentSpendingUtxoIs expected ->
       Printf.sprintf "CURRENT-SPENDING-UTXO IS %s" (show_operand expected)
+  | BlasterCurrentCertificateIs expected ->
+      Printf.sprintf "CURRENT-CERTIFICATE IS %s" (show_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
         (show_operand expected)
@@ -580,6 +582,8 @@ let show_predicate = function
         "CURRENT-PROPOSAL ACTION DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
+  | BlasterCurrentProposalIs expected ->
+      Printf.sprintf "CURRENT-PROPOSAL IS %s" (show_operand expected)
   | BlasterCurrentProposalConstrTagIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL CONSTR-TAG IS %s"
         (show_operand expected)
@@ -593,6 +597,8 @@ let show_predicate = function
         (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s" (show_operand expected)
+  | BlasterCurrentStakeCredentialIs expected ->
+      Printf.sprintf "CURRENT-STAKE-CRED IS %s" (show_operand expected)
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED CONSTR-TAG IS %s"
         (show_operand expected)
@@ -610,6 +616,8 @@ let show_predicate = function
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
+  | BlasterCurrentVoterIs expected ->
+      Printf.sprintf "CURRENT-VOTER IS %s" (show_operand expected)
   | BlasterCurrentVoterConstrTagIs expected ->
       Printf.sprintf "CURRENT-VOTER CONSTR-TAG IS %s"
         (show_operand expected)
@@ -694,6 +702,7 @@ let predicate_required_purpose = function
   | BlasterMintCurrentPolicyTotalQuantity _
   | BlasterMintCurrentPolicyAssetTotalQuantity _ ->
       Some Minting
+  | BlasterCurrentCertificateIs _
   | BlasterCurrentCertificateConstrTagIs _
   | BlasterCurrentCertificateDataFieldEquals _
   | BlasterCurrentCertificateDataFieldConstrTagIs _
@@ -702,17 +711,20 @@ let predicate_required_purpose = function
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
+  | BlasterCurrentProposalIs _
   | BlasterCurrentProposalConstrTagIs _
   | BlasterCurrentProposalDataFieldEquals _
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _ ->
       Some Proposing
+  | BlasterCurrentStakeCredentialIs _
   | BlasterCurrentStakeCredentialConstrTagIs _
   | BlasterCurrentStakeCredentialKeyHashIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _ ->
       Some Rewarding
+  | BlasterCurrentVoterIs _
   | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
   | BlasterCurrentVoterDataFieldConstrTagIs _
@@ -1344,6 +1356,11 @@ let redeemer_record_fields program =
 type top_level_data_record_source =
   | TopLevelDatum
   | TopLevelRedeemer
+  | TopLevelCurrentCertificate
+  | TopLevelCurrentProposalAction
+  | TopLevelCurrentProposal
+  | TopLevelCurrentStakeCredential
+  | TopLevelCurrentVoter
 
 let top_level_data_record_for_operand program = function
   | OpIdentifier id ->
@@ -1362,14 +1379,50 @@ let top_level_data_record_for_operand program = function
       let redeemer_record =
         find_record_by_suffix records ~exact:"REDEEMER" ~suffix:"-REDEEMER"
       in
-      (match datum_record with
-       | Some (name, _, _) when same_identifier name id ->
-           Some TopLevelDatum
-       | _ ->
-           (match redeemer_record with
-            | Some (name, _, _) when same_identifier name id ->
-                Some TopLevelRedeemer
-            | _ -> None))
+      let current_records =
+        match program.identification.node.script_purpose with
+        | Certifying ->
+            find_record_by_names records ["CERTIFICATE"]
+            |> Option.to_list
+            |> List.map (fun record -> (TopLevelCurrentCertificate, record))
+        | Proposing ->
+            let action_records =
+              find_record_by_names records
+                ["PROPOSAL-ACTION"; "GOVERNANCE-ACTION"]
+              |> Option.to_list
+              |> List.map (fun record ->
+                   (TopLevelCurrentProposalAction, record))
+            in
+            let proposal_records =
+              find_record_by_names records
+                ["PROPOSAL"; "PROPOSAL-PROCEDURE"]
+              |> Option.to_list
+              |> List.map (fun record -> (TopLevelCurrentProposal, record))
+            in
+            action_records @ proposal_records
+        | Rewarding ->
+            find_record_by_names records ["STAKE-CRED"; "STAKE-CREDENTIAL"]
+            |> Option.to_list
+            |> List.map (fun record ->
+                 (TopLevelCurrentStakeCredential, record))
+        | Voting ->
+            find_record_by_names records ["VOTER"]
+            |> Option.to_list
+            |> List.map (fun record -> (TopLevelCurrentVoter, record))
+        | Spending | Minting -> []
+      in
+      let candidates =
+        (match datum_record with
+         | Some record -> [(TopLevelDatum, record)]
+         | None -> [])
+        @ (match redeemer_record with
+           | Some record -> [(TopLevelRedeemer, record)]
+           | None -> [])
+        @ current_records
+      in
+      candidates
+      |> List.find_map (fun (source, (name, _, _)) ->
+           if same_identifier name id then Some source else None)
   | _ -> None
 
 let current_certificate_record_fields program =
@@ -1911,6 +1964,8 @@ let placeholders_for_predicate ~program = function
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentSpendingUtxoIs expected ->
       ([], [], [], [], [expected], [], [])
+  | BlasterCurrentCertificateIs expected ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentCertificateDataFieldEquals (_, expected) ->
@@ -1925,6 +1980,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalActionDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentProposalIs expected ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalDataFieldEquals (_, expected) ->
@@ -1933,6 +1990,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalIndexIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentStakeCredentialIs expected ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialKeyHashIs expected ->
@@ -1943,6 +2002,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentVoterIs expected ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentVoterConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterDataFieldEquals (_, expected) ->
@@ -2061,6 +2122,7 @@ let datum_from_source_fields program = function
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
   | BlasterCurrentPolicyIdIs _
   | BlasterCurrentSpendingUtxoIs _
+  | BlasterCurrentCertificateIs _
   | BlasterCurrentCertificateConstrTagIs _
   | BlasterCurrentCertificateDataFieldEquals _
   | BlasterCurrentCertificateDataFieldConstrTagIs _
@@ -2068,15 +2130,18 @@ let datum_from_source_fields program = function
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
+  | BlasterCurrentProposalIs _
   | BlasterCurrentProposalConstrTagIs _
   | BlasterCurrentProposalDataFieldEquals _
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _
+  | BlasterCurrentStakeCredentialIs _
   | BlasterCurrentStakeCredentialConstrTagIs _
   | BlasterCurrentStakeCredentialKeyHashIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _
+  | BlasterCurrentVoterIs _
   | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
   | BlasterCurrentVoterDataFieldConstrTagIs _
@@ -2393,6 +2458,26 @@ let spec_source ~program =
                    | Some TopLevelRedeemer ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer"
+                         (placeholder_data_operand_name operand)
+                   | Some TopLevelCurrentCertificate ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .CertifyingScript _ cert => IsData.toData cert\n  | _ => Data.Constr 0 []"
+                         (placeholder_data_operand_name operand)
+                   | Some TopLevelCurrentProposalAction ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .ProposingScript _ proposal => proposal.ppGovernanceAction\n  | _ => Data.Constr 0 []"
+                         (placeholder_data_operand_name operand)
+                   | Some TopLevelCurrentProposal ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .ProposingScript _ proposal => IsData.toData proposal\n  | _ => Data.Constr 0 []"
+                         (placeholder_data_operand_name operand)
+                   | Some TopLevelCurrentStakeCredential ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .RewardingScript cred => IsData.toData cred\n  | _ => Data.Constr 0 []"
+                         (placeholder_data_operand_name operand)
+                   | Some TopLevelCurrentVoter ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .VotingScript voter => IsData.toData voter\n  | _ => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
                    | None ->
                        (match selected_binding_kind_of_operand program operand with
@@ -3059,6 +3144,11 @@ def cabolCurrentCertificateConstrTagIs (expected : Integer) (ctx : ScriptContext
   | .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)
   | _ => False
 
+def cabolCurrentCertificateIs (expected : Data) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .CertifyingScript _ cert => IsData.toData cert = expected
+  | _ => False
+
 def cabolCurrentCertificateDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentCertificatePathField [idx] ctx with
   | some value => value = expected
@@ -3082,6 +3172,11 @@ def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptCont
 def cabolCurrentProposalConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected (IsData.toData proposal)
+  | _ => False
+
+def cabolCurrentProposalIs (expected : Data) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => IsData.toData proposal = expected
   | _ => False
 
 def cabolCurrentProposalActionDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
@@ -3114,6 +3209,11 @@ def cabolCurrentStakeCredentialConstrTagIs (expected : Integer) (ctx : ScriptCon
   | .RewardingScript cred => cabolDataConstrTagIs expected (IsData.toData cred)
   | _ => False
 
+def cabolCurrentStakeCredentialIs (expected : Data) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .RewardingScript cred => IsData.toData cred = expected
+  | _ => False
+
 def cabolCurrentStakeCredentialKeyHashIs (expected : PubKeyHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .RewardingScript (.PubKeyCredential pkh) => pkh = expected
@@ -3137,6 +3237,11 @@ def cabolCurrentStakeCredentialDataFieldConstrTagIs (idx : Nat) (expected : Inte
 def cabolCurrentVoterConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .VotingScript voter => cabolDataConstrTagIs expected (IsData.toData voter)
+  | _ => False
+
+def cabolCurrentVoterIs (expected : Data) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript voter => IsData.toData voter = expected
   | _ => False
 
 def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
@@ -3795,6 +3900,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentSpendingUtxoIs %s ctx"
         (lean_utxo_operand program expected)
+  | BlasterCurrentCertificateIs expected ->
+      Printf.sprintf
+        "cabolCurrentCertificateIs (%s) ctx"
+        (lean_data_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf
         "cabolCurrentCertificateConstrTagIs (%s) ctx"
@@ -3817,6 +3926,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalActionConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentProposalIs expected ->
+      Printf.sprintf
+        "cabolCurrentProposalIs (%s) ctx"
+        (lean_data_operand expected)
   | BlasterCurrentProposalConstrTagIs expected ->
       Printf.sprintf
         "cabolCurrentProposalConstrTagIs (%s) ctx"
@@ -3845,6 +3958,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalIndexIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentStakeCredentialIs expected ->
+      Printf.sprintf
+        "cabolCurrentStakeCredentialIs (%s) ctx"
+        (lean_data_operand expected)
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       Printf.sprintf
         "cabolCurrentStakeCredentialConstrTagIs (%s) ctx"
@@ -3867,6 +3984,10 @@ let predicate_expr ~program = function
         "cabolCurrentStakeCredentialDataFieldConstrTagIs %d (%s) ctx"
         idx
         (lean_integer_operand expected)
+  | BlasterCurrentVoterIs expected ->
+      Printf.sprintf
+        "cabolCurrentVoterIs (%s) ctx"
+        (lean_data_operand expected)
   | BlasterCurrentVoterConstrTagIs expected ->
       Printf.sprintf
         "cabolCurrentVoterConstrTagIs (%s) ctx"

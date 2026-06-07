@@ -1056,6 +1056,9 @@ let show_blaster_predicate = function
   | BlasterCurrentSpendingUtxoIs expected ->
       Printf.sprintf "CURRENT-SPENDING-UTXO IS %s"
         (show_operand expected)
+  | BlasterCurrentCertificateIs expected ->
+      Printf.sprintf "CURRENT-CERTIFICATE IS %s"
+        (show_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE CONSTR-TAG IS %s"
         (show_operand expected)
@@ -1082,6 +1085,9 @@ let show_blaster_predicate = function
         "CURRENT-PROPOSAL ACTION DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
+  | BlasterCurrentProposalIs expected ->
+      Printf.sprintf "CURRENT-PROPOSAL IS %s"
+        (show_operand expected)
   | BlasterCurrentProposalConstrTagIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL CONSTR-TAG IS %s"
         (show_operand expected)
@@ -1095,6 +1101,9 @@ let show_blaster_predicate = function
         (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s"
+        (show_operand expected)
+  | BlasterCurrentStakeCredentialIs expected ->
+      Printf.sprintf "CURRENT-STAKE-CRED IS %s"
         (show_operand expected)
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED CONSTR-TAG IS %s"
@@ -1112,6 +1121,9 @@ let show_blaster_predicate = function
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d CONSTR-TAG IS %s"
         idx
+        (show_operand expected)
+  | BlasterCurrentVoterIs expected ->
+      Printf.sprintf "CURRENT-VOTER IS %s"
         (show_operand expected)
   | BlasterCurrentVoterConstrTagIs expected ->
       Printf.sprintf "CURRENT-VOTER CONSTR-TAG IS %s"

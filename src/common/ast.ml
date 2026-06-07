@@ -576,6 +576,7 @@ and blaster_predicate =
   | BlasterCurrentRedeemerDataFieldConstrTagIs of int * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
+  | BlasterCurrentCertificateIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand
   | BlasterCurrentCertificateDataFieldEquals of int * operand
   | BlasterCurrentCertificateDataFieldConstrTagIs of int * operand
@@ -583,15 +584,18 @@ and blaster_predicate =
   | BlasterCurrentProposalActionConstrTagIs of operand
   | BlasterCurrentProposalActionDataFieldEquals of int * operand
   | BlasterCurrentProposalActionDataFieldConstrTagIs of int * operand
+  | BlasterCurrentProposalIs of operand
   | BlasterCurrentProposalConstrTagIs of operand
   | BlasterCurrentProposalDataFieldEquals of int * operand
   | BlasterCurrentProposalDataFieldConstrTagIs of int * operand
   | BlasterCurrentProposalIndexIs of operand
+  | BlasterCurrentStakeCredentialIs of operand
   | BlasterCurrentStakeCredentialConstrTagIs of operand
   | BlasterCurrentStakeCredentialKeyHashIs of operand
   | BlasterCurrentStakeCredentialScriptHashIs of operand
   | BlasterCurrentStakeCredentialDataFieldEquals of int * operand
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs of int * operand
+  | BlasterCurrentVoterIs of operand
   | BlasterCurrentVoterConstrTagIs of operand
   | BlasterCurrentVoterDataFieldEquals of int * operand
   | BlasterCurrentVoterDataFieldConstrTagIs of int * operand

@@ -95,6 +95,10 @@ Certifying predicates can assert `CURRENT-CERT-INDEX IS ...` against
 literal values or decoder-backed integer fields, and
 `CURRENT-CERTIFICATE CONSTR-TAG IS ...` against literal values or
 decoder-backed integer fields. They can also assert
+`CURRENT-CERTIFICATE IS ...`, comparing the whole current
+certificate's raw Plutus `Data` against a literal, selected, or
+decoder-backed raw `Data` operand, including the top-level
+`CERTIFICATE` / `*-CERTIFICATE` linkage record. They can also assert
 `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
 `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, comparing a field
 inside the current certificate's raw Plutus `Data` against a literal,
@@ -106,6 +110,10 @@ Proposing predicates can assert
 `CURRENT-PROPOSAL-INDEX IS ...`,
 `CURRENT-PROPOSAL CONSTR-TAG IS ...`, and
 `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They can
+also assert `CURRENT-PROPOSAL IS ...`, comparing the whole current
+proposal procedure's raw Plutus `Data` against a literal, selected, or
+decoder-backed raw `Data` operand, including the top-level
+`PROPOSAL` / `*-PROPOSAL` linkage record. They can
 also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...` and
 `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`,
 comparing fields inside the current proposal's governance action.
@@ -121,7 +129,11 @@ literal values or decoder-backed integer fields, and
 `CURRENT-STAKE-CRED KEY-HASH IS ...` against decoder-backed bytes
 fields or literal hashes for pubkey stake credentials, and
 `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against decoder-backed bytes
-fields or literal hashes. They can also
+fields or literal hashes. They can also assert
+`CURRENT-STAKE-CRED IS ...`, comparing the whole current stake
+credential's raw Plutus `Data` against a literal, selected, or
+decoder-backed raw `Data` operand, including the top-level
+`STAKE-CRED` / `*-STAKE-CRED` linkage record. They can also
 assert `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
 `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing
 fields inside the current stake credential's raw Plutus `Data`.
@@ -135,6 +147,10 @@ predicates can assert `CURRENT-VOTER CONSTR-TAG IS ...`,
 `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against decoder-backed
 bytes fields or literal hashes, covering both script and pubkey
 committee/DRep credentials plus stake-pool key hashes. They can also assert
+`CURRENT-VOTER IS ...`, comparing the whole current voter's raw
+Plutus `Data` against a literal, selected, or decoder-backed raw
+`Data` operand, including the top-level `VOTER` / `*-VOTER` linkage
+record. They can also assert
 `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
 `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing fields inside
 the current voter's raw Plutus `Data`. Operands declared in `VOTER` /
@@ -758,6 +774,7 @@ dependencies.
   with selected script-hash constants and literal or decoder-backed
   datum-hash bytes operands.
   Certifying theorems can assert
+  `CURRENT-CERTIFICATE IS ...`,
   `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and
   `CURRENT-CERTIFICATE DATA-FIELD N CONSTR-TAG IS ...`, using the
   current certificate from `ScriptInfo` rather than an opaque theorem input.
@@ -766,6 +783,7 @@ dependencies.
   current certificate, so expected current-certificate `Data` and
   integer fields no longer become opaque theorem placeholders.
   Proposing theorems can assert
+  `CURRENT-PROPOSAL IS ...`,
   `CURRENT-PROPOSAL DATA-FIELD N EQUAL TO ...` and
   `CURRENT-PROPOSAL DATA-FIELD N CONSTR-TAG IS ...`, using the current
   proposal procedure from `ScriptInfo` rather than an opaque theorem input.
@@ -777,6 +795,7 @@ dependencies.
   `*-PROPOSAL-ACTION` and `PROPOSAL` / `*-PROPOSAL` linkage records are
   decoder-backed from those same current values.
   Rewarding theorems can assert
+  `CURRENT-STAKE-CRED IS ...`,
   `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
   `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, using the current
   stake credential from `ScriptInfo` rather than an opaque theorem input.
@@ -784,6 +803,7 @@ dependencies.
   `*-STAKE-CRED` linkage records are decoder-backed from that current
   credential.
   Voting theorems can assert
+  `CURRENT-VOTER IS ...`,
   `CURRENT-VOTER DATA-FIELD N EQUAL TO ...` and
   `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, using the current voter
   from `ScriptInfo` rather than an opaque theorem input.
