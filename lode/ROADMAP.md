@@ -203,6 +203,10 @@ COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ...
 COUNT ...`, and
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`, lowering
 expected datum hashes from literals or decoder-backed bytes fields.
+Input, reference-input, and output predicates can also count
+datum-hash-bearing resolved outputs at raw-`Data` addresses with
+`... AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`, reusing the same
+address decoder and datum-hash helper.
 Output predicates can also count payments to raw-`Data` addresses via
 `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`; the
 generated Lean decodes the address with `IsData.fromData` and checks
@@ -661,6 +665,12 @@ dependencies.
   inline datums on address-filtered resolved inputs/reference inputs
   and outputs, with decoder-backed raw `Data` addresses and literal or
   decoder-backed expected datum/tag/count operands.
+  Input, reference-input, and output address theorems can also assert
+  `INPUTS AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`,
+  `REFERENCE-INPUTS AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`,
+  and `OUTPUTS AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`, with
+  decoder-backed raw `Data` addresses and literal or decoder-backed
+  datum-hash bytes/count operands.
   Input datum-from theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
   COUNT ...`, mirroring the output whole-datum form over resolved

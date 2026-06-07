@@ -444,6 +444,27 @@ let show_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand address)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand address)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand address)
+        (show_operand expected)
+        (show_operand count)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf "CURRENT-REDEEMER CONSTR-TAG IS %s"
         (show_operand expected)
@@ -652,7 +673,10 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount _
   | BlasterOutputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressDatumFieldEqualsCount _
-  | BlasterOutputsAtAddressDatumFieldConstrTagCount _ ->
+  | BlasterOutputsAtAddressDatumFieldConstrTagCount _
+  | BlasterInputsAtAddressDatumHashCount _
+  | BlasterReferenceInputsAtAddressDatumHashCount _
+  | BlasterOutputsAtAddressDatumHashCount _ ->
       None
 
 let validate_theorem_predicate_purposes program =
@@ -1607,6 +1631,15 @@ let placeholders_for_predicate ~program = function
        integer_placeholders_of_operand expected
        @ integer_placeholders_of_operand count,
        [], [], data_placeholders_of_operand address)
+  | BlasterInputsAtAddressDatumHashCount
+      (address, expected, count)
+  | BlasterReferenceInputsAtAddressDatumHashCount
+      (address, expected, count)
+  | BlasterOutputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      ([], bytes_placeholders_of_operand expected, [],
+       integer_placeholders_of_operand count, [],
+       [], data_placeholders_of_operand address)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentRedeemerDataFieldEquals (_, expected) ->
@@ -1739,6 +1772,9 @@ let datum_from_source_fields program = function
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount _
   | BlasterOutputsAtAddressDatumFieldEqualsCount _
   | BlasterOutputsAtAddressDatumFieldConstrTagCount _
+  | BlasterInputsAtAddressDatumHashCount _
+  | BlasterReferenceInputsAtAddressDatumHashCount _
+  | BlasterOutputsAtAddressDatumHashCount _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
@@ -2455,6 +2491,24 @@ def cabolInputsAtAddressDatumFieldConstrTagCount
           && cabolOutputInlineDatumFieldConstrTagIs idx expectedTag input.txInInfoResolved then 1 else 0)
       + cabolInputsAtAddressDatumFieldConstrTagCount expectedAddress idx expectedTag rest
 
+def cabolOutputsAtAddressDatumHashCount
+    (expectedAddress : Data)
+    (expectedHash : DatumHash) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expectedAddress output
+          && cabolOutputDatumHashIs expectedHash output then 1 else 0)
+      + cabolOutputsAtAddressDatumHashCount expectedAddress expectedHash rest
+
+def cabolInputsAtAddressDatumHashCount
+    (expectedAddress : Data)
+    (expectedHash : DatumHash) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expectedAddress input.txInInfoResolved
+          && cabolOutputDatumHashIs expectedHash input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtAddressDatumHashCount expectedAddress expectedHash rest
+
 def cabolOutputsAtScriptHashAssetTotalQuantity
     (scriptHash : ScriptHash)
     (cs : CurrencySymbol)
@@ -3158,6 +3212,30 @@ let predicate_expr ~program = function
            (lean_data_operand address)
            idx
            (lean_integer_operand expected))
+        (lean_integer_operand count)
+  | BlasterInputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressDatumHashCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address)
+           (lean_bytes_operand expected))
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressDatumHashCount (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address)
+           (lean_bytes_operand expected))
+        (lean_integer_operand count)
+  | BlasterOutputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressDatumHashCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address)
+           (lean_bytes_operand expected))
         (lean_integer_operand count)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf

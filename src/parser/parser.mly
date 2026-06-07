@@ -750,6 +750,27 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    WITH_KW datum_hash_kw = IDENTIFIER expected = operand
+    COUNT count = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      expect_keyword "DATUM-HASH" datum_hash_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressDatumHashCount
+            (address, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressDatumHashCount
+            (address, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressDatumHashCount
+            (address, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-HASH, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = operand
     {
       expect_keyword "ADDRESS" address_kw;

@@ -114,7 +114,10 @@ Current 2026-06-05 syntax / maintenance round:
     `... AT ADDRESS ... WITH DATUM-FIELD N EQUAL TO ... COUNT ...`
     and `... AT ADDRESS ... WITH DATUM-FIELD N CONSTR-TAG IS ...
     COUNT ...`, using the same raw-`Data` address decoder and inline
-    datum helpers as the script-hash predicates.
+    datum helpers as the script-hash predicates. They can also count
+    datum-hash-bearing inputs, reference inputs, and outputs at a
+    decoded address with
+    `... AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`.
     This is enough to encode the local CTF level 01 shared-payment
     NFT-sale defect. Minting theorems can
     assert `CURRENT-POLICY-ID IS ...` against decoder-backed redeemer
@@ -237,7 +240,11 @@ Current 2026-06-05 syntax / maintenance round:
     `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
     and `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
     using selected script-hash constants and literal or decoder-backed
-    datum-hash bytes operands. Output predicates can also count
+    datum-hash bytes operands. Input, reference-input, and output
+    predicates can also count datum-hash-bearing resolved outputs at a
+    raw-`Data` address with
+    `... AT ADDRESS ... WITH DATUM-HASH ... COUNT ...`. Output
+    predicates can also count
     payments to datum/redeemer-carried addresses with
     `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...`,
     decoding the expected address from raw `Data` and comparing
@@ -322,7 +329,8 @@ Current 2026-06-05 syntax / maintenance round:
     current-spending-UTxO, current-redeemer data-field,
     mint asset-total, outputs-at-script-hash, output datum-field,
     output datum-from, output datum-field-tag,
-    input/reference-input/output datum-hash, input asset-total,
+    input/reference-input/output datum-hash, address datum-hash,
+    input asset-total,
     reference-input address, output asset-total,
     cert-data-field, cert-current-certificate, proposal-action-data-field,
     proposal-action-data-field-tag, proposal-data-field,

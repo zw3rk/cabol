@@ -900,6 +900,19 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressDatumHashCount (address, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand address)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumHashCount
+      (address, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand address)
+        (show_operand expected)
+        (show_operand count)
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       Printf.sprintf
@@ -934,6 +947,12 @@ let show_blaster_predicate = function
         "OUTPUTS AT ADDRESS %s WITH DATUM-FIELD %d CONSTR-TAG IS %s COUNT %s"
         (show_operand address)
         idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtAddressDatumHashCount (address, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
+        (show_operand address)
         (show_operand expected)
         (show_operand count)
   | BlasterCurrentRedeemerConstrTagIs expected ->

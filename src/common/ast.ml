@@ -538,6 +538,9 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount of
       operand * int * operand * operand
+  | BlasterInputsAtAddressDatumHashCount of operand * operand * operand
+  | BlasterReferenceInputsAtAddressDatumHashCount of
+      operand * operand * operand
   | BlasterOutputsAtAddressLovelaceAtLeastCount of
       operand * operand * operand
   | BlasterOutputsAtAddressLovelaceTotalQuantity of operand * operand
@@ -547,6 +550,7 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterOutputsAtAddressDatumFieldConstrTagCount of
       operand * int * operand * operand
+  | BlasterOutputsAtAddressDatumHashCount of operand * operand * operand
   | BlasterCurrentRedeemerConstrTagIs of operand
   | BlasterCurrentRedeemerDataFieldEquals of int * operand
   | BlasterCurrentRedeemerDataFieldConstrTagIs of int * operand
