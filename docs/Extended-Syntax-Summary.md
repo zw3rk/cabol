@@ -150,7 +150,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   TOTAL-QUANTITY 1`, output datum assertions such as `OUTPUTS AT
   SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 42 COUNT 1`,
   whole-current-redeemer assertions such as `CURRENT-REDEEMER IS
-  EXPECTED-REDEEMER`,
+  EXPECTED-REDEEMER` or `CURRENT-REDEEMER IS SPEND-DATUM` where
+  `SPEND-DATUM` is a top-level datum linkage record,
   script-input datum assertions such as `INPUTS AT SCRIPT-HASH
   MULTISIG-SCRIPT WITH DATUM-FIELD 3 EQUAL TO EXPECTED-SIGNERS
   COUNT 1`,

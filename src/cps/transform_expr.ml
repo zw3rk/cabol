@@ -179,6 +179,7 @@ and transform_operand ctx = function
                 || Utils.is_data_bound id
                 || List.mem id ctx.select_utxo_names
                 || List.mem id ctx.select_script_names
+                || List.mem id ctx.linkage_param_names
                 || Field_resolver.find_field_hierarchical
                      ctx.linkage_records ctx.linkage_param_names id <> None
             | Cabol_common.Ast.OpArrayAccess _ -> true
@@ -999,8 +1000,9 @@ let maybe_unwrap_bs needs_unwrap var_name body =
     the pair keys are Data-typed and operands must match.
 
     Three classes of operand:
-    - Already-Data sources: LINKAGE fields/sub-fields, SELECT
-      UTXO-REFERENCE bindings, SELECT SCRIPT-HASH bindings,
+    - Already-Data sources: level-01 LINKAGE records, LINKAGE
+      fields/sub-fields, SELECT UTXO-REFERENCE bindings,
+      SELECT SCRIPT-HASH bindings,
       CURRENT-POLICY-ID (the minting policy's own currency symbol,
       bound by the preamble to a [B hash] Data). Pass through
       unchanged.

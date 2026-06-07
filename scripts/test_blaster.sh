@@ -995,6 +995,83 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster redeemer-field-equals-accepts theorem fixture generation${NC}"
 
+redeemer_equals_accepts_src="test/contracts/blaster_redeemer_equals_accepts_theorem_test.cabol"
+redeemer_equals_accepts_uplc="$TMPDIR/blaster_redeemer_equals_accepts_theorem_test.uplc"
+redeemer_equals_accepts_project="$TMPDIR/blaster-redeemer-equals-accepts"
+redeemer_equals_accepts_spec="$redeemer_equals_accepts_project/CabolBlaster/Spec.lean"
+redeemer_equals_accepts_theorems="$redeemer_equals_accepts_project/CabolBlaster/Theorems.lean"
+redeemer_equals_accepts_manifest="$redeemer_equals_accepts_project/manifest.json"
+
+"$CABOL" compile "$redeemer_equals_accepts_src" -o "$redeemer_equals_accepts_uplc" \
+  --blaster "$redeemer_equals_accepts_project" \
+  --blaster-prep-fuel 10000 \
+  --blaster-solver-timeout 3 >/dev/null
+
+for path in \
+  "$redeemer_equals_accepts_project/lakefile.lean" \
+  "$redeemer_equals_accepts_project/lean-toolchain" \
+  "$redeemer_equals_accepts_project/CabolBlaster.lean" \
+  "$redeemer_equals_accepts_project/artifacts/blaster_redeemer_equals_accepts_theorem_test.uplc" \
+  "$redeemer_equals_accepts_project/artifacts/blaster_redeemer_equals_accepts_theorem_test.flat" \
+  "$redeemer_equals_accepts_project/artifacts/blaster_redeemer_equals_accepts_theorem_test.single-cbor.hex" \
+  "$redeemer_equals_accepts_spec" \
+  "$redeemer_equals_accepts_theorems" \
+  "$redeemer_equals_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster redeemer-equals-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem accepts_implies_redeemer_equals' \
+  'SCRIPT ACCEPTS THEN CURRENT-REDEEMER IS EQ-DATUM' \
+  'cabolCurrentRedeemerIs (cabolData_eq_datum ctx) ctx' \
+  'cabolBlasterDiagnostic_accepts_implies_redeemer_equals_obligation (isSuccessful (applied_blaster_redeemer_equals_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_accepts_implies_redeemer_equals_obligation' \
+  'unfold cabolBlasterDiagnostic_accepts_implies_redeemer_equals_hypotheses' \
+  'unfold cabolBlasterDiagnostic_accepts_implies_redeemer_equals_goal' \
+  'blaster (timeout: 3)'
+do
+  if ! grep -qF -- "$expected" "$redeemer_equals_accepts_theorems"; then
+    echo -e "${RED}missing redeemer-equals-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_equals_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_eq_datum (ctx : ScriptContext) : Data :=' \
+  'match cabolSpendingDatum ctx with' \
+  '| some datum => datum' \
+  'def cabolCurrentRedeemerIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'ctx.scriptContextRedeemer = expected'
+do
+  if ! grep -qF -- "$expected" "$redeemer_equals_accepts_spec"; then
+    echo -e "${RED}missing redeemer-equals-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_equals_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-REDEEMER-EQUALS-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_redeemer_equals_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["ACCEPTS-IMPLIES-REDEEMER-EQUALS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "accepts_implies_redeemer_equals"' \
+  '"obligation": "cabolBlasterDiagnostic_accepts_implies_redeemer_equals_obligation"'
+do
+  if ! grep -qF -- "$expected" "$redeemer_equals_accepts_manifest"; then
+    echo -e "${RED}missing redeemer-equals-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$redeemer_equals_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster redeemer-equals-accepts theorem fixture generation${NC}"
+
 deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
 deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 deadline_project="$TMPDIR/blaster-deadline-accepts"

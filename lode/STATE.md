@@ -17,7 +17,7 @@
 > current-stake-cred, and voting current-voter data-field predicates.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 182 unit/regression test contracts in
+2 at top-level + 183 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -461,9 +461,15 @@ Current 2026-06-05 syntax / maintenance round:
     EQ-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
     under Lake. This gives the first strict proof target for
     current-redeemer raw `DATA-FIELD ... EQUAL TO ...` predicates.
-    The strict smoke script proves the deadline/time-range acceptance,
-    redeemer-tag acceptance, redeemer-field-tag acceptance, and
-    redeemer-field-equality acceptance theorems.
+    `blaster_redeemer_equals_accepts_theorem_test` is the fifth strict
+    validator-backed predicate proof target: the validator compares the
+    whole raw redeemer with the spending datum via `CALL "data-equals"`,
+    states `IF SCRIPT ACCEPTS THEN CURRENT-REDEEMER IS EQ-DATUM`, and
+    reaches Blaster `Valid` under Lake. This covers whole-current-redeemer
+    equality in the success-implies-predicate direction. The strict smoke
+    script proves the deadline/time-range acceptance, redeemer-tag
+    acceptance, redeemer-field-tag acceptance, redeemer-field-equality
+    acceptance, and whole-redeemer equality safety theorems.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -622,19 +628,20 @@ Current 2026-06-05 syntax / maintenance round:
     generated theorem corpus before reserving actual theorem proof
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
     routine strict proof gate: it generates
-    `blaster_deadline_accepts_theorem_test` and
-    `blaster_redeemer_tag_accepts_theorem_test` with prep fuel 10000
-    and `blaster_redeemer_field_tag_accepts_theorem_test` with prep
-    fuel 10000 and `blaster_redeemer_field_equals_accepts_theorem_test`
-    with prep fuel 10000 and requires Lake through the manifest runner,
+    `blaster_deadline_accepts_theorem_test`,
+    `blaster_redeemer_tag_accepts_theorem_test`,
+    `blaster_redeemer_field_tag_accepts_theorem_test`,
+    `blaster_redeemer_field_equals_accepts_theorem_test`, and
+    `blaster_redeemer_equals_accepts_theorem_test` with prep fuel 10000
+    and requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    four projects, which validates four validator-backed
+    five projects, which validates five validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the four smoke labels) to run one focused strict project when
+    of the five smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -656,7 +663,13 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_redeemer_field_equals_accepts_theorem_test`;
     the theorem build reported `✅ Valid` for the current-redeemer
-    data-field equality acceptance theorem. The
+    data-field equality acceptance theorem. Verified 2026-06-07 as well:
+    a focused manifest run built `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics` for
+    `blaster_redeemer_equals_accepts_theorem_test`; the theorem build
+    reported `✅ Valid` for the whole-current-redeemer equality safety
+    theorem. The
     `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
     `make audit-cardano-ctf` now shares one upstream-to-local mapping

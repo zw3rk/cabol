@@ -1341,6 +1341,37 @@ let redeemer_record_fields program =
   in
   fields_from_record SourceRedeemer redeemer_record
 
+type top_level_data_record_source =
+  | TopLevelDatum
+  | TopLevelRedeemer
+
+let top_level_data_record_for_operand program = function
+  | OpIdentifier id ->
+      let same_identifier a b =
+        String.uppercase_ascii a = String.uppercase_ascii b
+      in
+      let records = program.data.node.linkage_records in
+      let datum_record =
+        match find_record_by_suffix records ~exact:"DATUM" ~suffix:"-DATUM" with
+        | Some record -> Some record
+        | None ->
+            (match program.identification.node.script_purpose, records with
+             | Spending, record :: _ -> Some record
+             | _, _ -> None)
+      in
+      let redeemer_record =
+        find_record_by_suffix records ~exact:"REDEEMER" ~suffix:"-REDEEMER"
+      in
+      (match datum_record with
+       | Some (name, _, _) when same_identifier name id ->
+           Some TopLevelDatum
+       | _ ->
+           (match redeemer_record with
+            | Some (name, _, _) when same_identifier name id ->
+                Some TopLevelRedeemer
+            | _ -> None))
+  | _ -> None
+
 let current_certificate_record_fields program =
   match program.identification.node.script_purpose with
   | Certifying ->
@@ -2354,13 +2385,23 @@ let spec_source ~program =
                   data_decl_for_field operand theorem_field_source
                     theorem_field_path
               | None ->
-                  (match selected_binding_kind_of_operand program operand with
-                   | Some selected_kind ->
-                       fail_selected_binding_type ~operand ~selected_kind
-                         ~expected:"Data"
+                  (match top_level_data_record_for_operand program operand with
+                   | Some TopLevelDatum ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  match cabolSpendingDatum ctx with\n  | some datum => datum\n  | none => Data.Constr 0 []"
+                         (placeholder_data_operand_name operand)
+                   | Some TopLevelRedeemer ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer"
+                         (placeholder_data_operand_name operand)
                    | None ->
-                       fail_unsupported_theorem_operand ~operand
-                         ~expected:"Data")))
+                       (match selected_binding_kind_of_operand program operand with
+                        | Some selected_kind ->
+                            fail_selected_binding_type ~operand ~selected_kind
+                              ~expected:"Data"
+                        | None ->
+                            fail_unsupported_theorem_operand ~operand
+                              ~expected:"Data"))))
     |> String.concat "\n"
   in
   let selected_utxo_decls =

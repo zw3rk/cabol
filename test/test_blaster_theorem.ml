@@ -6170,6 +6170,74 @@ END-THEOREM.
 END CONTRACT BLASTER-CURRENT-REDEEMER-BAD-DATA-OPERAND-THEOREM-TEST.
 |}
 
+let current_redeemer_top_level_datum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REDEEMER-EQUALS-ACCEPTS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-SAME PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 EQ-DATUM.
+   05 EXPECTED-PAYLOAD USAGE DATA.
+01 EQ-REDEEMER.
+   05 ACTUAL-PAYLOAD USAGE DATA.
+01 EQ-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    CALL "data-equals"
+       USING EQ-REDEEMER EQ-DATUM
+       RETURNING WS-SAME.
+    IF WS-SAME IS EQUAL TO 1
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "redeemer mismatch"
+    END-IF.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ACCEPTS-IMPLIES-REDEEMER-EQUALS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS EQ-DATUM.
+END-THEOREM.
+
+END CONTRACT BLASTER-REDEEMER-EQUALS-ACCEPTS-THEOREM-TEST.
+|}
+
+let current_redeemer_bad_top_level_context_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-REDEEMER-BAD-CONTEXT-OPERAND-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-CONTEXT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS SPEND-CONTEXT.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-REDEEMER-BAD-CONTEXT-OPERAND-THEOREM-TEST.
+|}
+
 let current_redeemer_selected_datum_bad_integer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-BAD-INTEGER-THEOREM-TEST.
@@ -7100,6 +7168,34 @@ let test_generator_rejects_current_redeemer_policy_id_operand _ =
   assert_raises
     (Failure
        "Blaster theorem operand EXPECTED-PAYLOAD is used as Data, but selected binding is POLICY-ID")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_current_redeemer_top_level_datum _ =
+  let program = parse current_redeemer_top_level_datum_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_redeemer_equals_accepts_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered "CURRENT-REDEEMER IS EQ-DATUM";
+  assert_contains spec
+    "def cabolData_eq_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolSpendingDatum ctx with";
+  assert_contains spec
+    "| some datum => datum";
+  assert_contains lean
+    "cabolCurrentRedeemerIs (cabolData_eq_datum ctx) ctx";
+  assert_not_contains spec "opaque cabolData_eq_datum"
+
+let test_generator_rejects_current_redeemer_context_operand _ =
+  let program = parse current_redeemer_bad_top_level_context_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand SPEND-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_datum_as_integer _ =
@@ -10306,6 +10402,10 @@ let suite =
       test_generated_current_redeemer_selected_datum;
     "generator_rejects_current_redeemer_policy_id_operand" >::
       test_generator_rejects_current_redeemer_policy_id_operand;
+    "generated_current_redeemer_top_level_datum" >::
+      test_generated_current_redeemer_top_level_datum;
+    "generator_rejects_current_redeemer_context_operand" >::
+      test_generator_rejects_current_redeemer_context_operand;
     "generator_rejects_selected_datum_as_integer" >::
       test_generator_rejects_selected_datum_as_integer;
     "generator_rejects_ambiguous_datum_redeemer_field" >::
