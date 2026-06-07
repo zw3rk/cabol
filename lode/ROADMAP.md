@@ -731,6 +731,14 @@ dependencies.
   over script-hash-filtered or address-filtered resolved UTxOs,
   comparing inline `Data.I` fields to literal or decoder-backed
   integer operands.
+  Current raw-`Data` field comparison theorems can assert the same
+  comparison words over `CURRENT-REDEEMER DATA-FIELD N`,
+  `CURRENT-CERTIFICATE DATA-FIELD N`,
+  `CURRENT-PROPOSAL ACTION DATA-FIELD N`,
+  `CURRENT-PROPOSAL DATA-FIELD N`,
+  `CURRENT-STAKE-CRED DATA-FIELD N`, and
+  `CURRENT-VOTER DATA-FIELD N`, comparing `Data.I` fields to literal
+  or decoder-backed integer operands.
   Input, reference-input, and output script-hash lovelace threshold
   and total theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH LOVELACE

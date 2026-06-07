@@ -1167,6 +1167,11 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentRedeemerDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentRedeemerDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d CONSTR-TAG IS %s"
         idx
@@ -1187,6 +1192,11 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentCertificateDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentCertificateDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d CONSTR-TAG IS %s"
         idx
@@ -1204,6 +1214,11 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-PROPOSAL ACTION DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentProposalActionDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL ACTION DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentProposalActionDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "CURRENT-PROPOSAL ACTION DATA-FIELD %d CONSTR-TAG IS %s"
@@ -1218,6 +1233,11 @@ let show_blaster_predicate = function
   | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d EQUAL TO %s"
         idx
+        (show_operand expected)
+  | BlasterCurrentProposalDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
   | BlasterCurrentProposalDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d CONSTR-TAG IS %s"
@@ -1242,6 +1262,11 @@ let show_blaster_predicate = function
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d CONSTR-TAG IS %s"
         idx
@@ -1255,6 +1280,11 @@ let show_blaster_predicate = function
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d EQUAL TO %s"
         idx
+        (show_operand expected)
+  | BlasterCurrentVoterDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-VOTER DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
   | BlasterCurrentVoterDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d CONSTR-TAG IS %s"

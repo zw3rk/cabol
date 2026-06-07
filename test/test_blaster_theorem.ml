@@ -6431,6 +6431,35 @@ END-THEOREM.
 END CONTRACT BLASTER-CURRENT-REDEEMER-DATA-FIELD-BAD-TAG-THEOREM-TEST.
 |}
 
+let current_data_field_integer_comparison_bad_bound_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-DATA-FIELD-COMPARISON-BAD-BOUND-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 COMPARE-DATUM.
+   05 FILLER PIC X(1).
+01 COMPARE-REDEEMER.
+   05 BAD-BOUND PIC X(8).
+01 COMPARE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-BYTES-AS-COMPARISON-BOUND.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER DATA-FIELD 0 IS LESS THAN BAD-BOUND OF COMPARE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-DATA-FIELD-COMPARISON-BAD-BOUND-THEOREM-TEST.
+|}
+
 let current_redeemer_selected_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST.
@@ -7470,6 +7499,130 @@ let test_generator_rejects_current_redeemer_data_field_bad_tag _ =
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_current_data_field_integer_comparisons _ =
+  let contract purpose redeemer_name context_name theorem_name predicate =
+    Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-DATA-FIELD-COMPARISON-%s-THEOREM-TEST.
+SCRIPT-PURPOSE. %s.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 UNUSED-DATUM.
+   05 FILLER PIC X(1).
+01 %s.
+   05 REDEEMER-LOWER-BOUND PIC S9(18) USAGE COMP-5.
+   05 CERT-UPPER-BOUND PIC S9(18) USAGE COMP-5.
+   05 ACTION-LOWER-BOUND PIC S9(18) USAGE COMP-5.
+   05 PROPOSAL-UPPER-BOUND PIC S9(18) USAGE COMP-5.
+01 %s.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM %s.
+   FOR %s.
+   IF SCRIPT ACCEPTS
+      THEN %s.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-DATA-FIELD-COMPARISON-%s-THEOREM-TEST.
+|}
+      purpose purpose redeemer_name context_name theorem_name purpose
+      predicate purpose
+  in
+  let cases =
+    [ ( "SPENDING",
+        "SPEND-REDEEMER",
+        "SPEND-CONTEXT",
+        "SPEND-SUCCESS-BOUNDS-CURRENT-REDEEMER-FIELD",
+        "CURRENT-REDEEMER DATA-FIELD 0 IS NOT LESS THAN REDEEMER-LOWER-BOUND OF SPEND-REDEEMER",
+        "def cabolCurrentRedeemerDataFieldIntegerCompare",
+        "def cabolInteger_redeemer_lower_bound_of_spend_redeemer (ctx : ScriptContext) : Integer :=",
+        "cabolCurrentRedeemerDataFieldIntegerCompare 0 CabolIntegerComparison.notLessThan (cabolInteger_redeemer_lower_bound_of_spend_redeemer ctx) ctx" );
+      ( "CERTIFYING",
+        "CERT-REDEEMER",
+        "CERT-CONTEXT",
+        "CERT-SUCCESS-BOUNDS-CURRENT-CERTIFICATE-FIELD",
+        "CURRENT-CERTIFICATE DATA-FIELD 0 IS LESS THAN CERT-UPPER-BOUND OF CERT-REDEEMER",
+        "def cabolCurrentCertificateDataFieldIntegerCompare",
+        "def cabolInteger_cert_upper_bound_of_cert_redeemer (ctx : ScriptContext) : Integer :=",
+        "cabolCurrentCertificateDataFieldIntegerCompare 0 CabolIntegerComparison.lessThan (cabolInteger_cert_upper_bound_of_cert_redeemer ctx) ctx" );
+      ( "PROPOSING",
+        "PROPOSAL-REDEEMER",
+        "PROPOSAL-CONTEXT",
+        "PROPOSAL-SUCCESS-BOUNDS-CURRENT-ACTION-FIELD",
+        "CURRENT-PROPOSAL ACTION DATA-FIELD 0 IS GREATER THAN ACTION-LOWER-BOUND OF PROPOSAL-REDEEMER",
+        "def cabolCurrentProposalActionDataFieldIntegerCompare",
+        "def cabolInteger_action_lower_bound_of_proposal_redeemer (ctx : ScriptContext) : Integer :=",
+        "cabolCurrentProposalActionDataFieldIntegerCompare 0 CabolIntegerComparison.greaterThan (cabolInteger_action_lower_bound_of_proposal_redeemer ctx) ctx" );
+      ( "PROPOSING",
+        "PROPOSAL-REDEEMER",
+        "PROPOSAL-CONTEXT",
+        "PROPOSAL-SUCCESS-BOUNDS-CURRENT-PROPOSAL-FIELD",
+        "CURRENT-PROPOSAL DATA-FIELD 1 IS NOT GREATER THAN PROPOSAL-UPPER-BOUND OF PROPOSAL-REDEEMER",
+        "def cabolCurrentProposalDataFieldIntegerCompare",
+        "def cabolInteger_proposal_upper_bound_of_proposal_redeemer (ctx : ScriptContext) : Integer :=",
+        "cabolCurrentProposalDataFieldIntegerCompare 1 CabolIntegerComparison.notGreaterThan (cabolInteger_proposal_upper_bound_of_proposal_redeemer ctx) ctx" );
+      ( "REWARDING",
+        "REWARD-REDEEMER",
+        "REWARD-CONTEXT",
+        "REWARD-SUCCESS-BOUNDS-CURRENT-STAKE-CRED-FIELD",
+        "CURRENT-STAKE-CRED DATA-FIELD 0 IS GREATER THAN 0",
+        "def cabolCurrentStakeCredentialDataFieldIntegerCompare",
+        "def cabolDataIntegerCompare",
+        "cabolCurrentStakeCredentialDataFieldIntegerCompare 0 CabolIntegerComparison.greaterThan (0) ctx" );
+      ( "VOTING",
+        "VOTE-REDEEMER",
+        "VOTE-CONTEXT",
+        "VOTE-SUCCESS-BOUNDS-CURRENT-VOTER-FIELD",
+        "CURRENT-VOTER DATA-FIELD 0 IS NOT LESS THAN 0",
+        "def cabolCurrentVoterDataFieldIntegerCompare",
+        "def cabolDataIntegerCompare",
+        "cabolCurrentVoterDataFieldIntegerCompare 0 CabolIntegerComparison.notLessThan (0) ctx" ) ]
+  in
+  List.iter
+    (fun ( purpose,
+           redeemer_name,
+           context_name,
+           theorem_name,
+           predicate,
+           helper,
+           operand_decl,
+           expr ) ->
+       let program =
+         parse
+           (contract purpose redeemer_name context_name theorem_name predicate)
+       in
+       let rendered = Cabol_common.Ast_pp.show_contract program in
+       let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+       let lean =
+         Cabol_blaster.Blaster_gen.lean_source
+           ~program
+           ~artifact_hex:
+             "artifacts/blaster_current_data_field_comparison.single-cbor.hex"
+       in
+       assert_contains rendered predicate;
+       assert_contains spec "def cabolDataIntegerCompare";
+       assert_contains spec helper;
+       assert_contains spec operand_decl;
+       assert_contains lean expr;
+       assert_not_contains spec "opaque cabolInteger_redeemer_lower_bound_of_spend_redeemer")
+    cases
+
+let test_generator_rejects_current_data_field_integer_comparison_bad_bound _ =
+  let program =
+    parse current_data_field_integer_comparison_bad_bound_contract
+  in
+  assert_raises
+    (Failure
+       "Blaster theorem field BAD-BOUND OF COMPARE-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_current_redeemer_selected_datum _ =
@@ -10975,6 +11128,10 @@ let suite =
       test_generated_spec_lowers_current_redeemer_data_fields;
     "generator_rejects_current_redeemer_data_field_bad_tag" >::
       test_generator_rejects_current_redeemer_data_field_bad_tag;
+    "generated_current_data_field_integer_comparisons" >::
+      test_generated_current_data_field_integer_comparisons;
+    "generator_rejects_current_data_field_integer_comparison_bad_bound" >::
+      test_generator_rejects_current_data_field_integer_comparison_bad_bound;
     "generated_current_redeemer_selected_datum" >::
       test_generated_current_redeemer_selected_datum;
     "generator_rejects_current_redeemer_policy_id_operand" >::

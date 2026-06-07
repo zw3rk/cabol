@@ -282,7 +282,14 @@ Current 2026-06-05 syntax / maintenance round:
     `Data.I`, and expected/count operands are decoded as integers.
     This gives bank-style negative-balance or bound-check defects a
     direct theorem shape without forcing the exact bad balance through
-    a redeemer equality. The matching
+    a redeemer equality. Current raw-`Data` field predicates can use
+    the same comparison words with `CURRENT-REDEEMER DATA-FIELD N
+    ...`, `CURRENT-CERTIFICATE DATA-FIELD N ...`,
+    `CURRENT-PROPOSAL ACTION DATA-FIELD N ...`,
+    `CURRENT-PROPOSAL DATA-FIELD N ...`,
+    `CURRENT-STAKE-CRED DATA-FIELD N ...`, and
+    `CURRENT-VOTER DATA-FIELD N ...`, comparing `Data.I` fields to
+    literal or decoder-backed integer operands. The matching
     runtime raw-Data helper is
     `CALL "read-output-datum-field-data"`, symmetric with
     `CALL "read-input-datum-field-data"`. Minting theorems

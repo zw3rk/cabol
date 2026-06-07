@@ -5117,6 +5117,67 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster datum-field comparison theorem fixture generation${NC}"
 
+current_data_field_compare_src="test/contracts/blaster_current_data_field_comparison_theorem_test.cabol"
+current_data_field_compare_uplc="$TMPDIR/blaster_current_data_field_comparison_theorem_test.uplc"
+current_data_field_compare_project="$TMPDIR/blaster-current-data-field-comparison"
+current_data_field_compare_spec="$current_data_field_compare_project/CabolBlaster/Spec.lean"
+current_data_field_compare_theorems="$current_data_field_compare_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$current_data_field_compare_src" -o "$current_data_field_compare_uplc" --blaster "$current_data_field_compare_project" >/dev/null
+
+for path in \
+  "$current_data_field_compare_project/lakefile.lean" \
+  "$current_data_field_compare_project/lean-toolchain" \
+  "$current_data_field_compare_project/CabolBlaster.lean" \
+  "$current_data_field_compare_project/artifacts/blaster_current_data_field_comparison_theorem_test.uplc" \
+  "$current_data_field_compare_project/artifacts/blaster_current_data_field_comparison_theorem_test.flat" \
+  "$current_data_field_compare_project/artifacts/blaster_current_data_field_comparison_theorem_test.single-cbor.hex" \
+  "$current_data_field_compare_spec" \
+  "$current_data_field_compare_theorems" \
+  "$current_data_field_compare_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster current-data-field comparison artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolDataIntegerCompare' \
+  'def cabolCurrentRedeemerDataFieldIntegerCompare' \
+  'def cabolInteger_redeemer_lower_bound_of_spend_redeemer (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF -- "$expected" "$current_data_field_compare_spec"; then
+    echo -e "${RED}missing current-data-field comparison Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$current_data_field_compare_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolInteger_redeemer_lower_bound_of_spend_redeemer'
+do
+  if grep -qF -- "$forbidden" "$current_data_field_compare_spec"; then
+    echo -e "${RED}unexpected current-data-field comparison Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$current_data_field_compare_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_bounds_current_redeemer_field' \
+  'CURRENT-REDEEMER DATA-FIELD 0 IS NOT LESS THAN REDEEMER-LOWER-BOUND OF SPEND-REDEEMER' \
+  'cabolCurrentRedeemerDataFieldIntegerCompare 0 CabolIntegerComparison.notLessThan (cabolInteger_redeemer_lower_bound_of_spend_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$current_data_field_compare_theorems"; then
+    echo -e "${RED}missing current-data-field comparison Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$current_data_field_compare_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster current-data-field comparison theorem fixture generation${NC}"
+
 inputs_reference_outputs_address_datum_from_src="test/contracts/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.cabol"
 inputs_reference_outputs_address_datum_from_uplc="$TMPDIR/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.uplc"
 inputs_reference_outputs_address_datum_from_project="$TMPDIR/blaster-inputs-reference-outputs-at-address-datum-from"
@@ -6954,6 +7015,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-address lovelace-total spec/obligat
 run_lake_project_targets "$datum_field_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake datum-field comparison spec/obligations build${NC}"
+
+run_lake_project_targets "$current_data_field_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake current-data-field comparison spec/obligations build${NC}"
 
 run_lake_project_targets "$cert_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 

@@ -603,21 +603,29 @@ and blaster_predicate =
   | BlasterCurrentRedeemerIs of operand
   | BlasterCurrentRedeemerConstrTagIs of operand
   | BlasterCurrentRedeemerDataFieldEquals of int * operand
+  | BlasterCurrentRedeemerDataFieldCompare of
+      int * comparison_op * operand
   | BlasterCurrentRedeemerDataFieldConstrTagIs of int * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
   | BlasterCurrentCertificateIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand
   | BlasterCurrentCertificateDataFieldEquals of int * operand
+  | BlasterCurrentCertificateDataFieldCompare of
+      int * comparison_op * operand
   | BlasterCurrentCertificateDataFieldConstrTagIs of int * operand
   | BlasterCurrentCertIndexIs of operand
   | BlasterCurrentProposalActionIs of operand
   | BlasterCurrentProposalActionConstrTagIs of operand
   | BlasterCurrentProposalActionDataFieldEquals of int * operand
+  | BlasterCurrentProposalActionDataFieldCompare of
+      int * comparison_op * operand
   | BlasterCurrentProposalActionDataFieldConstrTagIs of int * operand
   | BlasterCurrentProposalIs of operand
   | BlasterCurrentProposalConstrTagIs of operand
   | BlasterCurrentProposalDataFieldEquals of int * operand
+  | BlasterCurrentProposalDataFieldCompare of
+      int * comparison_op * operand
   | BlasterCurrentProposalDataFieldConstrTagIs of int * operand
   | BlasterCurrentProposalIndexIs of operand
   | BlasterCurrentStakeCredentialIs of operand
@@ -625,10 +633,14 @@ and blaster_predicate =
   | BlasterCurrentStakeCredentialKeyHashIs of operand
   | BlasterCurrentStakeCredentialScriptHashIs of operand
   | BlasterCurrentStakeCredentialDataFieldEquals of int * operand
+  | BlasterCurrentStakeCredentialDataFieldCompare of
+      int * comparison_op * operand
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs of int * operand
   | BlasterCurrentVoterIs of operand
   | BlasterCurrentVoterConstrTagIs of operand
   | BlasterCurrentVoterDataFieldEquals of int * operand
+  | BlasterCurrentVoterDataFieldCompare of
+      int * comparison_op * operand
   | BlasterCurrentVoterDataFieldConstrTagIs of int * operand
   | BlasterCurrentVoterCommitteeKeyHashIs of operand
   | BlasterCurrentVoterCommitteeScriptHashIs of operand

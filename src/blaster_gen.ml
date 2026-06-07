@@ -657,6 +657,11 @@ let show_predicate = function
       Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentRedeemerDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentRedeemerDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-REDEEMER DATA-FIELD %d CONSTR-TAG IS %s"
         idx
@@ -674,6 +679,11 @@ let show_predicate = function
       Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentCertificateDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentCertificateDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-CERTIFICATE DATA-FIELD %d CONSTR-TAG IS %s"
         idx
@@ -690,6 +700,11 @@ let show_predicate = function
       Printf.sprintf "CURRENT-PROPOSAL ACTION DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentProposalActionDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL ACTION DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentProposalActionDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "CURRENT-PROPOSAL ACTION DATA-FIELD %d CONSTR-TAG IS %s"
@@ -703,6 +718,11 @@ let show_predicate = function
   | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d EQUAL TO %s"
         idx
+        (show_operand expected)
+  | BlasterCurrentProposalDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
   | BlasterCurrentProposalDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d CONSTR-TAG IS %s"
@@ -725,6 +745,11 @@ let show_predicate = function
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d EQUAL TO %s"
         idx
         (show_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d CONSTR-TAG IS %s"
         idx
@@ -737,6 +762,11 @@ let show_predicate = function
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d EQUAL TO %s"
         idx
+        (show_operand expected)
+  | BlasterCurrentVoterDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-VOTER DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
   | BlasterCurrentVoterDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d CONSTR-TAG IS %s"
@@ -818,16 +848,19 @@ let predicate_required_purpose = function
   | BlasterCurrentCertificateIs _
   | BlasterCurrentCertificateConstrTagIs _
   | BlasterCurrentCertificateDataFieldEquals _
+  | BlasterCurrentCertificateDataFieldCompare _
   | BlasterCurrentCertificateDataFieldConstrTagIs _
   | BlasterCurrentCertIndexIs _ ->
       Some Certifying
   | BlasterCurrentProposalActionIs _
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
+  | BlasterCurrentProposalActionDataFieldCompare _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
   | BlasterCurrentProposalIs _
   | BlasterCurrentProposalConstrTagIs _
   | BlasterCurrentProposalDataFieldEquals _
+  | BlasterCurrentProposalDataFieldCompare _
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _ ->
       Some Proposing
@@ -836,11 +869,13 @@ let predicate_required_purpose = function
   | BlasterCurrentStakeCredentialKeyHashIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
+  | BlasterCurrentStakeCredentialDataFieldCompare _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _ ->
       Some Rewarding
   | BlasterCurrentVoterIs _
   | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
+  | BlasterCurrentVoterDataFieldCompare _
   | BlasterCurrentVoterDataFieldConstrTagIs _
   | BlasterCurrentVoterCommitteeKeyHashIs _
   | BlasterCurrentVoterCommitteeScriptHashIs _
@@ -898,6 +933,7 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
+  | BlasterCurrentRedeemerDataFieldCompare _
   | BlasterCurrentRedeemerIs _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
   | BlasterInputsAtAddressAssetCount _
@@ -2156,6 +2192,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentRedeemerDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentRedeemerDataFieldCompare (_, _, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentRedeemerDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentPolicyIdIs expected ->
@@ -2168,6 +2206,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentCertificateDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentCertificateDataFieldCompare (_, _, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentCertificateDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentCertIndexIs expected ->
@@ -2178,6 +2218,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalActionDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentProposalActionDataFieldCompare (_, _, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalActionDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalIs expected ->
@@ -2186,6 +2228,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentProposalDataFieldCompare (_, _, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalIndexIs expected ->
@@ -2200,6 +2244,8 @@ let placeholders_for_predicate ~program = function
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentStakeCredentialDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldCompare (_, _, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterIs expected ->
@@ -2208,6 +2254,8 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentVoterDataFieldCompare (_, _, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterCommitteeKeyHashIs expected ->
@@ -2331,21 +2379,25 @@ let datum_from_source_fields program = function
   | BlasterCurrentRedeemerIs _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
+  | BlasterCurrentRedeemerDataFieldCompare _
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
   | BlasterCurrentPolicyIdIs _
   | BlasterCurrentSpendingUtxoIs _
   | BlasterCurrentCertificateIs _
   | BlasterCurrentCertificateConstrTagIs _
   | BlasterCurrentCertificateDataFieldEquals _
+  | BlasterCurrentCertificateDataFieldCompare _
   | BlasterCurrentCertificateDataFieldConstrTagIs _
   | BlasterCurrentCertIndexIs _
   | BlasterCurrentProposalActionIs _
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
+  | BlasterCurrentProposalActionDataFieldCompare _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
   | BlasterCurrentProposalIs _
   | BlasterCurrentProposalConstrTagIs _
   | BlasterCurrentProposalDataFieldEquals _
+  | BlasterCurrentProposalDataFieldCompare _
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _
   | BlasterCurrentStakeCredentialIs _
@@ -2353,10 +2405,12 @@ let datum_from_source_fields program = function
   | BlasterCurrentStakeCredentialKeyHashIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
+  | BlasterCurrentStakeCredentialDataFieldCompare _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _
   | BlasterCurrentVoterIs _
   | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
+  | BlasterCurrentVoterDataFieldCompare _
   | BlasterCurrentVoterDataFieldConstrTagIs _
   | BlasterCurrentVoterCommitteeKeyHashIs _
   | BlasterCurrentVoterCommitteeScriptHashIs _
@@ -3481,6 +3535,15 @@ def cabolDataConstrTagIs (expected : Integer) (data : Data) : Prop :=
   | Data.Constr tag _ => tag = expected
   | _ => False
 
+def cabolDataIntegerCompare
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (data : Data) : Prop :=
+  match data with
+  | Data.I actual =>
+      if cabolCompareInteger cmp actual expected then True else False
+  | _ => False
+
 def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   cabolDataConstrTagIs expected ctx.scriptContextRedeemer
 
@@ -3490,6 +3553,15 @@ def cabolCurrentRedeemerIs (expected : Data) (ctx : ScriptContext) : Prop :=
 def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolRedeemerPathField [idx] ctx with
   | some value => value = expected
+  | none => False
+
+def cabolCurrentRedeemerDataFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match cabolRedeemerPathField [idx] ctx with
+  | some value => cabolDataIntegerCompare cmp expected value
   | none => False
 
 def cabolCurrentRedeemerDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=
@@ -3510,6 +3582,15 @@ def cabolCurrentCertificateIs (expected : Data) (ctx : ScriptContext) : Prop :=
 def cabolCurrentCertificateDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentCertificatePathField [idx] ctx with
   | some value => value = expected
+  | none => False
+
+def cabolCurrentCertificateDataFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match cabolCurrentCertificatePathField [idx] ctx with
+  | some value => cabolDataIntegerCompare cmp expected value
   | none => False
 
 def cabolCurrentCertificateDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=
@@ -3547,6 +3628,15 @@ def cabolCurrentProposalActionDataFieldEquals (idx : Nat) (expected : Data) (ctx
   | some value => value = expected
   | none => False
 
+def cabolCurrentProposalActionDataFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match cabolCurrentProposalActionPathField [idx] ctx with
+  | some value => cabolDataIntegerCompare cmp expected value
+  | none => False
+
 def cabolCurrentProposalActionDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=
   match cabolCurrentProposalActionPathField [idx] ctx with
   | some value => cabolDataConstrTagIs expected value
@@ -3555,6 +3645,15 @@ def cabolCurrentProposalActionDataFieldConstrTagIs (idx : Nat) (expected : Integ
 def cabolCurrentProposalDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentProposalPathField [idx] ctx with
   | some value => value = expected
+  | none => False
+
+def cabolCurrentProposalDataFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match cabolCurrentProposalPathField [idx] ctx with
+  | some value => cabolDataIntegerCompare cmp expected value
   | none => False
 
 def cabolCurrentProposalDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=
@@ -3592,6 +3691,15 @@ def cabolCurrentStakeCredentialDataFieldEquals (idx : Nat) (expected : Data) (ct
   | some value => value = expected
   | none => False
 
+def cabolCurrentStakeCredentialDataFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match cabolCurrentStakeCredentialPathField [idx] ctx with
+  | some value => cabolDataIntegerCompare cmp expected value
+  | none => False
+
 def cabolCurrentStakeCredentialDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=
   match cabolCurrentStakeCredentialPathField [idx] ctx with
   | some value => cabolDataConstrTagIs expected value
@@ -3620,6 +3728,15 @@ def cabolCurrentVoterCommitteeKeyHashIs (expected : PubKeyHash) (ctx : ScriptCon
 def cabolCurrentVoterDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentVoterPathField [idx] ctx with
   | some value => value = expected
+  | none => False
+
+def cabolCurrentVoterDataFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match cabolCurrentVoterPathField [idx] ctx with
+  | some value => cabolDataIntegerCompare cmp expected value
   | none => False
 
 def cabolCurrentVoterDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=
@@ -4373,6 +4490,12 @@ let predicate_expr ~program = function
         "cabolCurrentRedeemerDataFieldEquals %d (%s) ctx"
         idx
         (lean_data_operand expected)
+  | BlasterCurrentRedeemerDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf
+        "cabolCurrentRedeemerDataFieldIntegerCompare %d %s (%s) ctx"
+        idx
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterCurrentRedeemerDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "cabolCurrentRedeemerDataFieldConstrTagIs %d (%s) ctx"
@@ -4399,6 +4522,12 @@ let predicate_expr ~program = function
         "cabolCurrentCertificateDataFieldEquals %d (%s) ctx"
         idx
         (lean_data_operand expected)
+  | BlasterCurrentCertificateDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf
+        "cabolCurrentCertificateDataFieldIntegerCompare %d %s (%s) ctx"
+        idx
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterCurrentCertificateDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "cabolCurrentCertificateDataFieldConstrTagIs %d (%s) ctx"
@@ -4429,6 +4558,12 @@ let predicate_expr ~program = function
         "cabolCurrentProposalActionDataFieldEquals %d (%s) ctx"
         idx
         (lean_data_operand expected)
+  | BlasterCurrentProposalActionDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf
+        "cabolCurrentProposalActionDataFieldIntegerCompare %d %s (%s) ctx"
+        idx
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterCurrentProposalActionDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "cabolCurrentProposalActionDataFieldConstrTagIs %d (%s) ctx"
@@ -4439,6 +4574,12 @@ let predicate_expr ~program = function
         "cabolCurrentProposalDataFieldEquals %d (%s) ctx"
         idx
         (lean_data_operand expected)
+  | BlasterCurrentProposalDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf
+        "cabolCurrentProposalDataFieldIntegerCompare %d %s (%s) ctx"
+        idx
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterCurrentProposalDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "cabolCurrentProposalDataFieldConstrTagIs %d (%s) ctx"
@@ -4469,6 +4610,12 @@ let predicate_expr ~program = function
         "cabolCurrentStakeCredentialDataFieldEquals %d (%s) ctx"
         idx
         (lean_data_operand expected)
+  | BlasterCurrentStakeCredentialDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf
+        "cabolCurrentStakeCredentialDataFieldIntegerCompare %d %s (%s) ctx"
+        idx
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "cabolCurrentStakeCredentialDataFieldConstrTagIs %d (%s) ctx"
@@ -4487,6 +4634,12 @@ let predicate_expr ~program = function
         "cabolCurrentVoterDataFieldEquals %d (%s) ctx"
         idx
         (lean_data_operand expected)
+  | BlasterCurrentVoterDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf
+        "cabolCurrentVoterDataFieldIntegerCompare %d %s (%s) ctx"
+        idx
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterCurrentVoterDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "cabolCurrentVoterDataFieldConstrTagIs %d (%s) ctx"

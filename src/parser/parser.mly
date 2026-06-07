@@ -1071,6 +1071,25 @@ blaster_predicate:
             "Expected CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
+  | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL
+    op = blaster_integer_comparison expected = operand
+    {
+      match String.uppercase_ascii current with
+      | "CURRENT-REDEEMER" ->
+          BlasterCurrentRedeemerDataFieldCompare (idx, op, expected)
+      | "CURRENT-CERTIFICATE" ->
+          BlasterCurrentCertificateDataFieldCompare (idx, op, expected)
+      | "CURRENT-PROPOSAL" ->
+          BlasterCurrentProposalDataFieldCompare (idx, op, expected)
+      | "CURRENT-STAKE-CRED" ->
+          BlasterCurrentStakeCredentialDataFieldCompare (idx, op, expected)
+      | "CURRENT-VOTER" ->
+          BlasterCurrentVoterDataFieldCompare (idx, op, expected)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
+            current)
+    }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     {
       match String.uppercase_ascii current with
@@ -1100,6 +1119,13 @@ blaster_predicate:
       expect_keyword "CURRENT-PROPOSAL" current;
       expect_keyword "ACTION" action;
       BlasterCurrentProposalActionDataFieldEquals (idx, expected)
+    }
+  | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL
+    op = blaster_integer_comparison expected = operand
+    {
+      expect_keyword "CURRENT-PROPOSAL" current;
+      expect_keyword "ACTION" action;
+      BlasterCurrentProposalActionDataFieldCompare (idx, op, expected)
     }
   | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     {
