@@ -7065,6 +7065,71 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep key-hash accepts theorem fixture generation${NC}"
 
+voter_stake_pool_accepts_src="test/contracts/blaster_voter_stake_pool_key_hash_accepts_theorem_test.cabol"
+voter_stake_pool_accepts_uplc="$TMPDIR/blaster_voter_stake_pool_key_hash_accepts_theorem_test.uplc"
+voter_stake_pool_accepts_project="$TMPDIR/blaster-voter-stake-pool-key-hash-accepts"
+voter_stake_pool_accepts_spec="$voter_stake_pool_accepts_project/CabolBlaster/Spec.lean"
+voter_stake_pool_accepts_theorems="$voter_stake_pool_accepts_project/CabolBlaster/Theorems.lean"
+voter_stake_pool_accepts_manifest="$voter_stake_pool_accepts_project/manifest.json"
+
+"$CABOL" compile "$voter_stake_pool_accepts_src" -o "$voter_stake_pool_accepts_uplc" --blaster "$voter_stake_pool_accepts_project" >/dev/null
+
+for path in \
+  "$voter_stake_pool_accepts_project/lakefile.lean" \
+  "$voter_stake_pool_accepts_project/lean-toolchain" \
+  "$voter_stake_pool_accepts_project/CabolBlaster.lean" \
+  "$voter_stake_pool_accepts_project/artifacts/blaster_voter_stake_pool_key_hash_accepts_theorem_test.uplc" \
+  "$voter_stake_pool_accepts_project/artifacts/blaster_voter_stake_pool_key_hash_accepts_theorem_test.flat" \
+  "$voter_stake_pool_accepts_project/artifacts/blaster_voter_stake_pool_key_hash_accepts_theorem_test.single-cbor.hex" \
+  "$voter_stake_pool_accepts_spec" \
+  "$voter_stake_pool_accepts_theorems" \
+  "$voter_stake_pool_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter stake-pool key-hash accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolCurrentVoterStakePoolKeyHashIs' \
+  '| .VotingScript (.StakePoolVoter pkh) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$voter_stake_pool_accepts_spec"; then
+    echo -e "${RED}missing voter stake-pool key-hash accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_stake_pool_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem stake_pool_key_hash_implies_accepts' \
+  'cabolCurrentVoterStakePoolKeyHashIs (cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx' \
+  'isSuccessful (applied_blaster_voter_stake_pool_key_hash_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$voter_stake_pool_accepts_theorems"; then
+    echo -e "${RED}missing voter stake-pool key-hash accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_stake_pool_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-STAKE-POOL-KEY-HASH-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_stake_pool_key_hash_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["STAKE-POOL-KEY-HASH-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$voter_stake_pool_accepts_manifest"; then
+    echo -e "${RED}missing voter stake-pool key-hash accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_stake_pool_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter stake-pool key-hash accepts theorem fixture generation${NC}"
+
 voter_drep_selected_key_src="test/contracts/blaster_voter_drep_selected_key_hash_theorem_test.cabol"
 voter_drep_selected_key_uplc="$TMPDIR/blaster_voter_drep_selected_key_hash_theorem_test.uplc"
 voter_drep_selected_key_project="$TMPDIR/blaster-voter-drep-selected-key-hash"

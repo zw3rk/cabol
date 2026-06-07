@@ -633,6 +633,15 @@ Current 2026-06-05 syntax / maintenance round:
     under Lake. This adds strict proof coverage for voting
     script-purpose preamble bindings and the nested voter credential
     Data shape.
+    `blaster_voter_stake_pool_key_hash_accepts_theorem_test` is the
+    seventeenth strict validator-backed predicate proof target: the
+    voting validator pattern-matches `CURRENT-VOTER` as a stake-pool
+    voter, accepts only when the stake-pool key hash equals the
+    decoder-backed redeemer bytes field, states `CURRENT-VOTER
+    STAKE-POOL KEY-HASH IS EXPECTED-STAKE-POOL-KEY-HASH OF
+    VOTE-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
+    under Lake. This adds strict proof coverage for the stake-pool
+    voter branch of voting script-purpose preamble bindings.
     The strict smoke script
     proves the deadline/time-range acceptance, redeemer-tag acceptance,
     redeemer-field-tag acceptance, redeemer-field-equality acceptance,
@@ -641,7 +650,8 @@ Current 2026-06-05 syntax / maintenance round:
     acceptance, current-proposal-index acceptance, current-stake-cred
     key-hash acceptance, current-stake-cred script-hash acceptance, and
     current-voter committee script-hash, committee key-hash, DRep
-    script-hash, and DRep key-hash acceptance theorems.
+    script-hash, DRep key-hash, and stake-pool key-hash acceptance
+    theorems.
     Generated validity-range endpoint theorem predicates now require
     finite lower/upper bounds and compare the extracted endpoint
     timestamp, matching the current compiled `VALIDATE TIME-RANGE`
@@ -815,16 +825,17 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_voter_committee_script_hash_accepts_theorem_test`, and
     `blaster_voter_committee_key_hash_accepts_theorem_test`, and
     `blaster_voter_drep_script_hash_accepts_theorem_test`, and
-    `blaster_voter_drep_key_hash_accepts_theorem_test` with prep fuel 10000 and
+    `blaster_voter_drep_key_hash_accepts_theorem_test`, and
+    `blaster_voter_stake_pool_key_hash_accepts_theorem_test` with prep fuel 10000 and
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    sixteen projects, which validates sixteen validator-backed
+    seventeen projects, which validates seventeen validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the sixteen smoke labels) to run one focused strict project when
+    of the seventeen smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -912,6 +923,12 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_voter_drep_key_hash_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-voter DRep
+    key-hash acceptance theorem. Verified 2026-06-07 as well:
+    `BLASTER_SMOKE_CASES=voter-stake-pool-key-hash-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for
+    `blaster_voter_stake_pool_key_hash_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for the current-voter stake-pool
     key-hash acceptance theorem. The
     `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`.
