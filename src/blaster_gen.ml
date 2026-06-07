@@ -568,6 +568,9 @@ let show_predicate = function
         "CURRENT-PROPOSAL ACTION DATA-FIELD %d CONSTR-TAG IS %s"
         idx
         (show_operand expected)
+  | BlasterCurrentProposalConstrTagIs expected ->
+      Printf.sprintf "CURRENT-PROPOSAL CONSTR-TAG IS %s"
+        (show_operand expected)
   | BlasterCurrentProposalDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-PROPOSAL DATA-FIELD %d EQUAL TO %s"
         idx
@@ -578,6 +581,9 @@ let show_predicate = function
         (show_operand expected)
   | BlasterCurrentProposalIndexIs expected ->
       Printf.sprintf "CURRENT-PROPOSAL-INDEX IS %s" (show_operand expected)
+  | BlasterCurrentStakeCredentialConstrTagIs expected ->
+      Printf.sprintf "CURRENT-STAKE-CRED CONSTR-TAG IS %s"
+        (show_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf "CURRENT-STAKE-CRED SCRIPT-HASH IS %s"
         (show_operand expected)
@@ -588,6 +594,9 @@ let show_predicate = function
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (idx, expected) ->
       Printf.sprintf "CURRENT-STAKE-CRED DATA-FIELD %d CONSTR-TAG IS %s"
         idx
+        (show_operand expected)
+  | BlasterCurrentVoterConstrTagIs expected ->
+      Printf.sprintf "CURRENT-VOTER CONSTR-TAG IS %s"
         (show_operand expected)
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf "CURRENT-VOTER DATA-FIELD %d EQUAL TO %s"
@@ -672,14 +681,17 @@ let predicate_required_purpose = function
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
+  | BlasterCurrentProposalConstrTagIs _
   | BlasterCurrentProposalDataFieldEquals _
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _ ->
       Some Proposing
+  | BlasterCurrentStakeCredentialConstrTagIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _ ->
       Some Rewarding
+  | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
   | BlasterCurrentVoterDataFieldConstrTagIs _
   | BlasterCurrentVoterCommitteeScriptHashIs _
@@ -1748,17 +1760,23 @@ let placeholders_for_predicate ~program = function
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalActionDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentProposalConstrTagIs expected ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentProposalDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentProposalIndexIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentStakeCredentialConstrTagIs expected ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentStakeCredentialDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs (_, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentVoterConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
@@ -1875,12 +1893,15 @@ let datum_from_source_fields program = function
   | BlasterCurrentProposalActionConstrTagIs _
   | BlasterCurrentProposalActionDataFieldEquals _
   | BlasterCurrentProposalActionDataFieldConstrTagIs _
+  | BlasterCurrentProposalConstrTagIs _
   | BlasterCurrentProposalDataFieldEquals _
   | BlasterCurrentProposalDataFieldConstrTagIs _
   | BlasterCurrentProposalIndexIs _
+  | BlasterCurrentStakeCredentialConstrTagIs _
   | BlasterCurrentStakeCredentialScriptHashIs _
   | BlasterCurrentStakeCredentialDataFieldEquals _
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs _
+  | BlasterCurrentVoterConstrTagIs _
   | BlasterCurrentVoterDataFieldEquals _
   | BlasterCurrentVoterDataFieldConstrTagIs _
   | BlasterCurrentVoterCommitteeScriptHashIs _
@@ -2728,6 +2749,11 @@ def cabolCurrentProposalActionConstrTagIs (expected : Integer) (ctx : ScriptCont
   | .ProposingScript _ proposal => cabolDataConstrTagIs expected proposal.ppGovernanceAction
   | _ => False
 
+def cabolCurrentProposalConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .ProposingScript _ proposal => cabolDataConstrTagIs expected (IsData.toData proposal)
+  | _ => False
+
 def cabolCurrentProposalActionDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
   match cabolCurrentProposalActionPathField [idx] ctx with
   | some value => value = expected
@@ -2753,6 +2779,11 @@ def cabolCurrentProposalIndexIs (expected : Integer) (ctx : ScriptContext) : Pro
   | .ProposingScript idx _ => idx = expected
   | _ => False
 
+def cabolCurrentStakeCredentialConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .RewardingScript cred => cabolDataConstrTagIs expected (IsData.toData cred)
+  | _ => False
+
 def cabolCurrentStakeCredentialScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .RewardingScript (.ScriptCredential sh) => sh = expected
@@ -2767,6 +2798,11 @@ def cabolCurrentStakeCredentialDataFieldConstrTagIs (idx : Nat) (expected : Inte
   match cabolCurrentStakeCredentialPathField [idx] ctx with
   | some value => cabolDataConstrTagIs expected value
   | none => False
+
+def cabolCurrentVoterConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match ctx.scriptContextScriptInfo with
+  | .VotingScript voter => cabolDataConstrTagIs expected (IsData.toData voter)
+  | _ => False
 
 def cabolCurrentVoterCommitteeScriptHashIs (expected : ScriptHash) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
@@ -3414,6 +3450,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalActionConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentProposalConstrTagIs expected ->
+      Printf.sprintf
+        "cabolCurrentProposalConstrTagIs (%s) ctx"
+        (lean_integer_operand expected)
   | BlasterCurrentProposalActionDataFieldEquals (idx, expected) ->
       Printf.sprintf
         "cabolCurrentProposalActionDataFieldEquals %d (%s) ctx"
@@ -3438,6 +3478,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentProposalIndexIs (%s) ctx"
         (lean_integer_operand expected)
+  | BlasterCurrentStakeCredentialConstrTagIs expected ->
+      Printf.sprintf
+        "cabolCurrentStakeCredentialConstrTagIs (%s) ctx"
+        (lean_integer_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
@@ -3451,6 +3495,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentStakeCredentialDataFieldConstrTagIs %d (%s) ctx"
         idx
+        (lean_integer_operand expected)
+  | BlasterCurrentVoterConstrTagIs expected ->
+      Printf.sprintf
+        "cabolCurrentVoterConstrTagIs (%s) ctx"
         (lean_integer_operand expected)
   | BlasterCurrentVoterDataFieldEquals (idx, expected) ->
       Printf.sprintf

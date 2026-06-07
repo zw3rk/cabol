@@ -136,7 +136,8 @@ Current 2026-06-05 syntax / maintenance round:
     comparing that field's constructor tag against a literal,
     decoder-backed integer operand, or decoder-backed current-certificate
     integer field. Proposing theorems can assert
-    `CURRENT-PROPOSAL-INDEX IS ...` and
+    `CURRENT-PROPOSAL-INDEX IS ...`,
+    `CURRENT-PROPOSAL CONSTR-TAG IS ...`, and
     `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They
     can also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...`
     and `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`,
@@ -148,14 +149,17 @@ Current 2026-06-05 syntax / maintenance round:
     `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and `PROPOSAL` /
     `*-PROPOSAL` linkage records are decoded from those same current
     `ScriptInfo` values. Rewarding theorems
-    can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
+    can assert `CURRENT-STAKE-CRED CONSTR-TAG IS ...` against
+    literal values or decoder-backed integer fields, and
+    `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also assert
     `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
     `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing fields
     inside the current stake credential's raw Plutus `Data`. Rewarding
     theorem operands from `STAKE-CRED` / `*-STAKE-CRED` linkage records
     are decoded from that same current credential. Voting theorems can
-    assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
+    assert `CURRENT-VOTER CONSTR-TAG IS ...`,
+    `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
     `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
     `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also
@@ -340,10 +344,11 @@ Current 2026-06-05 syntax / maintenance round:
     address datum-hash,
     input asset-total,
     reference-input address, output asset-total,
-    cert-data-field, cert-current-certificate, proposal-action-data-field,
-    proposal-action-data-field-tag, proposal-data-field,
-    proposal-current-fields, stake-credential-data-field,
-    stake-credential-current-fields, voter-data-field, and voter-current-fields
+    cert-data-field, cert-current-certificate, proposal-tag,
+    proposal-action-data-field, proposal-action-data-field-tag,
+    proposal-data-field, proposal-current-fields, stake-credential-tag,
+    stake-credential-data-field, stake-credential-current-fields, voter-tag,
+    voter-data-field, and voter-current-fields
     `CabolBlaster.Spec`
     projects before fully building a generated
     `blaster_true_theorem_test` Lake project with lowered

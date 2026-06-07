@@ -906,9 +906,13 @@ blaster_predicate:
       match String.uppercase_ascii current with
       | "CURRENT-REDEEMER" -> BlasterCurrentRedeemerConstrTagIs expected
       | "CURRENT-CERTIFICATE" -> BlasterCurrentCertificateConstrTagIs expected
+      | "CURRENT-PROPOSAL" -> BlasterCurrentProposalConstrTagIs expected
+      | "CURRENT-STAKE-CRED" ->
+          BlasterCurrentStakeCredentialConstrTagIs expected
+      | "CURRENT-VOTER" -> BlasterCurrentVoterConstrTagIs expected
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-REDEEMER or CURRENT-CERTIFICATE before CONSTR-TAG, got %s"
+            "Expected CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before CONSTR-TAG, got %s"
             current)
     }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand

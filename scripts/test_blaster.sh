@@ -5026,6 +5026,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-index theorem fixture generation${NC}"
 
+proposal_tag_src="test/contracts/blaster_proposal_tag_theorem_test.cabol"
+proposal_tag_uplc="$TMPDIR/blaster_proposal_tag_theorem_test.uplc"
+proposal_tag_project="$TMPDIR/blaster-proposal-tag"
+proposal_tag_spec="$proposal_tag_project/CabolBlaster/Spec.lean"
+proposal_tag_theorems="$proposal_tag_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$proposal_tag_src" -o "$proposal_tag_uplc" --blaster "$proposal_tag_project" >/dev/null
+
+for path in \
+  "$proposal_tag_project/lakefile.lean" \
+  "$proposal_tag_project/lean-toolchain" \
+  "$proposal_tag_project/CabolBlaster.lean" \
+  "$proposal_tag_project/artifacts/blaster_proposal_tag_theorem_test.uplc" \
+  "$proposal_tag_project/artifacts/blaster_proposal_tag_theorem_test.flat" \
+  "$proposal_tag_project/artifacts/blaster_proposal_tag_theorem_test.single-cbor.hex" \
+  "$proposal_tag_spec" \
+  "$proposal_tag_theorems" \
+  "$proposal_tag_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster proposal-tag artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_proposal_tag_of_proposal_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentProposalConstrTagIs' \
+  '| .ProposingScript _ proposal => cabolDataConstrTagIs expected (IsData.toData proposal)'
+do
+  if ! grep -qF -- "$expected" "$proposal_tag_spec"; then
+    echo -e "${RED}missing proposal-tag Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_tag_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem proposal_success_uses_expected_proposal' \
+  'cabolCurrentProposalConstrTagIs (cabolInteger_expected_proposal_tag_of_proposal_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$proposal_tag_theorems"; then
+    echo -e "${RED}missing proposal-tag Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$proposal_tag_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster proposal-tag theorem fixture generation${NC}"
+
 proposal_action_src="test/contracts/blaster_proposal_action_tag_theorem_test.cabol"
 proposal_action_uplc="$TMPDIR/blaster_proposal_action_tag_theorem_test.uplc"
 proposal_action_project="$TMPDIR/blaster-proposal-action-tag"
@@ -5381,6 +5432,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential theorem fixture generation${NC}"
 
+stake_tag_src="test/contracts/blaster_stake_credential_tag_theorem_test.cabol"
+stake_tag_uplc="$TMPDIR/blaster_stake_credential_tag_theorem_test.uplc"
+stake_tag_project="$TMPDIR/blaster-stake-credential-tag"
+stake_tag_spec="$stake_tag_project/CabolBlaster/Spec.lean"
+stake_tag_theorems="$stake_tag_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$stake_tag_src" -o "$stake_tag_uplc" --blaster "$stake_tag_project" >/dev/null
+
+for path in \
+  "$stake_tag_project/lakefile.lean" \
+  "$stake_tag_project/lean-toolchain" \
+  "$stake_tag_project/CabolBlaster.lean" \
+  "$stake_tag_project/artifacts/blaster_stake_cred_tag_theorem_test.uplc" \
+  "$stake_tag_project/artifacts/blaster_stake_cred_tag_theorem_test.flat" \
+  "$stake_tag_project/artifacts/blaster_stake_cred_tag_theorem_test.single-cbor.hex" \
+  "$stake_tag_spec" \
+  "$stake_tag_theorems" \
+  "$stake_tag_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential-tag artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_stake_cred_tag_of_reward_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentStakeCredentialConstrTagIs' \
+  '| .RewardingScript cred => cabolDataConstrTagIs expected (IsData.toData cred)'
+do
+  if ! grep -qF -- "$expected" "$stake_tag_spec"; then
+    echo -e "${RED}missing stake-credential-tag Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_tag_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem reward_success_uses_expected_stake_cred' \
+  'cabolCurrentStakeCredentialConstrTagIs (cabolInteger_expected_stake_cred_tag_of_reward_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$stake_tag_theorems"; then
+    echo -e "${RED}missing stake-credential-tag Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_tag_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential-tag theorem fixture generation${NC}"
+
 stake_data_src="test/contracts/blaster_stake_credential_data_field_theorem_test.cabol"
 stake_data_uplc="$TMPDIR/blaster_stake_credential_data_field_theorem_test.uplc"
 stake_data_project="$TMPDIR/blaster-stake-credential-data-field"
@@ -5556,6 +5658,57 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep theorem fixture generation${NC}"
+
+voter_tag_src="test/contracts/blaster_voter_tag_theorem_test.cabol"
+voter_tag_uplc="$TMPDIR/blaster_voter_tag_theorem_test.uplc"
+voter_tag_project="$TMPDIR/blaster-voter-tag"
+voter_tag_spec="$voter_tag_project/CabolBlaster/Spec.lean"
+voter_tag_theorems="$voter_tag_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$voter_tag_src" -o "$voter_tag_uplc" --blaster "$voter_tag_project" >/dev/null
+
+for path in \
+  "$voter_tag_project/lakefile.lean" \
+  "$voter_tag_project/lean-toolchain" \
+  "$voter_tag_project/CabolBlaster.lean" \
+  "$voter_tag_project/artifacts/blaster_voter_tag_theorem_test.uplc" \
+  "$voter_tag_project/artifacts/blaster_voter_tag_theorem_test.flat" \
+  "$voter_tag_project/artifacts/blaster_voter_tag_theorem_test.single-cbor.hex" \
+  "$voter_tag_spec" \
+  "$voter_tag_theorems" \
+  "$voter_tag_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter-tag artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_expected_voter_tag_of_vote_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolCurrentVoterConstrTagIs' \
+  '| .VotingScript voter => cabolDataConstrTagIs expected (IsData.toData voter)'
+do
+  if ! grep -qF -- "$expected" "$voter_tag_spec"; then
+    echo -e "${RED}missing voter-tag Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_tag_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_expected_voter' \
+  'cabolCurrentVoterConstrTagIs (cabolInteger_expected_voter_tag_of_vote_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$voter_tag_theorems"; then
+    echo -e "${RED}missing voter-tag Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_tag_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter-tag theorem fixture generation${NC}"
 
 voter_data_src="test/contracts/blaster_voter_data_field_theorem_test.cabol"
 voter_data_uplc="$TMPDIR/blaster_voter_data_field_theorem_test.uplc"

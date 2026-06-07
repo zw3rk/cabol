@@ -102,7 +102,8 @@ decoder-backed datum/redeemer `Data` operand, or decoder-backed
 field's constructor tag against a literal, decoder-backed integer
 operand, or decoder-backed current-certificate integer field.
 Proposing predicates can assert
-`CURRENT-PROPOSAL-INDEX IS ...` and
+`CURRENT-PROPOSAL-INDEX IS ...`,
+`CURRENT-PROPOSAL CONSTR-TAG IS ...`, and
 `CURRENT-PROPOSAL ACTION CONSTR-TAG IS ...` the same way. They can
 also assert `CURRENT-PROPOSAL ACTION DATA-FIELD N EQUAL TO ...` and
 `CURRENT-PROPOSAL ACTION DATA-FIELD N CONSTR-TAG IS ...`,
@@ -114,14 +115,17 @@ Operands declared in `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and
 `PROPOSAL` / `*-PROPOSAL` linkage records are decoder-backed from
 those same current values.
 Rewarding
-predicates can assert `CURRENT-STAKE-CRED SCRIPT-HASH IS ...`
-against decoder-backed bytes fields or literal hashes. They can also
+predicates can assert `CURRENT-STAKE-CRED CONSTR-TAG IS ...` against
+literal values or decoder-backed integer fields, and
+`CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against decoder-backed bytes
+fields or literal hashes. They can also
 assert `CURRENT-STAKE-CRED DATA-FIELD N EQUAL TO ...` and
 `CURRENT-STAKE-CRED DATA-FIELD N CONSTR-TAG IS ...`, comparing
 fields inside the current stake credential's raw Plutus `Data`.
 Operands declared in `STAKE-CRED` / `*-STAKE-CRED` linkage records are
 decoder-backed from that same current credential. Voting
-predicates can assert `CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
+predicates can assert `CURRENT-VOTER CONSTR-TAG IS ...`,
+`CURRENT-VOTER COMMITTEE SCRIPT-HASH IS ...`,
 `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, and
 `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against decoder-backed
 bytes fields or literal hashes. They can also assert
@@ -344,10 +348,11 @@ output datum-field-tag,
 input/reference-input/output datum-hash, address datum-from,
 input asset-total,
 reference-input address, output asset-total,
-cert-data-field, cert-current-certificate, proposal-action-data-field,
-proposal-action-data-field-tag, proposal-data-field,
-proposal-current-fields, stake-credential-data-field,
-stake-credential-current-fields, voter-data-field, and voter-current-fields
+cert-data-field, cert-current-certificate, proposal-tag,
+proposal-action-data-field, proposal-action-data-field-tag,
+proposal-data-field, proposal-current-fields, stake-credential-tag,
+stake-credential-data-field, stake-credential-current-fields, voter-tag,
+voter-data-field, and voter-current-fields
 `CabolBlaster.Spec` projects, then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's

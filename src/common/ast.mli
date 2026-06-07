@@ -546,12 +546,15 @@ and blaster_predicate =
   | BlasterCurrentProposalActionConstrTagIs of operand
   | BlasterCurrentProposalActionDataFieldEquals of int * operand
   | BlasterCurrentProposalActionDataFieldConstrTagIs of int * operand
+  | BlasterCurrentProposalConstrTagIs of operand
   | BlasterCurrentProposalDataFieldEquals of int * operand
   | BlasterCurrentProposalDataFieldConstrTagIs of int * operand
   | BlasterCurrentProposalIndexIs of operand
+  | BlasterCurrentStakeCredentialConstrTagIs of operand
   | BlasterCurrentStakeCredentialScriptHashIs of operand
   | BlasterCurrentStakeCredentialDataFieldEquals of int * operand
   | BlasterCurrentStakeCredentialDataFieldConstrTagIs of int * operand
+  | BlasterCurrentVoterConstrTagIs of operand
   | BlasterCurrentVoterDataFieldEquals of int * operand
   | BlasterCurrentVoterDataFieldConstrTagIs of int * operand
   | BlasterCurrentVoterCommitteeScriptHashIs of operand

@@ -3710,6 +3710,115 @@ END-THEOREM.
 END CONTRACT BLASTER-PROPOSAL-INDEX-BAD-FIELD-THEOREM-TEST.
 |}
 
+let proposal_constr_tag_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 EXPECTED-PROPOSAL-TAG PIC S9(18) USAGE COMP-5.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-EXPECTED-PROPOSAL.
+   FOR PROPOSING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL CONSTR-TAG IS EXPECTED-PROPOSAL-TAG OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-TAG-THEOREM-TEST.
+|}
+
+let proposal_constr_tag_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-TAG-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 FILLER PIC X(1).
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-LITERAL-PROPOSAL.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL CONSTR-TAG IS 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-TAG-LITERAL-THEOREM-TEST.
+|}
+
+let proposal_constr_tag_bytes_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-TAG-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. PROPOSING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 PROPOSAL-REDEEMER.
+   05 EXPECTED-PROPOSAL-TAG PIC X(56) USAGE POLICY-ID.
+01 PROPOSAL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM PROPOSAL-SUCCESS-USES-BAD-PROPOSAL-FIELD.
+   FOR PROPOSING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL CONSTR-TAG IS EXPECTED-PROPOSAL-TAG OF PROPOSAL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-TAG-BAD-FIELD-THEOREM-TEST.
+|}
+
+let proposal_constr_tag_wrong_purpose_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-PROPOSAL-TAG-WRONG-PURPOSE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-PROPOSAL.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-PROPOSAL CONSTR-TAG IS 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-PROPOSAL-TAG-WRONG-PURPOSE-THEOREM-TEST.
+|}
+
 let proposal_action_tag_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-PROPOSAL-ACTION-TAG-THEOREM-TEST.
@@ -4124,6 +4233,115 @@ END-THEOREM.
 END CONTRACT BLASTER-STAKE-CRED-BAD-FIELD-THEOREM-TEST.
 |}
 
+let rewarding_stake_credential_constr_tag_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 EXPECTED-STAKE-CRED-TAG PIC S9(18) USAGE COMP-5.
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-EXPECTED-STAKE-CRED.
+   FOR REWARDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED CONSTR-TAG IS EXPECTED-STAKE-CRED-TAG OF REWARD-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-TAG-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_constr_tag_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-TAG-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 FILLER PIC X(1).
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-LITERAL-STAKE-CRED.
+   FOR REWARDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED CONSTR-TAG IS 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-TAG-LITERAL-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_constr_tag_bytes_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-TAG-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. REWARDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 REWARD-REDEEMER.
+   05 EXPECTED-STAKE-CRED-TAG PIC X(56) USAGE POLICY-ID.
+01 REWARD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM REWARD-SUCCESS-USES-BAD-STAKE-CRED-FIELD.
+   FOR REWARDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED CONSTR-TAG IS EXPECTED-STAKE-CRED-TAG OF REWARD-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-TAG-BAD-FIELD-THEOREM-TEST.
+|}
+
+let rewarding_stake_credential_constr_tag_wrong_purpose_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-STAKE-CRED-TAG-WRONG-PURPOSE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-STAKE-CRED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-STAKE-CRED CONSTR-TAG IS 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-STAKE-CRED-TAG-WRONG-PURPOSE-THEOREM-TEST.
+|}
+
 let rewarding_stake_credential_data_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-STAKE-CRED-DATA-FIELD-THEOREM-TEST.
@@ -4347,6 +4565,115 @@ THEOREM VOTE-SUCCESS-USES-BAD-DREP-SCRIPT.
 END-THEOREM.
 
 END CONTRACT BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
+|}
+
+let voting_voter_constr_tag_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-TAG-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-VOTER-TAG PIC S9(18) USAGE COMP-5.
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-EXPECTED-VOTER.
+   FOR VOTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER CONSTR-TAG IS EXPECTED-VOTER-TAG OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-TAG-THEOREM-TEST.
+|}
+
+let voting_voter_constr_tag_literal_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-TAG-LITERAL-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-LITERAL-VOTER.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER CONSTR-TAG IS 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-TAG-LITERAL-THEOREM-TEST.
+|}
+
+let voting_voter_constr_tag_bytes_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-TAG-BAD-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 EXPECTED-VOTER-TAG PIC X(56) USAGE POLICY-ID.
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-VOTER-FIELD.
+   FOR VOTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER CONSTR-TAG IS EXPECTED-VOTER-TAG OF VOTE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-TAG-BAD-FIELD-THEOREM-TEST.
+|}
+
+let voting_voter_constr_tag_wrong_purpose_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-TAG-WRONG-PURPOSE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-VOTER.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER CONSTR-TAG IS 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-TAG-WRONG-PURPOSE-THEOREM-TEST.
 |}
 
 let voting_data_field_contract = {|
@@ -7944,6 +8271,54 @@ let test_generator_rejects_current_proposal_index_bytes_field _ =
        "Blaster theorem field EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_proposal_constr_tag _ =
+  let program = parse proposal_constr_tag_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_tag.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-PROPOSAL CONSTR-TAG IS EXPECTED-PROPOSAL-TAG OF PROPOSAL-REDEEMER";
+  assert_contains spec
+    "def cabolInteger_expected_proposal_tag_of_proposal_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentProposalConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .ProposingScript _ proposal => cabolDataConstrTagIs expected (IsData.toData proposal)";
+  assert_contains lean
+    "cabolCurrentProposalConstrTagIs (cabolInteger_expected_proposal_tag_of_proposal_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_proposal_tag_of_proposal_redeemer"
+
+let test_generated_current_proposal_constr_tag_literal_has_no_placeholder _ =
+  let program = parse proposal_constr_tag_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_proposal_tag_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_0";
+  assert_contains lean "cabolCurrentProposalConstrTagIs (0) ctx"
+
+let test_generator_rejects_current_proposal_constr_tag_bytes_field _ =
+  let program = parse proposal_constr_tag_bytes_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-PROPOSAL-TAG OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_proposal_constr_tag_wrong_purpose _ =
+  let program = parse proposal_constr_tag_wrong_purpose_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-PROPOSAL uses CURRENT-PROPOSAL CONSTR-TAG IS 0, but that predicate requires PROPOSING and theorem targets SPENDING (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_proposal_action_constr_tag _ =
   let program = parse proposal_action_tag_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -8161,6 +8536,54 @@ let test_generator_rejects_current_stake_credential_integer_field _ =
        "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as bytes, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_spec_lowers_current_stake_credential_constr_tag _ =
+  let program = parse rewarding_stake_credential_constr_tag_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_stake_cred_tag.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-STAKE-CRED CONSTR-TAG IS EXPECTED-STAKE-CRED-TAG OF REWARD-REDEEMER";
+  assert_contains spec
+    "def cabolInteger_expected_stake_cred_tag_of_reward_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentStakeCredentialConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .RewardingScript cred => cabolDataConstrTagIs expected (IsData.toData cred)";
+  assert_contains lean
+    "cabolCurrentStakeCredentialConstrTagIs (cabolInteger_expected_stake_cred_tag_of_reward_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_stake_cred_tag_of_reward_redeemer"
+
+let test_generated_current_stake_credential_constr_tag_literal_has_no_placeholder _ =
+  let program = parse rewarding_stake_credential_constr_tag_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_stake_cred_tag_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_0";
+  assert_contains lean "cabolCurrentStakeCredentialConstrTagIs (0) ctx"
+
+let test_generator_rejects_current_stake_credential_constr_tag_bytes_field _ =
+  let program = parse rewarding_stake_credential_constr_tag_bytes_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-STAKE-CRED-TAG OF REWARD-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_stake_credential_constr_tag_wrong_purpose _ =
+  let program = parse rewarding_stake_credential_constr_tag_wrong_purpose_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-STAKE-CRED uses CURRENT-STAKE-CRED CONSTR-TAG IS 0, but that predicate requires REWARDING and theorem targets SPENDING (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_stake_credential_data_field _ =
   let program = parse rewarding_stake_credential_data_field_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -8283,6 +8706,54 @@ let test_generator_rejects_current_voter_drep_script_hash_integer_field _ =
   assert_raises
     (Failure
        "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_spec_lowers_current_voter_constr_tag _ =
+  let program = parse voting_voter_constr_tag_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_tag.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-VOTER CONSTR-TAG IS EXPECTED-VOTER-TAG OF VOTE-REDEEMER";
+  assert_contains spec
+    "def cabolInteger_expected_voter_tag_of_vote_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolCurrentVoterConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "| .VotingScript voter => cabolDataConstrTagIs expected (IsData.toData voter)";
+  assert_contains lean
+    "cabolCurrentVoterConstrTagIs (cabolInteger_expected_voter_tag_of_vote_redeemer ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_voter_tag_of_vote_redeemer"
+
+let test_generated_current_voter_constr_tag_literal_has_no_placeholder _ =
+  let program = parse voting_voter_constr_tag_literal_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_voter_tag_literal.single-cbor.hex"
+  in
+  assert_not_contains spec "opaque cabolInteger_0";
+  assert_contains lean "cabolCurrentVoterConstrTagIs (0) ctx"
+
+let test_generator_rejects_current_voter_constr_tag_bytes_field _ =
+  let program = parse voting_voter_constr_tag_bytes_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field EXPECTED-VOTER-TAG OF VOTE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_voter_constr_tag_wrong_purpose _ =
+  let program = parse voting_voter_constr_tag_wrong_purpose_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-VOTER uses CURRENT-VOTER CONSTR-TAG IS 0, but that predicate requires VOTING and theorem targets SPENDING (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_data_field _ =
@@ -8763,6 +9234,14 @@ let suite =
       test_generated_current_proposal_index_literal_has_no_placeholder;
     "generator_rejects_current_proposal_index_bytes_field" >::
       test_generator_rejects_current_proposal_index_bytes_field;
+    "generated_spec_lowers_current_proposal_constr_tag" >::
+      test_generated_spec_lowers_current_proposal_constr_tag;
+    "generated_current_proposal_constr_tag_literal_has_no_placeholder" >::
+      test_generated_current_proposal_constr_tag_literal_has_no_placeholder;
+    "generator_rejects_current_proposal_constr_tag_bytes_field" >::
+      test_generator_rejects_current_proposal_constr_tag_bytes_field;
+    "generator_rejects_current_proposal_constr_tag_wrong_purpose" >::
+      test_generator_rejects_current_proposal_constr_tag_wrong_purpose;
     "generated_spec_lowers_current_proposal_action_constr_tag" >::
       test_generated_spec_lowers_current_proposal_action_constr_tag;
     "generated_current_proposal_action_constr_tag_literal_has_no_placeholder" >::
@@ -8793,6 +9272,14 @@ let suite =
       test_generated_current_stake_credential_literal_has_no_placeholder;
     "generator_rejects_current_stake_credential_integer_field" >::
       test_generator_rejects_current_stake_credential_integer_field;
+    "generated_spec_lowers_current_stake_credential_constr_tag" >::
+      test_generated_spec_lowers_current_stake_credential_constr_tag;
+    "generated_current_stake_credential_constr_tag_literal_has_no_placeholder" >::
+      test_generated_current_stake_credential_constr_tag_literal_has_no_placeholder;
+    "generator_rejects_current_stake_credential_constr_tag_bytes_field" >::
+      test_generator_rejects_current_stake_credential_constr_tag_bytes_field;
+    "generator_rejects_current_stake_credential_constr_tag_wrong_purpose" >::
+      test_generator_rejects_current_stake_credential_constr_tag_wrong_purpose;
     "generated_spec_lowers_current_stake_credential_data_field" >::
       test_generated_spec_lowers_current_stake_credential_data_field;
     "generated_current_stake_credential_data_field_literal_has_no_placeholder" >::
@@ -8809,6 +9296,14 @@ let suite =
       test_generated_current_voter_drep_script_hash_literal_has_no_placeholder;
     "generator_rejects_current_voter_drep_script_hash_integer_field" >::
       test_generator_rejects_current_voter_drep_script_hash_integer_field;
+    "generated_spec_lowers_current_voter_constr_tag" >::
+      test_generated_spec_lowers_current_voter_constr_tag;
+    "generated_current_voter_constr_tag_literal_has_no_placeholder" >::
+      test_generated_current_voter_constr_tag_literal_has_no_placeholder;
+    "generator_rejects_current_voter_constr_tag_bytes_field" >::
+      test_generator_rejects_current_voter_constr_tag_bytes_field;
+    "generator_rejects_current_voter_constr_tag_wrong_purpose" >::
+      test_generator_rejects_current_voter_constr_tag_wrong_purpose;
     "generated_spec_lowers_current_voter_data_field" >::
       test_generated_spec_lowers_current_voter_data_field;
     "generated_current_voter_data_field_literal_has_no_placeholder" >::
