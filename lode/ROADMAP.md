@@ -725,6 +725,12 @@ dependencies.
   COUNT ...`, and `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ...
   ... COUNT ...`, counting matching resolved UTxOs whose value
   contains a non-zero quantity of the named asset.
+  Input, reference-input, and output datum-field comparison theorems
+  can assert `... WITH DATUM-FIELD N IS LESS THAN ... COUNT ...`,
+  `IS GREATER THAN`, `IS NOT LESS THAN`, and `IS NOT GREATER THAN`
+  over script-hash-filtered or address-filtered resolved UTxOs,
+  comparing inline `Data.I` fields to literal or decoder-backed
+  integer operands.
   Input, reference-input, and output script-hash lovelace threshold
   and total theorems can assert
   `INPUTS AT SCRIPT-HASH ... WITH LOVELACE

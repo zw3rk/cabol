@@ -5034,6 +5034,89 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster inputs/reference-inputs-at-address datum-field theorem fixture generation${NC}"
 
+datum_field_compare_src="test/contracts/blaster_datum_field_integer_comparison_theorem_test.cabol"
+datum_field_compare_uplc="$TMPDIR/blaster_datum_field_integer_comparison_theorem_test.uplc"
+datum_field_compare_project="$TMPDIR/blaster-datum-field-integer-comparison"
+datum_field_compare_spec="$datum_field_compare_project/CabolBlaster/Spec.lean"
+datum_field_compare_theorems="$datum_field_compare_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$datum_field_compare_src" -o "$datum_field_compare_uplc" --blaster "$datum_field_compare_project" >/dev/null
+
+for path in \
+  "$datum_field_compare_project/lakefile.lean" \
+  "$datum_field_compare_project/lean-toolchain" \
+  "$datum_field_compare_project/CabolBlaster.lean" \
+  "$datum_field_compare_project/artifacts/blaster_datum_field_integer_comparison_theorem_test.uplc" \
+  "$datum_field_compare_project/artifacts/blaster_datum_field_integer_comparison_theorem_test.flat" \
+  "$datum_field_compare_project/artifacts/blaster_datum_field_integer_comparison_theorem_test.single-cbor.hex" \
+  "$datum_field_compare_spec" \
+  "$datum_field_compare_theorems" \
+  "$datum_field_compare_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster datum-field comparison artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'inductive CabolIntegerComparison where' \
+  'def cabolCompareInteger' \
+  'def cabolOutputInlineDatumFieldIntegerCompare' \
+  'def cabolInputsAtScriptHashDatumFieldIntegerCompareCount' \
+  'def cabolOutputsAtScriptHashDatumFieldIntegerCompareCount' \
+  'def cabolInputsAtAddressDatumFieldIntegerCompareCount' \
+  'def cabolOutputsAtAddressDatumFieldIntegerCompareCount' \
+  'def cabolScriptHash_account_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef77"' \
+  'def cabolInteger_lower_bound_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_upper_bound_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_count_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolData_owner_address_of_account_datum (ctx : ScriptContext) : Data :='
+do
+  if ! grep -qF -- "$expected" "$datum_field_compare_spec"; then
+    echo -e "${RED}missing datum-field comparison Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$datum_field_compare_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolInteger_lower_bound_of_account_redeemer' \
+  'opaque cabolInteger_upper_bound_of_account_redeemer' \
+  'opaque cabolInteger_expected_count_of_account_redeemer' \
+  'opaque cabolData_owner_address_of_account_datum'
+do
+  if grep -qF -- "$forbidden" "$datum_field_compare_spec"; then
+    echo -e "${RED}unexpected datum-field comparison Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$datum_field_compare_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_sees_comparable_balances' \
+  'INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 IS NOT LESS THAN LOWER-BOUND OF ACCOUNT-REDEEMER COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 IS GREATER THAN LOWER-BOUND OF ACCOUNT-REDEEMER COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER' \
+  'OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 IS LESS THAN UPPER-BOUND OF ACCOUNT-REDEEMER COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS OF ACCOUNT-DATUM WITH DATUM-FIELD 0 IS NOT GREATER THAN UPPER-BOUND OF ACCOUNT-REDEEMER COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS OF ACCOUNT-DATUM WITH DATUM-FIELD 0 IS GREATER THAN LOWER-BOUND OF ACCOUNT-REDEEMER COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS OF ACCOUNT-DATUM WITH DATUM-FIELD 0 IS LESS THAN 0 COUNT 1' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldIntegerCompareCount cabolScriptHash_account_script 0 CabolIntegerComparison.notLessThan (cabolInteger_lower_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_account_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldIntegerCompareCount cabolScriptHash_account_script 0 CabolIntegerComparison.greaterThan (cabolInteger_lower_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_account_redeemer ctx)' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldIntegerCompareCount cabolScriptHash_account_script 0 CabolIntegerComparison.lessThan (cabolInteger_upper_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_account_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address_of_account_datum ctx) 0 CabolIntegerComparison.notGreaterThan (cabolInteger_upper_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_account_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address_of_account_datum ctx) 0 CabolIntegerComparison.greaterThan (cabolInteger_lower_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_account_redeemer ctx)' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address_of_account_datum ctx) 0 CabolIntegerComparison.lessThan (0) ctx.scriptContextTxInfo.txInfoOutputs) (1)'
+do
+  if ! grep -qF -- "$expected" "$datum_field_compare_theorems"; then
+    echo -e "${RED}missing datum-field comparison Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$datum_field_compare_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster datum-field comparison theorem fixture generation${NC}"
+
 inputs_reference_outputs_address_datum_from_src="test/contracts/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.cabol"
 inputs_reference_outputs_address_datum_from_uplc="$TMPDIR/blaster_inputs_reference_outputs_at_address_datum_from_theorem_test.uplc"
 inputs_reference_outputs_address_datum_from_project="$TMPDIR/blaster-inputs-reference-outputs-at-address-datum-from"
@@ -6867,6 +6950,10 @@ echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec/obligations b
 run_lake_project_targets "$outputs_address_lovelace_total_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-address lovelace-total spec/obligations build${NC}"
+
+run_lake_project_targets "$datum_field_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake datum-field comparison spec/obligations build${NC}"
 
 run_lake_project_targets "$cert_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 

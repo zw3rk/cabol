@@ -59,6 +59,14 @@ let show_comparison_op = function
   | GreaterThan -> ">"
   | NotGreaterThan -> "<="
 
+let show_theorem_comparison_op = function
+  | Equal -> "IS EQUAL TO"
+  | NotEqual -> "IS NOT EQUAL TO"
+  | LessThan -> "IS LESS THAN"
+  | NotLessThan -> "IS NOT LESS THAN"
+  | GreaterThan -> "IS GREATER THAN"
+  | NotGreaterThan -> "IS NOT GREATER THAN"
+
 (* Render a string literal in a form the lexer can re-parse. ASCII-safe
    strings keep their double-quoted form; anything containing non-printable
    bytes, embedded quotes, or backslashes is emitted as a hex bytestring
@@ -695,6 +703,24 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -841,6 +867,15 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterOutputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -959,6 +994,24 @@ let show_blaster_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
   | BlasterInputsAtAddressDatumFieldConstrTagCount
       (address, idx, expected, count) ->
       Printf.sprintf
@@ -1054,6 +1107,15 @@ let show_blaster_predicate = function
         "OUTPUTS AT ADDRESS %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
         (show_operand address)
         idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
         (show_operand count)
   | BlasterOutputsAtAddressDatumFieldConstrTagCount

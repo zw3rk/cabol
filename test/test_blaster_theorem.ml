@@ -1958,6 +1958,106 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUTS-REFERENCE-INPUTS-AT-ADDRESS-DATUM-FIELD-THEOREM-TEST.
 |}
 
+let datum_field_integer_comparison_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-DATUM-FIELD-INTEGER-COMPARISON-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ACCOUNT-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef77".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ACCOUNT-DATUM.
+   05 OWNER-ADDRESS USAGE DATA.
+01 ACCOUNT-REDEEMER.
+   05 LOWER-BOUND PIC S9(18) USAGE COMP-5.
+   05 UPPER-BOUND PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 ACCOUNT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-COMPARABLE-BALANCES.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+              WITH DATUM-FIELD 0 IS NOT LESS THAN
+                   LOWER-BOUND OF ACCOUNT-REDEEMER
+              COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER
+       AND REFERENCE-INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+              WITH DATUM-FIELD 0 IS GREATER THAN
+                   LOWER-BOUND OF ACCOUNT-REDEEMER
+              COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER
+       AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+              WITH DATUM-FIELD 0 IS LESS THAN
+                   UPPER-BOUND OF ACCOUNT-REDEEMER
+              COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER
+       AND INPUTS AT ADDRESS OWNER-ADDRESS OF ACCOUNT-DATUM
+              WITH DATUM-FIELD 0 IS NOT GREATER THAN
+                   UPPER-BOUND OF ACCOUNT-REDEEMER
+              COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER
+       AND REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS OF ACCOUNT-DATUM
+              WITH DATUM-FIELD 0 IS GREATER THAN
+                   LOWER-BOUND OF ACCOUNT-REDEEMER
+              COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER
+       AND OUTPUTS AT ADDRESS OWNER-ADDRESS OF ACCOUNT-DATUM
+              WITH DATUM-FIELD 0 IS LESS THAN 0
+              COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-DATUM-FIELD-INTEGER-COMPARISON-THEOREM-TEST.
+|}
+
+let datum_field_integer_comparison_bad_bound_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-DATUM-FIELD-INTEGER-COMPARISON-BAD-BOUND-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ACCOUNT-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef77".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 ACCOUNT-DATUM.
+   05 FILLER PIC X(1).
+01 ACCOUNT-REDEEMER.
+   05 BAD-BOUND PIC X(8).
+01 ACCOUNT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-BAD-BOUND.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+              WITH DATUM-FIELD 0 IS LESS THAN
+                   BAD-BOUND OF ACCOUNT-REDEEMER
+              COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-DATUM-FIELD-INTEGER-COMPARISON-BAD-BOUND-THEOREM-TEST.
+|}
+
 let inputs_reference_outputs_at_address_datum_from_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-INPUTS-REFERENCE-OUTPUTS-AT-ADDRESS-DATUM-FROM-THEOREM-TEST.
@@ -8507,6 +8607,65 @@ let test_generated_inputs_reference_inputs_at_address_datum_field _ =
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_sale_redeemer"
 
+let test_generated_datum_field_integer_comparison_predicates _ =
+  let program = parse datum_field_integer_comparison_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_datum_field_integer_comparison.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 IS NOT LESS THAN LOWER-BOUND OF ACCOUNT-REDEEMER COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 IS GREATER THAN LOWER-BOUND OF ACCOUNT-REDEEMER COUNT EXPECTED-COUNT OF ACCOUNT-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS OWNER-ADDRESS OF ACCOUNT-DATUM WITH DATUM-FIELD 0 IS LESS THAN 0 COUNT 1";
+  assert_contains spec "inductive CabolIntegerComparison where";
+  assert_contains spec "def cabolCompareInteger";
+  assert_contains spec "def cabolOutputInlineDatumFieldIntegerCompare";
+  assert_contains spec "def cabolInputsAtScriptHashDatumFieldIntegerCompareCount";
+  assert_contains spec "def cabolOutputsAtScriptHashDatumFieldIntegerCompareCount";
+  assert_contains spec "def cabolInputsAtAddressDatumFieldIntegerCompareCount";
+  assert_contains spec "def cabolOutputsAtAddressDatumFieldIntegerCompareCount";
+  assert_contains spec
+    "def cabolInteger_lower_bound_of_account_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_upper_bound_of_account_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_account_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolData_owner_address_of_account_datum (ctx : ScriptContext) : Data :=";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldIntegerCompareCount cabolScriptHash_account_script 0 CabolIntegerComparison.notLessThan (cabolInteger_lower_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_account_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldIntegerCompareCount cabolScriptHash_account_script 0 CabolIntegerComparison.greaterThan (cabolInteger_lower_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_account_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldIntegerCompareCount cabolScriptHash_account_script 0 CabolIntegerComparison.lessThan (cabolInteger_upper_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_account_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address_of_account_datum ctx) 0 CabolIntegerComparison.notGreaterThan (cabolInteger_upper_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_account_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address_of_account_datum ctx) 0 CabolIntegerComparison.greaterThan (cabolInteger_lower_bound_of_account_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_account_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address_of_account_datum ctx) 0 CabolIntegerComparison.lessThan (0) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
+  assert_not_contains spec
+    "opaque cabolInteger_lower_bound_of_account_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_upper_bound_of_account_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_account_redeemer";
+  assert_not_contains spec
+    "opaque cabolData_owner_address_of_account_datum"
+
+let test_generator_rejects_datum_field_integer_comparison_bad_bound _ =
+  let program = parse datum_field_integer_comparison_bad_bound_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field BAD-BOUND OF ACCOUNT-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_inputs_reference_outputs_at_address_datum_from _ =
   let program = parse inputs_reference_outputs_at_address_datum_from_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -10933,6 +11092,10 @@ let suite =
       test_generator_rejects_outputs_at_address_datum_field_bad_tag;
     "generated_inputs_reference_inputs_at_address_datum_field" >::
       test_generated_inputs_reference_inputs_at_address_datum_field;
+    "generated_datum_field_integer_comparison_predicates" >::
+      test_generated_datum_field_integer_comparison_predicates;
+    "generator_rejects_datum_field_integer_comparison_bad_bound" >::
+      test_generator_rejects_datum_field_integer_comparison_bad_bound;
     "generated_inputs_reference_outputs_at_address_datum_from" >::
       test_generated_inputs_reference_outputs_at_address_datum_from;
     "generator_rejects_inputs_at_address_datum_from_unknown_field" >::

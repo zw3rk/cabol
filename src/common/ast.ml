@@ -500,6 +500,10 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount of
       operand * int * operand * operand
+  | BlasterInputsAtScriptHashDatumFieldCompareCount of
+      operand * int * comparison_op * operand * operand
+  | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount of
+      operand * int * comparison_op * operand * operand
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount of
       operand * int * operand * operand
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount of
@@ -533,6 +537,8 @@ and blaster_predicate =
       operand * operand * operand
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount of
       operand * int * operand * operand
+  | BlasterOutputsAtScriptHashDatumFieldCompareCount of
+      operand * int * comparison_op * operand * operand
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount of
       operand * int * operand * operand
   | BlasterOutputsAtScriptHashDatumFromCount of
@@ -562,6 +568,10 @@ and blaster_predicate =
       operand * int * operand * operand
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount of
       operand * int * operand * operand
+  | BlasterInputsAtAddressDatumFieldCompareCount of
+      operand * int * comparison_op * operand * operand
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount of
+      operand * int * comparison_op * operand * operand
   | BlasterInputsAtAddressDatumFieldConstrTagCount of
       operand * int * operand * operand
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount of
@@ -583,6 +593,8 @@ and blaster_predicate =
       operand * operand * operand * operand
   | BlasterOutputsAtAddressDatumFieldEqualsCount of
       operand * int * operand * operand
+  | BlasterOutputsAtAddressDatumFieldCompareCount of
+      operand * int * comparison_op * operand * operand
   | BlasterOutputsAtAddressDatumFieldConstrTagCount of
       operand * int * operand * operand
   | BlasterOutputsAtAddressDatumFromCount of

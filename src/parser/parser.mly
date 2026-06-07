@@ -632,6 +632,26 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
+    WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
+    op = blaster_integer_comparison expected = operand
+    COUNT count = operand
+    {
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashDatumFieldCompareCount
+            (script_hash, idx, op, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
+            (script_hash, idx, op, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashDatumFieldCompareCount
+            (script_hash, idx, op, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     COUNT count = operand
     {
@@ -951,6 +971,27 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
+    WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
+    op = blaster_integer_comparison expected = operand
+    COUNT count = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressDatumFieldCompareCount
+            (address, idx, op, expected, count)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressDatumFieldCompareCount
+            (address, idx, op, expected, count)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressDatumFieldCompareCount
+            (address, idx, op, expected, count)
+      | _ ->
+          failwith (Printf.sprintf
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
+            io)
+    }
+  | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     COUNT count = operand
     {
@@ -1097,6 +1138,20 @@ blaster_field_operand:
       | [record] -> OpQualified (field, record)
       | _ -> OpQualifiedMulti (field, rest)
     }
+
+blaster_integer_comparison:
+  | IS LESS_THAN { LessThan }
+  | IS LESS THAN { LessThan }
+  | LESS_THAN { LessThan }
+  | IS GREATER_THAN { GreaterThan }
+  | IS GREATER THAN { GreaterThan }
+  | GREATER_THAN { GreaterThan }
+  | IS NOT LESS_THAN { NotLessThan }
+  | IS NOT LESS THAN { NotLessThan }
+  | GREATER_EQUAL { NotLessThan }
+  | IS NOT GREATER_THAN { NotGreaterThan }
+  | IS NOT GREATER THAN { NotGreaterThan }
+  | LESS_EQUAL { NotGreaterThan }
 
 blaster_contains_tail:
   | COUNT expected = operand

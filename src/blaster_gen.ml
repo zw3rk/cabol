@@ -110,6 +110,14 @@ let rec show_operand = function
       Printf.sprintf "FUNCTION %s(%s)" name
         (String.concat ", " (List.map show_operand args))
 
+let show_theorem_comparison_op = function
+  | LessThan -> "IS LESS THAN"
+  | GreaterThan -> "IS GREATER THAN"
+  | NotLessThan -> "IS NOT LESS THAN"
+  | NotGreaterThan -> "IS NOT GREATER THAN"
+  | Equal -> "IS EQUAL TO"
+  | NotEqual -> "IS NOT EQUAL TO"
+
 let show_predicate = function
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
@@ -151,6 +159,24 @@ let show_predicate = function
         "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
         (show_operand script_hash)
         idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
         (show_operand count)
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
@@ -277,6 +303,15 @@ let show_predicate = function
         "OUTPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
         (show_operand script_hash)
         idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT SCRIPT-HASH %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand script_hash)
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
         (show_operand count)
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
@@ -472,6 +507,24 @@ let show_predicate = function
         idx
         (show_operand expected)
         (show_operand count)
+  | BlasterInputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      Printf.sprintf
+        "INPUTS AT ADDRESS %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      Printf.sprintf
+        "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+        (show_operand count)
   | BlasterInputsAtAddressDatumFieldConstrTagCount
       (address, idx, expected, count) ->
       Printf.sprintf
@@ -536,6 +589,15 @@ let show_predicate = function
         "OUTPUTS AT ADDRESS %s WITH DATUM-FIELD %d EQUAL TO %s COUNT %s"
         (show_operand address)
         idx
+        (show_operand expected)
+        (show_operand count)
+  | BlasterOutputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      Printf.sprintf
+        "OUTPUTS AT ADDRESS %s WITH DATUM-FIELD %d %s %s COUNT %s"
+        (show_operand address)
+        idx
+        (show_theorem_comparison_op op)
         (show_operand expected)
         (show_operand count)
   | BlasterOutputsAtAddressDatumFieldConstrTagCount
@@ -798,6 +860,8 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsAtScriptHashCount _
   | BlasterInputsAtScriptHashDatumFieldEqualsCount _
   | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterInputsAtScriptHashDatumFieldCompareCount _
+  | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount _
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterInputsAtScriptHashDatumFromCount _
@@ -817,6 +881,7 @@ let predicate_required_purpose = function
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount _
   | BlasterMintAssetTotalQuantity _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterOutputsAtScriptHashDatumFieldCompareCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashDatumFromCount _
   | BlasterInputsAtScriptHashDatumHashCount _
@@ -842,12 +907,15 @@ let predicate_required_purpose = function
   | BlasterOutputsAtAddressAssetCount _
   | BlasterInputsAtAddressDatumFieldEqualsCount _
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount _
+  | BlasterInputsAtAddressDatumFieldCompareCount _
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount _
   | BlasterInputsAtAddressDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount _
   | BlasterInputsAtAddressDatumFromCount _
   | BlasterReferenceInputsAtAddressDatumFromCount _
   | BlasterOutputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressDatumFieldEqualsCount _
+  | BlasterOutputsAtAddressDatumFieldCompareCount _
   | BlasterOutputsAtAddressDatumFieldConstrTagCount _
   | BlasterOutputsAtAddressDatumFromCount _
   | BlasterInputsAtAddressDatumHashCount _
@@ -1841,6 +1909,14 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash,
        data_placeholders_of_operand expected)
+  | BlasterInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, _, _, expected, count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, _, _, expected, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand expected
+       @ integer_placeholders_of_operand count,
+       [], script_hash_placeholders_of_operand script_hash, [])
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, _, expected, count) ->
       ([], [], [], integer_placeholders_of_operand expected
@@ -1901,6 +1977,12 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash,
        data_placeholders_of_operand expected)
+  | BlasterOutputsAtScriptHashDatumFieldCompareCount
+      (script_hash, _, _, expected, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand expected
+       @ integer_placeholders_of_operand count,
+       [], script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, _, expected, count) ->
       ([], [], [], integer_placeholders_of_operand expected
@@ -2013,6 +2095,14 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand count, [], [],
        data_placeholders_of_operand address
        @ data_placeholders_of_operand expected)
+  | BlasterInputsAtAddressDatumFieldCompareCount
+      (address, _, _, expected, count)
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount
+      (address, _, _, expected, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand expected
+       @ integer_placeholders_of_operand count,
+       [], [], data_placeholders_of_operand address)
   | BlasterInputsAtAddressDatumFieldConstrTagCount
       (address, _, expected, count)
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount
@@ -2026,6 +2116,12 @@ let placeholders_for_predicate ~program = function
       ([], [], [], integer_placeholders_of_operand count, [], [],
        data_placeholders_of_operand address
        @ data_placeholders_of_operand expected)
+  | BlasterOutputsAtAddressDatumFieldCompareCount
+      (address, _, _, expected, count) ->
+      ([], [], [],
+       integer_placeholders_of_operand expected
+       @ integer_placeholders_of_operand count,
+       [], [], data_placeholders_of_operand address)
   | BlasterOutputsAtAddressDatumFieldConstrTagCount
       (address, _, expected, count) ->
       ([], [], [],
@@ -2182,6 +2278,8 @@ let datum_from_source_fields program = function
   | BlasterReferenceInputsAtScriptHashCount _
   | BlasterInputsAtScriptHashDatumFieldEqualsCount _
   | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterInputsAtScriptHashDatumFieldCompareCount _
+  | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount _
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashCount _
@@ -2198,6 +2296,7 @@ let datum_from_source_fields program = function
   | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount _
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
+  | BlasterOutputsAtScriptHashDatumFieldCompareCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterInputsAtScriptHashDatumHashCount _
   | BlasterReferenceInputsAtScriptHashDatumHashCount _
@@ -2219,9 +2318,12 @@ let datum_from_source_fields program = function
   | BlasterOutputsAtAddressAssetTotalQuantity _
   | BlasterInputsAtAddressDatumFieldEqualsCount _
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount _
+  | BlasterInputsAtAddressDatumFieldCompareCount _
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount _
   | BlasterInputsAtAddressDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount _
   | BlasterOutputsAtAddressDatumFieldEqualsCount _
+  | BlasterOutputsAtAddressDatumFieldCompareCount _
   | BlasterOutputsAtAddressDatumFieldConstrTagCount _
   | BlasterInputsAtAddressDatumHashCount _
   | BlasterReferenceInputsAtAddressDatumHashCount _
@@ -2915,6 +3017,34 @@ def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : Tx
       | none => false
   | _ => false
 
+inductive CabolIntegerComparison where
+  | lessThan
+  | greaterThan
+  | notLessThan
+  | notGreaterThan
+
+def cabolCompareInteger
+    (cmp : CabolIntegerComparison)
+    (actual : Integer)
+    (expected : Integer) : Bool :=
+  match cmp with
+  | .lessThan => if actual < expected then true else false
+  | .greaterThan => if actual > expected then true else false
+  | .notLessThan => if actual >= expected then true else false
+  | .notGreaterThan => if actual <= expected then true else false
+
+def cabolOutputInlineDatumFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (output : TxOut) : Bool :=
+  match output.txOutDatum with
+  | .OutputDatum (Data.Constr _ fields) =>
+      match fields[idx]? with
+      | some (Data.I actual) => cabolCompareInteger cmp actual expected
+      | _ => false
+  | _ => false
+
 def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=
   match output.txOutDatum with
   | .OutputDatum actual => actual == expected
@@ -2957,6 +3087,28 @@ def cabolInputsAtScriptHashDatumFieldEqualsCount
       (if hasScriptAddress scriptHash input.txInInfoResolved
           && cabolOutputInlineDatumFieldEquals idx expected input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashDatumFieldEqualsCount scriptHash idx expected rest
+
+def cabolOutputsAtScriptHashDatumFieldIntegerCompareCount
+    (scriptHash : ScriptHash)
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasScriptAddress scriptHash output
+          && cabolOutputInlineDatumFieldIntegerCompare idx cmp expected output then 1 else 0)
+      + cabolOutputsAtScriptHashDatumFieldIntegerCompareCount scriptHash idx cmp expected rest
+
+def cabolInputsAtScriptHashDatumFieldIntegerCompareCount
+    (scriptHash : ScriptHash)
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved
+          && cabolOutputInlineDatumFieldIntegerCompare idx cmp expected input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtScriptHashDatumFieldIntegerCompareCount scriptHash idx cmp expected rest
 
 def cabolOutputInlineDatumFieldConstrTagIs (idx : Nat) (expected : Integer) (output : TxOut) : Bool :=
   match output.txOutDatum with
@@ -3165,6 +3317,28 @@ def cabolInputsAtAddressDatumFieldEqualsCount
       (if cabolOutputAddressMatches expectedAddress input.txInInfoResolved
           && cabolOutputInlineDatumFieldEquals idx expectedDatum input.txInInfoResolved then 1 else 0)
       + cabolInputsAtAddressDatumFieldEqualsCount expectedAddress idx expectedDatum rest
+
+def cabolOutputsAtAddressDatumFieldIntegerCompareCount
+    (expectedAddress : Data)
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if cabolOutputAddressMatches expectedAddress output
+          && cabolOutputInlineDatumFieldIntegerCompare idx cmp expected output then 1 else 0)
+      + cabolOutputsAtAddressDatumFieldIntegerCompareCount expectedAddress idx cmp expected rest
+
+def cabolInputsAtAddressDatumFieldIntegerCompareCount
+    (expectedAddress : Data)
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      (if cabolOutputAddressMatches expectedAddress input.txInInfoResolved
+          && cabolOutputInlineDatumFieldIntegerCompare idx cmp expected input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtAddressDatumFieldIntegerCompareCount expectedAddress idx cmp expected rest
 
 def cabolInputsAtAddressDatumFieldConstrTagCount
     (expectedAddress : Data)
@@ -3632,6 +3806,15 @@ let lean_integer_equals actual expected =
 let lean_integer_at_least actual minimum =
   Printf.sprintf "cabolIntegerAtLeast (%s) (%s)" actual minimum
 
+let lean_integer_comparison = function
+  | LessThan -> "CabolIntegerComparison.lessThan"
+  | GreaterThan -> "CabolIntegerComparison.greaterThan"
+  | NotLessThan -> "CabolIntegerComparison.notLessThan"
+  | NotGreaterThan -> "CabolIntegerComparison.notGreaterThan"
+  | Equal | NotEqual ->
+      failwith
+        "Blaster datum-field integer comparisons support LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
+
 let predicate_expr ~program = function
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf
@@ -3705,6 +3888,26 @@ let predicate_expr ~program = function
            (lean_script_hash_operand program script_hash)
            idx
            (lean_data_operand expected))
+        (lean_integer_operand count)
+  | BlasterInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumFieldIntegerCompareCount %s %d %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_integer_comparison op)
+           (lean_integer_operand expected))
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtScriptHashDatumFieldIntegerCompareCount %s %d %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_integer_comparison op)
+           (lean_integer_operand expected))
         (lean_integer_operand count)
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
@@ -3837,6 +4040,16 @@ let predicate_expr ~program = function
            (lean_script_hash_operand program script_hash)
            idx
            (lean_data_operand expected))
+        (lean_integer_operand count)
+  | BlasterOutputsAtScriptHashDatumFieldCompareCount
+      (script_hash, idx, op, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtScriptHashDatumFieldIntegerCompareCount %s %d %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_script_hash_operand program script_hash)
+           idx
+           (lean_integer_comparison op)
+           (lean_integer_operand expected))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
@@ -4030,6 +4243,26 @@ let predicate_expr ~program = function
            idx
            (lean_data_operand expected))
         (lean_integer_operand count)
+  | BlasterInputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressDatumFieldIntegerCompareCount (%s) %d %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
+           (lean_data_operand address)
+           idx
+           (lean_integer_comparison op)
+           (lean_integer_operand expected))
+        (lean_integer_operand count)
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolInputsAtAddressDatumFieldIntegerCompareCount (%s) %d %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+           (lean_data_operand address)
+           idx
+           (lean_integer_comparison op)
+           (lean_integer_operand expected))
+        (lean_integer_operand count)
   | BlasterInputsAtAddressDatumFieldConstrTagCount
       (address, idx, expected, count) ->
       lean_integer_equals
@@ -4056,6 +4289,16 @@ let predicate_expr ~program = function
            (lean_data_operand address)
            idx
            (lean_data_operand expected))
+        (lean_integer_operand count)
+  | BlasterOutputsAtAddressDatumFieldCompareCount
+      (address, idx, op, expected, count) ->
+      lean_integer_equals
+        (Printf.sprintf
+           "cabolOutputsAtAddressDatumFieldIntegerCompareCount (%s) %d %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+           (lean_data_operand address)
+           idx
+           (lean_integer_comparison op)
+           (lean_integer_operand expected))
         (lean_integer_operand count)
   | BlasterOutputsAtAddressDatumFieldConstrTagCount
       (address, idx, expected, count) ->

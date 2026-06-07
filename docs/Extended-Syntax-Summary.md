@@ -173,6 +173,8 @@ This document summarizes the extended CABOL syntax features that have been imple
   script-input datum-field assertions such as
   `INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT WITH DATUM-FIELD 3
   EQUAL TO OWNERS COUNT 1`,
+  integer datum-field comparisons such as `OUTPUTS AT SCRIPT-HASH
+  ACCOUNT-SCRIPT WITH DATUM-FIELD 0 IS LESS THAN 0 COUNT 1`,
   current certificate data-field assertions such as
   `CURRENT-CERTIFICATE DATA-FIELD 0 EQUAL TO EXPECTED-CERT-PAYLOAD`,
   whole current certificate assertions such as

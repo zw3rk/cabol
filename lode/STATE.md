@@ -273,7 +273,16 @@ Current 2026-06-05 syntax / maintenance round:
     datum-field matches with
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...`, lowering expected values as raw Plutus `Data` from
-    literals or decoder-backed datum/redeemer fields. The matching
+    literals or decoder-backed datum/redeemer fields. Input,
+    reference-input, and output predicates can also compare integer
+    inline datum fields with `... WITH DATUM-FIELD N IS LESS THAN ...
+    COUNT ...`, `IS GREATER THAN`, `IS NOT LESS THAN`, and
+    `IS NOT GREATER THAN` over both script-hash-filtered and
+    address-filtered resolved UTxOs; the inline field must be
+    `Data.I`, and expected/count operands are decoded as integers.
+    This gives bank-style negative-balance or bound-check defects a
+    direct theorem shape without forcing the exact bad balance through
+    a redeemer equality. The matching
     runtime raw-Data helper is
     `CALL "read-output-datum-field-data"`, symmetric with
     `CALL "read-input-datum-field-data"`. Minting theorems
