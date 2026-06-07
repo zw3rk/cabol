@@ -540,6 +540,7 @@ signature_src="test/contracts/blaster_signature_accepts_theorem_test.cabol"
 signature_uplc="$TMPDIR/blaster_signature_accepts_theorem_test.uplc"
 signature_project="$TMPDIR/blaster-signature-accepts"
 signature_spec="$signature_project/CabolBlaster/Spec.lean"
+signature_prepared="$signature_project/CabolBlaster/Prepared.lean"
 signature_theorems="$signature_project/CabolBlaster/Theorems.lean"
 signature_manifest="$signature_project/manifest.json"
 
@@ -553,6 +554,7 @@ for path in \
   "$signature_project/artifacts/blaster_signature_accepts_theorem_test.flat" \
   "$signature_project/artifacts/blaster_signature_accepts_theorem_test.single-cbor.hex" \
   "$signature_spec" \
+  "$signature_prepared" \
   "$signature_theorems" \
   "$signature_manifest"
 do
@@ -602,6 +604,9 @@ for expected in \
   '"contract": "BLASTER-SIGNATURE-ACCEPTS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_signature_accepts_theorem_test.single-cbor.hex"' \
   '"theorems": ["BENEFICIARY-SIGNATURE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": true' \
+  '"recursiveListWalker": true' \
+  '"preparedPhase": "recursive-list-walker"' \
   '"theoremDeclarations": [' \
   '"leanName": "beneficiary_signature_implies_accepts"' \
   '"obligation": "cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation"'
@@ -613,12 +618,25 @@ do
   fi
 done
 
+for expected in \
+  'CABOL proof-preparation profile: this validator contains an inlined' \
+  'recursive list walker. Source obligations can still be inspected via' \
+  'symbolically prepares the recursive UPLC.'
+do
+  if ! grep -qF -- "$expected" "$signature_prepared"; then
+    echo -e "${RED}missing signature-accepts Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$signature_prepared" >&2
+    exit 1
+  fi
+done
+
 echo -e "${GREEN}✓ CABOL Blaster signature-accepts theorem fixture generation${NC}"
 
 output_count_accepts_src="test/contracts/blaster_output_count_accepts_theorem_test.cabol"
 output_count_accepts_uplc="$TMPDIR/blaster_output_count_accepts_theorem_test.uplc"
 output_count_accepts_project="$TMPDIR/blaster-output-count-accepts"
 output_count_accepts_spec="$output_count_accepts_project/CabolBlaster/Spec.lean"
+output_count_accepts_prepared="$output_count_accepts_project/CabolBlaster/Prepared.lean"
 output_count_accepts_theorems="$output_count_accepts_project/CabolBlaster/Theorems.lean"
 output_count_accepts_manifest="$output_count_accepts_project/manifest.json"
 
@@ -632,6 +650,7 @@ for path in \
   "$output_count_accepts_project/artifacts/blaster_output_count_accepts_theorem_test.flat" \
   "$output_count_accepts_project/artifacts/blaster_output_count_accepts_theorem_test.single-cbor.hex" \
   "$output_count_accepts_spec" \
+  "$output_count_accepts_prepared" \
   "$output_count_accepts_theorems" \
   "$output_count_accepts_manifest"
 do
@@ -686,6 +705,9 @@ for expected in \
   '"contract": "BLASTER-OUTPUT-COUNT-ACCEPTS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_output_count_accepts_theorem_test.single-cbor.hex"' \
   '"theorems": ["ONE-POOL-OUTPUT-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": true' \
+  '"recursiveListWalker": true' \
+  '"preparedPhase": "recursive-list-walker"' \
   '"theoremDeclarations": [' \
   '"leanName": "one_pool_output_implies_accepts"' \
   '"obligation": "cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation"'
@@ -693,6 +715,18 @@ do
   if ! grep -qF -- "$expected" "$output_count_accepts_manifest"; then
     echo -e "${RED}missing output-count-accepts manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$output_count_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'CABOL proof-preparation profile: this validator contains an inlined' \
+  'recursive list walker. Source obligations can still be inspected via' \
+  'symbolically prepares the recursive UPLC.'
+do
+  if ! grep -qF -- "$expected" "$output_count_accepts_prepared"; then
+    echo -e "${RED}missing output-count-accepts Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_accepts_prepared" >&2
     exit 1
   fi
 done

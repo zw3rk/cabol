@@ -260,6 +260,15 @@ module as `lean.prepared`, records the obligations module as
 `lean.obligations`, and the generated package root `CabolBlaster.lean`
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
 `Diagnostics`.
+`manifest.json` also records a `proofPreparation` profile. When CABOL
+detects the inlined strict fix-combinator plus `nullList` /
+`headList` / `tailList` pattern used by recursive ledger scans, the
+profile marks the project as `recursive-list-walker` and
+`CabolBlaster/Prepared.lean` carries a matching warning comment. This
+does not change theorem meaning, but it documents the current Blaster
+bottleneck directly in generated artifacts: source obligations may
+build quickly while full `SCRIPT ACCEPTS` proofs spend most of their
+time preparing recursive UPLC list walkers.
 The generator rejects duplicate theorem names after Lean sanitization,
 so source-level theorem naming problems fail before Lake sees
 duplicate declarations; manifest-only generation runs the same theorem

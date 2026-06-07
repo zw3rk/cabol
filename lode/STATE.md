@@ -515,6 +515,13 @@ Current 2026-06-05 syntax / maintenance round:
     `lean.prepared`, records the obligations module as
     `lean.obligations`, and generated `CabolBlaster.lean` imports
     `Spec`, `Prepared`, `Obligations`, `Theorems`, and `Diagnostics`.
+    It also records `proofPreparation.recursiveUplc`,
+    `proofPreparation.recursiveListWalker`, and
+    `proofPreparation.preparedPhase`; generated `Prepared.lean` carries
+    a matching warning when the imported UPLC contains CABOL's inlined
+    strict fix-combinator plus list-walker builtins. This makes the
+    current Blaster preparation bottleneck explicit for recursive ledger
+    scans without changing generated validator semantics.
     Blaster project generation
     now rejects duplicate theorem names after Lean sanitization before
     emitting duplicate Lean declarations; manifest-only generation runs

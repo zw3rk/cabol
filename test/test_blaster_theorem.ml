@@ -5496,6 +5496,10 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
   assert_contains manifest {|"solverTimeoutSeconds": 10|};
+  assert_contains manifest {|"proofPreparation": {|};
+  assert_contains manifest {|"recursiveUplc": false|};
+  assert_contains manifest {|"recursiveListWalker": false|};
+  assert_contains manifest {|"preparedPhase": "nonrecursive"|};
   assert_contains manifest {|"obligations": "CabolBlaster/Obligations.lean"|};
   assert_contains manifest {|"diagnostics": "CabolBlaster/Diagnostics.lean"|};
   assert_contains manifest {|"PlutusCoreBlaster": {|};
@@ -5533,6 +5537,63 @@ let test_generated_manifest_records_custom_prep_fuel_and_solver_timeout _ =
   assert_not_contains manifest {|"prepFuel": 10000|};
   assert_contains manifest {|"solverTimeoutSeconds": 3|};
   assert_not_contains manifest {|"solverTimeoutSeconds": 10|}
+
+let recursive_list_walker_uplc_text =
+  {|(program 1.1.0
+[(lam f_headList
+   [(lam f_tailList
+      [[(lam f
+          [(lam x [f (lam v [x x v])]) (lam x [f (lam v [x x v])])])
+        (lam self
+          (lam xs
+            [ (force (builtin ifThenElse))
+              [ (force (builtin nullList)) xs ]
+              (con integer 0)
+              (delay [ self [ f_tailList xs ] ]) ]))]
+       (force (builtin tailList))])
+    (force (builtin headList))])
+]|}
+
+let test_generated_manifest_records_recursive_preparation_profile _ =
+  let program = parse (base_contract true_theorem) in
+  let proof_profile =
+    Cabol_blaster.Blaster_gen.proof_preparation_profile_of_uplc_text
+      recursive_list_walker_uplc_text
+  in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json_with_prep_fuel_with_profile
+      ~proof_profile
+      ~program
+      ~uplc_file:"artifacts/blaster_theorem_test.uplc"
+      ~flat_file:"artifacts/blaster_theorem_test.flat"
+      ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
+      ~prep_fuel:10000
+      ~solver_timeout:10
+  in
+  assert_contains manifest {|"recursiveUplc": true|};
+  assert_contains manifest {|"recursiveListWalker": true|};
+  assert_contains manifest {|"preparedPhase": "recursive-list-walker"|}
+
+let test_generated_prepared_source_warns_for_recursive_list_walker _ =
+  let program = parse (base_contract true_theorem) in
+  let proof_profile =
+    Cabol_blaster.Blaster_gen.proof_preparation_profile_of_uplc_text
+      recursive_list_walker_uplc_text
+  in
+  let prepared =
+    Cabol_blaster.Blaster_gen.prepared_source_with_prep_fuel_with_profile
+      ~proof_profile
+      ~program
+      ~artifact_hex:"artifacts/blaster_theorem_test.single-cbor.hex"
+      ~prep_fuel:10000
+  in
+  assert_contains prepared
+    "CABOL proof-preparation profile: this validator contains an inlined";
+  assert_contains prepared "recursive list walker";
+  assert_contains prepared
+    "Source obligations can still be inspected via";
+  assert_contains prepared
+    "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000"
 
 let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   let program = parse minting_contract in
@@ -7691,6 +7752,10 @@ let suite =
       test_generated_manifest_records_blaster_pins;
     "generated_manifest_records_custom_prep_fuel_and_solver_timeout" >::
       test_generated_manifest_records_custom_prep_fuel_and_solver_timeout;
+    "generated_manifest_records_recursive_preparation_profile" >::
+      test_generated_manifest_records_recursive_preparation_profile;
+    "generated_prepared_source_warns_for_recursive_list_walker" >::
+      test_generated_prepared_source_warns_for_recursive_list_walker;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
     "generated_spec_lowers_redeemer_utxo_ref_field" >::

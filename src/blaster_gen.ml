@@ -630,6 +630,39 @@ let string_has_suffix ~suffix s =
   len >= suffix_len
   && String.sub s (len - suffix_len) suffix_len = suffix
 
+let string_contains ~needle s =
+  let needle_len = String.length needle in
+  let len = String.length s in
+  if needle_len = 0 then true
+  else if needle_len > len then false
+  else
+    let rec loop i =
+      i + needle_len <= len
+      && (String.sub s i needle_len = needle || loop (i + 1))
+    in
+    loop 0
+
+type proof_preparation_profile = {
+  recursive_uplc : bool;
+  recursive_list_walker : bool;
+}
+
+let nonrecursive_proof_preparation_profile =
+  { recursive_uplc = false; recursive_list_walker = false }
+
+let proof_preparation_profile_of_uplc_text uplc_text =
+  let recursive_uplc =
+    string_contains ~needle:"(lam x [f (lam v [x x v])])" uplc_text
+    || string_contains ~needle:"[x x v]" uplc_text
+  in
+  let recursive_list_walker =
+    recursive_uplc
+    && string_contains ~needle:"builtin nullList" uplc_text
+    && string_contains ~needle:"builtin headList" uplc_text
+    && string_contains ~needle:"builtin tailList" uplc_text
+  in
+  { recursive_uplc; recursive_list_walker }
+
 let selected_utxo_refs program =
   program.environment.node.reference_inputs
   |> List.filter_map (function
@@ -3391,13 +3424,31 @@ import CabolBlaster.Theorems
 import CabolBlaster.Diagnostics
 |}
 
-let prepared_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
+let prepared_source_with_prep_fuel_with_profile
+      ~proof_profile
+      ~prep_fuel
+      ~program
+      ~artifact_hex =
   validate_theorems program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
   let validator_name = lower_lean_name contract_id ^ "ObligationValidator" in
   let applied_name = "applied_" ^ lower_lean_name contract_id in
   let input_constructor = lean_input_constructor contract_purpose in
+  let prep_profile_comment =
+    if proof_profile.recursive_list_walker then
+      "\n-- CABOL proof-preparation profile: this validator contains an inlined\n\
+       -- recursive list walker. Source obligations can still be inspected via\n\
+       -- CabolBlaster.Obligations, but full SCRIPT ACCEPTS proofs may spend\n\
+       -- most of their Lake build time in this Prepared module while Blaster\n\
+       -- symbolically prepares the recursive UPLC.\n"
+    else if proof_profile.recursive_uplc then
+      "\n-- CABOL proof-preparation profile: this validator contains inlined\n\
+       -- recursion. If full SCRIPT ACCEPTS proofs are slow, isolate the\n\
+       -- Prepared phase before tuning theorem obligations.\n"
+    else
+      ""
+  in
   Printf.sprintf
     {|import Blaster
 import PlutusCore.Data
@@ -3411,6 +3462,7 @@ open PlutusCore.Data (Data)
 open PlutusCore.UPLC.Utils
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
+%s
 
 -- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low fuel can
 -- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even
@@ -3421,11 +3473,17 @@ def cabolBlasterPrepFuel : Nat := %d
 |}
     validator_name
     artifact_hex
+    prep_profile_comment
     applied_name
     validator_name
     input_constructor
     prep_fuel
     prep_fuel
+
+let prepared_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
+  prepared_source_with_prep_fuel_with_profile
+    ~proof_profile:nonrecursive_proof_preparation_profile
+    ~prep_fuel ~program ~artifact_hex
 
 let prepared_source ~program ~artifact_hex =
   prepared_source_with_prep_fuel ~prep_fuel:10000 ~program ~artifact_hex
@@ -3532,7 +3590,8 @@ let diagnostics_source ~program ~artifact_hex =
   diagnostics_source_with_prep_fuel ~prep_fuel:10000 ~program
     ~artifact_hex
 
-let manifest_json_with_prep_fuel
+let manifest_json_with_prep_fuel_with_profile
+      ~proof_profile
       ~prep_fuel
       ~solver_timeout
       ~program
@@ -3599,6 +3658,11 @@ let manifest_json_with_prep_fuel
     "prepFuel": %d,
     "solverTimeoutSeconds": %d
   },
+  "proofPreparation": {
+    "recursiveUplc": %s,
+    "recursiveListWalker": %s,
+    "preparedPhase": %S
+  },
   "blasterDependencies": {
     "PlutusCoreBlaster": {
       "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
@@ -3626,12 +3690,26 @@ let manifest_json_with_prep_fuel
     lean_toolchain
     prep_fuel
     solver_timeout
+    (if proof_profile.recursive_uplc then "true" else "false")
+    (if proof_profile.recursive_list_walker then "true" else "false")
+    (if proof_profile.recursive_list_walker then
+       "recursive-list-walker"
+     else if proof_profile.recursive_uplc then
+       "recursive-uplc"
+     else
+       "nonrecursive")
     plutus_core_blaster_rev
     cardano_ledger_api_blaster_rev
     lean_blaster_rev
     (quoted theorem_names)
     theorem_declarations
     theorem_diagnostics
+
+let manifest_json_with_prep_fuel ~prep_fuel ~solver_timeout ~program
+      ~uplc_file ~flat_file ~cbor_file =
+  manifest_json_with_prep_fuel_with_profile
+    ~proof_profile:nonrecursive_proof_preparation_profile
+    ~prep_fuel ~solver_timeout ~program ~uplc_file ~flat_file ~cbor_file
 
 let manifest_json ~program ~uplc_file ~flat_file ~cbor_file =
   manifest_json_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
@@ -3675,6 +3753,7 @@ let generate_with_prep_fuel
     let flat_path = Filename.concat artifacts_dir flat_name in
     let cbor_path = Filename.concat artifacts_dir cbor_name in
     let cbor_hex = single_cbor_wrap_hex flat_bytes in
+    let proof_profile = proof_preparation_profile_of_uplc_text uplc_text in
 
     write_text_file (Filename.concat output_dir "lakefile.lean") lakefile;
     write_text_file (Filename.concat output_dir "lean-toolchain")
@@ -3689,7 +3768,8 @@ let generate_with_prep_fuel
       (spec_source ~program);
     write_text_file
       (Filename.concat lean_dir "Prepared.lean")
-      (prepared_source_with_prep_fuel ~program
+      (prepared_source_with_prep_fuel_with_profile ~program
+         ~proof_profile
          ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
     write_text_file
       (Filename.concat lean_dir "Obligations.lean")
@@ -3706,7 +3786,8 @@ let generate_with_prep_fuel
          ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
     write_text_file
       (Filename.concat output_dir "manifest.json")
-      (manifest_json_with_prep_fuel ~program
+      (manifest_json_with_prep_fuel_with_profile ~program
+         ~proof_profile
          ~uplc_file:("artifacts/" ^ uplc_name)
          ~flat_file:("artifacts/" ^ flat_name)
          ~cbor_file:("artifacts/" ^ cbor_name)
