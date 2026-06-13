@@ -502,6 +502,10 @@ only when it equals selected UTxO `EXPECTED-UTXO`, states
 `CURRENT-SPENDING-UTXO IS EXPECTED-UTXO THEN SCRIPT ACCEPTS`, and
 reaches Blaster `Valid` under Lake. This adds strict proof coverage
 for current-spending-UTxO acceptance from selected-UTxO assumptions.
+Generated Blaster selected-UTxO helpers now hex-decode the tx-id into
+binary `ByteString` data, matching runtime `SELECT UTXO-REFERENCE`
+semantics; keep the fixture's `PIC X(32) VALUE x"..."` shape as the
+regression check for that decision.
 The validator body uses field-wise TxOutRef checks because Blaster
 preparation currently rejects the simplified Boolean shape produced by
 whole-TxOutRef `equalsData`; direct procedure-side TxOutRef

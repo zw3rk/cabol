@@ -45,6 +45,34 @@ let lower_lean_name s = sanitize_lean_name (String.lowercase_ascii s)
 
 let lean_string s = Printf.sprintf "%S" s
 
+let hex_char_value = function
+  | '0' .. '9' as c -> Char.code c - Char.code '0'
+  | 'a' .. 'f' as c -> Char.code c - Char.code 'a' + 10
+  | 'A' .. 'F' as c -> Char.code c - Char.code 'A' + 10
+  | c ->
+      failwith
+        (Printf.sprintf
+           "Invalid hexadecimal character in Blaster byte literal: %c" c)
+
+let hex_byte_values hex =
+  let len = String.length hex in
+  if len mod 2 <> 0 then
+    failwith
+      (Printf.sprintf
+         "Invalid hexadecimal byte literal for Blaster: odd length %d" len);
+  List.init (len / 2) (fun i ->
+    let hi = hex_char_value hex.[i * 2] in
+    let lo = hex_char_value hex.[(i * 2) + 1] in
+    (hi lsl 4) lor lo)
+
+let lean_bytes_from_hex hex =
+  let byte_exprs =
+    hex_byte_values hex
+    |> List.map (Printf.sprintf "Char.ofUInt8 %d")
+    |> String.concat ", "
+  in
+  Printf.sprintf "{ data := String.mk [%s] }" byte_exprs
+
 let show_script_purpose = function
   | Spending -> "SPENDING"
   | Minting -> "MINTING"
@@ -1199,7 +1227,7 @@ let lean_utxo_ref_literal name ref_id =
       Printf.sprintf
         "def %s : TxOutRef := { txOutRefId := %s, txOutRefIdx := %d }"
         ("cabolUtxoRef_" ^ lower_lean_name name)
-        (lean_string tx_id)
+        (lean_bytes_from_hex tx_id)
         idx
   | None ->
       failwith

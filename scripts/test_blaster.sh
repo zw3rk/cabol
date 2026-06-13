@@ -2492,7 +2492,7 @@ for expected in \
   'def cabolData_attacker_address_of_bank_redeemer' \
   'def cabolData_attacker_owner_data_of_bank_redeemer' \
   'def cabolData_forged_account_balance_of_bank_redeemer' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0ffee0000000000000000000000000000000000000000000000000000000054", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
@@ -2570,7 +2570,7 @@ done
 for expected in \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef55"' \
   'def cabolScriptHash_fake_account_script : ScriptHash := "12121212121212121212121212121212121212121212121212121255"' \
-  'def cabolUtxoRef_fake_config_utxo : TxOutRef := { txOutRefId := "badc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffe", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_fake_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
   'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
@@ -2647,7 +2647,7 @@ done
 
 for expected in \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fa", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
   'def cabolInputsAtScriptHashCount' \
   'def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=' \
@@ -2719,7 +2719,7 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "57575757575757575757575757575757575757575757575757575757"' \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fb", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolData_account_balance_before_of_bank_redeemer' \
   'def cabolData_account_balance_after_of_bank_redeemer' \
   'def cabolData_account_owner_data_of_bank_redeemer' \
@@ -2796,7 +2796,7 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "58585858585858585858585858585858585858585858585858585858"' \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef58"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fc", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolData_account_balance_before_of_bank_redeemer' \
   'def cabolData_account_balance_after_of_bank_redeemer' \
   'def cabolData_account_owner_data_of_bank_redeemer' \
@@ -2877,9 +2877,9 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "59595959595959595959595959595959595959595959595959595959"' \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fd", txOutRefIdx := 0 }' \
-  'def cabolUtxoRef_primary_bank_utxo : TxOutRef := { txOutRefId := "0909090909090909090909090909090909090909090909090909090909090909", txOutRefIdx := 0 }' \
-  'def cabolUtxoRef_twin_bank_utxo : TxOutRef := { txOutRefId := "1919191919191919191919191919191919191919191919191919191919191919", txOutRefIdx := 1 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
+  'def cabolUtxoRef_primary_bank_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
+  'def cabolUtxoRef_twin_bank_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolData_account_balance_before_of_bank_redeemer' \
   'def cabolData_account_balance_after_of_bank_redeemer' \
   'def cabolData_account_owner_data_of_bank_redeemer' \
@@ -2959,7 +2959,7 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "60606060606060606060606060606060606060606060606060606060"' \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fe", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolPubKeyHash_attacker_pkh_of_bank_redeemer' \
   'def cabolInteger_bank_lovelace_of_bank_redeemer' \
   'def cabolData_attacker_owner_data_of_bank_redeemer' \
@@ -3041,7 +3041,7 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "61616161616161616161616161616161616161616161616161616161"' \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0ff", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_attacker_key_data_of_account_redeemer' \
   'def cabolData_cheque_amount_of_account_redeemer' \
@@ -3120,7 +3120,7 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "62626262626262626262626262626262626262626262626262626262"' \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef62"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac100", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_cheque_amount_of_account_redeemer' \
   'def cabolData_cheque_key_of_account_redeemer' \
@@ -3199,7 +3199,7 @@ done
 for expected in \
   'def cabolScriptHash_account_script : ScriptHash := "63636363636363636363636363636363636363636363636363636363"' \
   'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63"' \
-  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac101", txOutRefIdx := 0 }' \
+  'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_redeemed_cheque_id_of_account_redeemer' \
   'def cabolData_cheque_amount_of_account_redeemer' \
@@ -3925,7 +3925,7 @@ do
 done
 
 for expected in \
-  'def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999", txOutRefIdx := 2 }' \
+  'def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolReferenceInputUtxoCount' \
   'ctx.scriptContextTxInfo.txInfoReferenceInputs'
 do
@@ -4122,7 +4122,7 @@ do
 done
 
 for expected in \
-  'def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000", txOutRefIdx := 1 }' \
+  'def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolCurrentSpendingUtxoIs' \
   '| .SpendingScript ref _ => ref = expected'
 do

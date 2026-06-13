@@ -216,7 +216,11 @@ Current 2026-06-05 syntax / maintenance round:
     `ASSET-NAME` constants are also valid `TokenName` operands for
     asset predicates. Selected `DATUM` constants lower as `Data.B`
     operands for raw `Data` theorem predicates such as
-    `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`. `INPUTS CONTAIN ...
+    `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`. Selected
+    `UTXO-REFERENCE` constants decode their tx-id hex into binary
+    `ByteString` data in generated Blaster specs, matching runtime
+    `SELECT UTXO-REFERENCE` lowering instead of modeling the hash as
+    ASCII hex text. `INPUTS CONTAIN ...
     COUNT ...` can target either selected UTxO constants or
     decoder-backed datum/redeemer `TxOutRef` groups whose first two
     serialized fields are bytes tx-id and integer output index.
@@ -1978,7 +1982,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| SELECT UTXO-REFERENCE | DONE | Creates TxOutRef Data constant (Constr 0 [B hash, I index]) |
+| SELECT UTXO-REFERENCE | DONE | Creates TxOutRef Data constant (Constr 0 [B hash, I index]); Blaster selected-UTxO helpers use the same decoded binary hash bytes. |
 | SELECT SCRIPT-HASH | DONE | Binds the named identifier to `B hash_bytes` Data; comparable via PEqualsData against script hashes (GAP-M10) |
 | LENGTH OF / LENGTH-OF | DONE | Arithmetic atom; lowers to PListLength on a list-valued identifier via `transform_v3_helpers.with_iter_list` (GAP-M11) |
 | CALL "value-of-output-asset" | DONE | Multi-asset Value Map lookup: N, policy, name → Integer amount. Two nested fix-combinator walkers; returns 0 on absent key (GAP-M12, AMM Stage-2). |

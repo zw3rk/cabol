@@ -8122,7 +8122,9 @@ let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
       ~artifact_hex:"artifacts/blaster_mint_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolUtxoRef_mint_auth_utxo : TxOutRef := { txOutRefId := \"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\", txOutRefIdx := 0 }";
+    "def cabolUtxoRef_mint_auth_utxo : TxOutRef := { txOutRefId := { data := String.mk [Char.ofUInt8 161, Char.ofUInt8 178";
+  assert_contains spec
+    "txOutRefIdx := 0 }";
   assert_contains spec
     "def cabolMintCurrentPolicyAssetCount (ctx : ScriptContext) : Integer :=";
   assert_contains spec
@@ -8300,7 +8302,9 @@ let test_generated_reference_input_utxo_selected_binding _ =
   assert_contains rendered
     "REFERENCE-INPUTS CONTAIN ORACLE-UTXO COUNT 1";
   assert_contains spec
-    "def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := \"aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999\", txOutRefIdx := 2 }";
+    "def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := { data := String.mk [Char.ofUInt8 170, Char.ofUInt8 170";
+  assert_contains spec
+    "Char.ofUInt8 136, Char.ofUInt8 153, Char.ofUInt8 153] }, txOutRefIdx := 2 }";
   assert_contains spec
     "def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=";
   assert_contains spec
@@ -8465,7 +8469,9 @@ let test_generated_current_spending_utxo_selected_binding _ =
       ~artifact_hex:"artifacts/blaster_spending_utxo_selected.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := \"111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000\", txOutRefIdx := 1 }";
+    "def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := { data := String.mk [Char.ofUInt8 17, Char.ofUInt8 17";
+  assert_contains spec
+    "Char.ofUInt8 255, Char.ofUInt8 0, Char.ofUInt8 0] }, txOutRefIdx := 1 }";
   assert_contains lean
     "cabolCurrentSpendingUtxoIs cabolUtxoRef_expected_utxo ctx";
   assert_not_contains spec "opaque cabolUtxoRef_expected_utxo"
