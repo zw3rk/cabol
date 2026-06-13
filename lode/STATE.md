@@ -887,6 +887,7 @@ Current 2026-06-05 syntax / maintenance round:
     current-certificate data-field equality acceptance,
     current-certificate data-field integer-comparison acceptance,
     current-certificate data-field constructor-tag acceptance,
+    whole-current-certificate linkage equality,
     current-proposal-index acceptance, current-proposal tag acceptance,
     current-proposal action tag acceptance, current-proposal action
     data-field equality acceptance, current-proposal action data-field
@@ -1075,6 +1076,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_cert_data_field_accepts_theorem_test`, and
     `blaster_cert_data_field_compare_accepts_theorem_test`, and
     `blaster_cert_data_field_tag_accepts_theorem_test`, and
+    `blaster_cert_current_certificate_accepts_theorem_test`, and
     `blaster_proposal_index_accepts_theorem_test`, and
     `blaster_proposal_tag_accepts_theorem_test`, and
     `blaster_proposal_action_tag_accepts_theorem_test`, and
@@ -1102,12 +1104,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    forty projects, which validates forty validator-backed
+    forty-one projects, which validates forty-one validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the forty smoke labels) to run one focused strict project when
+    of the forty-one smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
@@ -1190,6 +1192,12 @@ Current 2026-06-05 syntax / maintenance round:
     theorem build reported `✅ Valid` for the current-certificate
     data-field constructor-tag acceptance theorem. Verified 2026-06-07
     as well:
+    `BLASTER_SMOKE_CASES=cert-current-certificate-accepts
+    make test-blaster-smoke-strict` built the same four generated Lean
+    modules for
+    `blaster_cert_current_certificate_accepts_theorem_test`; the
+    theorem build reported `✅ Valid` for whole-current-certificate
+    linkage equality. Verified 2026-06-14:
     `BLASTER_SMOKE_CASES=proposal-index-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_proposal_index_accepts_theorem_test`; the

@@ -177,6 +177,12 @@ build_smoke \
   "$TMPDIR/blaster-cert-data-field-tag-accepts-smoke"
 
 build_smoke \
+  "cert-current-certificate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_cert_current_certificate_accepts_theorem_test.cabol" \
+  "blaster_cert_current_certificate_accepts_theorem_test" \
+  "$TMPDIR/blaster-cert-current-certificate-accepts-smoke"
+
+build_smoke \
   "proposal-index-accepts" \
   "$REPO_ROOT/test/contracts/blaster_proposal_index_accepts_theorem_test.cabol" \
   "blaster_proposal_index_accepts_theorem_test" \
@@ -328,7 +334,7 @@ build_smoke \
 
 if [ "$ran_case" -eq 0 ]; then
   echo -e "${RED}no strict Blaster smoke cases matched:${NC} $BLASTER_SMOKE_CASES" >&2
-  echo "known cases: deadline-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts,redeemer-field-compare-accepts,redeemer-field-upper-bound-accepts,redeemer-equals-accepts,policy-id-accepts,spending-utxo-accepts,cert-index-accepts,cert-index-compare-accepts,cert-tag-accepts,cert-data-field-accepts,cert-data-field-compare-accepts,cert-data-field-tag-accepts,proposal-index-accepts,proposal-index-compare-accepts,proposal-tag-accepts,proposal-action-tag-accepts,proposal-action-data-field-accepts,proposal-action-data-field-compare-accepts,proposal-action-data-field-tag-accepts,proposal-data-field-accepts,proposal-data-field-compare-accepts,proposal-data-field-tag-accepts,stake-credential-key-hash-accepts,stake-credential-script-hash-accepts,stake-credential-tag-accepts,stake-credential-data-field-accepts,stake-credential-data-field-compare-accepts,stake-credential-data-field-tag-accepts,voter-committee-script-hash-accepts,voter-committee-key-hash-accepts,voter-drep-script-hash-accepts,voter-drep-key-hash-accepts,voter-stake-pool-key-hash-accepts,voter-tag-accepts,voter-data-field-accepts,voter-data-field-compare-accepts,voter-data-field-tag-accepts" >&2
+  echo "known cases: deadline-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts,redeemer-field-compare-accepts,redeemer-field-upper-bound-accepts,redeemer-equals-accepts,policy-id-accepts,spending-utxo-accepts,cert-index-accepts,cert-index-compare-accepts,cert-tag-accepts,cert-data-field-accepts,cert-data-field-compare-accepts,cert-data-field-tag-accepts,cert-current-certificate-accepts,proposal-index-accepts,proposal-index-compare-accepts,proposal-tag-accepts,proposal-action-tag-accepts,proposal-action-data-field-accepts,proposal-action-data-field-compare-accepts,proposal-action-data-field-tag-accepts,proposal-data-field-accepts,proposal-data-field-compare-accepts,proposal-data-field-tag-accepts,stake-credential-key-hash-accepts,stake-credential-script-hash-accepts,stake-credential-tag-accepts,stake-credential-data-field-accepts,stake-credential-data-field-compare-accepts,stake-credential-data-field-tag-accepts,voter-committee-script-hash-accepts,voter-committee-key-hash-accepts,voter-drep-script-hash-accepts,voter-drep-key-hash-accepts,voter-stake-pool-key-hash-accepts,voter-tag-accepts,voter-data-field-accepts,voter-data-field-compare-accepts,voter-data-field-tag-accepts" >&2
   exit 1
 fi
 
