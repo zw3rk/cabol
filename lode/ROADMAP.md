@@ -517,6 +517,11 @@ that strict predicate-only coverage to
 redeemer-backed expected datum and count operands. The validator
 accepts unconditionally, the generated UPLC is nonrecursive, and
 Lake/Blaster reports `Valid`.
+`blaster_output_datum_hash_predicate_accepts_theorem_test` extends
+that strict predicate-only coverage to
+`OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...` with a
+selected datum-hash constant. The validator accepts unconditionally,
+the generated UPLC is nonrecursive, and Lake/Blaster reports `Valid`.
 `blaster_redeemer_tag_accepts_theorem_test` is now the second strict
 validator-backed predicate proof target: it branches on the current
 redeemer constructor with `EVALUATE MATCHING`, states
@@ -1030,6 +1035,7 @@ generates `blaster_true_theorem_test`,
 `blaster_signature_predicate_accepts_theorem_test`, and
 `blaster_output_count_predicate_accepts_theorem_test`, and
 `blaster_output_datum_field_predicate_accepts_theorem_test`, and
+`blaster_output_datum_hash_predicate_accepts_theorem_test`, and
 `blaster_transaction_fee_accepts_theorem_test`, and
 `blaster_transaction_fee_compare_accepts_theorem_test`, and
 `blaster_transaction_fee_upper_bound_accepts_theorem_test`, and
@@ -1080,12 +1086,12 @@ generates `blaster_true_theorem_test`,
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-fifty-four projects, thereby validating one proof-pipeline smoke theorem
-plus fifty-three predicate-bearing theorems while reporting
+fifty-five projects, thereby validating one proof-pipeline smoke theorem
+plus fifty-four predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the fifty-four smoke labels for focused Lake runs during proof work.
+the fifty-five smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14: a direct manifest run for
@@ -1111,6 +1117,12 @@ fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
 an output datum-field count predicate antecedent implying acceptance.
+Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_output_datum_hash_predicate_accepts_theorem_test` with prep
+fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
+an output datum-hash count predicate antecedent implying acceptance.
 Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
