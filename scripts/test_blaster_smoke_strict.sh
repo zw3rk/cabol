@@ -59,6 +59,7 @@ case_requested() {
 }
 
 ran_case=0
+known_cases=()
 
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
@@ -68,6 +69,8 @@ build_smoke() {
   local src=$2
   local artifact=$3
   local project=$4
+
+  known_cases+=("$label")
 
   if ! case_requested "$label"; then
     return 0
@@ -382,7 +385,8 @@ build_smoke \
 
 if [ "$ran_case" -eq 0 ]; then
   echo -e "${RED}no strict Blaster smoke cases matched:${NC} $BLASTER_SMOKE_CASES" >&2
-  echo "known cases: deadline-accepts,transaction-fee-accepts,transaction-fee-compare-accepts,transaction-fee-upper-bound-accepts,redeemer-tag-accepts,redeemer-field-tag-accepts,redeemer-field-equals-accepts,redeemer-field-compare-accepts,redeemer-field-upper-bound-accepts,redeemer-equals-accepts,current-datum-accepts,current-datum-fields-accepts,policy-id-accepts,spending-utxo-accepts,cert-index-accepts,cert-index-compare-accepts,cert-tag-accepts,cert-data-field-accepts,cert-data-field-compare-accepts,cert-data-field-tag-accepts,cert-current-certificate-accepts,proposal-index-accepts,proposal-index-compare-accepts,proposal-tag-accepts,proposal-action-tag-accepts,proposal-action-data-field-accepts,proposal-action-data-field-compare-accepts,proposal-action-data-field-tag-accepts,proposal-data-field-accepts,proposal-data-field-compare-accepts,proposal-data-field-tag-accepts,proposal-current-proposal-accepts,stake-credential-key-hash-accepts,stake-credential-script-hash-accepts,stake-credential-tag-accepts,stake-credential-data-field-accepts,stake-credential-data-field-compare-accepts,stake-credential-data-field-tag-accepts,stake-credential-current-stake-accepts,voter-committee-script-hash-accepts,voter-committee-key-hash-accepts,voter-drep-script-hash-accepts,voter-drep-key-hash-accepts,voter-stake-pool-key-hash-accepts,voter-tag-accepts,voter-data-field-accepts,voter-data-field-compare-accepts,voter-data-field-tag-accepts,voter-current-voter-accepts" >&2
+  IFS=,
+  echo "known cases: ${known_cases[*]}" >&2
   exit 1
 fi
 
