@@ -1420,9 +1420,13 @@ Current 2026-06-05 syntax / maintenance round:
     now carry the same source spans, so type errors in theorem
     operands point directly to the relevant `THEOREM` block. Ambiguous
     and missing theorem linkage-field lookups now use the same
-    source-located validation path. `WITH DATUM FROM ... REPLACING ...`
-    source-record and replacement-field validation also runs before
-    placeholder collision analysis and reports the source theorem span.
+    source-located validation path. `FUNCTION ...` theorem operands
+    now fail through that same path with an explicit "not yet supported
+    by Blaster theorem lowering" diagnostic instead of a misleading
+    missing-field or missing-binding error. `WITH DATUM FROM ...
+    REPLACING ...` source-record and replacement-field validation also
+    runs before placeholder collision analysis and reports the source
+    theorem span.
     Plain `make test-blaster` also parses every generated
     `manifest.json` and checks theorem registry consistency between
     `theorems`, `sourceTheorems`, `theoremDeclarations`, and

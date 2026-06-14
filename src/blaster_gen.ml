@@ -1732,11 +1732,19 @@ let fail_theorem_field_type ~operand ~expected actual =
        (show_optional_lean_field_kind actual))
 
 let fail_unsupported_theorem_operand ~operand ~expected =
-  failwith
-    (Printf.sprintf
-       "Blaster theorem operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
-       (show_operand operand)
-       expected)
+  match operand with
+  | OpFunctionCall _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as %s, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER"
+           (show_operand operand)
+           expected)
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
+           (show_operand operand)
+           expected)
 
 let fail_selected_binding_type ~operand ~selected_kind ~expected =
   failwith
@@ -3180,19 +3188,27 @@ let validate_theorem_field_for_operand program theorem operand =
       failwith (with_source_location theorem.loc message)
 
 let validate_unsupported_operand_for_theorem program theorem ~operand ~expected =
-  match external_parameter_kind_of_operand program operand with
-  | Some _ ->
+  match operand with
+  | OpFunctionCall _ ->
       fail_theorem_operand_validation theorem
         (Printf.sprintf
-           "parameter %s is declared in another THEOREM block, but theorem parameters are scoped to the theorem that declares them; declare it in this theorem before using it as %s"
+           "operand %s is used as %s, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER"
            (show_operand operand)
            expected)
-  | None ->
-      fail_theorem_operand_validation theorem
-        (Printf.sprintf
-           "operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
-           (show_operand operand)
-           expected)
+  | _ ->
+      (match external_parameter_kind_of_operand program operand with
+       | Some _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "parameter %s is declared in another THEOREM block, but theorem parameters are scoped to the theorem that declares them; declare it in this theorem before using it as %s"
+                (show_operand operand)
+                expected)
+       | None ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
+                (show_operand operand)
+                expected))
 
 let validate_pubkey_operand program theorem operand =
   match operand with

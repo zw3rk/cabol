@@ -488,6 +488,11 @@ record and replacement-field validation also runs before placeholder
 collision analysis and reports the offending `THEOREM` block. These
 source spans let users jump directly to the source theorem before
 inspecting generated Lean. The
+same validation path now gives `FUNCTION ...` theorem operands an
+explicit "not yet supported by Blaster theorem lowering" diagnostic
+instead of treating them as a missing linkage field or selected
+binding.
+The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
 instead of falling through to the generic top-level failure wording.
