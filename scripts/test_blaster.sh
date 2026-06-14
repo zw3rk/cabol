@@ -1699,6 +1699,90 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster input-address-asset-predicate-accepts theorem fixture generation${NC}"
 
+input_address_lovelace_predicate_src="test/contracts/blaster_input_address_lovelace_predicate_accepts_theorem_test.cabol"
+input_address_lovelace_predicate_uplc="$TMPDIR/blaster_input_address_lovelace_predicate_accepts_theorem_test.uplc"
+input_address_lovelace_predicate_project="$TMPDIR/blaster-input-address-lovelace-predicate-accepts"
+input_address_lovelace_predicate_spec="$input_address_lovelace_predicate_project/CabolBlaster/Spec.lean"
+input_address_lovelace_predicate_theorems="$input_address_lovelace_predicate_project/CabolBlaster/Theorems.lean"
+input_address_lovelace_predicate_manifest="$input_address_lovelace_predicate_project/manifest.json"
+
+"$CABOL" compile "$input_address_lovelace_predicate_src" -o "$input_address_lovelace_predicate_uplc" --blaster "$input_address_lovelace_predicate_project" >/dev/null
+
+for path in \
+  "$input_address_lovelace_predicate_project/lakefile.lean" \
+  "$input_address_lovelace_predicate_project/lean-toolchain" \
+  "$input_address_lovelace_predicate_project/CabolBlaster.lean" \
+  "$input_address_lovelace_predicate_project/artifacts/blaster_input_address_lovelace_predicate_accepts_theorem_test.uplc" \
+  "$input_address_lovelace_predicate_project/artifacts/blaster_input_address_lovelace_predicate_accepts_theorem_test.flat" \
+  "$input_address_lovelace_predicate_project/artifacts/blaster_input_address_lovelace_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$input_address_lovelace_predicate_spec" \
+  "$input_address_lovelace_predicate_theorems" \
+  "$input_address_lovelace_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster input-address-lovelace-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem owner_input_address_lovelace_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS WITH LOVELACE AT LEAST 3000000 COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressLovelaceAtLeastCount (cabolData_owner_address ctx) (3000000) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolBlasterDiagnostic_owner_input_address_lovelace_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_input_address_lovelace_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_owner_input_address_lovelace_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_owner_input_address_lovelace_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_owner_input_address_lovelace_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_input_address_lovelace_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$input_address_lovelace_predicate_theorems"; then
+    echo -e "${RED}missing input-address-lovelace-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_address_lovelace_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef22"], Data.Constr 1 []]' \
+  'def cabolInputsAtAddressLovelaceAtLeastCount' \
+  'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$input_address_lovelace_predicate_spec"; then
+    echo -e "${RED}missing input-address-lovelace-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_address_lovelace_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-INPUT-ADDRESS-LOVELACE-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_input_address_lovelace_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OWNER-INPUT-ADDRESS-LOVELACE-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_input_address_lovelace_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "INPUTS AT ADDRESS OWNER-ADDRESS WITH LOVELACE AT LEAST 3000000 COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["INPUTS AT ADDRESS OWNER-ADDRESS WITH LOVELACE AT LEAST 3000000 COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "owner_input_address_lovelace_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_owner_input_address_lovelace_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$input_address_lovelace_predicate_manifest"; then
+    echo -e "${RED}missing input-address-lovelace-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$input_address_lovelace_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster input-address-lovelace-predicate-accepts theorem fixture generation${NC}"
+
 reference_input_asset_predicate_src="test/contracts/blaster_reference_input_asset_predicate_accepts_theorem_test.cabol"
 reference_input_asset_predicate_uplc="$TMPDIR/blaster_reference_input_asset_predicate_accepts_theorem_test.uplc"
 reference_input_asset_predicate_project="$TMPDIR/blaster-reference-input-asset-predicate-accepts"
