@@ -27,6 +27,27 @@ def list_member(parent, key):
     return value
 
 
+def string_member(parent, key, label="manifest"):
+    value = parent.get(key)
+    if not isinstance(value, str) or not value:
+        fail(f"{label} {key} must be a non-empty string")
+    return value
+
+
+def string_list_member(parent, key, label="manifest"):
+    values = parent.get(key)
+    if not isinstance(values, list):
+        fail(f"{label} {key} must be a list")
+    seen = set()
+    for value in values:
+        if not isinstance(value, str) or not value:
+            fail(f"{label} {key} must contain non-empty strings")
+        if value in seen:
+            fail(f"{label} {key} has duplicate entry {value!r}")
+        seen.add(value)
+    return values
+
+
 def unique_by_theorem(entries, key):
     by_name = {}
     for entry in entries:
@@ -97,6 +118,60 @@ def parameter_registry(parameters, label):
     return by_name
 
 
+def validate_build_metadata(manifest):
+    lean = object_member(manifest, "lean")
+    root_target = string_member(lean, "rootTarget", "manifest lean")
+    build_targets = string_list_member(lean, "buildTargets", "manifest lean")
+
+    expected_targets = {
+        "CabolBlaster.Spec",
+        "CabolBlaster.Prepared",
+        "CabolBlaster.Obligations",
+        "CabolBlaster.Theorems",
+        "CabolBlaster.Diagnostics",
+    }
+    missing_targets = expected_targets - set(build_targets)
+    if missing_targets:
+        fail(
+            "manifest lean.buildTargets missing expected targets "
+            f"{sorted(missing_targets)!r}"
+        )
+
+    if root_target != "CabolBlaster":
+        fail("manifest lean.rootTarget must be 'CabolBlaster'")
+
+    requirements = object_member(manifest, "requirements")
+    runner = string_member(requirements, "runner", "manifest requirements")
+    if runner != "scripts/run_blaster_manifest.sh":
+        fail(
+            "manifest requirements runner must be "
+            "scripts/run_blaster_manifest.sh"
+        )
+
+    required_commands = string_list_member(
+        requirements, "requiredCommands", "manifest requirements")
+    expected_commands = {"lake", "git", "cvc5", "z3"}
+    missing_commands = expected_commands - set(required_commands)
+    if missing_commands:
+        fail(
+            "manifest requirements requiredCommands missing expected commands "
+            f"{sorted(missing_commands)!r}"
+        )
+
+    nix_fallback = string_member(
+        requirements, "nixFallback", "manifest requirements")
+    if "lake" not in nix_fallback:
+        fail("manifest requirements nixFallback must mention lake")
+
+    timeout_env = string_member(
+        requirements, "wallClockTimeoutEnv", "manifest requirements")
+    if timeout_env != "BLASTER_LAKE_TIMEOUT_SECONDS":
+        fail(
+            "manifest requirements wallClockTimeoutEnv must be "
+            "BLASTER_LAKE_TIMEOUT_SECONDS"
+        )
+
+
 def validate_manifest(manifest):
     if not isinstance(manifest, dict):
         fail("manifest root must be an object")
@@ -109,6 +184,7 @@ def validate_manifest(manifest):
     declarations = list_member(manifest, "theoremDeclarations")
     diagnostics = list_member(manifest, "theoremDiagnostics")
     theorem_parameters = list_member(manifest, "theoremParameters")
+    validate_build_metadata(manifest)
 
     source_by_name = unique_by_theorem(source_theorems, "sourceTheorems")
     declaration_by_name = unique_by_theorem(

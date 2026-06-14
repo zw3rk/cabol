@@ -39,6 +39,22 @@ valid_manifest="$tmpdir/valid.json"
 cat > "$valid_manifest" <<'JSON'
 {
   "theorems": ["ACCEPT-SUCCESS-IS-TRUE"],
+  "lean": {
+    "rootTarget": "CabolBlaster",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics"
+    ]
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
   "sourceTheorems": [
     {
       "theorem": "ACCEPT-SUCCESS-IS-TRUE",
@@ -140,6 +156,42 @@ if "$PYTHON3" "$VALIDATOR" "$bad_registry" >"$tmpdir/bad-registry.out" 2>&1; the
 fi
 bad_registry_output=$(cat "$tmpdir/bad-registry.out")
 assert_contains "$bad_registry_output" "do not match theorems"
+
+bad_targets="$tmpdir/bad-targets.json"
+"$PYTHON3" - "$valid_manifest" "$bad_targets" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["lean"]["buildTargets"].remove("CabolBlaster.Diagnostics")
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_targets" >"$tmpdir/bad-targets.out" 2>&1; then
+  fail "validator accepted a manifest missing a generated Lean build target"
+fi
+bad_targets_output=$(cat "$tmpdir/bad-targets.out")
+assert_contains "$bad_targets_output" "lean.buildTargets missing expected targets"
+
+bad_requirements="$tmpdir/bad-requirements.json"
+"$PYTHON3" - "$valid_manifest" "$bad_requirements" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["requirements"]["requiredCommands"] = ["lake", "git"]
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_requirements" >"$tmpdir/bad-requirements.out" 2>&1; then
+  fail "validator accepted a manifest missing Blaster proof requirements"
+fi
+bad_requirements_output=$(cat "$tmpdir/bad-requirements.out")
+assert_contains "$bad_requirements_output" "requiredCommands missing expected commands"
 
 bad_parameters="$tmpdir/bad-parameters.json"
 "$PYTHON3" - "$valid_manifest" "$bad_parameters" <<'PY'

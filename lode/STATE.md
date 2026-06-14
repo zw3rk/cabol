@@ -1430,7 +1430,10 @@ Current 2026-06-05 syntax / maintenance round:
     `scripts/validate_blaster_manifest.py`, and checks
     `theoremParameters` against per-theorem parameter metadata, so
     manifest field assertions are backed by a whole-corpus metadata
-    validity check.
+    validity check. The shared validator also checks that generated
+    Lean build targets and proof-runner requirements include the
+    expected Blaster modules, manifest runner, required proof commands,
+    Nix Lake fallback, and timeout environment knob.
     Generated Blaster projects now
     include a `README.md` runbook listing source theorem names, Lean
     theorem names, source locations, generated artifacts, default

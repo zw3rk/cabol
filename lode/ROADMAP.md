@@ -497,6 +497,9 @@ the richer generated vesting artifacts, checks that every generated
 between `theorems`, `sourceTheorems`, `theoremDeclarations`, and
 `theoremDiagnostics`, including source-location agreement, via
 `scripts/validate_blaster_manifest.py`,
+checks that generated Lean build targets and proof-runner requirements
+remain machine-readable and include the expected Blaster modules and
+tooling commands,
 checks every generated `README.md` for the manifest-runner and
 standalone Lake runbook, and will run Lake
 when available:
