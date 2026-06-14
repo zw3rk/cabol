@@ -2070,10 +2070,14 @@ Current 2026-06-05 syntax / maintenance round:
     classification as UTxO, script-hash, key-hash, byte, datum, and
     address bindings, so parameter collisions and invalid scalar
     operand uses report `selected binding is REFERENCE-INPUT` instead
-    of falling through to an unresolved linkage operand. Parameter use
-    is theorem-scoped: a parameter declared in one `THEOREM` block is
-    rejected if another theorem references it without declaring it
-    locally.
+    of falling through to an unresolved linkage operand. Selected
+    theorem operand lookup is now case-insensitive across UTxO,
+    script-hash, key-hash, byte, datum, address, and reference-input
+    bindings, matching CABOL identifier expectations and preventing
+    mixed-case theorem predicates from degrading into opaque or
+    unresolved operands. Parameter use is theorem-scoped: a parameter
+    declared in one `THEOREM` block is rejected if another theorem
+    references it without declaring it locally.
     `make audit-cardano-ctf` now shares one upstream-to-local mapping
     table, requires every local CTF/bank defect transcription to close
     its in-source Blaster theorem with `END-THEOREM`, enforces the

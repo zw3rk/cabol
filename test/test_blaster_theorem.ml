@@ -2230,6 +2230,98 @@ END-THEOREM.
 END CONTRACT BLASTER-REFERENCE-INPUT-PARAMETER-COLLISION-TEST.
 |}
 
+let selected_bindings_case_insensitive_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-BINDINGS-CASE-INSENSITIVE-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+    SELECT SIGNER-PKH ASSIGN TO
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34".
+    SELECT EXPECTED-POLICY ASSIGN TO
+        POLICY-ID "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56".
+    SELECT EXPECTED-ASSET ASSIGN TO ASSET-NAME "POOL".
+    SELECT EXPECTED-DATUM-HASH ASSIGN TO
+        DATUM-HASH "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".
+    SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM "payload".
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef78".
+REFERENCE-INPUT-CONTROL.
+    SELECT ORACLE-UTXO ASSIGN TO
+        UTXO-REFERENCE "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999#2".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MIXED-CASE-SELECTED-BINDINGS-IMPLY-ACCEPTS.
+   FOR SPENDING.
+   IF TRANSACTION SIGNED BY signer-pkh
+       AND OUTPUTS AT SCRIPT-HASH pool-script
+           WITH DATUM-HASH expected-datum-hash COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH pool-script
+           CONTAINING ASSET expected-policy expected-asset COUNT 1
+       AND OUTPUTS AT ADDRESS seller-address COUNT 1
+       AND CURRENT-REDEEMER IS expected-payload
+       AND INPUTS CONTAIN oracle-utxo COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-BINDINGS-CASE-INSENSITIVE-TEST.
+|}
+
+let selected_binding_case_insensitive_bad_kind_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-BINDING-CASE-BAD-KIND-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MIXED-CASE-SELECTED-BINDING-BAD-KIND.
+   FOR SPENDING.
+   IF TRANSACTION FEE IS seller-address
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-BINDING-CASE-BAD-KIND-TEST.
+|}
+
 let selected_reference_input_circular_filter_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
@@ -10624,6 +10716,66 @@ let test_generator_rejects_selected_reference_input_parameter_collision _ =
     "Blaster theorem SPEND-SUCCESS-PARAMETER-SHADOWS-REFERENCE-INPUT: parameter PRICE-FEED collides with selected binding REFERENCE-INPUT"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_selected_bindings_case_insensitive _ =
+  let program = parse selected_bindings_case_insensitive_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_selected_bindings_case_insensitive.single-cbor.hex"
+  in
+  assert_contains rendered "TRANSACTION SIGNED BY signer-pkh";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH pool-script WITH DATUM-HASH expected-datum-hash COUNT 1";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH pool-script CONTAINING ASSET expected-policy expected-asset COUNT 1";
+  assert_contains rendered "OUTPUTS AT ADDRESS seller-address COUNT 1";
+  assert_contains rendered "CURRENT-REDEEMER IS expected-payload";
+  assert_contains rendered "INPUTS CONTAIN oracle-utxo COUNT 1";
+  assert_contains spec
+    "def cabolPubKeyHash_signer_pkh (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec "def cabolDatumHash_expected_datum_hash : DatumHash :=";
+  assert_contains spec
+    "def cabolData_expected_payload (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolData_seller_address (ctx : ScriptContext) : Data :=";
+  assert_contains spec "def cabolUtxoRef_oracle_utxo : TxOutRef :=";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_signer_pkh ctx) ctx";
+  assert_contains lean
+    "cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash)";
+  assert_contains lean
+    "cabolOutputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx)";
+  assert_contains lean
+    "cabolOutputsAtAddressCount (cabolData_seller_address ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolCurrentRedeemerIs (cabolData_expected_payload ctx) ctx";
+  assert_contains lean
+    "cabolConsumedUtxoCount cabolUtxoRef_oracle_utxo ctx";
+  assert_not_contains spec "opaque cabolPubKeyHash_signer_pkh";
+  assert_not_contains spec "opaque cabolScriptHash_pool_script";
+  assert_not_contains spec "opaque cabolBytes_expected_policy";
+  assert_not_contains spec "opaque cabolTokenName_expected_asset";
+  assert_not_contains spec "opaque cabolDatumHash_expected_datum_hash";
+  assert_not_contains spec "opaque cabolData_expected_payload";
+  assert_not_contains spec "opaque cabolData_seller_address";
+  assert_not_contains spec "opaque cabolUtxoRef_oracle_utxo"
+
+let test_generator_rejects_selected_binding_case_insensitive_bad_kind _ =
+  let program = parse selected_binding_case_insensitive_bad_kind_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand seller-address is used as Integer, but selected binding is ADDRESS AT SCRIPT-HASH")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_selected_reference_input_bad_asset_filter _ =
   let program = parse selected_reference_input_bad_asset_filter_contract in
   assert_raises
@@ -13721,6 +13873,10 @@ let suite =
       test_generator_rejects_selected_reference_input_as_integer;
     "generator_rejects_selected_reference_input_parameter_collision" >::
       test_generator_rejects_selected_reference_input_parameter_collision;
+    "generated_selected_bindings_case_insensitive" >::
+      test_generated_selected_bindings_case_insensitive;
+    "generator_rejects_selected_binding_case_insensitive_bad_kind" >::
+      test_generator_rejects_selected_binding_case_insensitive_bad_kind;
     "generator_rejects_selected_reference_input_bad_asset_filter" >::
       test_generator_rejects_selected_reference_input_bad_asset_filter;
     "generator_rejects_selected_reference_input_bad_literal_asset_filter" >::

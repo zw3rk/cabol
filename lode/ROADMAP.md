@@ -103,7 +103,9 @@ a parameter declared in one `THEOREM` block is rejected if referenced
 from another theorem without a matching declaration in that theorem.
 Selected `REFERENCE-INPUT` bindings are classified alongside other
 selected theorem operands for parameter collision checks and invalid
-scalar-operand diagnostics.
+scalar-operand diagnostics. Selected theorem operand lookup is
+case-insensitive across UTxO, script-hash, key-hash, byte, datum,
+address, and reference-input bindings.
 `ADDRESS` parameters intentionally record Lean type `Data`
 because the generated address predicates decode the address from
 Plutus `Data`, and the same address parameters are valid anywhere a

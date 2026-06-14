@@ -1159,6 +1159,14 @@ let proof_preparation_profile_of_uplc_text uplc_text =
   in
   { recursive_uplc; recursive_list_walker }
 
+let same_identifier a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
+let assoc_identifier name entries =
+  entries
+  |> List.find_map (fun (entry_name, value) ->
+       if same_identifier entry_name name then Some value else None)
+
 let selected_utxo_refs program =
   program.environment.node.reference_inputs
   |> List.filter_map (function
@@ -1167,7 +1175,7 @@ let selected_utxo_refs program =
        | SelectAddress _ | SelectReferenceInput _ -> None)
 
 let find_selected_utxo program name =
-  selected_utxo_refs program |> List.assoc_opt name
+  selected_utxo_refs program |> assoc_identifier name
 
 let selected_script_hashes program =
   program.environment.node.reference_scripts
@@ -1177,7 +1185,7 @@ let selected_script_hashes program =
        | SelectUtxo _ | SelectReferenceInput _ -> None)
 
 let find_selected_script_hash program name =
-  selected_script_hashes program |> List.assoc_opt name
+  selected_script_hashes program |> assoc_identifier name
 
 let selected_key_hashes program =
   program.environment.node.reference_scripts
@@ -1187,7 +1195,7 @@ let selected_key_hashes program =
        | SelectUtxo _ | SelectReferenceInput _ -> None)
 
 let find_selected_key_hash program name =
-  selected_key_hashes program |> List.assoc_opt name
+  selected_key_hashes program |> assoc_identifier name
 
 let selected_byte_constants program =
   program.environment.node.reference_scripts
@@ -1198,7 +1206,8 @@ let selected_byte_constants program =
 
 let find_selected_byte_constant program name =
   selected_byte_constants program
-  |> List.find_opt (fun (selected_name, _, _) -> selected_name = name)
+  |> List.find_opt (fun (selected_name, _, _) ->
+       same_identifier selected_name name)
 
 let selected_data_constants program =
   program.environment.node.reference_scripts
@@ -1208,7 +1217,7 @@ let selected_data_constants program =
        | SelectUtxo _ | SelectReferenceInput _ -> None)
 
 let find_selected_data_constant program name =
-  selected_data_constants program |> List.assoc_opt name
+  selected_data_constants program |> assoc_identifier name
 
 let selected_address_constants program =
   program.environment.node.reference_scripts
@@ -1219,7 +1228,8 @@ let selected_address_constants program =
 
 let find_selected_address_constant program name =
   selected_address_constants program
-  |> List.find_opt (fun (selected_name, _, _) -> selected_name = name)
+  |> List.find_opt (fun (selected_name, _, _) ->
+       same_identifier selected_name name)
 
 let selected_reference_inputs program =
   program.environment.node.reference_inputs
@@ -2086,9 +2096,6 @@ let lean_data_path_accessor = function
   | SourceCurrentProposal -> "cabolCurrentProposalPathField"
   | SourceCurrentStakeCredential -> "cabolCurrentStakeCredentialPathField"
   | SourceCurrentVoter -> "cabolCurrentVoterPathField"
-
-let same_identifier a b =
-  String.uppercase_ascii a = String.uppercase_ascii b
 
 let rec int_list_is_prefix prefix xs =
   match prefix, xs with
@@ -3628,7 +3635,7 @@ let spec_source ~program =
   let datas = List.filter (fun operand -> not (is_filter_operand operand)) datas in
   let selected_utxo_needed name =
     List.exists
-      (function OpIdentifier id -> id = name | _ -> false)
+      (function OpIdentifier id -> same_identifier id name | _ -> false)
       utxos
   in
   let external_parameter_decls = external_parameter_decls program in
