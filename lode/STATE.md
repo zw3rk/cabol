@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 187 unit/regression test contracts in
+2 at top-level + 188 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -256,7 +256,9 @@ Current 2026-06-05 syntax / maintenance round:
     A companion comparison fixture states
     `TRANSACTION FEE IS NOT LESS THAN ... THEN SCRIPT ACCEPTS`,
     covering the generated `CabolIntegerComparison.notLessThan`
-    fee-bound helper in the same direction.
+    fee-bound helper in the same direction. The matching upper-bound
+    fixture states `TRANSACTION FEE IS NOT GREATER THAN ... THEN
+    SCRIPT ACCEPTS`, covering `CabolIntegerComparison.notGreaterThan`.
     `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
     `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ...
@@ -466,6 +468,7 @@ Current 2026-06-05 syntax / maintenance round:
     inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
     threshold signatures, transaction fee, transaction-fee accepts,
     transaction-fee compare-accepts,
+    transaction-fee upper-bound-accepts,
     reference-input-UTxO, reference-inputs-at-address count/lovelace/asset,
     outputs-at-address count/lovelace-total,
     script-hash lovelace thresholds/totals,

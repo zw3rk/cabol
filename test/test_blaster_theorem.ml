@@ -385,6 +385,40 @@ END-THEOREM.
 END CONTRACT BLASTER-TRANSACTION-FEE-COMPARE-ACCEPTS-THEOREM-TEST.
 |}
 
+let transaction_fee_upper_bound_accepts_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-TRANSACTION-FEE-UPPER-BOUND-ACCEPTS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 FEE-DATUM.
+   05 FILLER PIC X(1).
+01 FEE-REDEEMER.
+   05 MAX-FEE PIC S9(18) USAGE COMP-5.
+01 FEE-CONTEXT.
+   05 SCR-FEE FIELD-INDEX FEE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF SCR-FEE IS NOT GREATER THAN MAX-FEE OF FEE-REDEEMER
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "fee above maximum"
+    END-IF.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MAX-FEE-IMPLIES-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS NOT GREATER THAN MAX-FEE OF FEE-REDEEMER
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-TRANSACTION-FEE-UPPER-BOUND-ACCEPTS-THEOREM-TEST.
+|}
+
 let missing_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -8226,6 +8260,31 @@ let test_generated_transaction_fee_compare_accepts_theorem _ =
   assert_contains lean "theorem min_fee_implies_accepts";
   assert_not_contains spec "opaque cabolInteger_min_fee_of_fee_redeemer"
 
+let test_generated_transaction_fee_upper_bound_accepts_theorem _ =
+  let program = parse transaction_fee_upper_bound_accepts_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_transaction_fee_upper_bound_accepts.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION FEE IS NOT GREATER THAN MAX-FEE OF FEE-REDEEMER";
+  assert_contains rendered "THEN SCRIPT ACCEPTS";
+  assert_contains spec
+    "def cabolInteger_max_fee_of_fee_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "def cabolTransactionFeeIntegerCompare";
+  assert_contains spec
+    "if cabolCompareInteger cmp ctx.scriptContextTxInfo.txInfoFee expected then True else False";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notGreaterThan (cabolInteger_max_fee_of_fee_redeemer ctx) ctx ->";
+  assert_contains lean
+    "isSuccessful (applied_blaster_transaction_fee_upper_bound_accepts_theorem_test.prop ctx)";
+  assert_contains lean "theorem max_fee_implies_accepts";
+  assert_not_contains spec "opaque cabolInteger_max_fee_of_fee_redeemer"
+
 let test_generated_validity_range_endpoint_predicates _ =
   let program = parse (base_contract validity_range_endpoint_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -12286,6 +12345,8 @@ let suite =
       test_generated_transaction_fee_accepts_theorem;
     "generated_transaction_fee_compare_accepts_theorem" >::
       test_generated_transaction_fee_compare_accepts_theorem;
+    "generated_transaction_fee_upper_bound_accepts_theorem" >::
+      test_generated_transaction_fee_upper_bound_accepts_theorem;
     "generated_validity_range_endpoint_predicates" >::
       test_generated_validity_range_endpoint_predicates;
     "generator_rejects_validity_range_endpoint_bytes_field" >::

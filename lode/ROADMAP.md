@@ -95,7 +95,9 @@ balance helpers. A predicate-implies-accepts fixture now reads
 predicate in the acceptance-proof direction. A companion comparison
 fixture states `TRANSACTION FEE IS NOT LESS THAN ... THEN SCRIPT
 ACCEPTS`, covering the generated fee-bound comparison helper in that
-direction too. Minting theorem predicates can
+direction too. The matching upper-bound fixture states
+`TRANSACTION FEE IS NOT GREATER THAN ... THEN SCRIPT ACCEPTS`, covering
+the `notGreaterThan` fee comparison path. Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
 They can also assert
@@ -418,6 +420,7 @@ input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
 threshold signatures, transaction fee, transaction-fee accepts,
 transaction-fee compare-accepts,
+transaction-fee upper-bound-accepts,
 reference-inputs-at-address count/lovelace/asset,
 outputs-at-address count/lovelace-total,
 script-hash lovelace thresholds/totals,
@@ -1581,7 +1584,9 @@ dependencies.
   assertion and predicate-implies-accepts forms; the accepts fixture
   validates the fee from the context with `FIELD-INDEX FEE` before
   accepting. The comparison accepts fixture covers
-  `TRANSACTION FEE IS NOT LESS THAN ... THEN SCRIPT ACCEPTS`.
+  `TRANSACTION FEE IS NOT LESS THAN ... THEN SCRIPT ACCEPTS`, and the
+  upper-bound fixture covers
+  `TRANSACTION FEE IS NOT GREATER THAN ... THEN SCRIPT ACCEPTS`.
   Spending theorems can assert `CURRENT-REDEEMER IS ...` against a
   literal/selected/decoder-backed raw `Data` operand; top-level datum
   and redeemer linkage record names lower as raw `Data` operands.
