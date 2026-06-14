@@ -2120,8 +2120,8 @@ do
 done
 
 for expected in \
-  'def cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=' \
-  'blake2b_224 (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolPubKeyHash_function_keccak_256_beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=' \
+  'keccak_256 (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolBytes_beneficiary_pkh (ctx : ScriptContext) : CurrencySymbol :='
 do
   if ! grep -qF -- "$expected" "$function_pubkey_hash_spec"; then
@@ -2133,8 +2133,8 @@ done
 
 for expected in \
   'theorem function_pubkey_hash_predicate_implies_accepts' \
-  'TRANSACTION SIGNED BY FUNCTION BLAKE2B-224(BENEFICIARY-PKH) THEN SCRIPT ACCEPTS' \
-  'cabolTxSignedBy (cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_ ctx) ctx ->'
+  'TRANSACTION SIGNED BY FUNCTION KECCAK-256(BENEFICIARY-PKH) THEN SCRIPT ACCEPTS' \
+  'cabolTxSignedBy (cabolPubKeyHash_function_keccak_256_beneficiary_pkh_ ctx) ctx ->'
 do
   if ! grep -qF -- "$expected" "$function_pubkey_hash_theorems"; then
     echo -e "${RED}missing function-pubkey-hash Theorems.lean text:${NC} $expected" >&2
@@ -2147,7 +2147,7 @@ for expected in \
   '"contract": "BLASTER-FUNCTION-PUBKEY-HASH-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_function_pubkey_hash_theorem_test.single-cbor.hex"' \
   '"filename": "test/contracts/blaster_function_pubkey_hash_theorem_test.cabol"' \
-  '"conclusion": "TRANSACTION SIGNED BY FUNCTION BLAKE2B-224(BENEFICIARY-PKH) THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "TRANSACTION SIGNED BY FUNCTION KECCAK-256(BENEFICIARY-PKH) THEN SCRIPT ACCEPTS"' \
   '"leanName": "function_pubkey_hash_predicate_implies_accepts"'
 do
   if ! grep -qF -- "$expected" "$function_pubkey_hash_manifest"; then

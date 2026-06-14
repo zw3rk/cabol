@@ -778,6 +778,8 @@ THEOREM FUNCTION-OPERAND-IS-ACTIONABLE.
    IF SCRIPT ACCEPTS
       THEN OUTPUTS AT SCRIPT-HASH FUNCTION SHA-256(BENEFICIARY-PKH)
            COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH FUNCTION KECCAK-256(BENEFICIARY-PKH)
+           COUNT 1
        AND OUTPUTS AT SCRIPT-HASH "abcd"
            CONTAINING ASSET FUNCTION BLAKE2B-224(BENEFICIARY-PKH) "POOL"
            TOTAL-QUANTITY 1
@@ -793,7 +795,8 @@ THEOREM FUNCTION-OPERAND-IS-ACTIONABLE.
        AND OUTPUTS AT SCRIPT-HASH "abcd"
            CONTAINING ASSET "abcd" FUNCTION BLAKE2B-224(BENEFICIARY-PKH)
            COUNT 1
-       AND TRANSACTION SIGNED BY FUNCTION BLAKE2B-224(BENEFICIARY-PKH).
+       AND TRANSACTION SIGNED BY FUNCTION BLAKE2B-224(BENEFICIARY-PKH)
+       AND TRANSACTION SIGNED BY FUNCTION KECCAK-256(BENEFICIARY-PKH).
 END-THEOREM.
 
 |}
@@ -1411,6 +1414,20 @@ THEOREM SERIALISE-DATA-ARITY-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN OUTPUTS AT SCRIPT-HASH FUNCTION SERIALISE-DATA()
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let keccak_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM KECCAK-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH FUNCTION KECCAK-256()
            COUNT 1.
 END-THEOREM.
 
@@ -11338,6 +11355,8 @@ let test_generator_lowers_hash_function_theorem_operand _ =
   assert_contains spec
     "def cabolScriptHash_function_sha_256_beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  sha2_256 (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
+    "def cabolScriptHash_function_keccak_256_beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  keccak_256 (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
     "def cabolBytes_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
     "def cabolBytes_function_serialise_data_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolSerialiseData (cabolData_beneficiary_pkh ctx)";
@@ -11353,8 +11372,12 @@ let test_generator_lowers_hash_function_theorem_operand _ =
     "def cabolTokenName_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=\n  blake2b_224 (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
     "def cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=\n  blake2b_224 (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolPubKeyHash_function_keccak_256_beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=\n  keccak_256 (cabolBytes_beneficiary_pkh ctx)";
   assert_not_contains spec
     "opaque cabolScriptHash_function_sha_256_beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolScriptHash_function_keccak_256_beneficiary_pkh_";
   assert_not_contains spec
     "opaque cabolScriptHash_function_serialise_data_beneficiary_pkh_";
   assert_not_contains spec
@@ -11362,7 +11385,9 @@ let test_generator_lowers_hash_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolTokenName_function_blake2b_224_beneficiary_pkh_";
   assert_not_contains spec
-    "opaque cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_"
+    "opaque cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolPubKeyHash_function_keccak_256_beneficiary_pkh_"
 
 let test_generator_lowers_integer_function_theorem_operand _ =
   let program = parse integer_function_theorem_operand_contract in
@@ -11980,6 +12005,12 @@ let test_generator_rejects_serialise_data_arity_theorem_operand _ =
   let program = parse serialise_data_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem SERIALISE-DATA-ARITY-IS-ACTIONABLE: operand FUNCTION SERIALISE-DATA() is used as ScriptHash, but FUNCTION SERIALISE-DATA expects 1 argument when used as a byte-string theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_keccak_arity_theorem_operand _ =
+  let program = parse keccak_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem KECCAK-ARITY-IS-ACTIONABLE: operand FUNCTION KECCAK-256() is used as ScriptHash, but FUNCTION KECCAK-256 expects 1 argument when used as a byte-string theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_append_bytestring_arity_theorem_operand _ =
@@ -16219,6 +16250,8 @@ let suite =
       test_generator_rejects_unsupported_integer_function_operand;
     "generator_rejects_serialise_data_arity_theorem_operand" >::
       test_generator_rejects_serialise_data_arity_theorem_operand;
+    "generator_rejects_keccak_arity_theorem_operand" >::
+      test_generator_rejects_keccak_arity_theorem_operand;
     "generator_rejects_append_bytestring_arity_theorem_operand" >::
       test_generator_rejects_append_bytestring_arity_theorem_operand;
     "generator_rejects_append_bytestring_bad_arg_theorem_operand" >::
