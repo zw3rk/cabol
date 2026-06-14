@@ -1187,6 +1187,19 @@ let find_selected_address_constant program name =
   selected_address_constants program
   |> List.find_opt (fun (selected_name, _, _) -> selected_name = name)
 
+let selected_reference_inputs program =
+  program.environment.node.reference_inputs
+  |> List.filter_map (function
+       | SelectReferenceInput (name, script_hash, filters) ->
+           Some (name, script_hash, filters)
+       | SelectScript _ | SelectKeyHash _ | SelectBytes _ | SelectData _
+       | SelectAddress _ | SelectUtxo _ -> None)
+
+let find_selected_reference_input program name =
+  selected_reference_inputs program
+  |> List.find_opt (fun (selected_name, _, _) ->
+       String.uppercase_ascii selected_name = String.uppercase_ascii name)
+
 let show_select_bytes_kind = function
   | SelectPolicyId -> "POLICY-ID"
   | SelectAssetName -> "ASSET-NAME"
@@ -1437,6 +1450,7 @@ type lean_field_kind =
 type theorem_field_source =
   | SourceDatum
   | SourceRedeemer
+  | SourceReferenceInput of string
   | SourceCurrentCertificate
   | SourceCurrentProposalAction
   | SourceCurrentProposal
@@ -1609,6 +1623,19 @@ let redeemer_record_fields program =
   in
   fields_from_record SourceRedeemer redeemer_record
 
+let selected_reference_input_record_fields program =
+  let same_identifier a b =
+    String.uppercase_ascii a = String.uppercase_ascii b
+  in
+  selected_reference_inputs program
+  |> List.concat_map (fun (name, _, _) ->
+       let record =
+         program.data.node.linkage_records
+         |> List.find_opt (fun (record_name, _, _) ->
+              same_identifier record_name name)
+       in
+       fields_from_record (SourceReferenceInput name) record)
+
 type top_level_data_record_source =
   | TopLevelDatum
   | TopLevelRedeemer
@@ -1727,6 +1754,7 @@ let current_voter_record_fields program =
 let theorem_fields program =
   datum_record_fields program
   @ redeemer_record_fields program
+  @ selected_reference_input_record_fields program
   @ current_certificate_record_fields program
   @ current_proposal_record_fields program
   @ current_stake_credential_record_fields program
@@ -1808,6 +1836,12 @@ let lean_path_accessor source kind =
   | SourceRedeemer, LeanBytes -> "cabolRedeemerBytesPathField"
   | SourceRedeemer, LeanInteger -> "cabolRedeemerIntegerPathField"
   | SourceRedeemer, LeanTxOutRef -> "cabolRedeemerTxOutRefPathField"
+  | SourceReferenceInput name, LeanBytes ->
+      "cabolReferenceInput_" ^ lower_lean_name name ^ "BytesPathField"
+  | SourceReferenceInput name, LeanInteger ->
+      "cabolReferenceInput_" ^ lower_lean_name name ^ "IntegerPathField"
+  | SourceReferenceInput name, LeanTxOutRef ->
+      "cabolReferenceInput_" ^ lower_lean_name name ^ "TxOutRefPathField"
   | SourceCurrentCertificate, LeanBytes ->
       "cabolCurrentCertificateBytesPathField"
   | SourceCurrentCertificate, LeanInteger ->
@@ -1842,6 +1876,8 @@ let lean_path_accessor source kind =
 let lean_data_path_accessor = function
   | SourceDatum -> "cabolDatumPathField"
   | SourceRedeemer -> "cabolRedeemerPathField"
+  | SourceReferenceInput name ->
+      "cabolReferenceInput_" ^ lower_lean_name name ^ "PathField"
   | SourceCurrentCertificate -> "cabolCurrentCertificatePathField"
   | SourceCurrentProposalAction -> "cabolCurrentProposalActionPathField"
   | SourceCurrentProposal -> "cabolCurrentProposalPathField"
@@ -2523,6 +2559,100 @@ let referenced_fields_for_theorem ~program theorem =
   in
   List.concat_map (referenced_fields_for_predicate ~program) predicates
 
+let referenced_selected_reference_input_names program =
+  program.verification.node.blaster_theorems
+  |> List.concat_map (fun theorem ->
+       referenced_fields_for_theorem ~program theorem.node)
+  |> List.filter_map (fun field ->
+       match field.theorem_field_source with
+       | SourceReferenceInput name -> Some name
+       | SourceDatum | SourceRedeemer | SourceCurrentCertificate
+       | SourceCurrentProposalAction | SourceCurrentProposal
+       | SourceCurrentStakeCredential | SourceCurrentVoter ->
+           None)
+  |> unique
+
+let lean_script_hash_target program name = function
+  | ScriptHashLiteral hash -> lean_string hash
+  | ScriptHashBinding binding ->
+      (match find_selected_script_hash program binding with
+       | Some hash -> lean_string hash
+       | None ->
+           failwith
+             (Printf.sprintf
+                "Blaster theorem selected reference input %s uses unknown SCRIPT-HASH binding %s"
+                name binding))
+
+let lean_selected_reference_input_declaration program name script_hash filters =
+  match filters with
+  | _ :: _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem selected reference input %s uses filters; theorem decoding for filtered selected reference inputs is not supported yet"
+           name)
+  | [] ->
+      let prefix = "cabolReferenceInput_" ^ lower_lean_name name in
+      let script_hash_expr = lean_script_hash_target program name script_hash in
+      Printf.sprintf
+        {|def %sDatumFromList (scriptHash : ScriptHash) : List TxInInfo -> Option Data
+  | [] => none
+  | input :: rest =>
+      if hasScriptAddress scriptHash input.txInInfoResolved then
+        match input.txInInfoResolved.txOutDatum with
+        | .OutputDatum datum => some datum
+        | _ => %sDatumFromList scriptHash rest
+      else %sDatumFromList scriptHash rest
+
+def %sDatum (ctx : ScriptContext) : Option Data :=
+  %sDatumFromList %s ctx.scriptContextTxInfo.txInfoReferenceInputs
+
+def %sPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
+  match %sDatum ctx with
+  | some datum => cabolDataPathField path datum
+  | none => none
+
+def %sBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=
+  match %sPathField path ctx with
+  | some (Data.B value) => some value
+  | _ => none
+
+def %sIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=
+  match %sPathField path ctx with
+  | some (Data.I value) => some value
+  | _ => none
+
+def %sTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=
+  match %sPathField path ctx with
+  | some value => cabolTxOutRefFromData value
+  | none => none|}
+        prefix
+        prefix
+        prefix
+        prefix
+        prefix
+        script_hash_expr
+        prefix
+        prefix
+        prefix
+        prefix
+        prefix
+        prefix
+        prefix
+        prefix
+
+let selected_reference_input_decls program =
+  referenced_selected_reference_input_names program
+  |> List.map (fun name ->
+       match find_selected_reference_input program name with
+       | Some (_, script_hash, filters) ->
+           lean_selected_reference_input_declaration program name script_hash filters
+       | None ->
+           failwith
+             (Printf.sprintf
+                "Blaster theorem references selected reference input %s, but no matching REFERENCE-INPUT selector was found"
+                name))
+  |> String.concat "\n\n"
+
 let placeholders_for_program program =
   program.verification.node.blaster_theorems
   |> List.fold_left
@@ -3045,6 +3175,9 @@ let spec_source ~program =
     |> List.map (fun (name, ref_id) -> lean_utxo_ref_literal name ref_id)
     |> String.concat "\n"
   in
+  let selected_reference_input_decls =
+    selected_reference_input_decls program
+  in
   let utxo_decls =
     utxos
     |> List.filter (fun operand ->
@@ -3076,7 +3209,8 @@ let spec_source ~program =
   in
   let generated_decls =
     [ pkh_decls; bytes_decls; token_name_decls; script_hash_decls; int_decls;
-      data_decls; selected_utxo_decls; utxo_decls ]
+      data_decls; selected_utxo_decls; selected_reference_input_decls;
+      utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -5104,6 +5238,7 @@ let theorem_constructor_guard_expr source path =
            (lean_data_path_accessor source)
            (lean_nat_list path))
   | (SourceCurrentCertificate
+    | SourceReferenceInput _
     | SourceCurrentProposalAction
     | SourceCurrentProposal
     | SourceCurrentStakeCredential
@@ -5122,6 +5257,7 @@ let theorem_linkage_root_guard_exprs program =
        | SourceDatum | SourceRedeemer ->
            theorem_constructor_guard_expr field.theorem_field_source []
        | SourceCurrentCertificate
+       | SourceReferenceInput _
        | SourceCurrentProposalAction
        | SourceCurrentProposal
        | SourceCurrentStakeCredential

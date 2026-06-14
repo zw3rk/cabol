@@ -1341,6 +1341,102 @@ END-THEOREM.
 END CONTRACT BLASTER-REFERENCE-INPUTS-AT-SCRIPT-BAD-LOVELACE-THEOREM-TEST.
 |}
 
+let selected_reference_input_fields_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 ROUND-ID PIC S9(18) USAGE COMP-5.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+   05 OWNER-PKH PIC X(56) USAGE PKH.
+   05 PAYLOAD USAGE DATA.
+   05 SOURCE-UTXO.
+      10 SOURCE-TX-ID PIC X(64) USAGE TX-HASH.
+      10 SOURCE-TX-INDEX PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-SELECTED-REFERENCE-FEED.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY OWNER-PKH OF PRICE-FEED
+       AND VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED
+       AND OUTPUTS AT SCRIPT-HASH ORACLE-SCRIPT
+           WITH DATUM-FIELD 0 EQUAL TO PAYLOAD OF PRICE-FEED
+           COUNT EXPECTED-COUNT OF LOCK-REDEEMER
+       AND REFERENCE-INPUTS CONTAIN SOURCE-UTXO OF PRICE-FEED
+           COUNT EXPECTED-COUNT OF LOCK-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
+let selected_reference_input_filtered_fields_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        WITH DATUM-FIELD 0 EQUAL TO EXPECTED-ROUND OF LOCK-REDEEMER.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 EXPECTED-ROUND PIC S9(18) USAGE COMP-5.
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
 let spending_current_utxo_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SPENDING-UTXO-REDEEMER-THEOREM-TEST.
@@ -8851,6 +8947,71 @@ let test_generator_rejects_reference_inputs_at_script_hash_bad_lovelace _ =
        "Blaster theorem field EXPECTED-LOVELACE OF ORACLE-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_selected_reference_input_fields _ =
+  let program = parse selected_reference_input_fields_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_selected_reference_input_fields.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION SIGNED BY OWNER-PKH OF PRICE-FEED";
+  assert_contains rendered
+    "VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH ORACLE-SCRIPT WITH DATUM-FIELD 0 EQUAL TO PAYLOAD OF PRICE-FEED COUNT EXPECTED-COUNT OF LOCK-REDEEMER";
+  assert_contains rendered
+    "REFERENCE-INPUTS CONTAIN SOURCE-UTXO OF PRICE-FEED COUNT EXPECTED-COUNT OF LOCK-REDEEMER";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedDatumFromList (scriptHash : ScriptHash) : List TxInInfo -> Option Data";
+  assert_contains spec
+    "cabolReferenceInput_price_feedDatumFromList \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\" ctx.scriptContextTxInfo.txInfoReferenceInputs";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedIntegerPathField (path : List Nat) (ctx : ScriptContext) : Option Integer :=";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRef :=";
+  assert_contains spec
+    "def cabolPubKeyHash_owner_pkh_of_price_feed (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedBytesPathField [2] ctx with";
+  assert_contains spec
+    "def cabolInteger_price_of_price_feed (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedIntegerPathField [1] ctx with";
+  assert_contains spec
+    "def cabolData_payload_of_price_feed (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedPathField [3] ctx with";
+  assert_contains spec
+    "def cabolUtxoRef_source_utxo_of_price_feed (ctx : ScriptContext) : TxOutRef :=";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedTxOutRefPathField [4] ctx with";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_owner_pkh_of_price_feed ctx) ctx";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx";
+  assert_contains lean
+    "cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_oracle_script 0 (cabolData_payload_of_price_feed ctx)";
+  assert_contains lean
+    "cabolReferenceInputUtxoCount (cabolUtxoRef_source_utxo_of_price_feed ctx) ctx";
+  assert_not_contains spec "opaque cabolPubKeyHash_owner_pkh_of_price_feed";
+  assert_not_contains spec "opaque cabolInteger_price_of_price_feed";
+  assert_not_contains spec "opaque cabolData_payload_of_price_feed";
+  assert_not_contains spec "opaque cabolUtxoRef_source_utxo_of_price_feed"
+
+let test_generator_rejects_filtered_selected_reference_input_fields _ =
+  let program = parse selected_reference_input_filtered_fields_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem selected reference input PRICE-FEED uses filters; theorem decoding for filtered selected reference inputs is not supported yet")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_current_spending_utxo_field _ =
   let program = parse spending_current_utxo_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -11775,6 +11936,10 @@ let suite =
       test_generator_rejects_reference_inputs_at_script_hash_bad_asset_name;
     "generator_rejects_reference_inputs_at_script_hash_bad_lovelace" >::
       test_generator_rejects_reference_inputs_at_script_hash_bad_lovelace;
+    "generated_selected_reference_input_fields" >::
+      test_generated_selected_reference_input_fields;
+    "generator_rejects_filtered_selected_reference_input_fields" >::
+      test_generator_rejects_filtered_selected_reference_input_fields;
     "generated_spec_lowers_current_spending_utxo_field" >::
       test_generated_spec_lowers_current_spending_utxo_field;
     "generated_current_spending_utxo_selected_binding" >::
