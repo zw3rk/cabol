@@ -6083,6 +6083,74 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster mint selected-policy-asset theorem fixture generation${NC}"
 
+mint_selected_policy_asset_predicate_src="test/contracts/blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.cabol"
+mint_selected_policy_asset_predicate_uplc="$TMPDIR/blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.uplc"
+mint_selected_policy_asset_predicate_project="$TMPDIR/blaster-mint-selected-policy-asset-predicate-accepts"
+mint_selected_policy_asset_predicate_spec="$mint_selected_policy_asset_predicate_project/CabolBlaster/Spec.lean"
+mint_selected_policy_asset_predicate_theorems="$mint_selected_policy_asset_predicate_project/CabolBlaster/Theorems.lean"
+mint_selected_policy_asset_predicate_manifest="$mint_selected_policy_asset_predicate_project/manifest.json"
+
+"$CABOL" compile "$mint_selected_policy_asset_predicate_src" -o "$mint_selected_policy_asset_predicate_uplc" --blaster "$mint_selected_policy_asset_predicate_project" >/dev/null
+
+for path in \
+  "$mint_selected_policy_asset_predicate_project/lakefile.lean" \
+  "$mint_selected_policy_asset_predicate_project/lean-toolchain" \
+  "$mint_selected_policy_asset_predicate_project/CabolBlaster.lean" \
+  "$mint_selected_policy_asset_predicate_project/artifacts/blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.uplc" \
+  "$mint_selected_policy_asset_predicate_project/artifacts/blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.flat" \
+  "$mint_selected_policy_asset_predicate_project/artifacts/blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$mint_selected_policy_asset_predicate_spec" \
+  "$mint_selected_policy_asset_predicate_theorems" \
+  "$mint_selected_policy_asset_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster mint selected-policy-asset predicate artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
+  '"POOL"' \
+  'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=' \
+  'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
+do
+  if ! grep -qF -- "$expected" "$mint_selected_policy_asset_predicate_spec"; then
+    echo -e "${RED}missing mint selected-policy-asset predicate Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$mint_selected_policy_asset_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem selected_mint_asset_total_predicate_implies_accepts' \
+  'MINT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolMintAssetTotalQuantity (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx) (1) ->' \
+  'isSuccessful (applied_blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$mint_selected_policy_asset_predicate_theorems"; then
+    echo -e "${RED}missing mint selected-policy-asset predicate Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$mint_selected_policy_asset_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-MINT-SELECTED-POLICY-ASSET-TOTAL-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["SELECTED-MINT-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS"]'
+do
+  if ! grep -qF -- "$expected" "$mint_selected_policy_asset_predicate_manifest"; then
+    echo -e "${RED}missing mint selected-policy-asset predicate manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$mint_selected_policy_asset_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster mint selected-policy-asset predicate-accepts theorem fixture generation${NC}"
+
 input_utxo_src="test/contracts/blaster_input_utxo_redeemer_theorem_test.cabol"
 input_utxo_uplc="$TMPDIR/blaster_input_utxo_redeemer_theorem_test.uplc"
 input_utxo_project="$TMPDIR/blaster-input-utxo-redeemer"
@@ -11900,6 +11968,10 @@ echo -e "${GREEN}✓ Blaster Lake mint-policy-asset spec/obligations build${NC}"
 run_lake_project_targets "$mint_selected_policy_asset_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake mint selected-policy-asset spec/obligations build${NC}"
+
+run_lake_project_targets "$mint_selected_policy_asset_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake mint selected-policy-asset predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$input_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 
