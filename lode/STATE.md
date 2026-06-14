@@ -2069,7 +2069,9 @@ Current 2026-06-05 syntax / maintenance round:
     `scripts/test_blaster.sh` generates each transcription, and now
     compiles every transcription with `cabol compile --blaster` so the
     generated manifest must record the same source file, theorem name,
-    defect direction, and `THEN SCRIPT ACCEPTS` conclusion.
+    defect direction, `THEN SCRIPT ACCEPTS` conclusion, source
+    location, Lean theorem metadata, declaration entry, and diagnostics
+    entry under structured JSON validation.
     `make audit-cardano-ctf-upstream` now fetches
     `https://github.com/Invariant-0/cardano-ctf` into a temporary
     checkout and runs the same upstream folder comparison.

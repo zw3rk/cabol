@@ -19,11 +19,16 @@ CONTRACT_DIR="$REPO_ROOT/test/contracts"
 BLASTER_SCRIPT="$REPO_ROOT/scripts/test_blaster.sh"
 CARDANO_CTF_DIR=${CARDANO_CTF_DIR:-}
 CABOL=${CABOL:-}
+PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
 
 fail() {
   echo -e "${RED}$*${NC}" >&2
   exit 1
 }
+
+if [ -z "$PYTHON3" ]; then
+  fail "python3 not found; needed to validate generated Blaster manifests"
+fi
 
 if [ -z "$CABOL" ]; then
   if [ -x "$REPO_ROOT/_build/default/src/cabol.exe" ]; then
@@ -137,16 +142,65 @@ while IFS='|' read -r upstream file; do
     fail "Blaster generation did not write Theorems.lean for test/contracts/$file"
   [ -s "$project/CabolBlaster/Obligations.lean" ] ||
     fail "Blaster generation did not write Obligations.lean for test/contracts/$file"
-  grep -qF "\"filename\": \"test/contracts/$file\"" "$manifest" ||
-    fail "manifest source filename mismatch for test/contracts/$file"
-  grep -qF "\"theorems\": [\"$theorem_name\"]" "$manifest" ||
-    fail "manifest theorem list mismatch for test/contracts/$file"
-  grep -qF "\"theorem\": \"$theorem_name\"" "$manifest" ||
-    fail "manifest source theorem entry missing for test/contracts/$file"
-  grep -qF '"direction": "predicates-imply-accepts"' "$manifest" ||
-    fail "manifest theorem direction mismatch for test/contracts/$file"
-  grep -qF "THEN SCRIPT ACCEPTS" "$manifest" ||
-    fail "manifest theorem conclusion is not defect-direction for test/contracts/$file"
+  if ! "$PYTHON3" - "$manifest" "test/contracts/$file" "$theorem_name" <<'PY'; then
+import json
+import sys
+
+manifest_path, source_filename, theorem_name = sys.argv[1:4]
+
+with open(manifest_path, encoding="utf-8") as fh:
+    manifest = json.load(fh)
+
+def fail(message):
+    raise SystemExit(message)
+
+source = manifest.get("source")
+if not isinstance(source, dict) or source.get("filename") != source_filename:
+    fail(f"manifest source filename mismatch: {source!r}")
+
+if manifest.get("theorems") != [theorem_name]:
+    fail(f"manifest theorem list mismatch: {manifest.get('theorems')!r}")
+
+source_theorems = manifest.get("sourceTheorems")
+if not isinstance(source_theorems, list) or len(source_theorems) != 1:
+    fail(f"expected exactly one sourceTheorems entry, got {source_theorems!r}")
+
+source_theorem = source_theorems[0]
+if source_theorem.get("theorem") != theorem_name:
+    fail(f"source theorem name mismatch: {source_theorem.get('theorem')!r}")
+if source_theorem.get("direction") != "predicates-imply-accepts":
+    fail(f"source theorem direction mismatch: {source_theorem.get('direction')!r}")
+if "THEN SCRIPT ACCEPTS" not in source_theorem.get("conclusion", ""):
+    fail(f"source theorem conclusion is not defect-direction: {source_theorem.get('conclusion')!r}")
+if not source_theorem.get("predicates"):
+    fail("source theorem has no generated predicates")
+
+location = source_theorem.get("sourceLocation")
+if not isinstance(location, dict) or location.get("filename") != source_filename:
+    fail(f"source theorem location mismatch: {location!r}")
+
+lean_theorem = source_theorem.get("leanTheorem")
+if not isinstance(lean_theorem, dict) or lean_theorem.get("module") != "CabolBlaster.Theorems":
+    fail(f"source theorem leanTheorem metadata mismatch: {lean_theorem!r}")
+lean_name = lean_theorem.get("name")
+if not lean_name:
+    fail("source theorem is missing generated Lean name")
+
+declarations = manifest.get("theoremDeclarations")
+if declarations != [{"theorem": theorem_name, "leanName": lean_name}]:
+    fail(f"theoremDeclarations mismatch: {declarations!r}")
+
+diagnostics = manifest.get("theoremDiagnostics")
+if not isinstance(diagnostics, list) or len(diagnostics) != 1:
+    fail(f"expected exactly one theoremDiagnostics entry, got {diagnostics!r}")
+if diagnostics[0].get("theorem") != theorem_name:
+    fail(f"theoremDiagnostics name mismatch: {diagnostics[0]!r}")
+for key in ("hypotheses", "goal", "obligation"):
+    if not diagnostics[0].get(key):
+        fail(f"theoremDiagnostics missing {key}: {diagnostics[0]!r}")
+PY
+    fail "manifest theorem metadata mismatch for test/contracts/$file"
+  fi
 
   if [ -n "$CARDANO_CTF_DIR" ]; then
     [ -d "$CARDANO_CTF_DIR/$upstream" ] ||
