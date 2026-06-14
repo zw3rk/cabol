@@ -328,7 +328,8 @@ Source-level `FUNCTION SERIALISE-DATA(...)` lowers to UPLC
 Plutus `Data` first and passing already-`Data` linkage/helper values
 through unchanged.
 `IF SCRIPT ACCEPTS THEN TRUE.` is supported as a
-proof-pipeline smoke theorem. Generated Lake projects pin Lean 4.24.0
+proof-pipeline smoke theorem and is covered by the strict smoke gate.
+Generated Lake projects pin Lean 4.24.0
 plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
 `Lean-blaster` revisions, and record those pins in `manifest.json`.
 The Nix dev shell includes `elan`, `lake`, `cvc5`, and `z3`; `flake check`
@@ -1000,7 +1001,8 @@ repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
-generates `blaster_deadline_accepts_theorem_test` and
+generates `blaster_true_theorem_test`,
+`blaster_deadline_accepts_theorem_test` and
 `blaster_range_accepts_theorem_test`, and
 `blaster_transaction_fee_accepts_theorem_test`, and
 `blaster_transaction_fee_compare_accepts_theorem_test`, and
@@ -1051,15 +1053,21 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all fifty
-projects, thereby validating fifty validator-backed predicate-bearing
-theorems while reporting whether failures occur in UPLC preparation,
-source obligations, theorem proving, or diagnostics. Set
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
+fifty-one projects, thereby validating one proof-pipeline smoke theorem
+plus fifty validator-backed predicate-bearing theorems while reporting
+whether failures occur in UPLC preparation, source obligations, theorem
+proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the fifty smoke labels for focused Lake runs during proof work.
+the fifty-one smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
-Lake. Evidence
+Lake. Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_true_theorem_test` with prep fuel 10000 and solver timeout 3
+built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+build reported `✅ Valid` for the `SCRIPT ACCEPTS THEN TRUE`
+proof-pipeline baseline. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for

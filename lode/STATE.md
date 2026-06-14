@@ -96,7 +96,8 @@ Current 2026-06-05 syntax / maintenance round:
     validity-range end-before checks, then
     writes theorem declarations discharged with `by blaster`. The
     theorem language also accepts `IF SCRIPT ACCEPTS THEN TRUE.`
-    for proof-pipeline smoke obligations and
+    for proof-pipeline smoke obligations, now covered by the strict
+    smoke gate, and
     `IF ... THEN SCRIPT ACCEPTS.` for exploit/defect-style
     acceptance obligations with predicate antecedents. Validity-window
     theorem predicates now cover `START IS BEFORE` and `END IS AFTER`
@@ -1151,6 +1152,7 @@ Current 2026-06-05 syntax / maintenance round:
     generated theorem corpus before reserving actual theorem proof
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
     routine strict proof gate: it generates
+    `blaster_true_theorem_test`,
     `blaster_deadline_accepts_theorem_test`,
     `blaster_range_accepts_theorem_test`,
     `blaster_transaction_fee_accepts_theorem_test`,
@@ -1202,15 +1204,21 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    fifty projects, which validates fifty validator-backed
-    predicate-bearing theorems while reporting whether a future failure
-    is in UPLC preparation, source obligation lowering, theorem
-    proving, or diagnostics. Set
+    fifty-one projects, which validates one proof-pipeline smoke theorem
+    plus fifty validator-backed predicate-bearing theorems while
+    reporting whether a future failure is in UPLC preparation, source
+    obligation lowering, theorem proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the fifty smoke labels) to run one focused strict project when
+    of the fifty-one smoke labels) to run one focused strict project when
     investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
     print the generated strict-smoke label list without requiring a
-    built `cabol` executable or invoking Lake. Verified 2026-06-07: with ambient
+    built `cabol` executable or invoking Lake. Verified 2026-06-14: a
+    direct manifest run for `blaster_true_theorem_test` with prep fuel
+    10000 and solver timeout 3 built `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`
+    for the `SCRIPT ACCEPTS THEN TRUE` proof-pipeline baseline.
+    Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

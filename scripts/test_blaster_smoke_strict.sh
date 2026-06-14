@@ -101,6 +101,12 @@ build_smoke() {
 }
 
 build_smoke \
+  "true-theorem" \
+  "$REPO_ROOT/test/contracts/blaster_true_theorem_test.cabol" \
+  "blaster_true_theorem_test" \
+  "$TMPDIR/blaster-true-smoke"
+
+build_smoke \
   "deadline-accepts" \
   "$REPO_ROOT/test/contracts/blaster_deadline_accepts_theorem_test.cabol" \
   "blaster_deadline_accepts_theorem_test" \
@@ -413,4 +419,4 @@ if [ "$ran_case" -eq 0 ]; then
   exit 1
 fi
 
-echo -e "${GREEN}✓ strict Blaster predicate theorem proof builds${NC}"
+echo -e "${GREEN}✓ strict Blaster theorem proof builds${NC}"
