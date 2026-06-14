@@ -6842,13 +6842,17 @@ let manifest_json_with_prep_fuel_with_profile
     program.verification.node.blaster_theorems
     |> List.map (fun t ->
          let theorem_name = t.node.theorem_name in
+         let lean_name = lower_lean_name theorem_name in
          Printf.sprintf
            {|{
       "theorem": %s,
+      "module": "CabolBlaster.Theorems",
+      "name": %s,
       "leanName": %s
     }|}
            (json_string theorem_name)
-           (json_string (lower_lean_name theorem_name)))
+           (json_string lean_name)
+           (json_string lean_name))
     |> String.concat ",\n    "
   in
   let parameter_json parameter =
@@ -6952,6 +6956,7 @@ let manifest_json_with_prep_fuel_with_profile
          Printf.sprintf
            {|{
       "theorem": %s,
+      "module": "CabolBlaster.Obligations",
       "hypotheses": %s,
       "goal": %s,
       "obligation": %s

@@ -1352,9 +1352,9 @@ Current 2026-06-05 syntax / maintenance round:
     `cabolBlasterDiagnosticPropSuccessful ctx` for comparing concrete
     `.exec` behavior with the symbolic `.prop` path used by generated
     theorems. `manifest.json` records these theorem-specific diagnostic
-    definition names under
+    definition names and their owning module under
     `theoremDiagnostics`, records generated Lean theorem declaration
-    names under `theoremDeclarations`, records source theorem metadata
+    module/name metadata under `theoremDeclarations`, records source theorem metadata
     under `sourceTheorems` (source location, source purpose, whether
     that purpose was explicit or defaulted from the contract, `ASSUME
     VALID LEDGER CONTEXT` status, accepts-implies vs
@@ -1380,9 +1380,13 @@ Current 2026-06-05 syntax / maintenance round:
     module/name and generated diagnostic hypotheses/goal/obligation
     module/name metadata, so proof automation can resolve a source
     theorem without cross-referencing the top-level registry arrays.
-    Generator tests parse representative manifests and assert
-    `sourceTheorems` source-location metadata as structured JSON,
-    including filename and line/column span fields.
+    The top-level registry arrays intentionally carry the same
+    module/name metadata, so tools can start from either the
+    source-theorem view or the registry view. Generator tests parse
+    representative manifests and assert `sourceTheorems`
+    source-location metadata as structured JSON, including filename
+    and line/column span fields, and assert top-level declaration and
+    diagnostic module/name metadata.
     `scripts/run_blaster_manifest.sh` is the manifest-driven runner for
     that field: it runs `lake update` and each recorded
     `lake build <target>`, supports a dry-run mode for CI checks, and

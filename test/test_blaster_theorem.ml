@@ -8558,6 +8558,22 @@ let single_source_theorem json =
         (Printf.sprintf "expected exactly one source theorem, got %d"
            (List.length values))
 
+let single_theorem_declaration json =
+  match json_list_member "theoremDeclarations" json with
+  | [declaration] -> declaration
+  | values ->
+      assert_failure
+        (Printf.sprintf "expected exactly one theorem declaration, got %d"
+           (List.length values))
+
+let single_theorem_diagnostic json =
+  match json_list_member "theoremDiagnostics" json with
+  | [diagnostic] -> diagnostic
+  | values ->
+      assert_failure
+        (Printf.sprintf "expected exactly one theorem diagnostic, got %d"
+           (List.length values))
+
 let assert_source_location_json location =
   assert_equal "blaster_test.cabol" (json_string_member "filename" location);
   let line_start = json_int_member "lineStart" location in
@@ -10248,6 +10264,8 @@ let test_generated_manifest_records_blaster_pins _ =
   let json = parse_json manifest in
   let source_theorem = single_source_theorem json in
   let source_location = json_member "sourceLocation" source_theorem in
+  let theorem_declaration = single_theorem_declaration json in
+  let theorem_diagnostic = single_theorem_diagnostic json in
   assert_valid_json manifest;
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
@@ -10283,6 +10301,14 @@ let test_generated_manifest_records_blaster_pins _ =
     {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|};
   assert_contains manifest {|"theoremDeclarations": [|};
   assert_contains manifest {|"leanName": "accept_success_is_true"|};
+  assert_equal "ACCEPT-SUCCESS-IS-TRUE"
+    (json_string_member "theorem" theorem_declaration);
+  assert_equal "CabolBlaster.Theorems"
+    (json_string_member "module" theorem_declaration);
+  assert_equal "accept_success_is_true"
+    (json_string_member "name" theorem_declaration);
+  assert_equal "accept_success_is_true"
+    (json_string_member "leanName" theorem_declaration);
   assert_contains manifest {|"theoremParameters": []|};
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
@@ -10306,6 +10332,16 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"predicates": []|};
   assert_contains manifest {|"theoremDiagnostics": [|};
   assert_contains manifest {|"theorem": "ACCEPT-SUCCESS-IS-TRUE"|};
+  assert_equal "ACCEPT-SUCCESS-IS-TRUE"
+    (json_string_member "theorem" theorem_diagnostic);
+  assert_equal "CabolBlaster.Obligations"
+    (json_string_member "module" theorem_diagnostic);
+  assert_equal "cabolBlasterDiagnostic_accept_success_is_true_hypotheses"
+    (json_string_member "hypotheses" theorem_diagnostic);
+  assert_equal "cabolBlasterDiagnostic_accept_success_is_true_goal"
+    (json_string_member "goal" theorem_diagnostic);
+  assert_equal "cabolBlasterDiagnostic_accept_success_is_true_obligation"
+    (json_string_member "obligation" theorem_diagnostic);
   assert_contains manifest
     {|"hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses"|};
   assert_contains manifest
@@ -10343,10 +10379,24 @@ let test_generated_manifest_records_source_theorem_direction _ =
   let json = parse_json manifest in
   let source_theorem = single_source_theorem json in
   let source_location = json_member "sourceLocation" source_theorem in
+  let theorem_declaration = single_theorem_declaration json in
+  let theorem_diagnostic = single_theorem_diagnostic json in
   assert_valid_json manifest;
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"theorem": "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"|};
   assert_contains manifest {|"leanName": "unlock_context_implies_accepts"|};
+  assert_equal "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"
+    (json_string_member "theorem" theorem_declaration);
+  assert_equal "CabolBlaster.Theorems"
+    (json_string_member "module" theorem_declaration);
+  assert_equal "unlock_context_implies_accepts"
+    (json_string_member "name" theorem_declaration);
+  assert_equal "unlock_context_implies_accepts"
+    (json_string_member "leanName" theorem_declaration);
+  assert_equal "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"
+    (json_string_member "theorem" theorem_diagnostic);
+  assert_equal "CabolBlaster.Obligations"
+    (json_string_member "module" theorem_diagnostic);
   assert_contains manifest {|"leanTheorem": {|};
   assert_contains manifest {|"name": "unlock_context_implies_accepts"|};
   assert_contains manifest {|"diagnostics": {|};
