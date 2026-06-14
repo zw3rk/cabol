@@ -1428,9 +1428,12 @@ Current 2026-06-05 syntax / maintenance round:
     `BLAKE2B-256`, and `KECCAK-256`) now lower to generated Lean
     helpers when used as bytes or `SCRIPT-HASH` theorem operands, with
     one byte-compatible argument validated through the same source-span
-    path. `WITH DATUM FROM ... REPLACING ...` source-record and
-    replacement-field validation also runs before placeholder collision
-    analysis and reports the source theorem span.
+    path. `FUNCTION SERIALISE-DATA(...)` now lowers in those same
+    byte-string theorem operand positions by validating one
+    Data-compatible argument and emitting a generated wrapper over
+    `PlutusCore.Cbor.encodeData`. `WITH DATUM FROM ... REPLACING ...`
+    source-record and replacement-field validation also runs before
+    placeholder collision analysis and reports the source theorem span.
     Plain `make test-blaster` also parses every generated
     `manifest.json` and checks theorem registry consistency between
     `theorems`, `sourceTheorems`, `theoremDeclarations`, and

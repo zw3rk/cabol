@@ -495,7 +495,10 @@ binding. Supported byte-string hash calls (`SHA-256` / `SHA2-256`,
 `SHA3-256`, `BLAKE2B-224`, `BLAKE2B-256`, and `KECCAK-256`) now lower
 to generated Lean helpers when used as bytes or `SCRIPT-HASH` theorem
 operands; the helper validates one byte-compatible argument and imports
-`PlutusCore.Crypto.Hash`.
+`PlutusCore.Crypto.Hash`. `FUNCTION SERIALISE-DATA(...)` now lowers in
+the same byte-string theorem operand positions by validating one
+Data-compatible argument and emitting a generated wrapper over
+`PlutusCore.Cbor.encodeData`.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -2395,15 +2398,18 @@ dependencies.
   the signed amount payload in source via
   `FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT)`, matching the original
   Aiken `builtin.serialise_data(amount)` shape.
-  Deferred follow-up: generate Lean lowering for remaining unsupported
-  theorem operand sources such as `FUNCTION SERIALISE-DATA(...)`, keep
-  undeclared unresolved theorem operands as actionable generator errors,
-  and make at least one predicate-bearing vesting or minting theorem
-  prove reliably enough for CI.
+  Deferred follow-up: generate Lean lowering for any remaining
+  unsupported theorem operand sources, keep undeclared unresolved
+  theorem operands as actionable generator errors, and make at least
+  one predicate-bearing vesting or minting theorem prove reliably
+  enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original CTF challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
-  CABOL contracts. Decision recorded 2026-06-06 and reaffirmed
+  CABOL contracts. Track the upstream challenge set as a corpus item:
+  each vulnerable challenge folder should either have a corresponding
+  CABOL transcription or an explicit documented reason why it is not
+  yet representable. Decision recorded 2026-06-06 and reaffirmed
   2026-06-14 and 2026-06-15: for each translated challenge, including
   the non-bank CTF levels from Invariant-0/cardano-ctf, encode the
   defect theorem within that challenge's corresponding `.cabol` source

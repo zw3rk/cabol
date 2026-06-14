@@ -1452,6 +1452,13 @@ let lean_hash_function_name name =
   | "KECCAK-256" | "KECCAK_256" -> Some "keccak_256"
   | _ -> None
 
+let is_serialise_data_function_name name =
+  match String.uppercase_ascii name with
+  | "SERIALISE-DATA" | "SERIALISE_DATA" | "SERIALIZE-DATA"
+  | "SERIALIZE_DATA" ->
+      true
+  | _ -> false
+
 let show_blaster_parameter_kind = function
   | BlasterParameterPubKeyHash -> "PUBKEY-HASH"
   | BlasterParameterBytes -> "BYTESTRING"
@@ -1536,21 +1543,6 @@ let lean_bytes_operand operand =
            (show_operand operand))
   | _ -> placeholder_bytes_operand_name operand ^ " ctx"
 
-let lean_hash_function_expr name args =
-  match lean_hash_function_name name, args with
-  | Some lean_name, [arg] ->
-      Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
-  | Some _, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
-           name)
-  | None, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
-           name)
-
 let lean_token_name_operand operand =
   match operand with
   | OpLiteral s -> lean_string s
@@ -1566,6 +1558,28 @@ let lean_data_operand operand =
   | OpLiteral s -> "Data.B " ^ lean_string s
   | OpInteger n -> "Data.I " ^ string_of_int n
   | _ -> placeholder_data_operand_name operand ^ " ctx"
+
+let lean_byte_function_expr name args =
+  match lean_hash_function_name name, is_serialise_data_function_name name, args with
+  | Some lean_name, _, [arg] ->
+      Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
+  | Some _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+           name)
+  | None, true, [arg] ->
+      Printf.sprintf "cabolSerialiseData (%s)" (lean_data_operand arg)
+  | None, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+           name)
+  | None, false, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+           name)
 
 let lean_selected_address_data kind hash =
   let credential_tag =
@@ -1661,7 +1675,7 @@ let integer_placeholders_of_operand operand =
   | OpInteger _ -> []
   | _ -> [operand]
 
-let rec bytes_placeholders_of_operand operand =
+let bytes_placeholders_of_operand operand =
   match operand with
   | OpLiteral _ -> []
   | OpInteger _ ->
@@ -1669,8 +1683,7 @@ let rec bytes_placeholders_of_operand operand =
         (Printf.sprintf
            "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
            (show_operand operand))
-  | OpFunctionCall (_, args) ->
-      operand :: List.concat_map bytes_placeholders_of_operand args
+  | OpFunctionCall _ -> [operand]
   | _ -> [operand]
 
 let pubkey_placeholders_of_operand operand =
@@ -2688,22 +2701,29 @@ let placeholders_for_predicate ~program = function
        token_name_placeholders_of_operand asset_name,
        integer_placeholders_of_operand expected, [], [], [])
 
-let function_argument_bytes_placeholders operands =
+let function_argument_placeholders operands =
   operands
-  |> List.concat_map (function
-       | OpFunctionCall (_, args) ->
-           List.concat_map bytes_placeholders_of_operand args
-       | _ -> [])
+  |> List.fold_left
+       (fun (bytes, datas) -> function
+          | OpFunctionCall (name, args)
+            when Option.is_some (lean_hash_function_name name) ->
+              (List.concat_map bytes_placeholders_of_operand args @ bytes,
+               datas)
+          | OpFunctionCall (name, args)
+            when is_serialise_data_function_name name ->
+              (bytes, List.concat_map data_placeholders_of_operand args @ datas)
+          | _ -> (bytes, datas))
+       ([], [])
 
 let add_function_argument_placeholders
     (pkhs, bytes, token_names, ints, utxos, scripts, datas) =
+  let function_bytes, function_datas =
+    function_argument_placeholders
+      (pkhs @ bytes @ token_names @ scripts @ datas)
+  in
   (pkhs,
-   bytes
-   @ function_argument_bytes_placeholders pkhs
-   @ function_argument_bytes_placeholders token_names
-   @ function_argument_bytes_placeholders scripts
-   @ function_argument_bytes_placeholders datas,
-   token_names, ints, utxos, scripts, datas)
+   bytes @ function_bytes,
+   token_names, ints, utxos, scripts, datas @ function_datas)
 
 let placeholders_for_theorem ~program theorem =
   match theorem.conclusion with
@@ -3289,6 +3309,34 @@ let validate_pubkey_operand program theorem operand =
                           validate_unsupported_operand_for_theorem program theorem ~operand
                             ~expected:"PubKeyHash"))))
 
+let validate_data_like_function_argument program theorem operand =
+  match operand with
+  | OpLiteral _ | OpInteger _ -> ()
+  | OpIdentifier id when Option.is_some (find_selected_data_constant program id) ->
+      ()
+  | OpIdentifier id when Option.is_some (find_selected_address_constant program id) ->
+      ()
+  | _ ->
+      (match validate_theorem_field_for_operand program theorem operand with
+       | Some _ -> ()
+       | None ->
+           (match top_level_data_record_for_operand program operand with
+            | Some _ -> ()
+            | None ->
+                (match external_parameter_kind_of_theorem theorem.node operand with
+                 | Some (BlasterParameterData | BlasterParameterAddress) -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"Data" kind
+                 | None ->
+                     (match selected_binding_kind_of_operand program operand with
+                      | Some selected_kind ->
+                          validate_selected_kind_for_theorem theorem ~operand
+                            ~expected:"Data" selected_kind
+                      | None ->
+                          validate_unsupported_operand_for_theorem program theorem
+                            ~operand ~expected:"Data"))))
+
 let rec validate_hash_function_operand program theorem ~operand ~expected name args =
   match lean_hash_function_name name with
   | Some _ ->
@@ -3301,6 +3349,16 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
              name)
       else
         List.iter (validate_bytes_operand program theorem) args
+  | None when is_serialise_data_function_name name ->
+      if List.length args <> 1 then
+        fail_theorem_operand_validation theorem
+          (Printf.sprintf
+             "operand %s is used as %s, but FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+             (show_operand operand)
+             expected
+             name)
+      else
+        List.iter (validate_data_like_function_argument program theorem) args
   | None ->
       validate_unsupported_operand_for_theorem program theorem ~operand
         ~expected
@@ -3979,7 +4037,7 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
                (placeholder_bytes_operand_name operand)
-               (lean_hash_function_expr name args)
+               (lean_byte_function_expr name args)
              |> Option.some
          | Some _, _, _, OpIdentifier id ->
              let hash =
@@ -4131,7 +4189,7 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : ScriptHash :=\n  %s"
                (placeholder_script_hash_operand_name operand)
-               (lean_hash_function_expr name args)
+               (lean_byte_function_expr name args)
          | Some _, _ -> assert false
          | None, _ ->
              match external_parameter_kind_of_operand program operand with
@@ -4427,6 +4485,7 @@ let spec_source ~program =
 import CardanoLedgerApi.IsData.Class
 import PlutusCore.Data
 import PlutusCore.Crypto.Hash
+import PlutusCore.Cbor
 import PlutusCore.Integer
 
 open CardanoLedgerApi.IsData.Class
@@ -5577,6 +5636,11 @@ def cabolTransactionSignedByCount
   | signer :: rest =>
       (if txSignedBy signer txInfo then 1 else 0)
       + cabolTransactionSignedByCount rest txInfo
+
+def cabolSerialiseData (d : Data) : CurrencySymbol :=
+  match PlutusCore.Cbor.encodeData d with
+  | some bytes => { data := bytes }
+  | none => ""
 |}
     generated_decls
 
