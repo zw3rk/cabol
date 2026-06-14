@@ -9431,6 +9431,17 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
   assert_contains manifest {|"forPurposeSource": "explicit"|};
+  assert_contains manifest {|"leanTheorem": {|};
+  assert_contains manifest {|"module": "CabolBlaster.Theorems"|};
+  assert_contains manifest {|"name": "accept_success_is_true"|};
+  assert_contains manifest {|"diagnostics": {|};
+  assert_contains manifest {|"module": "CabolBlaster.Obligations"|};
+  assert_contains manifest
+    {|"hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses"|};
+  assert_contains manifest
+    {|"goal": "cabolBlasterDiagnostic_accept_success_is_true_goal"|};
+  assert_contains manifest
+    {|"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"|};
   assert_contains manifest {|"sourceLocation": {|};
   assert_contains manifest {|"filename": "blaster_test.cabol"|};
   assert_contains manifest {|"lineStart": |};
@@ -9461,6 +9472,11 @@ let test_generated_manifest_records_source_theorem_direction _ =
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"theorem": "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"|};
   assert_contains manifest {|"leanName": "unlock_context_implies_accepts"|};
+  assert_contains manifest {|"leanTheorem": {|};
+  assert_contains manifest {|"name": "unlock_context_implies_accepts"|};
+  assert_contains manifest {|"diagnostics": {|};
+  assert_contains manifest
+    {|"obligation": "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation"|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
   assert_contains manifest {|"forPurposeSource": "explicit"|};
   assert_contains manifest {|"sourceLocation": {|};

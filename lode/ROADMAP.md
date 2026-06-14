@@ -405,7 +405,11 @@ from `manifest.json`, records the aggregate package build under
 `lean.rootTarget`, and records proof-build requirements under
 `requirements`, including the manifest runner path, required `lake` /
 `git` / `cvc5` / `z3` commands, the `nix develop . --command lake`
-fallback, and the `BLASTER_LAKE_TIMEOUT_SECONDS` timeout knob.
+fallback, and the `BLASTER_LAKE_TIMEOUT_SECONDS` timeout knob. Each
+`sourceTheorems` entry also embeds its generated Lean theorem
+module/name and generated diagnostic hypotheses/goal/obligation
+module/name metadata, so proof automation can resolve a source theorem
+without cross-referencing the top-level registry arrays.
 `scripts/run_blaster_manifest.sh` is the
 manifest-driven runner for that field, with dry-run support, optional
 target overrides, per-Lake-command timeout, and the same `nix develop

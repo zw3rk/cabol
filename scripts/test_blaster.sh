@@ -544,6 +544,13 @@ for expected in \
   '"wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"' \
   '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]' \
   '"theoremParameters": []' \
+  '"leanTheorem": {' \
+  '"module": "CabolBlaster.Theorems"' \
+  '"name": "accept_success_is_true"' \
+  '"diagnostics": {' \
+  '"module": "CabolBlaster.Obligations"' \
+  '"hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses"' \
+  '"goal": "cabolBlasterDiagnostic_accept_success_is_true_goal"' \
   '"theoremDeclarations": [' \
   '"leanName": "accept_success_is_true"' \
   '"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"'

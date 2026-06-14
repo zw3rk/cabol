@@ -6463,6 +6463,16 @@ let manifest_json_with_prep_fuel_with_profile
            {|{
       "theorem": %S,
       "leanName": %S,
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": %S
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "hypotheses": %S,
+        "goal": %S,
+        "obligation": %S
+      },
       "forPurpose": %S,
       "forPurposeSource": %S,
       "sourceLocation": %s,
@@ -6475,6 +6485,10 @@ let manifest_json_with_prep_fuel_with_profile
     }|}
            theorem.theorem_name
            (lower_lean_name theorem.theorem_name)
+           (lower_lean_name theorem.theorem_name)
+           (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+           (diagnostic_theorem_name theorem.theorem_name "goal")
+           (diagnostic_theorem_name theorem.theorem_name "obligation")
            for_purpose
            purpose_source
            (source_location_json t.loc)
