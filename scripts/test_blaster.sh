@@ -7837,6 +7837,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster reference-inputs-at-script theorem fixture generation${NC}"
 
+selected_reference_compare_src="test/contracts/blaster_selected_reference_input_compare_filter_theorem_test.cabol"
+selected_reference_compare_uplc="$TMPDIR/blaster_selected_reference_input_compare_filter_theorem_test.uplc"
+selected_reference_compare_project="$TMPDIR/blaster-selected-reference-input-compare-filter"
+selected_reference_compare_spec="$selected_reference_compare_project/CabolBlaster/Spec.lean"
+selected_reference_compare_theorems="$selected_reference_compare_project/CabolBlaster/Theorems.lean"
+selected_reference_compare_manifest="$selected_reference_compare_project/manifest.json"
+
+"$CABOL" compile "$selected_reference_compare_src" -o "$selected_reference_compare_uplc" --blaster "$selected_reference_compare_project" >/dev/null
+
+for path in \
+  "$selected_reference_compare_project/lakefile.lean" \
+  "$selected_reference_compare_project/lean-toolchain" \
+  "$selected_reference_compare_project/CabolBlaster.lean" \
+  "$selected_reference_compare_project/artifacts/blaster_selected_reference_input_compare_filter_theorem_test.uplc" \
+  "$selected_reference_compare_project/artifacts/blaster_selected_reference_input_compare_filter_theorem_test.flat" \
+  "$selected_reference_compare_project/artifacts/blaster_selected_reference_input_compare_filter_theorem_test.single-cbor.hex" \
+  "$selected_reference_compare_spec" \
+  "$selected_reference_compare_theorems" \
+  "$selected_reference_compare_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster selected-reference compare-filter artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=' \
+  'hasScriptAddress scriptHash output &&' \
+  '| some (Data.I actual) =>' \
+  'let expected := cabolInteger_min_price_of_lock_redeemer ctx' \
+  'if actual >= expected then true else false' \
+  'def cabolInteger_min_price_of_lock_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolInteger_price_of_price_feed (ctx : ScriptContext) : Integer :=' \
+  'match cabolReferenceInput_price_feedIntegerPathField [1] ctx with'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_compare_spec"; then
+    echo -e "${RED}missing selected-reference compare-filter Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_compare_spec" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  'opaque cabolInteger_min_price_of_lock_redeemer' \
+  'opaque cabolInteger_price_of_price_feed'
+do
+  if grep -qF -- "$unexpected" "$selected_reference_compare_spec"; then
+    echo -e "${RED}unexpected selected-reference compare-filter Spec.lean opaque reference:${NC} $unexpected" >&2
+    sed 's/^/  /' "$selected_reference_compare_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_uses_compare_filtered_reference_feed' \
+  'SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED' \
+  'cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx' \
+  '"contract": "BLASTER-SELECTED-REFERENCE-INPUT-COMPARE-FILTER-THEOREM-TEST"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED"' \
+  '"predicates": ["VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED"]'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_compare_theorems" "$selected_reference_compare_manifest"; then
+    echo -e "${RED}missing selected-reference compare-filter generated text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_compare_theorems" >&2
+    sed 's/^/  /' "$selected_reference_compare_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster selected-reference compare-filter theorem fixture generation${NC}"
+
 selected_reference_whole_src="test/contracts/blaster_selected_reference_input_whole_datum_theorem_test.cabol"
 selected_reference_whole_uplc="$TMPDIR/blaster_selected_reference_input_whole_datum_theorem_test.uplc"
 selected_reference_whole_project="$TMPDIR/blaster-selected-reference-input-whole-datum"
