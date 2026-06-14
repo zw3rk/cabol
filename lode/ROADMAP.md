@@ -482,7 +482,11 @@ stake-credential-current-fields, voter-drep-selected-script,
 voter-drep-key-hash, voter-drep-selected-key-hash, voter-tag,
 voter-data-field, voter-data-field-tag, voter-current-fields, and
 voter-committee-key-hash
-`CabolBlaster.Spec` projects, then runs a bounded Lake build on
+`CabolBlaster.Spec` projects. The optional Lake phase also builds
+`CabolBlaster.Obligations` for the selected-reference compare-filter
+accept and predicate-accepts fixtures, so decoder-backed
+reference-input selector filters get checked when `lake` is available.
+It then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's
 `Valid` result for a predicate-bearing theorem tied to a real

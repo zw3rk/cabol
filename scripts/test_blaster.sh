@@ -13440,6 +13440,14 @@ run_lake_project_targets "$reference_inputs_script_project" CabolBlaster.Spec Ca
 
 echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-script spec/obligations build${NC}"
 
+run_lake_project_targets "$selected_reference_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake selected-reference compare-filter spec/obligations build${NC}"
+
+run_lake_project_targets "$selected_reference_compare_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake selected-reference compare-filter predicate-accepts spec/obligations build${NC}"
+
 run_lake_project_targets "$spending_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake spending-utxo spec/obligations build${NC}"

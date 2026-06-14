@@ -541,7 +541,12 @@ Current 2026-06-05 syntax / maintenance round:
     checkout for new defect challenge folders. The Lake calls in `test-blaster`
     are bounded by `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200),
     because Blaster's tactic `timeout` only bounds the backend SMT
-    solver and does not bound Lean elaboration / optimization. Generated
+    solver and does not bound Lean elaboration / optimization. The
+    optional Lake phase now includes the selected-reference
+    compare-filter accept and predicate-accepts fixtures at
+    `CabolBlaster.Spec` / `CabolBlaster.Obligations`, so their
+    decoder-backed reference-input selector filters are checked when
+    `lake` is available. Generated
     Lake projects now pin Lean 4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
     `lakefile.lean` and `manifest.json`. The strict smoke theorem is
