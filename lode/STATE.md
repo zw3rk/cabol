@@ -527,7 +527,12 @@ Current 2026-06-05 syntax / maintenance round:
     nested append or field-extraction operands. `FUNCTION
     BYTESTRING-TO-INTEGER(endian, bytes)` lowers as an integer theorem
     operand for `TRUE` / `FALSE` endian flags and validates the byte
-    payload through that same path. `FUNCTION
+    payload through that same path. `FUNCTION TX-VALID-FROM()` and
+    `FUNCTION TX-VALID-TO()` lower as zero-argument integer theorem
+    operands, reading the same serialized validity-range field and
+    finite endpoint decoder as the `VALIDITY-RANGE START/END ...`
+    theorem predicates; missing or non-finite endpoints totalize to
+    `0` in generated helpers. `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,
     validates both numeric arguments through the integer operand path,
@@ -1485,7 +1490,10 @@ Current 2026-06-05 syntax / maintenance round:
     `INDEX-BYTESTRING` now lowers as an integer theorem operand over a
     byte operand and integer index, totalizing Blaster's
     `indexByteString` `.error` result to `0` for theorem helper
-    generation. Byte-producing theorem operands now also include
+    generation. `TX-VALID-FROM()` and `TX-VALID-TO()` now lower as
+    zero-argument integer theorem operands over the serialized
+    TxInfo validity-range endpoint decoders. Byte-producing theorem
+    operands now also include
     the byte-producing bitwise family (`AND-BYTESTRING`,
     `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,
     `SHIFT-BYTESTRING`, `ROTATE-BYTESTRING`, and

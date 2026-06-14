@@ -1516,6 +1516,16 @@ let is_index_bytestring_function_name name =
       true
   | _ -> false
 
+let is_tx_valid_from_function_name name =
+  match String.uppercase_ascii name with
+  | "TX-VALID-FROM" | "TX_VALID_FROM" -> true
+  | _ -> false
+
+let is_tx_valid_to_function_name name =
+  match String.uppercase_ascii name with
+  | "TX-VALID-TO" | "TX_VALID_TO" -> true
+  | _ -> false
+
 let is_bytestring_to_integer_function_name name =
   match String.uppercase_ascii name with
   | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
@@ -1910,65 +1920,81 @@ let lean_integer_function_expr name args =
          is_length_bytestring_function_name name,
          is_bytestring_to_integer_function_name name,
          is_index_bytestring_function_name name,
+         is_tx_valid_from_function_name name,
+         is_tx_valid_to_function_name name,
          args) with
-  | true, _, _, _, _, [arg] ->
+  | true, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
-  | true, _, _, _, _, _ ->
+  | true, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, [data_arg; OpInteger index] when index >= 0 ->
+  | false, true, _, _, _, _, _, [data_arg; OpInteger index] when index >= 0 ->
       Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
         (lean_data_operand data_arg)
         index
-  | false, true, _, _, _, [_; OpInteger _] ->
+  | false, true, _, _, _, _, _, [_; OpInteger _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be non-negative when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, [_; _] ->
+  | false, true, _, _, _, _, _, [_; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, _ ->
+  | false, true, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, true, _, _, [arg] ->
+  | false, false, true, _, _, _, _, [arg] ->
       Printf.sprintf "lengthOfByteString (%s)" (lean_bytes_operand arg)
-  | false, false, true, _, _, _ ->
+  | false, false, true, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, false, false, true, _, [OpBool endian; bytes_arg] ->
+  | false, false, false, true, _, _, _, [OpBool endian; bytes_arg] ->
       Printf.sprintf "byteStringToInteger %s (%s)"
         (if endian then "true" else "false")
         (lean_raw_bytes_operand bytes_arg)
-  | false, false, false, true, _, [_; _] ->
+  | false, false, false, true, _, _, _, [_; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as an integer theorem operand"
            name)
-  | false, false, false, true, _, _ ->
+  | false, false, false, true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, true, [bytes_arg; index] ->
+  | false, false, false, false, true, _, _, [bytes_arg; index] ->
       Printf.sprintf
         "(match indexByteString (%s) (%s) with\n   | .ok value => value\n   | .error _ => 0)"
         (lean_bytes_operand bytes_arg)
         (lean_integer_operand index)
-  | false, false, false, false, true, _ ->
+  | false, false, false, false, true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, false, _ ->
+  | false, false, false, false, false, true, _, [] ->
+      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)"
+  | false, false, false, false, false, true, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, false, false, true, [] ->
+      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)"
+  | false, false, false, false, false, false, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, false, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -4955,6 +4981,16 @@ and validate_integer_operand program theorem operand =
             fail_theorem_operand_validation theorem
               (Printf.sprintf
                  "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if is_tx_valid_from_function_name name
+                 || is_tx_valid_to_function_name name then begin
+        match args with
+        | [] -> ()
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 0 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
       end else

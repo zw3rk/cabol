@@ -815,6 +815,20 @@ END-THEOREM.
 
 |}
 
+let tx_valid_endpoint_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM TX-VALID-ENDPOINT-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER FUNCTION TX-VALID-FROM()
+       AND VALIDITY-RANGE END IS BEFORE FUNCTION TX-VALID-TO().
+END-THEOREM.
+
+|}
+
 let length_bytestring_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1888,6 +1902,19 @@ THEOREM DATA-CONSTR-TAG-ARITY-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN VALIDITY-RANGE START IS AFTER FUNCTION DATA-CONSTR-TAG().
+END-THEOREM.
+
+|}
+
+let tx_valid_endpoint_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM TX-VALID-ENDPOINT-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER FUNCTION TX-VALID-FROM(1).
 END-THEOREM.
 
 |}
@@ -11538,6 +11565,33 @@ let test_generator_lowers_integer_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolInteger_function_data_constr_tag_vesting_redeemer_"
 
+let test_generator_lowers_tx_valid_endpoint_function_theorem_operands _ =
+  let program =
+    parse tx_valid_endpoint_function_theorem_operand_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_tx_valid_endpoint_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "VALIDITY-RANGE START IS AFTER FUNCTION TX-VALID-FROM()";
+  assert_contains rendered
+    "VALIDITY-RANGE END IS BEFORE FUNCTION TX-VALID-TO()";
+  assert_contains spec
+    "def cabolInteger_function_tx_valid_from__ (ctx : ScriptContext) : Integer :=\n  (match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)";
+  assert_contains spec
+    "def cabolInteger_function_tx_valid_to__ (ctx : ScriptContext) : Integer :=\n  (match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_function_tx_valid_from__ ctx) ctx";
+  assert_contains lean
+    "cabolValidityRangeEndBefore (cabolInteger_function_tx_valid_to__ ctx) ctx";
+  assert_not_contains spec "opaque cabolInteger_function_tx_valid_from__";
+  assert_not_contains spec "opaque cabolInteger_function_tx_valid_to__"
+
 let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   let program = parse length_bytestring_function_theorem_operand_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -12390,6 +12444,12 @@ let test_generator_rejects_data_constr_tag_arity_theorem_operand _ =
   let program = parse data_constr_tag_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem DATA-CONSTR-TAG-ARITY-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-TAG() is used as Integer, but FUNCTION DATA-CONSTR-TAG expects 1 argument when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_tx_valid_endpoint_arity_theorem_operand _ =
+  let program = parse tx_valid_endpoint_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem TX-VALID-ENDPOINT-ARITY-IS-ACTIONABLE: operand FUNCTION TX-VALID-FROM(1) is used as Integer, but FUNCTION TX-VALID-FROM expects 0 arguments when used as an integer theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_data_constr_field_int_arity_theorem_operand _ =
@@ -16441,6 +16501,8 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_lowers_integer_function_theorem_operand" >::
       test_generator_lowers_integer_function_theorem_operand;
+    "generator_lowers_tx_valid_endpoint_function_theorem_operands" >::
+      test_generator_lowers_tx_valid_endpoint_function_theorem_operands;
     "generator_lowers_length_bytestring_function_theorem_operands" >::
       test_generator_lowers_length_bytestring_function_theorem_operands;
     "generator_lowers_index_bytestring_function_theorem_operands" >::
@@ -16573,6 +16635,8 @@ let suite =
       test_generator_rejects_replicate_byte_bad_arg_theorem_operand;
     "generator_rejects_data_constr_tag_arity_theorem_operand" >::
       test_generator_rejects_data_constr_tag_arity_theorem_operand;
+    "generator_rejects_tx_valid_endpoint_arity_theorem_operand" >::
+      test_generator_rejects_tx_valid_endpoint_arity_theorem_operand;
     "generator_rejects_data_constr_field_int_arity_theorem_operand" >::
       test_generator_rejects_data_constr_field_int_arity_theorem_operand;
     "generator_rejects_data_constr_field_data_index_theorem_operand" >::

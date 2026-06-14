@@ -532,7 +532,12 @@ the byte payload through the same byte operand path and supporting
 nested append or field-extraction operands. `FUNCTION
 INDEX-BYTESTRING(bytes, index)` lowers as an integer theorem operand,
 validating the byte operand and integer index and totalizing Blaster's
-`indexByteString` `.error` result to `0` in generated helpers. `FUNCTION
+`indexByteString` `.error` result to `0` in generated helpers.
+`FUNCTION TX-VALID-FROM()` and `FUNCTION TX-VALID-TO()` lower as
+zero-argument integer theorem operands, reading the same serialized
+validity-range field and finite endpoint decoder used by the
+`VALIDITY-RANGE START/END ...` theorem predicates, with missing or
+non-finite endpoints totalized to `0` in generated helpers. `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting
