@@ -576,6 +576,15 @@ The lowering accepts nested G1, G2, and Miller-loop expressions using
 `MILLERLOOP`, and `MULMLRESULT`, propagates Blaster's `Except`
 results explicitly, and treats malformed BLS inputs as satisfying
 neither truth value.
+Byte-producing BLS theorem operands also support
+`FUNCTION BLS12-381-G1-COMPRESS(g1-expr)` and
+`FUNCTION BLS12-381-G2-COMPRESS(g2-expr)` anywhere a byte-string
+theorem operand is accepted, including inside `EQ-BYTESTRING` /
+`LESS-THAN-BYTESTRING` / `LESS-THAN-EQUALS-BYTESTRING` predicates.
+The compression lowering validates nested G1/G2 expressions before
+Lean generation and follows the existing byte-function convention of
+totalizing Blaster `Except.error` results to the empty byte string for
+raw byte operands.
 It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
 `cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`

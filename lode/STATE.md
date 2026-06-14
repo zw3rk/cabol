@@ -1510,7 +1510,14 @@ Current 2026-06-05 syntax / maintenance round:
     `UNCOMPRESS`, `HASHTOGROUP`, `ADD`, `NEG`, `SCALARMUL`,
     `MILLERLOOP`, and `MULMLRESULT` expressions. Generated Lean uses
     explicit `Except.ok` / `Except.error` propagation so malformed BLS
-    inputs satisfy neither truth value; the
+    inputs satisfy neither truth value. Byte-producing BLS theorem
+    operands now support `BLS12-381-G1-COMPRESS` and
+    `BLS12-381-G2-COMPRESS` over nested G1/G2 expressions anywhere a
+    byte-string theorem operand is valid, including byte-string
+    boolean predicates; invalid compression operands are rejected
+    before Lean generation, while Blaster `Except.error` results
+    totalize to the empty byte string like the existing byte-function
+    theorem operands. The
     `blaster_bls_bool_function_predicate_theorem_test` fixture
     is in the strict smoke list and reaches Blaster `Valid` for
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

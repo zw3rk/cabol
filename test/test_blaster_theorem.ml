@@ -1121,6 +1121,16 @@ THEOREM BLS-BOOLEAN-FUNCTION-PREDICATES-ARE-ACTIONABLE.
                FUNCTION BLS12-381-G1-UNCOMPRESS(BENEFICIARY-PKH),
                FUNCTION BLS12-381-G2-UNCOMPRESS(
                   FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, BENEFICIARY-PKH))))) IS TRUE
+      AND FUNCTION EQ-BYTESTRING(
+         FUNCTION BLS12-381-G1-COMPRESS(
+            FUNCTION BLS12-381-G1-UNCOMPRESS(BENEFICIARY-PKH)),
+         BENEFICIARY-PKH) IS TRUE
+      AND FUNCTION EQ-BYTESTRING(
+         FUNCTION BLS12-381-G2-COMPRESS(
+            FUNCTION BLS12-381-G2-NEG(
+               FUNCTION BLS12-381-G2-UNCOMPRESS(
+                  FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, BENEFICIARY-PKH)))),
+         FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, BENEFICIARY-PKH)) IS FALSE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -1178,6 +1188,53 @@ THEOREM BLS-BOOLEAN-FUNCTION-PREDICATE-GROUP-IS-ACTIONABLE.
    IF FUNCTION BLS12-381-G1-EQUAL(
          FUNCTION BLS12-381-G2-UNCOMPRESS(BENEFICIARY-PKH),
          FUNCTION BLS12-381-G1-UNCOMPRESS(BENEFICIARY-PKH)) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let bls_compress_byte_function_arity_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BLS-COMPRESS-BYTE-FUNCTION-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQ-BYTESTRING(
+         FUNCTION BLS12-381-G1-COMPRESS(),
+         BENEFICIARY-PKH) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let bls_compress_byte_function_bad_bytes_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BLS-COMPRESS-BYTE-FUNCTION-BYTES-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQ-BYTESTRING(
+         FUNCTION BLS12-381-G1-COMPRESS(
+            FUNCTION BLS12-381-G1-UNCOMPRESS(1)),
+         BENEFICIARY-PKH) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let bls_compress_byte_function_wrong_group_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BLS-COMPRESS-BYTE-FUNCTION-GROUP-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQ-BYTESTRING(
+         FUNCTION BLS12-381-G1-COMPRESS(
+            FUNCTION BLS12-381-G2-UNCOMPRESS(BENEFICIARY-PKH)),
+         BENEFICIARY-PKH) IS TRUE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -11659,12 +11716,20 @@ let test_generator_lowers_bls_bool_function_theorem_predicates _ =
     "PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_mulMlResult left right";
   assert_contains lean
     "Except.ok (PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_finalVerify left right)";
+  assert_contains spec
+    "PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_compress value";
+  assert_contains spec
+    "PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_compress value";
+  assert_contains lean
+    "equalsByteString (cabolBytes_function_bls12_381_g1_compress_function_bls12_381_g1_uncompress_beneficiary_pkh__ ctx) (cabolBytes_beneficiary_pkh ctx)";
   assert_contains lean
     "theorem bls_boolean_function_predicates_are_actionable";
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolBytes_function_append_bytestring_beneficiary_pkh__beneficiary_pkh_"
+    "opaque cabolBytes_function_append_bytestring_beneficiary_pkh__beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolBytes_function_bls12_381_g1_compress_function_bls12_381_g1_uncompress_beneficiary_pkh__"
 
 let test_generator_rejects_bool_function_predicate_arity _ =
   let program = parse bool_function_predicate_arity_contract in
@@ -11738,6 +11803,30 @@ let test_generator_rejects_bls_bool_function_predicate_wrong_group _ =
   in
   assert_failure_contains
     "Blaster theorem BLS-BOOLEAN-FUNCTION-PREDICATE-GROUP-IS-ACTIONABLE: operand FUNCTION BLS12-381-G2-UNCOMPRESS(BENEFICIARY-PKH) is used as a BLS12-381 G1 theorem operand, but FUNCTION BLS12-381-G2-UNCOMPRESS is not supported as a BLS12-381 G1 theorem operand"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bls_compress_byte_function_arity _ =
+  let program =
+    parse bls_compress_byte_function_arity_contract
+  in
+  assert_failure_contains
+    "Blaster theorem BLS-COMPRESS-BYTE-FUNCTION-ARITY-IS-ACTIONABLE: operand FUNCTION BLS12-381-G1-COMPRESS() is used as bytes, but FUNCTION BLS12-381-G1-COMPRESS expects 1 argument when used as a byte-string theorem operand"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bls_compress_byte_function_bad_bytes _ =
+  let program =
+    parse bls_compress_byte_function_bad_bytes_contract
+  in
+  assert_failure_contains
+    "Blaster theorem BLS-COMPRESS-BYTE-FUNCTION-BYTES-ARE-ACTIONABLE: operand 1 is used as bytes, but integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bls_compress_byte_function_wrong_group _ =
+  let program =
+    parse bls_compress_byte_function_wrong_group_contract
+  in
+  assert_failure_contains
+    "Blaster theorem BLS-COMPRESS-BYTE-FUNCTION-GROUP-IS-ACTIONABLE: operand FUNCTION BLS12-381-G2-UNCOMPRESS(BENEFICIARY-PKH) is used as a BLS12-381 G1 theorem operand, but FUNCTION BLS12-381-G2-UNCOMPRESS is not supported as a BLS12-381 G1 theorem operand"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_unsupported_bool_function_predicate _ =
@@ -16170,6 +16259,12 @@ let suite =
       test_generator_rejects_bls_bool_function_predicate_bad_bytes;
     "generator_rejects_bls_bool_function_predicate_wrong_group" >::
       test_generator_rejects_bls_bool_function_predicate_wrong_group;
+    "generator_rejects_bls_compress_byte_function_arity" >::
+      test_generator_rejects_bls_compress_byte_function_arity;
+    "generator_rejects_bls_compress_byte_function_bad_bytes" >::
+      test_generator_rejects_bls_compress_byte_function_bad_bytes;
+    "generator_rejects_bls_compress_byte_function_wrong_group" >::
+      test_generator_rejects_bls_compress_byte_function_wrong_group;
     "generator_rejects_unsupported_bool_function_predicate" >::
       test_generator_rejects_unsupported_bool_function_predicate;
     "generator_rejects_length_bytestring_arity_theorem_operand" >::
