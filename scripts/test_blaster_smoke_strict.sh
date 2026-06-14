@@ -131,6 +131,12 @@ build_smoke \
   "$TMPDIR/blaster-signature-bool-function-predicate-smoke"
 
 build_smoke \
+  "bls-bool-function-predicate" \
+  "$REPO_ROOT/test/contracts/blaster_bls_bool_function_predicate_theorem_test.cabol" \
+  "blaster_bls_bool_function_predicate_theorem_test" \
+  "$TMPDIR/blaster-bls-bool-function-predicate-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \

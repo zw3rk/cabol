@@ -1611,6 +1611,86 @@ let lean_signature_bool_function_name name =
       Some "PlutusCore.Crypto.Secp256k1.verifySchnorrSecp256k1Signature"
   | _ -> None
 
+let is_bls_g1_uncompress_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G1-UNCOMPRESS" | "BLS12_381_G1_UNCOMPRESS" -> true
+  | _ -> false
+
+let is_bls_g1_hash_to_group_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G1-HASHTOGROUP" | "BLS12_381_G1_HASHTOGROUP" -> true
+  | _ -> false
+
+let is_bls_g1_add_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD" -> true
+  | _ -> false
+
+let is_bls_g1_neg_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G1-NEG" | "BLS12_381_G1_NEG" -> true
+  | _ -> false
+
+let is_bls_g1_scalar_mul_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G1-SCALARMUL" | "BLS12_381_G1_SCALARMUL" -> true
+  | _ -> false
+
+let is_bls_g1_equal_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G1-EQUAL" | "BLS12_381_G1_EQUAL" -> true
+  | _ -> false
+
+let is_bls_g2_uncompress_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G2-UNCOMPRESS" | "BLS12_381_G2_UNCOMPRESS" -> true
+  | _ -> false
+
+let is_bls_g2_hash_to_group_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G2-HASHTOGROUP" | "BLS12_381_G2_HASHTOGROUP" -> true
+  | _ -> false
+
+let is_bls_g2_add_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G2-ADD" | "BLS12_381_G2_ADD" -> true
+  | _ -> false
+
+let is_bls_g2_neg_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G2-NEG" | "BLS12_381_G2_NEG" -> true
+  | _ -> false
+
+let is_bls_g2_scalar_mul_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G2-SCALARMUL" | "BLS12_381_G2_SCALARMUL" -> true
+  | _ -> false
+
+let is_bls_g2_equal_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-G2-EQUAL" | "BLS12_381_G2_EQUAL" -> true
+  | _ -> false
+
+let is_bls_miller_loop_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-MILLERLOOP" | "BLS12_381_MILLERLOOP" -> true
+  | _ -> false
+
+let is_bls_mul_ml_result_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-MULMLRESULT" | "BLS12_381_MULMLRESULT" -> true
+  | _ -> false
+
+let is_bls_final_verify_function_name name =
+  match String.uppercase_ascii name with
+  | "BLS12-381-FINALVERIFY" | "BLS12_381_FINALVERIFY" -> true
+  | _ -> false
+
+let is_bls_bool_function_name name =
+  is_bls_g1_equal_function_name name
+  || is_bls_g2_equal_function_name name
+  || is_bls_final_verify_function_name name
+
 let is_data_constr_tag_function_name name =
   match String.uppercase_ascii name with
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
@@ -2014,12 +2094,170 @@ let lean_byte_function_expr name args =
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
            name)
 
+let lean_bls_bind2 left_expr right_expr result_expr =
+  Printf.sprintf
+    "(match %s with\n   | Except.ok left =>\n     match %s with\n     | Except.ok right => Except.ok (%s)\n     | Except.error err => Except.error err\n   | Except.error err => Except.error err)"
+    left_expr
+    right_expr
+    result_expr
+
+let rec lean_bls_g1_except_expr operand =
+  match operand with
+  | OpFunctionCall (name, [bytes_arg])
+    when is_bls_g1_uncompress_function_name name ->
+      Printf.sprintf
+        "PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_uncompress (%s)"
+        (lean_bytes_operand bytes_arg)
+  | OpFunctionCall (name, [message; dst])
+    when is_bls_g1_hash_to_group_function_name name ->
+      Printf.sprintf
+        "PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_hashToGroup (%s) (%s)"
+        (lean_bytes_operand message)
+        (lean_bytes_operand dst)
+  | OpFunctionCall (name, [left; right])
+    when is_bls_g1_add_function_name name ->
+      lean_bls_bind2
+        (lean_bls_g1_except_expr left)
+        (lean_bls_g1_except_expr right)
+        "PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_add left right"
+  | OpFunctionCall (name, [arg])
+    when is_bls_g1_neg_function_name name ->
+      Printf.sprintf
+        "(match %s with\n   | Except.ok value => Except.ok (PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_neg value)\n   | Except.error err => Except.error err)"
+        (lean_bls_g1_except_expr arg)
+  | OpFunctionCall (name, [scalar; point])
+    when is_bls_g1_scalar_mul_function_name name ->
+      Printf.sprintf
+        "(match %s with\n   | Except.ok value => Except.ok (PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_scalarMul (%s) value)\n   | Except.error err => Except.error err)"
+        (lean_bls_g1_except_expr point)
+        (lean_integer_operand scalar)
+  | OpFunctionCall (name, _) ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not supported as a BLS12-381 G1 theorem operand"
+           name)
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as a BLS12-381 G1 theorem operand, but only BLS12-381 G1 FUNCTION calls are supported"
+           (show_operand operand))
+
+and lean_bls_g2_except_expr operand =
+  match operand with
+  | OpFunctionCall (name, [bytes_arg])
+    when is_bls_g2_uncompress_function_name name ->
+      Printf.sprintf
+        "PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_uncompress (%s)"
+        (lean_bytes_operand bytes_arg)
+  | OpFunctionCall (name, [message; dst])
+    when is_bls_g2_hash_to_group_function_name name ->
+      Printf.sprintf
+        "PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_hashToGroup (%s) (%s)"
+        (lean_bytes_operand message)
+        (lean_bytes_operand dst)
+  | OpFunctionCall (name, [left; right])
+    when is_bls_g2_add_function_name name ->
+      lean_bls_bind2
+        (lean_bls_g2_except_expr left)
+        (lean_bls_g2_except_expr right)
+        "PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_add left right"
+  | OpFunctionCall (name, [arg])
+    when is_bls_g2_neg_function_name name ->
+      Printf.sprintf
+        "(match %s with\n   | Except.ok value => Except.ok (PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_neg value)\n   | Except.error err => Except.error err)"
+        (lean_bls_g2_except_expr arg)
+  | OpFunctionCall (name, [scalar; point])
+    when is_bls_g2_scalar_mul_function_name name ->
+      Printf.sprintf
+        "(match %s with\n   | Except.ok value => Except.ok (PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_scalarMul (%s) value)\n   | Except.error err => Except.error err)"
+        (lean_bls_g2_except_expr point)
+        (lean_integer_operand scalar)
+  | OpFunctionCall (name, _) ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not supported as a BLS12-381 G2 theorem operand"
+           name)
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as a BLS12-381 G2 theorem operand, but only BLS12-381 G2 FUNCTION calls are supported"
+           (show_operand operand))
+
+and lean_bls_ml_except_expr operand =
+  match operand with
+  | OpFunctionCall (name, [g1; g2])
+    when is_bls_miller_loop_function_name name ->
+      lean_bls_bind2
+        (lean_bls_g1_except_expr g1)
+        (lean_bls_g2_except_expr g2)
+        "PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_millerLoop left right"
+  | OpFunctionCall (name, [left; right])
+    when is_bls_mul_ml_result_function_name name ->
+      lean_bls_bind2
+        (lean_bls_ml_except_expr left)
+        (lean_bls_ml_except_expr right)
+        "PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_mulMlResult left right"
+  | OpFunctionCall (name, _) ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not supported as a BLS12-381 Miller-loop theorem operand"
+           name)
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as a BLS12-381 Miller-loop theorem operand, but only BLS12-381 pairing FUNCTION calls are supported"
+           (show_operand operand))
+
+let lean_bls_bool_except_expr name args =
+  if is_bls_g1_equal_function_name name then begin
+    match args with
+    | [left; right] ->
+        lean_bls_bind2
+          (lean_bls_g1_except_expr left)
+          (lean_bls_g1_except_expr right)
+          "PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_equal left right"
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
+             name)
+  end else if is_bls_g2_equal_function_name name then begin
+    match args with
+    | [left; right] ->
+        lean_bls_bind2
+          (lean_bls_g2_except_expr left)
+          (lean_bls_g2_except_expr right)
+          "PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_equal left right"
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
+             name)
+  end else if is_bls_final_verify_function_name name then begin
+    match args with
+    | [left; right] ->
+        lean_bls_bind2
+          (lean_bls_ml_except_expr left)
+          (lean_bls_ml_except_expr right)
+          "PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_finalVerify left right"
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
+             name)
+  end else
+    failwith
+      (Printf.sprintf
+         "Blaster theorem FUNCTION %s is not yet supported as a boolean theorem predicate"
+         name)
+
 let lean_bool_function_prop_expr name args expected =
   match (is_test_bit_bytestring_function_name name,
          lean_bool_bytestring_function_name name,
          lean_signature_bool_function_name name,
+         is_bls_bool_function_name name,
          args) with
-  | true, _, _, [bytes_arg; index] ->
+  | true, _, _, _, [bytes_arg; index] ->
       let bit_expr =
         Printf.sprintf "PlutusCore.Bitwise.readBit (%s) (%s)"
         (lean_raw_bytes_operand bytes_arg)
@@ -2033,12 +2271,12 @@ let lean_bool_function_prop_expr name args expected =
         Printf.sprintf
           "(match %s with\n   | .ok value => if value then False else True\n   | .error _ => False)"
           bit_expr
-  | true, _, _, _ ->
+  | true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
            name)
-  | false, Some lean_name, _, [left; right] ->
+  | false, Some lean_name, _, _, [left; right] ->
       let bool_expr =
         Printf.sprintf "%s (%s) (%s)"
           lean_name
@@ -2047,12 +2285,12 @@ let lean_bool_function_prop_expr name args expected =
       in
       if expected then Printf.sprintf "cabolBoolHolds (%s)" bool_expr
       else Printf.sprintf "if %s then False else True" bool_expr
-  | false, Some _, _, _ ->
+  | false, Some _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
            name)
-  | false, None, Some lean_name, [public_key; message; signature] ->
+  | false, None, Some lean_name, _, [public_key; message; signature] ->
       let signature_expr =
         Printf.sprintf "%s (%s) (%s) (%s)"
           lean_name
@@ -2068,12 +2306,22 @@ let lean_bool_function_prop_expr name args expected =
         Printf.sprintf
           "(match %s with\n   | .ok value => if value then False else True\n   | .error _ => False)"
           signature_expr
-  | false, None, Some _, _ ->
+  | false, None, Some _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a boolean theorem predicate"
            name)
-  | false, None, None, _ ->
+  | false, None, None, true, _ ->
+      let bls_expr = lean_bls_bool_except_expr name args in
+      if expected then
+        Printf.sprintf
+          "(match %s with\n   | Except.ok value => cabolBoolHolds value\n   | Except.error _ => False)"
+          bls_expr
+      else
+        Printf.sprintf
+          "(match %s with\n   | Except.ok value => if value then False else True\n   | Except.error _ => False)"
+          bls_expr
+  | false, None, None, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported as a boolean theorem predicate"
@@ -2208,6 +2456,93 @@ let data_placeholders_of_operand operand =
   match operand with
   | OpLiteral _ | OpInteger _ -> []
   | _ -> [operand]
+
+let rec bls_g1_placeholders_of_operand operand =
+  match operand with
+  | OpFunctionCall (name, [bytes_arg])
+    when is_bls_g1_uncompress_function_name name ->
+      (bytes_placeholders_of_operand bytes_arg, [])
+  | OpFunctionCall (name, [message; dst])
+    when is_bls_g1_hash_to_group_function_name name ->
+      (bytes_placeholders_of_operand message
+       @ bytes_placeholders_of_operand dst,
+       [])
+  | OpFunctionCall (name, [left; right])
+    when is_bls_g1_add_function_name name ->
+      let left_bytes, left_ints = bls_g1_placeholders_of_operand left in
+      let right_bytes, right_ints = bls_g1_placeholders_of_operand right in
+      (left_bytes @ right_bytes, left_ints @ right_ints)
+  | OpFunctionCall (name, [arg])
+    when is_bls_g1_neg_function_name name ->
+      bls_g1_placeholders_of_operand arg
+  | OpFunctionCall (name, [scalar; point])
+    when is_bls_g1_scalar_mul_function_name name ->
+      let bytes, ints = bls_g1_placeholders_of_operand point in
+      (bytes, integer_placeholders_of_operand scalar @ ints)
+  | _ -> ([], [])
+
+and bls_g2_placeholders_of_operand operand =
+  match operand with
+  | OpFunctionCall (name, [bytes_arg])
+    when is_bls_g2_uncompress_function_name name ->
+      (bytes_placeholders_of_operand bytes_arg, [])
+  | OpFunctionCall (name, [message; dst])
+    when is_bls_g2_hash_to_group_function_name name ->
+      (bytes_placeholders_of_operand message
+       @ bytes_placeholders_of_operand dst,
+       [])
+  | OpFunctionCall (name, [left; right])
+    when is_bls_g2_add_function_name name ->
+      let left_bytes, left_ints = bls_g2_placeholders_of_operand left in
+      let right_bytes, right_ints = bls_g2_placeholders_of_operand right in
+      (left_bytes @ right_bytes, left_ints @ right_ints)
+  | OpFunctionCall (name, [arg])
+    when is_bls_g2_neg_function_name name ->
+      bls_g2_placeholders_of_operand arg
+  | OpFunctionCall (name, [scalar; point])
+    when is_bls_g2_scalar_mul_function_name name ->
+      let bytes, ints = bls_g2_placeholders_of_operand point in
+      (bytes, integer_placeholders_of_operand scalar @ ints)
+  | _ -> ([], [])
+
+and bls_ml_placeholders_of_operand operand =
+  match operand with
+  | OpFunctionCall (name, [g1; g2])
+    when is_bls_miller_loop_function_name name ->
+      let g1_bytes, g1_ints = bls_g1_placeholders_of_operand g1 in
+      let g2_bytes, g2_ints = bls_g2_placeholders_of_operand g2 in
+      (g1_bytes @ g2_bytes, g1_ints @ g2_ints)
+  | OpFunctionCall (name, [left; right])
+    when is_bls_mul_ml_result_function_name name ->
+      let left_bytes, left_ints = bls_ml_placeholders_of_operand left in
+      let right_bytes, right_ints = bls_ml_placeholders_of_operand right in
+      (left_bytes @ right_bytes, left_ints @ right_ints)
+  | _ -> ([], [])
+
+let bls_bool_placeholders_of_function name args =
+  if is_bls_g1_equal_function_name name then begin
+    match args with
+    | [left; right] ->
+        let left_bytes, left_ints = bls_g1_placeholders_of_operand left in
+        let right_bytes, right_ints = bls_g1_placeholders_of_operand right in
+        (left_bytes @ right_bytes, left_ints @ right_ints)
+    | _ -> ([], [])
+  end else if is_bls_g2_equal_function_name name then begin
+    match args with
+    | [left; right] ->
+        let left_bytes, left_ints = bls_g2_placeholders_of_operand left in
+        let right_bytes, right_ints = bls_g2_placeholders_of_operand right in
+        (left_bytes @ right_bytes, left_ints @ right_ints)
+    | _ -> ([], [])
+  end else if is_bls_final_verify_function_name name then begin
+    match args with
+    | [left; right] ->
+        let left_bytes, left_ints = bls_ml_placeholders_of_operand left in
+        let right_bytes, right_ints = bls_ml_placeholders_of_operand right in
+        (left_bytes @ right_bytes, left_ints @ right_ints)
+    | _ -> ([], [])
+  end else
+    ([], [])
 
 let script_hash_placeholders_of_operand operand =
   match operand with
@@ -2833,6 +3168,10 @@ let placeholders_for_predicate ~program = function
                 @ bytes_placeholders_of_operand message
                 @ bytes_placeholders_of_operand signature,
             [], [], [], [], [])
+       | OpFunctionCall (name, args)
+         when is_bls_bool_function_name name ->
+           let bytes, ints = bls_bool_placeholders_of_function name args in
+           ([], bytes, [], ints, [], [], [])
        | OpFunctionCall _ -> ([], [], [], [], [], [], [])
        | _ -> ([], [], [], [], [], [], []))
   | BlasterTransactionSignedBy operand -> ([operand], [], [], [], [], [], [])
@@ -4365,6 +4704,225 @@ let validate_pubkey_operand program theorem operand =
                           validate_unsupported_operand_for_theorem program theorem ~operand
                             ~expected:"PubKeyHash"))))
 
+let rec validate_bls_g1_operand program theorem operand =
+  match operand with
+  | OpFunctionCall (name, args)
+    when is_bls_g1_uncompress_function_name name ->
+      (match args with
+       | [bytes_arg] -> validate_bytes_operand program theorem bytes_arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G1 theorem operand, but FUNCTION %s expects 1 argument"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g1_hash_to_group_function_name name ->
+      (match args with
+       | [message; dst] ->
+           validate_bytes_operand program theorem message;
+           validate_bytes_operand program theorem dst
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G1 theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g1_add_function_name name ->
+      (match args with
+       | [left; right] ->
+           validate_bls_g1_operand program theorem left;
+           validate_bls_g1_operand program theorem right
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G1 theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g1_neg_function_name name ->
+      (match args with
+       | [arg] -> validate_bls_g1_operand program theorem arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G1 theorem operand, but FUNCTION %s expects 1 argument"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g1_scalar_mul_function_name name ->
+      (match args with
+       | [scalar; point] ->
+           validate_integer_operand program theorem scalar;
+           validate_bls_g1_operand program theorem point
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G1 theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, _) ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a BLS12-381 G1 theorem operand, but FUNCTION %s is not supported as a BLS12-381 G1 theorem operand"
+           (show_operand operand)
+           name)
+  | _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a BLS12-381 G1 theorem operand, but only BLS12-381 G1 FUNCTION calls are supported"
+           (show_operand operand))
+
+and validate_bls_g2_operand program theorem operand =
+  match operand with
+  | OpFunctionCall (name, args)
+    when is_bls_g2_uncompress_function_name name ->
+      (match args with
+       | [bytes_arg] -> validate_bytes_operand program theorem bytes_arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G2 theorem operand, but FUNCTION %s expects 1 argument"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g2_hash_to_group_function_name name ->
+      (match args with
+       | [message; dst] ->
+           validate_bytes_operand program theorem message;
+           validate_bytes_operand program theorem dst
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G2 theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g2_add_function_name name ->
+      (match args with
+       | [left; right] ->
+           validate_bls_g2_operand program theorem left;
+           validate_bls_g2_operand program theorem right
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G2 theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g2_neg_function_name name ->
+      (match args with
+       | [arg] -> validate_bls_g2_operand program theorem arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G2 theorem operand, but FUNCTION %s expects 1 argument"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_g2_scalar_mul_function_name name ->
+      (match args with
+       | [scalar; point] ->
+           validate_integer_operand program theorem scalar;
+           validate_bls_g2_operand program theorem point
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 G2 theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, _) ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a BLS12-381 G2 theorem operand, but FUNCTION %s is not supported as a BLS12-381 G2 theorem operand"
+           (show_operand operand)
+           name)
+  | _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a BLS12-381 G2 theorem operand, but only BLS12-381 G2 FUNCTION calls are supported"
+           (show_operand operand))
+
+and validate_bls_ml_operand program theorem operand =
+  match operand with
+  | OpFunctionCall (name, args)
+    when is_bls_miller_loop_function_name name ->
+      (match args with
+       | [g1; g2] ->
+           validate_bls_g1_operand program theorem g1;
+           validate_bls_g2_operand program theorem g2
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 Miller-loop theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, args)
+    when is_bls_mul_ml_result_function_name name ->
+      (match args with
+       | [left; right] ->
+           validate_bls_ml_operand program theorem left;
+           validate_bls_ml_operand program theorem right
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a BLS12-381 Miller-loop theorem operand, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, _) ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a BLS12-381 Miller-loop theorem operand, but FUNCTION %s is not supported as a BLS12-381 Miller-loop theorem operand"
+           (show_operand operand)
+           name)
+  | _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a BLS12-381 Miller-loop theorem operand, but only BLS12-381 pairing FUNCTION calls are supported"
+           (show_operand operand))
+
+let validate_bls_bool_function_operand program theorem operand name args =
+  if is_bls_g1_equal_function_name name then begin
+    match args with
+    | [left; right] ->
+        validate_bls_g1_operand program theorem left;
+        validate_bls_g1_operand program theorem right
+    | _ ->
+        fail_theorem_operand_validation theorem
+          (Printf.sprintf
+             "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
+             (show_operand operand)
+             name)
+  end else if is_bls_g2_equal_function_name name then begin
+    match args with
+    | [left; right] ->
+        validate_bls_g2_operand program theorem left;
+        validate_bls_g2_operand program theorem right
+    | _ ->
+        fail_theorem_operand_validation theorem
+          (Printf.sprintf
+             "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
+             (show_operand operand)
+             name)
+  end else if is_bls_final_verify_function_name name then begin
+    match args with
+    | [left; right] ->
+        validate_bls_ml_operand program theorem left;
+        validate_bls_ml_operand program theorem right
+    | _ ->
+        fail_theorem_operand_validation theorem
+          (Printf.sprintf
+             "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
+             (show_operand operand)
+             name)
+  end else
+    fail_theorem_operand_validation theorem
+      (Printf.sprintf
+         "operand %s is used as a boolean theorem predicate, but FUNCTION %s is not yet supported as a boolean theorem predicate"
+         (show_operand operand)
+         name)
+
 let validate_bool_function_operand program theorem operand =
   match operand with
   | OpFunctionCall (name, args)
@@ -4404,6 +4962,9 @@ let validate_bool_function_operand program theorem operand =
                 "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 3 arguments"
                 (show_operand operand)
                 name))
+  | OpFunctionCall (name, args)
+    when is_bls_bool_function_name name ->
+      validate_bls_bool_function_operand program theorem operand name args
   | OpFunctionCall (name, _) ->
       fail_theorem_operand_validation theorem
         (Printf.sprintf
@@ -5574,6 +6135,7 @@ import PlutusCore.Data
 import PlutusCore.Crypto.Hash
 import PlutusCore.Crypto.Ed25519
 import PlutusCore.Crypto.Secp256k1
+import PlutusCore.Crypto.BLS12_381
 import PlutusCore.Cbor
 import PlutusCore.Integer
 import PlutusCore.ByteString

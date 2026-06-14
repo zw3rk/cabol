@@ -1503,7 +1503,19 @@ Current 2026-06-05 syntax / maintenance round:
     `VERIFY-SCHNORR-SECP256K1-SIGNATURE` validate their public-key,
     message, and signature byte operands and emit Prop-level matches
     over Blaster's Ed25519 / secp256k1 verification functions; `.error`
-    results satisfy neither `IS TRUE` nor `IS FALSE`. The
+    results satisfy neither `IS TRUE` nor `IS FALSE`. BLS12-381
+    boolean theorem predicates now support `BLS12-381-G1-EQUAL`,
+    `BLS12-381-G2-EQUAL`, and `BLS12-381-FINALVERIFY` through the same
+    `FUNCTION ... IS TRUE` / `IS FALSE` theorem shape, including nested
+    `UNCOMPRESS`, `HASHTOGROUP`, `ADD`, `NEG`, `SCALARMUL`,
+    `MILLERLOOP`, and `MULMLRESULT` expressions. Generated Lean uses
+    explicit `Except.ok` / `Except.error` propagation so malformed BLS
+    inputs satisfy neither truth value; the
+    `blaster_bls_bool_function_predicate_theorem_test` fixture
+    is in the strict smoke list and reaches Blaster `Valid` for
+    `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`
+    against the pinned Blaster dependencies. The
     `blaster_signature_bool_function_predicate_theorem_test` fixture is
     promoted to strict smoke coverage and reaches Blaster `Valid` for
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

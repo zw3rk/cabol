@@ -567,6 +567,15 @@ TRUE` / `IS FALSE`, validating all three byte operands and lowering to
 Prop-level matches over Blaster's Ed25519 / secp256k1 verification
 functions; malformed-input `.error` results satisfy neither truth
 value.
+BLS12-381 Bool-returning theorem predicates now support
+`FUNCTION BLS12-381-G1-EQUAL(left, right) IS TRUE` / `IS FALSE`,
+`FUNCTION BLS12-381-G2-EQUAL(left, right) IS TRUE` / `IS FALSE`, and
+`FUNCTION BLS12-381-FINALVERIFY(left, right) IS TRUE` / `IS FALSE`.
+The lowering accepts nested G1, G2, and Miller-loop expressions using
+`UNCOMPRESS`, `HASHTOGROUP`, `ADD`, `NEG`, `SCALARMUL`,
+`MILLERLOOP`, and `MULMLRESULT`, propagates Blaster's `Except`
+results explicitly, and treats malformed BLS inputs as satisfying
+neither truth value.
 It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
 `cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`
@@ -580,10 +589,12 @@ It emits shared
 `blaster_bitwise_bytestring_function_theorem_test`, plus
 `blaster_bool_function_predicate_theorem_test` and
 `blaster_bytestring_bool_function_predicate_theorem_test`, plus
-`blaster_signature_bool_function_predicate_theorem_test`, cover
+`blaster_signature_bool_function_predicate_theorem_test`, plus
+`blaster_bls_bool_function_predicate_theorem_test`, cover
 generated Lean, manifest metadata, and focused Lake Spec/Obligations
-typechecking; the signature boolean predicate fixture is also in the
-strict smoke list and reaches Blaster `Valid` for
+typechecking; the signature boolean predicate fixture and the BLS
+boolean predicate fixture are also in the strict smoke list and reach
+Blaster `Valid` for
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`.
 The

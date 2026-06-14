@@ -2907,6 +2907,83 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster signature-bool-function-predicate theorem fixture generation${NC}"
 
+bls_bool_function_predicate_src="test/contracts/blaster_bls_bool_function_predicate_theorem_test.cabol"
+bls_bool_function_predicate_uplc="$TMPDIR/blaster_bls_bool_function_predicate_theorem_test.uplc"
+bls_bool_function_predicate_project="$TMPDIR/blaster-bls-bool-function-predicate"
+bls_bool_function_predicate_spec="$bls_bool_function_predicate_project/CabolBlaster/Spec.lean"
+bls_bool_function_predicate_theorems="$bls_bool_function_predicate_project/CabolBlaster/Theorems.lean"
+bls_bool_function_predicate_manifest="$bls_bool_function_predicate_project/manifest.json"
+
+"$CABOL" compile "$bls_bool_function_predicate_src" -o "$bls_bool_function_predicate_uplc" --blaster "$bls_bool_function_predicate_project" >/dev/null
+
+for path in \
+  "$bls_bool_function_predicate_project/lakefile.lean" \
+  "$bls_bool_function_predicate_project/lean-toolchain" \
+  "$bls_bool_function_predicate_project/CabolBlaster.lean" \
+  "$bls_bool_function_predicate_project/artifacts/blaster_bls_bool_function_predicate_theorem_test.uplc" \
+  "$bls_bool_function_predicate_project/artifacts/blaster_bls_bool_function_predicate_theorem_test.flat" \
+  "$bls_bool_function_predicate_project/artifacts/blaster_bls_bool_function_predicate_theorem_test.single-cbor.hex" \
+  "$bls_bool_function_predicate_spec" \
+  "$bls_bool_function_predicate_theorems" \
+  "$bls_bool_function_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster BLS-bool-function-predicate artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import PlutusCore.Crypto.BLS12_381' \
+  'def cabolBytes_g1_bytes (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_g2_bytes (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_message_bytes (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_dst_bytes (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolInteger_factor_of_spend_redeemer (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF -- "$expected" "$bls_bool_function_predicate_spec"; then
+    echo -e "${RED}missing BLS-bool-function-predicate Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bls_bool_function_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem bls_predicates_imply_accepts' \
+  'match PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_uncompress (cabolBytes_g1_bytes ctx) with' \
+  'Except.ok (PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_scalarMul (cabolInteger_factor_of_spend_redeemer ctx) value)' \
+  'Except.ok (PlutusCore.Crypto.BLS12_381.G1.bls12_381_G1_equal left right)' \
+  'Except.ok (PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_neg value)' \
+  'Except.ok (PlutusCore.Crypto.BLS12_381.G2.bls12_381_G2_equal left right)' \
+  'PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_millerLoop left right' \
+  'PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_mulMlResult left right' \
+  'Except.ok (PlutusCore.Crypto.BLS12_381.Pairing.bls12_381_finalVerify left right)' \
+  '| Except.error _ => False' \
+  'isSuccessful (applied_blaster_bls_bool_function_predicate_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$bls_bool_function_predicate_theorems"; then
+    echo -e "${RED}missing BLS-bool-function-predicate Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bls_bool_function_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-BLS-BOOL-FUNCTION-PREDICATE-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_bls_bool_function_predicate_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_bls_bool_function_predicate_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"leanName": "bls_predicates_imply_accepts"'
+do
+  if ! grep -qF -- "$expected" "$bls_bool_function_predicate_manifest"; then
+    echo -e "${RED}missing BLS-bool-function-predicate manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bls_bool_function_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster BLS-bool-function-predicate theorem fixture generation${NC}"
+
 data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
 data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
 data_field_function_project="$TMPDIR/blaster-data-field-function"
