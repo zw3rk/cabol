@@ -814,6 +814,7 @@ require_text "$external_parameters_spec" "external-parameters Spec.lean" \
   'opaque cabolInteger_min_fee : ScriptContext -> Integer' \
   'opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash' \
   'opaque cabolData_expected_datum : ScriptContext -> Data' \
+  'opaque cabolDatumHash_expected_datum_hash : ScriptContext -> DatumHash' \
   'opaque cabolData_beneficiary_address : ScriptContext -> Data' \
   'opaque cabolBytes_asset_policy : ScriptContext -> CurrencySymbol' \
   'opaque cabolTokenName_asset_name : ScriptContext -> TokenName' \
@@ -823,6 +824,7 @@ require_text "$external_parameters_obligations" "external-parameters Obligations
   'cabolTxSignedBy (cabolPubKeyHash_expected_signer ctx) ctx' \
   'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee ctx) ctx' \
   'cabolOutputsAtScriptHashDatumFieldEqualsCount (cabolScriptHash_pool_script ctx) 0 (cabolData_expected_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'cabolOutputsAtScriptHashDatumHashCount (cabolScriptHash_pool_script ctx) (cabolDatumHash_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
   'cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
   'cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
   'cabolCurrentRedeemerIs (cabolData_beneficiary_address ctx) ctx' \
@@ -849,6 +851,10 @@ require_text "$external_parameters_manifest" "external-parameters manifest" \
   '"name": "EXPECTED-DATUM"' \
   '"usage": "DATA"' \
   '"leanType": "Data"' \
+  '"name": "EXPECTED-DATUM-HASH"' \
+  '"usage": "DATUM-HASH"' \
+  '"leanName": "cabolDatumHash_expected_datum_hash"' \
+  '"leanType": "DatumHash"' \
   '"name": "BENEFICIARY-ADDRESS"' \
   '"usage": "ADDRESS"' \
   '"leanName": "cabolData_beneficiary_address"' \
@@ -868,6 +874,7 @@ require_text "$external_parameters_readme" "external-parameters README" \
   'Source: `test/contracts/blaster_external_parameters_theorem_test.cabol`' \
   '## Theorem Parameters' \
   '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-SIGNER` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_expected_signer : PubKeyHash`)' \
+  '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-DATUM-HASH` (`USAGE DATUM-HASH`, Lean `cabolDatumHash_expected_datum_hash : DatumHash`)' \
   '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `BENEFICIARY-ADDRESS` (`USAGE ADDRESS`, Lean `cabolData_beneficiary_address : Data`)' \
   '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-UTXO` (`USAGE UTXO-REFERENCE`, Lean `cabolUtxoRef_expected_utxo : TxOutRef`)'
 
@@ -1807,7 +1814,7 @@ done
 for expected in \
   'theorem pool_datum_hash_predicate_implies_accepts' \
   'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'cabolBlasterDiagnostic_pool_datum_hash_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_output_datum_hash_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_pool_datum_hash_predicate_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_pool_datum_hash_predicate_implies_accepts_hypotheses' \
@@ -1824,7 +1831,7 @@ done
 
 for expected in \
   'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
-  'def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
   '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
   'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
   '| .OutputDatumHash actual => actual = expected' \
@@ -1893,13 +1900,13 @@ done
 for expected in \
   'theorem output_script_hash_datum_hash_predicate_implies_accepts' \
   'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'theorem input_script_hash_datum_hash_predicate_implies_accepts' \
   'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 2 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
   'theorem reference_input_script_hash_datum_hash_predicate_implies_accepts' \
   'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 3 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (3) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoReferenceInputs) (3) ->' \
   'isSuccessful (applied_blaster_script_hash_datum_hash_predicate_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$script_hash_datum_hash_predicate_theorems"; then
@@ -1910,7 +1917,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
   '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
   'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
   'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
@@ -2331,13 +2338,13 @@ done
 for expected in \
   'theorem output_address_datum_hash_predicate_implies_accepts' \
   'OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolOutputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'theorem input_address_datum_hash_predicate_implies_accepts' \
   'INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 2 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
   'theorem reference_input_address_datum_hash_predicate_implies_accepts' \
   'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 3 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (3) ->' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoReferenceInputs) (3) ->' \
   'isSuccessful (applied_blaster_address_datum_hash_predicate_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$address_datum_hash_predicate_theorems"; then
@@ -2348,7 +2355,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
   '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
   'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef24"], Data.Constr 1 []]' \
@@ -8897,7 +8904,7 @@ done
 
 for expected in \
   'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
-  'def cabolBytes_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
   'match cabolRedeemerIntegerPathField [1] ctx with' \
@@ -8914,7 +8921,7 @@ done
 
 for forbidden in \
   'opaque cabolScriptHash_pool_script' \
-  'opaque cabolBytes_expected_datum_hash_of_pool_redeemer' \
+  'opaque cabolDatumHash_expected_datum_hash_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
   if grep -qF -- "$forbidden" "$outputs_datum_hash_spec"; then
@@ -8926,7 +8933,7 @@ done
 
 for expected in \
   'theorem spend_success_preserves_pool_datum_hash' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$outputs_datum_hash_theorems"; then
     echo -e "${RED}missing outputs-at-script datum-hash Theorems.lean text:${NC} $expected" >&2
@@ -8964,7 +8971,7 @@ done
 
 for expected in \
   'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
-  'def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
   '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
   'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
   'def cabolOutputsAtScriptHashDatumHashCount'
@@ -8978,7 +8985,7 @@ done
 
 for forbidden in \
   'opaque cabolScriptHash_pool_script' \
-  'opaque cabolBytes_expected_datum_hash' \
+  'opaque cabolDatumHash_expected_datum_hash' \
   'opaque cabolInteger_1'
 do
   if grep -qF -- "$forbidden" "$outputs_selected_datum_hash_spec"; then
@@ -8990,7 +8997,7 @@ done
 
 for expected in \
   'theorem spend_success_preserves_selected_datum_hash' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)'
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoOutputs) (1)'
 do
   if ! grep -qF -- "$expected" "$outputs_selected_datum_hash_theorems"; then
     echo -e "${RED}missing outputs-at-script selected-datum-hash Theorems.lean text:${NC} $expected" >&2
@@ -9028,7 +9035,7 @@ done
 
 for expected in \
   'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
-  'def cabolBytes_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
   'match cabolRedeemerIntegerPathField [1] ctx with' \
@@ -9045,7 +9052,7 @@ done
 
 for forbidden in \
   'opaque cabolScriptHash_pool_script' \
-  'opaque cabolBytes_expected_datum_hash_of_pool_redeemer' \
+  'opaque cabolDatumHash_expected_datum_hash_of_pool_redeemer' \
   'opaque cabolInteger_expected_count_of_pool_redeemer'
 do
   if grep -qF -- "$forbidden" "$inputs_ref_datum_hash_spec"; then
@@ -9059,8 +9066,8 @@ for expected in \
   'theorem spend_success_sees_input_datum_hashes' \
   'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
   'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$inputs_ref_datum_hash_theorems"; then
     echo -e "${RED}missing inputs/reference-inputs datum-hash Theorems.lean text:${NC} $expected" >&2
@@ -9944,7 +9951,7 @@ done
 
 for expected in \
   'def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=' \
-  'def cabolBytes_expected_datum_hash_of_sale_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolDatumHash_expected_datum_hash_of_sale_redeemer (ctx : ScriptContext) : DatumHash :=' \
   'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
   'def cabolInputsAtAddressDatumHashCount' \
@@ -9961,7 +9968,7 @@ done
 
 for forbidden in \
   'opaque cabolData_seller_address_of_sale_datum' \
-  'opaque cabolBytes_expected_datum_hash_of_sale_redeemer' \
+  'opaque cabolDatumHash_expected_datum_hash_of_sale_redeemer' \
   'opaque cabolInteger_expected_count_of_sale_redeemer'
 do
   if grep -qF -- "$forbidden" "$inputs_reference_outputs_address_datum_hash_spec"; then
@@ -9972,9 +9979,9 @@ do
 done
 
 for expected in \
-  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolBytes_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
-  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolBytes_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
-  'cabolIntegerEquals (cabolOutputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolBytes_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
+  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolDatumHash_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolDatumHash_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolDatumHash_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)'
 do
   if ! grep -qF -- "$expected" "$inputs_reference_outputs_address_datum_hash_theorems"; then
     echo -e "${RED}missing inputs/reference-inputs/outputs-at-address datum-hash Theorems.lean text:${NC} $expected" >&2

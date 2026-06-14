@@ -539,9 +539,9 @@ blaster_parameter_kind:
       match String.uppercase_ascii id with
       | "PKH" | "PUBKEY-HASH" | "PUBLIC-KEY-HASH" ->
           BlasterParameterPubKeyHash
-      | "BYTES" | "BYTESTRING" | "POLICY-ID" | "TX-HASH"
-      | "DATUM-HASH" ->
+      | "BYTES" | "BYTESTRING" | "POLICY-ID" | "TX-HASH" ->
           BlasterParameterBytes
+      | "DATUM-HASH" -> BlasterParameterDatumHash
       | "TOKEN-NAME" | "ASSET-NAME" ->
           BlasterParameterTokenName
       | "INTEGER" -> BlasterParameterInteger

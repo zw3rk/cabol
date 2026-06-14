@@ -90,7 +90,7 @@ silently becoming unconstrained opaque Lean declarations. Explicit
 external theorem parameters are available inside a `THEOREM` block as
 `PARAMETER NAME USAGE KIND.`, where `KIND` covers `PUBKEY-HASH`,
 `BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`, `ADDRESS`,
-`SCRIPT-HASH`, and `UTXO-REFERENCE`; these lower to explicit
+`SCRIPT-HASH`, `DATUM-HASH`, and `UTXO-REFERENCE`; these lower to explicit
 `opaque` Lean declarations and are recorded in `manifest.json` with
 source usage, generated Lean name, and Lean type both in per-theorem
 source entries and in the top-level `theoremParameters` registry,
@@ -1988,12 +1988,14 @@ dependencies.
   `SELECT ... ASSIGN TO KEY-HASH ...` are valid `PubKeyHash` operands
   for transaction-signature predicates and valid bytes operands for
   key-hash-shaped predicates such as
-  `CURRENT-VOTER DREP KEY-HASH IS ...`. Selected `POLICY-ID`,
-  `ASSET-NAME`, and `DATUM-HASH` constants are valid bytes operands
-  for Blaster theorem predicates, and selected `ASSET-NAME` constants
-  are valid `TokenName` operands for asset predicates such as
-  `MINT CONTAINING ASSET ...`. Selected `DATUM` constants lower as
-  `Data.B` operands for raw `Data` theorem predicates such as
+  `CURRENT-VOTER DREP KEY-HASH IS ...`. Selected `POLICY-ID` constants
+  are valid bytes operands for Blaster theorem predicates, and selected
+  `ASSET-NAME` constants are valid bytes operands and valid
+  `TokenName` operands for asset predicates such as
+  `MINT CONTAINING ASSET ...`. Selected `DATUM-HASH` constants lower as
+  first-class `DatumHash` operands for `WITH DATUM-HASH ...` predicates.
+  Selected `DATUM` constants lower as `Data.B` operands for raw `Data`
+  theorem predicates such as
   `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`.
   Selected address constants via
   `SELECT ... ASSIGN TO ADDRESS AT SCRIPT-HASH ...` and
@@ -2117,8 +2119,8 @@ dependencies.
   `INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
   `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
   and `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-HASH ... COUNT ...`,
-  with selected script-hash constants and literal or decoder-backed
-  datum-hash bytes operands.
+  with selected script-hash constants and literal, decoder-backed, or
+  explicit `PARAMETER ... USAGE DATUM-HASH` datum-hash operands.
   Certifying theorems can assert
   `CURRENT-CERTIFICATE IS ...`,
   `CURRENT-CERTIFICATE DATA-FIELD N EQUAL TO ...` and

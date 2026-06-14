@@ -1350,6 +1350,9 @@ let placeholder_data_name label =
 let placeholder_script_hash_name label =
   "cabolScriptHash_" ^ lower_lean_name label
 
+let placeholder_datum_hash_name label =
+  "cabolDatumHash_" ^ lower_lean_name label
+
 let placeholder_utxo_name label =
   "cabolUtxoRef_" ^ lower_lean_name label
 
@@ -1371,6 +1374,9 @@ let placeholder_data_operand_name operand =
 let placeholder_script_hash_operand_name operand =
   placeholder_script_hash_name (show_operand operand)
 
+let placeholder_datum_hash_operand_name operand =
+  placeholder_datum_hash_name (show_operand operand)
+
 let placeholder_utxo_operand_name operand =
   placeholder_utxo_name (show_operand operand)
 
@@ -1382,6 +1388,7 @@ let show_blaster_parameter_kind = function
   | BlasterParameterData -> "DATA"
   | BlasterParameterAddress -> "ADDRESS"
   | BlasterParameterScriptHash -> "SCRIPT-HASH"
+  | BlasterParameterDatumHash -> "DATUM-HASH"
   | BlasterParameterTxOutRef -> "UTXO-REFERENCE"
 
 let lean_type_of_blaster_parameter_kind = function
@@ -1392,6 +1399,7 @@ let lean_type_of_blaster_parameter_kind = function
   | BlasterParameterData -> "Data"
   | BlasterParameterAddress -> "Data"
   | BlasterParameterScriptHash -> "ScriptHash"
+  | BlasterParameterDatumHash -> "DatumHash"
   | BlasterParameterTxOutRef -> "TxOutRef"
 
 let external_parameter_placeholder_name parameter =
@@ -1404,6 +1412,7 @@ let external_parameter_placeholder_name parameter =
   | BlasterParameterData -> placeholder_data_operand_name operand
   | BlasterParameterAddress -> placeholder_data_operand_name operand
   | BlasterParameterScriptHash -> placeholder_script_hash_operand_name operand
+  | BlasterParameterDatumHash -> placeholder_datum_hash_operand_name operand
   | BlasterParameterTxOutRef -> placeholder_utxo_operand_name operand
 
 let blaster_theorem_parameters program =
@@ -1500,6 +1509,14 @@ let selected_asset_name_operand_name program = function
        | _ -> None)
   | _ -> None
 
+let selected_datum_hash_operand_name program = function
+  | OpIdentifier id ->
+      (match find_selected_byte_constant program id with
+       | Some (_, SelectDatumHash, _) ->
+           Some ("cabolDatumHash_" ^ lower_lean_name id)
+       | _ -> None)
+  | _ -> None
+
 let lean_script_hash_operand program operand =
   match operand with
   | OpLiteral s -> lean_string s
@@ -1512,6 +1529,19 @@ let lean_script_hash_operand program operand =
       (match selected_script_hash_operand_name program operand with
        | Some name -> name
        | None -> "(" ^ placeholder_script_hash_operand_name operand ^ " ctx)")
+
+let lean_datum_hash_operand program operand =
+  match operand with
+  | OpLiteral s -> lean_string s
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as DatumHash, but integer literals are not datum hashes"
+           (show_operand operand))
+  | _ ->
+      (match selected_datum_hash_operand_name program operand with
+       | Some name -> name
+       | None -> placeholder_datum_hash_operand_name operand ^ " ctx")
 
 let lean_utxo_operand program operand =
   match selected_utxo_operand_name program operand with
@@ -1555,6 +1585,16 @@ let script_hash_placeholders_of_operand operand =
       failwith
         (Printf.sprintf
            "Blaster theorem operand %s is used as ScriptHash, but integer literals are not bytes"
+           (show_operand operand))
+  | _ -> [operand]
+
+let datum_hash_placeholders_of_operand operand =
+  match operand with
+  | OpLiteral _ -> []
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as DatumHash, but integer literals are not datum hashes"
            (show_operand operand))
   | _ -> [operand]
 
@@ -2279,18 +2319,18 @@ let placeholders_for_predicate ~program = function
        List.concat_map data_placeholders_of_operand replacement_operands)
   | BlasterInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
-      ([], bytes_placeholders_of_operand expected, [],
-       integer_placeholders_of_operand count, [],
+      let _ = datum_hash_placeholders_of_operand expected in
+      ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
   | BlasterReferenceInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
-      ([], bytes_placeholders_of_operand expected, [],
-       integer_placeholders_of_operand count, [],
+      let _ = datum_hash_placeholders_of_operand expected in
+      ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
-      ([], bytes_placeholders_of_operand expected, [],
-       integer_placeholders_of_operand count, [],
+      let _ = datum_hash_placeholders_of_operand expected in
+      ([], [], [], integer_placeholders_of_operand count, [],
        script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
@@ -2412,8 +2452,8 @@ let placeholders_for_predicate ~program = function
       (address, expected, count)
   | BlasterOutputsAtAddressDatumHashCount
       (address, expected, count) ->
-      ([], bytes_placeholders_of_operand expected, [],
-       integer_placeholders_of_operand count, [],
+      let _ = datum_hash_placeholders_of_operand expected in
+      ([], [], [], integer_placeholders_of_operand count, [],
        [], data_placeholders_of_operand address)
   | BlasterCurrentDatumIs expected ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
@@ -2542,6 +2582,25 @@ let placeholders_for_theorem ~program theorem =
            (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
             u @ utxos, s @ scripts, d @ datas))
         ([], [], [], [], [], [], []) predicates
+
+let datum_hash_placeholders_for_predicate = function
+  | BlasterInputsAtScriptHashDatumHashCount (_, expected, _)
+  | BlasterReferenceInputsAtScriptHashDatumHashCount (_, expected, _)
+  | BlasterOutputsAtScriptHashDatumHashCount (_, expected, _)
+  | BlasterInputsAtAddressDatumHashCount (_, expected, _)
+  | BlasterReferenceInputsAtAddressDatumHashCount (_, expected, _)
+  | BlasterOutputsAtAddressDatumHashCount (_, expected, _) ->
+      datum_hash_placeholders_of_operand expected
+  | _ -> []
+
+let datum_hash_placeholders_for_theorem theorem =
+  let predicates =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies predicates
+    | BlasterPredicatesImplyAccepts predicates ->
+        predicates
+  in
+  predicates |> List.concat_map datum_hash_placeholders_for_predicate
 
 let address_operands_for_predicate = function
   | BlasterInputsAtAddressCount (address, _)
@@ -2733,7 +2792,11 @@ let referenced_fields_for_predicate ~program predicate =
   let pkhs, bytes, token_names, ints, utxos, scripts, datas =
     placeholders_for_predicate ~program predicate
   in
-  let operands = pkhs @ bytes @ token_names @ ints @ utxos @ scripts @ datas in
+  let datum_hashes = datum_hash_placeholders_for_predicate predicate in
+  let operands =
+    pkhs @ bytes @ token_names @ ints @ utxos @ scripts @ datas
+    @ datum_hashes
+  in
   List.concat_map (referenced_fields_for_operand program) operands
   @ datum_from_source_fields program predicate
 
@@ -2987,6 +3050,13 @@ let placeholders_for_program program =
        unique_operands token_names, unique_operands ints, unique_operands utxos,
        unique_operands scripts, unique_operands datas)
 
+let datum_hash_placeholders_for_program program =
+  program.verification.node.blaster_theorems
+  |> List.concat_map (fun theorem ->
+       datum_hash_placeholders_for_theorem theorem.node)
+  |> List.sort_uniq
+       (fun a b -> String.compare (show_operand a) (show_operand b))
+
 let fail_theorem_operand_validation theorem message =
   failwith
     (with_source_location theorem.loc
@@ -3170,6 +3240,46 @@ let validate_script_hash_operand program theorem operand =
                  | None ->
                      validate_unsupported_operand_for_theorem theorem ~operand
                        ~expected:"ScriptHash"))))
+
+let validate_datum_hash_operand program theorem operand =
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as DatumHash, but integer literals are not datum hashes"
+           (show_operand operand))
+  | _ ->
+      (match selected_datum_hash_operand_name program operand with
+       | Some _ -> ()
+       | None ->
+           (match operand with
+            | OpIdentifier id ->
+                (match find_selected_byte_constant program id with
+                 | Some (_, kind, _) ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"DatumHash" (SelectedByteConstant kind)
+                 | None -> ())
+            | _ -> ());
+           match theorem_field_for_operand program operand with
+           | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+           | Some { theorem_field_kind; _ } ->
+               validate_field_kind_for_theorem theorem ~operand
+                 ~expected:"DatumHash" theorem_field_kind
+           | None ->
+               (match external_parameter_kind_of_operand program operand with
+                | Some BlasterParameterDatumHash -> ()
+                | Some kind ->
+                    validate_external_parameter_for_theorem theorem ~operand
+                      ~expected:"DatumHash" kind
+                | None ->
+               (match selected_binding_kind_of_operand program operand with
+                | Some selected_kind ->
+                    validate_selected_kind_for_theorem theorem ~operand
+                      ~expected:"DatumHash" selected_kind
+                | None ->
+                    validate_unsupported_operand_for_theorem theorem ~operand
+                      ~expected:"DatumHash")))
 
 let validate_data_operand program theorem operand =
   match operand with
@@ -3362,6 +3472,16 @@ let validate_theorem_generation_operands program =
              else
                failwith message
        in
+       let datum_hashes =
+         try datum_hash_placeholders_for_theorem theorem.node with
+         | Failure message ->
+             if string_contains
+                  ~needle:"not a supported theorem linkage field"
+                  message then
+               fail_theorem_operand_validation theorem message
+             else
+               failwith message
+       in
        let address_operands = address_operands_for_theorem theorem.node in
        let address_operand_keys =
          List.map show_operand address_operands
@@ -3381,6 +3501,7 @@ let validate_theorem_generation_operands program =
        List.iter (validate_integer_operand program theorem) ints;
        List.iter (validate_utxo_operand program theorem) utxos;
        List.iter (validate_script_hash_operand program theorem) scripts;
+       List.iter (validate_datum_hash_operand program theorem) datum_hashes;
        List.iter (validate_address_operand program theorem) address_operands;
        List.iter (validate_data_operand program theorem) datas;
        referenced_selected_reference_input_names_for_theorem
@@ -3425,6 +3546,7 @@ let spec_source ~program =
   let pkhs, bytes, token_names, ints, utxos, script_hashes, datas =
     placeholders_for_program program
   in
+  let datum_hashes = datum_hash_placeholders_for_program program in
   let _, filter_bytes, filter_token_names, filter_ints, _, _, filter_datas =
     selected_reference_input_filter_placeholders program
   in
@@ -3694,6 +3816,66 @@ let spec_source ~program =
                         ~expected:"ScriptHash"))
     |> String.concat "\n"
   in
+  let datum_hash_decls =
+    datum_hashes
+    |> List.filter_map (fun operand ->
+         match selected_datum_hash_operand_name program operand, operand with
+         | _, OpLiteral _ -> None
+         | _, OpInteger _ ->
+             fail_unsupported_theorem_operand ~operand ~expected:"DatumHash"
+         | Some name, OpIdentifier id ->
+             let value =
+               match find_selected_byte_constant program id with
+               | Some (_, SelectDatumHash, value) -> value
+               | _ -> assert false
+             in
+             Printf.sprintf "def %s : DatumHash := %s"
+               name
+               (lean_string value)
+             |> Option.some
+         | Some _, _ -> assert false
+         | None, _ ->
+             (match operand with
+              | OpIdentifier id ->
+                  (match find_selected_byte_constant program id with
+                   | Some (_, kind, _) ->
+                       fail_selected_binding_type ~operand
+                         ~selected_kind:(SelectedByteConstant kind)
+                         ~expected:"DatumHash"
+                   | None -> ())
+              | _ -> ());
+             match external_parameter_kind_of_operand program operand with
+             | Some BlasterParameterDatumHash -> None
+             | Some kind ->
+                 fail_external_parameter_type ~operand
+                   ~expected:"DatumHash" kind
+             | None ->
+             match theorem_field_for_operand program operand with
+             | Some {
+                 theorem_field_source;
+                 theorem_field_path;
+                 theorem_field_kind = Some LeanBytes;
+                 _;
+               } ->
+                 Printf.sprintf
+                   "def %s (ctx : ScriptContext) : DatumHash :=\n  match %s %s ctx with\n  | some value => value\n  | none => \"\""
+                   (placeholder_datum_hash_operand_name operand)
+                   (lean_path_accessor theorem_field_source LeanBytes)
+                   (lean_nat_list theorem_field_path)
+                 |> Option.some
+             | Some { theorem_field_kind; _ } ->
+                 fail_theorem_field_type ~operand ~expected:"DatumHash"
+                   theorem_field_kind
+             | None ->
+                 (match selected_binding_kind_of_operand program operand with
+                  | Some selected_kind ->
+                      fail_selected_binding_type ~operand ~selected_kind
+                        ~expected:"DatumHash"
+                  | None ->
+                      fail_unsupported_theorem_operand ~operand
+                        ~expected:"DatumHash"))
+    |> String.concat "\n"
+  in
   let int_decls_for ints =
     ints
     |> List.filter_map (fun operand ->
@@ -3886,7 +4068,7 @@ let spec_source ~program =
   let generated_decls =
     [ external_parameter_decls; filter_bytes_decls; filter_token_name_decls; filter_data_decls;
       filter_int_decls; selected_reference_input_decls; pkh_decls; bytes_decls;
-      token_name_decls; script_hash_decls; int_decls; data_decls;
+      token_name_decls; script_hash_decls; datum_hash_decls; int_decls; data_decls;
       selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
@@ -5346,7 +5528,7 @@ let predicate_expr ~program = function
         (Printf.sprintf
            "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
            (lean_script_hash_operand program script_hash)
-           (lean_bytes_operand expected))
+           (lean_datum_hash_operand program expected))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
@@ -5354,7 +5536,7 @@ let predicate_expr ~program = function
         (Printf.sprintf
            "cabolInputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
            (lean_script_hash_operand program script_hash)
-           (lean_bytes_operand expected))
+           (lean_datum_hash_operand program expected))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
@@ -5362,7 +5544,7 @@ let predicate_expr ~program = function
         (Printf.sprintf
            "cabolOutputsAtScriptHashDatumHashCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
            (lean_script_hash_operand program script_hash)
-           (lean_bytes_operand expected))
+           (lean_datum_hash_operand program expected))
         (lean_integer_operand count)
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
@@ -5598,7 +5780,7 @@ let predicate_expr ~program = function
         (Printf.sprintf
            "cabolInputsAtAddressDatumHashCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
            (lean_data_operand address)
-           (lean_bytes_operand expected))
+           (lean_datum_hash_operand program expected))
         (lean_integer_operand count)
   | BlasterReferenceInputsAtAddressDatumHashCount
       (address, expected, count) ->
@@ -5606,7 +5788,7 @@ let predicate_expr ~program = function
         (Printf.sprintf
            "cabolInputsAtAddressDatumHashCount (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
            (lean_data_operand address)
-           (lean_bytes_operand expected))
+           (lean_datum_hash_operand program expected))
         (lean_integer_operand count)
   | BlasterOutputsAtAddressDatumHashCount
       (address, expected, count) ->
@@ -5614,7 +5796,7 @@ let predicate_expr ~program = function
         (Printf.sprintf
            "cabolOutputsAtAddressDatumHashCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
            (lean_data_operand address)
-           (lean_bytes_operand expected))
+           (lean_datum_hash_operand program expected))
         (lean_integer_operand count)
   | BlasterCurrentDatumConstrTagIs expected ->
       Printf.sprintf

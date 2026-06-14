@@ -99,6 +99,7 @@ THEOREM EXTERNAL-PARAMETERS-IMPLY-ACCEPTS.
    PARAMETER MIN-FEE USAGE INTEGER.
    PARAMETER POOL-SCRIPT USAGE SCRIPT-HASH.
    PARAMETER EXPECTED-DATUM USAGE DATA.
+   PARAMETER EXPECTED-DATUM-HASH USAGE DATUM-HASH.
    PARAMETER BENEFICIARY-ADDRESS USAGE ADDRESS.
    PARAMETER ASSET-POLICY USAGE BYTESTRING.
    PARAMETER ASSET-NAME USAGE TOKEN-NAME.
@@ -106,6 +107,7 @@ THEOREM EXTERNAL-PARAMETERS-IMPLY-ACCEPTS.
    IF TRANSACTION SIGNED BY EXPECTED-SIGNER
        AND TRANSACTION FEE IS NOT LESS THAN MIN-FEE
        AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-DATUM COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1
        AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET ASSET-POLICY ASSET-NAME COUNT 1
        AND OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1
        AND CURRENT-REDEEMER IS BENEFICIARY-ADDRESS
@@ -134,6 +136,19 @@ THEOREM EXTERNAL-PARAMETER-ADDRESS-BAD-KIND.
    FOR SPENDING.
    PARAMETER BENEFICIARY-ADDRESS USAGE DATA.
    IF OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let external_parameter_datum_hash_bad_kind_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-DATUM-HASH-BAD-KIND.
+   FOR SPENDING.
+   PARAMETER POOL-SCRIPT USAGE SCRIPT-HASH.
+   PARAMETER EXPECTED-DATUM-HASH USAGE BYTESTRING.
+   IF OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -8058,7 +8073,7 @@ let test_parse_external_parameter_theorem _ =
   | [ theorem ] ->
       assert_equal "EXTERNAL-PARAMETERS-IMPLY-ACCEPTS"
         theorem.node.theorem_name;
-      assert_equal 8 (List.length theorem.node.theorem_parameters);
+      assert_equal 9 (List.length theorem.node.theorem_parameters);
       assert_equal "EXPECTED-SIGNER"
         (List.hd theorem.node.theorem_parameters).blaster_parameter_name;
       assert_equal
@@ -8684,6 +8699,8 @@ let test_generated_external_parameter_theorem _ =
   assert_contains rendered
     "PARAMETER MIN-FEE USAGE INTEGER.";
   assert_contains rendered
+    "PARAMETER EXPECTED-DATUM-HASH USAGE DATUM-HASH.";
+  assert_contains rendered
     "PARAMETER BENEFICIARY-ADDRESS USAGE ADDRESS.";
   assert_contains spec
     "opaque cabolPubKeyHash_expected_signer : ScriptContext -> PubKeyHash";
@@ -8693,6 +8710,8 @@ let test_generated_external_parameter_theorem _ =
     "opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash";
   assert_contains spec
     "opaque cabolData_expected_datum : ScriptContext -> Data";
+  assert_contains spec
+    "opaque cabolDatumHash_expected_datum_hash : ScriptContext -> DatumHash";
   assert_contains spec
     "opaque cabolData_beneficiary_address : ScriptContext -> Data";
   assert_contains spec
@@ -8707,6 +8726,8 @@ let test_generated_external_parameter_theorem _ =
     "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee ctx) ctx";
   assert_contains obligations
     "cabolOutputsAtScriptHashDatumFieldEqualsCount (cabolScriptHash_pool_script ctx) 0 (cabolData_expected_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains obligations
+    "cabolOutputsAtScriptHashDatumHashCount (cabolScriptHash_pool_script ctx) (cabolDatumHash_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains obligations
     "cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains obligations
@@ -8741,6 +8762,10 @@ let test_generated_external_parameter_theorem _ =
   assert_contains manifest {|"name": "EXPECTED-DATUM"|};
   assert_contains manifest {|"usage": "DATA"|};
   assert_contains manifest {|"leanType": "Data"|};
+  assert_contains manifest {|"name": "EXPECTED-DATUM-HASH"|};
+  assert_contains manifest {|"usage": "DATUM-HASH"|};
+  assert_contains manifest {|"leanName": "cabolDatumHash_expected_datum_hash"|};
+  assert_contains manifest {|"leanType": "DatumHash"|};
   assert_contains manifest {|"name": "BENEFICIARY-ADDRESS"|};
   assert_contains manifest {|"usage": "ADDRESS"|};
   assert_contains manifest {|"leanName": "cabolData_beneficiary_address"|};
@@ -8761,6 +8786,8 @@ let test_generated_external_parameter_theorem _ =
   assert_contains readme
     "- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `BENEFICIARY-ADDRESS` (`USAGE ADDRESS`, Lean `cabolData_beneficiary_address : Data`)";
   assert_contains readme
+    "- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-DATUM-HASH` (`USAGE DATUM-HASH`, Lean `cabolDatumHash_expected_datum_hash : DatumHash`)";
+  assert_contains readme
     "- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-UTXO` (`USAGE UTXO-REFERENCE`, Lean `cabolUtxoRef_expected_utxo : TxOutRef`)"
 
 let test_generator_rejects_external_parameter_bad_kind _ =
@@ -8775,6 +8802,14 @@ let test_generator_rejects_external_parameter_address_bad_kind _ =
   in
   assert_failure_contains
     "Blaster theorem EXTERNAL-PARAMETER-ADDRESS-BAD-KIND: parameter BENEFICIARY-ADDRESS is declared USAGE DATA, but is used as Address (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_external_parameter_datum_hash_bad_kind _ =
+  let program =
+    parse (base_contract external_parameter_datum_hash_bad_kind_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-DATUM-HASH-BAD-KIND: parameter EXPECTED-DATUM-HASH is declared USAGE BYTESTRING, but is used as DatumHash (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_external_parameter_address_can_be_data _ =
@@ -10957,7 +10992,7 @@ let test_generated_inputs_reference_outputs_at_address_datum_hash _ =
   assert_contains spec
     "def cabolData_seller_address_of_sale_datum (ctx : ScriptContext) : Data :=";
   assert_contains spec
-    "def cabolBytes_expected_datum_hash_of_sale_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolDatumHash_expected_datum_hash_of_sale_redeemer (ctx : ScriptContext) : DatumHash :=";
   assert_contains spec
     "def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains spec
@@ -10971,15 +11006,15 @@ let test_generated_inputs_reference_outputs_at_address_datum_hash _ =
   assert_contains spec
     "&& cabolOutputDatumHashIs expectedHash output then 1 else 0";
   assert_contains lean
-    "cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolBytes_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+    "cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolDatumHash_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
   assert_contains lean
-    "cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolBytes_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+    "cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolDatumHash_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
   assert_contains lean
-    "cabolIntegerEquals (cabolOutputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolBytes_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
+    "cabolIntegerEquals (cabolOutputsAtAddressDatumHashCount (cabolData_seller_address_of_sale_datum ctx) (cabolDatumHash_expected_datum_hash_of_sale_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolData_seller_address_of_sale_datum";
   assert_not_contains spec
-    "opaque cabolBytes_expected_datum_hash_of_sale_redeemer";
+    "opaque cabolDatumHash_expected_datum_hash_of_sale_redeemer";
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_sale_redeemer"
 
@@ -10987,7 +11022,7 @@ let test_generator_rejects_inputs_at_address_datum_hash_bad_hash _ =
   let program = parse inputs_at_address_datum_hash_bad_hash_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-DATUM-HASH OF SALE-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-DATUM-HASH OF SALE-REDEEMER is used as DatumHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_address_datum_hash_bad_count _ =
@@ -11323,7 +11358,7 @@ let test_generated_outputs_at_script_hash_datum_hash_redeemer_value _ =
   assert_contains spec
     "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
   assert_contains spec
-    "def cabolBytes_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=";
   assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
     "def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
@@ -11335,9 +11370,9 @@ let test_generated_outputs_at_script_hash_datum_hash_redeemer_value _ =
   assert_contains spec
     "def cabolOutputsAtScriptHashDatumHashCount";
   assert_contains lean
-    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec
-    "opaque cabolBytes_expected_datum_hash_of_pool_redeemer";
+    "opaque cabolDatumHash_expected_datum_hash_of_pool_redeemer";
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_pool_redeemer"
 
@@ -11372,12 +11407,12 @@ let test_generated_outputs_at_script_hash_datum_hash_selected_binding _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1";
   assert_contains spec
-    "def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolDatumHash_expected_datum_hash : DatumHash :=";
   assert_contains spec
     "\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"";
   assert_contains lean
-    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
-  assert_not_contains spec "opaque cabolBytes_expected_datum_hash";
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
+  assert_not_contains spec "opaque cabolDatumHash_expected_datum_hash";
   assert_not_contains spec "opaque cabolInteger_1"
 
 let test_generator_rejects_selected_datum_hash_as_integer _ =
@@ -11419,7 +11454,7 @@ let test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash _ =
   let program = parse outputs_at_script_datum_hash_bad_hash_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as DatumHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
@@ -11439,7 +11474,7 @@ let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
   assert_contains spec
     "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
   assert_contains spec
-    "def cabolBytes_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=";
   assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
     "def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
@@ -11451,11 +11486,11 @@ let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
   assert_contains spec
     "cabolOutputDatumHashIs expected input.txInInfoResolved";
   assert_contains lean
-    "cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_contains lean
-    "cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolBytes_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_expected_datum_hash_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec
-    "opaque cabolBytes_expected_datum_hash_of_pool_redeemer";
+    "opaque cabolDatumHash_expected_datum_hash_of_pool_redeemer";
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_pool_redeemer"
 
@@ -11463,7 +11498,7 @@ let test_generator_rejects_inputs_at_script_hash_datum_hash_bad_hash _ =
   let program = parse inputs_at_script_datum_hash_bad_hash_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as DatumHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_script_hash_datum_hash_bad_count _ =
@@ -13238,6 +13273,8 @@ let suite =
       test_generator_rejects_external_parameter_bad_kind;
     "generator_rejects_external_parameter_address_bad_kind" >::
       test_generator_rejects_external_parameter_address_bad_kind;
+    "generator_rejects_external_parameter_datum_hash_bad_kind" >::
+      test_generator_rejects_external_parameter_datum_hash_bad_kind;
     "generated_external_parameter_address_can_be_data" >::
       test_generated_external_parameter_address_can_be_data;
     "generator_rejects_external_parameter_bytes_as_data" >::

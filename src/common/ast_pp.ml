@@ -1382,6 +1382,7 @@ let show_blaster_parameter_kind = function
   | BlasterParameterData -> "DATA"
   | BlasterParameterAddress -> "ADDRESS"
   | BlasterParameterScriptHash -> "SCRIPT-HASH"
+  | BlasterParameterDatumHash -> "DATUM-HASH"
   | BlasterParameterTxOutRef -> "UTXO-REFERENCE"
 
 let show_blaster_theorem theorem =

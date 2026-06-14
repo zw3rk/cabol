@@ -216,10 +216,12 @@ Current 2026-06-05 syntax / maintenance round:
     constants via `SELECT ... ASSIGN TO KEY-HASH ...` are valid
     `PubKeyHash` operands for transaction-signature predicates and
     valid bytes operands for key-hash-shaped predicates. Selected
-    `POLICY-ID`, `ASSET-NAME`, and `DATUM-HASH` constants are valid
-    bytes operands for Blaster theorem predicates; selected
-    `ASSET-NAME` constants are also valid `TokenName` operands for
-    asset predicates. Selected `DATUM` constants lower as `Data.B`
+    `POLICY-ID` constants are valid bytes operands for Blaster theorem
+    predicates; selected `ASSET-NAME` constants are valid bytes
+    operands and also valid `TokenName` operands for asset predicates.
+    Selected `DATUM-HASH` constants lower as first-class `DatumHash`
+    operands for `WITH DATUM-HASH ...` predicates rather than generic
+    `CurrencySymbol` bytes. Selected `DATUM` constants lower as `Data.B`
     operands for raw `Data` theorem predicates such as
     `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`. Selected
     `UTXO-REFERENCE` constants decode their tx-id hex into binary
@@ -465,7 +467,7 @@ Current 2026-06-05 syntax / maintenance round:
     Explicit theorem parameters can be declared inside a `THEOREM`
     block with `PARAMETER NAME USAGE KIND.`, where `KIND` covers
     `PUBKEY-HASH`, `BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`,
-    `ADDRESS`, `SCRIPT-HASH`, and `UTXO-REFERENCE`; declared
+    `ADDRESS`, `SCRIPT-HASH`, `DATUM-HASH`, and `UTXO-REFERENCE`; declared
     parameters lower to explicit `opaque` Lean declarations and are
     recorded in `manifest.json` with their source `usage`, generated
     `leanName`, and Lean type both in each source theorem entry and in

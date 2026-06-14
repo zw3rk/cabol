@@ -497,6 +497,7 @@ and blaster_parameter_kind =
   | BlasterParameterData
   | BlasterParameterAddress
   | BlasterParameterScriptHash
+  | BlasterParameterDatumHash
   | BlasterParameterTxOutRef
 
 and blaster_conclusion =
