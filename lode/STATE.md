@@ -461,9 +461,15 @@ Current 2026-06-05 syntax / maintenance round:
     `Address` Data with a no-staking credential and are valid raw `Data`
     operands for `... AT ADDRESS ...` theorem predicates. Unsupported
     theorem operands now fail with an actionable generator error instead
-    of silently becoming unconstrained opaque Lean declarations; those
-    errors name the source theorem and include the theorem block's CABOL
-    source span. The `cabol compile --blaster` CLI catches those
+    of silently becoming unconstrained opaque Lean declarations.
+    Explicit theorem parameters can be declared inside a `THEOREM`
+    block with `PARAMETER NAME USAGE KIND.`, where `KIND` covers
+    `PUBKEY-HASH`, `BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`,
+    `SCRIPT-HASH`, and `UTXO-REFERENCE`; declared parameters lower to
+    explicit `opaque` Lean declarations and are recorded in
+    `manifest.json`. Undeclared unresolved-operand errors name the
+    source theorem and include the theorem block's CABOL source span.
+    The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on
     the generic top-level failure handler.
@@ -513,7 +519,7 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash asset-total predicate-accepts,
     reference-inputs-at-script, selected-reference compare-filter
     accept/predicate, selected-reference literal-filter,
-    selected-reference whole-datum, range-accepts,
+    selected-reference whole-datum, range-accepts, external-parameters,
     current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum, current-datum,
     mint asset-total, mint-selected-policy-asset,
@@ -554,7 +560,10 @@ Current 2026-06-05 syntax / maintenance round:
     compare-filter accept and predicate-accepts fixtures at
     `CabolBlaster.Spec` / `CabolBlaster.Obligations`, so their
     decoder-backed reference-input selector filters are checked when
-    `lake` is available. Generated
+    `lake` is available. It also includes the external-parameters
+    fixture at `CabolBlaster.Spec` / `CabolBlaster.Obligations`, so
+    explicit theorem `PARAMETER` opaques and their lowered predicate
+    uses are checked when Lake is available. Generated
     Lake projects now pin Lean 4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
     `lakefile.lean` and `manifest.json`. The strict smoke theorem is

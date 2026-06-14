@@ -90,6 +90,40 @@ END-THEOREM.
 
 |}
 
+let external_parameter_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETERS-IMPLY-ACCEPTS.
+   FOR SPENDING.
+   PARAMETER EXPECTED-SIGNER USAGE PUBKEY-HASH.
+   PARAMETER MIN-FEE USAGE INTEGER.
+   PARAMETER POOL-SCRIPT USAGE SCRIPT-HASH.
+   PARAMETER EXPECTED-DATUM USAGE DATA.
+   PARAMETER ASSET-POLICY USAGE BYTESTRING.
+   PARAMETER ASSET-NAME USAGE TOKEN-NAME.
+   PARAMETER EXPECTED-UTXO USAGE UTXO-REFERENCE.
+   IF TRANSACTION SIGNED BY EXPECTED-SIGNER
+       AND TRANSACTION FEE IS NOT LESS THAN MIN-FEE
+       AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-DATUM COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET ASSET-POLICY ASSET-NAME COUNT 1
+       AND INPUTS CONTAIN EXPECTED-UTXO COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let external_parameter_bad_kind_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-BAD-KIND.
+   FOR SPENDING.
+   PARAMETER MIN-FEE USAGE BYTESTRING.
+   IF TRANSACTION FEE IS MIN-FEE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let range_accepts_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-RANGE-ACCEPTS-THEOREM-TEST.
@@ -7922,6 +7956,22 @@ let test_parse_accepts_from_predicates_theorem _ =
       assert_failure
         (Printf.sprintf "expected one theorem, got %d" (List.length xs))
 
+let test_parse_external_parameter_theorem _ =
+  let program = parse (base_contract external_parameter_theorem) in
+  match program.Cabol_common.Ast.verification.node.blaster_theorems with
+  | [ theorem ] ->
+      assert_equal "EXTERNAL-PARAMETERS-IMPLY-ACCEPTS"
+        theorem.node.theorem_name;
+      assert_equal 7 (List.length theorem.node.theorem_parameters);
+      assert_equal "EXPECTED-SIGNER"
+        (List.hd theorem.node.theorem_parameters).blaster_parameter_name;
+      assert_equal
+        Cabol_common.Ast.BlasterParameterPubKeyHash
+        (List.hd theorem.node.theorem_parameters).blaster_parameter_kind
+  | xs ->
+      assert_failure
+        (Printf.sprintf "expected one theorem, got %d" (List.length xs))
+
 let test_bad_assumption_rejected _ =
   let bad =
     String.map
@@ -8509,6 +8559,64 @@ let test_generated_accepts_from_predicates_theorem _ =
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->";
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) := by"
+
+let test_generated_external_parameter_theorem _ =
+  let program = parse (base_contract external_parameter_theorem) in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let obligations =
+    Cabol_blaster.Blaster_gen.obligations_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_external_parameter_test.single-cbor.hex"
+  in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json
+      ~program
+      ~uplc_file:"artifacts/blaster_external_parameter_test.uplc"
+      ~flat_file:"artifacts/blaster_external_parameter_test.flat"
+      ~cbor_file:"artifacts/blaster_external_parameter_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "PARAMETER EXPECTED-SIGNER USAGE PUBKEY-HASH.";
+  assert_contains rendered
+    "PARAMETER MIN-FEE USAGE INTEGER.";
+  assert_contains spec
+    "opaque cabolPubKeyHash_expected_signer : ScriptContext -> PubKeyHash";
+  assert_contains spec
+    "opaque cabolInteger_min_fee : ScriptContext -> Integer";
+  assert_contains spec
+    "opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash";
+  assert_contains spec
+    "opaque cabolData_expected_datum : ScriptContext -> Data";
+  assert_contains spec
+    "opaque cabolBytes_asset_policy : ScriptContext -> CurrencySymbol";
+  assert_contains spec
+    "opaque cabolTokenName_asset_name : ScriptContext -> TokenName";
+  assert_contains spec
+    "opaque cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef";
+  assert_contains obligations
+    "cabolTxSignedBy (cabolPubKeyHash_expected_signer ctx) ctx";
+  assert_contains obligations
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee ctx) ctx";
+  assert_contains obligations
+    "cabolOutputsAtScriptHashDatumFieldEqualsCount (cabolScriptHash_pool_script ctx) 0 (cabolData_expected_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains obligations
+    "cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains obligations
+    "cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx";
+  assert_contains manifest {|"parameters": [{|};
+  assert_contains manifest {|"name": "EXPECTED-SIGNER"|};
+  assert_contains manifest {|"usage": "PUBKEY-HASH"|};
+  assert_contains manifest {|"leanName": "cabolPubKeyHash_expected_signer"|};
+  assert_contains manifest {|"name": "MIN-FEE"|};
+  assert_contains manifest {|"usage": "INTEGER"|};
+  assert_contains manifest {|"leanName": "cabolInteger_min_fee"|}
+
+let test_generator_rejects_external_parameter_bad_kind _ =
+  let program = parse (base_contract external_parameter_bad_kind_theorem) in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-BAD-KIND: parameter MIN-FEE is declared USAGE BYTESTRING, but is used as Integer (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_threshold_signature_theorem _ =
   let program = parse threshold_signatures_contract in
@@ -12841,6 +12949,8 @@ let suite =
     "parse_true_theorem" >:: test_parse_true_theorem;
     "parse_accepts_from_predicates_theorem" >::
       test_parse_accepts_from_predicates_theorem;
+    "parse_external_parameter_theorem" >::
+      test_parse_external_parameter_theorem;
     "bad_assumption_rejected" >:: test_bad_assumption_rejected;
     "false_conclusion_rejected" >:: test_false_conclusion_rejected;
     "literal_signer_rejected" >:: test_literal_signer_rejected;
@@ -12863,6 +12973,10 @@ let suite =
       test_generated_true_diagnostics_uses_context;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
+    "generated_external_parameter_theorem" >::
+      test_generated_external_parameter_theorem;
+    "generator_rejects_external_parameter_bad_kind" >::
+      test_generator_rejects_external_parameter_bad_kind;
     "generated_threshold_signature_theorem" >::
       test_generated_threshold_signature_theorem;
     "generator_rejects_threshold_signature_integer_signer" >::

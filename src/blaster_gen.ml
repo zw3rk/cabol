@@ -1348,6 +1348,58 @@ let placeholder_script_hash_operand_name operand =
 let placeholder_utxo_operand_name operand =
   placeholder_utxo_name (show_operand operand)
 
+let show_blaster_parameter_kind = function
+  | BlasterParameterPubKeyHash -> "PUBKEY-HASH"
+  | BlasterParameterBytes -> "BYTESTRING"
+  | BlasterParameterTokenName -> "TOKEN-NAME"
+  | BlasterParameterInteger -> "INTEGER"
+  | BlasterParameterData -> "DATA"
+  | BlasterParameterScriptHash -> "SCRIPT-HASH"
+  | BlasterParameterTxOutRef -> "UTXO-REFERENCE"
+
+let lean_type_of_blaster_parameter_kind = function
+  | BlasterParameterPubKeyHash -> "PubKeyHash"
+  | BlasterParameterBytes -> "CurrencySymbol"
+  | BlasterParameterTokenName -> "TokenName"
+  | BlasterParameterInteger -> "Integer"
+  | BlasterParameterData -> "Data"
+  | BlasterParameterScriptHash -> "ScriptHash"
+  | BlasterParameterTxOutRef -> "TxOutRef"
+
+let external_parameter_placeholder_name parameter =
+  let operand = OpIdentifier parameter.blaster_parameter_name in
+  match parameter.blaster_parameter_kind with
+  | BlasterParameterPubKeyHash -> placeholder_pubkey_operand_name operand
+  | BlasterParameterBytes -> placeholder_bytes_operand_name operand
+  | BlasterParameterTokenName -> placeholder_token_name_operand_name operand
+  | BlasterParameterInteger -> placeholder_integer_operand_name operand
+  | BlasterParameterData -> placeholder_data_operand_name operand
+  | BlasterParameterScriptHash -> placeholder_script_hash_operand_name operand
+  | BlasterParameterTxOutRef -> placeholder_utxo_operand_name operand
+
+let blaster_theorem_parameters program =
+  program.verification.node.blaster_theorems
+  |> List.concat_map (fun theorem -> theorem.node.theorem_parameters)
+
+let external_parameter_kind_of_operand program = function
+  | OpIdentifier id ->
+      blaster_theorem_parameters program
+      |> List.find_map (fun parameter ->
+           if String.uppercase_ascii parameter.blaster_parameter_name =
+              String.uppercase_ascii id then
+             Some parameter.blaster_parameter_kind
+           else
+             None)
+  | _ -> None
+
+let fail_external_parameter_type ~operand ~expected actual =
+  failwith
+    (Printf.sprintf
+       "Blaster theorem parameter %s is declared USAGE %s, but is used as %s"
+       (show_operand operand)
+       (show_blaster_parameter_kind actual)
+       expected)
+
 let lean_integer_operand operand =
   match operand with
   | OpInteger n -> string_of_int n
@@ -2858,6 +2910,14 @@ let fail_theorem_operand_validation theorem message =
        (Printf.sprintf "Blaster theorem %s: %s"
           theorem.node.theorem_name message))
 
+let validate_external_parameter_for_theorem theorem ~operand ~expected kind =
+  fail_theorem_operand_validation theorem
+    (Printf.sprintf
+       "parameter %s is declared USAGE %s, but is used as %s"
+       (show_operand operand)
+       (show_blaster_parameter_kind kind)
+       expected)
+
 let validate_field_kind_for_theorem _theorem ~operand ~expected actual =
   fail_theorem_field_type ~operand ~expected actual
 
@@ -2881,13 +2941,19 @@ let validate_pubkey_operand program theorem operand =
            validate_field_kind_for_theorem theorem ~operand
              ~expected:"PubKeyHash" theorem_field_kind
        | None ->
+           (match external_parameter_kind_of_operand program operand with
+            | Some BlasterParameterPubKeyHash -> ()
+            | Some kind ->
+                validate_external_parameter_for_theorem theorem ~operand
+                  ~expected:"PubKeyHash" kind
+            | None ->
            (match selected_binding_kind_of_operand program operand with
             | Some selected_kind ->
                 validate_selected_kind_for_theorem theorem ~operand
                   ~expected:"PubKeyHash" selected_kind
             | None ->
                 validate_unsupported_operand_for_theorem theorem ~operand
-                  ~expected:"PubKeyHash"))
+                  ~expected:"PubKeyHash")))
 
 let validate_bytes_operand program theorem operand =
   match operand with
@@ -2909,13 +2975,19 @@ let validate_bytes_operand program theorem operand =
                 validate_field_kind_for_theorem theorem ~operand
                   ~expected:"bytes" theorem_field_kind
             | None ->
+                (match external_parameter_kind_of_operand program operand with
+                 | Some BlasterParameterBytes -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"bytes" kind
+                 | None ->
                 (match selected_binding_kind_of_operand program operand with
                  | Some selected_kind ->
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"bytes" selected_kind
                  | None ->
                      validate_unsupported_operand_for_theorem theorem ~operand
-                       ~expected:"bytes")))
+                       ~expected:"bytes"))))
 
 let validate_token_name_operand program theorem operand =
   match operand with
@@ -2943,13 +3015,19 @@ let validate_token_name_operand program theorem operand =
                 validate_field_kind_for_theorem theorem ~operand
                   ~expected:"TokenName" theorem_field_kind
             | None ->
+                (match external_parameter_kind_of_operand program operand with
+                 | Some BlasterParameterTokenName -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"TokenName" kind
+                 | None ->
                 (match selected_binding_kind_of_operand program operand with
                  | Some selected_kind ->
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"TokenName" selected_kind
                  | None ->
                      validate_unsupported_operand_for_theorem theorem ~operand
-                       ~expected:"TokenName")))
+                       ~expected:"TokenName"))))
 
 let validate_integer_operand program theorem operand =
   match operand with
@@ -2969,8 +3047,14 @@ let validate_integer_operand program theorem operand =
           validate_field_kind_for_theorem theorem ~operand
             ~expected:"Integer" theorem_field_kind
       | None ->
-          validate_unsupported_operand_for_theorem theorem ~operand
-            ~expected:"Integer"
+          (match external_parameter_kind_of_operand program operand with
+           | Some BlasterParameterInteger -> ()
+           | Some kind ->
+               validate_external_parameter_for_theorem theorem ~operand
+                 ~expected:"Integer" kind
+           | None ->
+               validate_unsupported_operand_for_theorem theorem ~operand
+                 ~expected:"Integer")
 
 let validate_script_hash_operand program theorem operand =
   match operand with
@@ -2990,13 +3074,19 @@ let validate_script_hash_operand program theorem operand =
                 validate_field_kind_for_theorem theorem ~operand
                   ~expected:"ScriptHash" theorem_field_kind
             | None ->
+                (match external_parameter_kind_of_operand program operand with
+                 | Some BlasterParameterScriptHash -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"ScriptHash" kind
+                 | None ->
                 (match selected_binding_kind_of_operand program operand with
                  | Some selected_kind ->
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"ScriptHash" selected_kind
                  | None ->
                      validate_unsupported_operand_for_theorem theorem ~operand
-                       ~expected:"ScriptHash")))
+                       ~expected:"ScriptHash"))))
 
 let validate_data_operand program theorem operand =
   match operand with
@@ -3010,15 +3100,21 @@ let validate_data_operand program theorem operand =
        | Some _ -> ()
        | None ->
            (match top_level_data_record_for_operand program operand with
-            | Some _ -> ()
-            | None ->
+           | Some _ -> ()
+           | None ->
+                (match external_parameter_kind_of_operand program operand with
+                 | Some BlasterParameterData -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"Data" kind
+                 | None ->
                 (match selected_binding_kind_of_operand program operand with
                  | Some selected_kind ->
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"Data" selected_kind
                  | None ->
                      validate_unsupported_operand_for_theorem theorem ~operand
-                       ~expected:"Data")))
+                       ~expected:"Data"))))
 
 let validate_utxo_operand program theorem operand =
   match selected_utxo_operand_name program operand with
@@ -3030,13 +3126,19 @@ let validate_utxo_operand program theorem operand =
            validate_field_kind_for_theorem theorem ~operand
              ~expected:"TxOutRef" theorem_field_kind
        | None ->
+           (match external_parameter_kind_of_operand program operand with
+            | Some BlasterParameterTxOutRef -> ()
+            | Some kind ->
+                validate_external_parameter_for_theorem theorem ~operand
+                  ~expected:"TxOutRef" kind
+            | None ->
            (match selected_binding_kind_of_operand program operand with
             | Some selected_kind ->
                 validate_selected_kind_for_theorem theorem ~operand
                   ~expected:"TxOutRef" selected_kind
             | None ->
                 validate_unsupported_operand_for_theorem theorem ~operand
-                  ~expected:"TxOutRef"))
+                  ~expected:"TxOutRef")))
 
 let validate_no_selected_reference_filter_cycle program theorem selector_name operand =
   match theorem_field_for_operand program operand with
@@ -3089,6 +3191,61 @@ let validate_selected_reference_input_filter_operands program theorem selector_n
              selector_name expected;
            validate_integer_operand program theorem expected)
 
+let validate_external_parameter_declarations program =
+  let seen_names = Hashtbl.create 16 in
+  let seen_lean_names = Hashtbl.create 16 in
+  program.verification.node.blaster_theorems
+  |> List.iter (fun theorem ->
+       theorem.node.theorem_parameters
+       |> List.iter (fun parameter ->
+            let name = parameter.blaster_parameter_name in
+            let operand = OpIdentifier name in
+            let key = String.uppercase_ascii name in
+            (match Hashtbl.find_opt seen_names key with
+             | None ->
+                 Hashtbl.add seen_names key
+                   (name, parameter.blaster_parameter_kind)
+             | Some (first_name, first_kind)
+               when first_kind = parameter.blaster_parameter_kind ->
+                 if first_name <> name then
+                   Hashtbl.replace seen_names key
+                     (first_name, first_kind)
+             | Some (first_name, first_kind) ->
+                 fail_theorem_operand_validation theorem
+                   (Printf.sprintf
+                      "parameter %s is declared USAGE %s, but %s was already declared USAGE %s; theorem parameter names must be globally compatible"
+                      name
+                      (show_blaster_parameter_kind
+                         parameter.blaster_parameter_kind)
+                      first_name
+                      (show_blaster_parameter_kind first_kind)));
+            let lean_name = external_parameter_placeholder_name parameter in
+            (match Hashtbl.find_opt seen_lean_names lean_name with
+             | None -> Hashtbl.add seen_lean_names lean_name name
+             | Some first_name
+               when String.uppercase_ascii first_name =
+                    String.uppercase_ascii name -> ()
+             | Some first_name ->
+                 fail_theorem_operand_validation theorem
+                   (Printf.sprintf
+                      "parameter %s lowers to Lean name %s, already used by parameter %s; rename one theorem parameter"
+                      name lean_name first_name));
+            (match selected_binding_kind program name with
+             | None -> ()
+             | Some selected_kind ->
+                 fail_theorem_operand_validation theorem
+                   (Printf.sprintf
+                      "parameter %s collides with selected binding %s; rename the parameter or the selected binding"
+                      name
+                      (show_selected_binding_kind selected_kind)));
+            (match theorem_field_for_operand program operand with
+             | None -> ()
+             | Some _ ->
+                 fail_theorem_operand_validation theorem
+                   (Printf.sprintf
+                      "parameter %s collides with a theorem linkage field; rename the parameter or qualify the linkage field"
+                      name))))
+
 let validate_theorem_generation_operands program =
   program.verification.node.blaster_theorems
   |> List.iter (fun theorem ->
@@ -3121,7 +3278,30 @@ let validate_theorem_generation_operands program =
 let validate_theorem_generation program =
   validate_theorems program;
   validate_unique_selected_bindings program;
+  validate_external_parameter_declarations program;
   validate_theorem_generation_operands program
+
+let unique_blaster_theorem_parameters program =
+  let seen = Hashtbl.create 16 in
+  blaster_theorem_parameters program
+  |> List.filter (fun parameter ->
+       let key = String.uppercase_ascii parameter.blaster_parameter_name in
+       if Hashtbl.mem seen key then
+         false
+       else begin
+         Hashtbl.add seen key ();
+         true
+       end)
+
+let external_parameter_decls program =
+  unique_blaster_theorem_parameters program
+  |> List.map (fun parameter ->
+       Printf.sprintf
+         "opaque %s : ScriptContext -> %s"
+         (external_parameter_placeholder_name parameter)
+         (lean_type_of_blaster_parameter_kind
+            parameter.blaster_parameter_kind))
+  |> String.concat "\n"
 
 let spec_source ~program =
   validate_theorem_generation program;
@@ -3160,6 +3340,7 @@ let spec_source ~program =
       (function OpIdentifier id -> id = name | _ -> false)
       utxos
   in
+  let external_parameter_decls = external_parameter_decls program in
   let pkh_decls =
     pkhs
     |> List.map (fun operand ->
@@ -3192,13 +3373,19 @@ let spec_source ~program =
                  fail_theorem_field_type ~operand ~expected:"PubKeyHash"
                    theorem_field_kind
              | None ->
+                 (match external_parameter_kind_of_operand program operand with
+                  | Some BlasterParameterPubKeyHash -> ""
+                  | Some kind ->
+                      fail_external_parameter_type ~operand
+                        ~expected:"PubKeyHash" kind
+                  | None ->
                  (match selected_binding_kind_of_operand program operand with
                   | Some selected_kind ->
                       fail_selected_binding_type ~operand ~selected_kind
                         ~expected:"PubKeyHash"
                   | None ->
                       fail_unsupported_theorem_operand ~operand
-                        ~expected:"PubKeyHash"))
+                        ~expected:"PubKeyHash")))
     |> String.concat "\n"
   in
   let bytes_decls_for bytes =
@@ -3246,6 +3433,11 @@ let spec_source ~program =
              |> Option.some
          | Some _, _, _, _ | _, Some _, _, _ | _, _, Some _, _ -> assert false
          | None, None, None, _ ->
+             match external_parameter_kind_of_operand program operand with
+             | Some BlasterParameterBytes -> None
+             | Some kind ->
+                 fail_external_parameter_type ~operand ~expected:"bytes" kind
+             | None ->
              match theorem_field_for_operand program operand with
              | Some {
                  theorem_field_source;
@@ -3303,6 +3495,12 @@ let spec_source ~program =
                          ~expected:"TokenName"
                    | None -> ())
               | _ -> ());
+             match external_parameter_kind_of_operand program operand with
+             | Some BlasterParameterTokenName -> None
+             | Some kind ->
+                 fail_external_parameter_type ~operand
+                   ~expected:"TokenName" kind
+             | None ->
              match theorem_field_for_operand program operand with
              | Some {
                  theorem_field_source;
@@ -3348,6 +3546,12 @@ let spec_source ~program =
                (lean_string hash)
          | Some _, _ -> assert false
          | None, _ ->
+             match external_parameter_kind_of_operand program operand with
+             | Some BlasterParameterScriptHash -> ""
+             | Some kind ->
+                 fail_external_parameter_type ~operand
+                   ~expected:"ScriptHash" kind
+             | None ->
              match theorem_field_for_operand program operand with
              | Some {
                  theorem_field_source;
@@ -3388,6 +3592,11 @@ let spec_source ~program =
          match operand with
          | OpInteger _ -> None
          | _ ->
+         (match external_parameter_kind_of_operand program operand with
+         | Some BlasterParameterInteger -> None
+         | Some kind ->
+             fail_external_parameter_type ~operand ~expected:"Integer" kind
+         | None ->
          (match theorem_field_for_operand program operand with
          | Some {
              theorem_field_source;
@@ -3405,7 +3614,7 @@ let spec_source ~program =
              fail_theorem_field_type ~operand ~expected:"Integer"
                theorem_field_kind
          | None ->
-             fail_unsupported_theorem_operand ~operand ~expected:"Integer"))
+             fail_unsupported_theorem_operand ~operand ~expected:"Integer")))
     |> String.concat "\n"
   in
   let filter_int_decls = int_decls_for filter_ints in
@@ -3447,6 +3656,11 @@ let spec_source ~program =
                (lean_selected_address_data kind hash)
              |> Option.some
          | _ ->
+             (match external_parameter_kind_of_operand program operand with
+              | Some BlasterParameterData -> None
+              | Some kind ->
+                  fail_external_parameter_type ~operand ~expected:"Data" kind
+              | None ->
              (match theorem_field_for_operand program operand with
               | Some { theorem_field_source; theorem_field_path; _ } ->
                   data_decl_for_field operand theorem_field_source
@@ -3502,7 +3716,7 @@ let spec_source ~program =
                               ~expected:"Data"
                         | None ->
                             fail_unsupported_theorem_operand ~operand
-                              ~expected:"Data"))))
+                              ~expected:"Data")))))
     |> String.concat "\n"
   in
   let filter_data_decls = data_decls_for filter_datas in
@@ -3537,16 +3751,22 @@ let spec_source ~program =
              fail_theorem_field_type ~operand ~expected:"TxOutRef"
                theorem_field_kind
          | None ->
+             (match external_parameter_kind_of_operand program operand with
+              | Some BlasterParameterTxOutRef -> ""
+              | Some kind ->
+                  fail_external_parameter_type ~operand
+                    ~expected:"TxOutRef" kind
+              | None ->
              (match selected_binding_kind_of_operand program operand with
               | Some selected_kind ->
                   fail_selected_binding_type ~operand ~selected_kind
                     ~expected:"TxOutRef"
               | None ->
-                  fail_unsupported_theorem_operand ~operand ~expected:"TxOutRef"))
+                  fail_unsupported_theorem_operand ~operand ~expected:"TxOutRef")))
     |> String.concat "\n"
   in
   let generated_decls =
-    [ filter_bytes_decls; filter_token_name_decls; filter_data_decls;
+    [ external_parameter_decls; filter_bytes_decls; filter_token_name_decls; filter_data_decls;
       filter_int_decls; selected_reference_input_decls; pkh_decls; bytes_decls;
       token_name_decls; script_hash_decls; int_decls; data_decls;
       selected_utxo_decls; utxo_decls ]
@@ -6088,6 +6308,21 @@ let manifest_json_with_prep_fuel_with_profile
                 Printf.sprintf "%S" (show_predicate predicate))
            |> String.concat ", "
          in
+         let parameters =
+           theorem.theorem_parameters
+           |> List.map (fun parameter ->
+                Printf.sprintf
+                  {|{
+        "name": %S,
+        "usage": %S,
+        "leanName": %S
+      }|}
+                  parameter.blaster_parameter_name
+                  (show_blaster_parameter_kind
+                     parameter.blaster_parameter_kind)
+                  (external_parameter_placeholder_name parameter))
+           |> String.concat ", "
+         in
          let for_purpose =
            match theorem.theorem_purpose with
            | Some purpose -> show_script_purpose purpose
@@ -6109,6 +6344,7 @@ let manifest_json_with_prep_fuel_with_profile
       "sourceLocation": %s,
       "assumeValidLedgerContext": %s,
       "assumptions": [%s],
+      "parameters": [%s],
       "direction": %S,
       "conclusion": %S,
       "predicates": [%s]
@@ -6123,6 +6359,7 @@ let manifest_json_with_prep_fuel_with_profile
               "\"VALID LEDGER CONTEXT\""
             else
               "")
+           parameters
            (conclusion_direction theorem.conclusion)
            (show_conclusion theorem.conclusion)
            predicates)

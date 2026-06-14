@@ -1374,6 +1374,15 @@ let show_blaster_conclusion = function
         (String.concat "\n        AND "
            (List.map show_blaster_predicate predicates))
 
+let show_blaster_parameter_kind = function
+  | BlasterParameterPubKeyHash -> "PUBKEY-HASH"
+  | BlasterParameterBytes -> "BYTESTRING"
+  | BlasterParameterTokenName -> "TOKEN-NAME"
+  | BlasterParameterInteger -> "INTEGER"
+  | BlasterParameterData -> "DATA"
+  | BlasterParameterScriptHash -> "SCRIPT-HASH"
+  | BlasterParameterTxOutRef -> "UTXO-REFERENCE"
+
 let show_blaster_theorem theorem =
   let purpose =
     match theorem.theorem_purpose with
@@ -1387,10 +1396,23 @@ let show_blaster_theorem theorem =
     else
       ""
   in
-  Printf.sprintf "THEOREM %s.\n%s%s   %s\nEND-THEOREM."
+  let parameters =
+    theorem.theorem_parameters
+    |> List.map (fun parameter ->
+         Printf.sprintf "   PARAMETER %s USAGE %s."
+           parameter.blaster_parameter_name
+           (show_blaster_parameter_kind
+              parameter.blaster_parameter_kind))
+    |> String.concat "\n"
+  in
+  let parameters =
+    if parameters = "" then "" else parameters ^ "\n"
+  in
+  Printf.sprintf "THEOREM %s.\n%s%s%s   %s\nEND-THEOREM."
     theorem.theorem_name
     purpose
     assume
+    parameters
     (show_blaster_conclusion theorem.conclusion)
 
 let show_verification_division vd =

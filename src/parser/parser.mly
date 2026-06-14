@@ -42,7 +42,7 @@ let expect_keyword expected actual =
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH KEY_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
 %token DATA WORKING_STORAGE LINKAGE
-%token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME SCRIPT ACCEPTS THEN TRANSACTION
+%token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME PARAMETER SCRIPT ACCEPTS THEN TRANSACTION
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
@@ -499,12 +499,14 @@ blaster_theorem:
   | THEOREM name = IDENTIFIER DOT
     purpose = option(blaster_for_clause)
     assume = option(blaster_assume_clause)
+    parameters = list(blaster_parameter_clause)
     conclusion = blaster_conclusion
     END_THEOREM DOT
     { mk_node {
         theorem_name = name;
         theorem_purpose = purpose;
         assume_valid_context = Option.value assume ~default:false;
+        theorem_parameters = parameters;
         conclusion;
       } $startpos $endpos }
 
@@ -521,6 +523,36 @@ blaster_purpose:
 
 blaster_assume_clause:
   | ASSUME valid_kw ledger_kw context_kw DOT { true }
+
+blaster_parameter_clause:
+  | PARAMETER name = IDENTIFIER USAGE kind = blaster_parameter_kind DOT
+    { { blaster_parameter_name = name; blaster_parameter_kind = kind } }
+
+blaster_parameter_kind:
+  | INTEGER { BlasterParameterInteger }
+  | BYTESTRING { BlasterParameterBytes }
+  | DATA { BlasterParameterData }
+  | KEY_HASH { BlasterParameterPubKeyHash }
+  | SCRIPT_HASH { BlasterParameterScriptHash }
+  | UTXO_REFERENCE { BlasterParameterTxOutRef }
+  | id = IDENTIFIER {
+      match String.uppercase_ascii id with
+      | "PKH" | "PUBKEY-HASH" | "PUBLIC-KEY-HASH" ->
+          BlasterParameterPubKeyHash
+      | "BYTES" | "BYTESTRING" | "POLICY-ID" | "TX-HASH"
+      | "DATUM-HASH" ->
+          BlasterParameterBytes
+      | "TOKEN-NAME" | "ASSET-NAME" ->
+          BlasterParameterTokenName
+      | "INTEGER" -> BlasterParameterInteger
+      | "DATA" -> BlasterParameterData
+      | "SCRIPT-HASH" -> BlasterParameterScriptHash
+      | "UTXO-REFERENCE" | "TX-OUT-REF" ->
+          BlasterParameterTxOutRef
+      | _ ->
+          failwith (Printf.sprintf
+            "Unknown Blaster theorem parameter usage: %s" id)
+    }
 
 blaster_conclusion:
   | IF script_kw accepts_kw then_kw TRUE DOT

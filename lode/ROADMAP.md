@@ -86,9 +86,13 @@ recorded 2026-06-05: Blaster theorem predicates use standard COBOL
 datum/redeemer field names; do not introduce a separate theorem-only
 qualification syntax unless this becomes insufficient. Unsupported
 theorem operands now fail during Blaster spec generation instead of
-silently becoming unconstrained opaque Lean declarations; add an
-explicit external-theorem-parameter syntax later if that workflow
-becomes necessary. Validity-window
+silently becoming unconstrained opaque Lean declarations. Explicit
+external theorem parameters are available inside a `THEOREM` block as
+`PARAMETER NAME USAGE KIND.`, where `KIND` covers `PUBKEY-HASH`,
+`BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`, `SCRIPT-HASH`, and
+`UTXO-REFERENCE`; these lower to explicit `opaque` Lean declarations
+and are recorded in `manifest.json`, while undeclared unresolved
+operands remain actionable generator errors. Validity-window
 predicates cover `VALIDITY-RANGE START IS AFTER ...`,
 `VALIDITY-RANGE START IS BEFORE ...`,
 `VALIDITY-RANGE END IS AFTER ...`, and
@@ -469,7 +473,7 @@ script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference compare-filter
 accept/predicate, selected-reference literal-filter,
-selected-reference whole-datum, range-accepts,
+selected-reference whole-datum, range-accepts, external-parameters,
 current-spending-UTxO, current-redeemer data-field,
 current-redeemer selected-datum, current-datum,
 mint asset-total, mint-selected-policy-asset,
@@ -495,7 +499,10 @@ voter-current-voter accepts, and voter-committee-key-hash
 `CabolBlaster.Obligations` for the selected-reference compare-filter
 accept/predicate-accepts fixtures and the selected-reference
 literal-filter fixture, so decoder-backed and literal reference-input
-selector filters get checked when `lake` is available.
+selector filters get checked when `lake` is available. It also builds
+`CabolBlaster.Spec` / `CabolBlaster.Obligations` for the
+external-parameters fixture, so explicit theorem `PARAMETER` opaques
+and their lowered predicate uses are checked by Lake when available.
 It then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's
@@ -2272,10 +2279,10 @@ dependencies.
   `FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT)`, matching the original
   Aiken `builtin.serialise_data(amount)` shape.
   Deferred follow-up: generate Lean decoders for any remaining
-  unsupported theorem operand sources, keep unresolved theorem operands
-  as actionable generator errors unless an explicit external-parameter
-  syntax is added, and make at least one predicate-bearing
-  vesting or minting theorem prove reliably enough for CI.
+  unsupported theorem operand sources, keep undeclared unresolved
+  theorem operands as actionable generator errors, and make at least
+  one predicate-bearing vesting or minting theorem prove reliably
+  enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original CTF challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative

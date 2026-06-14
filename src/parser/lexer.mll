@@ -280,6 +280,7 @@ rule token = parse
       | "THEOREM" -> THEOREM
       | "END-THEOREM" -> END_THEOREM
       | "ASSUME" -> ASSUME
+      | "PARAMETER" -> PARAMETER
       | "SCRIPT" -> SCRIPT
       | "ACCEPTS" -> ACCEPTS
       | "THEN" -> THEN
@@ -593,6 +594,7 @@ let string_of_token = function
   | Parser.THEOREM -> "THEOREM"
   | Parser.END_THEOREM -> "END-THEOREM"
   | Parser.ASSUME -> "ASSUME"
+  | Parser.PARAMETER -> "PARAMETER"
   | Parser.SCRIPT -> "SCRIPT"
   | Parser.ACCEPTS -> "ACCEPTS"
   | Parser.THEN -> "THEN"

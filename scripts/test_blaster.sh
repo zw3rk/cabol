@@ -764,6 +764,59 @@ require_text "$range_accepts_manifest" "range-accepts manifest" \
 
 echo -e "${GREEN}✓ CABOL Blaster range-accepts theorem fixture generation${NC}"
 
+external_parameters_src="test/contracts/blaster_external_parameters_theorem_test.cabol"
+external_parameters_uplc="$TMPDIR/blaster_external_parameters_theorem_test.uplc"
+external_parameters_project="$TMPDIR/blaster-external-parameters"
+external_parameters_spec="$external_parameters_project/CabolBlaster/Spec.lean"
+external_parameters_obligations="$external_parameters_project/CabolBlaster/Obligations.lean"
+external_parameters_manifest="$external_parameters_project/manifest.json"
+
+"$CABOL" compile "$external_parameters_src" -o "$external_parameters_uplc" --blaster "$external_parameters_project" >/dev/null
+
+for path in \
+  "$external_parameters_project/lakefile.lean" \
+  "$external_parameters_project/lean-toolchain" \
+  "$external_parameters_project/CabolBlaster.lean" \
+  "$external_parameters_project/artifacts/blaster_external_parameters_theorem_test.uplc" \
+  "$external_parameters_project/artifacts/blaster_external_parameters_theorem_test.flat" \
+  "$external_parameters_project/artifacts/blaster_external_parameters_theorem_test.single-cbor.hex" \
+  "$external_parameters_spec" \
+  "$external_parameters_obligations" \
+  "$external_parameters_manifest"
+do
+  require_nonempty_file "$path" "Blaster external-parameters"
+done
+
+require_text "$external_parameters_spec" "external-parameters Spec.lean" \
+  'opaque cabolPubKeyHash_expected_signer : ScriptContext -> PubKeyHash' \
+  'opaque cabolInteger_min_fee : ScriptContext -> Integer' \
+  'opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash' \
+  'opaque cabolData_expected_datum : ScriptContext -> Data' \
+  'opaque cabolBytes_asset_policy : ScriptContext -> CurrencySymbol' \
+  'opaque cabolTokenName_asset_name : ScriptContext -> TokenName' \
+  'opaque cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef'
+
+require_text "$external_parameters_obligations" "external-parameters Obligations.lean" \
+  'cabolTxSignedBy (cabolPubKeyHash_expected_signer ctx) ctx' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee ctx) ctx' \
+  'cabolOutputsAtScriptHashDatumFieldEqualsCount (cabolScriptHash_pool_script ctx) 0 (cabolData_expected_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx'
+
+require_text "$external_parameters_manifest" "external-parameters manifest" \
+  '"contract": "BLASTER-EXTERNAL-PARAMETERS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_external_parameters_theorem_test.single-cbor.hex"' \
+  '"parameters": [{' \
+  '"name": "EXPECTED-SIGNER"' \
+  '"usage": "PUBKEY-HASH"' \
+  '"leanName": "cabolPubKeyHash_expected_signer"' \
+  '"name": "MIN-FEE"' \
+  '"usage": "INTEGER"' \
+  '"leanName": "cabolInteger_min_fee"' \
+  '"direction": "predicates-imply-accepts"'
+
+echo -e "${GREEN}✓ CABOL Blaster external-parameters theorem fixture generation${NC}"
+
 signature_src="test/contracts/blaster_signature_accepts_theorem_test.cabol"
 signature_uplc="$TMPDIR/blaster_signature_accepts_theorem_test.uplc"
 signature_project="$TMPDIR/blaster-signature-accepts"
@@ -13551,6 +13604,10 @@ echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec/obligations build
 run_lake_project_targets "$range_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake range-accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$external_parameters_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake external-parameters spec/obligations build${NC}"
 
 run_lake_project_targets "$deadline_project" CabolBlaster.Spec CabolBlaster.Obligations
 

@@ -480,8 +480,23 @@ type blaster_theorem = {
   theorem_name : identifier;
   theorem_purpose : script_purpose option;
   assume_valid_context : bool;
+  theorem_parameters : blaster_theorem_parameter list;
   conclusion : blaster_conclusion;
 }
+
+and blaster_theorem_parameter = {
+  blaster_parameter_name : identifier;
+  blaster_parameter_kind : blaster_parameter_kind;
+}
+
+and blaster_parameter_kind =
+  | BlasterParameterPubKeyHash
+  | BlasterParameterBytes
+  | BlasterParameterTokenName
+  | BlasterParameterInteger
+  | BlasterParameterData
+  | BlasterParameterScriptHash
+  | BlasterParameterTxOutRef
 
 and blaster_conclusion =
   | BlasterAcceptsImplies of blaster_predicate list
