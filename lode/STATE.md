@@ -1198,7 +1198,17 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_spending_utxo_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for the current-spending-UTxO
-    acceptance theorem. Verified 2026-06-07 as well:
+    acceptance theorem. Verified 2026-06-14:
+    `BLASTER_SMOKE_CASES=current-datum-accepts,current-datum-fields-accepts
+    BLASTER_LAKE_TIMEOUT_SECONDS=1200 make test-blaster-smoke-strict`
+    used the Nix fallback because ambient `lake` was absent, built
+    `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
+    `blaster_current_datum_accepts_theorem_test` and
+    `blaster_current_datum_fields_accepts_theorem_test`; the theorem
+    builds reported `✅ Valid` for whole-current-datum equality and
+    current-datum data-field equality/comparison/tag acceptance
+    predicates. Verified 2026-06-07 as well:
     `BLASTER_SMOKE_CASES=cert-index-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_cert_index_accepts_theorem_test`; the theorem

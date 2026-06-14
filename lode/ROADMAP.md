@@ -518,17 +518,26 @@ the whole raw datum and redeemer via `CALL "data-equals"`, states
 `IF SCRIPT ACCEPTS THEN CURRENT-DATUM IS EQ-REDEEMER`, and is wired into
 the strict smoke gate as `BLASTER_SMOKE_CASES=current-datum-accepts`.
 This adds strict proof coverage for whole-current-datum equality in the
-success-implies-predicate direction; the focused Lake validity evidence
-still needs to be recorded once a Lake runner is available.
+success-implies-predicate direction. Evidence recorded 2026-06-14: the
+focused command
+`BLASTER_SMOKE_CASES=current-datum-accepts,current-datum-fields-accepts
+BLASTER_LAKE_TIMEOUT_SECONDS=1200 make test-blaster-smoke-strict` used
+the Nix fallback because ambient `lake` was absent, built
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for this case,
+and the theorem build reported `✅ Valid`.
 `blaster_current_datum_fields_accepts_theorem_test` is the forty-sixth
 strict validator-backed predicate proof target: the spending validator
 matches the raw datum fields, accepts only when field 1 equals field 0,
 field 2 is not below a redeemer lower bound, and field 3 has constructor
 tag 2, then states those three conditions with
 `CURRENT-DATUM DATA-FIELD ...` predicates. It is wired into the strict
-smoke gate as `BLASTER_SMOKE_CASES=current-datum-fields-accepts`; focused
-Lake validity evidence still needs to be recorded once a Lake runner is
-available.
+smoke gate as `BLASTER_SMOKE_CASES=current-datum-fields-accepts`.
+Evidence recorded 2026-06-14: the same focused run used the Nix fallback
+because ambient `lake` was absent, built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics` for this case, and the theorem build reported
+`✅ Valid`.
 Generated Blaster selected-UTxO helpers now hex-decode the tx-id into
 binary `ByteString` data, matching runtime `SELECT UTXO-REFERENCE`
 semantics; keep the fixture's `PIC X(32) VALUE x"..."` shape as the
