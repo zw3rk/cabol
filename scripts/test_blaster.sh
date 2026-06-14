@@ -1349,6 +1349,95 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-asset-predicate-accepts theorem fixture generation${NC}"
 
+output_address_asset_predicate_src="test/contracts/blaster_output_address_asset_predicate_accepts_theorem_test.cabol"
+output_address_asset_predicate_uplc="$TMPDIR/blaster_output_address_asset_predicate_accepts_theorem_test.uplc"
+output_address_asset_predicate_project="$TMPDIR/blaster-output-address-asset-predicate-accepts"
+output_address_asset_predicate_spec="$output_address_asset_predicate_project/CabolBlaster/Spec.lean"
+output_address_asset_predicate_theorems="$output_address_asset_predicate_project/CabolBlaster/Theorems.lean"
+output_address_asset_predicate_manifest="$output_address_asset_predicate_project/manifest.json"
+
+"$CABOL" compile "$output_address_asset_predicate_src" -o "$output_address_asset_predicate_uplc" --blaster "$output_address_asset_predicate_project" >/dev/null
+
+for path in \
+  "$output_address_asset_predicate_project/lakefile.lean" \
+  "$output_address_asset_predicate_project/lean-toolchain" \
+  "$output_address_asset_predicate_project/CabolBlaster.lean" \
+  "$output_address_asset_predicate_project/artifacts/blaster_output_address_asset_predicate_accepts_theorem_test.uplc" \
+  "$output_address_asset_predicate_project/artifacts/blaster_output_address_asset_predicate_accepts_theorem_test.flat" \
+  "$output_address_asset_predicate_project/artifacts/blaster_output_address_asset_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$output_address_asset_predicate_spec" \
+  "$output_address_asset_predicate_theorems" \
+  "$output_address_asset_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster output-address-asset-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem seller_output_address_asset_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS SELLER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetCount (cabolData_seller_address ctx) (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolBlasterDiagnostic_seller_output_address_asset_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_output_address_asset_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_seller_output_address_asset_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_seller_output_address_asset_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_seller_output_address_asset_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_output_address_asset_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$output_address_asset_predicate_theorems"; then
+    echo -e "${RED}missing output-address-asset-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_address_asset_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
+  '"POOL"' \
+  'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"], Data.Constr 1 []]' \
+  'def cabolAssetPresentInTokens' \
+  'def cabolAssetPresentInValue' \
+  'def cabolOutputsAtAddressAssetCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$output_address_asset_predicate_spec"; then
+    echo -e "${RED}missing output-address-asset-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_address_asset_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-OUTPUT-ADDRESS-ASSET-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_output_address_asset_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["SELLER-OUTPUT-ADDRESS-ASSET-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_output_address_asset_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT ADDRESS SELLER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["OUTPUTS AT ADDRESS SELLER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "seller_output_address_asset_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_seller_output_address_asset_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$output_address_asset_predicate_manifest"; then
+    echo -e "${RED}missing output-address-asset-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$output_address_asset_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster output-address-asset-predicate-accepts theorem fixture generation${NC}"
+
 input_asset_predicate_src="test/contracts/blaster_input_asset_predicate_accepts_theorem_test.cabol"
 input_asset_predicate_uplc="$TMPDIR/blaster_input_asset_predicate_accepts_theorem_test.uplc"
 input_asset_predicate_project="$TMPDIR/blaster-input-asset-predicate-accepts"
