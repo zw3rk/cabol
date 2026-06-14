@@ -131,6 +131,12 @@ build_smoke \
   "$TMPDIR/blaster-output-count-predicate-accepts-smoke"
 
 build_smoke \
+  "script-hash-count-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_script_hash_count_predicate_accepts_theorem_test.cabol" \
+  "blaster_script_hash_count_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-script-hash-count-predicate-accepts-smoke"
+
+build_smoke \
   "output-datum-field-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_output_datum_field_predicate_accepts_theorem_test.cabol" \
   "blaster_output_datum_field_predicate_accepts_theorem_test" \
