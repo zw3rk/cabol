@@ -473,8 +473,11 @@ appends CABOL source spans to
 duplicate-name, theorem-purpose mismatch, current-purpose predicate
 mismatch, unsupported theorem operand errors, linkage-field kind
 mismatches, selected-binding kind mismatches, and ambiguous or missing
-linkage-field lookups, so users can jump directly to the offending
-`THEOREM` block before inspecting generated Lean. The
+linkage-field lookups. `WITH DATUM FROM ... REPLACING ...` source
+record and replacement-field validation also runs before placeholder
+collision analysis and reports the offending `THEOREM` block. These
+source spans let users jump directly to the source theorem before
+inspecting generated Lean. The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
 instead of falling through to the generic top-level failure wording.

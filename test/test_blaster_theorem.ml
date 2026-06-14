@@ -1489,6 +1489,37 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-FIELD-THEOREM-TEST.
 |}
 
+let inputs_at_script_hash_datum_from_unknown_source_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-SOURCE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-CONSUMES-MISSING-DATUM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH "abcdef"
+           WITH DATUM FROM MISSING-DATUM
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-SOURCE-THEOREM-TEST.
+|}
+
 let inputs_at_script_hash_datum_from_identity_unknown_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-IDENTITY-FIELD-THEOREM-TEST.
@@ -10627,9 +10658,14 @@ let test_generated_inputs_at_script_hash_datum_from_identity_replacing _ =
 
 let test_generator_rejects_inputs_at_script_hash_datum_from_unknown_field _ =
   let program = parse inputs_at_script_hash_datum_from_unknown_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found")
+  assert_failure_contains
+    "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_inputs_at_script_hash_datum_from_unknown_source _ =
+  let program = parse inputs_at_script_hash_datum_from_unknown_source_contract in
+  assert_failure_contains
+    "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM MISSING-DATUM: source record not found or has no leaf fields (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_inputs_at_script_hash_datum_from_identity_unknown_field
@@ -10637,16 +10673,14 @@ let test_generator_rejects_inputs_at_script_hash_datum_from_identity_unknown_fie
   let program =
     parse inputs_at_script_hash_datum_from_identity_unknown_field_contract
   in
-  assert_raises
-    (Failure
-       "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found")
+  assert_failure_contains
+    "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_inputs_at_script_hash_datum_from_duplicate_field _ =
   let program = parse inputs_at_script_hash_datum_from_duplicate_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: duplicate replacement for RESERVE-A")
+  assert_failure_contains
+    "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: duplicate replacement for RESERVE-A (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_inputs_at_script_hash_bad_count _ =
@@ -11667,9 +11701,8 @@ let test_generated_inputs_reference_outputs_at_address_datum_from _ =
 
 let test_generator_rejects_inputs_at_address_datum_from_unknown_field _ =
   let program = parse inputs_at_address_datum_from_unknown_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem AT ADDRESS WITH DATUM FROM SALE-DATUM: replacement field MISSING not found")
+  assert_failure_contains
+    "Blaster theorem AT ADDRESS WITH DATUM FROM SALE-DATUM: replacement field MISSING not found (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_address_datum_from_duplicate_field
@@ -11677,9 +11710,8 @@ let test_generator_rejects_reference_inputs_at_address_datum_from_duplicate_fiel
   let program =
     parse reference_inputs_at_address_datum_from_duplicate_field_contract
   in
-  assert_raises
-    (Failure
-       "Blaster theorem AT ADDRESS WITH DATUM FROM SALE-DATUM: duplicate replacement for RESERVE-A")
+  assert_failure_contains
+    "Blaster theorem AT ADDRESS WITH DATUM FROM SALE-DATUM: duplicate replacement for RESERVE-A (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_address_datum_from_bad_count _ =
@@ -11961,16 +11993,14 @@ let test_generated_outputs_at_script_hash_datum_from_replacing _ =
 
 let test_generator_rejects_outputs_at_script_hash_datum_from_unknown_field _ =
   let program = parse outputs_at_script_datum_from_unknown_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found")
+  assert_failure_contains
+    "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_script_hash_datum_from_duplicate_field _ =
   let program = parse outputs_at_script_datum_from_duplicate_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: duplicate replacement for RESERVE-A")
+  assert_failure_contains
+    "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: duplicate replacement for RESERVE-A (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_script_hash_datum_field_literal _ =
@@ -14110,6 +14140,8 @@ let suite =
       test_generated_inputs_at_script_hash_datum_from_identity_replacing;
     "generator_rejects_inputs_at_script_hash_datum_from_unknown_field" >::
       test_generator_rejects_inputs_at_script_hash_datum_from_unknown_field;
+    "generator_rejects_inputs_at_script_hash_datum_from_unknown_source" >::
+      test_generator_rejects_inputs_at_script_hash_datum_from_unknown_source;
     "generator_rejects_inputs_at_script_hash_datum_from_identity_unknown_field"
     >::
       test_generator_rejects_inputs_at_script_hash_datum_from_identity_unknown_field;

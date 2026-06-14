@@ -3522,6 +3522,34 @@ let validate_selected_reference_input_filter_operands program theorem selector_n
              selector_name expected;
            validate_integer_operand program theorem expected)
 
+let validate_datum_from_replacements program theorem =
+  let validate ~context source replacements =
+    try
+      let fields = theorem_leaf_fields_for_source ~context program source in
+      validate_datum_replacements ~context ~source fields replacements
+    with
+    | Failure message
+      when string_has_prefix ~prefix:"Blaster theorem " message ->
+        failwith (with_source_location theorem.loc message)
+  in
+  let validate_predicate = function
+    | BlasterInputsAtScriptHashDatumFromCount (_, source, replacements, _)
+    | BlasterReferenceInputsAtScriptHashDatumFromCount
+        (_, source, replacements, _)
+    | BlasterOutputsAtScriptHashDatumFromCount (_, source, replacements, _) ->
+        validate ~context:"AT SCRIPT-HASH" source replacements
+    | BlasterInputsAtAddressDatumFromCount (_, source, replacements, _)
+    | BlasterReferenceInputsAtAddressDatumFromCount
+        (_, source, replacements, _)
+    | BlasterOutputsAtAddressDatumFromCount (_, source, replacements, _) ->
+        validate ~context:"AT ADDRESS" source replacements
+    | _ -> ()
+  in
+  match theorem.node.conclusion with
+  | BlasterAcceptsImplies predicates
+  | BlasterPredicatesImplyAccepts predicates ->
+      List.iter validate_predicate predicates
+
 let selected_binding_for_lean_name program lean_name =
   selected_binding_declarations program
   |> List.find_map (fun (name, kind) ->
@@ -3744,6 +3772,8 @@ let validate_theorem_generation program =
   validate_unique_selected_bindings program;
   validate_unique_selected_binding_lean_names program;
   validate_external_parameter_declarations program;
+  program.verification.node.blaster_theorems
+  |> List.iter (validate_datum_from_replacements program);
   validate_placeholder_lean_name_collisions program;
   validate_theorem_generation_operands program
 
