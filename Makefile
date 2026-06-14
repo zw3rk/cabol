@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-smoke-strict test-blaster-manifest-runner audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-smoke-strict test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -229,6 +229,9 @@ test-blaster-smoke-strict: ## Prove the generated Blaster smoke theorem, using n
 
 test-blaster-manifest-runner: ## Validate manifest-driven Blaster Lake target runner
 	@./scripts/test_blaster_manifest_runner.sh
+
+test-blaster-manifest-validator: ## Validate Blaster manifest theorem metadata schema checks
+	@./scripts/test_blaster_manifest_validator.sh
 
 audit-cardano-ctf: ## Audit local CTF CABOL defect transcriptions; set CARDANO_CTF_DIR for upstream comparison
 	@dune build src/cabol.exe

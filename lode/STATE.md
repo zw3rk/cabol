@@ -1421,13 +1421,20 @@ Current 2026-06-05 syntax / maintenance round:
     source-record and replacement-field validation also runs before
     placeholder collision analysis and reports the source theorem span.
     Plain `make test-blaster` also parses every generated
-    `manifest.json`, so manifest field assertions are backed by a
-    whole-corpus JSON validity check. Generated Blaster projects now
+    `manifest.json` and checks theorem registry consistency between
+    `theorems`, `sourceTheorems`, `theoremDeclarations`, and
+    `theoremDiagnostics` via
+    `scripts/validate_blaster_manifest.py`, so manifest field
+    assertions are backed by a whole-corpus metadata validity check.
+    Generated Blaster projects now
     include a `README.md` runbook listing source theorem names, Lean
     theorem names, source locations, generated artifacts, default
     fuel/timeout settings, the preferred manifest-runner command, and
     the raw Lake targets to build; the same smoke target checks that
     every generated project has that README.
+    `make test-blaster-manifest-validator` covers the standalone
+    manifest validator with a valid manifest, mismatched registry
+    metadata, bad module metadata, and malformed JSON.
     `make test-blaster-manifest-runner` exercises the standalone
     manifest runner in dry-run mode, including manifest target
     overrides, root-target overrides, undeclared-target rejection, and

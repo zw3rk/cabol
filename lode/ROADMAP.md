@@ -490,8 +490,11 @@ failures with explicit `Blaster generation error: ...` diagnostics
 instead of falling through to the generic top-level failure wording.
 `make test-blaster` validates
 the richer generated vesting artifacts, checks that every generated
-`manifest.json` is parseable JSON, checks every generated `README.md`
-for the manifest-runner and standalone Lake runbook, and will run Lake
+`manifest.json` is parseable JSON, checks theorem registry consistency
+between `theorems`, `sourceTheorems`, `theoremDeclarations`, and
+`theoremDiagnostics` via `scripts/validate_blaster_manifest.py`,
+checks every generated `README.md` for the manifest-runner and
+standalone Lake runbook, and will run Lake
 when available:
 it typechecks the rich predicate-bearing
 vesting, accepts-from-predicates, threshold signatures,

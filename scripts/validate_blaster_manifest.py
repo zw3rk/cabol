@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Validate machine-readable CABOL Blaster manifest metadata."""
+
+import json
+import sys
+
+
+class ManifestError(Exception):
+    pass
+
+
+def fail(message):
+    raise ManifestError(message)
+
+
+def object_member(parent, key):
+    value = parent.get(key)
+    if not isinstance(value, dict):
+        fail(f"manifest {key} must be an object")
+    return value
+
+
+def list_member(parent, key):
+    value = parent.get(key)
+    if not isinstance(value, list):
+        fail(f"manifest {key} must be a list")
+    return value
+
+
+def unique_by_theorem(entries, key):
+    by_name = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            fail(f"manifest {key} entries must be objects")
+        theorem = entry.get("theorem")
+        if not isinstance(theorem, str) or not theorem:
+            fail(f"manifest {key} entry is missing theorem: {entry!r}")
+        if theorem in by_name:
+            fail(f"manifest {key} has duplicate theorem {theorem!r}")
+        by_name[theorem] = entry
+    return by_name
+
+
+def validate_manifest(manifest):
+    if not isinstance(manifest, dict):
+        fail("manifest root must be an object")
+
+    theorems = list_member(manifest, "theorems")
+    if not all(isinstance(name, str) and name for name in theorems):
+        fail("manifest theorems must contain non-empty strings")
+
+    source_theorems = list_member(manifest, "sourceTheorems")
+    declarations = list_member(manifest, "theoremDeclarations")
+    diagnostics = list_member(manifest, "theoremDiagnostics")
+
+    source_by_name = unique_by_theorem(source_theorems, "sourceTheorems")
+    declaration_by_name = unique_by_theorem(
+        declarations, "theoremDeclarations")
+    diagnostic_by_name = unique_by_theorem(diagnostics, "theoremDiagnostics")
+
+    expected_names = set(theorems)
+    for key, by_name in (
+        ("sourceTheorems", source_by_name),
+        ("theoremDeclarations", declaration_by_name),
+        ("theoremDiagnostics", diagnostic_by_name),
+    ):
+        names = set(by_name)
+        if names != expected_names:
+            fail(
+                f"manifest {key} theorem names {sorted(names)!r} "
+                f"do not match theorems {sorted(expected_names)!r}"
+            )
+
+    for theorem, source in source_by_name.items():
+        lean_name = source.get("leanName")
+        if not isinstance(lean_name, str) or not lean_name:
+            fail(f"source theorem {theorem!r} is missing leanName")
+
+        lean_theorem = object_member(source, "leanTheorem")
+        if lean_theorem.get("module") != "CabolBlaster.Theorems":
+            fail(f"source theorem {theorem!r} has bad leanTheorem module")
+        if lean_theorem.get("name") != lean_name:
+            fail(f"source theorem {theorem!r} leanTheorem name mismatch")
+
+        source_diagnostic = object_member(source, "diagnostics")
+        if source_diagnostic.get("module") != "CabolBlaster.Obligations":
+            fail(f"source theorem {theorem!r} has bad diagnostics module")
+
+        declaration = declaration_by_name[theorem]
+        if declaration.get("module") != "CabolBlaster.Theorems":
+            fail(f"theorem declaration {theorem!r} has bad module")
+        if declaration.get("name") != lean_name:
+            fail(f"theorem declaration {theorem!r} Lean name mismatch")
+        if declaration.get("leanName") != lean_name:
+            fail(f"theorem declaration {theorem!r} legacy leanName mismatch")
+
+        diagnostic = diagnostic_by_name[theorem]
+        if diagnostic.get("module") != "CabolBlaster.Obligations":
+            fail(f"theorem diagnostic {theorem!r} has bad module")
+        for key in ("hypotheses", "goal", "obligation"):
+            value = source_diagnostic.get(key)
+            if not isinstance(value, str) or not value:
+                fail(f"source theorem {theorem!r} diagnostics missing {key}")
+            if diagnostic.get(key) != value:
+                fail(f"theorem diagnostic {theorem!r} {key} mismatch")
+
+
+def load_manifest(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except json.JSONDecodeError as exc:
+        fail(f"invalid Blaster manifest JSON: {exc}")
+    except OSError as exc:
+        fail(f"unable to read Blaster manifest: {exc}")
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: validate_blaster_manifest.py MANIFEST", file=sys.stderr)
+        return 2
+    try:
+        validate_manifest(load_manifest(argv[1]))
+    except ManifestError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

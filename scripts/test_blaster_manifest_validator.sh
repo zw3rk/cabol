@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Validate CABOL Blaster manifest schema checks.
+#
+# Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+# Licensed under Apache 2.0
+
+set -euo pipefail
+
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+VALIDATOR="$REPO_ROOT/scripts/validate_blaster_manifest.py"
+PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
+
+fail() {
+  echo -e "${RED}✗ $*${NC}" >&2
+  exit 1
+}
+
+assert_contains() {
+  local haystack=$1
+  local needle=$2
+  if [[ "$haystack" != *"$needle"* ]]; then
+    fail "expected output to contain: $needle"
+  fi
+}
+
+if [ -z "$PYTHON3" ]; then
+  fail "python3 not found; cannot test Blaster manifest validator"
+fi
+
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+valid_manifest="$tmpdir/valid.json"
+cat > "$valid_manifest" <<'JSON'
+{
+  "theorems": ["ACCEPT-SUCCESS-IS-TRUE"],
+  "sourceTheorems": [
+    {
+      "theorem": "ACCEPT-SUCCESS-IS-TRUE",
+      "leanName": "accept_success_is_true",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "accept_success_is_true"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses",
+        "goal": "cabolBlasterDiagnostic_accept_success_is_true_goal",
+        "obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"
+      }
+    }
+  ],
+  "theoremDeclarations": [
+    {
+      "theorem": "ACCEPT-SUCCESS-IS-TRUE",
+      "module": "CabolBlaster.Theorems",
+      "name": "accept_success_is_true",
+      "leanName": "accept_success_is_true"
+    }
+  ],
+  "theoremDiagnostics": [
+    {
+      "theorem": "ACCEPT-SUCCESS-IS-TRUE",
+      "module": "CabolBlaster.Obligations",
+      "hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses",
+      "goal": "cabolBlasterDiagnostic_accept_success_is_true_goal",
+      "obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"
+    }
+  ]
+}
+JSON
+
+"$PYTHON3" "$VALIDATOR" "$valid_manifest"
+
+bad_module="$tmpdir/bad-module.json"
+sed 's/"module": "CabolBlaster.Theorems"/"module": "Wrong.Module"/' \
+  "$valid_manifest" > "$bad_module"
+if "$PYTHON3" "$VALIDATOR" "$bad_module" >"$tmpdir/bad-module.out" 2>&1; then
+  fail "validator accepted a manifest with a bad theorem module"
+fi
+bad_module_output=$(cat "$tmpdir/bad-module.out")
+assert_contains "$bad_module_output" "bad leanTheorem module"
+
+bad_registry="$tmpdir/bad-registry.json"
+"$PYTHON3" - "$valid_manifest" "$bad_registry" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["theoremDiagnostics"] = []
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_registry" >"$tmpdir/bad-registry.out" 2>&1; then
+  fail "validator accepted a manifest with mismatched registries"
+fi
+bad_registry_output=$(cat "$tmpdir/bad-registry.out")
+assert_contains "$bad_registry_output" "do not match theorems"
+
+invalid_json="$tmpdir/invalid.json"
+printf '{bad json\n' > "$invalid_json"
+if "$PYTHON3" "$VALIDATOR" "$invalid_json" >"$tmpdir/invalid.out" 2>&1; then
+  fail "validator accepted invalid JSON"
+fi
+invalid_output=$(cat "$tmpdir/invalid.out")
+assert_contains "$invalid_output" "invalid Blaster manifest JSON:"
+
+echo -e "${GREEN}✓ CABOL Blaster manifest validator${NC}"

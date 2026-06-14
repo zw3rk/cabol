@@ -17,6 +17,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 CONTRACT_DIR="$REPO_ROOT/test/contracts"
 BLASTER_SCRIPT="$REPO_ROOT/scripts/test_blaster.sh"
+BLASTER_MANIFEST_VALIDATOR="$REPO_ROOT/scripts/validate_blaster_manifest.py"
 CARDANO_CTF_DIR=${CARDANO_CTF_DIR:-}
 CABOL=${CABOL:-}
 PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
@@ -142,6 +143,8 @@ while IFS='|' read -r upstream file; do
     fail "Blaster generation did not write Theorems.lean for test/contracts/$file"
   [ -s "$project/CabolBlaster/Obligations.lean" ] ||
     fail "Blaster generation did not write Obligations.lean for test/contracts/$file"
+  "$PYTHON3" "$BLASTER_MANIFEST_VALIDATOR" "$manifest" ||
+    fail "manifest schema validation failed for test/contracts/$file"
   if ! "$PYTHON3" - "$manifest" "test/contracts/$file" "$theorem_name" <<'PY'; then
 import json
 import sys

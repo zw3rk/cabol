@@ -38,6 +38,7 @@ fi
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
 BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
+BLASTER_MANIFEST_VALIDATOR="$REPO_ROOT/scripts/validate_blaster_manifest.py"
 LAKE_AVAILABLE=0
 if [ -n "$LAKE" ]; then
   if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
@@ -170,8 +171,8 @@ validate_manifest_json() {
     echo -e "${RED}python3 not found; cannot validate Blaster manifest JSON${NC}" >&2
     exit 1
   fi
-  if ! "$PYTHON3" -m json.tool "$path" >/dev/null; then
-    echo -e "${RED}invalid Blaster manifest JSON:${NC} $path" >&2
+  if ! "$PYTHON3" "$BLASTER_MANIFEST_VALIDATOR" "$path"; then
+    echo -e "${RED}invalid Blaster manifest:${NC} $path" >&2
     sed 's/^/  /' "$path" >&2
     exit 1
   fi
