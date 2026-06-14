@@ -115,7 +115,8 @@ project emission, so source-level spellings such as hyphen/underscore
 variants cannot produce duplicate Lean declarations. The generator also
 deduplicates case-only theorem operand repeats and rejects distinct
 theorem operands that sanitize to the same generated Lean placeholder
-name before emitting `Spec.lean`. Unqualified theorem
+name, including selected-binding versus decoder-backed operand
+collisions, before emitting `Spec.lean`. Unqualified theorem
 linkage-field lookup is also case-insensitive, matching COBOL-style
 identifier expectations for datum/redeemer fields.
 `ADDRESS` parameters intentionally record Lean type `Data`

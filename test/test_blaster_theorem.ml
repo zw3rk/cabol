@@ -147,6 +147,43 @@ END-THEOREM.
 END CONTRACT BLASTER-LINKAGE-FIELD-LEAN-NAME-COLLISION.
 |}
 
+let selected_binding_linkage_field_lean_name_collision_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-LINKAGE-FIELD-LEAN-NAME-COLLISION.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 POOL_SCRIPT PIC X(56) USAGE SCRIPT-HASH.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SELECTED-LINKAGE-FIELD-LEAN-NAME-COLLISION.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH POOL_SCRIPT COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-LINKAGE-FIELD-LEAN-NAME-COLLISION.
+|}
+
 let lowercase_linkage_bad_kind_theorem = {|
 VERIFICATION DIVISION.
 BLASTER SECTION.
@@ -9192,6 +9229,15 @@ let test_generator_rejects_linkage_field_lean_name_collision _ =
     "Blaster theorem LINKAGE-FIELD-LEAN-NAME-COLLISION: operand BENEFICIARY_PKH lowers to Lean name cabolPubKeyHash_beneficiary_pkh as PubKeyHash, already used by operand BENEFICIARY-PKH in theorem LINKAGE-FIELD-LEAN-NAME-COLLISION as PubKeyHash; rename or qualify one operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_selected_binding_linkage_field_lean_name_collision
+    _ =
+  let program =
+    parse selected_binding_linkage_field_lean_name_collision_contract
+  in
+  assert_failure_contains
+    "Blaster theorem SELECTED-LINKAGE-FIELD-LEAN-NAME-COLLISION: operand POOL_SCRIPT lowers to Lean name cabolScriptHash_pool_script as ScriptHash, already used by selected binding POOL-SCRIPT as SCRIPT-HASH; rename or qualify one operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_lowercase_linkage_bad_kind _ =
   let program = parse (base_contract lowercase_linkage_bad_kind_theorem) in
   assert_raises
@@ -13964,6 +14010,8 @@ let suite =
       test_generated_case_variant_linkage_fields_dedup;
     "generator_rejects_linkage_field_lean_name_collision" >::
       test_generator_rejects_linkage_field_lean_name_collision;
+    "generator_rejects_selected_binding_linkage_field_lean_name_collision" >::
+      test_generator_rejects_selected_binding_linkage_field_lean_name_collision;
     "generator_rejects_lowercase_linkage_bad_kind" >::
       test_generator_rejects_lowercase_linkage_bad_kind;
     "generated_external_parameter_theorem" >::

@@ -2085,8 +2085,9 @@ Current 2026-06-05 syntax / maintenance round:
     preventing hyphen/underscore spelling variants from emitting
     duplicate Lean declarations. The generator also deduplicates
     case-only theorem operand repeats and rejects distinct theorem
-    operands that sanitize to the same generated Lean placeholder name
-    before emitting `Spec.lean`. Unqualified theorem linkage-field lookup is
+    operands that sanitize to the same generated Lean placeholder name,
+    including selected-binding versus decoder-backed operand
+    collisions before emitting `Spec.lean`. Unqualified theorem linkage-field lookup is
     now case-insensitive as well; mixed-case datum/redeemer field
     references decode from the declared linkage records instead of
     falling through to unsupported or opaque theorem operands.

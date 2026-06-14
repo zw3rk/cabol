@@ -3544,6 +3544,14 @@ let validate_placeholder_lean_name_collisions program =
     |> List.iter (fun operand ->
          let label = show_operand operand in
          let lean_name = lean_name_of operand in
+         (match selected_binding_for_lean_name program lean_name with
+          | Some (selected_name, selected_kind)
+            when not (same_identifier selected_name label) ->
+              fail_theorem_operand_validation theorem
+                (Printf.sprintf
+                   "operand %s lowers to Lean name %s as %s, already used by selected binding %s as %s; rename or qualify one operand"
+                   label lean_name usage selected_name selected_kind)
+          | Some _ | None -> ());
          match Hashtbl.find_opt seen lean_name with
          | None ->
              Hashtbl.add seen lean_name
