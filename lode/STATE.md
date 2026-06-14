@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 185 unit/regression test contracts in
+2 at top-level + 186 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -248,7 +248,11 @@ Current 2026-06-05 syntax / maintenance round:
     integer bounds with `TRANSACTION FEE IS ...` and
     `TRANSACTION FEE IS LESS/GREATER/NOT LESS/NOT GREATER THAN ...`,
     lowering over `txInfoFee` without using the deferred transaction
-    balance helpers.
+    balance helpers. A separate acceptance fixture reads `txInfoFee`
+    through `FIELD-INDEX FEE` and states
+    `TRANSACTION FEE IS ... THEN SCRIPT ACCEPTS`, so the predicate is
+    covered in the defect/proof direction as well as the
+    `SCRIPT ACCEPTS THEN ...` assertion direction.
     `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
     `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ...
@@ -456,7 +460,7 @@ Current 2026-06-05 syntax / maintenance round:
     bank 13 almost-there cheque-id defect,
     decoder-backed input-UTxO, inputs-at-script datum-field,
     inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
-    threshold signatures, transaction fee,
+    threshold signatures, transaction fee, transaction-fee accepts,
     reference-input-UTxO, reference-inputs-at-address count/lovelace/asset,
     outputs-at-address count/lovelace-total,
     script-hash lovelace thresholds/totals,

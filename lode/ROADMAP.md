@@ -89,7 +89,10 @@ the CTF level 02 vesting upper-bound bug. Transaction-fee theorem
 predicates can assert `TRANSACTION FEE IS ...` and
 `TRANSACTION FEE IS LESS/GREATER/NOT LESS/NOT GREATER THAN ...`,
 lowering over `txInfoFee` without using the deferred transaction
-balance helpers. Minting theorem predicates can
+balance helpers. A predicate-implies-accepts fixture now reads
+`txInfoFee` through `FIELD-INDEX FEE` and states
+`TRANSACTION FEE IS ... THEN SCRIPT ACCEPTS`, covering the fee
+predicate in the acceptance-proof direction. Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
 They can also assert
@@ -410,7 +413,7 @@ bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
-threshold signatures, transaction fee,
+threshold signatures, transaction fee, transaction-fee accepts,
 reference-inputs-at-address count/lovelace/asset,
 outputs-at-address count/lovelace-total,
 script-hash lovelace thresholds/totals,
@@ -1570,6 +1573,10 @@ dependencies.
   lowering signer operands through the same decoder-backed
   `PubKeyHash` path as single-signer predicates and lowering the
   threshold through integer theorem operands.
+  Transaction-fee theorems can assert `TRANSACTION FEE IS ...` in both
+  assertion and predicate-implies-accepts forms; the accepts fixture
+  validates the fee from the context with `FIELD-INDEX FEE` before
+  accepting.
   Spending theorems can assert `CURRENT-REDEEMER IS ...` against a
   literal/selected/decoder-backed raw `Data` operand; top-level datum
   and redeemer linkage record names lower as raw `Data` operands.

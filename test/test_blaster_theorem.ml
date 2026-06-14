@@ -317,6 +317,40 @@ END-THEOREM.
 END CONTRACT BLASTER-TRANSACTION-FEE-BAD-OPERAND-THEOREM-TEST.
 |}
 
+let transaction_fee_accepts_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-TRANSACTION-FEE-ACCEPTS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 FEE-DATUM.
+   05 FILLER PIC X(1).
+01 FEE-REDEEMER.
+   05 EXPECTED-FEE PIC S9(18) USAGE COMP-5.
+01 FEE-CONTEXT.
+   05 SCR-FEE FIELD-INDEX FEE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF SCR-FEE IS EQUAL TO EXPECTED-FEE OF FEE-REDEEMER
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "fee mismatch"
+    END-IF.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM FEE-MATCH-IMPLIES-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS EXPECTED-FEE OF FEE-REDEEMER
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-TRANSACTION-FEE-ACCEPTS-THEOREM-TEST.
+|}
+
 let missing_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -8108,6 +8142,31 @@ let test_generator_rejects_transaction_fee_bytes_operand _ =
        "Blaster theorem field BAD-FEE OF FEE-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_transaction_fee_accepts_theorem _ =
+  let program = parse transaction_fee_accepts_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_transaction_fee_accepts.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION FEE IS EXPECTED-FEE OF FEE-REDEEMER";
+  assert_contains rendered "THEN SCRIPT ACCEPTS";
+  assert_contains spec
+    "def cabolInteger_expected_fee_of_fee_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains lean
+    "cabolIntegerEquals (ctx.scriptContextTxInfo.txInfoFee) (cabolInteger_expected_fee_of_fee_redeemer ctx) ->";
+  assert_contains lean
+    "isSuccessful (applied_blaster_transaction_fee_accepts_theorem_test.prop ctx)";
+  assert_contains lean "theorem fee_match_implies_accepts";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_fee_of_fee_redeemer"
+
 let test_generated_validity_range_endpoint_predicates _ =
   let program = parse (base_contract validity_range_endpoint_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -12164,6 +12223,8 @@ let suite =
       test_generated_transaction_fee_theorem;
     "generator_rejects_transaction_fee_bytes_operand" >::
       test_generator_rejects_transaction_fee_bytes_operand;
+    "generated_transaction_fee_accepts_theorem" >::
+      test_generated_transaction_fee_accepts_theorem;
     "generated_validity_range_endpoint_predicates" >::
       test_generated_validity_range_endpoint_predicates;
     "generator_rejects_validity_range_endpoint_bytes_field" >::
