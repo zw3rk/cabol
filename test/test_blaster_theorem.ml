@@ -90,6 +90,30 @@ END-THEOREM.
 
 |}
 
+let lowercase_linkage_fields_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM LOWERCASE-LINKAGE-FIELDS-IMPLY-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION SIGNED BY beneficiary-pkh
+       AND VALIDITY-RANGE START IS AFTER deadline-timestamp
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let lowercase_linkage_bad_kind_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM LOWERCASE-LINKAGE-FIELD-BAD-KIND.
+   FOR SPENDING.
+   IF VALIDITY-RANGE START IS AFTER beneficiary-pkh
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let external_parameter_theorem = {|
 VERIFICATION DIVISION.
 BLASTER SECTION.
@@ -8977,6 +9001,39 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) := by"
 
+let test_generated_lowercase_linkage_fields _ =
+  let program = parse (base_contract lowercase_linkage_fields_theorem) in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_lowercase_linkage_fields.single-cbor.hex"
+  in
+  assert_contains rendered "TRANSACTION SIGNED BY beneficiary-pkh";
+  assert_contains rendered
+    "VALIDITY-RANGE START IS AFTER deadline-timestamp";
+  assert_contains spec
+    "def cabolPubKeyHash_beneficiary_pkh (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "def cabolInteger_deadline_timestamp (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolDatumBytesPathField [0] ctx with";
+  assert_contains spec "match cabolDatumIntegerPathField [1] ctx with";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
+  assert_not_contains spec "opaque cabolPubKeyHash_beneficiary_pkh";
+  assert_not_contains spec "opaque cabolInteger_deadline_timestamp"
+
+let test_generator_rejects_lowercase_linkage_bad_kind _ =
+  let program = parse (base_contract lowercase_linkage_bad_kind_theorem) in
+  assert_raises
+    (Failure
+       "Blaster theorem field beneficiary-pkh is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_external_parameter_theorem _ =
   let program = parse (base_contract external_parameter_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -13707,6 +13764,10 @@ let suite =
       test_generated_true_diagnostics_uses_context;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
+    "generated_lowercase_linkage_fields" >::
+      test_generated_lowercase_linkage_fields;
+    "generator_rejects_lowercase_linkage_bad_kind" >::
+      test_generator_rejects_lowercase_linkage_bad_kind;
     "generated_external_parameter_theorem" >::
       test_generated_external_parameter_theorem;
     "generator_rejects_external_parameter_bad_kind" >::

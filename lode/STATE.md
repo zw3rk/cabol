@@ -2075,9 +2075,13 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash, key-hash, byte, datum, address, and reference-input
     bindings, matching CABOL identifier expectations and preventing
     mixed-case theorem predicates from degrading into opaque or
-    unresolved operands. Parameter use is theorem-scoped: a parameter
-    declared in one `THEOREM` block is rejected if another theorem
-    references it without declaring it locally.
+    unresolved operands. Unqualified theorem linkage-field lookup is
+    now case-insensitive as well; mixed-case datum/redeemer field
+    references decode from the declared linkage records instead of
+    falling through to unsupported or opaque theorem operands.
+    Parameter use is theorem-scoped: a parameter declared in one
+    `THEOREM` block is rejected if another theorem references it
+    without declaring it locally.
     `make audit-cardano-ctf` now shares one upstream-to-local mapping
     table, requires every local CTF/bank defect transcription to close
     its in-source Blaster theorem with `END-THEOREM`, enforces the

@@ -105,7 +105,9 @@ Selected `REFERENCE-INPUT` bindings are classified alongside other
 selected theorem operands for parameter collision checks and invalid
 scalar-operand diagnostics. Selected theorem operand lookup is
 case-insensitive across UTxO, script-hash, key-hash, byte, datum,
-address, and reference-input bindings.
+address, and reference-input bindings. Unqualified theorem
+linkage-field lookup is also case-insensitive, matching COBOL-style
+identifier expectations for datum/redeemer fields.
 `ADDRESS` parameters intentionally record Lean type `Data`
 because the generated address predicates decode the address from
 Plutus `Data`, and the same address parameters are valid anywhere a

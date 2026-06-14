@@ -1976,7 +1976,7 @@ let theorem_fields program =
 let theorem_field program id =
   let matches =
     theorem_fields program
-    |> List.filter (fun field -> field.theorem_field_name = id)
+    |> List.filter (fun field -> same_identifier field.theorem_field_name id)
   in
   match matches with
   | [] -> None
