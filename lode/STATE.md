@@ -1433,7 +1433,10 @@ Current 2026-06-05 syntax / maintenance round:
     validity check. The shared validator also checks that generated
     Lean build targets and proof-runner requirements include the
     expected Blaster modules, manifest runner, required proof commands,
-    Nix Lake fallback, and timeout environment knob.
+    Nix Lake fallback, and timeout environment knob. It also validates
+    top-level source/artifact path metadata, proof-preparation profile
+    consistency, and the exact pinned Blaster dependency URLs and
+    revisions used by generated Lake projects.
     Generated Blaster projects now
     include a `README.md` runbook listing source theorem names, Lean
     theorem names, source locations, generated artifacts, default

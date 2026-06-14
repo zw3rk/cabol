@@ -39,6 +39,14 @@ valid_manifest="$tmpdir/valid.json"
 cat > "$valid_manifest" <<'JSON'
 {
   "theorems": ["ACCEPT-SUCCESS-IS-TRUE"],
+  "source": {
+    "filename": "test/contracts/blaster_test.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/blaster_test.uplc",
+    "flat": "artifacts/blaster_test.flat",
+    "singleCborHex": "artifacts/blaster_test.single-cbor.hex"
+  },
   "lean": {
     "rootTarget": "CabolBlaster",
     "buildTargets": [
@@ -54,6 +62,25 @@ cat > "$valid_manifest" <<'JSON'
     "requiredCommands": ["lake", "git", "cvc5", "z3"],
     "nixFallback": "nix develop . --command lake",
     "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": false,
+    "recursiveListWalker": false,
+    "preparedPhase": "nonrecursive"
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
   },
   "sourceTheorems": [
     {
@@ -192,6 +219,60 @@ if "$PYTHON3" "$VALIDATOR" "$bad_requirements" >"$tmpdir/bad-requirements.out" 2
 fi
 bad_requirements_output=$(cat "$tmpdir/bad-requirements.out")
 assert_contains "$bad_requirements_output" "requiredCommands missing expected commands"
+
+bad_artifact="$tmpdir/bad-artifact.json"
+"$PYTHON3" - "$valid_manifest" "$bad_artifact" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["artifacts"]["uplc"] = "blaster_test.uplc"
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_artifact" >"$tmpdir/bad-artifact.out" 2>&1; then
+  fail "validator accepted a manifest with an artifact outside artifacts/"
+fi
+bad_artifact_output=$(cat "$tmpdir/bad-artifact.out")
+assert_contains "$bad_artifact_output" "artifacts uplc must be under artifacts/"
+
+bad_proof="$tmpdir/bad-proof.json"
+"$PYTHON3" - "$valid_manifest" "$bad_proof" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["proofPreparation"]["recursiveListWalker"] = True
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_proof" >"$tmpdir/bad-proof.out" 2>&1; then
+  fail "validator accepted inconsistent proof-preparation metadata"
+fi
+bad_proof_output=$(cat "$tmpdir/bad-proof.out")
+assert_contains "$bad_proof_output" "recursiveListWalker requires recursiveUplc"
+
+bad_dependency="$tmpdir/bad-dependency.json"
+"$PYTHON3" - "$valid_manifest" "$bad_dependency" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["blasterDependencies"]["Lean-blaster"]["rev"] = "bad"
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_dependency" >"$tmpdir/bad-dependency.out" 2>&1; then
+  fail "validator accepted a manifest with a bad Blaster dependency pin"
+fi
+bad_dependency_output=$(cat "$tmpdir/bad-dependency.out")
+assert_contains "$bad_dependency_output" "Lean-blaster rev mismatch"
 
 bad_parameters="$tmpdir/bad-parameters.json"
 "$PYTHON3" - "$valid_manifest" "$bad_parameters" <<'PY'

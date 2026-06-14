@@ -85,6 +85,15 @@ def validate_source_location(location, label):
         fail(f"{label} sourceLocation columnEnd must be >= columnStart")
 
 
+def validate_artifact_path(path, key, suffix):
+    if not isinstance(path, str) or not path:
+        fail(f"manifest artifacts {key} must be a non-empty string")
+    if not path.startswith("artifacts/"):
+        fail(f"manifest artifacts {key} must be under artifacts/")
+    if not path.endswith(suffix):
+        fail(f"manifest artifacts {key} must end with {suffix}")
+
+
 def validate_parameter(parameter, label):
     if not isinstance(parameter, dict):
         fail(f"{label} parameter entry must be an object")
@@ -116,6 +125,87 @@ def parameter_registry(parameters, label):
             fail(f"{label} parameter {parameter.get('name')!r} is duplicated")
         by_name[name_key] = key
     return by_name
+
+
+def validate_source_and_artifacts(manifest):
+    source = object_member(manifest, "source")
+    source_filename = string_member(source, "filename", "manifest source")
+
+    artifacts = object_member(manifest, "artifacts")
+    validate_artifact_path(artifacts.get("uplc"), "uplc", ".uplc")
+    validate_artifact_path(artifacts.get("flat"), "flat", ".flat")
+    validate_artifact_path(
+        artifacts.get("singleCborHex"),
+        "singleCborHex",
+        ".single-cbor.hex",
+    )
+
+    return source_filename
+
+
+def validate_proof_preparation(manifest):
+    proof = object_member(manifest, "proofPreparation")
+    recursive_uplc = proof.get("recursiveUplc")
+    recursive_list_walker = proof.get("recursiveListWalker")
+    if not isinstance(recursive_uplc, bool):
+        fail("manifest proofPreparation recursiveUplc must be a boolean")
+    if not isinstance(recursive_list_walker, bool):
+        fail(
+            "manifest proofPreparation recursiveListWalker must be a boolean"
+        )
+    prepared_phase = string_member(
+        proof, "preparedPhase", "manifest proofPreparation")
+    allowed_phases = {
+        "nonrecursive",
+        "recursive-uplc",
+        "recursive-list-walker",
+    }
+    if prepared_phase not in allowed_phases:
+        fail("manifest proofPreparation preparedPhase has unknown value")
+    if recursive_list_walker and not recursive_uplc:
+        fail(
+            "manifest proofPreparation recursiveListWalker requires "
+            "recursiveUplc"
+        )
+    if recursive_list_walker:
+        expected_phase = "recursive-list-walker"
+    elif recursive_uplc:
+        expected_phase = "recursive-uplc"
+    else:
+        expected_phase = "nonrecursive"
+    if prepared_phase != expected_phase:
+        fail(
+            "manifest proofPreparation preparedPhase does not match "
+            "recursive flags"
+        )
+
+
+def validate_blaster_dependencies(manifest):
+    dependencies = object_member(manifest, "blasterDependencies")
+    expected = {
+        "PlutusCoreBlaster": (
+            "https://github.com/input-output-hk/PlutusCoreBlaster",
+            "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+        ),
+        "CardanoLedgerApiBlaster": (
+            "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+            "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
+        ),
+        "Lean-blaster": (
+            "https://github.com/input-output-hk/Lean-blaster",
+            "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
+        ),
+    }
+    for name, (expected_url, expected_rev) in expected.items():
+        dependency = object_member(dependencies, name)
+        url = string_member(
+            dependency, "url", f"manifest blasterDependencies {name}")
+        rev = string_member(
+            dependency, "rev", f"manifest blasterDependencies {name}")
+        if url != expected_url:
+            fail(f"manifest blasterDependencies {name} url mismatch")
+        if rev != expected_rev:
+            fail(f"manifest blasterDependencies {name} rev mismatch")
 
 
 def validate_build_metadata(manifest):
@@ -184,6 +274,9 @@ def validate_manifest(manifest):
     declarations = list_member(manifest, "theoremDeclarations")
     diagnostics = list_member(manifest, "theoremDiagnostics")
     theorem_parameters = list_member(manifest, "theoremParameters")
+    source_filename = validate_source_and_artifacts(manifest)
+    validate_proof_preparation(manifest)
+    validate_blaster_dependencies(manifest)
     validate_build_metadata(manifest)
 
     source_by_name = unique_by_theorem(source_theorems, "sourceTheorems")
@@ -212,6 +305,8 @@ def validate_manifest(manifest):
 
         source_location = source.get("sourceLocation")
         validate_source_location(source_location, f"source theorem {theorem!r}")
+        if source_location.get("filename") != source_filename:
+            fail(f"source theorem {theorem!r} sourceLocation filename mismatch")
 
         lean_theorem = object_member(source, "leanTheorem")
         if lean_theorem.get("module") != "CabolBlaster.Theorems":
