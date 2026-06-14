@@ -5077,6 +5077,95 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster reference-input-utxo theorem fixture generation${NC}"
 
+reference_input_utxo_predicate_src="test/contracts/blaster_reference_input_utxo_predicate_accepts_theorem_test.cabol"
+reference_input_utxo_predicate_uplc="$TMPDIR/blaster_reference_input_utxo_predicate_accepts_theorem_test.uplc"
+reference_input_utxo_predicate_project="$TMPDIR/blaster-reference-input-utxo-predicate-accepts"
+reference_input_utxo_predicate_spec="$reference_input_utxo_predicate_project/CabolBlaster/Spec.lean"
+reference_input_utxo_predicate_theorems="$reference_input_utxo_predicate_project/CabolBlaster/Theorems.lean"
+reference_input_utxo_predicate_manifest="$reference_input_utxo_predicate_project/manifest.json"
+
+"$CABOL" compile "$reference_input_utxo_predicate_src" -o "$reference_input_utxo_predicate_uplc" --blaster "$reference_input_utxo_predicate_project" >/dev/null
+
+for path in \
+  "$reference_input_utxo_predicate_project/lakefile.lean" \
+  "$reference_input_utxo_predicate_project/lean-toolchain" \
+  "$reference_input_utxo_predicate_project/CabolBlaster.lean" \
+  "$reference_input_utxo_predicate_project/artifacts/blaster_reference_input_utxo_predicate_accepts_theorem_test.uplc" \
+  "$reference_input_utxo_predicate_project/artifacts/blaster_reference_input_utxo_predicate_accepts_theorem_test.flat" \
+  "$reference_input_utxo_predicate_project/artifacts/blaster_reference_input_utxo_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$reference_input_utxo_predicate_spec" \
+  "$reference_input_utxo_predicate_theorems" \
+  "$reference_input_utxo_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster reference-input-utxo-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem oracle_reference_predicate_implies_accepts' \
+  'REFERENCE-INPUTS CONTAIN ORACLE-UTXO COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_oracle_utxo ctx) (1) ->' \
+  'cabolBlasterDiagnostic_oracle_reference_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_reference_input_utxo_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_oracle_reference_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_oracle_reference_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_oracle_reference_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_reference_input_utxo_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$reference_input_utxo_predicate_theorems"; then
+    echo -e "${RED}missing reference-input-utxo-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_utxo_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
+  'def cabolReferenceInputUtxoCount' \
+  'ctx.scriptContextTxInfo.txInfoReferenceInputs' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$reference_input_utxo_predicate_spec"; then
+    echo -e "${RED}missing reference-input-utxo-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_utxo_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF -- 'opaque cabolUtxoRef_oracle_utxo' "$reference_input_utxo_predicate_spec"; then
+  echo -e "${RED}unexpected reference-input-utxo-predicate-accepts Spec.lean opaque reference${NC}" >&2
+  sed 's/^/  /' "$reference_input_utxo_predicate_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  '"contract": "BLASTER-REFERENCE-INPUT-UTXO-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_reference_input_utxo_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["ORACLE-REFERENCE-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_reference_input_utxo_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "REFERENCE-INPUTS CONTAIN ORACLE-UTXO COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["REFERENCE-INPUTS CONTAIN ORACLE-UTXO COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "oracle_reference_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_oracle_reference_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$reference_input_utxo_predicate_manifest"; then
+    echo -e "${RED}missing reference-input-utxo-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_utxo_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster reference-input-utxo-predicate-accepts theorem fixture generation${NC}"
+
 reference_inputs_script_src="test/contracts/blaster_reference_inputs_at_script_theorem_test.cabol"
 reference_inputs_script_uplc="$TMPDIR/blaster_reference_inputs_at_script_theorem_test.uplc"
 reference_inputs_script_project="$TMPDIR/blaster-reference-inputs-at-script"
