@@ -444,6 +444,7 @@ address datum-hash predicate-accepts,
 address datum-field predicate-accepts,
 address datum-from predicate-accepts,
 script-hash datum-from predicate-accepts,
+script-hash datum-hash predicate-accepts,
 script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference whole-datum,
@@ -1258,6 +1259,7 @@ generates `blaster_true_theorem_test`,
 `blaster_address_datum_field_predicate_accepts_theorem_test`, and
 `blaster_address_datum_from_predicate_accepts_theorem_test`, and
 `blaster_script_hash_datum_from_predicate_accepts_theorem_test`, and
+`blaster_script_hash_datum_hash_predicate_accepts_theorem_test`, and
 `blaster_output_address_lovelace_predicate_accepts_theorem_test`, and
 `blaster_output_address_count_predicate_accepts_theorem_test`, and
 `blaster_output_address_lovelace_total_predicate_accepts_theorem_test`, and
@@ -1275,12 +1277,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-eighty-two projects, thereby validating one proof-pipeline smoke theorem
-plus one hundred three predicate-bearing theorems while reporting
+eighty-three projects, thereby validating one proof-pipeline smoke theorem
+plus one hundred six predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the eighty-two smoke labels for focused Lake runs during proof work.
+the eighty-three smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
@@ -1332,6 +1334,13 @@ fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
 an output datum-hash count predicate antecedent implying acceptance.
+Evidence recorded 2026-06-14:
+`BLASTER_SMOKE_CASES=script-hash-datum-hash-predicate-accepts
+make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
+all three input, reference-input, and output script-hash datum-hash
+count predicate antecedents.
 Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_output_asset_predicate_accepts_theorem_test` with prep fuel
 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
