@@ -1490,6 +1490,13 @@ let is_length_bytestring_function_name name =
       true
   | _ -> false
 
+let is_bytestring_to_integer_function_name name =
+  match String.uppercase_ascii name with
+  | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
+  | "BYTES-TO-INTEGER" | "BYTES_TO_INTEGER" ->
+      true
+  | _ -> false
+
 let is_data_constr_tag_function_name name =
   match String.uppercase_ascii name with
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
@@ -1594,6 +1601,16 @@ let lean_bytes_operand operand =
            (show_operand operand))
   | _ -> placeholder_bytes_operand_name operand ^ " ctx"
 
+let lean_raw_bytes_operand operand =
+  match operand with
+  | OpLiteral s -> lean_string s
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
+           (show_operand operand))
+  | _ -> Printf.sprintf "(%s ctx).data" (placeholder_bytes_operand_name operand)
+
 let lean_token_name_operand operand =
   match operand with
   | OpLiteral s -> lean_string s
@@ -1668,41 +1685,56 @@ let lean_integer_function_expr name args =
   match (is_data_constr_tag_function_name name,
          is_data_constr_field_int_function_name name,
          is_length_bytestring_function_name name,
+         is_bytestring_to_integer_function_name name,
          args) with
-  | true, _, _, [arg] ->
+  | true, _, _, _, [arg] ->
       Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
-  | true, _, _, _ ->
+  | true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, true, _, [data_arg; OpInteger index] when index >= 0 ->
+  | false, true, _, _, [data_arg; OpInteger index] when index >= 0 ->
       Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
         (lean_data_operand data_arg)
         index
-  | false, true, _, [_; OpInteger _] ->
+  | false, true, _, _, [_; OpInteger _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be non-negative when used as an integer theorem operand"
            name)
-  | false, true, _, [_; _] ->
+  | false, true, _, _, [_; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
            name)
-  | false, true, _, _ ->
+  | false, true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, true, [arg] ->
+  | false, false, true, _, [arg] ->
       Printf.sprintf "lengthOfByteString (%s)" (lean_bytes_operand arg)
-  | false, false, true, _ ->
+  | false, false, true, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, false, false, _ ->
+  | false, false, false, true, [OpBool endian; bytes_arg] ->
+      Printf.sprintf "byteStringToInteger %s (%s)"
+        (if endian then "true" else "false")
+        (lean_raw_bytes_operand bytes_arg)
+  | false, false, false, true, [_; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as an integer theorem operand"
+           name)
+  | false, false, false, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2895,6 +2927,18 @@ let rec function_argument_placeholders operands =
                @ nested_bytes @ bytes,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
+            when is_bytestring_to_integer_function_name name ->
+              let nested_bytes, nested_datas =
+                function_argument_placeholders args
+              in
+              (List.concat_map
+                 (function
+                   | OpBool _ -> []
+                   | arg -> bytes_placeholders_of_operand arg)
+                 args
+               @ nested_bytes @ bytes,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
             when is_serialise_data_function_name name ->
               let nested_bytes, nested_datas =
                 function_argument_placeholders args
@@ -3755,6 +3799,21 @@ let validate_integer_operand program theorem operand =
             fail_theorem_operand_validation theorem
               (Printf.sprintf
                  "operand %s is used as Integer, but FUNCTION %s expects 1 argument when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if is_bytestring_to_integer_function_name name then begin
+        match args with
+        | [OpBool _; bytes_arg] -> validate_bytes_operand program theorem bytes_arg
+        | [_; _] ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s endianness argument must be TRUE or FALSE when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
       end else
@@ -4858,6 +4917,7 @@ import PlutusCore.Crypto.Hash
 import PlutusCore.Cbor
 import PlutusCore.Integer
 import PlutusCore.ByteString
+import PlutusCore.Bitwise
 
 open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
@@ -4865,6 +4925,7 @@ open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer)
 open PlutusCore.ByteString (appendByteString lengthOfByteString)
+open PlutusCore.Bitwise (byteStringToInteger)
 
 def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=
   match ctx.scriptContextScriptInfo with
