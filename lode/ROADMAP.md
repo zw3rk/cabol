@@ -466,7 +466,7 @@ script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference compare-filter
 accept/predicate, selected-reference literal-filter,
-selected-reference whole-datum,
+selected-reference whole-datum, range-accepts,
 current-spending-UTxO, current-redeemer data-field,
 current-redeemer selected-datum, current-datum,
 mint asset-total, mint-selected-policy-asset,
@@ -477,14 +477,17 @@ input/reference-input/output datum-hash, output selected-datum-hash,
 address datum-from,
 input asset-total,
 reference-input address, output asset-total,
-cert-data-field, cert-current-certificate, proposal-tag,
+cert-data-field, cert-current-certificate,
+cert-current-certificate accepts, proposal-tag,
 proposal-action-data-field, proposal-action-data-field-tag,
-proposal-data-field, proposal-current-fields, stake-credential-key-hash,
+proposal-data-field, proposal-current-fields,
+proposal-current-proposal accepts, stake-credential-key-hash,
 stake-credential-tag, stake-credential-data-field,
-stake-credential-current-fields, voter-drep-selected-script,
+stake-credential-current-fields, stake-credential-current-stake accepts,
+voter-drep-selected-script,
 voter-drep-key-hash, voter-drep-selected-key-hash, voter-tag,
-voter-data-field, voter-data-field-tag, voter-current-fields, and
-voter-committee-key-hash
+voter-data-field, voter-data-field-tag, voter-current-fields,
+voter-current-voter accepts, and voter-committee-key-hash
 `CabolBlaster.Spec` projects. The optional Lake phase also builds
 `CabolBlaster.Obligations` for the selected-reference compare-filter
 accept/predicate-accepts fixtures and the selected-reference

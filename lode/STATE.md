@@ -513,7 +513,7 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash asset-total predicate-accepts,
     reference-inputs-at-script, selected-reference compare-filter
     accept/predicate, selected-reference literal-filter,
-    selected-reference whole-datum,
+    selected-reference whole-datum, range-accepts,
     current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum, current-datum,
     mint asset-total, mint-selected-policy-asset,
@@ -526,13 +526,17 @@ Current 2026-06-05 syntax / maintenance round:
     address datum-hash,
     input asset-total,
     reference-input address, output asset-total,
-    cert-data-field, cert-current-certificate, proposal-index comparison, proposal-tag,
+    cert-data-field, cert-current-certificate,
+    cert-current-certificate accepts, proposal-index comparison, proposal-tag,
     proposal-action-data-field, proposal-action-data-field-tag,
-    proposal-data-field, proposal-current-fields, stake-credential-key-hash,
+    proposal-data-field, proposal-current-fields,
+    proposal-current-proposal accepts, stake-credential-key-hash,
     stake-credential-tag, stake-credential-data-field,
-    stake-credential-current-fields, voter-drep-selected-script,
+    stake-credential-current-fields, stake-credential-current-stake accepts,
+    voter-drep-selected-script,
     voter-drep-key-hash, voter-drep-selected-key-hash, voter-tag,
     voter-data-field, voter-data-field-tag, voter-current-fields,
+    voter-current-voter accepts,
     and voter-committee-key-hash
     `CabolBlaster.Spec`
     projects before fully building a generated

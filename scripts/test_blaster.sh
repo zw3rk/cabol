@@ -72,6 +72,98 @@ run_lake_project_targets() {
   "$BLASTER_MANIFEST_RUNNER" "$dir" "$@"
 }
 
+require_nonempty_file() {
+  local path=$1
+  local label=$2
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty ${label} artifact:${NC} $path" >&2
+    exit 1
+  fi
+}
+
+require_text() {
+  local path=$1
+  local label=$2
+  shift 2
+  local expected
+  for expected in "$@"; do
+    if ! grep -qF -- "$expected" "$path"; then
+      echo -e "${RED}missing ${label} text:${NC} $expected" >&2
+      sed 's/^/  /' "$path" >&2
+      exit 1
+    fi
+  done
+}
+
+reject_text() {
+  local path=$1
+  local label=$2
+  shift 2
+  local unexpected
+  for unexpected in "$@"; do
+    if grep -qF -- "$unexpected" "$path"; then
+      echo -e "${RED}unexpected ${label} text:${NC} $unexpected" >&2
+      sed 's/^/  /' "$path" >&2
+      exit 1
+    fi
+  done
+}
+
+compile_whole_current_accepts_fixture() {
+  local label=$1
+  local src=$2
+  local project=$3
+  local artifact=$4
+  local contract=$5
+  local theorem=$6
+  local data_def=$7
+  local data_match=$8
+  local current_predicate=$9
+  local theorem_expr=${10}
+  local conclusion=${11}
+  local data_opaque=${12}
+
+  local uplc="$TMPDIR/$artifact.uplc"
+  local spec="$project/CabolBlaster/Spec.lean"
+  local theorems="$project/CabolBlaster/Theorems.lean"
+  local manifest="$project/manifest.json"
+
+  "$CABOL" compile "$src" -o "$uplc" --blaster "$project" >/dev/null
+
+  for path in \
+    "$project/lakefile.lean" \
+    "$project/lean-toolchain" \
+    "$project/CabolBlaster.lean" \
+    "$project/artifacts/$artifact.uplc" \
+    "$project/artifacts/$artifact.flat" \
+    "$project/artifacts/$artifact.single-cbor.hex" \
+    "$spec" \
+    "$theorems" \
+    "$manifest"
+  do
+    require_nonempty_file "$path" "Blaster $label"
+  done
+
+  require_text "$spec" "$label Spec.lean" \
+    "$data_def" \
+    "$data_match" \
+    "$current_predicate"
+  reject_text "$spec" "$label Spec.lean" \
+    "$data_opaque"
+
+  require_text "$theorems" "$label Theorems.lean" \
+    "$theorem" \
+    "$theorem_expr" \
+    "isSuccessful"
+
+  require_text "$manifest" "$label manifest" \
+    "\"contract\": \"$contract\"" \
+    "\"singleCborHex\": \"artifacts/$artifact.single-cbor.hex\"" \
+    "\"conclusion\": \"$conclusion\""
+
+  echo -e "${GREEN}✓ CABOL Blaster $label theorem fixture generation${NC}"
+}
+
 validate_manifest_json() {
   local path=$1
   if [ -z "$PYTHON3" ]; then
@@ -631,6 +723,46 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster accepts-from-predicates theorem fixture generation${NC}"
+
+range_accepts_src="test/contracts/blaster_range_accepts_theorem_test.cabol"
+range_accepts_uplc="$TMPDIR/blaster_range_accepts_theorem_test.uplc"
+range_accepts_project="$TMPDIR/blaster-range-accepts"
+range_accepts_spec="$range_accepts_project/CabolBlaster/Spec.lean"
+range_accepts_theorems="$range_accepts_project/CabolBlaster/Theorems.lean"
+range_accepts_manifest="$range_accepts_project/manifest.json"
+
+"$CABOL" compile "$range_accepts_src" -o "$range_accepts_uplc" --blaster "$range_accepts_project" >/dev/null
+
+for path in \
+  "$range_accepts_project/lakefile.lean" \
+  "$range_accepts_project/lean-toolchain" \
+  "$range_accepts_project/CabolBlaster.lean" \
+  "$range_accepts_project/artifacts/blaster_range_accepts_theorem_test.uplc" \
+  "$range_accepts_project/artifacts/blaster_range_accepts_theorem_test.flat" \
+  "$range_accepts_project/artifacts/blaster_range_accepts_theorem_test.single-cbor.hex" \
+  "$range_accepts_spec" \
+  "$range_accepts_theorems" \
+  "$range_accepts_manifest"
+do
+  require_nonempty_file "$path" "Blaster range-accepts"
+done
+
+require_text "$range_accepts_spec" "range-accepts Spec.lean" \
+  'def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :='
+
+require_text "$range_accepts_theorems" "range-accepts Theorems.lean" \
+  'theorem start_after_zero_implies_accepts' \
+  'cabolValidityRangeStartAfter (0) ctx ->' \
+  'isSuccessful (applied_blaster_range_accepts_theorem_test.prop ctx)' \
+  'cabolBlasterDiagnostic_start_after_zero_implies_accepts_obligation'
+
+require_text "$range_accepts_manifest" "range-accepts manifest" \
+  '"contract": "BLASTER-RANGE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_range_accepts_theorem_test.single-cbor.hex"' \
+  '"conclusion": "VALIDITY-RANGE START IS AFTER 0 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["VALIDITY-RANGE START IS AFTER 0"]'
+
+echo -e "${GREEN}✓ CABOL Blaster range-accepts theorem fixture generation${NC}"
 
 signature_src="test/contracts/blaster_signature_accepts_theorem_test.cabol"
 signature_uplc="$TMPDIR/blaster_signature_accepts_theorem_test.uplc"
@@ -10430,6 +10562,23 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster cert-current-certificate theorem fixture generation${NC}"
 
+cert_current_accepts_src="test/contracts/blaster_cert_current_certificate_accepts_theorem_test.cabol"
+cert_current_accepts_project="$TMPDIR/blaster-cert-current-certificate-accepts"
+
+compile_whole_current_accepts_fixture \
+  "cert-current-certificate accepts" \
+  "$cert_current_accepts_src" \
+  "$cert_current_accepts_project" \
+  "blaster_cert_current_certificate_accepts_theorem_test" \
+  "BLASTER-CERT-CURRENT-CERTIFICATE-ACCEPTS-THEOREM-TEST" \
+  "theorem cert_success_uses_current_certificate" \
+  "def cabolData_cert_certificate (ctx : ScriptContext) : Data :=" \
+  "| .CertifyingScript _ cert => IsData.toData cert" \
+  "def cabolCurrentCertificateIs (expected : Data) (ctx : ScriptContext) : Prop :=" \
+  "cabolCurrentCertificateIs (cabolData_cert_certificate ctx) ctx" \
+  "SCRIPT ACCEPTS THEN CURRENT-CERTIFICATE IS CERT-CERTIFICATE" \
+  "opaque cabolData_cert_certificate"
+
 proposal_src="test/contracts/blaster_proposal_index_theorem_test.cabol"
 proposal_uplc="$TMPDIR/blaster_proposal_index_theorem_test.uplc"
 proposal_project="$TMPDIR/blaster-proposal-index"
@@ -11514,6 +11663,23 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster proposal-current-fields theorem fixture generation${NC}"
 
+proposal_current_accepts_src="test/contracts/blaster_proposal_current_proposal_accepts_theorem_test.cabol"
+proposal_current_accepts_project="$TMPDIR/blaster-proposal-current-proposal-accepts"
+
+compile_whole_current_accepts_fixture \
+  "proposal-current-proposal accepts" \
+  "$proposal_current_accepts_src" \
+  "$proposal_current_accepts_project" \
+  "blaster_proposal_current_proposal_accepts_theorem_test" \
+  "BLASTER-PROPOSAL-CURRENT-PROPOSAL-ACCEPTS-THEOREM-TEST" \
+  "theorem proposal_success_uses_current_proposal" \
+  "def cabolData_proposal (ctx : ScriptContext) : Data :=" \
+  "| .ProposingScript _ proposal => IsData.toData proposal" \
+  "def cabolCurrentProposalIs (expected : Data) (ctx : ScriptContext) : Prop :=" \
+  "cabolCurrentProposalIs (cabolData_proposal ctx) ctx" \
+  "SCRIPT ACCEPTS THEN CURRENT-PROPOSAL IS PROPOSAL" \
+  "opaque cabolData_proposal"
+
 stake_src="test/contracts/blaster_stake_credential_theorem_test.cabol"
 stake_uplc="$TMPDIR/blaster_stake_credential_theorem_test.uplc"
 stake_project="$TMPDIR/blaster-stake-credential"
@@ -12193,6 +12359,23 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential-current-fields theorem fixture generation${NC}"
+
+stake_current_accepts_src="test/contracts/blaster_stake_credential_current_stake_accepts_theorem_test.cabol"
+stake_current_accepts_project="$TMPDIR/blaster-stake-credential-current-stake-accepts"
+
+compile_whole_current_accepts_fixture \
+  "stake-credential-current-stake accepts" \
+  "$stake_current_accepts_src" \
+  "$stake_current_accepts_project" \
+  "blaster_stake_cred_current_stake_accepts_theorem_test" \
+  "BLASTER-STAKE-CRED-CURRENT-STAKE-ACCEPTS-THEOREM-TEST" \
+  "theorem reward_success_uses_current_stake_cred" \
+  "def cabolData_reward_stake_cred (ctx : ScriptContext) : Data :=" \
+  "| .RewardingScript cred => IsData.toData cred" \
+  "def cabolCurrentStakeCredentialIs (expected : Data) (ctx : ScriptContext) : Prop :=" \
+  "cabolCurrentStakeCredentialIs (cabolData_reward_stake_cred ctx) ctx" \
+  "SCRIPT ACCEPTS THEN CURRENT-STAKE-CRED IS REWARD-STAKE-CRED" \
+  "opaque cabolData_reward_stake_cred"
 
 voter_src="test/contracts/blaster_voter_drep_theorem_test.cabol"
 voter_uplc="$TMPDIR/blaster_voter_drep_theorem_test.uplc"
@@ -13045,6 +13228,23 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter-current-fields theorem fixture generation${NC}"
 
+voter_current_accepts_src="test/contracts/blaster_voter_current_voter_accepts_theorem_test.cabol"
+voter_current_accepts_project="$TMPDIR/blaster-voter-current-voter-accepts"
+
+compile_whole_current_accepts_fixture \
+  "voter-current-voter accepts" \
+  "$voter_current_accepts_src" \
+  "$voter_current_accepts_project" \
+  "blaster_voter_current_voter_accepts_theorem_test" \
+  "BLASTER-VOTER-CURRENT-VOTER-ACCEPTS-THEOREM-TEST" \
+  "theorem vote_success_uses_current_voter" \
+  "def cabolData_vote_voter (ctx : ScriptContext) : Data :=" \
+  "| .VotingScript voter => IsData.toData voter" \
+  "def cabolCurrentVoterIs (expected : Data) (ctx : ScriptContext) : Prop :=" \
+  "cabolCurrentVoterIs (cabolData_vote_voter ctx) ctx" \
+  "SCRIPT ACCEPTS THEN CURRENT-VOTER IS VOTE-VOTER" \
+  "opaque cabolData_vote_voter"
+
 committee_script_accepts_src="test/contracts/blaster_voter_committee_script_hash_accepts_theorem_test.cabol"
 committee_script_accepts_uplc="$TMPDIR/blaster_voter_committee_script_hash_accepts_theorem_test.uplc"
 committee_script_accepts_project="$TMPDIR/blaster-voter-committee-script-hash-accepts"
@@ -13347,6 +13547,10 @@ echo -e "${GREEN}✓ Blaster Lake rich predicate spec/obligations build${NC}"
 run_lake_project_targets "$accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake accepts-from-predicates spec/obligations build${NC}"
+
+run_lake_project_targets "$range_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake range-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$deadline_project" CabolBlaster.Spec CabolBlaster.Obligations
 
@@ -13692,6 +13896,10 @@ run_lake_project_targets "$cert_current_project" CabolBlaster.Spec CabolBlaster.
 
 echo -e "${GREEN}✓ Blaster Lake cert-current-certificate spec/obligations build${NC}"
 
+run_lake_project_targets "$cert_current_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake cert-current-certificate accepts spec/obligations build${NC}"
+
 run_lake_project_targets "$proposal_action_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake proposal-action-data-field spec/obligations build${NC}"
@@ -13720,6 +13928,10 @@ run_lake_project_targets "$proposal_current_project" CabolBlaster.Spec CabolBlas
 
 echo -e "${GREEN}✓ Blaster Lake proposal-current-fields spec/obligations build${NC}"
 
+run_lake_project_targets "$proposal_current_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake proposal-current-proposal accepts spec/obligations build${NC}"
+
 run_lake_project_targets "$stake_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake stake-credential-data-field spec/obligations build${NC}"
@@ -13740,6 +13952,10 @@ run_lake_project_targets "$stake_current_project" CabolBlaster.Spec CabolBlaster
 
 echo -e "${GREEN}✓ Blaster Lake stake-credential-current-fields spec/obligations build${NC}"
 
+run_lake_project_targets "$stake_current_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake stake-credential-current-stake accepts spec/obligations build${NC}"
+
 run_lake_project_targets "$voter_data_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake voter-data-field spec/obligations build${NC}"
@@ -13755,6 +13971,10 @@ echo -e "${GREEN}✓ Blaster Lake voter-data-field-tag accepts spec/obligations 
 run_lake_project_targets "$voter_current_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake voter-current-fields spec/obligations build${NC}"
+
+run_lake_project_targets "$voter_current_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter-current-voter accepts spec/obligations build${NC}"
 
 run_lake_project "$custom_fuel_project" CabolBlaster
 
