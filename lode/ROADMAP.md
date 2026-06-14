@@ -551,6 +551,12 @@ strict predicate-only coverage to `OUTPUTS AT ADDRESS ... COUNT ...`
 with a selected address and literal count operand. The validator
 accepts unconditionally, the generated UPLC is nonrecursive, and
 Lake/Blaster reports `Valid`.
+`blaster_output_address_lovelace_total_predicate_accepts_theorem_test`
+extends strict predicate-only coverage to
+`OUTPUTS AT ADDRESS ... WITH LOVELACE TOTAL-QUANTITY ...` with a
+selected address and literal lovelace total operand. The validator
+accepts unconditionally, the generated UPLC is nonrecursive, and
+Lake/Blaster reports `Valid`.
 `blaster_reference_input_utxo_predicate_accepts_theorem_test` extends
 strict predicate-only coverage to `REFERENCE-INPUTS CONTAIN ... COUNT
 ...` with a selected UTxO reference constant. The validator accepts
@@ -570,6 +576,12 @@ reports `Valid`.
 `blaster_input_address_count_predicate_accepts_theorem_test` extends
 strict predicate-only coverage to `INPUTS AT ADDRESS ... COUNT ...`
 with a selected address and literal count operand. The validator
+accepts unconditionally, the generated UPLC is nonrecursive, and
+Lake/Blaster reports `Valid`.
+`blaster_input_address_lovelace_total_predicate_accepts_theorem_test`
+extends strict predicate-only coverage to
+`INPUTS AT ADDRESS ... WITH LOVELACE TOTAL-QUANTITY ...` with a
+selected address and literal lovelace total operand. The validator
 accepts unconditionally, the generated UPLC is nonrecursive, and
 Lake/Blaster reports `Valid`.
 `blaster_input_address_asset_predicate_accepts_theorem_test` extends
@@ -595,6 +607,12 @@ extends strict predicate-only coverage to
 `REFERENCE-INPUTS AT ADDRESS ... COUNT ...` with a selected address and
 literal count operand. The validator accepts unconditionally, the
 generated UPLC is nonrecursive, and Lake/Blaster reports `Valid`.
+`blaster_reference_input_address_lovelace_total_predicate_accepts_theorem_test`
+extends strict predicate-only coverage to
+`REFERENCE-INPUTS AT ADDRESS ... WITH LOVELACE TOTAL-QUANTITY ...` with
+a selected address and literal lovelace total operand. The validator
+accepts unconditionally, the generated UPLC is nonrecursive, and
+Lake/Blaster reports `Valid`.
 `blaster_reference_input_address_asset_predicate_accepts_theorem_test`
 extends strict predicate-only coverage to
 `REFERENCE-INPUTS AT ADDRESS ... CONTAINING ASSET ... COUNT ...` with a
@@ -1173,13 +1191,16 @@ generates `blaster_true_theorem_test`,
 `blaster_input_utxo_predicate_accepts_theorem_test`, and
 `blaster_input_asset_predicate_accepts_theorem_test`, and
 `blaster_input_address_count_predicate_accepts_theorem_test`, and
+`blaster_input_address_lovelace_total_predicate_accepts_theorem_test`, and
 `blaster_input_address_asset_predicate_accepts_theorem_test`, and
 `blaster_input_address_lovelace_predicate_accepts_theorem_test`, and
 `blaster_output_address_asset_predicate_accepts_theorem_test`, and
 `blaster_output_address_lovelace_predicate_accepts_theorem_test`, and
 `blaster_output_address_count_predicate_accepts_theorem_test`, and
+`blaster_output_address_lovelace_total_predicate_accepts_theorem_test`, and
 `blaster_reference_input_asset_predicate_accepts_theorem_test`, and
 `blaster_reference_input_address_count_predicate_accepts_theorem_test`, and
+`blaster_reference_input_address_lovelace_total_predicate_accepts_theorem_test`, and
 `blaster_reference_input_address_asset_predicate_accepts_theorem_test`, and
 `blaster_reference_input_address_lovelace_predicate_accepts_theorem_test`,
 sets
@@ -1187,12 +1208,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-seventy projects, thereby validating one proof-pipeline smoke theorem
-plus sixty-nine predicate-bearing theorems while reporting
+seventy-three projects, thereby validating one proof-pipeline smoke theorem
+plus seventy-two predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the seventy smoke labels for focused Lake runs during proof work.
+the seventy-three smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14: a direct manifest run for
@@ -1256,6 +1277,13 @@ fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
 an output-address count predicate antecedent implying acceptance.
 Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_output_address_lovelace_total_predicate_accepts_theorem_test`
+with prep fuel 10000 and solver timeout 3 built
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+build reported `✅ Valid` for an output-address lovelace-total
+predicate antecedent implying acceptance.
+Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_reference_input_utxo_predicate_accepts_theorem_test` with prep
 fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
@@ -1279,6 +1307,13 @@ fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for an
 input-address count predicate antecedent implying acceptance.
+Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_input_address_lovelace_total_predicate_accepts_theorem_test`
+with prep fuel 10000 and solver timeout 3 built
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+build reported `✅ Valid` for an input-address lovelace-total predicate
+antecedent implying acceptance.
 Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_input_address_asset_predicate_accepts_theorem_test` with prep
 fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
@@ -1305,6 +1340,13 @@ with prep fuel 10000 and solver timeout 3 built
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
 build reported `✅ Valid` for a reference-input-address count predicate
 antecedent implying acceptance.
+Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_reference_input_address_lovelace_total_predicate_accepts_theorem_test`
+with prep fuel 10000 and solver timeout 3 built
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+build reported `✅ Valid` for a reference-input-address lovelace-total
+predicate antecedent implying acceptance.
 Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_reference_input_address_asset_predicate_accepts_theorem_test`
 with prep fuel 10000 and solver timeout 3 built

@@ -173,6 +173,12 @@ build_smoke \
   "$TMPDIR/blaster-output-address-count-predicate-accepts-smoke"
 
 build_smoke \
+  "output-address-lovelace-total-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_output_address_lovelace_total_predicate_accepts_theorem_test.cabol" \
+  "blaster_output_address_lovelace_total_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-output-address-lovelace-total-predicate-accepts-smoke"
+
+build_smoke \
   "reference-input-utxo-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_reference_input_utxo_predicate_accepts_theorem_test.cabol" \
   "blaster_reference_input_utxo_predicate_accepts_theorem_test" \
@@ -197,6 +203,12 @@ build_smoke \
   "$TMPDIR/blaster-input-address-count-predicate-accepts-smoke"
 
 build_smoke \
+  "input-address-lovelace-total-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_input_address_lovelace_total_predicate_accepts_theorem_test.cabol" \
+  "blaster_input_address_lovelace_total_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-input-address-lovelace-total-predicate-accepts-smoke"
+
+build_smoke \
   "input-address-asset-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_input_address_asset_predicate_accepts_theorem_test.cabol" \
   "blaster_input_address_asset_predicate_accepts_theorem_test" \
@@ -219,6 +231,12 @@ build_smoke \
   "$REPO_ROOT/test/contracts/blaster_reference_input_address_count_predicate_accepts_theorem_test.cabol" \
   "blaster_reference_input_address_count_predicate_accepts_theorem_test" \
   "$TMPDIR/blaster-reference-input-address-count-predicate-accepts-smoke"
+
+build_smoke \
+  "reference-input-address-lovelace-total-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_reference_input_address_lovelace_total_predicate_accepts_theorem_test.cabol" \
+  "blaster_reference_input_address_lovelace_total_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-reference-input-address-lovelace-total-predicate-accepts-smoke"
 
 build_smoke \
   "reference-input-address-asset-predicate-accepts" \
