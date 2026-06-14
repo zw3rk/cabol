@@ -395,7 +395,9 @@ Current 2026-06-05 syntax / maintenance round:
     `Address` Data with a no-staking credential and are valid raw `Data`
     operands for `... AT ADDRESS ...` theorem predicates. Unsupported
     theorem operands now fail with an actionable generator error instead
-    of silently becoming unconstrained opaque Lean declarations.
+    of silently becoming unconstrained opaque Lean declarations; those
+    errors name the source theorem and include the theorem block's CABOL
+    source span.
     `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,

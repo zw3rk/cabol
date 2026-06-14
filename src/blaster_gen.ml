@@ -2504,8 +2504,191 @@ let placeholders_for_program program =
        unique_operands token_names, unique_operands ints, unique_operands utxos,
        unique_operands scripts, unique_operands datas)
 
-let spec_source ~program =
+let fail_theorem_operand_validation theorem message =
+  failwith
+    (with_source_location theorem.loc
+       (Printf.sprintf "Blaster theorem %s: %s"
+          theorem.node.theorem_name message))
+
+let validate_field_kind_for_theorem _theorem ~operand ~expected actual =
+  fail_theorem_field_type ~operand ~expected actual
+
+let validate_selected_kind_for_theorem _theorem ~operand ~expected selected_kind =
+  fail_selected_binding_type ~operand ~selected_kind ~expected
+
+let validate_unsupported_operand_for_theorem theorem ~operand ~expected =
+  fail_theorem_operand_validation theorem
+    (Printf.sprintf
+       "operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
+       (show_operand operand)
+       expected)
+
+let validate_pubkey_operand program theorem operand =
+  match selected_key_hash_operand_name program operand with
+  | Some _ -> ()
+  | None ->
+      (match theorem_field_for_operand program operand with
+       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+       | Some { theorem_field_kind; _ } ->
+           validate_field_kind_for_theorem theorem ~operand
+             ~expected:"PubKeyHash" theorem_field_kind
+       | None ->
+           (match selected_binding_kind_of_operand program operand with
+            | Some selected_kind ->
+                validate_selected_kind_for_theorem theorem ~operand
+                  ~expected:"PubKeyHash" selected_kind
+            | None ->
+                validate_unsupported_operand_for_theorem theorem ~operand
+                  ~expected:"PubKeyHash"))
+
+let validate_bytes_operand program theorem operand =
+  match (selected_script_hash_operand_name program operand,
+         selected_key_hash_operand_name program operand,
+         selected_byte_constant_operand_name program operand) with
+  | Some _, _, _ | _, Some _, _ | _, _, Some _ -> ()
+  | None, None, None ->
+      (match theorem_field_for_operand program operand with
+       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+       | Some { theorem_field_kind; _ } ->
+           validate_field_kind_for_theorem theorem ~operand
+             ~expected:"bytes" theorem_field_kind
+       | None ->
+           (match selected_binding_kind_of_operand program operand with
+            | Some selected_kind ->
+                validate_selected_kind_for_theorem theorem ~operand
+                  ~expected:"bytes" selected_kind
+            | None ->
+                validate_unsupported_operand_for_theorem theorem ~operand
+                  ~expected:"bytes"))
+
+let validate_token_name_operand program theorem operand =
+  match selected_asset_name_operand_name program operand with
+  | Some _ -> ()
+  | None ->
+      (match operand with
+       | OpIdentifier id ->
+           (match find_selected_byte_constant program id with
+            | Some (_, kind, _) ->
+                validate_selected_kind_for_theorem theorem ~operand
+                  ~expected:"TokenName" (SelectedByteConstant kind)
+            | None -> ())
+       | _ -> ());
+      (match theorem_field_for_operand program operand with
+       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+       | Some { theorem_field_kind; _ } ->
+           validate_field_kind_for_theorem theorem ~operand
+             ~expected:"TokenName" theorem_field_kind
+       | None ->
+           (match selected_binding_kind_of_operand program operand with
+            | Some selected_kind ->
+                validate_selected_kind_for_theorem theorem ~operand
+                  ~expected:"TokenName" selected_kind
+            | None ->
+                validate_unsupported_operand_for_theorem theorem ~operand
+                  ~expected:"TokenName"))
+
+let validate_integer_operand program theorem operand =
+  (match operand with
+   | OpIdentifier id ->
+       (match selected_binding_kind program id with
+        | Some selected_kind ->
+            validate_selected_kind_for_theorem theorem ~operand
+              ~expected:"Integer" selected_kind
+        | None -> ())
+   | _ -> ());
+  match theorem_field_for_operand program operand with
+  | Some { theorem_field_kind = Some LeanInteger; _ } -> ()
+  | Some { theorem_field_kind; _ } ->
+      validate_field_kind_for_theorem theorem ~operand
+        ~expected:"Integer" theorem_field_kind
+  | None ->
+      validate_unsupported_operand_for_theorem theorem ~operand
+        ~expected:"Integer"
+
+let validate_script_hash_operand program theorem operand =
+  match selected_script_hash_operand_name program operand with
+  | Some _ -> ()
+  | None ->
+      (match theorem_field_for_operand program operand with
+       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+       | Some { theorem_field_kind; _ } ->
+           validate_field_kind_for_theorem theorem ~operand
+             ~expected:"ScriptHash" theorem_field_kind
+       | None ->
+           (match selected_binding_kind_of_operand program operand with
+            | Some selected_kind ->
+                validate_selected_kind_for_theorem theorem ~operand
+                  ~expected:"ScriptHash" selected_kind
+            | None ->
+                validate_unsupported_operand_for_theorem theorem ~operand
+                  ~expected:"ScriptHash"))
+
+let validate_data_operand program theorem operand =
+  match operand with
+  | OpIdentifier id when Option.is_some (find_selected_data_constant program id) ->
+      ()
+  | OpIdentifier id when Option.is_some (find_selected_address_constant program id) ->
+      ()
+  | _ ->
+      (match theorem_field_for_operand program operand with
+       | Some _ -> ()
+       | None ->
+           (match top_level_data_record_for_operand program operand with
+            | Some _ -> ()
+            | None ->
+                (match selected_binding_kind_of_operand program operand with
+                 | Some selected_kind ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"Data" selected_kind
+                 | None ->
+                     validate_unsupported_operand_for_theorem theorem ~operand
+                       ~expected:"Data")))
+
+let validate_utxo_operand program theorem operand =
+  match selected_utxo_operand_name program operand with
+  | Some _ -> ()
+  | None ->
+      (match theorem_field_for_operand program operand with
+       | Some { theorem_field_kind = Some LeanTxOutRef; _ } -> ()
+       | Some { theorem_field_kind; _ } ->
+           validate_field_kind_for_theorem theorem ~operand
+             ~expected:"TxOutRef" theorem_field_kind
+       | None ->
+           (match selected_binding_kind_of_operand program operand with
+            | Some selected_kind ->
+                validate_selected_kind_for_theorem theorem ~operand
+                  ~expected:"TxOutRef" selected_kind
+            | None ->
+                validate_unsupported_operand_for_theorem theorem ~operand
+                  ~expected:"TxOutRef"))
+
+let validate_theorem_generation_operands program =
+  program.verification.node.blaster_theorems
+  |> List.iter (fun theorem ->
+       let pkhs, bytes, token_names, ints, utxos, scripts, datas =
+         try placeholders_for_theorem ~program theorem.node with
+         | Failure message ->
+             if string_contains
+                  ~needle:"not a supported theorem linkage field"
+                  message then
+               fail_theorem_operand_validation theorem message
+             else
+               failwith message
+       in
+       List.iter (validate_pubkey_operand program theorem) pkhs;
+       List.iter (validate_bytes_operand program theorem) bytes;
+       List.iter (validate_token_name_operand program theorem) token_names;
+       List.iter (validate_integer_operand program theorem) ints;
+       List.iter (validate_utxo_operand program theorem) utxos;
+       List.iter (validate_script_hash_operand program theorem) scripts;
+       List.iter (validate_data_operand program theorem) datas)
+
+let validate_theorem_generation program =
   validate_theorems program;
+  validate_theorem_generation_operands program
+
+let spec_source ~program =
+  validate_theorem_generation program;
   let pkhs, bytes, token_names, ints, utxos, script_hashes, datas =
     placeholders_for_program program
   in
@@ -5125,7 +5308,7 @@ let prepared_source_with_prep_fuel_with_profile
       ~prep_fuel
       ~program
       ~artifact_hex =
-  validate_theorems program;
+  validate_theorem_generation program;
   let contract_id = program.identification.node.contract_id in
   let contract_purpose = program.identification.node.script_purpose in
   let validator_name = lower_lean_name contract_id ^ "ObligationValidator" in
@@ -5185,7 +5368,7 @@ let prepared_source ~program ~artifact_hex =
   prepared_source_with_prep_fuel ~prep_fuel:10000 ~program ~artifact_hex
 
 let obligations_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
-  validate_theorems program;
+  validate_theorem_generation program;
   let theorem_diagnostics =
     program.verification.node.blaster_theorems
     |> List.map (fun theorem ->
@@ -5213,7 +5396,7 @@ let obligations_source ~program ~artifact_hex =
     ~artifact_hex
 
 let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_hex:_ =
-  validate_theorems program;
+  validate_theorem_generation program;
   let contract_id = program.identification.node.contract_id in
   let applied_name = "applied_" ^ lower_lean_name contract_id in
   let theorem_text =
@@ -5243,7 +5426,7 @@ let lean_source ~program ~artifact_hex =
     ~program ~artifact_hex
 
 let diagnostics_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
-  validate_theorems program;
+  validate_theorem_generation program;
   let contract_id = program.identification.node.contract_id in
   let applied_name = "applied_" ^ lower_lean_name contract_id in
   Printf.sprintf
@@ -5294,7 +5477,7 @@ let manifest_json_with_prep_fuel_with_profile
       ~uplc_file
       ~flat_file
       ~cbor_file =
-  validate_theorems program;
+  validate_theorem_generation program;
   let theorem_names =
     program.verification.node.blaster_theorems
     |> List.map (fun t -> t.node.theorem_name)
@@ -5480,7 +5663,7 @@ let readme_source_with_prep_fuel_with_profile
       ~uplc_file
       ~flat_file
       ~cbor_file =
-  validate_theorems program;
+  validate_theorem_generation program;
   let purpose = program.identification.node.script_purpose in
   let theorem_lines =
     program.verification.node.blaster_theorems
@@ -5612,7 +5795,7 @@ let generate_with_prep_fuel
   if program.verification.node.blaster_theorems = [] then
     ()
   else begin
-    validate_theorems program;
+    validate_theorem_generation program;
     ensure_dir output_dir;
     let artifacts_dir = Filename.concat output_dir "artifacts" in
     let lean_dir = Filename.concat output_dir "CabolBlaster" in

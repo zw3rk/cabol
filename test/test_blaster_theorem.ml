@@ -7764,9 +7764,8 @@ let test_generated_current_redeemer_top_level_datum _ =
 
 let test_generator_rejects_current_redeemer_context_operand _ =
   let program = parse current_redeemer_bad_top_level_context_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand SPEND-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal")
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-BAD-CONTEXT: operand SPEND-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_datum_as_integer _ =
@@ -7837,9 +7836,8 @@ let test_generated_validity_range_end_before_literal _ =
 
 let test_generator_rejects_missing_theorem_operand _ =
   let program = parse missing_theorem_operand_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand MISSING-DEADLINE is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal")
+  assert_failure_contains
+    "Blaster theorem MISSING-DEADLINE-IS-REJECTED: operand MISSING-DEADLINE is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_raw_data_as_integer_operand _ =
@@ -10172,9 +10170,8 @@ let test_generator_rejects_current_certificate_linkage_integer_type_mismatch _ =
 
 let test_generator_rejects_current_certificate_is_context_record _ =
   let program = parse cert_current_certificate_bad_data_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand CERT-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal")
+  assert_failure_contains
+    "Blaster theorem CERT-SUCCESS-USES-BAD-CURRENT-CERTIFICATE-DATA: operand CERT-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_linkage_fields _ =
@@ -10246,9 +10243,8 @@ let test_generator_rejects_current_proposal_linkage_integer_type_mismatch _ =
 
 let test_generator_rejects_current_proposal_action_is_context_record _ =
   let program = parse proposal_action_is_context_record_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand PROPOSAL-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal")
+  assert_failure_contains
+    "Blaster theorem PROPOSAL-SUCCESS-USES-BAD-ACTION: operand PROPOSAL-CONTEXT is used as Data, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_index_field _ =
