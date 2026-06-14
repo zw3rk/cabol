@@ -1943,7 +1943,8 @@ dependencies.
   of representative production shapes, not as release blockers.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Todo reaffirmed 2026-06-14 and kept
+  for the CTF transcode track. Todo reaffirmed 2026-06-14 and
+  2026-06-15, and kept
   here as the authoritative todo-list item:
   transcode every relevant upstream Invariant-0 Cardano CTF challenge
   to CABOL,
@@ -2344,9 +2345,10 @@ dependencies.
   original CTF challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
   CABOL contracts. Decision recorded 2026-06-06 and reaffirmed
-  2026-06-14: for each translated challenge, including the non-bank CTF
-  levels from Invariant-0/cardano-ctf, encode the defect theorem within
-  that challenge's corresponding `.cabol` source using its
+  2026-06-14 and 2026-06-15: for each translated challenge, including
+  the non-bank CTF levels from Invariant-0/cardano-ctf, encode the
+  defect theorem within that challenge's corresponding `.cabol` source
+  using its
   `VERIFICATION DIVISION` / `BLASTER SECTION`, then have
   `cabol compile --blaster` emit the proof project that demonstrates
   the specific defect for that source file. Keep those defect
