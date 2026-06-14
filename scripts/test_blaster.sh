@@ -11847,6 +11847,87 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential theorem fixture generation${NC}"
 
+stake_external_script_src="test/contracts/blaster_stake_credential_external_script_hash_theorem_test.cabol"
+stake_external_script_uplc="$TMPDIR/blaster_stake_credential_external_script_hash_theorem_test.uplc"
+stake_external_script_project="$TMPDIR/blaster-stake-credential-external-script-hash"
+stake_external_script_spec="$stake_external_script_project/CabolBlaster/Spec.lean"
+stake_external_script_theorems="$stake_external_script_project/CabolBlaster/Theorems.lean"
+stake_external_script_manifest="$stake_external_script_project/manifest.json"
+stake_external_script_readme="$stake_external_script_project/README.md"
+
+"$CABOL" compile "$stake_external_script_src" -o "$stake_external_script_uplc" --blaster "$stake_external_script_project" >/dev/null
+
+for path in \
+  "$stake_external_script_project/lakefile.lean" \
+  "$stake_external_script_project/lean-toolchain" \
+  "$stake_external_script_project/CabolBlaster.lean" \
+  "$stake_external_script_project/artifacts/blaster_stake_cred_external_script_hash_theorem_test.uplc" \
+  "$stake_external_script_project/artifacts/blaster_stake_cred_external_script_hash_theorem_test.flat" \
+  "$stake_external_script_project/artifacts/blaster_stake_cred_external_script_hash_theorem_test.single-cbor.hex" \
+  "$stake_external_script_spec" \
+  "$stake_external_script_theorems" \
+  "$stake_external_script_manifest" \
+  "$stake_external_script_readme"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential external-script-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'opaque cabolScriptHash_stake_script : ScriptContext -> ScriptHash' \
+  'def cabolCurrentStakeCredentialScriptHashIs' \
+  '| .RewardingScript (.ScriptCredential sh) => sh = expected'
+do
+  if ! grep -qF -- "$expected" "$stake_external_script_spec"; then
+    echo -e "${RED}missing stake-credential external-script-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_script_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem reward_success_uses_external_stake_script' \
+  'cabolCurrentStakeCredentialScriptHashIs ((cabolScriptHash_stake_script ctx)) ctx'
+do
+  if ! grep -qF -- "$expected" "$stake_external_script_theorems"; then
+    echo -e "${RED}missing stake-credential external-script-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_script_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-STAKE-CRED-EXTERNAL-SCRIPT-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_stake_cred_external_script_hash_theorem_test.single-cbor.hex"' \
+  '"theorems": ["REWARD-SUCCESS-USES-EXTERNAL-STAKE-SCRIPT"]' \
+  '"name": "STAKE-SCRIPT"' \
+  '"usage": "SCRIPT-HASH"' \
+  '"leanName": "cabolScriptHash_stake_script"' \
+  '"leanType": "ScriptHash"'
+do
+  if ! grep -qF -- "$expected" "$stake_external_script_manifest"; then
+    echo -e "${RED}missing stake-credential external-script-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_script_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'Source: `test/contracts/blaster_stake_credential_external_script_hash_theorem_test.cabol`' \
+  '## Theorem Parameters' \
+  '- `REWARD-SUCCESS-USES-EXTERNAL-STAKE-SCRIPT` parameter `STAKE-SCRIPT` (`USAGE SCRIPT-HASH`, Lean `cabolScriptHash_stake_script : ScriptHash`)'
+do
+  if ! grep -qF -- "$expected" "$stake_external_script_readme"; then
+    echo -e "${RED}missing stake-credential external-script-hash README text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_script_readme" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential external-script-hash theorem fixture generation${NC}"
+
 stake_key_src="test/contracts/blaster_stake_credential_key_hash_theorem_test.cabol"
 stake_key_uplc="$TMPDIR/blaster_stake_credential_key_hash_theorem_test.uplc"
 stake_key_project="$TMPDIR/blaster-stake-credential-key-hash"
@@ -11897,6 +11978,87 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster stake-credential-key-hash theorem fixture generation${NC}"
+
+stake_external_key_src="test/contracts/blaster_stake_credential_external_key_hash_theorem_test.cabol"
+stake_external_key_uplc="$TMPDIR/blaster_stake_credential_external_key_hash_theorem_test.uplc"
+stake_external_key_project="$TMPDIR/blaster-stake-credential-external-key-hash"
+stake_external_key_spec="$stake_external_key_project/CabolBlaster/Spec.lean"
+stake_external_key_theorems="$stake_external_key_project/CabolBlaster/Theorems.lean"
+stake_external_key_manifest="$stake_external_key_project/manifest.json"
+stake_external_key_readme="$stake_external_key_project/README.md"
+
+"$CABOL" compile "$stake_external_key_src" -o "$stake_external_key_uplc" --blaster "$stake_external_key_project" >/dev/null
+
+for path in \
+  "$stake_external_key_project/lakefile.lean" \
+  "$stake_external_key_project/lean-toolchain" \
+  "$stake_external_key_project/CabolBlaster.lean" \
+  "$stake_external_key_project/artifacts/blaster_stake_cred_external_key_hash_theorem_test.uplc" \
+  "$stake_external_key_project/artifacts/blaster_stake_cred_external_key_hash_theorem_test.flat" \
+  "$stake_external_key_project/artifacts/blaster_stake_cred_external_key_hash_theorem_test.single-cbor.hex" \
+  "$stake_external_key_spec" \
+  "$stake_external_key_theorems" \
+  "$stake_external_key_manifest" \
+  "$stake_external_key_readme"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster stake-credential external-key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'opaque cabolPubKeyHash_stake_pkh : ScriptContext -> PubKeyHash' \
+  'def cabolCurrentStakeCredentialKeyHashIs' \
+  '| .RewardingScript (.PubKeyCredential pkh) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$stake_external_key_spec"; then
+    echo -e "${RED}missing stake-credential external-key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem reward_success_uses_external_stake_key' \
+  'cabolCurrentStakeCredentialKeyHashIs (cabolPubKeyHash_stake_pkh ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$stake_external_key_theorems"; then
+    echo -e "${RED}missing stake-credential external-key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_key_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-STAKE-CRED-EXTERNAL-KEY-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_stake_cred_external_key_hash_theorem_test.single-cbor.hex"' \
+  '"theorems": ["REWARD-SUCCESS-USES-EXTERNAL-STAKE-KEY"]' \
+  '"name": "STAKE-PKH"' \
+  '"usage": "PUBKEY-HASH"' \
+  '"leanName": "cabolPubKeyHash_stake_pkh"' \
+  '"leanType": "PubKeyHash"'
+do
+  if ! grep -qF -- "$expected" "$stake_external_key_manifest"; then
+    echo -e "${RED}missing stake-credential external-key-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_key_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'Source: `test/contracts/blaster_stake_credential_external_key_hash_theorem_test.cabol`' \
+  '## Theorem Parameters' \
+  '- `REWARD-SUCCESS-USES-EXTERNAL-STAKE-KEY` parameter `STAKE-PKH` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_stake_pkh : PubKeyHash`)'
+do
+  if ! grep -qF -- "$expected" "$stake_external_key_readme"; then
+    echo -e "${RED}missing stake-credential external-key-hash README text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_external_key_readme" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster stake-credential external-key-hash theorem fixture generation${NC}"
 
 stake_key_accepts_src="test/contracts/blaster_stake_credential_key_hash_accepts_theorem_test.cabol"
 stake_key_accepts_uplc="$TMPDIR/blaster_stake_credential_key_hash_accepts_theorem_test.uplc"

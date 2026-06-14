@@ -215,16 +215,18 @@ Current 2026-06-05 syntax / maintenance round:
     use string literals, decoder-backed bytes fields, named
     `SELECT ... ASSIGN TO SCRIPT-HASH ...` bindings, or explicit
     `PARAMETER ... USAGE SCRIPT-HASH` theorem parameters; the
-    `blaster_voter_drep_external_script_hash_theorem_test` fixture
-    exercises that explicit-parameter path through generated
+    `blaster_stake_credential_external_script_hash_theorem_test` and
+    `blaster_voter_drep_external_script_hash_theorem_test` fixtures
+    exercise that explicit-parameter path through generated
     `Spec.lean`, `Theorems.lean`, `manifest.json`, and README
     artifacts. Selected key-hash
     constants via `SELECT ... ASSIGN TO KEY-HASH ...` are valid
     `PubKeyHash` operands for transaction-signature predicates and
     current-object key-hash predicates, alongside explicit
     `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. The
-    `blaster_voter_drep_external_key_hash_theorem_test` fixture
-    exercises that explicit-parameter path through generated
+    `blaster_stake_credential_external_key_hash_theorem_test` and
+    `blaster_voter_drep_external_key_hash_theorem_test` fixtures
+    exercise that explicit-parameter path through generated
     `Spec.lean`, `Theorems.lean`, `manifest.json`, and README
     artifacts. Selected
     `POLICY-ID` constants are valid bytes operands for Blaster theorem
