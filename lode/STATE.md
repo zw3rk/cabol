@@ -528,9 +528,14 @@ Current 2026-06-05 syntax / maintenance round:
     theorem operand positions for `TRUE` / `FALSE` endian flags,
     validates both numeric arguments through the integer operand path,
     and turns Blaster's `Except String String` result into a total
-    byte-string placeholder. The append-bytestring, length-bytestring,
-    bytestring-to-integer, integer-to-bytestring,
-    data-field-function, and byte-field-function fixtures cover
+    byte-string placeholder. `FUNCTION CONS-BYTESTRING(byte, bytes)`
+    and `FUNCTION REPLICATE-BYTE(length, byte)` also lower in
+    byte-like theorem operand positions, validate integer/byte
+    arguments through the same theorem operand paths, and totalize
+    Blaster's `Except` byte results. The append-bytestring,
+    length-bytestring, bytestring-to-integer, integer-to-bytestring,
+    construct-bytes, data-field-function, and byte-field-function
+    fixtures cover
     generated Lean text, manifest metadata, and focused Lake
     Spec/Obligations typechecking.
     The `cabol compile --blaster` CLI catches those

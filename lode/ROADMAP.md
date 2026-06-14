@@ -529,15 +529,20 @@ nested append or field-extraction operands. `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting
-nested length or field-extraction operands. It emits shared
+nested length or field-extraction operands. `FUNCTION
+CONS-BYTESTRING(byte, bytes)` and `FUNCTION REPLICATE-BYTE(length,
+byte)` lower in byte-like theorem operand positions, validate their
+integer and byte arguments through the same paths, and totalize
+Blaster's `Except` byte results. It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
 `cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`
 `blaster_byte_field_function_theorem_test`, and
 `blaster_append_bytestring_function_theorem_test` fixtures, plus
 `blaster_length_bytestring_function_theorem_test` and
 `blaster_bytestring_to_integer_function_theorem_test` and
-`blaster_integer_to_bytestring_function_theorem_test`, cover generated
-Lean, manifest metadata, and focused Lake Spec/Obligations typechecking.
+`blaster_integer_to_bytestring_function_theorem_test`, plus
+`blaster_construct_bytes_function_theorem_test`, cover generated Lean,
+manifest metadata, and focused Lake Spec/Obligations typechecking.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
