@@ -2083,7 +2083,10 @@ Current 2026-06-05 syntax / maintenance round:
     unresolved operands. Selected bindings that lower to the same
     generated Lean helper name are rejected before project generation,
     preventing hyphen/underscore spelling variants from emitting
-    duplicate Lean declarations. Unqualified theorem linkage-field lookup is
+    duplicate Lean declarations. The generator also deduplicates
+    case-only theorem operand repeats and rejects distinct theorem
+    operands that sanitize to the same generated Lean placeholder name
+    before emitting `Spec.lean`. Unqualified theorem linkage-field lookup is
     now case-insensitive as well; mixed-case datum/redeemer field
     references decode from the declared linkage records instead of
     falling through to unsupported or opaque theorem operands.

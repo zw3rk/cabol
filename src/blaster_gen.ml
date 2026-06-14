@@ -157,6 +157,13 @@ let rec show_operand = function
       Printf.sprintf "FUNCTION %s(%s)" name
         (String.concat ", " (List.map show_operand args))
 
+let operand_sort_key operand = String.uppercase_ascii (show_operand operand)
+
+let unique_operands xs =
+  List.sort_uniq
+    (fun a b -> String.compare (operand_sort_key a) (operand_sort_key b))
+    xs
+
 let show_theorem_comparison_op = function
   | LessThan -> "IS LESS THAN"
   | GreaterThan -> "IS GREATER THAN"
@@ -3122,11 +3129,6 @@ let placeholders_for_program program =
            u @ utxos, s @ scripts, d @ datas))
        ([], [], [], [], [], [], [])
   |> fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) ->
-      let unique_operands xs =
-        List.sort_uniq
-          (fun a b -> String.compare (show_operand a) (show_operand b))
-          xs
-      in
       (unique_operands pkhs, unique_operands bytes,
        unique_operands token_names, unique_operands ints, unique_operands utxos,
        unique_operands scripts, unique_operands datas)
@@ -3135,8 +3137,7 @@ let datum_hash_placeholders_for_program program =
   program.verification.node.blaster_theorems
   |> List.concat_map (fun theorem ->
        datum_hash_placeholders_for_theorem theorem.node)
-  |> List.sort_uniq
-       (fun a b -> String.compare (show_operand a) (show_operand b))
+  |> unique_operands
 
 let fail_theorem_operand_validation theorem message =
   failwith
@@ -3535,6 +3536,46 @@ let theorem_field_for_lean_name program lean_name =
          (fun field_lean_name -> field_lean_name = lean_name)
          (theorem_field_lean_names field))
 
+let validate_placeholder_lean_name_collisions program =
+  let seen = Hashtbl.create 32 in
+  let check theorem ~usage lean_name_of operands =
+    operands
+    |> unique_operands
+    |> List.iter (fun operand ->
+         let label = show_operand operand in
+         let lean_name = lean_name_of operand in
+         match Hashtbl.find_opt seen lean_name with
+         | None ->
+             Hashtbl.add seen lean_name
+               (label, theorem.node.theorem_name, usage)
+         | Some (first_label, _, _)
+           when same_identifier first_label label ->
+             ()
+         | Some (first_label, first_theorem, first_usage) ->
+             fail_theorem_operand_validation theorem
+               (Printf.sprintf
+                  "operand %s lowers to Lean name %s as %s, already used by operand %s in theorem %s as %s; rename or qualify one operand"
+                  label lean_name usage first_label first_theorem first_usage))
+  in
+  program.verification.node.blaster_theorems
+  |> List.iter (fun theorem ->
+       let pkhs, bytes, token_names, ints, utxos, scripts, datas =
+         placeholders_for_theorem ~program theorem.node
+       in
+       let datum_hashes = datum_hash_placeholders_for_theorem theorem.node in
+       check theorem ~usage:"PubKeyHash" placeholder_pubkey_operand_name
+         pkhs;
+       check theorem ~usage:"bytes" placeholder_bytes_operand_name bytes;
+       check theorem ~usage:"TokenName" placeholder_token_name_operand_name
+         token_names;
+       check theorem ~usage:"Integer" placeholder_integer_operand_name ints;
+       check theorem ~usage:"TxOutRef" placeholder_utxo_operand_name utxos;
+       check theorem ~usage:"ScriptHash" placeholder_script_hash_operand_name
+         scripts;
+       check theorem ~usage:"DatumHash" placeholder_datum_hash_operand_name
+         datum_hashes;
+       check theorem ~usage:"Data" placeholder_data_operand_name datas)
+
 let validate_external_parameter_declarations program =
   let seen_names = Hashtbl.create 16 in
   let seen_lean_names = Hashtbl.create 16 in
@@ -3675,6 +3716,7 @@ let validate_theorem_generation program =
   validate_unique_selected_bindings program;
   validate_unique_selected_binding_lean_names program;
   validate_external_parameter_declarations program;
+  validate_placeholder_lean_name_collisions program;
   validate_theorem_generation_operands program
 
 let unique_blaster_theorem_parameters program =
@@ -3708,22 +3750,17 @@ let spec_source ~program =
   let _, filter_bytes, filter_token_names, filter_ints, _, _, filter_datas =
     selected_reference_input_filter_placeholders program
   in
-  let unique_operands xs =
-    List.sort_uniq
-      (fun a b -> String.compare (show_operand a) (show_operand b))
-      xs
-  in
   let filter_bytes = unique_operands filter_bytes in
   let filter_token_names = unique_operands filter_token_names in
   let filter_ints = unique_operands filter_ints in
   let filter_datas = unique_operands filter_datas in
   let filter_operand_keys =
-    List.map show_operand
+    List.map operand_sort_key
       (filter_bytes @ filter_token_names @ filter_ints @ filter_datas)
   in
   let is_filter_operand operand =
     List.exists
-      (fun key -> key = show_operand operand)
+      (fun key -> key = operand_sort_key operand)
       filter_operand_keys
   in
   let bytes = List.filter (fun operand -> not (is_filter_operand operand)) bytes in

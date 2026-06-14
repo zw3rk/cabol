@@ -103,6 +103,50 @@ END-THEOREM.
 
 |}
 
+let case_variant_linkage_fields_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CASE-VARIANT-LINKAGE-FIELDS-DEDUP.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+       AND TRANSACTION SIGNED BY beneficiary-pkh
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let linkage_field_lean_name_collision_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-LINKAGE-FIELD-LEAN-NAME-COLLISION.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+   05 BENEFICIARY_PKH PIC X(56).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM LINKAGE-FIELD-LEAN-NAME-COLLISION.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION SIGNED BY BENEFICIARY-PKH
+       AND TRANSACTION SIGNED BY BENEFICIARY_PKH.
+END-THEOREM.
+
+END CONTRACT BLASTER-LINKAGE-FIELD-LEAN-NAME-COLLISION.
+|}
+
 let lowercase_linkage_bad_kind_theorem = {|
 VERIFICATION DIVISION.
 BLASTER SECTION.
@@ -9127,6 +9171,27 @@ let test_generated_lowercase_linkage_fields _ =
   assert_not_contains spec "opaque cabolPubKeyHash_beneficiary_pkh";
   assert_not_contains spec "opaque cabolInteger_deadline_timestamp"
 
+let test_generated_case_variant_linkage_fields_dedup _ =
+  let program = parse (base_contract case_variant_linkage_fields_theorem) in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_case_variant_linkage_fields.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolPubKeyHash_beneficiary_pkh (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
+  assert_not_contains spec "opaque cabolPubKeyHash_beneficiary_pkh"
+
+let test_generator_rejects_linkage_field_lean_name_collision _ =
+  let program = parse linkage_field_lean_name_collision_contract in
+  assert_failure_contains
+    "Blaster theorem LINKAGE-FIELD-LEAN-NAME-COLLISION: operand BENEFICIARY_PKH lowers to Lean name cabolPubKeyHash_beneficiary_pkh as PubKeyHash, already used by operand BENEFICIARY-PKH in theorem LINKAGE-FIELD-LEAN-NAME-COLLISION as PubKeyHash; rename or qualify one operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_lowercase_linkage_bad_kind _ =
   let program = parse (base_contract lowercase_linkage_bad_kind_theorem) in
   assert_raises
@@ -13895,6 +13960,10 @@ let suite =
       test_generated_accepts_from_predicates_theorem;
     "generated_lowercase_linkage_fields" >::
       test_generated_lowercase_linkage_fields;
+    "generated_case_variant_linkage_fields_dedup" >::
+      test_generated_case_variant_linkage_fields_dedup;
+    "generator_rejects_linkage_field_lean_name_collision" >::
+      test_generator_rejects_linkage_field_lean_name_collision;
     "generator_rejects_lowercase_linkage_bad_kind" >::
       test_generator_rejects_lowercase_linkage_bad_kind;
     "generated_external_parameter_theorem" >::
