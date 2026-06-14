@@ -95,7 +95,9 @@ external theorem parameters are available inside a `THEOREM` block as
 source usage, generated Lean name, and Lean type, while undeclared
 unresolved operands remain actionable generator errors. `ADDRESS`
 parameters intentionally record Lean type `Data` because the generated
-address predicates decode the address from Plutus `Data`.
+address predicates decode the address from Plutus `Data`. Generated
+Blaster project READMEs include the same source usage and Lean
+name/type mapping in a `Theorem Parameters` runbook section.
 Validity-window
 predicates cover `VALIDITY-RANGE START IS AFTER ...`,
 `VALIDITY-RANGE START IS BEFORE ...`,

@@ -6600,6 +6600,23 @@ let readme_source_with_prep_fuel_with_profile
            (show_source_location theorem.loc))
     |> String.concat "\n"
   in
+  let parameter_lines =
+    program.verification.node.blaster_theorems
+    |> List.concat_map (fun theorem ->
+         let source = theorem.node in
+         source.theorem_parameters
+         |> List.map (fun parameter ->
+              Printf.sprintf
+                "- `%s` parameter `%s` (`USAGE %s`, Lean `%s : %s`)"
+                source.theorem_name
+                parameter.blaster_parameter_name
+                (show_blaster_parameter_kind
+                   parameter.blaster_parameter_kind)
+                (external_parameter_placeholder_name parameter)
+                (lean_type_of_blaster_parameter_kind
+                   parameter.blaster_parameter_kind)))
+    |> String.concat "\n"
+  in
   let preparation_note =
     if proof_profile.recursive_list_walker then
       "This validator contains recursive CABOL list-walker UPLC; `CabolBlaster/Prepared.lean` records the preparation warning."
@@ -6618,6 +6635,10 @@ This directory was generated from in-source CABOL `VERIFICATION DIVISION`
 / `BLASTER SECTION` theorem annotations.
 
 ## Source Theorems
+
+%s
+
+## Theorem Parameters
 
 %s
 
@@ -6669,6 +6690,10 @@ Default `blaster` solver timeout: `%d` seconds
     program.identification.node.contract_id
     (show_script_purpose purpose)
     (if theorem_lines = "" then "- No source theorems." else theorem_lines)
+    (if parameter_lines = "" then
+       "- No explicit theorem parameters."
+     else
+       parameter_lines)
     uplc_file
     flat_file
     cbor_file

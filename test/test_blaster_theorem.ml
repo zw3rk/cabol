@@ -8590,6 +8590,13 @@ let test_generated_external_parameter_theorem _ =
       ~flat_file:"artifacts/blaster_external_parameter_test.flat"
       ~cbor_file:"artifacts/blaster_external_parameter_test.single-cbor.hex"
   in
+  let readme =
+    Cabol_blaster.Blaster_gen.readme_source
+      ~program
+      ~uplc_file:"artifacts/blaster_external_parameter_test.uplc"
+      ~flat_file:"artifacts/blaster_external_parameter_test.flat"
+      ~cbor_file:"artifacts/blaster_external_parameter_test.single-cbor.hex"
+  in
   assert_contains rendered
     "PARAMETER EXPECTED-SIGNER USAGE PUBKEY-HASH.";
   assert_contains rendered
@@ -8651,7 +8658,14 @@ let test_generated_external_parameter_theorem _ =
   assert_contains manifest {|"leanType": "TokenName"|};
   assert_contains manifest {|"name": "EXPECTED-UTXO"|};
   assert_contains manifest {|"usage": "UTXO-REFERENCE"|};
-  assert_contains manifest {|"leanType": "TxOutRef"|}
+  assert_contains manifest {|"leanType": "TxOutRef"|};
+  assert_contains readme "## Theorem Parameters";
+  assert_contains readme
+    "- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-SIGNER` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_expected_signer : PubKeyHash`)";
+  assert_contains readme
+    "- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `BENEFICIARY-ADDRESS` (`USAGE ADDRESS`, Lean `cabolData_beneficiary_address : Data`)";
+  assert_contains readme
+    "- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-UTXO` (`USAGE UTXO-REFERENCE`, Lean `cabolUtxoRef_expected_utxo : TxOutRef`)"
 
 let test_generator_rejects_external_parameter_bad_kind _ =
   let program = parse (base_contract external_parameter_bad_kind_theorem) in
@@ -9519,6 +9533,8 @@ let test_generated_readme_records_runbook _ =
   assert_contains readme "Purpose: `SPENDING`";
   assert_contains readme
     "- `ACCEPT-SUCCESS-IS-TRUE` -> `accept_success_is_true` (`FOR SPENDING`, explicit, at `blaster_test.cabol:";
+  assert_contains readme "## Theorem Parameters";
+  assert_contains readme "- No explicit theorem parameters.";
   assert_contains readme "`CabolBlaster/Theorems.lean`";
   assert_contains readme
     "scripts/run_blaster_manifest.sh path/to/blaster-project";

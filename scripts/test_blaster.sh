@@ -192,6 +192,7 @@ validate_all_manifest_json() {
     fi
     for expected in \
       '# CABOL Blaster Project' \
+      '## Theorem Parameters' \
       'scripts/run_blaster_manifest.sh path/to/blaster-project' \
       'The runner reads `lean.buildTargets` from `manifest.json`' \
       'To build the package root that imports every generated module:' \
@@ -770,6 +771,7 @@ external_parameters_project="$TMPDIR/blaster-external-parameters"
 external_parameters_spec="$external_parameters_project/CabolBlaster/Spec.lean"
 external_parameters_obligations="$external_parameters_project/CabolBlaster/Obligations.lean"
 external_parameters_manifest="$external_parameters_project/manifest.json"
+external_parameters_readme="$external_parameters_project/README.md"
 
 "$CABOL" compile "$external_parameters_src" -o "$external_parameters_uplc" --blaster "$external_parameters_project" >/dev/null
 
@@ -782,7 +784,8 @@ for path in \
   "$external_parameters_project/artifacts/blaster_external_parameters_theorem_test.single-cbor.hex" \
   "$external_parameters_spec" \
   "$external_parameters_obligations" \
-  "$external_parameters_manifest"
+  "$external_parameters_manifest" \
+  "$external_parameters_readme"
 do
   require_nonempty_file "$path" "Blaster external-parameters"
 done
@@ -837,6 +840,12 @@ require_text "$external_parameters_manifest" "external-parameters manifest" \
   '"usage": "UTXO-REFERENCE"' \
   '"leanType": "TxOutRef"' \
   '"direction": "predicates-imply-accepts"'
+
+require_text "$external_parameters_readme" "external-parameters README" \
+  '## Theorem Parameters' \
+  '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-SIGNER` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_expected_signer : PubKeyHash`)' \
+  '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `BENEFICIARY-ADDRESS` (`USAGE ADDRESS`, Lean `cabolData_beneficiary_address : Data`)' \
+  '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-UTXO` (`USAGE UTXO-REFERENCE`, Lean `cabolUtxoRef_expected_utxo : TxOutRef`)'
 
 echo -e "${GREEN}✓ CABOL Blaster external-parameters theorem fixture generation${NC}"
 

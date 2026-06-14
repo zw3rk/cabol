@@ -470,8 +470,11 @@ Current 2026-06-05 syntax / maintenance round:
     recorded in `manifest.json` with their source `usage`, generated
     `leanName`, and Lean type. `ADDRESS` remains a semantic source
     usage but records Lean type `Data`, matching the address predicate
-    helper representation. Undeclared unresolved-operand errors name the
-    source theorem and include the theorem block's CABOL source span.
+    helper representation. Generated Blaster project READMEs include a
+    `Theorem Parameters` section with the same source usage and Lean
+    name/type mapping for human proof runbooks. Undeclared
+    unresolved-operand errors name the source theorem and include the
+    theorem block's CABOL source span.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on
