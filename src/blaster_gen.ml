@@ -3069,7 +3069,7 @@ let spec_source ~program =
                | None -> assert false
              in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  %s"
+               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  let _ctx := ctx\n  %s"
                (placeholder_pubkey_operand_name operand)
                (lean_string hash)
          | Some _, _ -> assert false
@@ -3113,7 +3113,7 @@ let spec_source ~program =
                | None -> assert false
              in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string hash)
          | _, Some _, _, OpIdentifier id ->
@@ -3123,7 +3123,7 @@ let spec_source ~program =
                | None -> assert false
              in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string hash)
          | _, _, Some _, OpIdentifier id ->
@@ -3133,7 +3133,7 @@ let spec_source ~program =
                | None -> assert false
              in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string value)
          | Some _, _, _, _ | _, Some _, _, _ | _, _, Some _, _ -> assert false
@@ -3176,7 +3176,7 @@ let spec_source ~program =
                | _ -> assert false
              in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : TokenName :=\n  %s"
+               "def %s (ctx : ScriptContext) : TokenName :=\n  let _ctx := ctx\n  %s"
                (placeholder_token_name_operand_name operand)
                (lean_string value)
          | Some _, _ -> assert false
@@ -3308,7 +3308,7 @@ let spec_source ~program =
                | None -> assert false
              in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : Data :=\n  Data.B %s"
+               "def %s (ctx : ScriptContext) : Data :=\n  let _ctx := ctx\n  Data.B %s"
                (placeholder_data_operand_name operand)
                (lean_string value)
          | OpIdentifier id
@@ -3319,7 +3319,7 @@ let spec_source ~program =
                | None -> assert false
              in
              Printf.sprintf
-               "def %s (ctx : ScriptContext) : Data :=\n  %s"
+               "def %s (ctx : ScriptContext) : Data :=\n  let _ctx := ctx\n  %s"
                (placeholder_data_operand_name operand)
                (lean_selected_address_data kind hash)
          | _ ->
