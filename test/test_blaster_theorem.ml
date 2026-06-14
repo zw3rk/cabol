@@ -9697,7 +9697,7 @@ let test_generated_spec_decodes_nested_datum_fields _ =
 let test_generator_rejects_ambiguous_datum_field _ =
   let program = parse ambiguous_datum_contract in
   assert_failure_contains
-    "Blaster theorem field AMOUNT is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name"
+    "Blaster theorem field AMOUNT is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_decodes_redeemer_fields _ =
@@ -10061,7 +10061,7 @@ let test_generator_rejects_current_datum_bad_integer_bound _ =
 let test_generator_rejects_ambiguous_datum_redeemer_field _ =
   let program = parse ambiguous_datum_redeemer_contract in
   assert_failure_contains
-    "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name"
+    "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_decodes_qualified_fields _ =
@@ -10131,7 +10131,7 @@ let test_generator_rejects_raw_data_as_integer_operand _ =
 let test_generator_rejects_missing_qualified_field _ =
   let program = parse missing_qualified_field_contract in
   assert_failure_contains
-    "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared theorem linkage records"
+    "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared theorem linkage records (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_duplicate_theorem_name _ =

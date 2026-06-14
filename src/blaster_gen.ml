@@ -3173,6 +3173,12 @@ let validate_selected_kind_for_theorem theorem ~operand ~expected selected_kind 
           expected
           (show_selected_binding_kind selected_kind)))
 
+let validate_theorem_field_for_operand program theorem operand =
+  try theorem_field_for_operand program operand with
+  | Failure message
+    when string_has_prefix ~prefix:"Blaster theorem field " message ->
+      failwith (with_source_location theorem.loc message)
+
 let validate_unsupported_operand_for_theorem program theorem ~operand ~expected =
   match external_parameter_kind_of_operand program operand with
   | Some _ ->
@@ -3200,7 +3206,7 @@ let validate_pubkey_operand program theorem operand =
       (match selected_key_hash_operand_name program operand with
        | Some _ -> ()
        | None ->
-           (match theorem_field_for_operand program operand with
+           (match validate_theorem_field_for_operand program theorem operand with
             | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
             | Some { theorem_field_kind; _ } ->
                 validate_field_kind_for_theorem theorem ~operand
@@ -3234,7 +3240,7 @@ let validate_bytes_operand program theorem operand =
               selected_byte_constant_operand_name program operand) with
        | Some _, _, _ | _, Some _, _ | _, _, Some _ -> ()
        | None, None, None ->
-           (match theorem_field_for_operand program operand with
+           (match validate_theorem_field_for_operand program theorem operand with
             | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
             | Some { theorem_field_kind; _ } ->
                 validate_field_kind_for_theorem theorem ~operand
@@ -3274,7 +3280,7 @@ let validate_token_name_operand program theorem operand =
                        ~expected:"TokenName" (SelectedByteConstant kind)
                  | None -> ())
             | _ -> ());
-           (match theorem_field_for_operand program operand with
+           (match validate_theorem_field_for_operand program theorem operand with
             | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
             | Some { theorem_field_kind; _ } ->
                 validate_field_kind_for_theorem theorem ~operand
@@ -3306,7 +3312,7 @@ let validate_integer_operand program theorem operand =
                   ~expected:"Integer" selected_kind
             | None -> ())
        | _ -> ());
-      match theorem_field_for_operand program operand with
+      match validate_theorem_field_for_operand program theorem operand with
       | Some { theorem_field_kind = Some LeanInteger; _ } -> ()
       | Some { theorem_field_kind; _ } ->
           validate_field_kind_for_theorem theorem ~operand
@@ -3333,7 +3339,7 @@ let validate_script_hash_operand program theorem operand =
       (match selected_script_hash_operand_name program operand with
        | Some _ -> ()
        | None ->
-           (match theorem_field_for_operand program operand with
+           (match validate_theorem_field_for_operand program theorem operand with
             | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
             | Some { theorem_field_kind; _ } ->
                 validate_field_kind_for_theorem theorem ~operand
@@ -3373,7 +3379,7 @@ let validate_datum_hash_operand program theorem operand =
                        ~expected:"DatumHash" (SelectedByteConstant kind)
                  | None -> ())
             | _ -> ());
-           match theorem_field_for_operand program operand with
+           match validate_theorem_field_for_operand program theorem operand with
            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
            | Some { theorem_field_kind; _ } ->
                validate_field_kind_for_theorem theorem ~operand
@@ -3401,7 +3407,7 @@ let validate_data_operand program theorem operand =
   | OpIdentifier id when Option.is_some (find_selected_address_constant program id) ->
       ()
   | _ ->
-      (match theorem_field_for_operand program operand with
+      (match validate_theorem_field_for_operand program theorem operand with
        | Some _ -> ()
        | None ->
            (match top_level_data_record_for_operand program operand with
@@ -3445,7 +3451,7 @@ let validate_utxo_operand program theorem operand =
   match selected_utxo_operand_name program operand with
   | Some _ -> ()
   | None ->
-      (match theorem_field_for_operand program operand with
+      (match validate_theorem_field_for_operand program theorem operand with
        | Some { theorem_field_kind = Some LeanTxOutRef; _ } -> ()
        | Some { theorem_field_kind; _ } ->
            validate_field_kind_for_theorem theorem ~operand
@@ -3466,7 +3472,7 @@ let validate_utxo_operand program theorem operand =
                   ~expected:"TxOutRef")))
 
 let validate_no_selected_reference_filter_cycle program theorem selector_name operand =
-  match theorem_field_for_operand program operand with
+  match validate_theorem_field_for_operand program theorem operand with
   | Some { theorem_field_source = SourceReferenceInput _; _ } ->
       fail_theorem_operand_validation theorem
         (Printf.sprintf
@@ -3657,7 +3663,7 @@ let validate_external_parameter_declarations program =
                       "parameter %s collides with selected binding %s; rename the parameter or the selected binding"
                       name
                       (show_selected_binding_kind selected_kind)));
-            (match theorem_field_for_operand program operand with
+            (match validate_theorem_field_for_operand program theorem operand with
              | None -> ()
              | Some _ ->
                  fail_theorem_operand_validation theorem
