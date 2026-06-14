@@ -1066,6 +1066,30 @@ END-THEOREM.
 
 |}
 
+let signature_bool_function_predicate_theorem_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SIGNATURE-BOOLEAN-FUNCTION-PREDICATES-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION VERIFY-ED25519-SIGNATURE(
+         BENEFICIARY-PKH,
+         FUNCTION APPEND-BYTESTRING("msg", BENEFICIARY-PKH),
+         FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 0)) IS TRUE
+      AND FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(
+         FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 1),
+         BENEFICIARY-PKH,
+         FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 2)) IS FALSE
+      AND FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(
+         FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 3),
+         BENEFICIARY-PKH,
+         FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, "sig")) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let bool_function_predicate_arity_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1126,6 +1150,32 @@ THEOREM BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE.
    FOR SPENDING.
    ASSUME VALID LEDGER CONTEXT.
    IF FUNCTION LESS-THAN-BYTESTRING(1, BENEFICIARY-PKH) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let signature_bool_function_predicate_arity_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SIGNATURE-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION VERIFY-ED25519-SIGNATURE(BENEFICIARY-PKH) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let signature_bool_function_predicate_bad_bytes_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SIGNATURE-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION VERIFY-ED25519-SIGNATURE(1, BENEFICIARY-PKH, BENEFICIARY-PKH) IS TRUE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -11465,6 +11515,40 @@ let test_generator_lowers_bytestring_bool_function_theorem_predicates _ =
   assert_not_contains spec
     "opaque cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_"
 
+let test_generator_lowers_signature_bool_function_theorem_predicates _ =
+  let program =
+    parse signature_bool_function_predicate_theorem_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_signature_bool_function_predicate_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec "import PlutusCore.Crypto.Ed25519";
+  assert_contains spec "import PlutusCore.Crypto.Secp256k1";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring__msg___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"msg\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring_beneficiary_pkh___sig__ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (cabolBytes_beneficiary_pkh ctx) (\"sig\")";
+  assert_contains lean
+    "(match PlutusCore.Crypto.Ed25519.verifyEd25519Signature (cabolBytes_beneficiary_pkh ctx) (cabolBytes_function_append_bytestring__msg___beneficiary_pkh_ ctx) (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx) with\n   | .ok value => cabolBoolHolds value\n   | .error _ => False)";
+  assert_contains lean
+    "(match PlutusCore.Crypto.Secp256k1.verifyEcdsaSecp256k1Signature (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__1_ ctx) (cabolBytes_beneficiary_pkh ctx) (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__2_ ctx) with\n   | .ok value => if value then False else True\n   | .error _ => False)";
+  assert_contains lean
+    "(match PlutusCore.Crypto.Secp256k1.verifySchnorrSecp256k1Signature (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__3_ ctx) (cabolBytes_beneficiary_pkh ctx) (cabolBytes_function_append_bytestring_beneficiary_pkh___sig__ ctx) with\n   | .ok value => cabolBoolHolds value\n   | .error _ => False)";
+  assert_contains lean
+    "theorem signature_boolean_function_predicates_are_actionable";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolBytes_function_append_bytestring__msg___beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_"
+
 let test_generator_rejects_bool_function_predicate_arity _ =
   let program = parse bool_function_predicate_arity_contract in
   assert_failure_contains
@@ -11497,6 +11581,22 @@ let test_generator_rejects_bytestring_bool_function_predicate_bad_bytes _ =
   in
   assert_failure_contains
     "Blaster theorem BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE: operand 1 is used as bytes, but integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_signature_bool_function_predicate_arity _ =
+  let program =
+    parse signature_bool_function_predicate_arity_contract
+  in
+  assert_failure_contains
+    "Blaster theorem SIGNATURE-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE: operand FUNCTION VERIFY-ED25519-SIGNATURE(BENEFICIARY-PKH) is used as a boolean theorem predicate, but FUNCTION VERIFY-ED25519-SIGNATURE expects 3 arguments"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_signature_bool_function_predicate_bad_bytes _ =
+  let program =
+    parse signature_bool_function_predicate_bad_bytes_contract
+  in
+  assert_failure_contains
+    "Blaster theorem SIGNATURE-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE: operand 1 is used as bytes, but integer literals are not bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_unsupported_bool_function_predicate _ =
@@ -15867,6 +15967,8 @@ let suite =
       test_generator_lowers_bool_function_theorem_predicates;
     "generator_lowers_bytestring_bool_function_theorem_predicates" >::
       test_generator_lowers_bytestring_bool_function_theorem_predicates;
+    "generator_lowers_signature_bool_function_theorem_predicates" >::
+      test_generator_lowers_signature_bool_function_theorem_predicates;
     "generator_lowers_data_field_function_theorem_operands" >::
       test_generator_lowers_data_field_function_theorem_operands;
     "generator_lowers_byte_field_function_theorem_operands" >::
@@ -15915,6 +16017,10 @@ let suite =
       test_generator_rejects_bytestring_bool_function_predicate_arity;
     "generator_rejects_bytestring_bool_function_predicate_bad_bytes" >::
       test_generator_rejects_bytestring_bool_function_predicate_bad_bytes;
+    "generator_rejects_signature_bool_function_predicate_arity" >::
+      test_generator_rejects_signature_bool_function_predicate_arity;
+    "generator_rejects_signature_bool_function_predicate_bad_bytes" >::
+      test_generator_rejects_signature_bool_function_predicate_bad_bytes;
     "generator_rejects_unsupported_bool_function_predicate" >::
       test_generator_rejects_unsupported_bool_function_predicate;
     "generator_rejects_length_bytestring_arity_theorem_operand" >::

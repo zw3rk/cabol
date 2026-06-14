@@ -2828,6 +2828,85 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bytestring-bool-function-predicate theorem fixture generation${NC}"
 
+signature_bool_function_predicate_src="test/contracts/blaster_signature_bool_function_predicate_theorem_test.cabol"
+signature_bool_function_predicate_uplc="$TMPDIR/blaster_signature_bool_function_predicate_theorem_test.uplc"
+signature_bool_function_predicate_project="$TMPDIR/blaster-signature-bool-function-predicate"
+signature_bool_function_predicate_spec="$signature_bool_function_predicate_project/CabolBlaster/Spec.lean"
+signature_bool_function_predicate_theorems="$signature_bool_function_predicate_project/CabolBlaster/Theorems.lean"
+signature_bool_function_predicate_manifest="$signature_bool_function_predicate_project/manifest.json"
+
+"$CABOL" compile "$signature_bool_function_predicate_src" -o "$signature_bool_function_predicate_uplc" --blaster "$signature_bool_function_predicate_project" >/dev/null
+
+for path in \
+  "$signature_bool_function_predicate_project/lakefile.lean" \
+  "$signature_bool_function_predicate_project/lean-toolchain" \
+  "$signature_bool_function_predicate_project/CabolBlaster.lean" \
+  "$signature_bool_function_predicate_project/artifacts/blaster_signature_bool_function_predicate_theorem_test.uplc" \
+  "$signature_bool_function_predicate_project/artifacts/blaster_signature_bool_function_predicate_theorem_test.flat" \
+  "$signature_bool_function_predicate_project/artifacts/blaster_signature_bool_function_predicate_theorem_test.single-cbor.hex" \
+  "$signature_bool_function_predicate_spec" \
+  "$signature_bool_function_predicate_theorems" \
+  "$signature_bool_function_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster signature-bool-function-predicate artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import PlutusCore.Crypto.Ed25519' \
+  'import PlutusCore.Crypto.Secp256k1' \
+  'def cabolBytes_beneficiary_pkh (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_message_bytes_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_ed25519_sig_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_ecdsa_pk_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_ecdsa_sig_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_schnorr_pk_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_schnorr_sig_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :='
+do
+  if ! grep -qF -- "$expected" "$signature_bool_function_predicate_spec"; then
+    echo -e "${RED}missing signature-bool-function-predicate Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$signature_bool_function_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem signature_predicates_imply_accepts' \
+  'FUNCTION VERIFY-ED25519-SIGNATURE(BENEFICIARY-PKH, MESSAGE-BYTES OF SPEND-REDEEMER, ED25519-SIG OF SPEND-REDEEMER) IS TRUE AND FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(ECDSA-PK OF SPEND-REDEEMER, MESSAGE-BYTES OF SPEND-REDEEMER, ECDSA-SIG OF SPEND-REDEEMER) IS FALSE AND FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(SCHNORR-PK OF SPEND-REDEEMER, MESSAGE-BYTES OF SPEND-REDEEMER, SCHNORR-SIG OF SPEND-REDEEMER) IS TRUE THEN SCRIPT ACCEPTS' \
+  'match PlutusCore.Crypto.Ed25519.verifyEd25519Signature (cabolBytes_beneficiary_pkh ctx) (cabolBytes_message_bytes_of_spend_redeemer ctx) (cabolBytes_ed25519_sig_of_spend_redeemer ctx) with' \
+  '| .ok value => cabolBoolHolds value' \
+  'match PlutusCore.Crypto.Secp256k1.verifyEcdsaSecp256k1Signature (cabolBytes_ecdsa_pk_of_spend_redeemer ctx) (cabolBytes_message_bytes_of_spend_redeemer ctx) (cabolBytes_ecdsa_sig_of_spend_redeemer ctx) with' \
+  '| .ok value => if value then False else True' \
+  'match PlutusCore.Crypto.Secp256k1.verifySchnorrSecp256k1Signature (cabolBytes_schnorr_pk_of_spend_redeemer ctx) (cabolBytes_message_bytes_of_spend_redeemer ctx) (cabolBytes_schnorr_sig_of_spend_redeemer ctx) with' \
+  '| .error _ => False' \
+  'isSuccessful (applied_blaster_signature_bool_function_predicate_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$signature_bool_function_predicate_theorems"; then
+    echo -e "${RED}missing signature-bool-function-predicate Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$signature_bool_function_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-SIGNATURE-BOOL-FUNCTION-PREDICATE-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_signature_bool_function_predicate_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_signature_bool_function_predicate_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "FUNCTION VERIFY-ED25519-SIGNATURE(BENEFICIARY-PKH, MESSAGE-BYTES OF SPEND-REDEEMER, ED25519-SIG OF SPEND-REDEEMER) IS TRUE AND FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(ECDSA-PK OF SPEND-REDEEMER, MESSAGE-BYTES OF SPEND-REDEEMER, ECDSA-SIG OF SPEND-REDEEMER) IS FALSE AND FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(SCHNORR-PK OF SPEND-REDEEMER, MESSAGE-BYTES OF SPEND-REDEEMER, SCHNORR-SIG OF SPEND-REDEEMER) IS TRUE THEN SCRIPT ACCEPTS"' \
+  '"leanName": "signature_predicates_imply_accepts"'
+do
+  if ! grep -qF -- "$expected" "$signature_bool_function_predicate_manifest"; then
+    echo -e "${RED}missing signature-bool-function-predicate manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$signature_bool_function_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster signature-bool-function-predicate theorem fixture generation${NC}"
+
 data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
 data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
 data_field_function_project="$TMPDIR/blaster-data-field-function"
@@ -15722,6 +15801,10 @@ echo -e "${GREEN}✓ Blaster Lake bool-function-predicate spec/obligations build
 run_lake_project_targets "$bytestring_bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake bytestring-bool-function-predicate spec/obligations build${NC}"
+
+run_lake_project_targets "$signature_bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake signature-bool-function-predicate spec/obligations build${NC}"
 
 run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

@@ -1497,8 +1497,14 @@ Current 2026-06-05 syntax / maintenance round:
     `LESS-THAN-EQUALS-BYTESTRING` validate both byte operands and emit
     Blaster `equalsByteString`, `lessThanByteString`, and
     `lessThanEqualsByteString` propositions. Signature-verification
-    Bool-returning builtin predicates remain follow-up work. `WITH
-    DATUM FROM ... REPLACING ...`
+    boolean predicates now lower through the same explicit theorem
+    shape: `VERIFY-ED25519-SIGNATURE`,
+    `VERIFY-ECDSA-SECP256K1-SIGNATURE`, and
+    `VERIFY-SCHNORR-SECP256K1-SIGNATURE` validate their public-key,
+    message, and signature byte operands and emit Prop-level matches
+    over Blaster's Ed25519 / secp256k1 verification functions; `.error`
+    results satisfy neither `IS TRUE` nor `IS FALSE`. `WITH DATUM FROM
+    ... REPLACING ...`
     source-record and replacement-field validation also runs before
     placeholder collision analysis and reports the source theorem span.
     Plain `make test-blaster` also parses every generated

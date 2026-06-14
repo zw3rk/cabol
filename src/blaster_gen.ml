@@ -1598,6 +1598,19 @@ let lean_bool_bytestring_function_name name =
       Some "lessThanEqualsByteString"
   | _ -> None
 
+let lean_signature_bool_function_name name =
+  match String.uppercase_ascii name with
+  | "VERIFY-ED25519" | "VERIFY_ED25519"
+  | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE" ->
+      Some "PlutusCore.Crypto.Ed25519.verifyEd25519Signature"
+  | "VERIFY-ECDSA-SECP256K1-SIGNATURE"
+  | "VERIFY_ECDSA_SECP256K1_SIGNATURE" ->
+      Some "PlutusCore.Crypto.Secp256k1.verifyEcdsaSecp256k1Signature"
+  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE"
+  | "VERIFY_SCHNORR_SECP256K1_SIGNATURE" ->
+      Some "PlutusCore.Crypto.Secp256k1.verifySchnorrSecp256k1Signature"
+  | _ -> None
+
 let is_data_constr_tag_function_name name =
   match String.uppercase_ascii name with
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
@@ -2004,8 +2017,9 @@ let lean_byte_function_expr name args =
 let lean_bool_function_prop_expr name args expected =
   match (is_test_bit_bytestring_function_name name,
          lean_bool_bytestring_function_name name,
+         lean_signature_bool_function_name name,
          args) with
-  | true, _, [bytes_arg; index] ->
+  | true, _, _, [bytes_arg; index] ->
       let bit_expr =
         Printf.sprintf "PlutusCore.Bitwise.readBit (%s) (%s)"
         (lean_raw_bytes_operand bytes_arg)
@@ -2019,12 +2033,12 @@ let lean_bool_function_prop_expr name args expected =
         Printf.sprintf
           "(match %s with\n   | .ok value => if value then False else True\n   | .error _ => False)"
           bit_expr
-  | true, _, _ ->
+  | true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
            name)
-  | false, Some lean_name, [left; right] ->
+  | false, Some lean_name, _, [left; right] ->
       let bool_expr =
         Printf.sprintf "%s (%s) (%s)"
           lean_name
@@ -2033,12 +2047,33 @@ let lean_bool_function_prop_expr name args expected =
       in
       if expected then Printf.sprintf "cabolBoolHolds (%s)" bool_expr
       else Printf.sprintf "if %s then False else True" bool_expr
-  | false, Some _, _ ->
+  | false, Some _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
            name)
-  | false, None, _ ->
+  | false, None, Some lean_name, [public_key; message; signature] ->
+      let signature_expr =
+        Printf.sprintf "%s (%s) (%s) (%s)"
+          lean_name
+          (lean_bytes_operand public_key)
+          (lean_bytes_operand message)
+          (lean_bytes_operand signature)
+      in
+      if expected then
+        Printf.sprintf
+          "(match %s with\n   | .ok value => cabolBoolHolds value\n   | .error _ => False)"
+          signature_expr
+      else
+        Printf.sprintf
+          "(match %s with\n   | .ok value => if value then False else True\n   | .error _ => False)"
+          signature_expr
+  | false, None, Some _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 3 arguments when used as a boolean theorem predicate"
+           name)
+  | false, None, None, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported as a boolean theorem predicate"
@@ -2791,6 +2826,12 @@ let placeholders_for_predicate ~program = function
          when Option.is_some (lean_bool_bytestring_function_name name) ->
            ([], bytes_placeholders_of_operand left
                 @ bytes_placeholders_of_operand right,
+            [], [], [], [], [])
+       | OpFunctionCall (name, [public_key; message; signature])
+         when Option.is_some (lean_signature_bool_function_name name) ->
+           ([], bytes_placeholders_of_operand public_key
+                @ bytes_placeholders_of_operand message
+                @ bytes_placeholders_of_operand signature,
             [], [], [], [], [])
        | OpFunctionCall _ -> ([], [], [], [], [], [], [])
        | _ -> ([], [], [], [], [], [], []))
@@ -4347,7 +4388,20 @@ let validate_bool_function_operand program theorem operand =
        | _ ->
            fail_theorem_operand_validation theorem
              (Printf.sprintf
-                "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
+               "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
+               (show_operand operand)
+               name))
+  | OpFunctionCall (name, args)
+    when Option.is_some (lean_signature_bool_function_name name) ->
+      (match args with
+       | [public_key; message; signature] ->
+           validate_bytes_operand program theorem public_key;
+           validate_bytes_operand program theorem message;
+           validate_bytes_operand program theorem signature
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 3 arguments"
                 (show_operand operand)
                 name))
   | OpFunctionCall (name, _) ->
@@ -5518,6 +5572,8 @@ let spec_source ~program =
 import CardanoLedgerApi.IsData.Class
 import PlutusCore.Data
 import PlutusCore.Crypto.Hash
+import PlutusCore.Crypto.Ed25519
+import PlutusCore.Crypto.Secp256k1
 import PlutusCore.Cbor
 import PlutusCore.Integer
 import PlutusCore.ByteString

@@ -559,8 +559,14 @@ LESS-THAN-EQUALS-BYTESTRING(left, right) IS TRUE` / `IS FALSE`,
 validating both byte operands and lowering through Blaster's
 `equalsByteString`, `lessThanByteString`, and
 `lessThanEqualsByteString`. Signature verification Bool-returning
-builtins remain deferred until they are wired through the same boolean
-predicate path.
+builtins now support `FUNCTION VERIFY-ED25519-SIGNATURE(pk, msg, sig)
+IS TRUE` / `IS FALSE`, `FUNCTION
+VERIFY-ECDSA-SECP256K1-SIGNATURE(pk, msg, sig) IS TRUE` / `IS FALSE`,
+and `FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(pk, msg, sig) IS
+TRUE` / `IS FALSE`, validating all three byte operands and lowering to
+Prop-level matches over Blaster's Ed25519 / secp256k1 verification
+functions; malformed-input `.error` results satisfy neither truth
+value.
 It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
 `cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`
@@ -573,7 +579,8 @@ It emits shared
 `blaster_slice_bytestring_function_theorem_test` and
 `blaster_bitwise_bytestring_function_theorem_test`, plus
 `blaster_bool_function_predicate_theorem_test` and
-`blaster_bytestring_bool_function_predicate_theorem_test`, cover
+`blaster_bytestring_bool_function_predicate_theorem_test`, plus
+`blaster_signature_bool_function_predicate_theorem_test`, cover
 generated Lean, manifest metadata, and focused Lake Spec/Obligations
 typechecking.
 The
