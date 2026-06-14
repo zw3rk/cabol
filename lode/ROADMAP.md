@@ -519,12 +519,16 @@ DATA-CONSTR-FIELD-DATA(...))` and hash functions over
 `DATA-CONSTR-FIELD-BYTES(...)`. `FUNCTION APPEND-BYTESTRING(left,
 right)` also lowers in byte-like theorem operand positions, validating
 both arguments through the same byte operand path and supporting nested
-field-extraction or hash operands. It emits shared
+field-extraction or hash operands. `FUNCTION LENGTH-BYTESTRING(bytes)`
+lowers as an integer theorem operand, validating its argument through
+the byte operand path and supporting nested append or field-extraction
+operands. It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
 `cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`
 `blaster_byte_field_function_theorem_test`, and
-`blaster_append_bytestring_function_theorem_test` fixtures cover generated
-Lean, manifest metadata, and focused Lake Spec/Obligations typechecking.
+`blaster_append_bytestring_function_theorem_test` fixtures, plus
+`blaster_length_bytestring_function_theorem_test`, cover generated Lean,
+manifest metadata, and focused Lake Spec/Obligations typechecking.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics

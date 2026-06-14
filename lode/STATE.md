@@ -517,10 +517,13 @@ Current 2026-06-05 syntax / maintenance round:
     generator unit tests. `FUNCTION APPEND-BYTESTRING(left, right)`
     lowers in byte-like theorem operand positions and validates both
     arguments through the same byte operand path, including nested
-    field-extraction or hash operands. The append-bytestring,
-    data-field-function, and byte-field-function fixtures cover
-    generated Lean text, manifest metadata, and focused Lake
-    Spec/Obligations typechecking.
+    field-extraction or hash operands. `FUNCTION
+    LENGTH-BYTESTRING(bytes)` lowers as an integer theorem operand and
+    validates its argument through the same byte operand path, including
+    nested append or field-extraction operands. The append-bytestring,
+    length-bytestring, data-field-function, and byte-field-function
+    fixtures cover generated Lean text, manifest metadata, and focused
+    Lake Spec/Obligations typechecking.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on
