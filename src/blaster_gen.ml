@@ -1497,6 +1497,13 @@ let is_bytestring_to_integer_function_name name =
       true
   | _ -> false
 
+let is_integer_to_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "INTEGER-TO-BYTESTRING" | "INTEGER_TO_BYTESTRING"
+  | "INTEGER-TO-BYTES" | "INTEGER_TO_BYTES" ->
+      true
+  | _ -> false
+
 let is_data_constr_tag_function_name name =
   match String.uppercase_ascii name with
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
@@ -1745,33 +1752,50 @@ let lean_byte_function_expr name args =
          is_serialise_data_function_name name,
          is_append_bytestring_function_name name,
          is_data_constr_field_bytes_function_name name,
+         is_integer_to_bytestring_function_name name,
          args) with
-  | Some lean_name, _, _, _, [arg] ->
+  | Some lean_name, _, _, _, _, [arg] ->
       Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
-  | Some _, _, _, _, _ ->
+  | Some _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, true, _, _, [arg] ->
+  | None, true, _, _, _, [arg] ->
       Printf.sprintf "cabolSerialiseData (%s)" (lean_data_operand arg)
-  | None, true, _, _, _ ->
+  | None, true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, false, true, _, [left; right] ->
+  | None, false, true, _, _, [left; right] ->
       Printf.sprintf "appendByteString (%s) (%s)"
         (lean_bytes_operand left)
         (lean_bytes_operand right)
-  | None, false, true, _, _ ->
+  | None, false, true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, true, _ ->
+  | None, false, false, true, _, _ ->
       lean_data_constr_field_bytes_expr name args
-  | None, false, false, false, _ ->
+  | None, false, false, false, true, [OpBool endian; size; value] ->
+      Printf.sprintf
+        "(match integerToByteString %s (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
+        (if endian then "true" else "false")
+        (lean_integer_operand size)
+        (lean_integer_operand value)
+  | None, false, false, false, true, [_; _; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2901,34 +2925,37 @@ let placeholders_for_predicate ~program = function
 let rec function_argument_placeholders operands =
   operands
   |> List.fold_left
-       (fun (bytes, datas) -> function
+       (fun (bytes, ints, datas) -> function
           | OpFunctionCall (name, args)
             when Option.is_some (lean_hash_function_name name) ->
-              let nested_bytes, nested_datas =
+              let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
               (List.concat_map bytes_placeholders_of_operand args
                @ nested_bytes @ bytes,
+               nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_append_bytestring_function_name name ->
-              let nested_bytes, nested_datas =
+              let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
               (List.concat_map bytes_placeholders_of_operand args
                @ nested_bytes @ bytes,
+               nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_length_bytestring_function_name name ->
-              let nested_bytes, nested_datas =
+              let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
               (List.concat_map bytes_placeholders_of_operand args
                @ nested_bytes @ bytes,
+               nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_bytestring_to_integer_function_name name ->
-              let nested_bytes, nested_datas =
+              let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
               (List.concat_map
@@ -2937,45 +2964,62 @@ let rec function_argument_placeholders operands =
                    | arg -> bytes_placeholders_of_operand arg)
                  args
                @ nested_bytes @ bytes,
+               nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
-            when is_serialise_data_function_name name ->
-              let nested_bytes, nested_datas =
+            when is_integer_to_bytestring_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
               (nested_bytes @ bytes,
+               List.concat_map
+                 (function
+                   | OpBool _ -> []
+                   | arg -> integer_placeholders_of_operand arg)
+                 args
+               @ nested_ints @ ints,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when is_serialise_data_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               nested_ints @ ints,
                List.concat_map data_placeholders_of_operand args
                @ nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_data_constr_tag_function_name name ->
-              let nested_bytes, nested_datas =
+              let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
               (nested_bytes @ bytes,
+               nested_ints @ ints,
                List.concat_map data_placeholders_of_operand args
                @ nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_data_constr_field_data_function_name name
               || is_data_constr_field_int_function_name name
               || is_data_constr_field_bytes_function_name name ->
-              let nested_bytes, nested_datas =
+              let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
               (nested_bytes @ bytes,
+               nested_ints @ ints,
                List.concat_map data_placeholders_of_operand args
                @ nested_datas @ datas)
-          | _ -> (bytes, datas))
-       ([], [])
+          | _ -> (bytes, ints, datas))
+       ([], [], [])
 
 let add_function_argument_placeholders
     (pkhs, bytes, token_names, ints, utxos, scripts, datas) =
-  let function_bytes, function_datas =
+  let function_bytes, function_ints, function_datas =
     function_argument_placeholders
       (pkhs @ bytes @ token_names @ scripts @ datas)
   in
   (pkhs,
    bytes @ function_bytes,
-   token_names, ints, utxos, scripts, datas @ function_datas)
+   token_names, ints @ function_ints, utxos, scripts, datas @ function_datas)
 
 let placeholders_for_theorem ~program theorem =
   match theorem.conclusion with
@@ -3613,6 +3657,25 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
              name)
       else
         List.iter (validate_bytes_operand program theorem) args
+  | None when is_integer_to_bytestring_function_name name ->
+      (match args with
+       | [OpBool _; size; value] ->
+           validate_integer_operand program theorem size;
+           validate_integer_operand program theorem value
+       | [_; _; _] ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s endianness argument must be TRUE or FALSE when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name)
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
   | None when is_data_constr_field_bytes_function_name name ->
       (match args with
        | [data_arg; OpInteger index] when index >= 0 ->
@@ -3679,85 +3742,7 @@ and validate_bytes_operand program theorem operand =
                      validate_unsupported_operand_for_theorem program theorem ~operand
                        ~expected:"bytes"))))
 
-let validate_pubkey_operand program theorem operand =
-  match operand with
-  | OpLiteral _ -> ()
-  | OpInteger _ ->
-      fail_theorem_operand_validation theorem
-        (Printf.sprintf
-           "operand %s is used as PubKeyHash, but integer literals are not public key hashes"
-           (show_operand operand))
-  | OpFunctionCall (name, args) ->
-      validate_hash_function_operand program theorem ~operand
-        ~expected:"PubKeyHash" name args
-  | _ ->
-      (match selected_key_hash_operand_name program operand with
-       | Some _ -> ()
-       | None ->
-           (match validate_theorem_field_for_operand program theorem operand with
-            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-            | Some { theorem_field_kind; _ } ->
-                validate_field_kind_for_theorem theorem ~operand
-                  ~expected:"PubKeyHash" theorem_field_kind
-            | None ->
-                (match external_parameter_kind_of_theorem theorem.node operand with
-                 | Some BlasterParameterPubKeyHash -> ()
-                 | Some kind ->
-                     validate_external_parameter_for_theorem theorem ~operand
-                       ~expected:"PubKeyHash" kind
-                 | None ->
-                     (match selected_binding_kind_of_operand program operand with
-                      | Some selected_kind ->
-                          validate_selected_kind_for_theorem theorem ~operand
-                            ~expected:"PubKeyHash" selected_kind
-                      | None ->
-                          validate_unsupported_operand_for_theorem program theorem ~operand
-                            ~expected:"PubKeyHash"))))
-
-let validate_token_name_operand program theorem operand =
-  match operand with
-  | OpLiteral _ -> ()
-  | OpInteger _ ->
-      fail_theorem_operand_validation theorem
-        (Printf.sprintf
-           "operand %s is used as TokenName, but integer literals are not token names"
-           (show_operand operand))
-  | OpFunctionCall (name, args) ->
-      validate_hash_function_operand program theorem ~operand
-        ~expected:"TokenName" name args
-  | _ ->
-      (match selected_asset_name_operand_name program operand with
-       | Some _ -> ()
-       | None ->
-           (match operand with
-            | OpIdentifier id ->
-                (match find_selected_byte_constant program id with
-                 | Some (_, kind, _) ->
-                     validate_selected_kind_for_theorem theorem ~operand
-                       ~expected:"TokenName" (SelectedByteConstant kind)
-                 | None -> ())
-            | _ -> ());
-           (match validate_theorem_field_for_operand program theorem operand with
-            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-            | Some { theorem_field_kind; _ } ->
-                validate_field_kind_for_theorem theorem ~operand
-                  ~expected:"TokenName" theorem_field_kind
-            | None ->
-                (match external_parameter_kind_of_theorem theorem.node operand with
-                 | Some BlasterParameterTokenName -> ()
-                 | Some kind ->
-                     validate_external_parameter_for_theorem theorem ~operand
-                       ~expected:"TokenName" kind
-                 | None ->
-                (match selected_binding_kind_of_operand program operand with
-                 | Some selected_kind ->
-                     validate_selected_kind_for_theorem theorem ~operand
-                       ~expected:"TokenName" selected_kind
-                 | None ->
-                     validate_unsupported_operand_for_theorem program theorem ~operand
-                       ~expected:"TokenName"))))
-
-let validate_integer_operand program theorem operand =
+and validate_integer_operand program theorem operand =
   match operand with
   | OpInteger _ -> ()
   | OpFunctionCall (name, args) ->
@@ -3842,6 +3827,84 @@ let validate_integer_operand program theorem operand =
            | None ->
                validate_unsupported_operand_for_theorem program theorem ~operand
                  ~expected:"Integer")
+
+let validate_pubkey_operand program theorem operand =
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as PubKeyHash, but integer literals are not public key hashes"
+           (show_operand operand))
+  | OpFunctionCall (name, args) ->
+      validate_hash_function_operand program theorem ~operand
+        ~expected:"PubKeyHash" name args
+  | _ ->
+      (match selected_key_hash_operand_name program operand with
+       | Some _ -> ()
+       | None ->
+           (match validate_theorem_field_for_operand program theorem operand with
+            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+            | Some { theorem_field_kind; _ } ->
+                validate_field_kind_for_theorem theorem ~operand
+                  ~expected:"PubKeyHash" theorem_field_kind
+            | None ->
+                (match external_parameter_kind_of_theorem theorem.node operand with
+                 | Some BlasterParameterPubKeyHash -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"PubKeyHash" kind
+                 | None ->
+                     (match selected_binding_kind_of_operand program operand with
+                      | Some selected_kind ->
+                          validate_selected_kind_for_theorem theorem ~operand
+                            ~expected:"PubKeyHash" selected_kind
+                      | None ->
+                          validate_unsupported_operand_for_theorem program theorem ~operand
+                            ~expected:"PubKeyHash"))))
+
+let validate_token_name_operand program theorem operand =
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as TokenName, but integer literals are not token names"
+           (show_operand operand))
+  | OpFunctionCall (name, args) ->
+      validate_hash_function_operand program theorem ~operand
+        ~expected:"TokenName" name args
+  | _ ->
+      (match selected_asset_name_operand_name program operand with
+       | Some _ -> ()
+       | None ->
+           (match operand with
+            | OpIdentifier id ->
+                (match find_selected_byte_constant program id with
+                 | Some (_, kind, _) ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"TokenName" (SelectedByteConstant kind)
+                 | None -> ())
+            | _ -> ());
+           (match validate_theorem_field_for_operand program theorem operand with
+            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+            | Some { theorem_field_kind; _ } ->
+                validate_field_kind_for_theorem theorem ~operand
+                  ~expected:"TokenName" theorem_field_kind
+            | None ->
+                (match external_parameter_kind_of_theorem theorem.node operand with
+                 | Some BlasterParameterTokenName -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"TokenName" kind
+                 | None ->
+                (match selected_binding_kind_of_operand program operand with
+                 | Some selected_kind ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"TokenName" selected_kind
+                 | None ->
+                     validate_unsupported_operand_for_theorem program theorem ~operand
+                       ~expected:"TokenName"))))
 
 let validate_script_hash_operand program theorem operand =
   match operand with
@@ -4355,15 +4418,19 @@ let spec_source ~program =
   in
   let ints = List.filter (fun operand -> not (is_filter_operand operand)) ints in
   let datas = List.filter (fun operand -> not (is_filter_operand operand)) datas in
-  let datum_function_bytes, datum_function_datas =
+  let datum_function_bytes, datum_function_ints, datum_function_datas =
     function_argument_placeholders datum_hashes
   in
-  let integer_function_bytes, integer_function_datas =
+  let integer_function_bytes, integer_function_ints, integer_function_datas =
     function_argument_placeholders ints
   in
   let bytes =
     unique_operands
       (bytes @ datum_function_bytes @ integer_function_bytes)
+  in
+  let ints =
+    unique_operands
+      (ints @ datum_function_ints @ integer_function_ints)
   in
   let datas =
     unique_operands
@@ -4511,7 +4578,18 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let filter_bytes_decls = bytes_decls_for filter_bytes in
+  let is_integer_to_bytestring_operand = function
+    | OpFunctionCall (name, _) when is_integer_to_bytestring_function_name name ->
+        true
+    | _ -> false
+  in
+  let integer_to_bytestring_bytes, bytes =
+    List.partition is_integer_to_bytestring_operand bytes
+  in
   let bytes_decls = bytes_decls_for bytes in
+  let integer_to_bytestring_bytes_decls =
+    bytes_decls_for integer_to_bytestring_bytes
+  in
   let token_name_decls_for token_names =
     token_names
     |> List.filter_map (fun operand ->
@@ -4904,8 +4982,9 @@ let spec_source ~program =
   let generated_decls =
     [ external_parameter_decls; filter_data_decls; filter_bytes_decls;
       filter_token_name_decls; filter_int_decls; selected_reference_input_decls;
-      data_decls; bytes_decls; pkh_decls; token_name_decls; script_hash_decls;
-      datum_hash_decls; int_decls; selected_utxo_decls; utxo_decls ]
+      data_decls; bytes_decls; int_decls; integer_to_bytestring_bytes_decls;
+      pkh_decls; token_name_decls; script_hash_decls; datum_hash_decls;
+      selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -4925,7 +5004,7 @@ open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer)
 open PlutusCore.ByteString (appendByteString lengthOfByteString)
-open PlutusCore.Bitwise (byteStringToInteger)
+open PlutusCore.Bitwise (byteStringToInteger integerToByteString)
 
 def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=
   match ctx.scriptContextScriptInfo with

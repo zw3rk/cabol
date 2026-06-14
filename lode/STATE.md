@@ -523,10 +523,16 @@ Current 2026-06-05 syntax / maintenance round:
     nested append or field-extraction operands. `FUNCTION
     BYTESTRING-TO-INTEGER(endian, bytes)` lowers as an integer theorem
     operand for `TRUE` / `FALSE` endian flags and validates the byte
-    payload through that same path. The append-bytestring,
-    length-bytestring, bytestring-to-integer, data-field-function, and
-    byte-field-function fixtures cover generated Lean text, manifest
-    metadata, and focused Lake Spec/Obligations typechecking.
+    payload through that same path. `FUNCTION
+    INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
+    theorem operand positions for `TRUE` / `FALSE` endian flags,
+    validates both numeric arguments through the integer operand path,
+    and turns Blaster's `Except String String` result into a total
+    byte-string placeholder. The append-bytestring, length-bytestring,
+    bytestring-to-integer, integer-to-bytestring,
+    data-field-function, and byte-field-function fixtures cover
+    generated Lean text, manifest metadata, and focused Lake
+    Spec/Obligations typechecking.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on

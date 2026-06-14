@@ -2328,7 +2328,7 @@ done
 
 for expected in \
   'import PlutusCore.Bitwise' \
-  'open PlutusCore.Bitwise (byteStringToInteger)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_bytestring_to_integer_true__function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
@@ -2373,6 +2373,82 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster bytestring-to-integer-function theorem fixture generation${NC}"
+
+integer_to_bytestring_function_src="test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol"
+integer_to_bytestring_function_uplc="$TMPDIR/blaster_integer_to_bytestring_function_theorem_test.uplc"
+integer_to_bytestring_function_project="$TMPDIR/blaster-integer-to-bytestring-function"
+integer_to_bytestring_function_spec="$integer_to_bytestring_function_project/CabolBlaster/Spec.lean"
+integer_to_bytestring_function_theorems="$integer_to_bytestring_function_project/CabolBlaster/Theorems.lean"
+integer_to_bytestring_function_manifest="$integer_to_bytestring_function_project/manifest.json"
+
+"$CABOL" compile "$integer_to_bytestring_function_src" -o "$integer_to_bytestring_function_uplc" --blaster "$integer_to_bytestring_function_project" >/dev/null
+
+for path in \
+  "$integer_to_bytestring_function_project/lakefile.lean" \
+  "$integer_to_bytestring_function_project/lean-toolchain" \
+  "$integer_to_bytestring_function_project/CabolBlaster.lean" \
+  "$integer_to_bytestring_function_project/artifacts/blaster_integer_to_bytestring_function_theorem_test.uplc" \
+  "$integer_to_bytestring_function_project/artifacts/blaster_integer_to_bytestring_function_theorem_test.flat" \
+  "$integer_to_bytestring_function_project/artifacts/blaster_integer_to_bytestring_function_theorem_test.single-cbor.hex" \
+  "$integer_to_bytestring_function_spec" \
+  "$integer_to_bytestring_function_theorems" \
+  "$integer_to_bytestring_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster integer-to-bytestring-function artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import PlutusCore.Bitwise' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString)' \
+  'def cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : Integer :=' \
+  'cabolDataConstrFieldInteger (cabolData_expected_redeemer_of_spend_redeemer ctx) 0' \
+  'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
+  'lengthOfByteString (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0__ (ctx : ScriptContext) : ScriptHash :=' \
+  'match integerToByteString true (8) (cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0_ ctx) with' \
+  'def cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ (ctx : ScriptContext) : PubKeyHash :=' \
+  'match integerToByteString false (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (7) with' \
+  '| .ok value => value' \
+  '| .error _ => ""'
+do
+  if ! grep -qF -- "$expected" "$integer_to_bytestring_function_spec"; then
+    echo -e "${RED}missing integer-to-bytestring-function Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$integer_to_bytestring_function_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem integer_derived_bytes_accept' \
+  'OUTPUTS AT SCRIPT-HASH FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION INTEGER-TO-BYTESTRING(FALSE, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), 7) THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ ctx) ctx ->'
+do
+  if ! grep -qF -- "$expected" "$integer_to_bytestring_function_theorems"; then
+    echo -e "${RED}missing integer-to-bytestring-function Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$integer_to_bytestring_function_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-INTEGER-TO-BYTESTRING-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_integer_to_bytestring_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION INTEGER-TO-BYTESTRING(FALSE, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), 7) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "integer_derived_bytes_accept"'
+do
+  if ! grep -qF -- "$expected" "$integer_to_bytestring_function_manifest"; then
+    echo -e "${RED}missing integer-to-bytestring-function manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$integer_to_bytestring_function_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster integer-to-bytestring-function theorem fixture generation${NC}"
 
 data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
 data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
@@ -15244,6 +15320,10 @@ echo -e "${GREEN}✓ Blaster Lake length-bytestring-function spec/obligations bu
 run_lake_project_targets "$bytestring_to_integer_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake bytestring-to-integer-function spec/obligations build${NC}"
+
+run_lake_project_targets "$integer_to_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake integer-to-bytestring-function spec/obligations build${NC}"
 
 run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
