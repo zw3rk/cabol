@@ -11873,7 +11873,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_stake_key_hash_of_reward_redeemer' \
+  'def cabolPubKeyHash_expected_stake_key_hash_of_reward_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentStakeCredentialKeyHashIs' \
   '| .RewardingScript (.PubKeyCredential pkh) => pkh = expected'
@@ -11887,7 +11887,7 @@ done
 
 for expected in \
   'theorem reward_success_uses_expected_stake_key' \
-  'cabolCurrentStakeCredentialKeyHashIs (cabolBytes_expected_stake_key_hash_of_reward_redeemer ctx) ctx'
+  'cabolCurrentStakeCredentialKeyHashIs (cabolPubKeyHash_expected_stake_key_hash_of_reward_redeemer ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$stake_key_theorems"; then
     echo -e "${RED}missing stake-credential-key-hash Theorems.lean text:${NC} $expected" >&2
@@ -11925,7 +11925,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_stake_key_hash_of_reward_redeemer' \
+  'def cabolPubKeyHash_expected_stake_key_hash_of_reward_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentStakeCredentialKeyHashIs' \
   '| .RewardingScript (.PubKeyCredential pkh) => pkh = expected'
@@ -11939,7 +11939,7 @@ done
 
 for expected in \
   'theorem stake_key_hash_implies_accepts' \
-  'cabolCurrentStakeCredentialKeyHashIs (cabolBytes_expected_stake_key_hash_of_reward_redeemer ctx) ctx' \
+  'cabolCurrentStakeCredentialKeyHashIs (cabolPubKeyHash_expected_stake_key_hash_of_reward_redeemer ctx) ctx' \
   'isSuccessful (applied_blaster_stake_cred_key_hash_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$stake_key_accepts_theorems"; then
@@ -12686,7 +12686,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_drep_key_hash_of_vote_redeemer' \
+  'def cabolPubKeyHash_expected_drep_key_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterDRepKeyHashIs' \
   '| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected'
@@ -12700,7 +12700,7 @@ done
 
 for expected in \
   'theorem vote_success_uses_expected_drep_key' \
-  'cabolCurrentVoterDRepKeyHashIs (cabolBytes_expected_drep_key_hash_of_vote_redeemer ctx) ctx'
+  'cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_expected_drep_key_hash_of_vote_redeemer ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$voter_drep_key_theorems"; then
     echo -e "${RED}missing voter DRep key-hash Theorems.lean text:${NC} $expected" >&2
@@ -12738,7 +12738,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_drep_key_hash_of_vote_redeemer' \
+  'def cabolPubKeyHash_expected_drep_key_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterDRepKeyHashIs' \
   '| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected'
@@ -12752,7 +12752,7 @@ done
 
 for expected in \
   'theorem drep_key_hash_implies_accepts' \
-  'cabolCurrentVoterDRepKeyHashIs (cabolBytes_expected_drep_key_hash_of_vote_redeemer ctx) ctx' \
+  'cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_expected_drep_key_hash_of_vote_redeemer ctx) ctx' \
   'isSuccessful (applied_blaster_voter_drep_key_hash_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$voter_drep_key_accepts_theorems"; then
@@ -12803,7 +12803,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer' \
+  'def cabolPubKeyHash_expected_stake_pool_key_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterStakePoolKeyHashIs' \
   '| .VotingScript (.StakePoolVoter pkh) => pkh = expected'
@@ -12817,7 +12817,7 @@ done
 
 for expected in \
   'theorem stake_pool_key_hash_implies_accepts' \
-  'cabolCurrentVoterStakePoolKeyHashIs (cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx' \
+  'cabolCurrentVoterStakePoolKeyHashIs (cabolPubKeyHash_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx' \
   'isSuccessful (applied_blaster_voter_stake_pool_key_hash_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$voter_stake_pool_accepts_theorems"; then
@@ -12869,7 +12869,7 @@ done
 for expected in \
   'def cabolPubKeyHash_signer_pkh (ctx : ScriptContext) : PubKeyHash :=' \
   '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46"' \
-  'def cabolBytes_drep_pkh (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolPubKeyHash_drep_pkh (ctx : ScriptContext) : PubKeyHash :=' \
   '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45"' \
   'def cabolCurrentVoterDRepKeyHashIs' \
   '| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected'
@@ -12884,7 +12884,7 @@ done
 for expected in \
   'theorem vote_success_uses_selected_keys' \
   'cabolTxSignedBy (cabolPubKeyHash_signer_pkh ctx) ctx' \
-  'cabolCurrentVoterDRepKeyHashIs (cabolBytes_drep_pkh ctx) ctx'
+  'cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_drep_pkh ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$voter_drep_selected_key_theorems"; then
     echo -e "${RED}missing voter DRep selected-key-hash Theorems.lean text:${NC} $expected" >&2
@@ -13453,7 +13453,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_committee_key_hash_of_vote_redeemer' \
+  'def cabolPubKeyHash_expected_committee_key_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterCommitteeKeyHashIs' \
   '| .VotingScript (.CommitteeVoter (.PubKeyCredential pkh)) => pkh = expected'
@@ -13467,7 +13467,7 @@ done
 
 for expected in \
   'theorem committee_key_hash_implies_accepts' \
-  'cabolCurrentVoterCommitteeKeyHashIs (cabolBytes_expected_committee_key_hash_of_vote_redeemer ctx) ctx' \
+  'cabolCurrentVoterCommitteeKeyHashIs (cabolPubKeyHash_expected_committee_key_hash_of_vote_redeemer ctx) ctx' \
   'isSuccessful (applied_blaster_voter_committee_key_hash_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$committee_key_accepts_theorems"; then
@@ -13568,7 +13568,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_committee_key_hash_of_vote_redeemer' \
+  'def cabolPubKeyHash_expected_committee_key_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterCommitteeKeyHashIs' \
   '| .VotingScript (.CommitteeVoter (.PubKeyCredential pkh)) => pkh = expected'
@@ -13582,7 +13582,7 @@ done
 
 for expected in \
   'theorem vote_success_uses_expected_committee_key' \
-  'cabolCurrentVoterCommitteeKeyHashIs (cabolBytes_expected_committee_key_hash_of_vote_redeemer ctx) ctx'
+  'cabolCurrentVoterCommitteeKeyHashIs (cabolPubKeyHash_expected_committee_key_hash_of_vote_redeemer ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$committee_key_theorems"; then
     echo -e "${RED}missing voter committee key-hash Theorems.lean text:${NC} $expected" >&2
@@ -13619,7 +13619,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer' \
+  'def cabolPubKeyHash_expected_stake_pool_key_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterStakePoolKeyHashIs' \
   '| .VotingScript (.StakePoolVoter pkh) => pkh = expected'
@@ -13633,7 +13633,7 @@ done
 
 for expected in \
   'theorem vote_success_uses_expected_stake_pool' \
-  'cabolCurrentVoterStakePoolKeyHashIs (cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx'
+  'cabolCurrentVoterStakePoolKeyHashIs (cabolPubKeyHash_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$stake_pool_theorems"; then
     echo -e "${RED}missing voter stake-pool Theorems.lean text:${NC} $expected" >&2

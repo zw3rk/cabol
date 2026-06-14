@@ -1517,6 +1517,16 @@ let selected_datum_hash_operand_name program = function
        | _ -> None)
   | _ -> None
 
+let lean_pubkey_operand operand =
+  match operand with
+  | OpLiteral s -> lean_string s
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as PubKeyHash, but integer literals are not public key hashes"
+           (show_operand operand))
+  | _ -> placeholder_pubkey_operand_name operand ^ " ctx"
+
 let lean_script_hash_operand program operand =
   match operand with
   | OpLiteral s -> lean_string s
@@ -1560,6 +1570,16 @@ let bytes_placeholders_of_operand operand =
       failwith
         (Printf.sprintf
            "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
+           (show_operand operand))
+  | _ -> [operand]
+
+let pubkey_placeholders_of_operand operand =
+  match operand with
+  | OpLiteral _ -> []
+  | OpInteger _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as PubKeyHash, but integer literals are not public key hashes"
            (show_operand operand))
   | _ -> [operand]
 
@@ -2522,7 +2542,7 @@ let placeholders_for_predicate ~program = function
   | BlasterCurrentStakeCredentialConstrTagIs expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentStakeCredentialKeyHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+      (pubkey_placeholders_of_operand expected, [], [], [], [], [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       ([], [], [], [], [], script_hash_placeholders_of_operand expected, [])
   | BlasterCurrentStakeCredentialDataFieldEquals (_, expected) ->
@@ -2542,15 +2562,15 @@ let placeholders_for_predicate ~program = function
   | BlasterCurrentVoterDataFieldConstrTagIs (_, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentVoterCommitteeKeyHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+      (pubkey_placeholders_of_operand expected, [], [], [], [], [], [])
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       ([], [], [], [], [], script_hash_placeholders_of_operand expected, [])
   | BlasterCurrentVoterDRepKeyHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+      (pubkey_placeholders_of_operand expected, [], [], [], [], [], [])
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       ([], [], [], [], [], script_hash_placeholders_of_operand expected, [])
   | BlasterCurrentVoterStakePoolKeyHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+      (pubkey_placeholders_of_operand expected, [], [], [], [], [], [])
   | BlasterMintCurrentPolicyAssetCount expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
@@ -3085,28 +3105,36 @@ let validate_unsupported_operand_for_theorem theorem ~operand ~expected =
        expected)
 
 let validate_pubkey_operand program theorem operand =
-  match selected_key_hash_operand_name program operand with
-  | Some _ -> ()
-  | None ->
-      (match theorem_field_for_operand program operand with
-       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-       | Some { theorem_field_kind; _ } ->
-           validate_field_kind_for_theorem theorem ~operand
-             ~expected:"PubKeyHash" theorem_field_kind
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as PubKeyHash, but integer literals are not public key hashes"
+           (show_operand operand))
+  | _ ->
+      (match selected_key_hash_operand_name program operand with
+       | Some _ -> ()
        | None ->
-           (match external_parameter_kind_of_operand program operand with
-            | Some BlasterParameterPubKeyHash -> ()
-            | Some kind ->
-                validate_external_parameter_for_theorem theorem ~operand
-                  ~expected:"PubKeyHash" kind
+           (match theorem_field_for_operand program operand with
+            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+            | Some { theorem_field_kind; _ } ->
+                validate_field_kind_for_theorem theorem ~operand
+                  ~expected:"PubKeyHash" theorem_field_kind
             | None ->
-           (match selected_binding_kind_of_operand program operand with
-            | Some selected_kind ->
-                validate_selected_kind_for_theorem theorem ~operand
-                  ~expected:"PubKeyHash" selected_kind
-            | None ->
-                validate_unsupported_operand_for_theorem theorem ~operand
-                  ~expected:"PubKeyHash")))
+                (match external_parameter_kind_of_operand program operand with
+                 | Some BlasterParameterPubKeyHash -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"PubKeyHash" kind
+                 | None ->
+                     (match selected_binding_kind_of_operand program operand with
+                      | Some selected_kind ->
+                          validate_selected_kind_for_theorem theorem ~operand
+                            ~expected:"PubKeyHash" selected_kind
+                      | None ->
+                          validate_unsupported_operand_for_theorem theorem ~operand
+                            ~expected:"PubKeyHash"))))
 
 let validate_bytes_operand program theorem operand =
   match operand with
@@ -5955,7 +5983,7 @@ let predicate_expr ~program = function
   | BlasterCurrentStakeCredentialKeyHashIs expected ->
       Printf.sprintf
         "cabolCurrentStakeCredentialKeyHashIs (%s) ctx"
-        (lean_bytes_operand expected)
+        (lean_pubkey_operand expected)
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
@@ -6003,7 +6031,7 @@ let predicate_expr ~program = function
   | BlasterCurrentVoterCommitteeKeyHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterCommitteeKeyHashIs (%s) ctx"
-        (lean_bytes_operand expected)
+        (lean_pubkey_operand expected)
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterCommitteeScriptHashIs (%s) ctx"
@@ -6011,7 +6039,7 @@ let predicate_expr ~program = function
   | BlasterCurrentVoterDRepKeyHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterDRepKeyHashIs (%s) ctx"
-        (lean_bytes_operand expected)
+        (lean_pubkey_operand expected)
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterDRepScriptHashIs (%s) ctx"
@@ -6019,7 +6047,7 @@ let predicate_expr ~program = function
   | BlasterCurrentVoterStakePoolKeyHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterStakePoolKeyHashIs (%s) ctx"
-        (lean_bytes_operand expected)
+        (lean_pubkey_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       lean_integer_equals
         "cabolMintCurrentPolicyAssetCount ctx"

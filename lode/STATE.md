@@ -179,8 +179,9 @@ Current 2026-06-05 syntax / maintenance round:
     `ScriptInfo` values. Rewarding theorems
     can assert `CURRENT-STAKE-CRED CONSTR-TAG IS ...` against
     literal values or decoder-backed integer fields, and
-    `CURRENT-STAKE-CRED KEY-HASH IS ...` against decoder-backed bytes
-    fields or literal hashes for pubkey stake credentials, and
+    `CURRENT-STAKE-CRED KEY-HASH IS ...` against literal,
+    decoder-backed, selected, or explicit-parameter `PubKeyHash`
+    operands for pubkey stake credentials, and
     `CURRENT-STAKE-CRED SCRIPT-HASH IS ...` against
     decoder-backed bytes fields or literal hashes. They can also assert
     `CURRENT-STAKE-CRED IS ...`, comparing the whole current stake
@@ -197,8 +198,9 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-VOTER COMMITTEE KEY-HASH IS ...`,
     `CURRENT-VOTER DREP SCRIPT-HASH IS ...`,
     `CURRENT-VOTER DREP KEY-HASH IS ...`, and
-    `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against
-    decoder-backed bytes fields or literal hashes, covering both
+    `CURRENT-VOTER STAKE-POOL KEY-HASH IS ...` against literal,
+    decoder-backed, selected, or explicit-parameter `PubKeyHash`
+    operands, covering both
     script and pubkey committee/DRep credentials plus stake-pool key
     hashes. They can also assert `CURRENT-VOTER IS ...`, comparing
     the whole current voter's raw Plutus `Data` against a literal,
@@ -215,7 +217,8 @@ Current 2026-06-05 syntax / maintenance round:
     `PARAMETER ... USAGE SCRIPT-HASH` theorem parameters. Selected key-hash
     constants via `SELECT ... ASSIGN TO KEY-HASH ...` are valid
     `PubKeyHash` operands for transaction-signature predicates and
-    valid bytes operands for key-hash-shaped predicates. Selected
+    current-object key-hash predicates, alongside explicit
+    `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. Selected
     `POLICY-ID` constants are valid bytes operands for Blaster theorem
     predicates; selected `ASSET-NAME` constants are valid bytes
     operands and also valid `TokenName` operands for asset predicates.

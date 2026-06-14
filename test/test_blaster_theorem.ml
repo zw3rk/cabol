@@ -6644,6 +6644,62 @@ END-THEOREM.
 END CONTRACT BLASTER-VOTER-DREP-SELECTED-KEY-HASH-THEOREM-TEST.
 |}
 
+let voting_drep_key_hash_external_parameter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-EXTERNAL-KEY-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-EXTERNAL-DREP-KEY.
+   FOR VOTING.
+   PARAMETER DREP-PKH USAGE PUBKEY-HASH.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP KEY-HASH IS DREP-PKH.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-EXTERNAL-KEY-HASH-THEOREM-TEST.
+|}
+
+let voting_drep_key_hash_external_parameter_bad_kind_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-EXTERNAL-KEY-HASH-BAD-KIND-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-EXTERNAL-DREP-KEY.
+   FOR VOTING.
+   PARAMETER DREP-PKH USAGE BYTESTRING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP KEY-HASH IS DREP-PKH.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-EXTERNAL-KEY-HASH-BAD-KIND-THEOREM-TEST.
+|}
+
 let voting_drep_key_hash_integer_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-VOTER-DREP-KEY-HASH-BAD-FIELD-THEOREM-TEST.
@@ -12581,7 +12637,7 @@ let test_generated_spec_lowers_current_stake_credential_key_hash _ =
   assert_contains rendered
     "CURRENT-STAKE-CRED KEY-HASH IS EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER";
   assert_contains spec
-    "def cabolBytes_expected_stake_key_hash_of_reward_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolPubKeyHash_expected_stake_key_hash_of_reward_redeemer (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
     "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
@@ -12589,9 +12645,9 @@ let test_generated_spec_lowers_current_stake_credential_key_hash _ =
   assert_contains spec
     "| .RewardingScript (.PubKeyCredential pkh) => pkh = expected";
   assert_contains lean
-    "cabolCurrentStakeCredentialKeyHashIs (cabolBytes_expected_stake_key_hash_of_reward_redeemer ctx) ctx";
+    "cabolCurrentStakeCredentialKeyHashIs (cabolPubKeyHash_expected_stake_key_hash_of_reward_redeemer ctx) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_stake_key_hash_of_reward_redeemer"
+    "opaque cabolPubKeyHash_expected_stake_key_hash_of_reward_redeemer"
 
 let test_generated_current_stake_credential_key_hash_literal_has_no_placeholder _ =
   let program = parse rewarding_stake_credential_key_hash_literal_contract in
@@ -12609,7 +12665,7 @@ let test_generator_rejects_current_stake_credential_key_hash_integer_field _ =
   let program = parse rewarding_stake_credential_key_hash_integer_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER is used as PubKeyHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_stake_credential_key_hash_wrong_purpose _ =
@@ -12870,7 +12926,7 @@ let test_generated_spec_lowers_current_voter_drep_key_hash _ =
   assert_contains rendered
     "CURRENT-VOTER DREP KEY-HASH IS EXPECTED-DREP-KEY-HASH OF VOTE-REDEEMER";
   assert_contains spec
-    "def cabolBytes_expected_drep_key_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolPubKeyHash_expected_drep_key_hash_of_vote_redeemer (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
     "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
@@ -12878,9 +12934,9 @@ let test_generated_spec_lowers_current_voter_drep_key_hash _ =
   assert_contains spec
     "| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected";
   assert_contains lean
-    "cabolCurrentVoterDRepKeyHashIs (cabolBytes_expected_drep_key_hash_of_vote_redeemer ctx) ctx";
+    "cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_expected_drep_key_hash_of_vote_redeemer ctx) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_drep_key_hash_of_vote_redeemer"
+    "opaque cabolPubKeyHash_expected_drep_key_hash_of_vote_redeemer"
 
 let test_generated_current_voter_drep_key_hash_literal_has_no_placeholder _ =
   let program = parse voting_drep_key_hash_literal_contract in
@@ -12913,21 +12969,52 @@ let test_generated_current_voter_drep_key_hash_selected_binding _ =
   assert_contains spec
     "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46\"";
   assert_contains spec
-    "def cabolBytes_drep_pkh (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolPubKeyHash_drep_pkh (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
     "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45\"";
   assert_contains lean
     "cabolTxSignedBy (cabolPubKeyHash_signer_pkh ctx) ctx";
   assert_contains lean
-    "cabolCurrentVoterDRepKeyHashIs (cabolBytes_drep_pkh ctx) ctx";
+    "cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_drep_pkh ctx) ctx";
   assert_not_contains spec "opaque cabolPubKeyHash_signer_pkh";
-  assert_not_contains spec "opaque cabolBytes_drep_pkh"
+  assert_not_contains spec "opaque cabolPubKeyHash_drep_pkh"
+
+let test_generated_current_voter_drep_key_hash_external_parameter _ =
+  let program =
+    parse voting_drep_key_hash_external_parameter_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let obligations =
+    Cabol_blaster.Blaster_gen.obligations_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_voter_drep_external_key.single-cbor.hex"
+  in
+  assert_contains rendered
+    "PARAMETER DREP-PKH USAGE PUBKEY-HASH.";
+  assert_contains rendered
+    "CURRENT-VOTER DREP KEY-HASH IS DREP-PKH";
+  assert_contains spec
+    "opaque cabolPubKeyHash_drep_pkh : ScriptContext -> PubKeyHash";
+  assert_not_contains spec
+    "def cabolPubKeyHash_drep_pkh (ctx : ScriptContext)";
+  assert_contains obligations
+    "cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_drep_pkh ctx) ctx"
 
 let test_generator_rejects_current_voter_drep_key_hash_integer_field _ =
   let program = parse voting_drep_key_hash_integer_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-DREP-KEY-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-DREP-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_voter_drep_key_hash_external_parameter_bad_kind _ =
+  let program =
+    parse voting_drep_key_hash_external_parameter_bad_kind_contract
+  in
+  assert_failure_contains
+    "Blaster theorem VOTE-SUCCESS-USES-BAD-EXTERNAL-DREP-KEY: parameter DREP-PKH is declared USAGE BYTESTRING, but is used as PubKeyHash (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_key_hash_as_integer _ =
@@ -13138,7 +13225,7 @@ let test_generated_spec_lowers_current_voter_committee_key_hash _ =
   assert_contains rendered
     "CURRENT-VOTER COMMITTEE KEY-HASH IS EXPECTED-COMMITTEE-KEY-HASH OF VOTE-REDEEMER";
   assert_contains spec
-    "def cabolBytes_expected_committee_key_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolPubKeyHash_expected_committee_key_hash_of_vote_redeemer (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
     "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
@@ -13146,9 +13233,9 @@ let test_generated_spec_lowers_current_voter_committee_key_hash _ =
   assert_contains spec
     "| .VotingScript (.CommitteeVoter (.PubKeyCredential pkh)) => pkh = expected";
   assert_contains lean
-    "cabolCurrentVoterCommitteeKeyHashIs (cabolBytes_expected_committee_key_hash_of_vote_redeemer ctx) ctx";
+    "cabolCurrentVoterCommitteeKeyHashIs (cabolPubKeyHash_expected_committee_key_hash_of_vote_redeemer ctx) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_committee_key_hash_of_vote_redeemer"
+    "opaque cabolPubKeyHash_expected_committee_key_hash_of_vote_redeemer"
 
 let test_generated_current_voter_committee_key_hash_literal_has_no_placeholder _ =
   let program = parse voting_committee_key_hash_literal_contract in
@@ -13167,7 +13254,7 @@ let test_generator_rejects_current_voter_committee_key_hash_integer_field _ =
   let program = parse voting_committee_key_hash_integer_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-COMMITTEE-KEY-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-COMMITTEE-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_stake_pool_key_hash _ =
@@ -13182,7 +13269,7 @@ let test_generated_spec_lowers_current_voter_stake_pool_key_hash _ =
   assert_contains rendered
     "CURRENT-VOTER STAKE-POOL KEY-HASH IS EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER";
   assert_contains spec
-    "def cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolPubKeyHash_expected_stake_pool_key_hash_of_vote_redeemer (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
     "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
@@ -13190,9 +13277,9 @@ let test_generated_spec_lowers_current_voter_stake_pool_key_hash _ =
   assert_contains spec
     "| .VotingScript (.StakePoolVoter pkh) => pkh = expected";
   assert_contains lean
-    "cabolCurrentVoterStakePoolKeyHashIs (cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx";
+    "cabolCurrentVoterStakePoolKeyHashIs (cabolPubKeyHash_expected_stake_pool_key_hash_of_vote_redeemer ctx) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_stake_pool_key_hash_of_vote_redeemer"
+    "opaque cabolPubKeyHash_expected_stake_pool_key_hash_of_vote_redeemer"
 
 let test_generated_current_voter_stake_pool_key_hash_literal_has_no_placeholder _ =
   let program = parse voting_stake_pool_key_hash_literal_contract in
@@ -13210,7 +13297,7 @@ let test_generator_rejects_current_voter_stake_pool_key_hash_integer_field _ =
   let program = parse voting_stake_pool_key_hash_integer_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_purpose_mismatch _ =
@@ -13734,8 +13821,12 @@ let suite =
       test_generated_current_voter_drep_key_hash_literal_has_no_placeholder;
     "generated_current_voter_drep_key_hash_selected_binding" >::
       test_generated_current_voter_drep_key_hash_selected_binding;
+    "generated_current_voter_drep_key_hash_external_parameter" >::
+      test_generated_current_voter_drep_key_hash_external_parameter;
     "generator_rejects_current_voter_drep_key_hash_integer_field" >::
       test_generator_rejects_current_voter_drep_key_hash_integer_field;
+    "generator_rejects_current_voter_drep_key_hash_external_parameter_bad_kind" >::
+      test_generator_rejects_current_voter_drep_key_hash_external_parameter_bad_kind;
     "generator_rejects_selected_key_hash_as_integer" >::
       test_generator_rejects_selected_key_hash_as_integer;
     "generator_rejects_current_voter_drep_key_hash_wrong_purpose" >::
