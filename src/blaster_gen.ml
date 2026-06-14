@@ -1272,6 +1272,7 @@ let validate_unique_selected_bindings program =
 
 type selected_binding_kind =
   | SelectedUtxoRef
+  | SelectedReferenceInput
   | SelectedScriptHash
   | SelectedKeyHash
   | SelectedByteConstant of select_bytes_kind
@@ -1280,6 +1281,7 @@ type selected_binding_kind =
 
 let show_selected_binding_kind = function
   | SelectedUtxoRef -> "UTXO-REFERENCE"
+  | SelectedReferenceInput -> "REFERENCE-INPUT"
   | SelectedScriptHash -> "SCRIPT-HASH"
   | SelectedKeyHash -> "KEY-HASH"
   | SelectedByteConstant kind -> show_select_bytes_kind kind
@@ -1290,21 +1292,24 @@ let selected_binding_kind program name =
   match find_selected_utxo program name with
   | Some _ -> Some SelectedUtxoRef
   | None ->
-      (match find_selected_script_hash program name with
-       | Some _ -> Some SelectedScriptHash
-       | None ->
-           (match find_selected_key_hash program name with
-            | Some _ -> Some SelectedKeyHash
-            | None ->
-                (match find_selected_byte_constant program name with
-                 | Some (_, kind, _) -> Some (SelectedByteConstant kind)
-                 | None ->
-                     (match find_selected_data_constant program name with
-                      | Some _ -> Some SelectedData
+      match find_selected_script_hash program name with
+      | Some _ -> Some SelectedScriptHash
+      | None ->
+          match find_selected_key_hash program name with
+          | Some _ -> Some SelectedKeyHash
+          | None ->
+              match find_selected_byte_constant program name with
+              | Some (_, kind, _) -> Some (SelectedByteConstant kind)
+              | None ->
+                  match find_selected_data_constant program name with
+                  | Some _ -> Some SelectedData
+                  | None ->
+                      match find_selected_address_constant program name with
+                      | Some (_, kind, _) -> Some (SelectedAddress kind)
                       | None ->
                           Option.map
-                            (fun (_, kind, _) -> SelectedAddress kind)
-                            (find_selected_address_constant program name)))))
+                            (fun _ -> SelectedReferenceInput)
+                            (find_selected_reference_input program name)
 
 let selected_binding_kind_of_operand program = function
   | OpIdentifier id -> selected_binding_kind program id

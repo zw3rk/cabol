@@ -2152,6 +2152,84 @@ END-THEOREM.
 END CONTRACT BLASTER-DUPLICATE-SELECTED-BINDING-THEOREM-TEST.
 |}
 
+let selected_reference_input_as_integer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUT-SELECTED-BINDING-AS-INTEGER-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-REFERENCE-INPUT.
+   FOR SPENDING.
+   IF TRANSACTION FEE IS PRICE-FEED
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUT-SELECTED-BINDING-AS-INTEGER-TEST.
+|}
+
+let selected_reference_input_parameter_collision_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-REFERENCE-INPUT-PARAMETER-COLLISION-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PARAMETER-SHADOWS-REFERENCE-INPUT.
+   FOR SPENDING.
+   PARAMETER PRICE-FEED USAGE DATA.
+   IF SCRIPT ACCEPTS THEN TRUE.
+END-THEOREM.
+
+END CONTRACT BLASTER-REFERENCE-INPUT-PARAMETER-COLLISION-TEST.
+|}
+
 let selected_reference_input_circular_filter_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
@@ -10533,6 +10611,19 @@ let test_generator_rejects_duplicate_selected_binding _ =
        "Blaster theorem selected binding COLLISION is declared more than once (COLLISION as SCRIPT-HASH, COLLISION as UTXO-REFERENCE); selected theorem operands must be unambiguous")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_selected_reference_input_as_integer _ =
+  let program = parse selected_reference_input_as_integer_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem operand PRICE-FEED is used as Integer, but selected binding is REFERENCE-INPUT")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_reference_input_parameter_collision _ =
+  let program = parse selected_reference_input_parameter_collision_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-PARAMETER-SHADOWS-REFERENCE-INPUT: parameter PRICE-FEED collides with selected binding REFERENCE-INPUT"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_selected_reference_input_bad_asset_filter _ =
   let program = parse selected_reference_input_bad_asset_filter_contract in
   assert_raises
@@ -13626,6 +13717,10 @@ let suite =
       test_generated_selected_reference_input_whole_datum;
     "generator_rejects_duplicate_selected_binding" >::
       test_generator_rejects_duplicate_selected_binding;
+    "generator_rejects_selected_reference_input_as_integer" >::
+      test_generator_rejects_selected_reference_input_as_integer;
+    "generator_rejects_selected_reference_input_parameter_collision" >::
+      test_generator_rejects_selected_reference_input_parameter_collision;
     "generator_rejects_selected_reference_input_bad_asset_filter" >::
       test_generator_rejects_selected_reference_input_bad_asset_filter;
     "generator_rejects_selected_reference_input_bad_literal_asset_filter" >::

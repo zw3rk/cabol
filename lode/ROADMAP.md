@@ -101,6 +101,9 @@ linkage fields, so these cases fail before ambiguous Lean opaques or
 manifest entries are emitted. Parameter use is theorem-scoped:
 a parameter declared in one `THEOREM` block is rejected if referenced
 from another theorem without a matching declaration in that theorem.
+Selected `REFERENCE-INPUT` bindings are classified alongside other
+selected theorem operands for parameter collision checks and invalid
+scalar-operand diagnostics.
 `ADDRESS` parameters intentionally record Lean type `Data`
 because the generated address predicates decode the address from
 Plutus `Data`, and the same address parameters are valid anywhere a
