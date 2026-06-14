@@ -1442,6 +1442,16 @@ let placeholder_datum_hash_operand_name operand =
 let placeholder_utxo_operand_name operand =
   placeholder_utxo_name (show_operand operand)
 
+let lean_hash_function_name name =
+  match String.uppercase_ascii name with
+  | "SHA-256" | "SHA2-256" | "SHA_256" | "SHA2_256" | "SHA256" ->
+      Some "sha2_256"
+  | "SHA3-256" | "SHA3_256" -> Some "sha3_256"
+  | "BLAKE2B-224" | "BLAKE2B_224" -> Some "blake2b_224"
+  | "BLAKE2B-256" | "BLAKE2B_256" -> Some "blake2b_256"
+  | "KECCAK-256" | "KECCAK_256" -> Some "keccak_256"
+  | _ -> None
+
 let show_blaster_parameter_kind = function
   | BlasterParameterPubKeyHash -> "PUBKEY-HASH"
   | BlasterParameterBytes -> "BYTESTRING"
@@ -1525,6 +1535,21 @@ let lean_bytes_operand operand =
            "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
            (show_operand operand))
   | _ -> placeholder_bytes_operand_name operand ^ " ctx"
+
+let lean_hash_function_expr name args =
+  match lean_hash_function_name name, args with
+  | Some lean_name, [arg] ->
+      Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
+  | Some _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+           name)
+  | None, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+           name)
 
 let lean_token_name_operand operand =
   match operand with
@@ -1636,7 +1661,7 @@ let integer_placeholders_of_operand operand =
   | OpInteger _ -> []
   | _ -> [operand]
 
-let bytes_placeholders_of_operand operand =
+let rec bytes_placeholders_of_operand operand =
   match operand with
   | OpLiteral _ -> []
   | OpInteger _ ->
@@ -1644,6 +1669,8 @@ let bytes_placeholders_of_operand operand =
         (Printf.sprintf
            "Blaster theorem operand %s is used as bytes, but integer literals are not bytes"
            (show_operand operand))
+  | OpFunctionCall (_, args) ->
+      operand :: List.concat_map bytes_placeholders_of_operand args
   | _ -> [operand]
 
 let pubkey_placeholders_of_operand operand =
@@ -1679,6 +1706,7 @@ let script_hash_placeholders_of_operand operand =
         (Printf.sprintf
            "Blaster theorem operand %s is used as ScriptHash, but integer literals are not bytes"
            (show_operand operand))
+  | OpFunctionCall _ -> [operand]
   | _ -> [operand]
 
 let datum_hash_placeholders_of_operand operand =
@@ -2660,6 +2688,23 @@ let placeholders_for_predicate ~program = function
        token_name_placeholders_of_operand asset_name,
        integer_placeholders_of_operand expected, [], [], [])
 
+let function_argument_bytes_placeholders operands =
+  operands
+  |> List.concat_map (function
+       | OpFunctionCall (_, args) ->
+           List.concat_map bytes_placeholders_of_operand args
+       | _ -> [])
+
+let add_function_argument_placeholders
+    (pkhs, bytes, token_names, ints, utxos, scripts, datas) =
+  (pkhs,
+   bytes
+   @ function_argument_bytes_placeholders pkhs
+   @ function_argument_bytes_placeholders token_names
+   @ function_argument_bytes_placeholders scripts
+   @ function_argument_bytes_placeholders datas,
+   token_names, ints, utxos, scripts, datas)
+
 let placeholders_for_theorem ~program theorem =
   match theorem.conclusion with
   | BlasterAcceptsImplies predicates ->
@@ -2671,6 +2716,7 @@ let placeholders_for_theorem ~program theorem =
            (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
             u @ utxos, s @ scripts, d @ datas))
         ([], [], [], [], [], [], []) predicates
+      |> add_function_argument_placeholders
   | BlasterPredicatesImplyAccepts predicates ->
       List.fold_left
         (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) pred ->
@@ -2680,6 +2726,7 @@ let placeholders_for_theorem ~program theorem =
            (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
             u @ utxos, s @ scripts, d @ datas))
         ([], [], [], [], [], [], []) predicates
+      |> add_function_argument_placeholders
 
 let datum_hash_placeholders_for_predicate = function
   | BlasterInputsAtScriptHashDatumHashCount (_, expected, _)
@@ -3242,7 +3289,23 @@ let validate_pubkey_operand program theorem operand =
                           validate_unsupported_operand_for_theorem program theorem ~operand
                             ~expected:"PubKeyHash"))))
 
-let validate_bytes_operand program theorem operand =
+let rec validate_hash_function_operand program theorem ~operand ~expected name args =
+  match lean_hash_function_name name with
+  | Some _ ->
+      if List.length args <> 1 then
+        fail_theorem_operand_validation theorem
+          (Printf.sprintf
+             "operand %s is used as %s, but FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+             (show_operand operand)
+             expected
+             name)
+      else
+        List.iter (validate_bytes_operand program theorem) args
+  | None ->
+      validate_unsupported_operand_for_theorem program theorem ~operand
+        ~expected
+
+and validate_bytes_operand program theorem operand =
   match operand with
   | OpLiteral _ -> ()
   | OpInteger _ ->
@@ -3250,6 +3313,9 @@ let validate_bytes_operand program theorem operand =
         (Printf.sprintf
            "operand %s is used as bytes, but integer literals are not bytes"
            (show_operand operand))
+  | OpFunctionCall (name, args) ->
+      validate_hash_function_operand program theorem ~operand ~expected:"bytes"
+        name args
   | _ ->
       (match (selected_script_hash_operand_name program operand,
               selected_key_hash_operand_name program operand,
@@ -3351,6 +3417,9 @@ let validate_script_hash_operand program theorem operand =
         (Printf.sprintf
            "operand %s is used as ScriptHash, but integer literals are not bytes"
            (show_operand operand))
+  | OpFunctionCall (name, args) ->
+      validate_hash_function_operand program theorem ~operand
+        ~expected:"ScriptHash" name args
   | _ ->
       (match selected_script_hash_operand_name program operand with
        | Some _ -> ()
@@ -3906,6 +3975,12 @@ let spec_source ~program =
          | _, _, _, OpLiteral _ -> None
          | _, _, _, OpInteger _ ->
              fail_unsupported_theorem_operand ~operand ~expected:"bytes"
+         | _, _, _, OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
+               (placeholder_bytes_operand_name operand)
+               (lean_hash_function_expr name args)
+             |> Option.some
          | Some _, _, _, OpIdentifier id ->
              let hash =
                match find_selected_script_hash program id with
@@ -4052,6 +4127,11 @@ let spec_source ~program =
              Printf.sprintf "def %s : ScriptHash := %s"
                name
                (lean_string hash)
+         | _, OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : ScriptHash :=\n  %s"
+               (placeholder_script_hash_operand_name operand)
+               (lean_hash_function_expr name args)
          | Some _, _ -> assert false
          | None, _ ->
              match external_parameter_kind_of_operand program operand with
@@ -4346,11 +4426,13 @@ let spec_source ~program =
     {|import CardanoLedgerApi.V3
 import CardanoLedgerApi.IsData.Class
 import PlutusCore.Data
+import PlutusCore.Crypto.Hash
 import PlutusCore.Integer
 
 open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
+open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer)
 
 def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=

@@ -491,7 +491,11 @@ inspecting generated Lean. The
 same validation path now gives `FUNCTION ...` theorem operands an
 explicit "not yet supported by Blaster theorem lowering" diagnostic
 instead of treating them as a missing linkage field or selected
-binding.
+binding. Supported byte-string hash calls (`SHA-256` / `SHA2-256`,
+`SHA3-256`, `BLAKE2B-224`, `BLAKE2B-256`, and `KECCAK-256`) now lower
+to generated Lean helpers when used as bytes or `SCRIPT-HASH` theorem
+operands; the helper validates one byte-compatible argument and imports
+`PlutusCore.Crypto.Hash`.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -2391,11 +2395,11 @@ dependencies.
   the signed amount payload in source via
   `FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT)`, matching the original
   Aiken `builtin.serialise_data(amount)` shape.
-  Deferred follow-up: generate Lean decoders for any remaining
-  unsupported theorem operand sources, keep undeclared unresolved
-  theorem operands as actionable generator errors, and make at least
-  one predicate-bearing vesting or minting theorem prove reliably
-  enough for CI.
+  Deferred follow-up: generate Lean lowering for remaining unsupported
+  theorem operand sources such as `FUNCTION SERIALISE-DATA(...)`, keep
+  undeclared unresolved theorem operands as actionable generator errors,
+  and make at least one predicate-bearing vesting or minting theorem
+  prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original CTF challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative

@@ -1423,10 +1423,14 @@ Current 2026-06-05 syntax / maintenance round:
     source-located validation path. `FUNCTION ...` theorem operands
     now fail through that same path with an explicit "not yet supported
     by Blaster theorem lowering" diagnostic instead of a misleading
-    missing-field or missing-binding error. `WITH DATUM FROM ...
-    REPLACING ...` source-record and replacement-field validation also
-    runs before placeholder collision analysis and reports the source
-    theorem span.
+    missing-field or missing-binding error. Supported byte-string hash
+    calls (`SHA-256` / `SHA2-256`, `SHA3-256`, `BLAKE2B-224`,
+    `BLAKE2B-256`, and `KECCAK-256`) now lower to generated Lean
+    helpers when used as bytes or `SCRIPT-HASH` theorem operands, with
+    one byte-compatible argument validated through the same source-span
+    path. `WITH DATUM FROM ... REPLACING ...` source-record and
+    replacement-field validation also runs before placeholder collision
+    analysis and reports the source theorem span.
     Plain `make test-blaster` also parses every generated
     `manifest.json` and checks theorem registry consistency between
     `theorems`, `sourceTheorems`, `theoremDeclarations`, and

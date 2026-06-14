@@ -777,6 +777,23 @@ THEOREM FUNCTION-OPERAND-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN OUTPUTS AT SCRIPT-HASH FUNCTION SHA-256(BENEFICIARY-PKH)
+           COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH "abcd"
+           CONTAINING ASSET FUNCTION BLAKE2B-224(BENEFICIARY-PKH) "POOL"
+           TOTAL-QUANTITY 1.
+END-THEOREM.
+
+|}
+
+let unsupported_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM UNSUPPORTED-FUNCTION-OPERAND-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH FUNCTION SERIALISE-DATA(BENEFICIARY-PKH)
            COUNT 1.
 END-THEOREM.
 
@@ -10237,10 +10254,24 @@ let test_generator_rejects_missing_theorem_operand _ =
     "Blaster theorem MISSING-DEADLINE-IS-REJECTED: operand MISSING-DEADLINE is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
-let test_generator_rejects_function_theorem_operand _ =
+let test_generator_lowers_hash_function_theorem_operand _ =
   let program = parse function_theorem_operand_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  assert_contains spec "import PlutusCore.Crypto.Hash";
+  assert_contains spec "open PlutusCore.Crypto.Hash";
+  assert_contains spec
+    "def cabolBytes_beneficiary_pkh (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolScriptHash_function_sha_256_beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  sha2_256 (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_beneficiary_pkh ctx)";
+  assert_not_contains spec
+    "opaque cabolScriptHash_function_sha_256_beneficiary_pkh_"
+
+let test_generator_rejects_unsupported_function_theorem_operand _ =
+  let program = parse unsupported_function_theorem_operand_contract in
   assert_failure_contains
-    "Blaster theorem FUNCTION-OPERAND-IS-ACTIONABLE: operand FUNCTION SHA-256(BENEFICIARY-PKH) is used as ScriptHash, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER (at blaster_test.cabol:"
+    "Blaster theorem UNSUPPORTED-FUNCTION-OPERAND-IS-ACTIONABLE: operand FUNCTION SERIALISE-DATA(BENEFICIARY-PKH) is used as ScriptHash, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_raw_data_as_integer_operand _ =
@@ -14225,8 +14256,10 @@ let suite =
       test_generated_validity_range_end_before_literal;
     "generator_rejects_missing_theorem_operand" >::
       test_generator_rejects_missing_theorem_operand;
-    "generator_rejects_function_theorem_operand" >::
-      test_generator_rejects_function_theorem_operand;
+    "generator_lowers_hash_function_theorem_operand" >::
+      test_generator_lowers_hash_function_theorem_operand;
+    "generator_rejects_unsupported_function_theorem_operand" >::
+      test_generator_rejects_unsupported_function_theorem_operand;
     "generator_rejects_raw_data_as_integer_operand" >::
       test_generator_rejects_raw_data_as_integer_operand;
     "generator_rejects_missing_qualified_field" >::
