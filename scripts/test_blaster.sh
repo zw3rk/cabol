@@ -1522,6 +1522,89 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-address-lovelace-predicate-accepts theorem fixture generation${NC}"
 
+output_address_count_predicate_src="test/contracts/blaster_output_address_count_predicate_accepts_theorem_test.cabol"
+output_address_count_predicate_uplc="$TMPDIR/blaster_output_address_count_predicate_accepts_theorem_test.uplc"
+output_address_count_predicate_project="$TMPDIR/blaster-output-address-count-predicate-accepts"
+output_address_count_predicate_spec="$output_address_count_predicate_project/CabolBlaster/Spec.lean"
+output_address_count_predicate_theorems="$output_address_count_predicate_project/CabolBlaster/Theorems.lean"
+output_address_count_predicate_manifest="$output_address_count_predicate_project/manifest.json"
+
+"$CABOL" compile "$output_address_count_predicate_src" -o "$output_address_count_predicate_uplc" --blaster "$output_address_count_predicate_project" >/dev/null
+
+for path in \
+  "$output_address_count_predicate_project/lakefile.lean" \
+  "$output_address_count_predicate_project/lean-toolchain" \
+  "$output_address_count_predicate_project/CabolBlaster.lean" \
+  "$output_address_count_predicate_project/artifacts/blaster_output_address_count_predicate_accepts_theorem_test.uplc" \
+  "$output_address_count_predicate_project/artifacts/blaster_output_address_count_predicate_accepts_theorem_test.flat" \
+  "$output_address_count_predicate_project/artifacts/blaster_output_address_count_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$output_address_count_predicate_spec" \
+  "$output_address_count_predicate_theorems" \
+  "$output_address_count_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster output-address-count-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem seller_output_address_count_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS SELLER-ADDRESS COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressCount (cabolData_seller_address ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolBlasterDiagnostic_seller_output_address_count_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_output_address_count_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_seller_output_address_count_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_seller_output_address_count_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_seller_output_address_count_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_output_address_count_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$output_address_count_predicate_theorems"; then
+    echo -e "${RED}missing output-address-count-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_address_count_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef25"], Data.Constr 1 []]' \
+  'def cabolOutputsAtAddressCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$output_address_count_predicate_spec"; then
+    echo -e "${RED}missing output-address-count-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_address_count_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-OUTPUT-ADDRESS-COUNT-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_output_address_count_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["SELLER-OUTPUT-ADDRESS-COUNT-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_output_address_count_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT ADDRESS SELLER-ADDRESS COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["OUTPUTS AT ADDRESS SELLER-ADDRESS COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "seller_output_address_count_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_seller_output_address_count_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$output_address_count_predicate_manifest"; then
+    echo -e "${RED}missing output-address-count-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$output_address_count_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster output-address-count-predicate-accepts theorem fixture generation${NC}"
+
 input_asset_predicate_src="test/contracts/blaster_input_asset_predicate_accepts_theorem_test.cabol"
 input_asset_predicate_uplc="$TMPDIR/blaster_input_asset_predicate_accepts_theorem_test.uplc"
 input_asset_predicate_project="$TMPDIR/blaster-input-asset-predicate-accepts"
@@ -1609,6 +1692,89 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster input-asset-predicate-accepts theorem fixture generation${NC}"
+
+input_address_count_predicate_src="test/contracts/blaster_input_address_count_predicate_accepts_theorem_test.cabol"
+input_address_count_predicate_uplc="$TMPDIR/blaster_input_address_count_predicate_accepts_theorem_test.uplc"
+input_address_count_predicate_project="$TMPDIR/blaster-input-address-count-predicate-accepts"
+input_address_count_predicate_spec="$input_address_count_predicate_project/CabolBlaster/Spec.lean"
+input_address_count_predicate_theorems="$input_address_count_predicate_project/CabolBlaster/Theorems.lean"
+input_address_count_predicate_manifest="$input_address_count_predicate_project/manifest.json"
+
+"$CABOL" compile "$input_address_count_predicate_src" -o "$input_address_count_predicate_uplc" --blaster "$input_address_count_predicate_project" >/dev/null
+
+for path in \
+  "$input_address_count_predicate_project/lakefile.lean" \
+  "$input_address_count_predicate_project/lean-toolchain" \
+  "$input_address_count_predicate_project/CabolBlaster.lean" \
+  "$input_address_count_predicate_project/artifacts/blaster_input_address_count_predicate_accepts_theorem_test.uplc" \
+  "$input_address_count_predicate_project/artifacts/blaster_input_address_count_predicate_accepts_theorem_test.flat" \
+  "$input_address_count_predicate_project/artifacts/blaster_input_address_count_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$input_address_count_predicate_spec" \
+  "$input_address_count_predicate_theorems" \
+  "$input_address_count_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster input-address-count-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem owner_input_address_count_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_owner_address ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolBlasterDiagnostic_owner_input_address_count_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_input_address_count_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_owner_input_address_count_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_owner_input_address_count_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_owner_input_address_count_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_input_address_count_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$input_address_count_predicate_theorems"; then
+    echo -e "${RED}missing input-address-count-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_address_count_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef24"], Data.Constr 1 []]' \
+  'def cabolInputsAtAddressCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$input_address_count_predicate_spec"; then
+    echo -e "${RED}missing input-address-count-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_address_count_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-INPUT-ADDRESS-COUNT-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_input_address_count_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OWNER-INPUT-ADDRESS-COUNT-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_input_address_count_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "INPUTS AT ADDRESS OWNER-ADDRESS COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["INPUTS AT ADDRESS OWNER-ADDRESS COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "owner_input_address_count_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_owner_input_address_count_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$input_address_count_predicate_manifest"; then
+    echo -e "${RED}missing input-address-count-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$input_address_count_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster input-address-count-predicate-accepts theorem fixture generation${NC}"
 
 input_address_asset_predicate_src="test/contracts/blaster_input_address_asset_predicate_accepts_theorem_test.cabol"
 input_address_asset_predicate_uplc="$TMPDIR/blaster_input_address_asset_predicate_accepts_theorem_test.uplc"
@@ -1870,6 +2036,89 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster reference-input-asset-predicate-accepts theorem fixture generation${NC}"
+
+reference_input_address_count_predicate_src="test/contracts/blaster_reference_input_address_count_predicate_accepts_theorem_test.cabol"
+reference_input_address_count_predicate_uplc="$TMPDIR/blaster_reference_input_address_count_predicate_accepts_theorem_test.uplc"
+reference_input_address_count_predicate_project="$TMPDIR/blaster-reference-input-address-count-predicate-accepts"
+reference_input_address_count_predicate_spec="$reference_input_address_count_predicate_project/CabolBlaster/Spec.lean"
+reference_input_address_count_predicate_theorems="$reference_input_address_count_predicate_project/CabolBlaster/Theorems.lean"
+reference_input_address_count_predicate_manifest="$reference_input_address_count_predicate_project/manifest.json"
+
+"$CABOL" compile "$reference_input_address_count_predicate_src" -o "$reference_input_address_count_predicate_uplc" --blaster "$reference_input_address_count_predicate_project" >/dev/null
+
+for path in \
+  "$reference_input_address_count_predicate_project/lakefile.lean" \
+  "$reference_input_address_count_predicate_project/lean-toolchain" \
+  "$reference_input_address_count_predicate_project/CabolBlaster.lean" \
+  "$reference_input_address_count_predicate_project/artifacts/blaster_reference_input_address_count_predicate_accepts_theorem_test.uplc" \
+  "$reference_input_address_count_predicate_project/artifacts/blaster_reference_input_address_count_predicate_accepts_theorem_test.flat" \
+  "$reference_input_address_count_predicate_project/artifacts/blaster_reference_input_address_count_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$reference_input_address_count_predicate_spec" \
+  "$reference_input_address_count_predicate_theorems" \
+  "$reference_input_address_count_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster reference-input-address-count-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem oracle_reference_input_address_count_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT ADDRESS ORACLE-ADDRESS COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_oracle_address ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (1) ->' \
+  'cabolBlasterDiagnostic_oracle_reference_input_address_count_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_reference_input_address_count_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_oracle_reference_input_address_count_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_oracle_reference_input_address_count_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_oracle_reference_input_address_count_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_reference_input_address_count_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$reference_input_address_count_predicate_theorems"; then
+    echo -e "${RED}missing reference-input-address-count-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_address_count_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_oracle_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef26"], Data.Constr 1 []]' \
+  'def cabolInputsAtAddressCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$reference_input_address_count_predicate_spec"; then
+    echo -e "${RED}missing reference-input-address-count-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_address_count_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-REFERENCE-INPUT-ADDRESS-COUNT-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_reference_input_address_count_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["ORACLE-REFERENCE-INPUT-ADDRESS-COUNT-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_reference_input_address_count_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "REFERENCE-INPUTS AT ADDRESS ORACLE-ADDRESS COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["REFERENCE-INPUTS AT ADDRESS ORACLE-ADDRESS COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "oracle_reference_input_address_count_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_oracle_reference_input_address_count_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$reference_input_address_count_predicate_manifest"; then
+    echo -e "${RED}missing reference-input-address-count-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$reference_input_address_count_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster reference-input-address-count-predicate-accepts theorem fixture generation${NC}"
 
 reference_input_address_asset_predicate_src="test/contracts/blaster_reference_input_address_asset_predicate_accepts_theorem_test.cabol"
 reference_input_address_asset_predicate_uplc="$TMPDIR/blaster_reference_input_address_asset_predicate_accepts_theorem_test.uplc"
