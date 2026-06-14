@@ -4951,6 +4951,95 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster input-utxo theorem fixture generation${NC}"
 
+input_utxo_predicate_src="test/contracts/blaster_input_utxo_predicate_accepts_theorem_test.cabol"
+input_utxo_predicate_uplc="$TMPDIR/blaster_input_utxo_predicate_accepts_theorem_test.uplc"
+input_utxo_predicate_project="$TMPDIR/blaster-input-utxo-predicate-accepts"
+input_utxo_predicate_spec="$input_utxo_predicate_project/CabolBlaster/Spec.lean"
+input_utxo_predicate_theorems="$input_utxo_predicate_project/CabolBlaster/Theorems.lean"
+input_utxo_predicate_manifest="$input_utxo_predicate_project/manifest.json"
+
+"$CABOL" compile "$input_utxo_predicate_src" -o "$input_utxo_predicate_uplc" --blaster "$input_utxo_predicate_project" >/dev/null
+
+for path in \
+  "$input_utxo_predicate_project/lakefile.lean" \
+  "$input_utxo_predicate_project/lean-toolchain" \
+  "$input_utxo_predicate_project/CabolBlaster.lean" \
+  "$input_utxo_predicate_project/artifacts/blaster_input_utxo_predicate_accepts_theorem_test.uplc" \
+  "$input_utxo_predicate_project/artifacts/blaster_input_utxo_predicate_accepts_theorem_test.flat" \
+  "$input_utxo_predicate_project/artifacts/blaster_input_utxo_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$input_utxo_predicate_spec" \
+  "$input_utxo_predicate_theorems" \
+  "$input_utxo_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster input-utxo-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem auth_input_predicate_implies_accepts' \
+  'INPUTS CONTAIN AUTH-UTXO COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolConsumedUtxoCount cabolUtxoRef_auth_utxo ctx) (1) ->' \
+  'cabolBlasterDiagnostic_auth_input_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_input_utxo_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_auth_input_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_auth_input_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_auth_input_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_input_utxo_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$input_utxo_predicate_theorems"; then
+    echo -e "${RED}missing input-utxo-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_utxo_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolUtxoRef_auth_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
+  'def cabolConsumedUtxoCount' \
+  'ctx.scriptContextTxInfo.txInfoInputs' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$input_utxo_predicate_spec"; then
+    echo -e "${RED}missing input-utxo-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_utxo_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF -- 'opaque cabolUtxoRef_auth_utxo' "$input_utxo_predicate_spec"; then
+  echo -e "${RED}unexpected input-utxo-predicate-accepts Spec.lean opaque reference${NC}" >&2
+  sed 's/^/  /' "$input_utxo_predicate_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  '"contract": "BLASTER-INPUT-UTXO-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_input_utxo_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["AUTH-INPUT-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_input_utxo_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "INPUTS CONTAIN AUTH-UTXO COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["INPUTS CONTAIN AUTH-UTXO COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "auth_input_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_auth_input_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$input_utxo_predicate_manifest"; then
+    echo -e "${RED}missing input-utxo-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$input_utxo_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster input-utxo-predicate-accepts theorem fixture generation${NC}"
+
 inputs_script_datum_src="test/contracts/blaster_inputs_at_script_datum_field_theorem_test.cabol"
 inputs_script_datum_uplc="$TMPDIR/blaster_inputs_at_script_datum_field_theorem_test.uplc"
 inputs_script_datum_project="$TMPDIR/blaster-inputs-at-script-datum-field"
