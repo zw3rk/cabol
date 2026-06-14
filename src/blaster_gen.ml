@@ -1730,6 +1730,7 @@ let datum_hash_placeholders_of_operand operand =
         (Printf.sprintf
            "Blaster theorem operand %s is used as DatumHash, but integer literals are not datum hashes"
            (show_operand operand))
+  | OpFunctionCall _ -> [operand]
   | _ -> [operand]
 
 type lean_field_kind =
@@ -2701,17 +2702,26 @@ let placeholders_for_predicate ~program = function
        token_name_placeholders_of_operand asset_name,
        integer_placeholders_of_operand expected, [], [], [])
 
-let function_argument_placeholders operands =
+let rec function_argument_placeholders operands =
   operands
   |> List.fold_left
        (fun (bytes, datas) -> function
           | OpFunctionCall (name, args)
             when Option.is_some (lean_hash_function_name name) ->
-              (List.concat_map bytes_placeholders_of_operand args @ bytes,
-               datas)
+              let nested_bytes, nested_datas =
+                function_argument_placeholders args
+              in
+              (List.concat_map bytes_placeholders_of_operand args
+               @ nested_bytes @ bytes,
+               nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_serialise_data_function_name name ->
-              (bytes, List.concat_map data_placeholders_of_operand args @ datas)
+              let nested_bytes, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               List.concat_map data_placeholders_of_operand args
+               @ nested_datas @ datas)
           | _ -> (bytes, datas))
        ([], [])
 
@@ -3510,6 +3520,9 @@ let validate_datum_hash_operand program theorem operand =
         (Printf.sprintf
            "operand %s is used as DatumHash, but integer literals are not datum hashes"
            (show_operand operand))
+  | OpFunctionCall (name, args) ->
+      validate_hash_function_operand program theorem ~operand
+        ~expected:"DatumHash" name args
   | _ ->
       (match selected_datum_hash_operand_name program operand with
        | Some _ -> ()
@@ -3970,6 +3983,11 @@ let spec_source ~program =
   in
   let ints = List.filter (fun operand -> not (is_filter_operand operand)) ints in
   let datas = List.filter (fun operand -> not (is_filter_operand operand)) datas in
+  let datum_function_bytes, datum_function_datas =
+    function_argument_placeholders datum_hashes
+  in
+  let bytes = unique_operands (bytes @ datum_function_bytes) in
+  let datas = unique_operands (datas @ datum_function_datas) in
   let selected_utxo_needed name =
     List.exists
       (function OpIdentifier id -> same_identifier id name | _ -> false)
@@ -4230,6 +4248,12 @@ let spec_source ~program =
          | _, OpLiteral _ -> None
          | _, OpInteger _ ->
              fail_unsupported_theorem_operand ~operand ~expected:"DatumHash"
+         | _, OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : DatumHash :=\n  %s"
+               (placeholder_datum_hash_operand_name operand)
+               (lean_byte_function_expr name args)
+             |> Option.some
          | Some name, OpIdentifier id ->
              let value =
                match find_selected_byte_constant program id with
@@ -4473,10 +4497,10 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let generated_decls =
-    [ external_parameter_decls; filter_bytes_decls; filter_token_name_decls; filter_data_decls;
-      filter_int_decls; selected_reference_input_decls; pkh_decls; bytes_decls;
-      token_name_decls; script_hash_decls; datum_hash_decls; int_decls; data_decls;
-      selected_utxo_decls; utxo_decls ]
+    [ external_parameter_decls; selected_reference_input_decls; filter_data_decls;
+      data_decls; filter_bytes_decls; filter_token_name_decls; filter_int_decls;
+      pkh_decls; bytes_decls; token_name_decls; script_hash_decls;
+      datum_hash_decls; int_decls; selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -4681,6 +4705,11 @@ def cabolConsumedUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
 
 def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=
   if utxoConsumed ref ctx.scriptContextTxInfo.txInfoReferenceInputs then 1 else 0
+
+def cabolSerialiseData (d : Data) : CurrencySymbol :=
+  match PlutusCore.Cbor.encodeData d with
+  | some bytes => { data := bytes }
+  | none => ""
 
 %s
 
@@ -5636,11 +5665,6 @@ def cabolTransactionSignedByCount
   | signer :: rest =>
       (if txSignedBy signer txInfo then 1 else 0)
       + cabolTransactionSignedByCount rest txInfo
-
-def cabolSerialiseData (d : Data) : CurrencySymbol :=
-  match PlutusCore.Cbor.encodeData d with
-  | some bytes => { data := bytes }
-  | none => ""
 |}
     generated_decls
 

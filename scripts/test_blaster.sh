@@ -1958,6 +1958,75 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster script-hash-datum-hash-predicate-accepts theorem fixture generation${NC}"
 
+function_datum_hash_src="test/contracts/blaster_function_datum_hash_theorem_test.cabol"
+function_datum_hash_uplc="$TMPDIR/blaster_function_datum_hash_theorem_test.uplc"
+function_datum_hash_project="$TMPDIR/blaster-function-datum-hash"
+function_datum_hash_spec="$function_datum_hash_project/CabolBlaster/Spec.lean"
+function_datum_hash_theorems="$function_datum_hash_project/CabolBlaster/Theorems.lean"
+function_datum_hash_manifest="$function_datum_hash_project/manifest.json"
+
+"$CABOL" compile "$function_datum_hash_src" -o "$function_datum_hash_uplc" --blaster "$function_datum_hash_project" >/dev/null
+
+for path in \
+  "$function_datum_hash_project/lakefile.lean" \
+  "$function_datum_hash_project/lean-toolchain" \
+  "$function_datum_hash_project/CabolBlaster.lean" \
+  "$function_datum_hash_project/artifacts/blaster_function_datum_hash_theorem_test.uplc" \
+  "$function_datum_hash_project/artifacts/blaster_function_datum_hash_theorem_test.flat" \
+  "$function_datum_hash_project/artifacts/blaster_function_datum_hash_theorem_test.single-cbor.hex" \
+  "$function_datum_hash_spec" \
+  "$function_datum_hash_theorems" \
+  "$function_datum_hash_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster function-datum-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolSerialiseData (d : Data) : CurrencySymbol :=' \
+  'def cabolData_beneficiary_pkh (ctx : ScriptContext) : Data :=' \
+  'def cabolBytes_function_serialise_data_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'cabolSerialiseData (cabolData_beneficiary_pkh ctx)' \
+  'def cabolDatumHash_function_blake2b_256_function_serialise_data_beneficiary_pkh__ (ctx : ScriptContext) : DatumHash :=' \
+  'blake2b_256 (cabolBytes_function_serialise_data_beneficiary_pkh_ ctx)'
+do
+  if ! grep -qF -- "$expected" "$function_datum_hash_spec"; then
+    echo -e "${RED}missing function-datum-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_datum_hash_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem function_datum_hash_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION SERIALISE-DATA(BENEFICIARY-PKH)) COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_function_blake2b_256_function_serialise_data_beneficiary_pkh__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->'
+do
+  if ! grep -qF -- "$expected" "$function_datum_hash_theorems"; then
+    echo -e "${RED}missing function-datum-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_datum_hash_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-FUNCTION-DATUM-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_function_datum_hash_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_function_datum_hash_theorem_test.cabol"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION SERIALISE-DATA(BENEFICIARY-PKH)) COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "function_datum_hash_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$function_datum_hash_manifest"; then
+    echo -e "${RED}missing function-datum-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$function_datum_hash_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster function-datum-hash theorem fixture generation${NC}"
+
 output_asset_predicate_src="test/contracts/blaster_output_asset_predicate_accepts_theorem_test.cabol"
 output_asset_predicate_uplc="$TMPDIR/blaster_output_asset_predicate_accepts_theorem_test.uplc"
 output_asset_predicate_project="$TMPDIR/blaster-output-asset-predicate-accepts"
@@ -14499,6 +14568,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-hash spec/obligations 
 run_lake_project_targets "$script_hash_datum_hash_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake script-hash-datum-hash-predicate-accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$function_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake function-datum-hash spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 

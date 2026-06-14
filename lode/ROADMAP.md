@@ -493,12 +493,15 @@ explicit "not yet supported by Blaster theorem lowering" diagnostic
 instead of treating them as a missing linkage field or selected
 binding. Supported byte-string hash calls (`SHA-256` / `SHA2-256`,
 `SHA3-256`, `BLAKE2B-224`, `BLAKE2B-256`, and `KECCAK-256`) now lower
-to generated Lean helpers when used as bytes or `SCRIPT-HASH` theorem
-operands; the helper validates one byte-compatible argument and imports
+to generated Lean helpers when used as bytes, `SCRIPT-HASH`, or
+`DATUM-HASH` theorem operands; the helper validates one
+byte-compatible argument and imports
 `PlutusCore.Crypto.Hash`. `FUNCTION SERIALISE-DATA(...)` now lowers in
-the same byte-string theorem operand positions by validating one
+those same byte-string theorem operand positions by validating one
 Data-compatible argument and emitting a generated wrapper over
-`PlutusCore.Cbor.encodeData`.
+`PlutusCore.Cbor.encodeData`, including nested shapes such as
+`FUNCTION BLAKE2B-256(FUNCTION SERIALISE-DATA(...))` for datum-hash
+predicates.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics

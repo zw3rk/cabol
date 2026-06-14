@@ -783,7 +783,13 @@ THEOREM FUNCTION-OPERAND-IS-ACTIONABLE.
            TOTAL-QUANTITY 1
        AND OUTPUTS AT SCRIPT-HASH FUNCTION SERIALISE-DATA(BENEFICIARY-PKH)
            CONTAINING ASSET "abcd" "SER"
-           TOTAL-QUANTITY 1.
+           TOTAL-QUANTITY 1
+       AND OUTPUTS AT SCRIPT-HASH "abcd"
+           WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION SERIALISE-DATA(BENEFICIARY-PKH))
+           COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH "abcd"
+           WITH DATUM-HASH FUNCTION BLAKE2B-256(BENEFICIARY-PKH)
+           COUNT 1.
 END-THEOREM.
 
 |}
@@ -797,6 +803,21 @@ THEOREM UNSUPPORTED-FUNCTION-OPERAND-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN OUTPUTS AT SCRIPT-HASH FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH)
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let unsupported_function_datum_hash_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM UNSUPPORTED-FUNCTION-DATUM-HASH-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH "abcd"
+           WITH DATUM-HASH FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH)
            COUNT 1.
 END-THEOREM.
 
@@ -10283,18 +10304,34 @@ let test_generator_lowers_hash_function_theorem_operand _ =
   assert_contains spec
     "def cabolBytes_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
+    "def cabolBytes_function_serialise_data_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolSerialiseData (cabolData_beneficiary_pkh ctx)";
+  assert_contains spec
     "def cabolSerialiseData (d : Data) : CurrencySymbol :=";
   assert_contains spec
     "def cabolScriptHash_function_serialise_data_beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  cabolSerialiseData (cabolData_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolDatumHash_function_blake2b_256_function_serialise_data_beneficiary_pkh__ (ctx : ScriptContext) : DatumHash :=\n  blake2b_256 (cabolBytes_function_serialise_data_beneficiary_pkh_ ctx)";
+  assert_contains spec
+    "def cabolDatumHash_function_blake2b_256_beneficiary_pkh_ (ctx : ScriptContext) : DatumHash :=\n  blake2b_256 (cabolBytes_beneficiary_pkh ctx)";
   assert_not_contains spec
     "opaque cabolScriptHash_function_sha_256_beneficiary_pkh_";
   assert_not_contains spec
-    "opaque cabolScriptHash_function_serialise_data_beneficiary_pkh_"
+    "opaque cabolScriptHash_function_serialise_data_beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolDatumHash_function_blake2b_256_function_serialise_data_beneficiary_pkh__"
 
 let test_generator_rejects_unsupported_function_theorem_operand _ =
   let program = parse unsupported_function_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem UNSUPPORTED-FUNCTION-OPERAND-IS-ACTIONABLE: operand FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH) is used as ScriptHash, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_unsupported_function_datum_hash_operand _ =
+  let program =
+    parse unsupported_function_datum_hash_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem UNSUPPORTED-FUNCTION-DATUM-HASH-IS-ACTIONABLE: operand FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH) is used as DatumHash, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_serialise_data_arity_theorem_operand _ =
@@ -14289,6 +14326,8 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_rejects_unsupported_function_theorem_operand" >::
       test_generator_rejects_unsupported_function_theorem_operand;
+    "generator_rejects_unsupported_function_datum_hash_operand" >::
+      test_generator_rejects_unsupported_function_datum_hash_operand;
     "generator_rejects_serialise_data_arity_theorem_operand" >::
       test_generator_rejects_serialise_data_arity_theorem_operand;
     "generator_rejects_raw_data_as_integer_operand" >::
