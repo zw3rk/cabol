@@ -1978,12 +1978,13 @@ dependencies.
   assertions. `INPUTS CONTAIN ... COUNT ...` can now target selected
   UTxO constants or decoder-backed datum/redeemer `TxOutRef` groups.
   `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same selected
-  or decoder-backed `TxOutRef` operand forms. Selected script-hash
-  constants are also valid byte operands for script-hash-shaped
+  or decoder-backed `TxOutRef` operand forms. Script-hash-shaped
   current-object predicates such as
-  `CURRENT-VOTER DREP SCRIPT-HASH IS ...`, so those facts can use a
-  named `SELECT ... ASSIGN TO SCRIPT-HASH ...` binding instead of a
-  redeemer field or string literal. Selected key-hash constants via
+  `CURRENT-VOTER DREP SCRIPT-HASH IS ...` now use `ScriptHash`
+  operands directly, so those facts can use string literals,
+  decoder-backed bytes fields, named `SELECT ... ASSIGN TO
+  SCRIPT-HASH ...` bindings, or explicit `PARAMETER ... USAGE
+  SCRIPT-HASH` theorem parameters. Selected key-hash constants via
   `SELECT ... ASSIGN TO KEY-HASH ...` are valid `PubKeyHash` operands
   for transaction-signature predicates and valid bytes operands for
   key-hash-shaped predicates such as

@@ -2484,7 +2484,7 @@ let placeholders_for_predicate ~program = function
   | BlasterCurrentStakeCredentialKeyHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+      ([], [], [], [], [], script_hash_placeholders_of_operand expected, [])
   | BlasterCurrentStakeCredentialDataFieldEquals (_, expected) ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentStakeCredentialDataFieldCompare (_, _, expected) ->
@@ -2504,11 +2504,11 @@ let placeholders_for_predicate ~program = function
   | BlasterCurrentVoterCommitteeKeyHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+      ([], [], [], [], [], script_hash_placeholders_of_operand expected, [])
   | BlasterCurrentVoterDRepKeyHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentVoterDRepScriptHashIs expected ->
-      ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
+      ([], [], [], [], [], script_hash_placeholders_of_operand expected, [])
   | BlasterCurrentVoterStakePoolKeyHashIs expected ->
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterMintCurrentPolicyAssetCount expected
@@ -5777,7 +5777,7 @@ let predicate_expr ~program = function
   | BlasterCurrentStakeCredentialScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentStakeCredentialScriptHashIs (%s) ctx"
-        (lean_bytes_operand expected)
+        (lean_script_hash_operand program expected)
   | BlasterCurrentStakeCredentialDataFieldEquals (idx, expected) ->
       Printf.sprintf
         "cabolCurrentStakeCredentialDataFieldEquals %d (%s) ctx"
@@ -5825,7 +5825,7 @@ let predicate_expr ~program = function
   | BlasterCurrentVoterCommitteeScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterCommitteeScriptHashIs (%s) ctx"
-        (lean_bytes_operand expected)
+        (lean_script_hash_operand program expected)
   | BlasterCurrentVoterDRepKeyHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterDRepKeyHashIs (%s) ctx"
@@ -5833,7 +5833,7 @@ let predicate_expr ~program = function
   | BlasterCurrentVoterDRepScriptHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterDRepScriptHashIs (%s) ctx"
-        (lean_bytes_operand expected)
+        (lean_script_hash_operand program expected)
   | BlasterCurrentVoterStakePoolKeyHashIs expected ->
       Printf.sprintf
         "cabolCurrentVoterStakePoolKeyHashIs (%s) ctx"

@@ -11815,7 +11815,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_stake_script_hash_of_reward_redeemer' \
+  'def cabolScriptHash_expected_stake_script_hash_of_reward_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentStakeCredentialScriptHashIs' \
   '| .RewardingScript (.ScriptCredential sh) => sh = expected'
@@ -11829,7 +11829,7 @@ done
 
 for expected in \
   'theorem reward_success_uses_expected_stake_script' \
-  'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_redeemer ctx) ctx'
+  'cabolCurrentStakeCredentialScriptHashIs ((cabolScriptHash_expected_stake_script_hash_of_reward_redeemer ctx)) ctx'
 do
   if ! grep -qF -- "$expected" "$stake_theorems"; then
     echo -e "${RED}missing stake-credential Theorems.lean text:${NC} $expected" >&2
@@ -11983,7 +11983,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_stake_script_hash_of_reward_redeemer' \
+  'def cabolScriptHash_expected_stake_script_hash_of_reward_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentStakeCredentialScriptHashIs' \
   '| .RewardingScript (.ScriptCredential sh) => sh = expected'
@@ -11997,7 +11997,7 @@ done
 
 for expected in \
   'theorem stake_script_hash_implies_accepts' \
-  'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_redeemer ctx) ctx' \
+  'cabolCurrentStakeCredentialScriptHashIs ((cabolScriptHash_expected_stake_script_hash_of_reward_redeemer ctx)) ctx' \
   'isSuccessful (applied_blaster_stake_cred_script_hash_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$stake_script_accepts_theorems"; then
@@ -12431,7 +12431,7 @@ for expected in \
   'def cabolData_reward_stake_cred (ctx : ScriptContext) : Data :=' \
   '| .RewardingScript cred => IsData.toData cred' \
   'def cabolCurrentStakeCredentialIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
-  'def cabolBytes_expected_stake_script_hash_of_reward_stake_cred (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolScriptHash_expected_stake_script_hash_of_reward_stake_cred (ctx : ScriptContext) : ScriptHash :=' \
   'match cabolCurrentStakeCredentialBytesPathField [0] ctx with' \
   'def cabolData_expected_stake_credential_of_reward_stake_cred (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentStakeCredentialPathField [1] ctx with'
@@ -12444,7 +12444,7 @@ do
 done
 
 for forbidden in \
-  'opaque cabolBytes_expected_stake_script_hash_of_reward_stake_cred' \
+  'opaque cabolScriptHash_expected_stake_script_hash_of_reward_stake_cred' \
   'opaque cabolData_expected_stake_credential_of_reward_stake_cred'
 do
   if grep -qF -- "$forbidden" "$stake_current_spec"; then
@@ -12457,7 +12457,7 @@ done
 for expected in \
   'theorem reward_success_uses_current_stake_fields' \
   'cabolCurrentStakeCredentialIs (cabolData_reward_stake_cred ctx) ctx' \
-  'cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_stake_cred ctx) ctx' \
+  'cabolCurrentStakeCredentialScriptHashIs ((cabolScriptHash_expected_stake_script_hash_of_reward_stake_cred ctx)) ctx' \
   'cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_stake_cred ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$stake_current_theorems"; then
@@ -12512,7 +12512,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_drep_script_hash_of_vote_redeemer' \
+  'def cabolScriptHash_expected_drep_script_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterDRepScriptHashIs' \
   '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
@@ -12526,7 +12526,7 @@ done
 
 for expected in \
   'theorem vote_success_uses_expected_drep_script' \
-  'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_redeemer ctx) ctx'
+  'cabolCurrentVoterDRepScriptHashIs ((cabolScriptHash_expected_drep_script_hash_of_vote_redeemer ctx)) ctx'
 do
   if ! grep -qF -- "$expected" "$voter_theorems"; then
     echo -e "${RED}missing voter DRep Theorems.lean text:${NC} $expected" >&2
@@ -12563,7 +12563,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_drep_script (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolScriptHash_drep_script : ScriptHash :=' \
   '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44"' \
   'def cabolCurrentVoterDRepScriptHashIs' \
   '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
@@ -12577,7 +12577,7 @@ done
 
 for expected in \
   'theorem vote_success_uses_selected_drep_script' \
-  'cabolCurrentVoterDRepScriptHashIs (cabolBytes_drep_script ctx) ctx'
+  'cabolCurrentVoterDRepScriptHashIs (cabolScriptHash_drep_script) ctx'
 do
   if ! grep -qF -- "$expected" "$voter_drep_selected_theorems"; then
     echo -e "${RED}missing voter DRep selected-script Theorems.lean text:${NC} $expected" >&2
@@ -12615,7 +12615,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_drep_script_hash_of_vote_redeemer' \
+  'def cabolScriptHash_expected_drep_script_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterDRepScriptHashIs' \
   '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
@@ -12629,7 +12629,7 @@ done
 
 for expected in \
   'theorem drep_script_hash_implies_accepts' \
-  'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_redeemer ctx) ctx' \
+  'cabolCurrentVoterDRepScriptHashIs ((cabolScriptHash_expected_drep_script_hash_of_vote_redeemer ctx)) ctx' \
   'isSuccessful (applied_blaster_voter_drep_script_hash_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$voter_drep_script_accepts_theorems"; then
@@ -13299,7 +13299,7 @@ for expected in \
   'def cabolData_vote_voter (ctx : ScriptContext) : Data :=' \
   '| .VotingScript voter => IsData.toData voter' \
   'def cabolCurrentVoterIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
-  'def cabolBytes_expected_drep_script_hash_of_vote_voter (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolScriptHash_expected_drep_script_hash_of_vote_voter (ctx : ScriptContext) : ScriptHash :=' \
   'match cabolCurrentVoterBytesPathField [0] ctx with' \
   'def cabolData_expected_voter_credential_of_vote_voter (ctx : ScriptContext) : Data :=' \
   'match cabolCurrentVoterPathField [1] ctx with'
@@ -13312,7 +13312,7 @@ do
 done
 
 for forbidden in \
-  'opaque cabolBytes_expected_drep_script_hash_of_vote_voter' \
+  'opaque cabolScriptHash_expected_drep_script_hash_of_vote_voter' \
   'opaque cabolData_expected_voter_credential_of_vote_voter'
 do
   if grep -qF -- "$forbidden" "$voter_current_spec"; then
@@ -13325,7 +13325,7 @@ done
 for expected in \
   'theorem vote_success_uses_current_voter_fields' \
   'cabolCurrentVoterIs (cabolData_vote_voter ctx) ctx' \
-  'cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_voter ctx) ctx' \
+  'cabolCurrentVoterDRepScriptHashIs ((cabolScriptHash_expected_drep_script_hash_of_vote_voter ctx)) ctx' \
   'cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_voter ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$voter_current_theorems"; then
@@ -13381,7 +13381,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_committee_script_hash_of_vote_redeemer' \
+  'def cabolScriptHash_expected_committee_script_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterCommitteeScriptHashIs' \
   '| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected'
@@ -13395,7 +13395,7 @@ done
 
 for expected in \
   'theorem committee_script_hash_implies_accepts' \
-  'cabolCurrentVoterCommitteeScriptHashIs (cabolBytes_expected_committee_script_hash_of_vote_redeemer ctx) ctx' \
+  'cabolCurrentVoterCommitteeScriptHashIs ((cabolScriptHash_expected_committee_script_hash_of_vote_redeemer ctx)) ctx' \
   'isSuccessful (applied_blaster_voter_committee_script_hash_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$committee_script_accepts_theorems"; then
@@ -13510,7 +13510,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_expected_committee_script_hash_of_vote_redeemer' \
+  'def cabolScriptHash_expected_committee_script_hash_of_vote_redeemer' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolCurrentVoterCommitteeScriptHashIs' \
   '| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected'
@@ -13524,7 +13524,7 @@ done
 
 for expected in \
   'theorem vote_success_uses_expected_committee_script' \
-  'cabolCurrentVoterCommitteeScriptHashIs (cabolBytes_expected_committee_script_hash_of_vote_redeemer ctx) ctx'
+  'cabolCurrentVoterCommitteeScriptHashIs ((cabolScriptHash_expected_committee_script_hash_of_vote_redeemer ctx)) ctx'
 do
   if ! grep -qF -- "$expected" "$committee_theorems"; then
     echo -e "${RED}missing voter committee Theorems.lean text:${NC} $expected" >&2

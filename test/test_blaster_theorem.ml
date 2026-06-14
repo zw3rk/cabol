@@ -6419,6 +6419,34 @@ END-THEOREM.
 END CONTRACT BLASTER-VOTER-DREP-SELECTED-SCRIPT-THEOREM-TEST.
 |}
 
+let voting_drep_script_hash_external_parameter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-EXTERNAL-SCRIPT-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-EXTERNAL-DREP-SCRIPT.
+   FOR VOTING.
+   PARAMETER DREP-SCRIPT USAGE SCRIPT-HASH.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP SCRIPT-HASH IS DREP-SCRIPT.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-EXTERNAL-SCRIPT-THEOREM-TEST.
+|}
+
 let voting_drep_script_hash_integer_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
@@ -6444,6 +6472,34 @@ THEOREM VOTE-SUCCESS-USES-BAD-DREP-SCRIPT.
 END-THEOREM.
 
 END CONTRACT BLASTER-VOTER-DREP-BAD-FIELD-THEOREM-TEST.
+|}
+
+let voting_drep_script_hash_external_parameter_bad_kind_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VOTER-DREP-EXTERNAL-SCRIPT-BAD-KIND-THEOREM-TEST.
+SCRIPT-PURPOSE. VOTING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VOTE-REDEEMER.
+   05 FILLER PIC X(1).
+01 VOTE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VOTE-SUCCESS-USES-BAD-EXTERNAL-DREP-SCRIPT.
+   FOR VOTING.
+   PARAMETER DREP-SCRIPT USAGE INTEGER.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-VOTER DREP SCRIPT-HASH IS DREP-SCRIPT.
+END-THEOREM.
+
+END CONTRACT BLASTER-VOTER-DREP-EXTERNAL-SCRIPT-BAD-KIND-THEOREM-TEST.
 |}
 
 let voting_drep_script_hash_selected_bad_integer_contract = {|
@@ -12447,7 +12503,7 @@ let test_generated_spec_lowers_current_stake_credential_script_hash _ =
   assert_contains rendered
     "CURRENT-STAKE-CRED SCRIPT-HASH IS EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER";
   assert_contains spec
-    "def cabolBytes_expected_stake_script_hash_of_reward_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolScriptHash_expected_stake_script_hash_of_reward_redeemer (ctx : ScriptContext) : ScriptHash :=";
   assert_contains spec
     "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
@@ -12455,9 +12511,9 @@ let test_generated_spec_lowers_current_stake_credential_script_hash _ =
   assert_contains spec
     "| .RewardingScript (.ScriptCredential sh) => sh = expected";
   assert_contains lean
-    "cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_redeemer ctx) ctx";
+    "cabolCurrentStakeCredentialScriptHashIs ((cabolScriptHash_expected_stake_script_hash_of_reward_redeemer ctx)) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_stake_script_hash_of_reward_redeemer"
+    "opaque cabolScriptHash_expected_stake_script_hash_of_reward_redeemer"
 
 let test_generated_current_stake_credential_literal_has_no_placeholder _ =
   let program = parse rewarding_stake_credential_literal_contract in
@@ -12475,7 +12531,7 @@ let test_generator_rejects_current_stake_credential_integer_field _ =
   let program = parse rewarding_stake_credential_integer_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as ScriptHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_stake_credential_key_hash _ =
@@ -12641,7 +12697,7 @@ let test_generated_spec_lowers_current_stake_credential_linkage_fields _ =
   assert_contains spec
     "def cabolCurrentStakeCredentialIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "def cabolBytes_expected_stake_script_hash_of_reward_stake_cred (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolScriptHash_expected_stake_script_hash_of_reward_stake_cred (ctx : ScriptContext) : ScriptHash :=";
   assert_contains spec
     "match cabolCurrentStakeCredentialBytesPathField [0] ctx with";
   assert_contains spec
@@ -12651,11 +12707,11 @@ let test_generated_spec_lowers_current_stake_credential_linkage_fields _ =
   assert_contains lean
     "cabolCurrentStakeCredentialIs (cabolData_reward_stake_cred ctx) ctx";
   assert_contains lean
-    "cabolCurrentStakeCredentialScriptHashIs (cabolBytes_expected_stake_script_hash_of_reward_stake_cred ctx) ctx";
+    "cabolCurrentStakeCredentialScriptHashIs ((cabolScriptHash_expected_stake_script_hash_of_reward_stake_cred ctx)) ctx";
   assert_contains lean
     "cabolCurrentStakeCredentialDataFieldEquals 0 (cabolData_expected_stake_credential_of_reward_stake_cred ctx) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_stake_script_hash_of_reward_stake_cred";
+    "opaque cabolScriptHash_expected_stake_script_hash_of_reward_stake_cred";
   assert_not_contains spec
     "opaque cabolData_expected_stake_credential_of_reward_stake_cred"
 
@@ -12663,7 +12719,7 @@ let test_generator_rejects_current_stake_credential_linkage_bytes_type_mismatch 
   let program = parse stake_credential_current_bad_bytes_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-STAKE-CRED is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-STAKE-CRED is used as ScriptHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_drep_script_hash _ =
@@ -12678,7 +12734,7 @@ let test_generated_spec_lowers_current_voter_drep_script_hash _ =
   assert_contains rendered
     "CURRENT-VOTER DREP SCRIPT-HASH IS EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER";
   assert_contains spec
-    "def cabolBytes_expected_drep_script_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolScriptHash_expected_drep_script_hash_of_vote_redeemer (ctx : ScriptContext) : ScriptHash :=";
   assert_contains spec
     "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
@@ -12686,9 +12742,9 @@ let test_generated_spec_lowers_current_voter_drep_script_hash _ =
   assert_contains spec
     "| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected";
   assert_contains lean
-    "cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_redeemer ctx) ctx";
+    "cabolCurrentVoterDRepScriptHashIs ((cabolScriptHash_expected_drep_script_hash_of_vote_redeemer ctx)) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_drep_script_hash_of_vote_redeemer"
+    "opaque cabolScriptHash_expected_drep_script_hash_of_vote_redeemer"
 
 let test_generated_current_voter_drep_script_hash_literal_has_no_placeholder _ =
   let program = parse voting_drep_script_hash_literal_contract in
@@ -12715,18 +12771,49 @@ let test_generated_current_voter_drep_script_hash_selected_binding _ =
   assert_contains rendered
     "CURRENT-VOTER DREP SCRIPT-HASH IS DREP-SCRIPT";
   assert_contains spec
-    "def cabolBytes_drep_script (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolScriptHash_drep_script : ScriptHash :=";
   assert_contains spec
     "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44\"";
   assert_contains lean
-    "cabolCurrentVoterDRepScriptHashIs (cabolBytes_drep_script ctx) ctx";
-  assert_not_contains spec "opaque cabolBytes_drep_script"
+    "cabolCurrentVoterDRepScriptHashIs (cabolScriptHash_drep_script) ctx";
+  assert_not_contains spec "opaque cabolScriptHash_drep_script"
+
+let test_generated_current_voter_drep_script_hash_external_parameter _ =
+  let program =
+    parse voting_drep_script_hash_external_parameter_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let obligations =
+    Cabol_blaster.Blaster_gen.obligations_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_voter_drep_external_script.single-cbor.hex"
+  in
+  assert_contains rendered
+    "PARAMETER DREP-SCRIPT USAGE SCRIPT-HASH.";
+  assert_contains rendered
+    "CURRENT-VOTER DREP SCRIPT-HASH IS DREP-SCRIPT";
+  assert_contains spec
+    "opaque cabolScriptHash_drep_script : ScriptContext -> ScriptHash";
+  assert_not_contains spec
+    "def cabolScriptHash_drep_script (ctx : ScriptContext)";
+  assert_contains obligations
+    "cabolCurrentVoterDRepScriptHashIs ((cabolScriptHash_drep_script ctx)) ctx"
 
 let test_generator_rejects_current_voter_drep_script_hash_integer_field _ =
   let program = parse voting_drep_script_hash_integer_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as ScriptHash, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_voter_drep_script_hash_external_parameter_bad_kind _ =
+  let program =
+    parse voting_drep_script_hash_external_parameter_bad_kind_contract
+  in
+  assert_failure_contains
+    "Blaster theorem VOTE-SUCCESS-USES-BAD-EXTERNAL-DREP-SCRIPT: parameter DREP-SCRIPT is declared USAGE INTEGER, but is used as ScriptHash (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_script_hash_as_integer _ =
@@ -12935,7 +13022,7 @@ let test_generated_spec_lowers_current_voter_linkage_fields _ =
   assert_contains spec
     "def cabolCurrentVoterIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
-    "def cabolBytes_expected_drep_script_hash_of_vote_voter (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolScriptHash_expected_drep_script_hash_of_vote_voter (ctx : ScriptContext) : ScriptHash :=";
   assert_contains spec
     "match cabolCurrentVoterBytesPathField [0] ctx with";
   assert_contains spec
@@ -12945,11 +13032,11 @@ let test_generated_spec_lowers_current_voter_linkage_fields _ =
   assert_contains lean
     "cabolCurrentVoterIs (cabolData_vote_voter ctx) ctx";
   assert_contains lean
-    "cabolCurrentVoterDRepScriptHashIs (cabolBytes_expected_drep_script_hash_of_vote_voter ctx) ctx";
+    "cabolCurrentVoterDRepScriptHashIs ((cabolScriptHash_expected_drep_script_hash_of_vote_voter ctx)) ctx";
   assert_contains lean
     "cabolCurrentVoterDataFieldEquals 0 (cabolData_expected_voter_credential_of_vote_voter ctx) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_drep_script_hash_of_vote_voter";
+    "opaque cabolScriptHash_expected_drep_script_hash_of_vote_voter";
   assert_not_contains spec
     "opaque cabolData_expected_voter_credential_of_vote_voter"
 
@@ -12957,7 +13044,7 @@ let test_generator_rejects_current_voter_linkage_bytes_type_mismatch _ =
   let program = parse voter_current_bad_bytes_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-VOTER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-VOTER is used as ScriptHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_committee_script_hash _ =
@@ -12972,7 +13059,7 @@ let test_generated_spec_lowers_current_voter_committee_script_hash _ =
   assert_contains rendered
     "CURRENT-VOTER COMMITTEE SCRIPT-HASH IS EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER";
   assert_contains spec
-    "def cabolBytes_expected_committee_script_hash_of_vote_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+    "def cabolScriptHash_expected_committee_script_hash_of_vote_redeemer (ctx : ScriptContext) : ScriptHash :=";
   assert_contains spec
     "match cabolRedeemerBytesPathField [0] ctx with";
   assert_contains spec
@@ -12980,9 +13067,9 @@ let test_generated_spec_lowers_current_voter_committee_script_hash _ =
   assert_contains spec
     "| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected";
   assert_contains lean
-    "cabolCurrentVoterCommitteeScriptHashIs (cabolBytes_expected_committee_script_hash_of_vote_redeemer ctx) ctx";
+    "cabolCurrentVoterCommitteeScriptHashIs ((cabolScriptHash_expected_committee_script_hash_of_vote_redeemer ctx)) ctx";
   assert_not_contains spec
-    "opaque cabolBytes_expected_committee_script_hash_of_vote_redeemer"
+    "opaque cabolScriptHash_expected_committee_script_hash_of_vote_redeemer"
 
 let test_generated_current_voter_committee_script_hash_literal_has_no_placeholder _ =
   let program = parse voting_committee_script_hash_literal_contract in
@@ -13000,7 +13087,7 @@ let test_generator_rejects_current_voter_committee_script_hash_integer_field _ =
   let program = parse voting_committee_script_hash_integer_field_contract in
   assert_raises
     (Failure
-       "Blaster theorem field EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER is used as bytes, but field is integer")
+       "Blaster theorem field EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER is used as ScriptHash, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_committee_key_hash _ =
@@ -13596,8 +13683,12 @@ let suite =
       test_generated_current_voter_drep_script_hash_literal_has_no_placeholder;
     "generated_current_voter_drep_script_hash_selected_binding" >::
       test_generated_current_voter_drep_script_hash_selected_binding;
+    "generated_current_voter_drep_script_hash_external_parameter" >::
+      test_generated_current_voter_drep_script_hash_external_parameter;
     "generator_rejects_current_voter_drep_script_hash_integer_field" >::
       test_generator_rejects_current_voter_drep_script_hash_integer_field;
+    "generator_rejects_current_voter_drep_script_hash_external_parameter_bad_kind" >::
+      test_generator_rejects_current_voter_drep_script_hash_external_parameter_bad_kind;
     "generator_rejects_selected_script_hash_as_integer" >::
       test_generator_rejects_selected_script_hash_as_integer;
     "generated_spec_lowers_current_voter_drep_key_hash" >::

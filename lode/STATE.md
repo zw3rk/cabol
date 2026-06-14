@@ -208,11 +208,11 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-VOTER DATA-FIELD N CONSTR-TAG IS ...`, comparing
     fields inside the current voter's raw Plutus `Data`. Voting theorem
     operands from `VOTER` / `*-VOTER` linkage records are decoded from
-    that same current voter. Selected script-hash constants are valid
-    byte operands
-    for script-hash-shaped current-object predicates, so these facts
-    can use a named `SELECT ... ASSIGN TO SCRIPT-HASH ...` binding
-    instead of a redeemer field or string literal. Selected key-hash
+    that same current voter. Script-hash-shaped current-object
+    predicates use `ScriptHash` operands directly, so these facts can
+    use string literals, decoder-backed bytes fields, named
+    `SELECT ... ASSIGN TO SCRIPT-HASH ...` bindings, or explicit
+    `PARAMETER ... USAGE SCRIPT-HASH` theorem parameters. Selected key-hash
     constants via `SELECT ... ASSIGN TO KEY-HASH ...` are valid
     `PubKeyHash` operands for transaction-signature predicates and
     valid bytes operands for key-hash-shaped predicates. Selected
