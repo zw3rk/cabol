@@ -3418,6 +3418,9 @@ let validate_token_name_operand program theorem operand =
         (Printf.sprintf
            "operand %s is used as TokenName, but integer literals are not token names"
            (show_operand operand))
+  | OpFunctionCall (name, args) ->
+      validate_hash_function_operand program theorem ~operand
+        ~expected:"TokenName" name args
   | _ ->
       (match selected_asset_name_operand_name program operand with
        | Some _ -> ()
@@ -4132,6 +4135,12 @@ let spec_source ~program =
          | _, OpLiteral _ -> None
          | _, OpInteger _ ->
              fail_unsupported_theorem_operand ~operand ~expected:"TokenName"
+         | _, OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : TokenName :=\n  %s"
+               (placeholder_token_name_operand_name operand)
+               (lean_byte_function_expr name args)
+             |> Option.some
          | Some _, OpIdentifier id ->
              let value =
                match find_selected_byte_constant program id with

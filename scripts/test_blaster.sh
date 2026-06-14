@@ -2027,6 +2027,72 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster function-datum-hash theorem fixture generation${NC}"
 
+function_token_name_src="test/contracts/blaster_function_token_name_theorem_test.cabol"
+function_token_name_uplc="$TMPDIR/blaster_function_token_name_theorem_test.uplc"
+function_token_name_project="$TMPDIR/blaster-function-token-name"
+function_token_name_spec="$function_token_name_project/CabolBlaster/Spec.lean"
+function_token_name_theorems="$function_token_name_project/CabolBlaster/Theorems.lean"
+function_token_name_manifest="$function_token_name_project/manifest.json"
+
+"$CABOL" compile "$function_token_name_src" -o "$function_token_name_uplc" --blaster "$function_token_name_project" >/dev/null
+
+for path in \
+  "$function_token_name_project/lakefile.lean" \
+  "$function_token_name_project/lean-toolchain" \
+  "$function_token_name_project/CabolBlaster.lean" \
+  "$function_token_name_project/artifacts/blaster_function_token_name_theorem_test.uplc" \
+  "$function_token_name_project/artifacts/blaster_function_token_name_theorem_test.flat" \
+  "$function_token_name_project/artifacts/blaster_function_token_name_theorem_test.single-cbor.hex" \
+  "$function_token_name_spec" \
+  "$function_token_name_theorems" \
+  "$function_token_name_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster function-token-name artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolTokenName_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=' \
+  'blake2b_224 (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolBytes_beneficiary_pkh (ctx : ScriptContext) : CurrencySymbol :='
+do
+  if ! grep -qF -- "$expected" "$function_token_name_spec"; then
+    echo -e "${RED}missing function-token-name Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_token_name_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem function_token_name_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET "abcd" FUNCTION BLAKE2B-224(BENEFICIARY-PKH) COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetCount cabolScriptHash_pool_script ("abcd") (cabolTokenName_function_blake2b_224_beneficiary_pkh_ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->'
+do
+  if ! grep -qF -- "$expected" "$function_token_name_theorems"; then
+    echo -e "${RED}missing function-token-name Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_token_name_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-FUNCTION-TOKEN-NAME-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_function_token_name_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_function_token_name_theorem_test.cabol"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET \"abcd\" FUNCTION BLAKE2B-224(BENEFICIARY-PKH) COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "function_token_name_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$function_token_name_manifest"; then
+    echo -e "${RED}missing function-token-name manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$function_token_name_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster function-token-name theorem fixture generation${NC}"
+
 output_asset_predicate_src="test/contracts/blaster_output_asset_predicate_accepts_theorem_test.cabol"
 output_asset_predicate_uplc="$TMPDIR/blaster_output_asset_predicate_accepts_theorem_test.uplc"
 output_asset_predicate_project="$TMPDIR/blaster-output-asset-predicate-accepts"
@@ -14572,6 +14638,10 @@ echo -e "${GREEN}✓ Blaster Lake script-hash-datum-hash-predicate-accepts spec/
 run_lake_project_targets "$function_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake function-datum-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$function_token_name_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake function-token-name spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
