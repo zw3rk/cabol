@@ -1280,6 +1280,44 @@ let validate_unique_selected_bindings program =
                 "Blaster theorem selected binding %s is declared more than once (%s as %s, %s as %s); selected theorem operands must be unambiguous"
                 key first_name first_kind name kind))
 
+let selected_binding_lean_names name kind =
+  let stem = lower_lean_name name in
+  let prefixed prefix = prefix ^ stem in
+  match kind with
+  | "SCRIPT-HASH" ->
+      [ prefixed "cabolScriptHash_"; prefixed "cabolBytes_" ]
+  | "KEY-HASH" ->
+      [ prefixed "cabolPubKeyHash_"; prefixed "cabolBytes_" ]
+  | "POLICY-ID" -> [ prefixed "cabolBytes_" ]
+  | "ASSET-NAME" ->
+      [ prefixed "cabolBytes_"; prefixed "cabolTokenName_" ]
+  | "DATUM-HASH" ->
+      [ prefixed "cabolBytes_"; prefixed "cabolDatumHash_" ]
+  | "DATUM" -> [ prefixed "cabolData_" ]
+  | "ADDRESS AT SCRIPT-HASH" | "ADDRESS AT KEY-HASH" ->
+      [ prefixed "cabolData_" ]
+  | "UTXO-REFERENCE" -> [ prefixed "cabolUtxoRef_" ]
+  | "REFERENCE-INPUT" ->
+      [ prefixed "cabolReferenceInput_"; prefixed "cabolData_" ]
+  | _ -> []
+
+let validate_unique_selected_binding_lean_names program =
+  let seen = Hashtbl.create 16 in
+  selected_binding_declarations program
+  |> List.iter (fun (name, kind) ->
+       selected_binding_lean_names name kind
+       |> List.iter (fun lean_name ->
+            match Hashtbl.find_opt seen lean_name with
+            | None -> Hashtbl.add seen lean_name (name, kind)
+            | Some (first_name, _first_kind)
+              when same_identifier first_name name ->
+                ()
+            | Some (first_name, first_kind) ->
+                failwith
+                  (Printf.sprintf
+                     "Blaster theorem selected binding %s as %s lowers to Lean name %s, already used by selected binding %s as %s; rename one selected binding"
+                     name kind lean_name first_name first_kind)))
+
 type selected_binding_kind =
   | SelectedUtxoRef
   | SelectedReferenceInput
@@ -3587,6 +3625,7 @@ let validate_theorem_generation_operands program =
 let validate_theorem_generation program =
   validate_theorems program;
   validate_unique_selected_bindings program;
+  validate_unique_selected_binding_lean_names program;
   validate_external_parameter_declarations program;
   validate_theorem_generation_operands program
 

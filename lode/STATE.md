@@ -2076,7 +2076,10 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash, key-hash, byte, datum, address, and reference-input
     bindings, matching CABOL identifier expectations and preventing
     mixed-case theorem predicates from degrading into opaque or
-    unresolved operands. Unqualified theorem linkage-field lookup is
+    unresolved operands. Selected bindings that lower to the same
+    generated Lean helper name are rejected before project generation,
+    preventing hyphen/underscore spelling variants from emitting
+    duplicate Lean declarations. Unqualified theorem linkage-field lookup is
     now case-insensitive as well; mixed-case datum/redeemer field
     references decode from the declared linkage records instead of
     falling through to unsupported or opaque theorem operands.

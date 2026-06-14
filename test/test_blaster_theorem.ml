@@ -2189,6 +2189,44 @@ END-THEOREM.
 END CONTRACT BLASTER-DUPLICATE-SELECTED-BINDING-THEOREM-TEST.
 |}
 
+let selected_binding_lean_name_collision_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-BINDING-LEAN-NAME-COLLISION-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+    SELECT POOL_SCRIPT ASSIGN TO
+        SCRIPT-HASH "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-HAS-POOL-SCRIPT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-BINDING-LEAN-NAME-COLLISION-TEST.
+|}
+
 let selected_reference_input_as_integer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-REFERENCE-INPUT-SELECTED-BINDING-AS-INTEGER-TEST.
@@ -10781,6 +10819,13 @@ let test_generator_rejects_duplicate_selected_binding _ =
        "Blaster theorem selected binding COLLISION is declared more than once (COLLISION as SCRIPT-HASH, COLLISION as UTXO-REFERENCE); selected theorem operands must be unambiguous")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_selected_binding_lean_name_collision _ =
+  let program = parse selected_binding_lean_name_collision_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem selected binding POOL_SCRIPT as SCRIPT-HASH lowers to Lean name cabolScriptHash_pool_script, already used by selected binding POOL-SCRIPT as SCRIPT-HASH; rename one selected binding")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_selected_reference_input_as_integer _ =
   let program = parse selected_reference_input_as_integer_contract in
   assert_raises
@@ -13953,6 +13998,8 @@ let suite =
       test_generated_selected_reference_input_whole_datum;
     "generator_rejects_duplicate_selected_binding" >::
       test_generator_rejects_duplicate_selected_binding;
+    "generator_rejects_selected_binding_lean_name_collision" >::
+      test_generator_rejects_selected_binding_lean_name_collision;
     "generator_rejects_selected_reference_input_as_integer" >::
       test_generator_rejects_selected_reference_input_as_integer;
     "generator_rejects_selected_reference_input_parameter_collision" >::
