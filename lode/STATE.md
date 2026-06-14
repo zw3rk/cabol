@@ -518,6 +518,10 @@ Current 2026-06-05 syntax / maintenance round:
     lowers in byte-like theorem operand positions and validates both
     arguments through the same byte operand path, including nested
     field-extraction or hash operands. `FUNCTION
+    SLICE-BYTESTRING(start, length, bytes)` lowers in byte-like
+    theorem operand positions and validates the first two arguments
+    through the integer operand path and the payload through the byte
+    operand path. `FUNCTION
     LENGTH-BYTESTRING(bytes)` lowers as an integer theorem operand and
     validates its argument through the same byte operand path, including
     nested append or field-extraction operands. `FUNCTION
@@ -534,8 +538,8 @@ Current 2026-06-05 syntax / maintenance round:
     arguments through the same theorem operand paths, and totalize
     Blaster's `Except` byte results. The append-bytestring,
     length-bytestring, bytestring-to-integer, integer-to-bytestring,
-    construct-bytes, data-field-function, and byte-field-function
-    fixtures cover
+    construct-bytes, slice-bytestring, data-field-function, and
+    byte-field-function fixtures cover
     generated Lean text, manifest metadata, and focused Lake
     Spec/Obligations typechecking.
     The `cabol compile --blaster` CLI catches those

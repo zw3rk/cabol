@@ -1483,6 +1483,13 @@ let is_append_bytestring_function_name name =
       true
   | _ -> false
 
+let is_slice_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "SLICE-BYTESTRING" | "SLICE_BYTESTRING" | "SLICE-BYTES"
+  | "SLICE_BYTES" ->
+      true
+  | _ -> false
+
 let is_cons_bytestring_function_name name =
   match String.uppercase_ascii name with
   | "CONS-BYTESTRING" | "CONS_BYTESTRING" | "CONS-BYTES"
@@ -1763,73 +1770,84 @@ let lean_byte_function_expr name args =
   match (lean_hash_function_name name,
          is_serialise_data_function_name name,
          is_append_bytestring_function_name name,
+         is_slice_bytestring_function_name name,
          is_data_constr_field_bytes_function_name name,
          is_integer_to_bytestring_function_name name,
          is_cons_bytestring_function_name name,
          is_replicate_byte_function_name name,
          args) with
-  | Some lean_name, _, _, _, _, _, _, [arg] ->
+  | Some lean_name, _, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
-  | Some _, _, _, _, _, _, _, _ ->
+  | Some _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, true, _, _, _, _, _, [arg] ->
+  | None, true, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "cabolSerialiseData (%s)" (lean_data_operand arg)
-  | None, true, _, _, _, _, _, _ ->
+  | None, true, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, false, true, _, _, _, _, [left; right] ->
+  | None, false, true, _, _, _, _, _, [left; right] ->
       Printf.sprintf "appendByteString (%s) (%s)"
         (lean_bytes_operand left)
         (lean_bytes_operand right)
-  | None, false, true, _, _, _, _, _ ->
+  | None, false, true, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, true, _, _, _, _ ->
+  | None, false, false, true, _, _, _, _, [start; length; bytes_arg] ->
+      Printf.sprintf "sliceByteString (%s) (%s) (%s)"
+        (lean_integer_operand start)
+        (lean_integer_operand length)
+        (lean_bytes_operand bytes_arg)
+  | None, false, false, true, _, _, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, true, _, _, _, _ ->
       lean_data_constr_field_bytes_expr name args
-  | None, false, false, false, true, _, _, [OpBool endian; size; value] ->
+  | None, false, false, false, false, true, _, _, [OpBool endian; size; value] ->
       Printf.sprintf
         "(match integerToByteString %s (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (if endian then "true" else "false")
         (lean_integer_operand size)
         (lean_integer_operand value)
-  | None, false, false, false, true, _, _, [_; _; _] ->
+  | None, false, false, false, false, true, _, _, [_; _; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, true, _, _, _ ->
+  | None, false, false, false, false, true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, true, _, [byte; bytes_arg] ->
+  | None, false, false, false, false, false, true, _, [byte; bytes_arg] ->
       Printf.sprintf
         "(match consByteStringV2 (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (lean_integer_operand byte)
         (lean_bytes_operand bytes_arg)
-  | None, false, false, false, false, true, _, _ ->
+  | None, false, false, false, false, false, true, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, false, true, [length; byte] ->
+  | None, false, false, false, false, false, false, true, [length; byte] ->
       Printf.sprintf
         "(match replicateByte (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (lean_integer_operand length)
         (lean_integer_operand byte)
-  | None, false, false, false, false, false, true, _ ->
+  | None, false, false, false, false, false, false, true, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, false, false, _ ->
+  | None, false, false, false, false, false, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2979,6 +2997,21 @@ let rec function_argument_placeholders operands =
                nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
+            when is_slice_bytestring_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [start; length; bytes_arg] ->
+                   (bytes_placeholders_of_operand bytes_arg
+                    @ nested_bytes @ bytes,
+                    integer_placeholders_of_operand start
+                    @ integer_placeholders_of_operand length
+                    @ nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
             when is_cons_bytestring_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -3714,6 +3747,19 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
              name)
       else
         List.iter (validate_bytes_operand program theorem) args
+  | None when is_slice_bytestring_function_name name ->
+      (match args with
+       | [start; length; bytes_arg] ->
+           validate_integer_operand program theorem start;
+           validate_integer_operand program theorem length;
+           validate_bytes_operand program theorem bytes_arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
   | None when is_cons_bytestring_function_name name ->
       (match args with
        | [byte; bytes_arg] ->
@@ -4662,6 +4708,7 @@ let spec_source ~program =
   let is_integer_dependent_byte_operand = function
     | OpFunctionCall (name, _)
       when is_integer_to_bytestring_function_name name
+        || is_slice_bytestring_function_name name
         || is_cons_bytestring_function_name name
         || is_replicate_byte_function_name name ->
         true
@@ -5087,7 +5134,7 @@ open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer)
-open PlutusCore.ByteString (appendByteString lengthOfByteString consByteStringV2)
+open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)
 open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)
 
 def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=

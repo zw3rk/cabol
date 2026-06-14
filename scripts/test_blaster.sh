@@ -2254,7 +2254,7 @@ done
 
 for expected in \
   'import PlutusCore.ByteString' \
-  'open PlutusCore.ByteString (appendByteString lengthOfByteString consByteStringV2)' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_length_bytestring_function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
@@ -2479,7 +2479,7 @@ done
 for expected in \
   'import PlutusCore.ByteString' \
   'import PlutusCore.Bitwise' \
-  'open PlutusCore.ByteString (appendByteString lengthOfByteString consByteStringV2)' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
   'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
@@ -2529,6 +2529,81 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster construct-bytes-function theorem fixture generation${NC}"
+
+slice_bytestring_function_src="test/contracts/blaster_slice_bytestring_function_theorem_test.cabol"
+slice_bytestring_function_uplc="$TMPDIR/blaster_slice_bytestring_function_theorem_test.uplc"
+slice_bytestring_function_project="$TMPDIR/blaster-slice-bytestring-function"
+slice_bytestring_function_spec="$slice_bytestring_function_project/CabolBlaster/Spec.lean"
+slice_bytestring_function_theorems="$slice_bytestring_function_project/CabolBlaster/Theorems.lean"
+slice_bytestring_function_manifest="$slice_bytestring_function_project/manifest.json"
+
+"$CABOL" compile "$slice_bytestring_function_src" -o "$slice_bytestring_function_uplc" --blaster "$slice_bytestring_function_project" >/dev/null
+
+for path in \
+  "$slice_bytestring_function_project/lakefile.lean" \
+  "$slice_bytestring_function_project/lean-toolchain" \
+  "$slice_bytestring_function_project/CabolBlaster.lean" \
+  "$slice_bytestring_function_project/artifacts/blaster_slice_bytestring_function_theorem_test.uplc" \
+  "$slice_bytestring_function_project/artifacts/blaster_slice_bytestring_function_theorem_test.flat" \
+  "$slice_bytestring_function_project/artifacts/blaster_slice_bytestring_function_theorem_test.single-cbor.hex" \
+  "$slice_bytestring_function_spec" \
+  "$slice_bytestring_function_theorems" \
+  "$slice_bytestring_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster slice-bytestring-function artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import PlutusCore.ByteString' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
+  'def cabolInteger_start_offset_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
+  'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolScriptHash_function_slice_bytestring_start_offset_of_spend_redeemer__function_length_bytestring_beneficiary_pkh___function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : ScriptHash :=' \
+  'sliceByteString (cabolInteger_start_offset_of_spend_redeemer ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx)' \
+  'def cabolInteger_signer_length_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolBytes_signer_bytes_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolPubKeyHash_function_slice_bytestring_0__signer_length_of_spend_redeemer__signer_bytes_of_spend_redeemer_ (ctx : ScriptContext) : PubKeyHash :=' \
+  'sliceByteString (0) (cabolInteger_signer_length_of_spend_redeemer ctx) (cabolBytes_signer_bytes_of_spend_redeemer ctx)'
+do
+  if ! grep -qF -- "$expected" "$slice_bytestring_function_spec"; then
+    echo -e "${RED}missing slice-bytestring-function Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$slice_bytestring_function_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem sliced_bytes_accept' \
+  'SCRIPT ACCEPTS THEN OUTPUTS AT SCRIPT-HASH FUNCTION SLICE-BYTESTRING(START-OFFSET OF SPEND-REDEEMER, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION SLICE-BYTESTRING(0, SIGNER-LENGTH OF SPEND-REDEEMER, SIGNER-BYTES OF SPEND-REDEEMER)' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_slice_bytestring_start_offset_of_spend_redeemer__function_length_bytestring_beneficiary_pkh___function_append_bytestring__aa___beneficiary_pkh__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)' \
+  '/\ cabolTxSignedBy (cabolPubKeyHash_function_slice_bytestring_0__signer_length_of_spend_redeemer__signer_bytes_of_spend_redeemer_ ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$slice_bytestring_function_theorems"; then
+    echo -e "${RED}missing slice-bytestring-function Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$slice_bytestring_function_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-SLICE-BYTESTRING-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_slice_bytestring_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_slice_bytestring_function_theorem_test.cabol"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN OUTPUTS AT SCRIPT-HASH FUNCTION SLICE-BYTESTRING(START-OFFSET OF SPEND-REDEEMER, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), FUNCTION APPEND-BYTESTRING(\"aa\", BENEFICIARY-PKH)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION SLICE-BYTESTRING(0, SIGNER-LENGTH OF SPEND-REDEEMER, SIGNER-BYTES OF SPEND-REDEEMER)"' \
+  '"leanName": "sliced_bytes_accept"'
+do
+  if ! grep -qF -- "$expected" "$slice_bytestring_function_manifest"; then
+    echo -e "${RED}missing slice-bytestring-function manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$slice_bytestring_function_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster slice-bytestring-function theorem fixture generation${NC}"
 
 data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
 data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
@@ -2705,7 +2780,7 @@ done
 
 for expected in \
   'import PlutusCore.ByteString' \
-  'open PlutusCore.ByteString (appendByteString lengthOfByteString consByteStringV2)' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
   'def cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolBytes_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=' \
@@ -15408,6 +15483,10 @@ echo -e "${GREEN}✓ Blaster Lake integer-to-bytestring-function spec/obligation
 run_lake_project_targets "$construct_bytes_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake construct-bytes-function spec/obligations build${NC}"
+
+run_lake_project_targets "$slice_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake slice-bytestring-function spec/obligations build${NC}"
 
 run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
