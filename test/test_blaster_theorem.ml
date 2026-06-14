@@ -13672,7 +13672,9 @@ let test_generated_current_voter_drep_key_hash_selected_binding _ =
   assert_contains lean
     "cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_drep_pkh ctx) ctx";
   assert_not_contains spec "opaque cabolPubKeyHash_signer_pkh";
-  assert_not_contains spec "opaque cabolPubKeyHash_drep_pkh"
+  assert_not_contains spec "opaque cabolPubKeyHash_drep_pkh";
+  assert_not_contains spec "cabolKeyHash_drep_pkh";
+  assert_not_contains lean "cabolKeyHash_drep_pkh"
 
 let test_generated_current_voter_drep_key_hash_external_parameter _ =
   let program =

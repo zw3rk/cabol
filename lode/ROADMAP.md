@@ -2035,7 +2035,10 @@ dependencies.
   for transaction-signature predicates and current-object
   key-hash-shaped predicates such as
   `CURRENT-VOTER DREP KEY-HASH IS ...`, alongside explicit
-  `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters; the
+  `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. Selected
+  key-hash helpers consistently lower to the emitted
+  `cabolPubKeyHash_*` Lean namespace, not a stale key-hash-only helper
+  name; the
   `blaster_stake_credential_external_key_hash_theorem_test`,
   `blaster_voter_committee_external_key_hash_theorem_test`,
   `blaster_voter_drep_external_key_hash_theorem_test`, and

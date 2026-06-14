@@ -224,7 +224,10 @@ Current 2026-06-05 syntax / maintenance round:
     constants via `SELECT ... ASSIGN TO KEY-HASH ...` are valid
     `PubKeyHash` operands for transaction-signature predicates and
     current-object key-hash predicates, alongside explicit
-    `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. The
+    `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. Selected
+    key-hash helpers consistently lower to the emitted
+    `cabolPubKeyHash_*` Lean namespace, not a stale key-hash-only
+    helper name. The
     `blaster_stake_credential_external_key_hash_theorem_test`,
     `blaster_voter_committee_external_key_hash_theorem_test`,
     `blaster_voter_drep_external_key_hash_theorem_test`, and

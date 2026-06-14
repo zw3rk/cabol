@@ -1565,7 +1565,7 @@ let selected_script_hash_operand_name program = function
 
 let selected_key_hash_operand_name program = function
   | OpIdentifier id when Option.is_some (find_selected_key_hash program id) ->
-      Some ("cabolKeyHash_" ^ lower_lean_name id)
+      Some (placeholder_pubkey_name id)
   | _ -> None
 
 let selected_byte_constant_operand_name program = function
