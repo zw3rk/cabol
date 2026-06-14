@@ -215,7 +215,8 @@ Current 2026-06-05 syntax / maintenance round:
     use string literals, decoder-backed bytes fields, named
     `SELECT ... ASSIGN TO SCRIPT-HASH ...` bindings, or explicit
     `PARAMETER ... USAGE SCRIPT-HASH` theorem parameters; the
-    `blaster_stake_credential_external_script_hash_theorem_test` and
+    `blaster_stake_credential_external_script_hash_theorem_test`,
+    `blaster_voter_committee_external_script_hash_theorem_test`, and
     `blaster_voter_drep_external_script_hash_theorem_test` fixtures
     exercise that explicit-parameter path through generated
     `Spec.lean`, `Theorems.lean`, `manifest.json`, and README
@@ -224,8 +225,10 @@ Current 2026-06-05 syntax / maintenance round:
     `PubKeyHash` operands for transaction-signature predicates and
     current-object key-hash predicates, alongside explicit
     `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. The
-    `blaster_stake_credential_external_key_hash_theorem_test` and
-    `blaster_voter_drep_external_key_hash_theorem_test` fixtures
+    `blaster_stake_credential_external_key_hash_theorem_test`,
+    `blaster_voter_committee_external_key_hash_theorem_test`,
+    `blaster_voter_drep_external_key_hash_theorem_test`, and
+    `blaster_voter_stake_pool_external_key_hash_theorem_test` fixtures
     exercise that explicit-parameter path through generated
     `Spec.lean`, `Theorems.lean`, `manifest.json`, and README
     artifacts. Selected

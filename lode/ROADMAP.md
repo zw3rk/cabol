@@ -1987,7 +1987,8 @@ dependencies.
   decoder-backed bytes fields, named `SELECT ... ASSIGN TO
   SCRIPT-HASH ...` bindings, or explicit `PARAMETER ... USAGE
   SCRIPT-HASH` theorem parameters; the
-  `blaster_stake_credential_external_script_hash_theorem_test` and
+  `blaster_stake_credential_external_script_hash_theorem_test`,
+  `blaster_voter_committee_external_script_hash_theorem_test`, and
   `blaster_voter_drep_external_script_hash_theorem_test` smoke
   fixtures check the generated Lean opaque, theorem call, manifest
   metadata, and README runbook entry for that path. Selected key-hash
@@ -1997,9 +1998,11 @@ dependencies.
   key-hash-shaped predicates such as
   `CURRENT-VOTER DREP KEY-HASH IS ...`, alongside explicit
   `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters; the
-  `blaster_stake_credential_external_key_hash_theorem_test` and
-  `blaster_voter_drep_external_key_hash_theorem_test` smoke fixtures
-  check the generated Lean opaque, theorem call, manifest metadata,
+  `blaster_stake_credential_external_key_hash_theorem_test`,
+  `blaster_voter_committee_external_key_hash_theorem_test`,
+  `blaster_voter_drep_external_key_hash_theorem_test`, and
+  `blaster_voter_stake_pool_external_key_hash_theorem_test` smoke
+  fixtures check the generated Lean opaque, theorem call, manifest metadata,
   and README runbook entry for that path. Selected
   `POLICY-ID` constants
   are valid bytes operands for Blaster theorem predicates, and selected

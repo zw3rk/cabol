@@ -13866,6 +13866,87 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter committee theorem fixture generation${NC}"
 
+committee_external_script_src="test/contracts/blaster_voter_committee_external_script_hash_theorem_test.cabol"
+committee_external_script_uplc="$TMPDIR/blaster_voter_committee_external_script_hash_theorem_test.uplc"
+committee_external_script_project="$TMPDIR/blaster-voter-committee-external-script-hash"
+committee_external_script_spec="$committee_external_script_project/CabolBlaster/Spec.lean"
+committee_external_script_theorems="$committee_external_script_project/CabolBlaster/Theorems.lean"
+committee_external_script_manifest="$committee_external_script_project/manifest.json"
+committee_external_script_readme="$committee_external_script_project/README.md"
+
+"$CABOL" compile "$committee_external_script_src" -o "$committee_external_script_uplc" --blaster "$committee_external_script_project" >/dev/null
+
+for path in \
+  "$committee_external_script_project/lakefile.lean" \
+  "$committee_external_script_project/lean-toolchain" \
+  "$committee_external_script_project/CabolBlaster.lean" \
+  "$committee_external_script_project/artifacts/blaster_voter_committee_external_script_hash_theorem_test.uplc" \
+  "$committee_external_script_project/artifacts/blaster_voter_committee_external_script_hash_theorem_test.flat" \
+  "$committee_external_script_project/artifacts/blaster_voter_committee_external_script_hash_theorem_test.single-cbor.hex" \
+  "$committee_external_script_spec" \
+  "$committee_external_script_theorems" \
+  "$committee_external_script_manifest" \
+  "$committee_external_script_readme"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter committee external-script-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'opaque cabolScriptHash_committee_script : ScriptContext -> ScriptHash' \
+  'def cabolCurrentVoterCommitteeScriptHashIs' \
+  '| .VotingScript (.CommitteeVoter (.ScriptCredential sh)) => sh = expected'
+do
+  if ! grep -qF -- "$expected" "$committee_external_script_spec"; then
+    echo -e "${RED}missing voter committee external-script-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_script_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_external_committee_script' \
+  'cabolCurrentVoterCommitteeScriptHashIs ((cabolScriptHash_committee_script ctx)) ctx'
+do
+  if ! grep -qF -- "$expected" "$committee_external_script_theorems"; then
+    echo -e "${RED}missing voter committee external-script-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_script_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-COMMITTEE-EXTERNAL-SCRIPT-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_committee_external_script_hash_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTE-SUCCESS-USES-EXTERNAL-COMMITTEE-SCRIPT"]' \
+  '"name": "COMMITTEE-SCRIPT"' \
+  '"usage": "SCRIPT-HASH"' \
+  '"leanName": "cabolScriptHash_committee_script"' \
+  '"leanType": "ScriptHash"'
+do
+  if ! grep -qF -- "$expected" "$committee_external_script_manifest"; then
+    echo -e "${RED}missing voter committee external-script-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_script_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'Source: `test/contracts/blaster_voter_committee_external_script_hash_theorem_test.cabol`' \
+  '## Theorem Parameters' \
+  '- `VOTE-SUCCESS-USES-EXTERNAL-COMMITTEE-SCRIPT` parameter `COMMITTEE-SCRIPT` (`USAGE SCRIPT-HASH`, Lean `cabolScriptHash_committee_script : ScriptHash`)'
+do
+  if ! grep -qF -- "$expected" "$committee_external_script_readme"; then
+    echo -e "${RED}missing voter committee external-script-hash README text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_script_readme" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter committee external-script-hash theorem fixture generation${NC}"
+
 committee_key_src="test/contracts/blaster_voter_committee_key_hash_theorem_test.cabol"
 committee_key_uplc="$TMPDIR/blaster_voter_committee_key_hash_theorem_test.uplc"
 committee_key_project="$TMPDIR/blaster-voter-committee-key-hash"
@@ -13917,6 +13998,87 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter committee key-hash theorem fixture generation${NC}"
 
+committee_external_key_src="test/contracts/blaster_voter_committee_external_key_hash_theorem_test.cabol"
+committee_external_key_uplc="$TMPDIR/blaster_voter_committee_external_key_hash_theorem_test.uplc"
+committee_external_key_project="$TMPDIR/blaster-voter-committee-external-key-hash"
+committee_external_key_spec="$committee_external_key_project/CabolBlaster/Spec.lean"
+committee_external_key_theorems="$committee_external_key_project/CabolBlaster/Theorems.lean"
+committee_external_key_manifest="$committee_external_key_project/manifest.json"
+committee_external_key_readme="$committee_external_key_project/README.md"
+
+"$CABOL" compile "$committee_external_key_src" -o "$committee_external_key_uplc" --blaster "$committee_external_key_project" >/dev/null
+
+for path in \
+  "$committee_external_key_project/lakefile.lean" \
+  "$committee_external_key_project/lean-toolchain" \
+  "$committee_external_key_project/CabolBlaster.lean" \
+  "$committee_external_key_project/artifacts/blaster_voter_committee_external_key_hash_theorem_test.uplc" \
+  "$committee_external_key_project/artifacts/blaster_voter_committee_external_key_hash_theorem_test.flat" \
+  "$committee_external_key_project/artifacts/blaster_voter_committee_external_key_hash_theorem_test.single-cbor.hex" \
+  "$committee_external_key_spec" \
+  "$committee_external_key_theorems" \
+  "$committee_external_key_manifest" \
+  "$committee_external_key_readme"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter committee external-key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'opaque cabolPubKeyHash_committee_pkh : ScriptContext -> PubKeyHash' \
+  'def cabolCurrentVoterCommitteeKeyHashIs' \
+  '| .VotingScript (.CommitteeVoter (.PubKeyCredential pkh)) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$committee_external_key_spec"; then
+    echo -e "${RED}missing voter committee external-key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_external_committee_key' \
+  'cabolCurrentVoterCommitteeKeyHashIs (cabolPubKeyHash_committee_pkh ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$committee_external_key_theorems"; then
+    echo -e "${RED}missing voter committee external-key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_key_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-COMMITTEE-EXTERNAL-KEY-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_committee_external_key_hash_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTE-SUCCESS-USES-EXTERNAL-COMMITTEE-KEY"]' \
+  '"name": "COMMITTEE-PKH"' \
+  '"usage": "PUBKEY-HASH"' \
+  '"leanName": "cabolPubKeyHash_committee_pkh"' \
+  '"leanType": "PubKeyHash"'
+do
+  if ! grep -qF -- "$expected" "$committee_external_key_manifest"; then
+    echo -e "${RED}missing voter committee external-key-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_key_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'Source: `test/contracts/blaster_voter_committee_external_key_hash_theorem_test.cabol`' \
+  '## Theorem Parameters' \
+  '- `VOTE-SUCCESS-USES-EXTERNAL-COMMITTEE-KEY` parameter `COMMITTEE-PKH` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_committee_pkh : PubKeyHash`)'
+do
+  if ! grep -qF -- "$expected" "$committee_external_key_readme"; then
+    echo -e "${RED}missing voter committee external-key-hash README text:${NC} $expected" >&2
+    sed 's/^/  /' "$committee_external_key_readme" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter committee external-key-hash theorem fixture generation${NC}"
+
 stake_pool_src="test/contracts/blaster_voter_stake_pool_theorem_test.cabol"
 stake_pool_uplc="$TMPDIR/blaster_voter_stake_pool_theorem_test.uplc"
 stake_pool_project="$TMPDIR/blaster-voter-stake-pool"
@@ -13967,6 +14129,87 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster voter stake-pool theorem fixture generation${NC}"
+
+stake_pool_external_key_src="test/contracts/blaster_voter_stake_pool_external_key_hash_theorem_test.cabol"
+stake_pool_external_key_uplc="$TMPDIR/blaster_voter_stake_pool_external_key_hash_theorem_test.uplc"
+stake_pool_external_key_project="$TMPDIR/blaster-voter-stake-pool-external-key-hash"
+stake_pool_external_key_spec="$stake_pool_external_key_project/CabolBlaster/Spec.lean"
+stake_pool_external_key_theorems="$stake_pool_external_key_project/CabolBlaster/Theorems.lean"
+stake_pool_external_key_manifest="$stake_pool_external_key_project/manifest.json"
+stake_pool_external_key_readme="$stake_pool_external_key_project/README.md"
+
+"$CABOL" compile "$stake_pool_external_key_src" -o "$stake_pool_external_key_uplc" --blaster "$stake_pool_external_key_project" >/dev/null
+
+for path in \
+  "$stake_pool_external_key_project/lakefile.lean" \
+  "$stake_pool_external_key_project/lean-toolchain" \
+  "$stake_pool_external_key_project/CabolBlaster.lean" \
+  "$stake_pool_external_key_project/artifacts/blaster_voter_stake_pool_external_key_hash_theorem_test.uplc" \
+  "$stake_pool_external_key_project/artifacts/blaster_voter_stake_pool_external_key_hash_theorem_test.flat" \
+  "$stake_pool_external_key_project/artifacts/blaster_voter_stake_pool_external_key_hash_theorem_test.single-cbor.hex" \
+  "$stake_pool_external_key_spec" \
+  "$stake_pool_external_key_theorems" \
+  "$stake_pool_external_key_manifest" \
+  "$stake_pool_external_key_readme"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter stake-pool external-key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'opaque cabolPubKeyHash_stake_pool_pkh : ScriptContext -> PubKeyHash' \
+  'def cabolCurrentVoterStakePoolKeyHashIs' \
+  '| .VotingScript (.StakePoolVoter pkh) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$stake_pool_external_key_spec"; then
+    echo -e "${RED}missing voter stake-pool external-key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_pool_external_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_external_stake_pool' \
+  'cabolCurrentVoterStakePoolKeyHashIs (cabolPubKeyHash_stake_pool_pkh ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$stake_pool_external_key_theorems"; then
+    echo -e "${RED}missing voter stake-pool external-key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_pool_external_key_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-STAKE-POOL-EXTERNAL-KEY-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_stake_pool_external_key_hash_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTE-SUCCESS-USES-EXTERNAL-STAKE-POOL"]' \
+  '"name": "STAKE-POOL-PKH"' \
+  '"usage": "PUBKEY-HASH"' \
+  '"leanName": "cabolPubKeyHash_stake_pool_pkh"' \
+  '"leanType": "PubKeyHash"'
+do
+  if ! grep -qF -- "$expected" "$stake_pool_external_key_manifest"; then
+    echo -e "${RED}missing voter stake-pool external-key-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_pool_external_key_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'Source: `test/contracts/blaster_voter_stake_pool_external_key_hash_theorem_test.cabol`' \
+  '## Theorem Parameters' \
+  '- `VOTE-SUCCESS-USES-EXTERNAL-STAKE-POOL` parameter `STAKE-POOL-PKH` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_stake_pool_pkh : PubKeyHash`)'
+do
+  if ! grep -qF -- "$expected" "$stake_pool_external_key_readme"; then
+    echo -e "${RED}missing voter stake-pool external-key-hash README text:${NC} $expected" >&2
+    sed 's/^/  /' "$stake_pool_external_key_readme" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter stake-pool external-key-hash theorem fixture generation${NC}"
 
 validate_all_manifest_json
 
