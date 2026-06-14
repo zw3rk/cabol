@@ -831,6 +831,32 @@ END-THEOREM.
 
 |}
 
+let byte_field_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BYTE-FIELD-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 0)
+           CONTAINING ASSET
+             FUNCTION BLAKE2B-224(
+                FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 1))
+             FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 2)
+           COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH "abcd"
+           WITH DATUM-HASH
+             FUNCTION BLAKE2B-256(
+                FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 3))
+           COUNT 1
+       AND TRANSACTION SIGNED BY
+           FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 4).
+END-THEOREM.
+
+|}
+
 let unsupported_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -954,6 +980,37 @@ THEOREM DATA-CONSTR-FIELD-DATA-INDEX-IS-ACTIONABLE.
       THEN CURRENT-DATUM DATA-FIELD 0 EQUAL TO
            FUNCTION DATA-CONSTR-FIELD-DATA(
               VESTING-REDEEMER, BENEFICIARY-PKH).
+END-THEOREM.
+
+|}
+
+let data_constr_field_bytes_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-CONSTR-FIELD-BYTES-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER)
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let data_constr_field_bytes_index_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-CONSTR-FIELD-BYTES-INDEX-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION DATA-CONSTR-FIELD-BYTES(
+              VESTING-REDEEMER, BENEFICIARY-PKH)
+           COUNT 1.
 END-THEOREM.
 
 |}
@@ -10545,6 +10602,40 @@ let test_generator_lowers_data_field_function_theorem_operands _ =
   assert_not_contains spec
     "opaque cabolInteger_function_data_constr_field_int_vesting_redeemer__1_"
 
+let test_generator_lowers_byte_field_function_theorem_operands _ =
+  let program = parse byte_field_function_theorem_operand_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_byte_field_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=\n  match cabolDataConstrFieldData data index with\n  | Data.B value => value\n  | _ => \"\"";
+  assert_contains spec
+    "def cabolScriptHash_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : ScriptHash :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+  assert_contains spec
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__1_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 1";
+  assert_contains spec
+    "def cabolBytes_function_blake2b_224_function_data_constr_field_bytes_vesting_redeemer__1__ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__1_ ctx)";
+  assert_contains spec
+    "def cabolTokenName_function_data_constr_field_bytes_vesting_redeemer__2_ (ctx : ScriptContext) : TokenName :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 2";
+  assert_contains spec
+    "def cabolDatumHash_function_blake2b_256_function_data_constr_field_bytes_vesting_redeemer__3__ (ctx : ScriptContext) : DatumHash :=\n  blake2b_256 (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__3_ ctx)";
+  assert_contains spec
+    "def cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_ (ctx : ScriptContext) : PubKeyHash :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 4";
+  assert_contains lean
+    "cabolOutputsAtScriptHashAssetCount (cabolScriptHash_function_data_constr_field_bytes_vesting_redeemer__0_ ctx) (cabolBytes_function_blake2b_224_function_data_constr_field_bytes_vesting_redeemer__1__ ctx) (cabolTokenName_function_data_constr_field_bytes_vesting_redeemer__2_ ctx)";
+  assert_contains lean
+    "cabolOutputsAtScriptHashDatumHashCount \"abcd\" (cabolDatumHash_function_blake2b_256_function_data_constr_field_bytes_vesting_redeemer__3__ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolScriptHash_function_data_constr_field_bytes_vesting_redeemer__0_";
+  assert_not_contains spec
+    "opaque cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_"
+
 let test_generator_rejects_unsupported_function_theorem_operand _ =
   let program = parse unsupported_function_theorem_operand_contract in
   assert_failure_contains
@@ -10607,6 +10698,22 @@ let test_generator_rejects_data_constr_field_data_index_theorem_operand _ =
   in
   assert_failure_contains
     "Blaster theorem DATA-CONSTR-FIELD-DATA-INDEX-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-FIELD-DATA(VESTING-REDEEMER, BENEFICIARY-PKH) is used as Data, but FUNCTION DATA-CONSTR-FIELD-DATA field index must be a non-negative integer literal when used as a Data theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_data_constr_field_bytes_arity_theorem_operand _ =
+  let program =
+    parse data_constr_field_bytes_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem DATA-CONSTR-FIELD-BYTES-ARITY-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER) is used as ScriptHash, but FUNCTION DATA-CONSTR-FIELD-BYTES expects 2 arguments when used as a byte-string theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_data_constr_field_bytes_index_theorem_operand _ =
+  let program =
+    parse data_constr_field_bytes_index_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem DATA-CONSTR-FIELD-BYTES-INDEX-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, BENEFICIARY-PKH) is used as ScriptHash, but FUNCTION DATA-CONSTR-FIELD-BYTES field index must be a non-negative integer literal when used as a byte-string theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_raw_data_as_integer_operand _ =
@@ -14628,6 +14735,8 @@ let suite =
       test_generator_lowers_integer_function_theorem_operand;
     "generator_lowers_data_field_function_theorem_operands" >::
       test_generator_lowers_data_field_function_theorem_operands;
+    "generator_lowers_byte_field_function_theorem_operands" >::
+      test_generator_lowers_byte_field_function_theorem_operands;
     "generator_rejects_unsupported_function_theorem_operand" >::
       test_generator_rejects_unsupported_function_theorem_operand;
     "generator_rejects_unsupported_function_datum_hash_operand" >::
@@ -14646,6 +14755,10 @@ let suite =
       test_generator_rejects_data_constr_field_int_arity_theorem_operand;
     "generator_rejects_data_constr_field_data_index_theorem_operand" >::
       test_generator_rejects_data_constr_field_data_index_theorem_operand;
+    "generator_rejects_data_constr_field_bytes_arity_theorem_operand" >::
+      test_generator_rejects_data_constr_field_bytes_arity_theorem_operand;
+    "generator_rejects_data_constr_field_bytes_index_theorem_operand" >::
+      test_generator_rejects_data_constr_field_bytes_index_theorem_operand;
     "generator_rejects_raw_data_as_integer_operand" >::
       test_generator_rejects_raw_data_as_integer_operand;
     "generator_rejects_missing_qualified_field" >::

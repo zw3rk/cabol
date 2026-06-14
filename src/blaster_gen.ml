@@ -1491,6 +1491,11 @@ let is_data_constr_field_int_function_name name =
   | "DATA-CONSTR-FIELD-INT" | "DATA_CONSTR_FIELD_INT" -> true
   | _ -> false
 
+let is_data_constr_field_bytes_function_name name =
+  match String.uppercase_ascii name with
+  | "DATA-CONSTR-FIELD-BYTES" | "DATA_CONSTR_FIELD_BYTES" -> true
+  | _ -> false
+
 let show_blaster_parameter_kind = function
   | BlasterParameterPubKeyHash -> "PUBKEY-HASH"
   | BlasterParameterBytes -> "BYTESTRING"
@@ -1618,6 +1623,33 @@ let lean_data_constr_field_data_expr name args =
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
            name)
 
+let lean_data_constr_field_bytes_expr name args =
+  match is_data_constr_field_bytes_function_name name, args with
+  | true, [data_arg; OpInteger index] when index >= 0 ->
+      Printf.sprintf "cabolDataConstrFieldBytes (%s) %d"
+        (lean_data_operand data_arg)
+        index
+  | true, [_; OpInteger _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be non-negative when used as a byte-string theorem operand"
+           name)
+  | true, [_; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as a byte-string theorem operand"
+           name)
+  | true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
+           name)
+  | false, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+           name)
+
 let lean_integer_function_expr name args =
   match (is_data_constr_tag_function_name name,
          is_data_constr_field_int_function_name name,
@@ -1655,22 +1687,27 @@ let lean_integer_function_expr name args =
            name)
 
 let lean_byte_function_expr name args =
-  match lean_hash_function_name name, is_serialise_data_function_name name, args with
-  | Some lean_name, _, [arg] ->
+  match (lean_hash_function_name name,
+         is_serialise_data_function_name name,
+         is_data_constr_field_bytes_function_name name,
+         args) with
+  | Some lean_name, _, _, [arg] ->
       Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
-  | Some _, _, _ ->
+  | Some _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, true, [arg] ->
+  | None, true, _, [arg] ->
       Printf.sprintf "cabolSerialiseData (%s)" (lean_data_operand arg)
-  | None, true, _ ->
+  | None, true, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, false, _ ->
+  | None, false, true, _ ->
+      lean_data_constr_field_bytes_expr name args
+  | None, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2827,7 +2864,8 @@ let rec function_argument_placeholders operands =
                @ nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_data_constr_field_data_function_name name
-              || is_data_constr_field_int_function_name name ->
+              || is_data_constr_field_int_function_name name
+              || is_data_constr_field_bytes_function_name name ->
               let nested_bytes, nested_datas =
                 function_argument_placeholders args
               in
@@ -3473,6 +3511,31 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
              name)
       else
         List.iter (validate_data_like_function_argument program theorem) args
+  | None when is_data_constr_field_bytes_function_name name ->
+      (match args with
+       | [data_arg; OpInteger index] when index >= 0 ->
+           validate_data_like_function_argument program theorem data_arg
+       | [_; OpInteger _] ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s field index must be non-negative when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name)
+       | [_; _] ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s field index must be a non-negative integer literal when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name)
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
   | None ->
       validate_unsupported_operand_for_theorem program theorem ~operand
         ~expected
@@ -4944,6 +5007,11 @@ def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=
   match cabolDataConstrFieldData data index with
   | Data.I value => value
   | _ => 0
+
+def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
+  match cabolDataConstrFieldData data index with
+  | Data.B value => value
+  | _ => ""
 
 %s
 

@@ -509,14 +509,18 @@ generated `Spec.lean` / `Theorems.lean` text, manifest metadata, and
 focused Lake `CabolBlaster.Spec` / `CabolBlaster.Obligations`
 typechecking. `FUNCTION DATA-CONSTR-FIELD-DATA(data, index)` and
 `FUNCTION DATA-CONSTR-FIELD-INT(data, index)` now lower as Data and
-Integer theorem operands respectively; the generator validates a
-Data-compatible source plus a non-negative integer-literal index,
+Integer theorem operands respectively, and
+`FUNCTION DATA-CONSTR-FIELD-BYTES(data, index)` lowers in byte-like
+theorem operand positions (`BYTESTRING`, `PUBKEY-HASH`, `TOKEN-NAME`,
+`SCRIPT-HASH`, and `DATUM-HASH`); the generator validates a
+Data-compatible source plus a non-negative integer-literal index and
 supports nested uses such as `FUNCTION DATA-CONSTR-TAG(FUNCTION
-DATA-CONSTR-FIELD-DATA(...))`, emits shared
+DATA-CONSTR-FIELD-DATA(...))` and hash functions over
+`DATA-CONSTR-FIELD-BYTES(...)`. It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
-the `blaster_data_field_function_theorem_test` fixture covers generated
-Lean, manifest metadata, and focused Lake Spec/Obligations
-typechecking.
+`cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`
+and `blaster_byte_field_function_theorem_test` fixtures cover generated
+Lean, manifest metadata, and focused Lake Spec/Obligations typechecking.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics

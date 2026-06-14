@@ -2299,6 +2299,80 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster data-field-function theorem fixture generation${NC}"
 
+byte_field_function_src="test/contracts/blaster_byte_field_function_theorem_test.cabol"
+byte_field_function_uplc="$TMPDIR/blaster_byte_field_function_theorem_test.uplc"
+byte_field_function_project="$TMPDIR/blaster-byte-field-function"
+byte_field_function_spec="$byte_field_function_project/CabolBlaster/Spec.lean"
+byte_field_function_theorems="$byte_field_function_project/CabolBlaster/Theorems.lean"
+byte_field_function_manifest="$byte_field_function_project/manifest.json"
+
+"$CABOL" compile "$byte_field_function_src" -o "$byte_field_function_uplc" --blaster "$byte_field_function_project" >/dev/null
+
+for path in \
+  "$byte_field_function_project/lakefile.lean" \
+  "$byte_field_function_project/lean-toolchain" \
+  "$byte_field_function_project/CabolBlaster.lean" \
+  "$byte_field_function_project/artifacts/blaster_byte_field_function_theorem_test.uplc" \
+  "$byte_field_function_project/artifacts/blaster_byte_field_function_theorem_test.flat" \
+  "$byte_field_function_project/artifacts/blaster_byte_field_function_theorem_test.single-cbor.hex" \
+  "$byte_field_function_spec" \
+  "$byte_field_function_theorems" \
+  "$byte_field_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster byte-field-function artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=' \
+  'def cabolBytes_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__1_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'cabolDataConstrFieldBytes (cabolData_expected_redeemer_of_spend_redeemer ctx) 1' \
+  'def cabolBytes_function_blake2b_224_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__1__ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'blake2b_224 (cabolBytes_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__1_ ctx)' \
+  'def cabolScriptHash_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : ScriptHash :=' \
+  'def cabolTokenName_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__2_ (ctx : ScriptContext) : TokenName :=' \
+  'def cabolDatumHash_function_blake2b_256_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__3__ (ctx : ScriptContext) : DatumHash :=' \
+  'def cabolPubKeyHash_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__4_ (ctx : ScriptContext) : PubKeyHash :='
+do
+  if ! grep -qF -- "$expected" "$byte_field_function_spec"; then
+    echo -e "${RED}missing byte-field-function Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$byte_field_function_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem function_derived_byte_fields_accept' \
+  'OUTPUTS AT SCRIPT-HASH FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0) CONTAINING ASSET FUNCTION BLAKE2B-224(FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 1)) FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 2) COUNT 1 AND OUTPUTS AT SCRIPT-HASH "abcd" WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 3)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 4) THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetCount (cabolScriptHash_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0_ ctx) (cabolBytes_function_blake2b_224_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__1__ ctx) (cabolTokenName_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__2_ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount "abcd" (cabolDatumHash_function_blake2b_256_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__3__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__4_ ctx) ctx ->'
+do
+  if ! grep -qF -- "$expected" "$byte_field_function_theorems"; then
+    echo -e "${RED}missing byte-field-function Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$byte_field_function_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-BYTE-FIELD-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_byte_field_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_byte_field_function_theorem_test.cabol"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0) CONTAINING ASSET FUNCTION BLAKE2B-224(FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 1)) FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 2) COUNT 1 AND OUTPUTS AT SCRIPT-HASH \"abcd\" WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 3)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 4) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "function_derived_byte_fields_accept"'
+do
+  if ! grep -qF -- "$expected" "$byte_field_function_manifest"; then
+    echo -e "${RED}missing byte-field-function manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$byte_field_function_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster byte-field-function theorem fixture generation${NC}"
+
 output_asset_predicate_src="test/contracts/blaster_output_asset_predicate_accepts_theorem_test.cabol"
 output_asset_predicate_uplc="$TMPDIR/blaster_output_asset_predicate_accepts_theorem_test.uplc"
 output_asset_predicate_project="$TMPDIR/blaster-output-asset-predicate-accepts"
@@ -14940,6 +15014,10 @@ echo -e "${GREEN}✓ Blaster Lake function-integer spec/obligations build${NC}"
 run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake data-field-function spec/obligations build${NC}"
+
+run_lake_project_targets "$byte_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake byte-field-function spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 

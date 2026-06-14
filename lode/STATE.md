@@ -507,10 +507,15 @@ Current 2026-06-05 syntax / maintenance round:
     focused Lake `CabolBlaster.Spec` / `CabolBlaster.Obligations`
     typecheck. `FUNCTION DATA-CONSTR-FIELD-DATA(data, index)` and
     `FUNCTION DATA-CONSTR-FIELD-INT(data, index)` lower as Data and
-    Integer theorem operands when the source is Data-compatible and
-    the index is a non-negative integer literal, including nested
-    field extraction under `FUNCTION DATA-CONSTR-TAG(...)`; the
-    data-field-function fixture covers generated Lean text, manifest
+    Integer theorem operands, and
+    `FUNCTION DATA-CONSTR-FIELD-BYTES(data, index)` lowers in byte-like
+    theorem operand positions (`BYTESTRING`, `PUBKEY-HASH`,
+    `TOKEN-NAME`, `SCRIPT-HASH`, and `DATUM-HASH`), when the source is
+    Data-compatible and the index is a non-negative integer literal.
+    Nested field extraction under `FUNCTION DATA-CONSTR-TAG(...)` and
+    hash functions over `DATA-CONSTR-FIELD-BYTES(...)` are covered by
+    generator unit tests; the data-field-function and
+    byte-field-function fixtures cover generated Lean text, manifest
     metadata, and focused Lake Spec/Obligations typechecking.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
