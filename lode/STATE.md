@@ -1326,7 +1326,10 @@ Current 2026-06-05 syntax / maintenance round:
     Blaster project generation
     now rejects duplicate theorem names after Lean sanitization before
     emitting duplicate Lean declarations; manifest-only generation runs
-    the same theorem validation. Theorem validation errors for
+    the same theorem validation. It also rejects duplicate selected
+    binding names across `REFERENCE-SCRIPT-CONTROL` and
+    `REFERENCE-INPUT-CONTROL` before theorem operands can resolve by
+    declaration order. Theorem validation errors for
     duplicate Lean names, explicit purpose mismatches, and
     current-purpose predicate mismatches include CABOL source spans.
     Plain `make test-blaster` also parses every generated

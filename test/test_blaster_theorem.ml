@@ -1686,6 +1686,45 @@ END-THEOREM.
 END CONTRACT BLASTER-BAD-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
+let duplicate_selected_binding_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-DUPLICATE-SELECTED-BINDING-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT COLLISION ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT COLLISION ASSIGN TO
+        UTXO-REFERENCE "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999#2".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-HAS-COLLISION.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH COLLISION COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-DUPLICATE-SELECTED-BINDING-THEOREM-TEST.
+|}
+
 let selected_reference_input_circular_filter_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
@@ -9503,6 +9542,13 @@ let test_generated_selected_reference_input_whole_datum _ =
     "cabolCurrentRedeemerIs (cabolData_price_feed ctx) ctx";
   assert_not_contains spec "opaque cabolData_price_feed"
 
+let test_generator_rejects_duplicate_selected_binding _ =
+  let program = parse duplicate_selected_binding_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem selected binding COLLISION is declared more than once (COLLISION as SCRIPT-HASH, COLLISION as UTXO-REFERENCE); selected theorem operands must be unambiguous")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_selected_reference_input_bad_asset_filter _ =
   let program = parse selected_reference_input_bad_asset_filter_contract in
   assert_raises
@@ -12465,6 +12511,8 @@ let suite =
       test_generated_filtered_selected_reference_input_fields;
     "generated_selected_reference_input_whole_datum" >::
       test_generated_selected_reference_input_whole_datum;
+    "generator_rejects_duplicate_selected_binding" >::
+      test_generator_rejects_duplicate_selected_binding;
     "generator_rejects_selected_reference_input_bad_asset_filter" >::
       test_generator_rejects_selected_reference_input_bad_asset_filter;
     "generator_rejects_selected_reference_input_circular_filter" >::

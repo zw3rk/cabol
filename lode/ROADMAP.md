@@ -403,7 +403,10 @@ time preparing recursive UPLC list walkers.
 The generator rejects duplicate theorem names after Lean sanitization,
 so source-level theorem naming problems fail before Lake sees
 duplicate declarations; manifest-only generation runs the same theorem
-validation. The same validation path now appends CABOL source spans to
+validation. It also rejects duplicate selected binding names across
+`REFERENCE-SCRIPT-CONTROL` and `REFERENCE-INPUT-CONTROL` before theorem
+operands can resolve by declaration order. The same validation path now
+appends CABOL source spans to
 duplicate-name, theorem-purpose mismatch, current-purpose predicate
 mismatch, and unsupported theorem operand errors, so users can jump
 directly to the offending `THEOREM` block before inspecting generated

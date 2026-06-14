@@ -1217,6 +1217,33 @@ let show_select_address_kind = function
   | SelectScriptAddress -> "ADDRESS AT SCRIPT-HASH"
   | SelectKeyAddress -> "ADDRESS AT KEY-HASH"
 
+let selected_binding_declarations program =
+  let from_selector = function
+    | SelectScript (name, _) -> Some (name, "SCRIPT-HASH")
+    | SelectKeyHash (name, _) -> Some (name, "KEY-HASH")
+    | SelectBytes (name, kind, _) -> Some (name, show_select_bytes_kind kind)
+    | SelectData (name, _) -> Some (name, "DATUM")
+    | SelectAddress (name, kind, _) ->
+        Some (name, show_select_address_kind kind)
+    | SelectUtxo (name, _) -> Some (name, "UTXO-REFERENCE")
+    | SelectReferenceInput (name, _, _) -> Some (name, "REFERENCE-INPUT")
+  in
+  List.filter_map from_selector program.environment.node.reference_scripts
+  @ List.filter_map from_selector program.environment.node.reference_inputs
+
+let validate_unique_selected_bindings program =
+  let seen = Hashtbl.create 16 in
+  selected_binding_declarations program
+  |> List.iter (fun (name, kind) ->
+       let key = String.uppercase_ascii name in
+       match Hashtbl.find_opt seen key with
+       | None -> Hashtbl.add seen key (name, kind)
+       | Some (first_name, first_kind) ->
+           failwith
+             (Printf.sprintf
+                "Blaster theorem selected binding %s is declared more than once (%s as %s, %s as %s); selected theorem operands must be unambiguous"
+                key first_name first_kind name kind))
+
 type selected_binding_kind =
   | SelectedUtxoRef
   | SelectedScriptHash
@@ -3023,6 +3050,7 @@ let validate_theorem_generation_operands program =
 
 let validate_theorem_generation program =
   validate_theorems program;
+  validate_unique_selected_bindings program;
   validate_theorem_generation_operands program
 
 let spec_source ~program =
