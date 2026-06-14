@@ -911,7 +911,8 @@ states `IF SCRIPT ACCEPTS THEN CURRENT-VOTER IS VOTE-VOTER`, and
 reaches Blaster `Valid` under Lake. This adds strict proof coverage for
 the top-level current-voter linkage binding.
 The strict smoke script proves the
-deadline/time-range acceptance, redeemer-tag acceptance,
+deadline/time-range acceptance, predicate-only validity-range antecedent
+acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
 redeemer-field integer-comparison acceptance, whole-redeemer equality
 safety, current-policy-id acceptance, current-cert-index acceptance,
@@ -1000,6 +1001,7 @@ available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
 generates `blaster_deadline_accepts_theorem_test` and
+`blaster_range_accepts_theorem_test`, and
 `blaster_transaction_fee_accepts_theorem_test`, and
 `blaster_transaction_fee_compare_accepts_theorem_test`, and
 `blaster_transaction_fee_upper_bound_accepts_theorem_test`, and
@@ -1049,12 +1051,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all forty-nine
-projects, thereby validating forty-nine validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all fifty
+projects, thereby validating fifty validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the forty-nine smoke labels for focused Lake runs during proof work.
+the fifty smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence
@@ -1062,7 +1064,12 @@ recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
 `blaster_deadline_accepts_theorem_test`; the theorem build reported
-`✅ Valid`. Evidence recorded 2026-06-07: the same focused command with
+`✅ Valid`. Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_range_accepts_theorem_test` with prep fuel 10000 and solver
+timeout 3 built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+build reported `✅ Valid` for a predicate-only validity-range antecedent
+implying acceptance. Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=redeemer-tag-accepts` built all four generated Lean
 modules for `blaster_redeemer_tag_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-redeemer constructor-tag

@@ -961,7 +961,8 @@ Current 2026-06-05 syntax / maintenance round:
     strict proof coverage for the top-level current-voter linkage
     binding.
     The strict smoke script
-    proves the deadline/time-range acceptance, redeemer-tag acceptance,
+    proves the deadline/time-range acceptance, predicate-only
+    validity-range antecedent acceptance, redeemer-tag acceptance,
     redeemer-field-tag acceptance, redeemer-field-equality acceptance,
     redeemer-field integer-comparison acceptance, whole-redeemer
     equality safety, current-policy-id acceptance, current-cert-index
@@ -1151,6 +1152,7 @@ Current 2026-06-05 syntax / maintenance round:
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
     routine strict proof gate: it generates
     `blaster_deadline_accepts_theorem_test`,
+    `blaster_range_accepts_theorem_test`,
     `blaster_transaction_fee_accepts_theorem_test`,
     `blaster_transaction_fee_compare_accepts_theorem_test`,
     `blaster_transaction_fee_upper_bound_accepts_theorem_test`,
@@ -1200,12 +1202,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    forty-nine projects, which validates forty-nine validator-backed
+    fifty projects, which validates fifty validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the forty-nine smoke labels) to run one focused strict project when
+    of the fifty smoke labels) to run one focused strict project when
     investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
     print the generated strict-smoke label list without requiring a
     built `cabol` executable or invoking Lake. Verified 2026-06-07: with ambient
@@ -1214,7 +1216,12 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
     build reported `✅ Valid` for the generated deadline acceptance
-    theorem. Verified 2026-06-07 as well:
+    theorem. Verified 2026-06-14: a direct manifest run for
+    `blaster_range_accepts_theorem_test` with prep fuel 10000 and solver
+    timeout 3 built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+    build reported `✅ Valid` for a predicate-only validity-range
+    antecedent implying acceptance. Verified 2026-06-07 as well:
     `BLASTER_SMOKE_CASES=redeemer-tag-accepts
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_redeemer_tag_accepts_theorem_test`; the theorem
