@@ -1360,7 +1360,9 @@ Current 2026-06-05 syntax / maintenance round:
     VALID LEDGER CONTEXT` status, accepts-implies vs
     predicates-imply-accepts direction, conclusion text, and predicate
     text), records unique explicit theorem parameter metadata under
-    `theoremParameters`, records the CABOL source filename under
+    `theoremParameters`, with the shared manifest validator checking
+    that the top-level registry matches the deduplicated per-theorem
+    parameter metadata, records the CABOL source filename under
     `source.filename`, records the prepared module as
     `lean.prepared`, records the obligations module as
     `lean.obligations`, and generated `CabolBlaster.lean` imports
@@ -1425,8 +1427,10 @@ Current 2026-06-05 syntax / maintenance round:
     `manifest.json` and checks theorem registry consistency between
     `theorems`, `sourceTheorems`, `theoremDeclarations`, and
     `theoremDiagnostics`, including source-location agreement, via
-    `scripts/validate_blaster_manifest.py`, so manifest field
-    assertions are backed by a whole-corpus metadata validity check.
+    `scripts/validate_blaster_manifest.py`, and checks
+    `theoremParameters` against per-theorem parameter metadata, so
+    manifest field assertions are backed by a whole-corpus metadata
+    validity check.
     Generated Blaster projects now
     include a `README.md` runbook listing source theorem names, Lean
     theorem names, source locations, generated artifacts, default

@@ -64,6 +64,39 @@ def validate_source_location(location, label):
         fail(f"{label} sourceLocation columnEnd must be >= columnStart")
 
 
+def validate_parameter(parameter, label):
+    if not isinstance(parameter, dict):
+        fail(f"{label} parameter entry must be an object")
+
+    normalized = {}
+    for key in ("name", "usage", "leanName", "leanType"):
+        value = parameter.get(key)
+        if not isinstance(value, str) or not value:
+            fail(f"{label} parameter {key} must be a non-empty string")
+        normalized[key] = value
+
+    return (
+        normalized["name"].upper(),
+        normalized["usage"],
+        normalized["leanName"],
+        normalized["leanType"],
+    )
+
+
+def parameter_registry(parameters, label):
+    if not isinstance(parameters, list):
+        fail(f"{label} parameters must be a list")
+
+    by_name = {}
+    for parameter in parameters:
+        key = validate_parameter(parameter, label)
+        name_key = key[0]
+        if name_key in by_name:
+            fail(f"{label} parameter {parameter.get('name')!r} is duplicated")
+        by_name[name_key] = key
+    return by_name
+
+
 def validate_manifest(manifest):
     if not isinstance(manifest, dict):
         fail("manifest root must be an object")
@@ -75,6 +108,7 @@ def validate_manifest(manifest):
     source_theorems = list_member(manifest, "sourceTheorems")
     declarations = list_member(manifest, "theoremDeclarations")
     diagnostics = list_member(manifest, "theoremDiagnostics")
+    theorem_parameters = list_member(manifest, "theoremParameters")
 
     source_by_name = unique_by_theorem(source_theorems, "sourceTheorems")
     declaration_by_name = unique_by_theorem(
@@ -94,6 +128,7 @@ def validate_manifest(manifest):
                 f"do not match theorems {sorted(expected_names)!r}"
             )
 
+    source_parameter_registry = {}
     for theorem, source in source_by_name.items():
         lean_name = source.get("leanName")
         if not isinstance(lean_name, str) or not lean_name:
@@ -111,6 +146,19 @@ def validate_manifest(manifest):
         source_diagnostic = object_member(source, "diagnostics")
         if source_diagnostic.get("module") != "CabolBlaster.Obligations":
             fail(f"source theorem {theorem!r} has bad diagnostics module")
+
+        source_parameters = parameter_registry(
+            source.get("parameters"),
+            f"source theorem {theorem!r}",
+        )
+        for name_key, parameter in source_parameters.items():
+            existing = source_parameter_registry.get(name_key)
+            if existing is not None and existing != parameter:
+                fail(
+                    f"source theorem {theorem!r} parameter "
+                    f"{parameter[0]!r} conflicts with another theorem"
+                )
+            source_parameter_registry[name_key] = parameter
 
         declaration = declaration_by_name[theorem]
         declaration_location = declaration.get("sourceLocation")
@@ -139,6 +187,13 @@ def validate_manifest(manifest):
                 fail(f"source theorem {theorem!r} diagnostics missing {key}")
             if diagnostic.get(key) != value:
                 fail(f"theorem diagnostic {theorem!r} {key} mismatch")
+
+    top_parameter_registry = parameter_registry(
+        theorem_parameters, "manifest theoremParameters")
+    if top_parameter_registry != source_parameter_registry:
+        fail(
+            "manifest theoremParameters do not match sourceTheorems parameters"
+        )
 
 
 def load_manifest(path):

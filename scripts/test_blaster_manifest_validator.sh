@@ -59,7 +59,23 @@ cat > "$valid_manifest" <<'JSON'
         "hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses",
         "goal": "cabolBlasterDiagnostic_accept_success_is_true_goal",
         "obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"
-      }
+      },
+      "parameters": [
+        {
+          "name": "EXPECTED-SIGNER",
+          "usage": "PUBKEY-HASH",
+          "leanName": "cabolPubKeyHash_expected_signer",
+          "leanType": "PubKeyHash"
+        }
+      ]
+    }
+  ],
+  "theoremParameters": [
+    {
+      "name": "EXPECTED-SIGNER",
+      "usage": "PUBKEY-HASH",
+      "leanName": "cabolPubKeyHash_expected_signer",
+      "leanType": "PubKeyHash"
     }
   ],
   "theoremDeclarations": [
@@ -124,6 +140,24 @@ if "$PYTHON3" "$VALIDATOR" "$bad_registry" >"$tmpdir/bad-registry.out" 2>&1; the
 fi
 bad_registry_output=$(cat "$tmpdir/bad-registry.out")
 assert_contains "$bad_registry_output" "do not match theorems"
+
+bad_parameters="$tmpdir/bad-parameters.json"
+"$PYTHON3" - "$valid_manifest" "$bad_parameters" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["theoremParameters"][0]["leanType"] = "Data"
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_parameters" >"$tmpdir/bad-parameters.out" 2>&1; then
+  fail "validator accepted mismatched theorem parameter metadata"
+fi
+bad_parameters_output=$(cat "$tmpdir/bad-parameters.out")
+assert_contains "$bad_parameters_output" "theoremParameters do not match"
 
 bad_location="$tmpdir/bad-location.json"
 "$PYTHON3" - "$valid_manifest" "$bad_location" <<'PY'

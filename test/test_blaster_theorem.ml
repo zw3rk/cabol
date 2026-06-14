@@ -9367,6 +9367,28 @@ let test_generated_external_parameter_theorem _ =
       ~cbor_file:"artifacts/blaster_external_parameter_test.single-cbor.hex"
   in
   assert_valid_json manifest;
+  let manifest_json = parse_json manifest in
+  let source_parameter_entries =
+    manifest_json
+    |> single_source_theorem
+    |> json_list_member "parameters"
+  in
+  let top_parameter_entries =
+    json_list_member "theoremParameters" manifest_json
+  in
+  assert_equal 9 (List.length source_parameter_entries);
+  assert_equal source_parameter_entries top_parameter_entries;
+  (match top_parameter_entries with
+   | first_parameter :: _ ->
+       assert_equal "EXPECTED-SIGNER"
+         (json_string_member "name" first_parameter);
+       assert_equal "PUBKEY-HASH"
+         (json_string_member "usage" first_parameter);
+       assert_equal "cabolPubKeyHash_expected_signer"
+         (json_string_member "leanName" first_parameter);
+       assert_equal "PubKeyHash"
+         (json_string_member "leanType" first_parameter)
+   | [] -> assert_failure "expected generated theorem parameters");
   assert_contains rendered
     "PARAMETER EXPECTED-SIGNER USAGE PUBKEY-HASH.";
   assert_contains rendered

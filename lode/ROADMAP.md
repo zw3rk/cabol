@@ -94,6 +94,8 @@ external theorem parameters are available inside a `THEOREM` block as
 `opaque` Lean declarations and are recorded in `manifest.json` with
 source usage, generated Lean name, and Lean type both in per-theorem
 source entries and in the top-level `theoremParameters` registry,
+with the shared manifest validator checking that the top-level
+registry matches the deduplicated per-theorem parameter metadata,
 while undeclared unresolved operands remain actionable generator
 errors. Regression tests cover incompatible duplicate `PARAMETER`
 declarations, compatible duplicate declarations inside the same
