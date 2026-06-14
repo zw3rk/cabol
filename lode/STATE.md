@@ -2065,8 +2065,11 @@ Current 2026-06-05 syntax / maintenance round:
     `make audit-cardano-ctf` now shares one upstream-to-local mapping
     table, requires every local CTF/bank defect transcription to close
     its in-source Blaster theorem with `END-THEOREM`, enforces the
-    defect-proof direction `THEN SCRIPT ACCEPTS.`, and still checks
-    that `scripts/test_blaster.sh` generates each transcription.
+    defect-proof direction `THEN SCRIPT ACCEPTS.`, still checks that
+    `scripts/test_blaster.sh` generates each transcription, and now
+    compiles every transcription with `cabol compile --blaster` so the
+    generated manifest must record the same source file, theorem name,
+    defect direction, and `THEN SCRIPT ACCEPTS` conclusion.
     `make audit-cardano-ctf-upstream` now fetches
     `https://github.com/Invariant-0/cardano-ctf` into a temporary
     checkout and runs the same upstream folder comparison.

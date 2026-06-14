@@ -231,6 +231,7 @@ test-blaster-manifest-runner: ## Validate manifest-driven Blaster Lake target ru
 	@./scripts/test_blaster_manifest_runner.sh
 
 audit-cardano-ctf: ## Audit local CTF CABOL defect transcriptions; set CARDANO_CTF_DIR for upstream comparison
+	@dune build src/cabol.exe
 	@./scripts/audit_cardano_ctf_corpus.sh
 
 audit-cardano-ctf-upstream: ## Fetch Invariant-0/cardano-ctf and audit local CABOL CTF transcriptions against it

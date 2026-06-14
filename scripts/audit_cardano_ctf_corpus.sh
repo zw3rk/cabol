@@ -18,11 +18,38 @@ REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 CONTRACT_DIR="$REPO_ROOT/test/contracts"
 BLASTER_SCRIPT="$REPO_ROOT/scripts/test_blaster.sh"
 CARDANO_CTF_DIR=${CARDANO_CTF_DIR:-}
+CABOL=${CABOL:-}
 
 fail() {
   echo -e "${RED}$*${NC}" >&2
   exit 1
 }
+
+if [ -z "$CABOL" ]; then
+  if [ -x "$REPO_ROOT/_build/default/src/cabol.exe" ]; then
+    CABOL="$REPO_ROOT/_build/default/src/cabol.exe"
+  elif [ -x "$REPO_ROOT/_build/install/default/bin/cabol" ]; then
+    CABOL="$REPO_ROOT/_build/install/default/bin/cabol"
+  else
+    fail "cabol exe not found; run 'dune build src/cabol.exe' first"
+  fi
+fi
+
+case "$CABOL" in
+  */*)
+    [ -x "$CABOL" ] || fail "cabol exe not executable at $CABOL"
+    ;;
+  *)
+    command -v "$CABOL" >/dev/null 2>&1 ||
+      fail "cabol command not found: $CABOL"
+    ;;
+esac
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/cabol-cardano-ctf-audit.XXXXXX")
+cleanup() {
+  rm -rf "$tmpdir"
+}
+trap cleanup EXIT
 
 ctf_mappings() {
   cat <<'EOF'
@@ -77,14 +104,49 @@ while IFS='|' read -r upstream file; do
     fail "missing VERIFICATION DIVISION in test/contracts/$file"
   grep -qF "BLASTER SECTION." "$path" ||
     fail "missing BLASTER SECTION in test/contracts/$file"
-  grep -Eq '^[[:space:]]*THEOREM [A-Z0-9-]+\.' "$path" ||
-    fail "missing in-source Blaster theorem in test/contracts/$file"
-  grep -Eq '^[[:space:]]*THEN SCRIPT ACCEPTS\.' "$path" ||
-    fail "missing defect-direction theorem conclusion in test/contracts/$file"
-  grep -Eq '^[[:space:]]*END-THEOREM\.' "$path" ||
-    fail "missing END-THEOREM in test/contracts/$file"
+  theorem_count=$(grep -Ec '^[[:space:]]*THEOREM [A-Z0-9-]+\.' "$path" || true)
+  [ "$theorem_count" -eq 1 ] ||
+    fail "expected exactly one in-source Blaster theorem in test/contracts/$file, got $theorem_count"
+  accepts_count=$(grep -Ec '^[[:space:]]*THEN SCRIPT ACCEPTS\.' "$path" || true)
+  [ "$accepts_count" -eq 1 ] ||
+    fail "expected exactly one defect-direction theorem conclusion in test/contracts/$file, got $accepts_count"
+  end_theorem_count=$(grep -Ec '^[[:space:]]*END-THEOREM\.' "$path" || true)
+  [ "$end_theorem_count" -eq 1 ] ||
+    fail "expected exactly one END-THEOREM in test/contracts/$file, got $end_theorem_count"
   grep -qF "$file" "$BLASTER_SCRIPT" ||
     fail "scripts/test_blaster.sh does not generate test/contracts/$file"
+
+  theorem_name=$(sed -nE 's/^[[:space:]]*THEOREM[[:space:]]+([A-Z0-9-]+)\..*/\1/p' "$path" | head -n 1)
+  [ -n "$theorem_name" ] ||
+    fail "could not extract theorem name from test/contracts/$file"
+
+  stem=${file%.cabol}
+  uplc="$tmpdir/$stem.uplc"
+  project="$tmpdir/$stem.blaster"
+  compile_log="$tmpdir/$stem.compile.log"
+  if ! (cd "$REPO_ROOT" &&
+      "$CABOL" compile "test/contracts/$file" -o "$uplc" --blaster "$project" >"$compile_log" 2>&1); then
+    sed 's/^/  /' "$compile_log" >&2
+    fail "Blaster generation failed for test/contracts/$file"
+  fi
+
+  manifest="$project/manifest.json"
+  [ -s "$manifest" ] ||
+    fail "Blaster generation did not write manifest for test/contracts/$file"
+  [ -s "$project/CabolBlaster/Theorems.lean" ] ||
+    fail "Blaster generation did not write Theorems.lean for test/contracts/$file"
+  [ -s "$project/CabolBlaster/Obligations.lean" ] ||
+    fail "Blaster generation did not write Obligations.lean for test/contracts/$file"
+  grep -qF "\"filename\": \"test/contracts/$file\"" "$manifest" ||
+    fail "manifest source filename mismatch for test/contracts/$file"
+  grep -qF "\"theorems\": [\"$theorem_name\"]" "$manifest" ||
+    fail "manifest theorem list mismatch for test/contracts/$file"
+  grep -qF "\"theorem\": \"$theorem_name\"" "$manifest" ||
+    fail "manifest source theorem entry missing for test/contracts/$file"
+  grep -qF '"direction": "predicates-imply-accepts"' "$manifest" ||
+    fail "manifest theorem direction mismatch for test/contracts/$file"
+  grep -qF "THEN SCRIPT ACCEPTS" "$manifest" ||
+    fail "manifest theorem conclusion is not defect-direction for test/contracts/$file"
 
   if [ -n "$CARDANO_CTF_DIR" ]; then
     [ -d "$CARDANO_CTF_DIR/$upstream" ] ||
@@ -114,4 +176,4 @@ $(find "$CARDANO_CTF_DIR" -mindepth 1 -maxdepth 1 -type d | sort)
 EOF
 fi
 
-echo -e "${GREEN}✓ audited ${checked} Cardano CTF CABOL defect transcriptions${NC}"
+echo -e "${GREEN}✓ audited ${checked} Cardano CTF CABOL defect transcriptions and Blaster manifests${NC}"
