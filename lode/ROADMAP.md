@@ -512,6 +512,14 @@ only when it equals selected UTxO `EXPECTED-UTXO`, states
 `CURRENT-SPENDING-UTXO IS EXPECTED-UTXO THEN SCRIPT ACCEPTS`, and
 reaches Blaster `Valid` under Lake. This adds strict proof coverage
 for current-spending-UTxO acceptance from selected-UTxO assumptions.
+`blaster_current_datum_accepts_theorem_test` is the forty-fifth strict
+validator-backed predicate proof target: the spending validator compares
+the whole raw datum and redeemer via `CALL "data-equals"`, states
+`IF SCRIPT ACCEPTS THEN CURRENT-DATUM IS EQ-REDEEMER`, and is wired into
+the strict smoke gate as `BLASTER_SMOKE_CASES=current-datum-accepts`.
+This adds strict proof coverage for whole-current-datum equality in the
+success-implies-predicate direction; the focused Lake validity evidence
+still needs to be recorded once a Lake runner is available.
 Generated Blaster selected-UTxO helpers now hex-decode the tx-id into
 binary `ByteString` data, matching runtime `SELECT UTXO-REFERENCE`
 semantics; keep the fixture's `PIC X(32) VALUE x"..."` shape as the
@@ -925,6 +933,7 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_redeemer_field_compare_accepts_theorem_test`, and
 `blaster_redeemer_field_upper_bound_accepts_theorem_test`, and
 `blaster_redeemer_equals_accepts_theorem_test`, and
+`blaster_current_datum_accepts_theorem_test`, and
 `blaster_policy_id_accepts_theorem_test`, and
 `blaster_cert_index_accepts_theorem_test`, and
 `blaster_cert_index_compare_accepts_theorem_test`, and
@@ -963,12 +972,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all forty-four
-projects, thereby validating forty-four validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all forty-five
+projects, thereby validating forty-five validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the forty-four smoke labels for focused Lake runs during proof work. Evidence
+the forty-five smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for

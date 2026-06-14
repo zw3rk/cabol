@@ -6656,6 +6656,45 @@ END-THEOREM.
 END CONTRACT BLASTER-REDEEMER-EQUALS-ACCEPTS-THEOREM-TEST.
 |}
 
+let current_datum_top_level_redeemer_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-DATUM-ACCEPTS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-SAME PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 EQ-DATUM.
+   05 EXPECTED-PAYLOAD USAGE DATA.
+01 EQ-REDEEMER.
+   05 ACTUAL-PAYLOAD USAGE DATA.
+01 EQ-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    CALL "data-equals"
+       USING EQ-DATUM EQ-REDEEMER
+       RETURNING WS-SAME.
+    IF WS-SAME IS EQUAL TO 1
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "datum mismatch"
+    END-IF.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ACCEPTS-IMPLIES-DATUM-EQUALS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-DATUM IS EQ-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-DATUM-ACCEPTS-THEOREM-TEST.
+|}
+
 let current_redeemer_bad_top_level_context_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CURRENT-REDEEMER-BAD-CONTEXT-OPERAND-THEOREM-TEST.
@@ -7857,6 +7896,28 @@ let test_generated_current_redeemer_top_level_datum _ =
   assert_contains lean
     "cabolCurrentRedeemerIs (cabolData_eq_datum ctx) ctx";
   assert_not_contains spec "opaque cabolData_eq_datum"
+
+let test_generated_current_datum_top_level_redeemer _ =
+  let program = parse current_datum_top_level_redeemer_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_current_datum_accepts_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered "CURRENT-DATUM IS EQ-REDEEMER";
+  assert_contains spec
+    "def cabolData_eq_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec "ctx.scriptContextRedeemer";
+  assert_contains spec
+    "def cabolCurrentDatumIs (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "match cabolSpendingDatum ctx with";
+  assert_contains lean
+    "cabolCurrentDatumIs (cabolData_eq_redeemer ctx) ctx";
+  assert_not_contains spec "opaque cabolData_eq_redeemer"
 
 let test_generator_rejects_current_redeemer_context_operand _ =
   let program = parse current_redeemer_bad_top_level_context_contract in
@@ -11423,6 +11484,8 @@ let suite =
       test_generator_rejects_current_redeemer_policy_id_operand;
     "generated_current_redeemer_top_level_datum" >::
       test_generated_current_redeemer_top_level_datum;
+    "generated_current_datum_top_level_redeemer" >::
+      test_generated_current_datum_top_level_redeemer;
     "generator_rejects_current_redeemer_context_operand" >::
       test_generator_rejects_current_redeemer_context_operand;
     "generator_rejects_selected_datum_as_integer" >::
