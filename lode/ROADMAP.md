@@ -95,7 +95,11 @@ external theorem parameters are available inside a `THEOREM` block as
 source usage, generated Lean name, and Lean type both in per-theorem
 source entries and in the top-level `theoremParameters` registry,
 while undeclared unresolved operands remain actionable generator
-errors. `ADDRESS` parameters intentionally record Lean type `Data`
+errors. Regression tests cover incompatible duplicate `PARAMETER`
+declarations plus collisions with selected bindings and theorem
+linkage fields, so these cases fail before ambiguous Lean opaques or
+manifest entries are emitted. `ADDRESS` parameters intentionally
+record Lean type `Data`
 because the generated address predicates decode the address from
 Plutus `Data`, and the same address parameters are valid anywhere a
 theorem predicate expects a raw Plutus `Data` operand. Generated

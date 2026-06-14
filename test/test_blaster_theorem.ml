@@ -179,6 +179,68 @@ END-THEOREM.
 
 |}
 
+let external_parameter_duplicate_incompatible_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-DUPLICATE-INCOMPATIBLE.
+   FOR SPENDING.
+   PARAMETER MIN-FEE USAGE INTEGER.
+   PARAMETER MIN-FEE USAGE BYTESTRING.
+   IF TRANSACTION FEE IS MIN-FEE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let external_parameter_selected_collision_theorem = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-EXTERNAL-PARAMETER-SELECTED-COLLISION.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef14".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-SELECTED-COLLISION.
+   FOR SPENDING.
+   PARAMETER POOL-SCRIPT USAGE SCRIPT-HASH.
+   IF OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-EXTERNAL-PARAMETER-SELECTED-COLLISION.
+|}
+
+let external_parameter_linkage_collision_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-LINKAGE-COLLISION.
+   FOR SPENDING.
+   PARAMETER BENEFICIARY-PKH USAGE PUBKEY-HASH.
+   IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let range_accepts_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-RANGE-ACCEPTS-THEOREM-TEST.
@@ -8868,6 +8930,28 @@ let test_generator_rejects_external_parameter_datum_hash_bad_kind _ =
     "Blaster theorem EXTERNAL-PARAMETER-DATUM-HASH-BAD-KIND: parameter EXPECTED-DATUM-HASH is declared USAGE BYTESTRING, but is used as DatumHash (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_external_parameter_duplicate_incompatible _ =
+  let program =
+    parse (base_contract external_parameter_duplicate_incompatible_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-DUPLICATE-INCOMPATIBLE: parameter MIN-FEE is declared USAGE BYTESTRING, but MIN-FEE was already declared USAGE INTEGER; theorem parameter names must be globally compatible (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_external_parameter_selected_collision _ =
+  let program = parse external_parameter_selected_collision_theorem in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-SELECTED-COLLISION: parameter POOL-SCRIPT collides with selected binding SCRIPT-HASH; rename the parameter or the selected binding (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_external_parameter_linkage_collision _ =
+  let program =
+    parse (base_contract external_parameter_linkage_collision_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-LINKAGE-COLLISION: parameter BENEFICIARY-PKH collides with a theorem linkage field; rename the parameter or qualify the linkage field (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_external_parameter_address_can_be_data _ =
   let program =
     parse (base_contract external_parameter_address_as_data_theorem)
@@ -13362,6 +13446,12 @@ let suite =
       test_generator_rejects_external_parameter_address_bad_kind;
     "generator_rejects_external_parameter_datum_hash_bad_kind" >::
       test_generator_rejects_external_parameter_datum_hash_bad_kind;
+    "generator_rejects_external_parameter_duplicate_incompatible" >::
+      test_generator_rejects_external_parameter_duplicate_incompatible;
+    "generator_rejects_external_parameter_selected_collision" >::
+      test_generator_rejects_external_parameter_selected_collision;
+    "generator_rejects_external_parameter_linkage_collision" >::
+      test_generator_rejects_external_parameter_linkage_collision;
     "generated_external_parameter_address_can_be_data" >::
       test_generated_external_parameter_address_can_be_data;
     "generator_rejects_external_parameter_bytes_as_data" >::

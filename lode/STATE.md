@@ -2062,6 +2062,10 @@ Current 2026-06-05 syntax / maintenance round:
     locks the exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
     `Lean-blaster` source revisions used by generated Lake projects, and
     `checks.blaster-source-pins` verifies those lock entries.
+    Explicit theorem `PARAMETER` validation has regression coverage for
+    incompatible duplicate declarations plus collisions with selected
+    bindings and theorem linkage fields, preventing ambiguous generated
+    Lean opaques and manifest metadata.
     `make audit-cardano-ctf` now shares one upstream-to-local mapping
     table, requires every local CTF/bank defect transcription to close
     its in-source Blaster theorem with `END-THEOREM`, enforces the
