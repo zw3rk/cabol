@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 298 unit/regression test contracts in
+2 at top-level + 299 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -507,7 +507,8 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash count predicate-accepts,
     script-hash lovelace thresholds/totals and predicate-accepts,
     script-hash asset-total predicate-accepts,
-    reference-inputs-at-script, selected-reference compare-filter,
+    reference-inputs-at-script, selected-reference compare-filter
+    accept/predicate,
     selected-reference whole-datum,
     current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum, current-datum,
