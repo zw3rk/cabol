@@ -1206,7 +1206,9 @@ Current 2026-06-05 syntax / maintenance round:
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
     of the forty-nine smoke labels) to run one focused strict project when
-    investigating Lake performance. Verified 2026-06-07: with ambient
+    investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
+    print the generated strict-smoke label list without requiring a
+    built `cabol` executable or invoking Lake. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

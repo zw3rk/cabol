@@ -15,28 +15,35 @@ NC='\033[0m'
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 
-if [ -n "${CABOL:-}" ]; then
-  :
-elif [ -x "$REPO_ROOT/_build/default/src/cabol.exe" ]; then
-  CABOL="$REPO_ROOT/_build/default/src/cabol.exe"
-elif [ -x "$REPO_ROOT/_build/install/default/bin/cabol" ]; then
-  CABOL="$REPO_ROOT/_build/install/default/bin/cabol"
-else
-  echo -e "${RED}cabol exe not found; run 'dune build' first${NC}" >&2
-  exit 1
-fi
-
-if [ ! -x "$CABOL" ]; then
-  echo -e "${RED}cabol exe not executable at $CABOL${NC}" >&2
-  exit 1
-fi
-
 BLASTER_SMOKE_CASES=${BLASTER_SMOKE_CASES:-all}
-BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
+LIST_SMOKE_CASES=0
+if [ "$BLASTER_SMOKE_CASES" = "list" ]; then
+  LIST_SMOKE_CASES=1
+fi
 
-if [ ! -x "$BLASTER_MANIFEST_RUNNER" ]; then
-  echo -e "${RED}Blaster manifest runner not executable:${NC} $BLASTER_MANIFEST_RUNNER" >&2
-  exit 1
+if [ "$LIST_SMOKE_CASES" -eq 0 ]; then
+  if [ -n "${CABOL:-}" ]; then
+    :
+  elif [ -x "$REPO_ROOT/_build/default/src/cabol.exe" ]; then
+    CABOL="$REPO_ROOT/_build/default/src/cabol.exe"
+  elif [ -x "$REPO_ROOT/_build/install/default/bin/cabol" ]; then
+    CABOL="$REPO_ROOT/_build/install/default/bin/cabol"
+  else
+    echo -e "${RED}cabol exe not found; run 'dune build' first${NC}" >&2
+    exit 1
+  fi
+
+  if [ ! -x "$CABOL" ]; then
+    echo -e "${RED}cabol exe not executable at $CABOL${NC}" >&2
+    exit 1
+  fi
+
+  BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
+
+  if [ ! -x "$BLASTER_MANIFEST_RUNNER" ]; then
+    echo -e "${RED}Blaster manifest runner not executable:${NC} $BLASTER_MANIFEST_RUNNER" >&2
+    exit 1
+  fi
 fi
 
 case_requested() {
@@ -71,6 +78,10 @@ build_smoke() {
   local project=$4
 
   known_cases+=("$label")
+
+  if [ "$LIST_SMOKE_CASES" -eq 1 ]; then
+    return 0
+  fi
 
   if ! case_requested "$label"; then
     return 0
@@ -382,6 +393,12 @@ build_smoke \
   "$REPO_ROOT/test/contracts/blaster_voter_current_voter_accepts_theorem_test.cabol" \
   "blaster_voter_current_voter_accepts_theorem_test" \
   "$TMPDIR/blaster-voter-current-voter-accepts-smoke"
+
+if [ "$LIST_SMOKE_CASES" -eq 1 ]; then
+  IFS=,
+  echo "${known_cases[*]}"
+  exit 0
+fi
 
 if [ "$ran_case" -eq 0 ]; then
   echo -e "${RED}no strict Blaster smoke cases matched:${NC} $BLASTER_SMOKE_CASES" >&2

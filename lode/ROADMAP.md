@@ -1054,7 +1054,10 @@ projects, thereby validating forty-nine validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the forty-nine smoke labels for focused Lake runs during proof work. Evidence
+the forty-nine smoke labels for focused Lake runs during proof work.
+Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
+label list without requiring a built `cabol` executable or invoking
+Lake. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -1381,7 +1384,8 @@ dependencies.
   of representative production shapes, not as release blockers.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Todo reaffirmed 2026-06-14:
+  for the CTF transcode track. Todo reaffirmed 2026-06-14 and kept
+  here as the authoritative todo-list item:
   transcode the upstream Invariant-0 Cardano CTF challenges to CABOL,
   audit every upstream challenge folder, including the original CTF
   levels, the bank series, and any future upstream additions, and prove
