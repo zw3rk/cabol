@@ -442,12 +442,13 @@ fallback, and the `BLASTER_LAKE_TIMEOUT_SECONDS` timeout knob. Each
 module/name and generated diagnostic hypotheses/goal/obligation
 module/name metadata, so proof automation can resolve a source theorem
 without cross-referencing the top-level registry arrays. The top-level
-registry arrays intentionally carry the same module/name metadata, so
-tools can start from either the source-theorem view or the registry
-view. Generator tests parse representative manifests and assert
-`sourceTheorems` location metadata as structured JSON, including
-filename plus line/column span fields, and assert top-level declaration
-and diagnostic module/name metadata.
+registry arrays intentionally carry the same module/name and
+source-location metadata, so tools can start from either the
+source-theorem view or the registry view. Generator tests parse
+representative manifests and assert `sourceTheorems`,
+`theoremDeclarations`, and `theoremDiagnostics` location metadata as
+structured JSON, including filename plus line/column span fields, and
+assert top-level declaration and diagnostic module/name metadata.
 `scripts/run_blaster_manifest.sh` is the
 manifest-driven runner for that field, with dry-run support, optional
 target overrides, per-Lake-command timeout, and the same `nix develop
@@ -492,7 +493,8 @@ instead of falling through to the generic top-level failure wording.
 the richer generated vesting artifacts, checks that every generated
 `manifest.json` is parseable JSON, checks theorem registry consistency
 between `theorems`, `sourceTheorems`, `theoremDeclarations`, and
-`theoremDiagnostics` via `scripts/validate_blaster_manifest.py`,
+`theoremDiagnostics`, including source-location agreement, via
+`scripts/validate_blaster_manifest.py`,
 checks every generated `README.md` for the manifest-runner and
 standalone Lake runbook, and will run Lake
 when available:

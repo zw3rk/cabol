@@ -6846,11 +6846,13 @@ let manifest_json_with_prep_fuel_with_profile
          Printf.sprintf
            {|{
       "theorem": %s,
+      "sourceLocation": %s,
       "module": "CabolBlaster.Theorems",
       "name": %s,
       "leanName": %s
     }|}
            (json_string theorem_name)
+           (source_location_json t.loc)
            (json_string lean_name)
            (json_string lean_name))
     |> String.concat ",\n    "
@@ -6956,12 +6958,14 @@ let manifest_json_with_prep_fuel_with_profile
          Printf.sprintf
            {|{
       "theorem": %s,
+      "sourceLocation": %s,
       "module": "CabolBlaster.Obligations",
       "hypotheses": %s,
       "goal": %s,
       "obligation": %s
     }|}
            (json_string theorem_name)
+           (source_location_json t.loc)
            (json_string (diagnostic_theorem_name theorem_name "hypotheses"))
            (json_string (diagnostic_theorem_name theorem_name "goal"))
            (json_string (diagnostic_theorem_name theorem_name "obligation")))

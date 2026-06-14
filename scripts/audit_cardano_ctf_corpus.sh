@@ -201,6 +201,8 @@ if declaration.get("name") != lean_name:
     fail(f"theoremDeclarations Lean name mismatch: {declaration!r}")
 if declaration.get("leanName") != lean_name:
     fail(f"theoremDeclarations legacy leanName mismatch: {declaration!r}")
+if declaration.get("sourceLocation") != location:
+    fail(f"theoremDeclarations location mismatch: {declaration!r}")
 
 diagnostics = manifest.get("theoremDiagnostics")
 if not isinstance(diagnostics, list) or len(diagnostics) != 1:
@@ -209,6 +211,8 @@ if diagnostics[0].get("theorem") != theorem_name:
     fail(f"theoremDiagnostics name mismatch: {diagnostics[0]!r}")
 if diagnostics[0].get("module") != "CabolBlaster.Obligations":
     fail(f"theoremDiagnostics module mismatch: {diagnostics[0]!r}")
+if diagnostics[0].get("sourceLocation") != location:
+    fail(f"theoremDiagnostics location mismatch: {diagnostics[0]!r}")
 for key in ("hypotheses", "goal", "obligation"):
     if not diagnostics[0].get(key):
         fail(f"theoremDiagnostics missing {key}: {diagnostics[0]!r}")

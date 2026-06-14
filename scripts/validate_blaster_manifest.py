@@ -41,6 +41,29 @@ def unique_by_theorem(entries, key):
     return by_name
 
 
+def validate_source_location(location, label):
+    if not isinstance(location, dict):
+        fail(f"{label} sourceLocation must be an object")
+
+    filename = location.get("filename")
+    if not isinstance(filename, str) or not filename:
+        fail(f"{label} sourceLocation filename must be a non-empty string")
+
+    for key in ("lineStart", "lineEnd", "columnStart", "columnEnd"):
+        value = location.get(key)
+        if not isinstance(value, int):
+            fail(f"{label} sourceLocation {key} must be an integer")
+
+    if location["lineStart"] <= 0:
+        fail(f"{label} sourceLocation lineStart must be positive")
+    if location["lineEnd"] < location["lineStart"]:
+        fail(f"{label} sourceLocation lineEnd must be >= lineStart")
+    if location["columnStart"] < 0:
+        fail(f"{label} sourceLocation columnStart must be nonnegative")
+    if location["columnEnd"] < location["columnStart"]:
+        fail(f"{label} sourceLocation columnEnd must be >= columnStart")
+
+
 def validate_manifest(manifest):
     if not isinstance(manifest, dict):
         fail("manifest root must be an object")
@@ -76,6 +99,9 @@ def validate_manifest(manifest):
         if not isinstance(lean_name, str) or not lean_name:
             fail(f"source theorem {theorem!r} is missing leanName")
 
+        source_location = source.get("sourceLocation")
+        validate_source_location(source_location, f"source theorem {theorem!r}")
+
         lean_theorem = object_member(source, "leanTheorem")
         if lean_theorem.get("module") != "CabolBlaster.Theorems":
             fail(f"source theorem {theorem!r} has bad leanTheorem module")
@@ -87,6 +113,11 @@ def validate_manifest(manifest):
             fail(f"source theorem {theorem!r} has bad diagnostics module")
 
         declaration = declaration_by_name[theorem]
+        declaration_location = declaration.get("sourceLocation")
+        validate_source_location(
+            declaration_location, f"theorem declaration {theorem!r}")
+        if declaration_location != source_location:
+            fail(f"theorem declaration {theorem!r} sourceLocation mismatch")
         if declaration.get("module") != "CabolBlaster.Theorems":
             fail(f"theorem declaration {theorem!r} has bad module")
         if declaration.get("name") != lean_name:
@@ -95,6 +126,11 @@ def validate_manifest(manifest):
             fail(f"theorem declaration {theorem!r} legacy leanName mismatch")
 
         diagnostic = diagnostic_by_name[theorem]
+        diagnostic_location = diagnostic.get("sourceLocation")
+        validate_source_location(
+            diagnostic_location, f"theorem diagnostic {theorem!r}")
+        if diagnostic_location != source_location:
+            fail(f"theorem diagnostic {theorem!r} sourceLocation mismatch")
         if diagnostic.get("module") != "CabolBlaster.Obligations":
             fail(f"theorem diagnostic {theorem!r} has bad module")
         for key in ("hypotheses", "goal", "obligation"):

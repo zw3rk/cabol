@@ -1381,12 +1381,13 @@ Current 2026-06-05 syntax / maintenance round:
     module/name metadata, so proof automation can resolve a source
     theorem without cross-referencing the top-level registry arrays.
     The top-level registry arrays intentionally carry the same
-    module/name metadata, so tools can start from either the
-    source-theorem view or the registry view. Generator tests parse
-    representative manifests and assert `sourceTheorems`
-    source-location metadata as structured JSON, including filename
-    and line/column span fields, and assert top-level declaration and
-    diagnostic module/name metadata.
+    module/name and source-location metadata, so tools can start from
+    either the source-theorem view or the registry view. Generator
+    tests parse representative manifests and assert `sourceTheorems`,
+    `theoremDeclarations`, and `theoremDiagnostics` source-location
+    metadata as structured JSON, including filename and line/column
+    span fields, and assert top-level declaration and diagnostic
+    module/name metadata.
     `scripts/run_blaster_manifest.sh` is the manifest-driven runner for
     that field: it runs `lake update` and each recorded
     `lake build <target>`, supports a dry-run mode for CI checks, and
@@ -1423,7 +1424,7 @@ Current 2026-06-05 syntax / maintenance round:
     Plain `make test-blaster` also parses every generated
     `manifest.json` and checks theorem registry consistency between
     `theorems`, `sourceTheorems`, `theoremDeclarations`, and
-    `theoremDiagnostics` via
+    `theoremDiagnostics`, including source-location agreement, via
     `scripts/validate_blaster_manifest.py`, so manifest field
     assertions are backed by a whole-corpus metadata validity check.
     Generated Blaster projects now

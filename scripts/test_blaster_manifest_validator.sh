@@ -43,6 +43,13 @@ cat > "$valid_manifest" <<'JSON'
     {
       "theorem": "ACCEPT-SUCCESS-IS-TRUE",
       "leanName": "accept_success_is_true",
+      "sourceLocation": {
+        "filename": "test/contracts/blaster_test.cabol",
+        "lineStart": 10,
+        "lineEnd": 14,
+        "columnStart": 1,
+        "columnEnd": 13
+      },
       "leanTheorem": {
         "module": "CabolBlaster.Theorems",
         "name": "accept_success_is_true"
@@ -58,6 +65,13 @@ cat > "$valid_manifest" <<'JSON'
   "theoremDeclarations": [
     {
       "theorem": "ACCEPT-SUCCESS-IS-TRUE",
+      "sourceLocation": {
+        "filename": "test/contracts/blaster_test.cabol",
+        "lineStart": 10,
+        "lineEnd": 14,
+        "columnStart": 1,
+        "columnEnd": 13
+      },
       "module": "CabolBlaster.Theorems",
       "name": "accept_success_is_true",
       "leanName": "accept_success_is_true"
@@ -66,6 +80,13 @@ cat > "$valid_manifest" <<'JSON'
   "theoremDiagnostics": [
     {
       "theorem": "ACCEPT-SUCCESS-IS-TRUE",
+      "sourceLocation": {
+        "filename": "test/contracts/blaster_test.cabol",
+        "lineStart": 10,
+        "lineEnd": 14,
+        "columnStart": 1,
+        "columnEnd": 13
+      },
       "module": "CabolBlaster.Obligations",
       "hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses",
       "goal": "cabolBlasterDiagnostic_accept_success_is_true_goal",
@@ -103,6 +124,24 @@ if "$PYTHON3" "$VALIDATOR" "$bad_registry" >"$tmpdir/bad-registry.out" 2>&1; the
 fi
 bad_registry_output=$(cat "$tmpdir/bad-registry.out")
 assert_contains "$bad_registry_output" "do not match theorems"
+
+bad_location="$tmpdir/bad-location.json"
+"$PYTHON3" - "$valid_manifest" "$bad_location" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["theoremDeclarations"][0]["sourceLocation"]["lineStart"] = 11
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_location" >"$tmpdir/bad-location.out" 2>&1; then
+  fail "validator accepted a manifest with mismatched source locations"
+fi
+bad_location_output=$(cat "$tmpdir/bad-location.out")
+assert_contains "$bad_location_output" "sourceLocation mismatch"
 
 invalid_json="$tmpdir/invalid.json"
 printf '{bad json\n' > "$invalid_json"
