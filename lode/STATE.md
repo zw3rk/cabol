@@ -253,10 +253,19 @@ Current 2026-06-05 syntax / maintenance round:
     `TRANSACTION FEE IS ... THEN SCRIPT ACCEPTS`, so the predicate is
     covered in the defect/proof direction as well as the
     `SCRIPT ACCEPTS THEN ...` assertion direction.
+    Verified 2026-06-14: `BLASTER_SMOKE_CASES=transaction-fee-accepts
+    make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`.
     A companion comparison fixture states
     `TRANSACTION FEE IS NOT LESS THAN ... THEN SCRIPT ACCEPTS`,
     covering the generated `CabolIntegerComparison.notLessThan`
-    fee-bound helper in the same direction. The matching upper-bound
+    fee-bound helper in the same direction. Verified 2026-06-14:
+    `BLASTER_SMOKE_CASES=transaction-fee-compare-accepts
+    make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`.
+    The matching upper-bound
     fixture states `TRANSACTION FEE IS NOT GREATER THAN ... THEN
     SCRIPT ACCEPTS`, covering `CabolIntegerComparison.notGreaterThan`.
     Verified 2026-06-14: `BLASTER_SMOKE_CASES=transaction-fee-upper-bound-accepts
@@ -1134,6 +1143,8 @@ Current 2026-06-05 syntax / maintenance round:
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
     routine strict proof gate: it generates
     `blaster_deadline_accepts_theorem_test`,
+    `blaster_transaction_fee_accepts_theorem_test`,
+    `blaster_transaction_fee_compare_accepts_theorem_test`,
     `blaster_transaction_fee_upper_bound_accepts_theorem_test`,
     `blaster_redeemer_tag_accepts_theorem_test`,
     `blaster_redeemer_field_tag_accepts_theorem_test`,
@@ -1181,12 +1192,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    forty-seven projects, which validates forty-seven validator-backed
+    forty-nine projects, which validates forty-nine validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the forty-seven smoke labels) to run one focused strict project when
+    of the forty-nine smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
