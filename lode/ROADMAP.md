@@ -99,7 +99,10 @@ errors. Regression tests cover incompatible duplicate `PARAMETER`
 declarations, compatible duplicate declarations inside the same
 `THEOREM` block, and collisions with selected bindings and theorem
 linkage fields, so these cases fail before ambiguous Lean opaques or
-manifest entries are emitted. Parameter use is theorem-scoped:
+manifest entries are emitted. Parameter validation also rejects
+hyphen/underscore spelling variants that lower to the same generated
+Lean helper name as a selected binding or theorem linkage field.
+Parameter use is theorem-scoped:
 a parameter declared in one `THEOREM` block is rejected if referenced
 from another theorem without a matching declaration in that theorem.
 Selected `REFERENCE-INPUT` bindings are classified alongside other

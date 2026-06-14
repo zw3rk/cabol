@@ -266,12 +266,61 @@ MAIN.
 END CONTRACT BLASTER-EXTERNAL-PARAMETER-SELECTED-COLLISION.
 |}
 
+let external_parameter_selected_lean_collision_theorem = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-EXTERNAL-PARAMETER-SELECTED-LEAN-COLLISION.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef14".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-SELECTED-LEAN-COLLISION.
+   FOR SPENDING.
+   PARAMETER POOL_SCRIPT USAGE SCRIPT-HASH.
+   IF OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-EXTERNAL-PARAMETER-SELECTED-LEAN-COLLISION.
+|}
+
 let external_parameter_linkage_collision_theorem = {|
 VERIFICATION DIVISION.
 BLASTER SECTION.
 THEOREM EXTERNAL-PARAMETER-LINKAGE-COLLISION.
    FOR SPENDING.
    PARAMETER BENEFICIARY-PKH USAGE PUBKEY-HASH.
+   IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let external_parameter_linkage_lean_collision_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-LINKAGE-LEAN-COLLISION.
+   FOR SPENDING.
+   PARAMETER BENEFICIARY_PKH USAGE PUBKEY-HASH.
    IF TRANSACTION SIGNED BY BENEFICIARY-PKH
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
@@ -9248,12 +9297,26 @@ let test_generator_rejects_external_parameter_selected_collision _ =
     "Blaster theorem EXTERNAL-PARAMETER-SELECTED-COLLISION: parameter POOL-SCRIPT collides with selected binding SCRIPT-HASH; rename the parameter or the selected binding (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_external_parameter_selected_lean_collision _ =
+  let program = parse external_parameter_selected_lean_collision_theorem in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-SELECTED-LEAN-COLLISION: parameter POOL_SCRIPT lowers to Lean name cabolScriptHash_pool_script, already used by selected binding POOL-SCRIPT as SCRIPT-HASH; rename the parameter or the selected binding (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_external_parameter_linkage_collision _ =
   let program =
     parse (base_contract external_parameter_linkage_collision_theorem)
   in
   assert_failure_contains
     "Blaster theorem EXTERNAL-PARAMETER-LINKAGE-COLLISION: parameter BENEFICIARY-PKH collides with a theorem linkage field; rename the parameter or qualify the linkage field (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_external_parameter_linkage_lean_collision _ =
+  let program =
+    parse (base_contract external_parameter_linkage_lean_collision_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-LINKAGE-LEAN-COLLISION: parameter BENEFICIARY_PKH lowers to Lean name cabolPubKeyHash_beneficiary_pkh, already used by theorem linkage field BENEFICIARY-PKH; rename the parameter or qualify the linkage field (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_external_parameter_cross_theorem_leak _ =
@@ -13848,8 +13911,12 @@ let suite =
       test_generator_rejects_external_parameter_duplicate_compatible;
     "generator_rejects_external_parameter_selected_collision" >::
       test_generator_rejects_external_parameter_selected_collision;
+    "generator_rejects_external_parameter_selected_lean_collision" >::
+      test_generator_rejects_external_parameter_selected_lean_collision;
     "generator_rejects_external_parameter_linkage_collision" >::
       test_generator_rejects_external_parameter_linkage_collision;
+    "generator_rejects_external_parameter_linkage_lean_collision" >::
+      test_generator_rejects_external_parameter_linkage_lean_collision;
     "generator_rejects_external_parameter_cross_theorem_leak" >::
       test_generator_rejects_external_parameter_cross_theorem_leak;
     "generated_external_parameter_address_can_be_data" >::

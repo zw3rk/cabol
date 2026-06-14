@@ -3501,6 +3501,40 @@ let validate_selected_reference_input_filter_operands program theorem selector_n
              selector_name expected;
            validate_integer_operand program theorem expected)
 
+let selected_binding_for_lean_name program lean_name =
+  selected_binding_declarations program
+  |> List.find_map (fun (name, kind) ->
+       if
+         List.exists
+           (fun selected_lean_name -> selected_lean_name = lean_name)
+           (selected_binding_lean_names name kind)
+       then
+         Some (name, kind)
+       else
+         None)
+
+let theorem_field_lean_names field =
+  let operand = OpIdentifier field.theorem_field_name in
+  let data_name = placeholder_data_operand_name operand in
+  match field.theorem_field_kind with
+  | Some LeanBytes ->
+      [ placeholder_bytes_operand_name operand;
+        placeholder_pubkey_operand_name operand;
+        placeholder_token_name_operand_name operand;
+        placeholder_script_hash_operand_name operand;
+        placeholder_datum_hash_operand_name operand;
+        data_name ]
+  | Some LeanInteger -> [ placeholder_integer_operand_name operand; data_name ]
+  | Some LeanTxOutRef -> [ placeholder_utxo_operand_name operand; data_name ]
+  | None -> [ data_name ]
+
+let theorem_field_for_lean_name program lean_name =
+  theorem_fields program
+  |> List.find_opt (fun field ->
+       List.exists
+         (fun field_lean_name -> field_lean_name = lean_name)
+         (theorem_field_lean_names field))
+
 let validate_external_parameter_declarations program =
   let seen_names = Hashtbl.create 16 in
   let seen_lean_names = Hashtbl.create 16 in
@@ -3566,7 +3600,21 @@ let validate_external_parameter_declarations program =
                  fail_theorem_operand_validation theorem
                    (Printf.sprintf
                       "parameter %s collides with a theorem linkage field; rename the parameter or qualify the linkage field"
-                      name))))
+                      name));
+            (match selected_binding_for_lean_name program lean_name with
+             | None -> ()
+             | Some (selected_name, selected_kind) ->
+                 fail_theorem_operand_validation theorem
+                   (Printf.sprintf
+                      "parameter %s lowers to Lean name %s, already used by selected binding %s as %s; rename the parameter or the selected binding"
+                      name lean_name selected_name selected_kind));
+            (match theorem_field_for_lean_name program lean_name with
+             | None -> ()
+             | Some field ->
+                 fail_theorem_operand_validation theorem
+                   (Printf.sprintf
+                      "parameter %s lowers to Lean name %s, already used by theorem linkage field %s; rename the parameter or qualify the linkage field"
+                      name lean_name field.theorem_field_name))))
 
 let validate_theorem_generation_operands program =
   program.verification.node.blaster_theorems

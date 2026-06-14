@@ -2066,7 +2066,11 @@ Current 2026-06-05 syntax / maintenance round:
     incompatible duplicate declarations, compatible duplicate
     declarations inside the same theorem block, and collisions with
     selected bindings and theorem linkage fields, preventing ambiguous
-    generated Lean opaques and manifest metadata. Selected `REFERENCE-INPUT`
+    generated Lean opaques and manifest metadata. It also rejects
+    parameter names that would lower to the same generated Lean helper
+    name as a selected binding or theorem linkage field, preventing
+    hyphen/underscore spelling variants from reaching Lean as duplicate
+    declarations. Selected `REFERENCE-INPUT`
     bindings now participate in the same selected-binding operand
     classification as UTxO, script-hash, key-hash, byte, datum, and
     address bindings, so parameter collisions and invalid scalar
