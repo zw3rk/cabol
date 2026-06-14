@@ -833,6 +833,26 @@ END-THEOREM.
 
 |}
 
+let index_bytestring_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INDEX-BYTESTRING-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION INDEX-BYTESTRING(
+              FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH),
+              0)
+       AND CURRENT-DATUM DATA-FIELD 1 IS NOT LESS THAN
+           FUNCTION INDEX-BYTESTRING(
+              FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 0),
+              FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER, 1)).
+END-THEOREM.
+
+|}
+
 let bytestring_to_integer_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1651,6 +1671,48 @@ THEOREM LENGTH-BYTESTRING-BAD-ARG-IS-ACTIONABLE.
    IF SCRIPT ACCEPTS
       THEN VALIDITY-RANGE START IS AFTER
            FUNCTION LENGTH-BYTESTRING(1).
+END-THEOREM.
+
+|}
+
+let index_bytestring_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INDEX-BYTESTRING-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION INDEX-BYTESTRING(BENEFICIARY-PKH).
+END-THEOREM.
+
+|}
+
+let index_bytestring_bad_bytes_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INDEX-BYTESTRING-BAD-BYTES-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION INDEX-BYTESTRING(1, 0).
+END-THEOREM.
+
+|}
+
+let index_bytestring_bad_index_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INDEX-BYTESTRING-BAD-INDEX-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION INDEX-BYTESTRING(BENEFICIARY-PKH, "aa").
 END-THEOREM.
 
 |}
@@ -11487,7 +11549,7 @@ let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   in
   assert_contains spec "import PlutusCore.ByteString";
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -11504,6 +11566,37 @@ let test_generator_lowers_length_bytestring_function_theorem_operands _ =
     "opaque cabolInteger_function_length_bytestring_function_append_bytestring__aa___beneficiary_pkh__";
   assert_not_contains spec
     "opaque cabolInteger_function_length_bytestring_function_data_constr_field_bytes_vesting_redeemer__0__"
+
+let test_generator_lowers_index_bytestring_function_theorem_operands _ =
+  let program = parse index_bytestring_function_theorem_operand_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_index_bytestring_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec "import PlutusCore.ByteString";
+  assert_contains spec
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolInteger_function_index_bytestring_function_append_bytestring__aa___beneficiary_pkh___0_ (ctx : ScriptContext) : Integer :=\n  (match indexByteString (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx) (0) with\n   | .ok value => value\n   | .error _ => 0)";
+  assert_contains spec
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+  assert_contains spec
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1";
+  assert_contains spec
+    "def cabolInteger_function_index_bytestring_function_data_constr_field_bytes_vesting_redeemer__0___function_data_constr_field_int_vesting_redeemer__1__ (ctx : ScriptContext) : Integer :=\n  (match indexByteString (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx) (cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ ctx) with\n   | .ok value => value\n   | .error _ => 0)";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_function_index_bytestring_function_append_bytestring__aa___beneficiary_pkh___0_ ctx) ctx";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldIntegerCompare 1 CabolIntegerComparison.notLessThan (cabolInteger_function_index_bytestring_function_data_constr_field_bytes_vesting_redeemer__0___function_data_constr_field_int_vesting_redeemer__1__ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_function_index_bytestring_function_append_bytestring__aa___beneficiary_pkh___0_";
+  assert_not_contains spec
+    "opaque cabolInteger_function_index_bytestring_function_data_constr_field_bytes_vesting_redeemer__0___function_data_constr_field_int_vesting_redeemer__1__"
 
 let test_generator_lowers_bytestring_to_integer_function_theorem_operands _ =
   let program = parse bytestring_to_integer_function_theorem_operand_contract in
@@ -11572,7 +11665,7 @@ let test_generator_lowers_construct_bytes_function_theorem_operands _ =
         "artifacts/blaster_construct_bytes_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)";
   assert_contains spec
@@ -11604,7 +11697,7 @@ let test_generator_lowers_slice_bytestring_function_theorem_operands _ =
         "artifacts/blaster_slice_bytestring_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0";
   assert_contains spec
@@ -11722,7 +11815,7 @@ let test_generator_lowers_bytestring_bool_function_theorem_predicates _ =
         "artifacts/blaster_bytestring_bool_function_predicate_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -12057,7 +12150,7 @@ let test_generator_lowers_append_bytestring_function_theorem_operands _ =
   in
   assert_contains spec "import PlutusCore.ByteString";
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -12207,6 +12300,24 @@ let test_generator_rejects_length_bytestring_bad_arg_theorem_operand _ =
   let program = parse length_bytestring_bad_arg_theorem_operand_contract in
   assert_failure_contains
     "integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_index_bytestring_arity_theorem_operand _ =
+  let program = parse index_bytestring_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem INDEX-BYTESTRING-ARITY-IS-ACTIONABLE: operand FUNCTION INDEX-BYTESTRING(BENEFICIARY-PKH) is used as Integer, but FUNCTION INDEX-BYTESTRING expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_index_bytestring_bad_bytes_theorem_operand _ =
+  let program = parse index_bytestring_bad_bytes_theorem_operand_contract in
+  assert_failure_contains
+    "integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_index_bytestring_bad_index_theorem_operand _ =
+  let program = parse index_bytestring_bad_index_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem INDEX-BYTESTRING-BAD-INDEX-IS-ACTIONABLE: operand \"aa\" is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_bytestring_to_integer_arity_theorem_operand _ =
@@ -16332,6 +16443,8 @@ let suite =
       test_generator_lowers_integer_function_theorem_operand;
     "generator_lowers_length_bytestring_function_theorem_operands" >::
       test_generator_lowers_length_bytestring_function_theorem_operands;
+    "generator_lowers_index_bytestring_function_theorem_operands" >::
+      test_generator_lowers_index_bytestring_function_theorem_operands;
     "generator_lowers_bytestring_to_integer_function_theorem_operands" >::
       test_generator_lowers_bytestring_to_integer_function_theorem_operands;
     "generator_lowers_integer_to_bytestring_function_theorem_operands" >::
@@ -16430,6 +16543,12 @@ let suite =
       test_generator_rejects_length_bytestring_arity_theorem_operand;
     "generator_rejects_length_bytestring_bad_arg_theorem_operand" >::
       test_generator_rejects_length_bytestring_bad_arg_theorem_operand;
+    "generator_rejects_index_bytestring_arity_theorem_operand" >::
+      test_generator_rejects_index_bytestring_arity_theorem_operand;
+    "generator_rejects_index_bytestring_bad_bytes_theorem_operand" >::
+      test_generator_rejects_index_bytestring_bad_bytes_theorem_operand;
+    "generator_rejects_index_bytestring_bad_index_theorem_operand" >::
+      test_generator_rejects_index_bytestring_bad_index_theorem_operand;
     "generator_rejects_bytestring_to_integer_arity_theorem_operand" >::
       test_generator_rejects_bytestring_to_integer_arity_theorem_operand;
     "generator_rejects_bytestring_to_integer_bad_endian_theorem_operand" >::

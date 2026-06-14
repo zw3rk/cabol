@@ -150,6 +150,7 @@ let convert_primop = function
   | PWriteBitByteString -> WriteBitByteString
   | PReplicateByte -> ReplicateByte
   | PConsByteString -> ConsByteString
+  | PIndexByteString -> IndexByteString
   (* Conversion *)
   | PIntegerToByteString -> IntegerToByteString
   | PByteStringToInteger -> ByteStringToInteger

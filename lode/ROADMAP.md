@@ -530,6 +530,9 @@ operands. `FUNCTION BYTESTRING-TO-INTEGER(endian, bytes)` lowers as an
 integer theorem operand for `TRUE` / `FALSE` endian flags, validating
 the byte payload through the same byte operand path and supporting
 nested append or field-extraction operands. `FUNCTION
+INDEX-BYTESTRING(bytes, index)` lowers as an integer theorem operand,
+validating the byte operand and integer index and totalizing Blaster's
+`indexByteString` `.error` result to `0` in generated helpers. `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting
@@ -591,6 +594,7 @@ It emits shared
 `blaster_byte_field_function_theorem_test`, and
 `blaster_append_bytestring_function_theorem_test` fixtures, plus
 `blaster_length_bytestring_function_theorem_test` and
+`blaster_index_bytestring_function_theorem_test` and
 `blaster_bytestring_to_integer_function_theorem_test` and
 `blaster_integer_to_bytestring_function_theorem_test`, plus
 `blaster_construct_bytes_function_theorem_test` and

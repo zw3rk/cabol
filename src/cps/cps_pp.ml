@@ -80,6 +80,7 @@ let pp_primop fmt = function
   | PWriteBitByteString -> fprintf fmt "writeBitByteString"
   | PReplicateByte -> fprintf fmt "replicateByte"
   | PConsByteString -> fprintf fmt "consByteString"
+  | PIndexByteString -> fprintf fmt "indexByteString"
   (* Conversion *)
   | PIntegerToByteString -> fprintf fmt "integerToByteString"
   | PByteStringToInteger -> fprintf fmt "byteStringToInteger"

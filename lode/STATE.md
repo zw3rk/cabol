@@ -537,7 +537,8 @@ Current 2026-06-05 syntax / maintenance round:
     byte-like theorem operand positions, validate integer/byte
     arguments through the same theorem operand paths, and totalize
     Blaster's `Except` byte results. The append-bytestring,
-    length-bytestring, bytestring-to-integer, integer-to-bytestring,
+    length-bytestring, index-bytestring, bytestring-to-integer,
+    integer-to-bytestring,
     construct-bytes, slice-bytestring, data-field-function, and
     byte-field-function fixtures cover
     generated Lean text, manifest metadata, and focused Lake
@@ -1480,8 +1481,12 @@ Current 2026-06-05 syntax / maintenance round:
     `PlutusCore.Cbor.encodeData`, including nested hash-of-serialised-
     data datum-hash predicates. Byte-producing theorem operands now
     also include `FUNCTION APPEND-BYTESTRING`, `SLICE-BYTESTRING`,
-    `INTEGER-TO-BYTESTRING`, `CONS-BYTESTRING`, `REPLICATE-BYTE`,
-    and the byte-producing bitwise family (`AND-BYTESTRING`,
+    `INTEGER-TO-BYTESTRING`, `CONS-BYTESTRING`, and `REPLICATE-BYTE`.
+    `INDEX-BYTESTRING` now lowers as an integer theorem operand over a
+    byte operand and integer index, totalizing Blaster's
+    `indexByteString` `.error` result to `0` for theorem helper
+    generation. Byte-producing theorem operands now also include
+    the byte-producing bitwise family (`AND-BYTESTRING`,
     `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,
     `SHIFT-BYTESTRING`, `ROTATE-BYTESTRING`, and
     `WRITE-BIT-BYTESTRING`) with source-span validation for byte,

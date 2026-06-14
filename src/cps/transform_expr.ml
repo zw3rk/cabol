@@ -724,6 +724,9 @@ and transform_operand ctx = function
                               -> binary_fn PLessThanByteString "lt_bs"
        | "CONS-BYTESTRING" | "CONS_BYTESTRING"
                               -> binary_fn PConsByteString    "cons_bs"
+       | "INDEX-BYTESTRING" | "INDEX_BYTESTRING"
+       | "INDEX-BYTES" | "INDEX_BYTES"
+                              -> binary_fn PIndexByteString   "index_bs"
        (* Bitwise ByteString — all take a Bool first arg. *)
        | "AND-BYTESTRING" | "AND_BYTESTRING"
                               -> ternary_fn PAndByteString    "and_bs"

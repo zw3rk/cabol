@@ -268,6 +268,65 @@ END CONTRACT test-serialise-data.
       assert_bool
         "FUNCTION SERIALISE-DATA should lower to serialiseData"
         (contains_serialise_data cps.body)
+	  | Error err ->
+	      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_function_index_bytestring_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-index-bytestring.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT PIC X(8).
+77 WS-BYTE PIC 9(3) VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE "abcd" TO WS-INPUT.
+        COMPUTE WS-BYTE = FUNCTION INDEX-BYTESTRING(WS-INPUT, 0).
+        ACCEPT.
+
+END CONTRACT test-index-bytestring.
+|} in
+  match Parse.parse_string ~filename:"test_index_bytestring.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let rec contains_index_bytestring = function
+        | Cps_ast.TPrimApp (Cps_ast.PIndexByteString, _, _) -> true
+        | Cps_ast.TLet (_, e1, e2) ->
+            contains_index_bytestring e1 || contains_index_bytestring e2
+        | Cps_ast.TLetCont (_, _, e1, e2) ->
+            contains_index_bytestring e1 || contains_index_bytestring e2
+        | Cps_ast.TIf (_, t, f) ->
+            contains_index_bytestring t || contains_index_bytestring f
+        | Cps_ast.TApp (fn, args) ->
+            contains_index_bytestring fn || List.exists contains_index_bytestring args
+        | Cps_ast.TPrimApp (_, args, _) ->
+            List.exists contains_index_bytestring args
+        | Cps_ast.TContApp (_, args) ->
+            List.exists contains_index_bytestring args
+        | Cps_ast.TRecord fields ->
+            List.exists (fun (_, term) -> contains_index_bytestring term) fields
+        | Cps_ast.TSelect (term, _) -> contains_index_bytestring term
+        | Cps_ast.TCase (term, arms, default) ->
+            contains_index_bytestring term
+            || List.exists (fun (_, body) -> contains_index_bytestring body) arms
+            || Option.fold ~none:false ~some:contains_index_bytestring default
+        | Cps_ast.THalt term -> contains_index_bytestring term
+        | _ -> false
+      in
+      assert_bool
+        "FUNCTION INDEX-BYTESTRING should lower to indexByteString"
+        (contains_index_bytestring cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -279,6 +338,7 @@ let suite =
     "test_call_unknown_function" >:: test_call_unknown_function;
     "test_assert_because_cps" >:: test_assert_because_cps;
     "test_function_serialise_data_cps" >:: test_function_serialise_data_cps;
+    "test_function_index_bytestring_cps" >:: test_function_index_bytestring_cps;
   ]
 
 let () =

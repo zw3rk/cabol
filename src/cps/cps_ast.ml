@@ -85,6 +85,7 @@ type primop =
   | PWriteBitByteString
   | PReplicateByte
   | PConsByteString
+  | PIndexByteString
   (* ByteString <-> Integer conversion *)
   | PIntegerToByteString
   | PByteStringToInteger
