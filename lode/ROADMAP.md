@@ -526,7 +526,12 @@ selector filters get checked when `lake` is available. It also builds
 external-parameters fixture, so explicit theorem `PARAMETER` opaques
 and their lowered predicate uses are checked by Lake when available,
 including an `ADDRESS` parameter used both by an `... AT ADDRESS ...`
-predicate and by `CURRENT-REDEEMER IS ...` as raw Plutus `Data`.
+predicate and by `CURRENT-REDEEMER IS ...` as raw Plutus `Data`. The
+same optional Lake phase now typechecks the purpose-specific external
+hash fixtures for current stake credentials and current voter
+committee/DRep/stake-pool hashes, so explicit `SCRIPT-HASH` and
+`PUBKEY-HASH` theorem parameters are checked against their generated
+`ScriptHash` / `PubKeyHash` predicates beyond the generic fixture.
 It then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's

@@ -14239,6 +14239,34 @@ run_lake_project_targets "$external_parameters_project" CabolBlaster.Spec CabolB
 
 echo -e "${GREEN}✓ Blaster Lake external-parameters spec/obligations build${NC}"
 
+run_lake_project_targets "$stake_external_script_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake stake external-script-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$stake_external_key_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake stake external-key-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$voter_drep_external_script_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter DRep external-script-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$voter_drep_external_key_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter DRep external-key-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$committee_external_script_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter committee external-script-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$committee_external_key_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter committee external-key-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$stake_pool_external_key_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake voter stake-pool external-key-hash spec/obligations build${NC}"
+
 run_lake_project_targets "$deadline_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake deadline-accepts spec/obligations build${NC}"

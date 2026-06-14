@@ -2050,7 +2050,13 @@ Current 2026-06-05 syntax / maintenance round:
     make test-blaster-smoke-strict` built the same four generated Lean
     modules for `blaster_voter_current_voter_accepts_theorem_test`; the
     theorem build reported `✅ Valid` for whole-current-voter linkage
-    equality. The
+    equality. Optional `scripts/test_blaster.sh` Lake runs now
+    typecheck `CabolBlaster.Spec` / `CabolBlaster.Obligations` for the
+    generic external-parameters fixture plus the purpose-specific
+    external hash fixtures for current stake credentials and current
+    voter committee/DRep/stake-pool hashes, so explicit `SCRIPT-HASH`
+    and `PUBKEY-HASH` theorem parameters are checked against generated
+    `ScriptHash` / `PubKeyHash` predicates when Lake is available. The
     `blaster-requirements` flake check
     verifies `lake` directly, not just `elan`; the repository flake also
     locks the exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
