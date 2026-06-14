@@ -283,6 +283,7 @@ rule token = parse
       | "SCRIPT" -> SCRIPT
       | "ACCEPTS" -> ACCEPTS
       | "THEN" -> THEN
+      | "TRANSACTION" -> TRANSACTION
       
       (* PROCEDURE DIVISION keywords *)
       | "PROCEDURE" -> PROCEDURE
@@ -595,6 +596,7 @@ let string_of_token = function
   | Parser.SCRIPT -> "SCRIPT"
   | Parser.ACCEPTS -> "ACCEPTS"
   | Parser.THEN -> "THEN"
+  | Parser.TRANSACTION -> "TRANSACTION"
   | Parser.PICTURE -> "PICTURE"
   | Parser.PIC -> "PIC"
   | Parser.USAGE -> "USAGE"

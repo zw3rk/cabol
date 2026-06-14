@@ -153,6 +153,12 @@ let show_predicate = function
       Printf.sprintf "TRANSACTION SIGNED BY %s AT LEAST %s"
         (String.concat ", " (List.map show_operand signers))
         (show_operand threshold)
+  | BlasterTransactionFeeIs expected ->
+      Printf.sprintf "TRANSACTION FEE IS %s" (show_operand expected)
+  | BlasterTransactionFeeCompare (op, expected) ->
+      Printf.sprintf "TRANSACTION FEE %s %s"
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeStartBefore operand ->
@@ -947,6 +953,8 @@ let predicate_required_purpose = function
       Some Voting
   | BlasterTransactionSignedBy _
   | BlasterTransactionSignedByAtLeast _
+  | BlasterTransactionFeeIs _
+  | BlasterTransactionFeeCompare _
   | BlasterValidityRangeStartAfter _
   | BlasterValidityRangeStartBefore _
   | BlasterValidityRangeEndAfter _
@@ -2026,6 +2034,10 @@ let placeholders_for_predicate ~program = function
   | BlasterTransactionSignedByAtLeast (signers, threshold) ->
       (signers, [], [],
        integer_placeholders_of_operand threshold, [], [], [])
+  | BlasterTransactionFeeIs expected ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterTransactionFeeCompare (_, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterValidityRangeStartAfter operand ->
       ([], [], [], integer_placeholders_of_operand operand, [], [], [])
   | BlasterValidityRangeStartBefore operand ->
@@ -2439,6 +2451,8 @@ let datum_from_source_fields program = function
       theorem_leaf_fields_for_source ~context:"AT ADDRESS" program source
   | BlasterTransactionSignedBy _
   | BlasterTransactionSignedByAtLeast _
+  | BlasterTransactionFeeIs _
+  | BlasterTransactionFeeCompare _
   | BlasterValidityRangeStartAfter _
   | BlasterValidityRangeStartBefore _
   | BlasterValidityRangeEndAfter _
@@ -4459,6 +4473,12 @@ def cabolValidOutputs (ctx : ScriptContext) : Prop :=
 def cabolPositiveFee (ctx : ScriptContext) : Prop :=
   cabolBoolHolds (ctx.scriptContextTxInfo.txInfoFee > 0)
 
+def cabolTransactionFeeIntegerCompare
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  if cabolCompareInteger cmp ctx.scriptContextTxInfo.txInfoFee expected then True else False
+
 def cabolValidMintValue (ctx : ScriptContext) : Prop :=
   cabolBoolHolds
     (CardanoLedgerApi.V3.Contexts.validMintValue ctx.scriptContextTxInfo.txInfoMint)
@@ -4589,6 +4609,15 @@ let predicate_expr ~program = function
            "cabolTransactionSignedByCount [%s] ctx.scriptContextTxInfo"
            signer_exprs)
         (lean_integer_operand threshold)
+  | BlasterTransactionFeeIs expected ->
+      lean_integer_equals
+        "ctx.scriptContextTxInfo.txInfoFee"
+        (lean_integer_operand expected)
+  | BlasterTransactionFeeCompare (op, expected) ->
+      Printf.sprintf
+        "cabolTransactionFeeIntegerCompare %s (%s) ctx"
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf
         "cabolValidityRangeStartAfter (%s) ctx"

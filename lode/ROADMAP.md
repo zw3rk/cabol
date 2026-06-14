@@ -85,7 +85,11 @@ predicates cover `VALIDITY-RANGE START IS AFTER ...`,
 `VALIDITY-RANGE END IS AFTER ...`, and
 `VALIDITY-RANGE END IS BEFORE ...`. Runtime validation also accepts
 `VALIDATE VALIDITY-RANGE END IS AFTER ...` so CABOL can transcode
-the CTF level 02 vesting upper-bound bug. Minting theorem predicates can
+the CTF level 02 vesting upper-bound bug. Transaction-fee theorem
+predicates can assert `TRANSACTION FEE IS ...` and
+`TRANSACTION FEE IS LESS/GREATER/NOT LESS/NOT GREATER THAN ...`,
+lowering over `txInfoFee` without using the deferred transaction
+balance helpers. Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
 They can also assert
@@ -406,7 +410,7 @@ bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
-threshold signatures,
+threshold signatures, transaction fee,
 reference-inputs-at-address count/lovelace/asset,
 outputs-at-address count/lovelace-total,
 script-hash lovelace thresholds/totals,

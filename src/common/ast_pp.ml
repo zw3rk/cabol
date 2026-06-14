@@ -667,6 +667,12 @@ let show_blaster_predicate = function
       Printf.sprintf "TRANSACTION SIGNED BY %s AT LEAST %s"
         (String.concat ", " (List.map show_operand signers))
         (show_operand threshold)
+  | BlasterTransactionFeeIs expected ->
+      Printf.sprintf "TRANSACTION FEE IS %s" (show_operand expected)
+  | BlasterTransactionFeeCompare (op, expected) ->
+      Printf.sprintf "TRANSACTION FEE %s %s"
+        (show_theorem_comparison_op op)
+        (show_operand expected)
   | BlasterValidityRangeStartAfter operand ->
       Printf.sprintf "VALIDITY-RANGE START IS AFTER %s" (show_operand operand)
   | BlasterValidityRangeStartBefore operand ->

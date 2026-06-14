@@ -42,7 +42,7 @@ let expect_keyword expected actual =
 %token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH KEY_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
 %token DATA WORKING_STORAGE LINKAGE
-%token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME SCRIPT ACCEPTS THEN
+%token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME SCRIPT ACCEPTS THEN TRANSACTION
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
@@ -529,14 +529,19 @@ blaster_conclusion:
     { BlasterPredicatesImplyAccepts preds }
 
 blaster_predicate:
-  | transaction = IDENTIFIER signed_kw BY
+  | TRANSACTION signed_kw BY
     signers = separated_nonempty_list(COMMA_DELIM, blaster_field_operand)
     AT LEAST threshold = operand
-    { expect_keyword "TRANSACTION" transaction;
-      BlasterTransactionSignedByAtLeast (signers, threshold) }
-  | transaction = IDENTIFIER signed_kw BY signer = blaster_field_operand
-    { expect_keyword "TRANSACTION" transaction;
-      BlasterTransactionSignedBy signer }
+    { BlasterTransactionSignedByAtLeast (signers, threshold) }
+  | TRANSACTION signed_kw BY signer = blaster_field_operand
+    { BlasterTransactionSignedBy signer }
+  | TRANSACTION fee_kw = IDENTIFIER IS expected = operand
+    { expect_keyword "FEE" fee_kw;
+      BlasterTransactionFeeIs expected }
+  | TRANSACTION fee_kw = IDENTIFIER
+    op = blaster_integer_comparison expected = operand
+    { expect_keyword "FEE" fee_kw;
+      BlasterTransactionFeeCompare (op, expected) }
   | validity_range = IDENTIFIER start_kw IS AFTER deadline = operand
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeStartAfter deadline }

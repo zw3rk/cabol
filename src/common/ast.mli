@@ -465,6 +465,8 @@ and blaster_conclusion =
 and blaster_predicate =
   | BlasterTransactionSignedBy of operand
   | BlasterTransactionSignedByAtLeast of operand list * operand
+  | BlasterTransactionFeeIs of operand
+  | BlasterTransactionFeeCompare of comparison_op * operand
   | BlasterValidityRangeStartAfter of operand
   | BlasterValidityRangeStartBefore of operand
   | BlasterValidityRangeEndAfter of operand

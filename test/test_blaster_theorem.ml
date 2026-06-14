@@ -256,6 +256,67 @@ END-THEOREM.
 END CONTRACT BLASTER-THRESHOLD-SIGNATURES-BAD-THRESHOLD-THEOREM-TEST.
 |}
 
+let transaction_fee_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-TRANSACTION-FEE-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 FEE-DATUM.
+   05 FILLER PIC X(1).
+01 FEE-REDEEMER.
+   05 EXPECTED-FEE PIC S9(18) USAGE COMP-5.
+   05 MIN-FEE PIC S9(18) USAGE COMP-5.
+01 FEE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-EXPECTED-FEE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS EXPECTED-FEE OF FEE-REDEEMER
+       AND TRANSACTION FEE IS NOT LESS THAN MIN-FEE OF FEE-REDEEMER
+       AND TRANSACTION FEE IS GREATER THAN 0.
+END-THEOREM.
+
+END CONTRACT BLASTER-TRANSACTION-FEE-THEOREM-TEST.
+|}
+
+let transaction_fee_bad_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-TRANSACTION-FEE-BAD-OPERAND-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 FEE-DATUM.
+   05 FILLER PIC X(1).
+01 FEE-REDEEMER.
+   05 BAD-FEE PIC X(8).
+01 FEE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-FEE.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS BAD-FEE OF FEE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-TRANSACTION-FEE-BAD-OPERAND-THEOREM-TEST.
+|}
+
 let missing_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -8009,6 +8070,44 @@ let test_generator_rejects_threshold_signature_bytes_threshold _ =
        "Blaster theorem field THRESHOLD OF MULTISIG-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_transaction_fee_theorem _ =
+  let program = parse transaction_fee_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_transaction_fee.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION FEE IS EXPECTED-FEE OF FEE-REDEEMER";
+  assert_contains rendered
+    "TRANSACTION FEE IS NOT LESS THAN MIN-FEE OF FEE-REDEEMER";
+  assert_contains rendered "TRANSACTION FEE IS GREATER THAN 0";
+  assert_contains spec
+    "def cabolInteger_expected_fee_of_fee_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_min_fee_of_fee_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "def cabolTransactionFeeIntegerCompare";
+  assert_contains spec
+    "if cabolCompareInteger cmp ctx.scriptContextTxInfo.txInfoFee expected then True else False";
+  assert_contains lean
+    "cabolIntegerEquals (ctx.scriptContextTxInfo.txInfoFee) (cabolInteger_expected_fee_of_fee_redeemer ctx)";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee_of_fee_redeemer ctx) ctx";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.greaterThan (0) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_fee_of_fee_redeemer";
+  assert_not_contains spec "opaque cabolInteger_min_fee_of_fee_redeemer"
+
+let test_generator_rejects_transaction_fee_bytes_operand _ =
+  let program = parse transaction_fee_bad_operand_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field BAD-FEE OF FEE-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_validity_range_endpoint_predicates _ =
   let program = parse (base_contract validity_range_endpoint_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -12061,6 +12160,10 @@ let suite =
       test_generator_rejects_threshold_signature_integer_signer;
     "generator_rejects_threshold_signature_bytes_threshold" >::
       test_generator_rejects_threshold_signature_bytes_threshold;
+    "generated_transaction_fee_theorem" >::
+      test_generated_transaction_fee_theorem;
+    "generator_rejects_transaction_fee_bytes_operand" >::
+      test_generator_rejects_transaction_fee_bytes_operand;
     "generated_validity_range_endpoint_predicates" >::
       test_generated_validity_range_endpoint_predicates;
     "generator_rejects_validity_range_endpoint_bytes_field" >::
