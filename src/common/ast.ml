@@ -436,6 +436,7 @@ and script_hash_target =
 and reference_input_filter =
   | ReferenceInputContainingAsset of operand * operand
   | ReferenceInputDatumFieldEquals of integer * operand
+  | ReferenceInputDatumFieldConstrTagIs of integer * operand
 
 (** Script purpose determines the Plutus V3 ScriptInfo constructor *)
 type script_purpose =

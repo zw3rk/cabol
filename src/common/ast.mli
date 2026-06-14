@@ -411,6 +411,7 @@ and script_hash_target =
 and reference_input_filter =
   | ReferenceInputContainingAsset of operand * operand
   | ReferenceInputDatumFieldEquals of integer * operand
+  | ReferenceInputDatumFieldConstrTagIs of integer * operand
 
 (** {1 Program Divisions} *)
 

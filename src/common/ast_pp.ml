@@ -569,6 +569,9 @@ let show_reference_input_filter = function
   | ReferenceInputDatumFieldEquals (idx, expected) ->
       Printf.sprintf " WITH DATUM-FIELD %d EQUAL TO %s"
         idx (show_operand expected)
+  | ReferenceInputDatumFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf " WITH DATUM-FIELD %d CONSTR-TAG IS %s"
+        idx (show_operand expected)
 
 let show_script_hash_target = function
   | ScriptHashLiteral hash -> Printf.sprintf "\"%s\"" hash

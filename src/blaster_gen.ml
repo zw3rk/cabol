@@ -2659,7 +2659,11 @@ let placeholders_for_reference_input_filters filters =
                ints, utxos, scripts, datas)
           | ReferenceInputDatumFieldEquals (_, expected) ->
               (pkhs, bytes, token_names, ints, utxos, scripts,
-               data_placeholders_of_operand expected @ datas))
+               data_placeholders_of_operand expected @ datas)
+          | ReferenceInputDatumFieldConstrTagIs (_, expected) ->
+              (pkhs, bytes, token_names,
+               integer_placeholders_of_operand expected @ ints, utxos, scripts,
+               datas))
        ([], [], [], [], [], [], [])
 
 let selected_reference_input_filter_placeholders_for_names program names =
@@ -2702,6 +2706,11 @@ let lean_selected_reference_input_filter_expr prefix = function
         "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some value => value == (%s)\n           | none => false\n       | _ => false)"
         idx
         (lean_data_operand expected)
+  | ReferenceInputDatumFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf
+        "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some (Data.Constr tag _) => tag = (%s)\n           | _ => false\n       | _ => false)"
+        idx
+        (lean_integer_operand expected)
 
 let lean_selected_reference_input_declaration program name script_hash filters =
   let prefix = "cabolReferenceInput_" ^ lower_lean_name name in
@@ -3017,7 +3026,11 @@ let validate_selected_reference_input_filter_operands program theorem selector_n
        | ReferenceInputDatumFieldEquals (_, expected) ->
            validate_no_selected_reference_filter_cycle program theorem
              selector_name expected;
-           validate_data_operand program theorem expected)
+           validate_data_operand program theorem expected
+       | ReferenceInputDatumFieldConstrTagIs (_, expected) ->
+           validate_no_selected_reference_filter_cycle program theorem
+             selector_name expected;
+           validate_integer_operand program theorem expected)
 
 let validate_theorem_generation_operands program =
   program.verification.node.blaster_theorems
@@ -3058,7 +3071,7 @@ let spec_source ~program =
   let pkhs, bytes, token_names, ints, utxos, script_hashes, datas =
     placeholders_for_program program
   in
-  let _, filter_bytes, filter_token_names, _, _, _, filter_datas =
+  let _, filter_bytes, filter_token_names, filter_ints, _, _, filter_datas =
     selected_reference_input_filter_placeholders program
   in
   let unique_operands xs =
@@ -3068,9 +3081,11 @@ let spec_source ~program =
   in
   let filter_bytes = unique_operands filter_bytes in
   let filter_token_names = unique_operands filter_token_names in
+  let filter_ints = unique_operands filter_ints in
   let filter_datas = unique_operands filter_datas in
   let filter_operand_keys =
-    List.map show_operand (filter_bytes @ filter_token_names @ filter_datas)
+    List.map show_operand
+      (filter_bytes @ filter_token_names @ filter_ints @ filter_datas)
   in
   let is_filter_operand operand =
     List.exists
@@ -3081,6 +3096,7 @@ let spec_source ~program =
   let token_names =
     List.filter (fun operand -> not (is_filter_operand operand)) token_names
   in
+  let ints = List.filter (fun operand -> not (is_filter_operand operand)) ints in
   let datas = List.filter (fun operand -> not (is_filter_operand operand)) datas in
   let selected_utxo_needed name =
     List.exists
@@ -3288,7 +3304,7 @@ let spec_source ~program =
                         ~expected:"ScriptHash"))
     |> String.concat "\n"
   in
-  let int_decls =
+  let int_decls_for ints =
     ints
     |> List.map (fun operand ->
          (match operand with
@@ -3318,6 +3334,8 @@ let spec_source ~program =
              fail_unsupported_theorem_operand ~operand ~expected:"Integer")
     |> String.concat "\n"
   in
+  let filter_int_decls = int_decls_for filter_ints in
+  let int_decls = int_decls_for ints in
   let data_decls_for datas =
     let data_decl_for_field operand theorem_field_source theorem_field_path =
       Printf.sprintf
@@ -3443,7 +3461,7 @@ let spec_source ~program =
   in
   let generated_decls =
     [ filter_bytes_decls; filter_token_name_decls; filter_data_decls;
-      selected_reference_input_decls; pkh_decls; bytes_decls;
+      filter_int_decls; selected_reference_input_decls; pkh_decls; bytes_decls;
       token_name_decls; script_hash_decls; int_decls; data_decls;
       selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")

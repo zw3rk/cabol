@@ -2175,6 +2175,30 @@ let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
                       [TVar actual;
                        Transform_expr.lift_operand_to_data ctx expected_op],
                       k_match)))))
+        | ReferenceInputDatumFieldConstrTagIs (idx, expected_op) :: rest ->
+            let inline_pair = fresh_var "ri_inline_pair" in
+            let inline_fields = fresh_var "ri_inline_fields" in
+            let actual = fresh_var "ri_datum_field" in
+            let actual_pair = fresh_var "ri_datum_field_pair" in
+            let actual_tag = fresh_var "ri_datum_field_tag" in
+            let expected_tag = fresh_var "ri_expected_tag" in
+            let matches = fresh_var "ri_datum_tag_match" in
+            let k_match = fresh_cont "ri_datum_tag_match" in
+            bind_primop PUnConstrData [TVar inline_d] inline_pair
+              (bind_primop PSndPair [TVar inline_pair] inline_fields
+                (H.access_field_at inline_fields idx actual
+                  (bind_primop PUnConstrData [TVar actual] actual_pair
+                    (bind_primop PFstPair [TVar actual_pair] actual_tag
+                      (bind_primop PUnIData
+                        [Transform_expr.lift_operand_to_data ctx expected_op]
+                        expected_tag
+                        (TLetCont (k_match, [matches],
+                          TIf (TVar matches,
+                            apply_filters to_flds inline_d rest success,
+                            recurse),
+                          TPrimApp (PEq,
+                            [TVar actual_tag; TVar expected_tag],
+                            k_match))))))))
       in
       let success_branch =
         bind_primop PSndPair [TVar d_pair] d_flds

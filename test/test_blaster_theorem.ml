@@ -1600,6 +1600,48 @@ END-THEOREM.
 END CONTRACT BLASTER-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
+let selected_reference_input_tag_filtered_fields_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-TAG-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        WITH DATUM-FIELD 2 CONSTR-TAG IS EXPECTED-TAG OF LOCK-REDEEMER.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 EXPECTED-TAG PIC S9(18) USAGE COMP-5.
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-TAG-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-TAG-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
 let selected_reference_input_whole_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SELECTED-REFERENCE-INPUT-WHOLE-DATUM-THEOREM-TEST.
@@ -1686,6 +1728,48 @@ END-THEOREM.
 END CONTRACT BLASTER-BAD-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
+let selected_reference_input_bad_tag_filter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BAD-TAG-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        WITH DATUM-FIELD 2 CONSTR-TAG IS BAD-TAG OF LOCK-REDEEMER.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 BAD-TAG PIC X(56) USAGE PKH.
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-TAG-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-BAD-TAG-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
 let duplicate_selected_binding_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-DUPLICATE-SELECTED-BINDING-THEOREM-TEST.
@@ -1765,6 +1849,48 @@ THEOREM SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-FEED.
 END-THEOREM.
 
 END CONTRACT BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
+let selected_reference_input_circular_tag_filter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CIRCULAR-TAG-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        WITH DATUM-FIELD 2 CONSTR-TAG IS PRICE OF PRICE-FEED.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-CIRCULAR-TAG-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-CIRCULAR-TAG-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
 let selected_reference_input_whole_datum_circular_filter_contract = {|
@@ -9522,6 +9648,38 @@ let test_generated_filtered_selected_reference_input_fields _ =
   assert_not_contains spec "opaque cabolData_expected_round_of_lock_redeemer";
   assert_not_contains spec "opaque cabolInteger_price_of_price_feed"
 
+let test_generated_tag_filtered_selected_reference_input_fields _ =
+  let program =
+    parse selected_reference_input_tag_filtered_fields_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_tag_filtered_selected_reference_input_fields.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH ORACLE-SCRIPT WITH DATUM-FIELD 2 CONSTR-TAG IS EXPECTED-TAG OF LOCK-REDEEMER";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=";
+  assert_contains spec
+    "| some (Data.Constr tag _) => tag = (cabolInteger_expected_tag_of_lock_redeemer ctx)";
+  assert_contains spec
+    "def cabolInteger_expected_tag_of_lock_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolRedeemerIntegerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_price_of_price_feed (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedIntegerPathField [0] ctx with";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_tag_of_lock_redeemer";
+  assert_not_contains spec "opaque cabolInteger_price_of_price_feed"
+
 let test_generated_selected_reference_input_whole_datum _ =
   let program = parse selected_reference_input_whole_datum_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -9556,10 +9714,23 @@ let test_generator_rejects_selected_reference_input_bad_asset_filter _ =
        "Blaster theorem field BAD-ASSET-NAME OF LOCK-REDEEMER is used as TokenName, but field is integer")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_selected_reference_input_bad_tag_filter _ =
+  let program = parse selected_reference_input_bad_tag_filter_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field BAD-TAG OF LOCK-REDEEMER is used as Integer, but field is bytes")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_selected_reference_input_circular_filter _ =
   let program = parse selected_reference_input_circular_filter_contract in
   assert_failure_contains
     "Blaster theorem SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-FEED: selected reference input PRICE-FEED filter operand PRICE OF PRICE-FEED depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_reference_input_circular_tag_filter _ =
+  let program = parse selected_reference_input_circular_tag_filter_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-CIRCULAR-TAG-FILTERED-REFERENCE-FEED: selected reference input PRICE-FEED filter operand PRICE OF PRICE-FEED depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_reference_input_whole_datum_circular_filter
@@ -12509,14 +12680,20 @@ let suite =
       test_generated_selected_reference_input_fields;
     "generated_filtered_selected_reference_input_fields" >::
       test_generated_filtered_selected_reference_input_fields;
+    "generated_tag_filtered_selected_reference_input_fields" >::
+      test_generated_tag_filtered_selected_reference_input_fields;
     "generated_selected_reference_input_whole_datum" >::
       test_generated_selected_reference_input_whole_datum;
     "generator_rejects_duplicate_selected_binding" >::
       test_generator_rejects_duplicate_selected_binding;
     "generator_rejects_selected_reference_input_bad_asset_filter" >::
       test_generator_rejects_selected_reference_input_bad_asset_filter;
+    "generator_rejects_selected_reference_input_bad_tag_filter" >::
+      test_generator_rejects_selected_reference_input_bad_tag_filter;
     "generator_rejects_selected_reference_input_circular_filter" >::
       test_generator_rejects_selected_reference_input_circular_filter;
+    "generator_rejects_selected_reference_input_circular_tag_filter" >::
+      test_generator_rejects_selected_reference_input_circular_tag_filter;
     "generator_rejects_selected_reference_input_whole_datum_circular_filter"
     >::
       test_generator_rejects_selected_reference_input_whole_datum_circular_filter;
