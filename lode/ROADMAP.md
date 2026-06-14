@@ -2045,7 +2045,19 @@ dependencies.
   gate for CTF defect theorems, while continuing to tune
   `BLASTER_CTF_PREP_FUEL`, `BLASTER_CTF_SOLVER_TIMEOUT`, and
   `BLASTER_LAKE_TIMEOUT_SECONDS` as Blaster preparation performance
-  improves.
+  improves. For lowerer/proof-shape triage, the driver also accepts
+  `BLASTER_CTF_TARGETS` as a comma-separated Lake target override;
+  for example, `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
+  checks generated source obligations without requiring the slower
+  prepared UPLC theorem target. The default target list remains the
+  full strict proof gate. A 2026-06-15 focused run of `ctf-01-sell-nft`
+  with the default strict target list reached `CabolBlaster.Spec` and
+  then timed out while preparing/proving the UPLC path at a 240-second
+  Lake timeout; the same case with
+  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
+  built both generated source targets successfully. Treat that as a
+  preparation/proof-performance blocker, not a CTF source-lowering
+  failure.
   With `CARDANO_CTF_DIR=/path/to/cardano-ctf`, it also compares local
   mappings against an upstream checkout. `make audit-cardano-ctf-upstream`
   clones the public upstream repository into a temporary directory and
@@ -2441,6 +2453,10 @@ dependencies.
   is the local guard for the current corpus, and
   `CARDANO_CTF_DIR=/path/to/cardano-ctf make audit-cardano-ctf`
   additionally checks an upstream checkout for new challenge folders.
+  `make test-blaster-ctf-strict` is the full proof gate; use
+  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
+  only as a focused triage mode when `CabolBlaster.Prepared` or
+  `CabolBlaster.Theorems` preparation is the bottleneck.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .

@@ -3,6 +3,8 @@
 # CABOL defect transcriptions. By default it attempts every mapped
 # defect; set BLASTER_CTF_CASES to a comma-separated label list for a
 # focused run, or to "list" to print labels.
+# Set BLASTER_CTF_TARGETS to a comma-separated Lake target list for
+# focused triage; by default this remains the full strict proof set.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -21,6 +23,7 @@ BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
 BLASTER_CTF_CASES=${BLASTER_CTF_CASES:-all}
 BLASTER_CTF_PREP_FUEL=${BLASTER_CTF_PREP_FUEL:-10000}
 BLASTER_CTF_SOLVER_TIMEOUT=${BLASTER_CTF_SOLVER_TIMEOUT:-3}
+BLASTER_CTF_TARGETS=${BLASTER_CTF_TARGETS:-CabolBlaster.Prepared,CabolBlaster.Obligations,CabolBlaster.Theorems,CabolBlaster.Diagnostics}
 
 fail() {
   echo -e "${RED}$*${NC}" >&2
@@ -81,6 +84,20 @@ case_requested() {
   return 1
 }
 
+case "$BLASTER_CTF_TARGETS" in
+  "" | "," | ,* | *, | *,,*)
+    fail "BLASTER_CTF_TARGETS must be a comma-separated list of non-empty Lake targets"
+    ;;
+esac
+
+IFS=',' read -r -a blaster_ctf_targets <<< "$BLASTER_CTF_TARGETS"
+if [ "${#blaster_ctf_targets[@]}" -eq 0 ]; then
+  fail "BLASTER_CTF_TARGETS must select at least one Lake target"
+fi
+for target in "${blaster_ctf_targets[@]}"; do
+  [ -n "$target" ] || fail "BLASTER_CTF_TARGETS contains an empty Lake target"
+done
+
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
@@ -112,11 +129,7 @@ while IFS='|' read -r label _upstream file; do
     --blaster-prep-fuel "$BLASTER_CTF_PREP_FUEL" \
     --blaster-solver-timeout "$BLASTER_CTF_SOLVER_TIMEOUT" >/dev/null
 
-  "$BLASTER_MANIFEST_RUNNER" "$project" \
-    CabolBlaster.Prepared \
-    CabolBlaster.Obligations \
-    CabolBlaster.Theorems \
-    CabolBlaster.Diagnostics
+  "$BLASTER_MANIFEST_RUNNER" "$project" "${blaster_ctf_targets[@]}"
 done < <(cardano_ctf_mappings)
 
 if [ "$LIST_CTF_CASES" -eq 1 ]; then
@@ -132,4 +145,4 @@ if [ "$ran_case" -eq 0 ]; then
   exit 1
 fi
 
-echo -e "${GREEN}✓ strict Cardano CTF Blaster proof builds${NC}"
+echo -e "${GREEN}✓ strict Cardano CTF Blaster Lake targets complete:${NC} ${blaster_ctf_targets[*]}"
