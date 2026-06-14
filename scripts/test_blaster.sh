@@ -2545,6 +2545,102 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster reference-input-address-lovelace-predicate-accepts theorem fixture generation${NC}"
 
+script_hash_lovelace_predicate_src="test/contracts/blaster_script_hash_lovelace_predicate_accepts_theorem_test.cabol"
+script_hash_lovelace_predicate_uplc="$TMPDIR/blaster_script_hash_lovelace_predicate_accepts_theorem_test.uplc"
+script_hash_lovelace_predicate_project="$TMPDIR/blaster-script-hash-lovelace-predicate-accepts"
+script_hash_lovelace_predicate_spec="$script_hash_lovelace_predicate_project/CabolBlaster/Spec.lean"
+script_hash_lovelace_predicate_theorems="$script_hash_lovelace_predicate_project/CabolBlaster/Theorems.lean"
+script_hash_lovelace_predicate_manifest="$script_hash_lovelace_predicate_project/manifest.json"
+
+"$CABOL" compile "$script_hash_lovelace_predicate_src" -o "$script_hash_lovelace_predicate_uplc" --blaster "$script_hash_lovelace_predicate_project" >/dev/null
+
+for path in \
+  "$script_hash_lovelace_predicate_project/lakefile.lean" \
+  "$script_hash_lovelace_predicate_project/lean-toolchain" \
+  "$script_hash_lovelace_predicate_project/CabolBlaster.lean" \
+  "$script_hash_lovelace_predicate_project/artifacts/blaster_script_hash_lovelace_predicate_accepts_theorem_test.uplc" \
+  "$script_hash_lovelace_predicate_project/artifacts/blaster_script_hash_lovelace_predicate_accepts_theorem_test.flat" \
+  "$script_hash_lovelace_predicate_project/artifacts/blaster_script_hash_lovelace_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$script_hash_lovelace_predicate_spec" \
+  "$script_hash_lovelace_predicate_theorems" \
+  "$script_hash_lovelace_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster script-hash-lovelace-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"' \
+  'def cabolOutputsAtScriptHashLovelaceTotalQuantity' \
+  'def cabolInputsAtScriptHashLovelaceTotalQuantity' \
+  'def cabolOutputsAtScriptHashLovelaceAtLeastCount' \
+  'def cabolInputsAtScriptHashLovelaceAtLeastCount' \
+  'lovelaceOf output.txOutValue' \
+  'lovelaceOf input.txInInfoResolved.txOutValue' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$script_hash_lovelace_predicate_spec"; then
+    echo -e "${RED}missing script-hash-lovelace-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_lovelace_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem output_script_hash_lovelace_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE AT LEAST 2000000 COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (2000000) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'theorem output_script_hash_lovelace_total_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE TOTAL-QUANTITY 2000000 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (2000000) ->' \
+  'theorem input_script_hash_lovelace_predicate_implies_accepts' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE AT LEAST 3000000 COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (3000000) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'theorem input_script_hash_lovelace_total_predicate_implies_accepts' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE TOTAL-QUANTITY 3000000 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs) (3000000) ->' \
+  'theorem reference_input_script_hash_lovelace_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE AT LEAST 4000000 COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceAtLeastCount cabolScriptHash_pool_script (4000000) ctx.scriptContextTxInfo.txInfoReferenceInputs) (1) ->' \
+  'theorem reference_input_script_hash_lovelace_total_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE TOTAL-QUANTITY 4000000 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashLovelaceTotalQuantity cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoReferenceInputs) (4000000) ->' \
+  'isSuccessful (applied_blaster_script_hash_lovelace_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$script_hash_lovelace_predicate_theorems"; then
+    echo -e "${RED}missing script-hash-lovelace-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_lovelace_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-SCRIPT-HASH-LOVELACE-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_script_hash_lovelace_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OUTPUT-SCRIPT-HASH-LOVELACE-PREDICATE-IMPLIES-ACCEPTS", "OUTPUT-SCRIPT-HASH-LOVELACE-TOTAL-PREDICATE-IMPLIES-ACCEPTS", "INPUT-SCRIPT-HASH-LOVELACE-PREDICATE-IMPLIES-ACCEPTS", "INPUT-SCRIPT-HASH-LOVELACE-TOTAL-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-SCRIPT-HASH-LOVELACE-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-SCRIPT-HASH-LOVELACE-TOTAL-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_script_hash_lovelace_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE AT LEAST 2000000 COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE TOTAL-QUANTITY 4000000 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "output_script_hash_lovelace_predicate_implies_accepts"' \
+  '"leanName": "reference_input_script_hash_lovelace_total_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$script_hash_lovelace_predicate_manifest"; then
+    echo -e "${RED}missing script-hash-lovelace-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_lovelace_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster script-hash-lovelace-predicate-accepts theorem fixture generation${NC}"
+
 redeemer_tag_accepts_src="test/contracts/blaster_redeemer_tag_accepts_theorem_test.cabol"
 redeemer_tag_accepts_uplc="$TMPDIR/blaster_redeemer_tag_accepts_theorem_test.uplc"
 redeemer_tag_accepts_project="$TMPDIR/blaster-redeemer-tag-accepts"
@@ -12135,6 +12231,10 @@ echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec/obligations b
 run_lake_project_targets "$outputs_address_lovelace_total_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-address lovelace-total spec/obligations build${NC}"
+
+run_lake_project_targets "$script_hash_lovelace_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake script-hash-lovelace-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$datum_field_compare_project" CabolBlaster.Spec CabolBlaster.Obligations
 
