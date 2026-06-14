@@ -440,7 +440,10 @@ fallback, and the `BLASTER_LAKE_TIMEOUT_SECONDS` timeout knob. Each
 `sourceTheorems` entry also embeds its generated Lean theorem
 module/name and generated diagnostic hypotheses/goal/obligation
 module/name metadata, so proof automation can resolve a source theorem
-without cross-referencing the top-level registry arrays.
+without cross-referencing the top-level registry arrays. Generator
+tests parse representative manifests and assert `sourceTheorems`
+location metadata as structured JSON, including filename plus
+line/column span fields.
 `scripts/run_blaster_manifest.sh` is the
 manifest-driven runner for that field, with dry-run support, optional
 target overrides, per-Lake-command timeout, and the same `nix develop

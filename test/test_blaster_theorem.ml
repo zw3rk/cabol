@@ -8540,6 +8540,38 @@ let json_string_member name json =
   | `String value -> value
   | _ -> assert_failure (Printf.sprintf "expected JSON string field: %s" name)
 
+let json_int_member name json =
+  match json_member name json with
+  | `Int value -> value
+  | _ -> assert_failure (Printf.sprintf "expected JSON integer field: %s" name)
+
+let json_list_member name json =
+  match json_member name json with
+  | `List values -> values
+  | _ -> assert_failure (Printf.sprintf "expected JSON list field: %s" name)
+
+let single_source_theorem json =
+  match json_list_member "sourceTheorems" json with
+  | [source_theorem] -> source_theorem
+  | values ->
+      assert_failure
+        (Printf.sprintf "expected exactly one source theorem, got %d"
+           (List.length values))
+
+let assert_source_location_json location =
+  assert_equal "blaster_test.cabol" (json_string_member "filename" location);
+  let line_start = json_int_member "lineStart" location in
+  let line_end = json_int_member "lineEnd" location in
+  let column_start = json_int_member "columnStart" location in
+  let column_end = json_int_member "columnEnd" location in
+  assert_bool "source location lineStart should be positive" (line_start > 0);
+  assert_bool "source location lineEnd should be >= lineStart"
+    (line_end >= line_start);
+  assert_bool "source location columnStart should be nonnegative"
+    (column_start >= 0);
+  assert_bool "source location columnEnd should be >= columnStart"
+    (column_end >= column_start)
+
 let assert_failure_contains needle f =
   try
     f ();
@@ -10213,6 +10245,9 @@ let test_generated_manifest_records_blaster_pins _ =
       ~flat_file:"artifacts/blaster_theorem_test.flat"
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
+  let json = parse_json manifest in
+  let source_theorem = single_source_theorem json in
+  let source_location = json_member "sourceLocation" source_theorem in
   assert_valid_json manifest;
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
@@ -10263,10 +10298,7 @@ let test_generated_manifest_records_blaster_pins _ =
     {|"goal": "cabolBlasterDiagnostic_accept_success_is_true_goal"|};
   assert_contains manifest
     {|"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"|};
-  assert_contains manifest {|"sourceLocation": {|};
-  assert_contains manifest {|"filename": "blaster_test.cabol"|};
-  assert_contains manifest {|"lineStart": |};
-  assert_contains manifest {|"columnStart": |};
+  assert_source_location_json source_location;
   assert_contains manifest {|"assumeValidLedgerContext": false|};
   assert_contains manifest {|"assumptions": []|};
   assert_contains manifest {|"direction": "accepts-implies"|};
@@ -10308,6 +10340,9 @@ let test_generated_manifest_records_source_theorem_direction _ =
       ~flat_file:"artifacts/blaster_theorem_test.flat"
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
+  let json = parse_json manifest in
+  let source_theorem = single_source_theorem json in
+  let source_location = json_member "sourceLocation" source_theorem in
   assert_valid_json manifest;
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"theorem": "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"|};
@@ -10319,8 +10354,7 @@ let test_generated_manifest_records_source_theorem_direction _ =
     {|"obligation": "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation"|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
   assert_contains manifest {|"forPurposeSource": "explicit"|};
-  assert_contains manifest {|"sourceLocation": {|};
-  assert_contains manifest {|"filename": "blaster_test.cabol"|};
+  assert_source_location_json source_location;
   assert_contains manifest {|"assumeValidLedgerContext": true|};
   assert_contains manifest {|"assumptions": ["VALID LEDGER CONTEXT"]|};
   assert_contains manifest {|"direction": "predicates-imply-accepts"|};

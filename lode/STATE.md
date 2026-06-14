@@ -1380,6 +1380,9 @@ Current 2026-06-05 syntax / maintenance round:
     module/name and generated diagnostic hypotheses/goal/obligation
     module/name metadata, so proof automation can resolve a source
     theorem without cross-referencing the top-level registry arrays.
+    Generator tests parse representative manifests and assert
+    `sourceTheorems` source-location metadata as structured JSON,
+    including filename and line/column span fields.
     `scripts/run_blaster_manifest.sh` is the manifest-driven runner for
     that field: it runs `lake update` and each recorded
     `lake build <target>`, supports a dry-run mode for CI checks, and
