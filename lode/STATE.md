@@ -18,9 +18,12 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 188 unit/regression test contracts in
-`test/contracts/` ; **684 / 684 pluc-integration tests pass**
-at O3 ; **all dune tests pass** ; **44 contracts in
+2 at top-level + 258 unit/regression test contracts in
+`test/contracts/` ; latest local `pluc` 0.2.0 integration probe
+on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
+(683 total), with failures concentrated in existing complex
+valid-path scenarios reporting "Type mismatch: Expected bytestring
+constant" ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
 **5 / 5 property tests pass** (determinism / O1-O3 idempotence
 / corpus totality).
@@ -561,6 +564,14 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Prepared` for several minutes before the probe was
     stopped; this confirms the fixture is still a preparation
     bottleneck rather than a routine strict-smoke target.
+    `blaster_signature_predicate_accepts_theorem_test` is the strict
+    proof target for the signer predicate itself: the validator accepts
+    unconditionally, the source theorem states
+    `TRANSACTION SIGNED BY BENEFICIARY-PKH THEN SCRIPT ACCEPTS`, the
+    generated UPLC is nonrecursive, and the proof reaches Blaster
+    `Valid` under Lake. This keeps strict coverage on
+    `cabolTxSignedBy` lowering while the runtime `VALIDATE SIGNATURE`
+    validator remains a separate preparation-performance target.
     `blaster_output_count_accepts_theorem_test` adds the analogous
     validator-backed proof-promotion fixture for output cardinality:
     the validator calls `count-tx-outputs-at-script`, rejects unless
@@ -963,7 +974,8 @@ Current 2026-06-05 syntax / maintenance round:
     binding.
     The strict smoke script
     proves the deadline/time-range acceptance, predicate-only
-    validity-range antecedent acceptance, redeemer-tag acceptance,
+    validity-range antecedent acceptance, transaction-signature
+    predicate acceptance, redeemer-tag acceptance,
     redeemer-field-tag acceptance, redeemer-field-equality acceptance,
     redeemer-field integer-comparison acceptance, whole-redeemer
     equality safety, current-policy-id acceptance, current-cert-index
@@ -1204,12 +1216,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    fifty-one projects, which validates one proof-pipeline smoke theorem
-    plus fifty validator-backed predicate-bearing theorems while
+    fifty-two projects, which validates one proof-pipeline smoke theorem
+    plus fifty-one predicate-bearing theorems while
     reporting whether a future failure is in UPLC preparation, source
     obligation lowering, theorem proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the fifty-one smoke labels) to run one focused strict project when
+    of the fifty-two smoke labels) to run one focused strict project when
     investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
     print the generated strict-smoke label list without requiring a
     built `cabol` executable or invoking Lake. Verified 2026-06-14: a
@@ -1218,6 +1230,12 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
     `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`
     for the `SCRIPT ACCEPTS THEN TRUE` proof-pipeline baseline.
+    Verified 2026-06-14: a direct manifest run for
+    `blaster_signature_predicate_accepts_theorem_test` with prep fuel
+    10000 and solver timeout 3 built `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`
+    for a single-signer predicate antecedent implying acceptance.
     Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built

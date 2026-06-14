@@ -995,6 +995,14 @@ the module split, but a full proof run spent several minutes in
 but again remained in `CabolBlaster.Prepared` for several minutes;
 keep this fixture out of the strict smoke set until preparation is
 reduced or Blaster handles the generated validator shape faster.
+`blaster_signature_predicate_accepts_theorem_test` is the strict proof
+target for the signer predicate itself: the validator accepts
+unconditionally, the theorem states
+`TRANSACTION SIGNED BY BENEFICIARY-PKH THEN SCRIPT ACCEPTS`, the
+generated UPLC is nonrecursive, and Lake/Blaster reports `Valid`. This
+keeps strict coverage on the generated `cabolTxSignedBy` antecedent
+lowering without reintroducing the runtime `VALIDATE SIGNATURE`
+preparation bottleneck into routine proof smoke.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
@@ -1002,8 +1010,9 @@ available. Plain `make test-blaster` keeps the fast artifact-only
 default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
 generates `blaster_true_theorem_test`,
-`blaster_deadline_accepts_theorem_test` and
+`blaster_deadline_accepts_theorem_test`,
 `blaster_range_accepts_theorem_test`, and
+`blaster_signature_predicate_accepts_theorem_test`, and
 `blaster_transaction_fee_accepts_theorem_test`, and
 `blaster_transaction_fee_compare_accepts_theorem_test`, and
 `blaster_transaction_fee_upper_bound_accepts_theorem_test`, and
@@ -1054,12 +1063,12 @@ generates `blaster_true_theorem_test`,
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-fifty-one projects, thereby validating one proof-pipeline smoke theorem
-plus fifty validator-backed predicate-bearing theorems while reporting
+fifty-two projects, thereby validating one proof-pipeline smoke theorem
+plus fifty-one predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the fifty-one smoke labels for focused Lake runs during proof work.
+the fifty-two smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14: a direct manifest run for
@@ -1067,7 +1076,13 @@ Lake. Evidence recorded 2026-06-14: a direct manifest run for
 built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
 build reported `✅ Valid` for the `SCRIPT ACCEPTS THEN TRUE`
-proof-pipeline baseline. Evidence
+proof-pipeline baseline. Evidence recorded 2026-06-14: a direct
+manifest run for `blaster_signature_predicate_accepts_theorem_test`
+with prep fuel 10000 and solver timeout 3 built
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+build reported `✅ Valid` for a single-signer predicate antecedent
+implying acceptance. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for

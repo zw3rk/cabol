@@ -119,6 +119,12 @@ build_smoke \
   "$TMPDIR/blaster-range-accepts-smoke"
 
 build_smoke \
+  "signature-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_signature_predicate_accepts_theorem_test.cabol" \
+  "blaster_signature_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-signature-predicate-accepts-smoke"
+
+build_smoke \
   "transaction-fee-accepts" \
   "$REPO_ROOT/test/contracts/blaster_transaction_fee_accepts_theorem_test.cabol" \
   "blaster_transaction_fee_accepts_theorem_test" \
