@@ -241,6 +241,24 @@ END-THEOREM.
 
 |}
 
+let external_parameter_cross_theorem_leak_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM FIRST-THEOREM-DECLARES-PARAMETER.
+   FOR SPENDING.
+   PARAMETER MIN-FEE USAGE INTEGER.
+   IF TRANSACTION FEE IS MIN-FEE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+THEOREM SECOND-THEOREM-ILLEGALLY-USES-FIRST-PARAMETER.
+   FOR SPENDING.
+   IF TRANSACTION FEE IS MIN-FEE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let range_accepts_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-RANGE-ACCEPTS-THEOREM-TEST.
@@ -8952,6 +8970,14 @@ let test_generator_rejects_external_parameter_linkage_collision _ =
     "Blaster theorem EXTERNAL-PARAMETER-LINKAGE-COLLISION: parameter BENEFICIARY-PKH collides with a theorem linkage field; rename the parameter or qualify the linkage field (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_external_parameter_cross_theorem_leak _ =
+  let program =
+    parse (base_contract external_parameter_cross_theorem_leak_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem SECOND-THEOREM-ILLEGALLY-USES-FIRST-PARAMETER: parameter MIN-FEE is declared in another THEOREM block, but theorem parameters are scoped to the theorem that declares them; declare it in this theorem before using it as Integer (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_external_parameter_address_can_be_data _ =
   let program =
     parse (base_contract external_parameter_address_as_data_theorem)
@@ -13452,6 +13478,8 @@ let suite =
       test_generator_rejects_external_parameter_selected_collision;
     "generator_rejects_external_parameter_linkage_collision" >::
       test_generator_rejects_external_parameter_linkage_collision;
+    "generator_rejects_external_parameter_cross_theorem_leak" >::
+      test_generator_rejects_external_parameter_cross_theorem_leak;
     "generated_external_parameter_address_can_be_data" >::
       test_generated_external_parameter_address_can_be_data;
     "generator_rejects_external_parameter_bytes_as_data" >::

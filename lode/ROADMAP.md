@@ -98,8 +98,10 @@ while undeclared unresolved operands remain actionable generator
 errors. Regression tests cover incompatible duplicate `PARAMETER`
 declarations plus collisions with selected bindings and theorem
 linkage fields, so these cases fail before ambiguous Lean opaques or
-manifest entries are emitted. `ADDRESS` parameters intentionally
-record Lean type `Data`
+manifest entries are emitted. Parameter use is theorem-scoped:
+a parameter declared in one `THEOREM` block is rejected if referenced
+from another theorem without a matching declaration in that theorem.
+`ADDRESS` parameters intentionally record Lean type `Data`
 because the generated address predicates decode the address from
 Plutus `Data`, and the same address parameters are valid anywhere a
 theorem predicate expects a raw Plutus `Data` operand. Generated

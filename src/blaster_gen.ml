@@ -1430,6 +1430,17 @@ let external_parameter_kind_of_operand program = function
              None)
   | _ -> None
 
+let external_parameter_kind_of_theorem theorem = function
+  | OpIdentifier id ->
+      theorem.theorem_parameters
+      |> List.find_map (fun parameter ->
+           if String.uppercase_ascii parameter.blaster_parameter_name =
+              String.uppercase_ascii id then
+             Some parameter.blaster_parameter_kind
+           else
+             None)
+  | _ -> None
+
 let fail_external_parameter_type ~operand ~expected actual =
   failwith
     (Printf.sprintf
@@ -3097,12 +3108,20 @@ let validate_field_kind_for_theorem _theorem ~operand ~expected actual =
 let validate_selected_kind_for_theorem _theorem ~operand ~expected selected_kind =
   fail_selected_binding_type ~operand ~selected_kind ~expected
 
-let validate_unsupported_operand_for_theorem theorem ~operand ~expected =
-  fail_theorem_operand_validation theorem
-    (Printf.sprintf
-       "operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
-       (show_operand operand)
-       expected)
+let validate_unsupported_operand_for_theorem program theorem ~operand ~expected =
+  match external_parameter_kind_of_operand program operand with
+  | Some _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "parameter %s is declared in another THEOREM block, but theorem parameters are scoped to the theorem that declares them; declare it in this theorem before using it as %s"
+           (show_operand operand)
+           expected)
+  | None ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as %s, but it is not a supported theorem linkage field, selected binding, or literal"
+           (show_operand operand)
+           expected)
 
 let validate_pubkey_operand program theorem operand =
   match operand with
@@ -3122,7 +3141,7 @@ let validate_pubkey_operand program theorem operand =
                 validate_field_kind_for_theorem theorem ~operand
                   ~expected:"PubKeyHash" theorem_field_kind
             | None ->
-                (match external_parameter_kind_of_operand program operand with
+                (match external_parameter_kind_of_theorem theorem.node operand with
                  | Some BlasterParameterPubKeyHash -> ()
                  | Some kind ->
                      validate_external_parameter_for_theorem theorem ~operand
@@ -3133,7 +3152,7 @@ let validate_pubkey_operand program theorem operand =
                           validate_selected_kind_for_theorem theorem ~operand
                             ~expected:"PubKeyHash" selected_kind
                       | None ->
-                          validate_unsupported_operand_for_theorem theorem ~operand
+                          validate_unsupported_operand_for_theorem program theorem ~operand
                             ~expected:"PubKeyHash"))))
 
 let validate_bytes_operand program theorem operand =
@@ -3156,7 +3175,7 @@ let validate_bytes_operand program theorem operand =
                 validate_field_kind_for_theorem theorem ~operand
                   ~expected:"bytes" theorem_field_kind
             | None ->
-                (match external_parameter_kind_of_operand program operand with
+                (match external_parameter_kind_of_theorem theorem.node operand with
                  | Some BlasterParameterBytes -> ()
                  | Some kind ->
                      validate_external_parameter_for_theorem theorem ~operand
@@ -3167,7 +3186,7 @@ let validate_bytes_operand program theorem operand =
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"bytes" selected_kind
                  | None ->
-                     validate_unsupported_operand_for_theorem theorem ~operand
+                     validate_unsupported_operand_for_theorem program theorem ~operand
                        ~expected:"bytes"))))
 
 let validate_token_name_operand program theorem operand =
@@ -3196,7 +3215,7 @@ let validate_token_name_operand program theorem operand =
                 validate_field_kind_for_theorem theorem ~operand
                   ~expected:"TokenName" theorem_field_kind
             | None ->
-                (match external_parameter_kind_of_operand program operand with
+                (match external_parameter_kind_of_theorem theorem.node operand with
                  | Some BlasterParameterTokenName -> ()
                  | Some kind ->
                      validate_external_parameter_for_theorem theorem ~operand
@@ -3207,7 +3226,7 @@ let validate_token_name_operand program theorem operand =
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"TokenName" selected_kind
                  | None ->
-                     validate_unsupported_operand_for_theorem theorem ~operand
+                     validate_unsupported_operand_for_theorem program theorem ~operand
                        ~expected:"TokenName"))))
 
 let validate_integer_operand program theorem operand =
@@ -3228,13 +3247,13 @@ let validate_integer_operand program theorem operand =
           validate_field_kind_for_theorem theorem ~operand
             ~expected:"Integer" theorem_field_kind
       | None ->
-          (match external_parameter_kind_of_operand program operand with
+          (match external_parameter_kind_of_theorem theorem.node operand with
            | Some BlasterParameterInteger -> ()
            | Some kind ->
                validate_external_parameter_for_theorem theorem ~operand
                  ~expected:"Integer" kind
            | None ->
-               validate_unsupported_operand_for_theorem theorem ~operand
+               validate_unsupported_operand_for_theorem program theorem ~operand
                  ~expected:"Integer")
 
 let validate_script_hash_operand program theorem operand =
@@ -3255,7 +3274,7 @@ let validate_script_hash_operand program theorem operand =
                 validate_field_kind_for_theorem theorem ~operand
                   ~expected:"ScriptHash" theorem_field_kind
             | None ->
-                (match external_parameter_kind_of_operand program operand with
+                (match external_parameter_kind_of_theorem theorem.node operand with
                  | Some BlasterParameterScriptHash -> ()
                  | Some kind ->
                      validate_external_parameter_for_theorem theorem ~operand
@@ -3266,7 +3285,7 @@ let validate_script_hash_operand program theorem operand =
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"ScriptHash" selected_kind
                  | None ->
-                     validate_unsupported_operand_for_theorem theorem ~operand
+                     validate_unsupported_operand_for_theorem program theorem ~operand
                        ~expected:"ScriptHash"))))
 
 let validate_datum_hash_operand program theorem operand =
@@ -3295,7 +3314,7 @@ let validate_datum_hash_operand program theorem operand =
                validate_field_kind_for_theorem theorem ~operand
                  ~expected:"DatumHash" theorem_field_kind
            | None ->
-               (match external_parameter_kind_of_operand program operand with
+               (match external_parameter_kind_of_theorem theorem.node operand with
                 | Some BlasterParameterDatumHash -> ()
                 | Some kind ->
                     validate_external_parameter_for_theorem theorem ~operand
@@ -3306,7 +3325,7 @@ let validate_datum_hash_operand program theorem operand =
                     validate_selected_kind_for_theorem theorem ~operand
                       ~expected:"DatumHash" selected_kind
                 | None ->
-                    validate_unsupported_operand_for_theorem theorem ~operand
+                    validate_unsupported_operand_for_theorem program theorem ~operand
                       ~expected:"DatumHash")))
 
 let validate_data_operand program theorem operand =
@@ -3323,7 +3342,7 @@ let validate_data_operand program theorem operand =
            (match top_level_data_record_for_operand program operand with
            | Some _ -> ()
            | None ->
-                (match external_parameter_kind_of_operand program operand with
+                (match external_parameter_kind_of_theorem theorem.node operand with
                  | Some (BlasterParameterData | BlasterParameterAddress) -> ()
                  | Some kind ->
                      validate_external_parameter_for_theorem theorem ~operand
@@ -3334,7 +3353,7 @@ let validate_data_operand program theorem operand =
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"Data" selected_kind
                  | None ->
-                validate_unsupported_operand_for_theorem theorem ~operand
+                validate_unsupported_operand_for_theorem program theorem ~operand
                   ~expected:"Data"))))
 
 let validate_address_operand program theorem operand =
@@ -3350,7 +3369,7 @@ let validate_address_operand program theorem operand =
            "operand %s is used as Address, but integer literals are not addresses"
            (show_operand operand))
   | _ ->
-      (match external_parameter_kind_of_operand program operand with
+      (match external_parameter_kind_of_theorem theorem.node operand with
        | Some BlasterParameterAddress -> ()
        | Some kind ->
            validate_external_parameter_for_theorem theorem ~operand
@@ -3367,7 +3386,7 @@ let validate_utxo_operand program theorem operand =
            validate_field_kind_for_theorem theorem ~operand
              ~expected:"TxOutRef" theorem_field_kind
        | None ->
-           (match external_parameter_kind_of_operand program operand with
+           (match external_parameter_kind_of_theorem theorem.node operand with
             | Some BlasterParameterTxOutRef -> ()
             | Some kind ->
                 validate_external_parameter_for_theorem theorem ~operand
@@ -3378,7 +3397,7 @@ let validate_utxo_operand program theorem operand =
                 validate_selected_kind_for_theorem theorem ~operand
                   ~expected:"TxOutRef" selected_kind
             | None ->
-                validate_unsupported_operand_for_theorem theorem ~operand
+                validate_unsupported_operand_for_theorem program theorem ~operand
                   ~expected:"TxOutRef")))
 
 let validate_no_selected_reference_filter_cycle program theorem selector_name operand =
