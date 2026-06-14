@@ -2033,6 +2033,17 @@ dependencies.
   theorem name, defect direction, `THEN SCRIPT ACCEPTS` conclusion,
   source location, Lean theorem metadata, declaration entry, and
   diagnostics entry.
+  `make test-blaster-ctf-strict` is the dedicated strict proof driver
+  for this corpus. It uses the same upstream-to-local mapping as the
+  audit, accepts `BLASTER_CTF_CASES=list` or a comma-separated focused
+  label list, compiles each selected `.cabol` file with `--blaster`,
+  and asks the manifest runner to build `CabolBlaster.Prepared`,
+  `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+  `CabolBlaster.Diagnostics`. Keep this as the authoritative proof
+  gate for CTF defect theorems, while continuing to tune
+  `BLASTER_CTF_PREP_FUEL`, `BLASTER_CTF_SOLVER_TIMEOUT`, and
+  `BLASTER_LAKE_TIMEOUT_SECONDS` as Blaster preparation performance
+  improves.
   With `CARDANO_CTF_DIR=/path/to/cardano-ctf`, it also compares local
   mappings against an upstream checkout. `make audit-cardano-ctf-upstream`
   clones the public upstream repository into a temporary directory and

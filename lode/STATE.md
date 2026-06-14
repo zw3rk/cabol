@@ -2161,6 +2161,16 @@ Current 2026-06-05 syntax / maintenance round:
     `make audit-cardano-ctf-upstream` now fetches
     `https://github.com/Invariant-0/cardano-ctf` into a temporary
     checkout and runs the same upstream folder comparison.
+    `make test-blaster-ctf-strict` now provides the dedicated strict
+    proof driver for the CTF/bank defect corpus. It shares the same
+    mapping table as the audit, supports `BLASTER_CTF_CASES=list` and
+    comma-separated focused runs, compiles each selected CABOL
+    transcription with `--blaster`, and delegates to the manifest
+    runner for `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`. The CTF
+    strict path exposes `BLASTER_CTF_PREP_FUEL` and
+    `BLASTER_CTF_SOLVER_TIMEOUT`; the manifest runner's
+    `BLASTER_LAKE_TIMEOUT_SECONDS` remains the outer Lake timeout.
 
 Round 5 — quick wins (suite 631 → 668):
 

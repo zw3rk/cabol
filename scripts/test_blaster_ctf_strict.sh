@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Strict Blaster proof driver for the local Invariant-0 Cardano CTF
+# CABOL defect transcriptions. By default it attempts every mapped
+# defect; set BLASTER_CTF_CASES to a comma-separated label list for a
+# focused run, or to "list" to print labels.
+#
+# Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+# Licensed under Apache 2.0
+
+set -euo pipefail
+
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+CTF_MAPPINGS="$REPO_ROOT/scripts/cardano_ctf_mappings.sh"
+BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
+
+BLASTER_CTF_CASES=${BLASTER_CTF_CASES:-all}
+BLASTER_CTF_PREP_FUEL=${BLASTER_CTF_PREP_FUEL:-10000}
+BLASTER_CTF_SOLVER_TIMEOUT=${BLASTER_CTF_SOLVER_TIMEOUT:-3}
+
+fail() {
+  echo -e "${RED}$*${NC}" >&2
+  exit 1
+}
+
+[ -r "$CTF_MAPPINGS" ] ||
+  fail "Cardano CTF mapping file not readable: $CTF_MAPPINGS"
+# shellcheck source=scripts/cardano_ctf_mappings.sh
+. "$CTF_MAPPINGS"
+
+[ -x "$BLASTER_MANIFEST_RUNNER" ] ||
+  fail "Blaster manifest runner not executable: $BLASTER_MANIFEST_RUNNER"
+
+LIST_CTF_CASES=0
+if [ "$BLASTER_CTF_CASES" = "list" ]; then
+  LIST_CTF_CASES=1
+fi
+
+if [ "$LIST_CTF_CASES" -eq 0 ]; then
+  if [ -n "${CABOL:-}" ]; then
+    :
+  elif [ -x "$REPO_ROOT/_build/default/src/cabol.exe" ]; then
+    CABOL="$REPO_ROOT/_build/default/src/cabol.exe"
+  elif [ -x "$REPO_ROOT/_build/install/default/bin/cabol" ]; then
+    CABOL="$REPO_ROOT/_build/install/default/bin/cabol"
+  else
+    fail "cabol exe not found; run 'dune build src/cabol.exe' first"
+  fi
+
+  case "$CABOL" in
+    */*)
+      [ -x "$CABOL" ] || fail "cabol exe not executable at $CABOL"
+      ;;
+    *)
+      command -v "$CABOL" >/dev/null 2>&1 ||
+        fail "cabol command not found: $CABOL"
+      ;;
+  esac
+fi
+
+case_requested() {
+  local label=$1
+  local requested
+  local requested_case
+
+  if [ "$BLASTER_CTF_CASES" = "all" ]; then
+    return 0
+  fi
+
+  IFS=',' read -r -a requested <<< "$BLASTER_CTF_CASES"
+  for requested_case in "${requested[@]}"; do
+    if [ "$requested_case" = "$label" ]; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+TMPDIR=$(mktemp -d)
+trap 'rm -rf "$TMPDIR"' EXIT
+
+ran_case=0
+known_cases=()
+
+while IFS='|' read -r label _upstream file; do
+  known_cases+=("$label")
+
+  if [ "$LIST_CTF_CASES" -eq 1 ]; then
+    continue
+  fi
+
+  if ! case_requested "$label"; then
+    continue
+  fi
+
+  src="$REPO_ROOT/test/contracts/$file"
+  [ -s "$src" ] || fail "missing CTF CABOL source for $label: $src"
+
+  stem=${file%.cabol}
+  project="$TMPDIR/$label.blaster"
+  uplc="$TMPDIR/$stem.uplc"
+
+  ran_case=1
+  echo "Proving CTF defect with Blaster: $label" >&2
+  "$CABOL" compile "$src" -o "$uplc" \
+    --blaster "$project" \
+    --blaster-prep-fuel "$BLASTER_CTF_PREP_FUEL" \
+    --blaster-solver-timeout "$BLASTER_CTF_SOLVER_TIMEOUT" >/dev/null
+
+  "$BLASTER_MANIFEST_RUNNER" "$project" \
+    CabolBlaster.Prepared \
+    CabolBlaster.Obligations \
+    CabolBlaster.Theorems \
+    CabolBlaster.Diagnostics
+done < <(cardano_ctf_mappings)
+
+if [ "$LIST_CTF_CASES" -eq 1 ]; then
+  IFS=,
+  echo "${known_cases[*]}"
+  exit 0
+fi
+
+if [ "$ran_case" -eq 0 ]; then
+  echo -e "${RED}no Cardano CTF strict cases matched:${NC} $BLASTER_CTF_CASES" >&2
+  IFS=,
+  echo "known cases: ${known_cases[*]}" >&2
+  exit 1
+fi
+
+echo -e "${GREEN}✓ strict Cardano CTF Blaster proof builds${NC}"
