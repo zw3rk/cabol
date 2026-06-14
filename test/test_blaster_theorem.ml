@@ -6720,6 +6720,102 @@ END-THEOREM.
 END CONTRACT BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-BAD-INTEGER-THEOREM-TEST.
 |}
 
+let current_datum_predicates_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-DATUM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM "payload".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 LIMIT-VALUE PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-TAG PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-CURRENT-DATUM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-DATUM IS EXPECTED-PAYLOAD
+       AND CURRENT-DATUM CONSTR-TAG IS 0
+       AND CURRENT-DATUM DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD
+       AND CURRENT-DATUM DATA-FIELD 1 IS LESS THAN LIMIT-VALUE OF SPEND-REDEEMER
+       AND CURRENT-DATUM DATA-FIELD 2 CONSTR-TAG IS EXPECTED-TAG OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-DATUM-THEOREM-TEST.
+|}
+
+let current_datum_wrong_purpose_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-DATUM-WRONG-PURPOSE-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-PAYLOAD ASSIGN TO DATUM "payload".
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-MISUSES-CURRENT-DATUM.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-DATUM IS EXPECTED-PAYLOAD.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-DATUM-WRONG-PURPOSE-THEOREM-TEST.
+|}
+
+let current_datum_bad_integer_bound_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-DATUM-BAD-BOUND-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 BAD-BOUND PIC X(8).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-MISUSES-DATUM-BOUND.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-DATUM DATA-FIELD 0 IS LESS THAN BAD-BOUND OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-DATUM-BAD-BOUND-THEOREM-TEST.
+|}
+
 let parse code =
   match Cabol_parser.Parse.parse_string ~filename:"blaster_test.cabol" code with
   | Ok program -> program
@@ -7773,6 +7869,63 @@ let test_generator_rejects_selected_datum_as_integer _ =
   assert_raises
     (Failure
        "Blaster theorem operand EXPECTED-PAYLOAD is used as Integer, but selected binding is DATUM")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_current_datum_predicates _ =
+  let program = parse current_datum_predicates_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_current_datum_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered "CURRENT-DATUM IS EXPECTED-PAYLOAD";
+  assert_contains rendered "CURRENT-DATUM CONSTR-TAG IS 0";
+  assert_contains rendered
+    "CURRENT-DATUM DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD";
+  assert_contains rendered
+    "CURRENT-DATUM DATA-FIELD 1 IS LESS THAN LIMIT-VALUE OF SPEND-REDEEMER";
+  assert_contains rendered
+    "CURRENT-DATUM DATA-FIELD 2 CONSTR-TAG IS EXPECTED-TAG OF SPEND-REDEEMER";
+  assert_contains spec
+    "def cabolCurrentDatumIs (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "match cabolSpendingDatum ctx with";
+  assert_contains spec
+    "def cabolCurrentDatumDataFieldIntegerCompare";
+  assert_contains spec
+    "def cabolData_expected_payload (ctx : ScriptContext) : Data :=";
+  assert_contains spec "Data.B \"payload\"";
+  assert_contains spec
+    "def cabolInteger_limit_value_of_spend_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_expected_tag_of_spend_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolCurrentDatumIs (cabolData_expected_payload ctx) ctx";
+  assert_contains lean
+    "cabolCurrentDatumConstrTagIs (0) ctx";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldEquals 0 (cabolData_expected_payload ctx) ctx";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldIntegerCompare 1 CabolIntegerComparison.lessThan (cabolInteger_limit_value_of_spend_redeemer ctx) ctx";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldConstrTagIs 2 (cabolInteger_expected_tag_of_spend_redeemer ctx) ctx";
+  assert_not_contains spec "opaque cabolData_expected_payload";
+  assert_not_contains spec "opaque cabolInteger_limit_value_of_spend_redeemer";
+  assert_not_contains spec "opaque cabolInteger_expected_tag_of_spend_redeemer"
+
+let test_generator_rejects_current_datum_wrong_purpose _ =
+  let program = parse current_datum_wrong_purpose_contract in
+  assert_failure_contains
+    "Blaster theorem MINT-SUCCESS-MISUSES-CURRENT-DATUM uses CURRENT-DATUM IS EXPECTED-PAYLOAD, but that predicate requires SPENDING and theorem targets MINTING (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_datum_bad_integer_bound _ =
+  let program = parse current_datum_bad_integer_bound_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem field BAD-BOUND OF SPEND-REDEEMER is used as Integer, but field is bytes")
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_ambiguous_datum_redeemer_field _ =
@@ -11274,6 +11427,12 @@ let suite =
       test_generator_rejects_current_redeemer_context_operand;
     "generator_rejects_selected_datum_as_integer" >::
       test_generator_rejects_selected_datum_as_integer;
+    "generated_current_datum_predicates" >::
+      test_generated_current_datum_predicates;
+    "generator_rejects_current_datum_wrong_purpose" >::
+      test_generator_rejects_current_datum_wrong_purpose;
+    "generator_rejects_current_datum_bad_integer_bound" >::
+      test_generator_rejects_current_datum_bad_integer_bound;
     "generator_rejects_ambiguous_datum_redeemer_field" >::
       test_generator_rejects_ambiguous_datum_redeemer_field;
     "generated_spec_decodes_qualified_fields" >::

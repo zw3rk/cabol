@@ -600,6 +600,12 @@ and blaster_predicate =
   | BlasterOutputsAtAddressDatumFromCount of
       operand * identifier * datum_replacement list * operand
   | BlasterOutputsAtAddressDatumHashCount of operand * operand * operand
+  | BlasterCurrentDatumIs of operand
+  | BlasterCurrentDatumConstrTagIs of operand
+  | BlasterCurrentDatumDataFieldEquals of int * operand
+  | BlasterCurrentDatumDataFieldCompare of
+      int * comparison_op * operand
+  | BlasterCurrentDatumDataFieldConstrTagIs of int * operand
   | BlasterCurrentRedeemerIs of operand
   | BlasterCurrentRedeemerConstrTagIs of operand
   | BlasterCurrentRedeemerDataFieldEquals of int * operand

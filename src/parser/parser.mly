@@ -1026,6 +1026,7 @@ blaster_predicate:
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with
+      | "CURRENT-DATUM" -> BlasterCurrentDatumIs expected
       | "CURRENT-REDEEMER" -> BlasterCurrentRedeemerIs expected
       | "CURRENT-POLICY-ID" -> BlasterCurrentPolicyIdIs expected
       | "CURRENT-SPENDING-UTXO" -> BlasterCurrentSpendingUtxoIs expected
@@ -1038,7 +1039,7 @@ blaster_predicate:
       | "CURRENT-PROPOSAL-INDEX" -> BlasterCurrentProposalIndexIs expected
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-REDEEMER, CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-PROPOSAL-ACTION, CURRENT-STAKE-CRED, CURRENT-VOTER, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
+            "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-POLICY-ID, CURRENT-SPENDING-UTXO, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-PROPOSAL-ACTION, CURRENT-STAKE-CRED, CURRENT-VOTER, CURRENT-CERT-INDEX, or CURRENT-PROPOSAL-INDEX, got %s"
             current)
     }
   | current = IDENTIFIER SCRIPT_HASH IS expected = operand
@@ -1054,6 +1055,7 @@ blaster_predicate:
   | current = IDENTIFIER CONSTR_TAG IS expected = operand
     {
       match String.uppercase_ascii current with
+      | "CURRENT-DATUM" -> BlasterCurrentDatumConstrTagIs expected
       | "CURRENT-REDEEMER" -> BlasterCurrentRedeemerConstrTagIs expected
       | "CURRENT-CERTIFICATE" -> BlasterCurrentCertificateConstrTagIs expected
       | "CURRENT-PROPOSAL" -> BlasterCurrentProposalConstrTagIs expected
@@ -1062,12 +1064,14 @@ blaster_predicate:
       | "CURRENT-VOTER" -> BlasterCurrentVoterConstrTagIs expected
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before CONSTR-TAG, got %s"
+            "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before CONSTR-TAG, got %s"
             current)
     }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     {
       match String.uppercase_ascii current with
+      | "CURRENT-DATUM" ->
+          BlasterCurrentDatumDataFieldEquals (idx, expected)
       | "CURRENT-REDEEMER" ->
           BlasterCurrentRedeemerDataFieldEquals (idx, expected)
       | "CURRENT-CERTIFICATE" ->
@@ -1080,13 +1084,15 @@ blaster_predicate:
           BlasterCurrentVoterDataFieldEquals (idx, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
+            "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL
     op = blaster_integer_comparison expected = operand
     {
       match String.uppercase_ascii current with
+      | "CURRENT-DATUM" ->
+          BlasterCurrentDatumDataFieldCompare (idx, op, expected)
       | "CURRENT-REDEEMER" ->
           BlasterCurrentRedeemerDataFieldCompare (idx, op, expected)
       | "CURRENT-CERTIFICATE" ->
@@ -1099,12 +1105,14 @@ blaster_predicate:
           BlasterCurrentVoterDataFieldCompare (idx, op, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
+            "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     {
       match String.uppercase_ascii current with
+      | "CURRENT-DATUM" ->
+          BlasterCurrentDatumDataFieldConstrTagIs (idx, expected)
       | "CURRENT-REDEEMER" ->
           BlasterCurrentRedeemerDataFieldConstrTagIs (idx, expected)
       | "CURRENT-CERTIFICATE" ->
@@ -1117,7 +1125,7 @@ blaster_predicate:
           BlasterCurrentVoterDataFieldConstrTagIs (idx, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
+            "Expected CURRENT-DATUM, CURRENT-REDEEMER, CURRENT-CERTIFICATE, CURRENT-PROPOSAL, CURRENT-STAKE-CRED, or CURRENT-VOTER before DATA-FIELD, got %s"
             current)
     }
   | current = IDENTIFIER action = IDENTIFIER CONSTR_TAG IS expected = operand

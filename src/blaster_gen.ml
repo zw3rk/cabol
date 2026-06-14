@@ -315,6 +315,9 @@ let show_predicate = function
   | BlasterOutputsAtAddressCount (address, expected) ->
       Printf.sprintf "OUTPUTS AT ADDRESS %s COUNT %s"
         (show_operand address) (show_operand expected)
+  | BlasterCurrentDatumIs expected ->
+      Printf.sprintf "CURRENT-DATUM IS %s"
+        (show_operand expected)
   | BlasterCurrentRedeemerIs expected ->
       Printf.sprintf "CURRENT-REDEEMER IS %s"
         (show_operand expected)
@@ -678,6 +681,22 @@ let show_predicate = function
         (show_operand address)
         (show_operand expected)
         (show_operand count)
+  | BlasterCurrentDatumConstrTagIs expected ->
+      Printf.sprintf "CURRENT-DATUM CONSTR-TAG IS %s"
+        (show_operand expected)
+  | BlasterCurrentDatumDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-DATUM DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
+  | BlasterCurrentDatumDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-DATUM DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+  | BlasterCurrentDatumDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf "CURRENT-DATUM DATA-FIELD %d CONSTR-TAG IS %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf "CURRENT-REDEEMER CONSTR-TAG IS %s"
         (show_operand expected)
@@ -875,6 +894,11 @@ let source_location_json loc =
     loc.col_end
 
 let predicate_required_purpose = function
+  | BlasterCurrentDatumIs _
+  | BlasterCurrentDatumConstrTagIs _
+  | BlasterCurrentDatumDataFieldEquals _
+  | BlasterCurrentDatumDataFieldCompare _
+  | BlasterCurrentDatumDataFieldConstrTagIs _
   | BlasterCurrentSpendingUtxoIs _ -> Some Spending
   | BlasterCurrentPolicyIdIs _
   | BlasterMintCurrentPolicyAssetCount _
@@ -2224,6 +2248,16 @@ let placeholders_for_predicate ~program = function
       ([], bytes_placeholders_of_operand expected, [],
        integer_placeholders_of_operand count, [],
        [], data_placeholders_of_operand address)
+  | BlasterCurrentDatumIs expected ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentDatumConstrTagIs expected ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentDatumDataFieldEquals (_, expected) ->
+      ([], [], [], [], [], [], data_placeholders_of_operand expected)
+  | BlasterCurrentDatumDataFieldCompare (_, _, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
+  | BlasterCurrentDatumDataFieldConstrTagIs (_, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterCurrentRedeemerIs expected ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentRedeemerConstrTagIs expected ->
@@ -2418,6 +2452,11 @@ let datum_from_source_fields program = function
   | BlasterInputsAtAddressDatumHashCount _
   | BlasterReferenceInputsAtAddressDatumHashCount _
   | BlasterOutputsAtAddressDatumHashCount _
+  | BlasterCurrentDatumIs _
+  | BlasterCurrentDatumConstrTagIs _
+  | BlasterCurrentDatumDataFieldEquals _
+  | BlasterCurrentDatumDataFieldCompare _
+  | BlasterCurrentDatumDataFieldConstrTagIs _
   | BlasterCurrentRedeemerIs _
   | BlasterCurrentRedeemerConstrTagIs _
   | BlasterCurrentRedeemerDataFieldEquals _
@@ -3796,6 +3835,35 @@ def cabolCurrentRedeemerDataFieldConstrTagIs (idx : Nat) (expected : Integer) (c
   | some value => cabolDataConstrTagIs expected value
   | none => False
 
+def cabolCurrentDatumConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match cabolSpendingDatum ctx with
+  | some datum => cabolDataConstrTagIs expected datum
+  | none => False
+
+def cabolCurrentDatumIs (expected : Data) (ctx : ScriptContext) : Prop :=
+  match cabolSpendingDatum ctx with
+  | some datum => datum = expected
+  | none => False
+
+def cabolCurrentDatumDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=
+  match cabolDatumPathField [idx] ctx with
+  | some value => value = expected
+  | none => False
+
+def cabolCurrentDatumDataFieldIntegerCompare
+    (idx : Nat)
+    (cmp : CabolIntegerComparison)
+    (expected : Integer)
+    (ctx : ScriptContext) : Prop :=
+  match cabolDatumPathField [idx] ctx with
+  | some value => cabolDataIntegerCompare cmp expected value
+  | none => False
+
+def cabolCurrentDatumDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=
+  match cabolDatumPathField [idx] ctx with
+  | some value => cabolDataConstrTagIs expected value
+  | none => False
+
 def cabolCurrentCertificateConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=
   match ctx.scriptContextScriptInfo with
   | .CertifyingScript _ cert => cabolDataConstrTagIs expected (IsData.toData cert)
@@ -4722,6 +4790,30 @@ let predicate_expr ~program = function
            (lean_data_operand address)
            (lean_bytes_operand expected))
         (lean_integer_operand count)
+  | BlasterCurrentDatumConstrTagIs expected ->
+      Printf.sprintf
+        "cabolCurrentDatumConstrTagIs (%s) ctx"
+        (lean_integer_operand expected)
+  | BlasterCurrentDatumIs expected ->
+      Printf.sprintf
+        "cabolCurrentDatumIs (%s) ctx"
+        (lean_data_operand expected)
+  | BlasterCurrentDatumDataFieldEquals (idx, expected) ->
+      Printf.sprintf
+        "cabolCurrentDatumDataFieldEquals %d (%s) ctx"
+        idx
+        (lean_data_operand expected)
+  | BlasterCurrentDatumDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf
+        "cabolCurrentDatumDataFieldIntegerCompare %d %s (%s) ctx"
+        idx
+        (lean_integer_comparison op)
+        (lean_integer_operand expected)
+  | BlasterCurrentDatumDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf
+        "cabolCurrentDatumDataFieldConstrTagIs %d (%s) ctx"
+        idx
+        (lean_integer_operand expected)
   | BlasterCurrentRedeemerConstrTagIs expected ->
       Printf.sprintf
         "cabolCurrentRedeemerConstrTagIs (%s) ctx"

@@ -84,7 +84,14 @@ Spending predicates can assert `CURRENT-REDEEMER CONSTR-TAG IS ...`
 against the raw Plutus `Data` constructor tag of
 `ctx.scriptContextRedeemer`, which is needed for CTF shapes where an
 attacker-chosen branch redeemer is the defect trigger.
-They can also assert `CURRENT-REDEEMER IS ...`,
+They can also assert spending-only `CURRENT-DATUM IS ...`,
+`CURRENT-DATUM CONSTR-TAG IS ...`,
+`CURRENT-DATUM DATA-FIELD N EQUAL TO ...`,
+`CURRENT-DATUM DATA-FIELD N IS LESS THAN ...` / `IS GREATER THAN ...` /
+`IS NOT LESS THAN ...` / `IS NOT GREATER THAN ...`, and
+`CURRENT-DATUM DATA-FIELD N CONSTR-TAG IS ...`, all decoded from the
+current spending datum in `ScriptInfo`. They can also assert
+`CURRENT-REDEEMER IS ...`,
 `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`, and
 `CURRENT-REDEEMER DATA-FIELD N CONSTR-TAG IS ...`, comparing the
 whole raw current redeemer `Data` or fields inside it.
@@ -387,7 +394,7 @@ outputs-at-address count/lovelace-total,
 script-hash lovelace thresholds/totals,
 reference-inputs-at-script,
 current-spending-UTxO, current-redeemer data-field,
-current-redeemer selected-datum,
+current-redeemer selected-datum, current-datum,
 mint asset-total, mint-selected-policy-asset, output-count,
 output datum-field, output datum-from, output datum-field-tag,
 input/reference-input/output datum-hash, output selected-datum-hash,

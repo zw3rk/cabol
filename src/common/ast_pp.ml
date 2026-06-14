@@ -1157,6 +1157,25 @@ let show_blaster_predicate = function
   | BlasterOutputsAtAddressCount (address, expected) ->
       Printf.sprintf "OUTPUTS AT ADDRESS %s COUNT %s"
         (show_operand address) (show_operand expected)
+  | BlasterCurrentDatumIs expected ->
+      Printf.sprintf "CURRENT-DATUM IS %s"
+        (show_operand expected)
+  | BlasterCurrentDatumConstrTagIs expected ->
+      Printf.sprintf "CURRENT-DATUM CONSTR-TAG IS %s"
+        (show_operand expected)
+  | BlasterCurrentDatumDataFieldEquals (idx, expected) ->
+      Printf.sprintf "CURRENT-DATUM DATA-FIELD %d EQUAL TO %s"
+        idx
+        (show_operand expected)
+  | BlasterCurrentDatumDataFieldCompare (idx, op, expected) ->
+      Printf.sprintf "CURRENT-DATUM DATA-FIELD %d %s %s"
+        idx
+        (show_theorem_comparison_op op)
+        (show_operand expected)
+  | BlasterCurrentDatumDataFieldConstrTagIs (idx, expected) ->
+      Printf.sprintf "CURRENT-DATUM DATA-FIELD %d CONSTR-TAG IS %s"
+        idx
+        (show_operand expected)
   | BlasterCurrentRedeemerIs expected ->
       Printf.sprintf "CURRENT-REDEEMER IS %s"
         (show_operand expected)

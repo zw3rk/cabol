@@ -3524,6 +3524,96 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster current-redeemer-selected-datum theorem fixture generation${NC}"
 
+current_datum_src="test/contracts/blaster_current_datum_theorem_test.cabol"
+current_datum_uplc="$TMPDIR/blaster_current_datum_theorem_test.uplc"
+current_datum_project="$TMPDIR/blaster-current-datum"
+current_datum_spec="$current_datum_project/CabolBlaster/Spec.lean"
+current_datum_theorems="$current_datum_project/CabolBlaster/Theorems.lean"
+current_datum_manifest="$current_datum_project/manifest.json"
+
+"$CABOL" compile "$current_datum_src" -o "$current_datum_uplc" --blaster "$current_datum_project" >/dev/null
+
+for path in \
+  "$current_datum_project/lakefile.lean" \
+  "$current_datum_project/lean-toolchain" \
+  "$current_datum_project/CabolBlaster.lean" \
+  "$current_datum_project/artifacts/blaster_current_datum_theorem_test.uplc" \
+  "$current_datum_project/artifacts/blaster_current_datum_theorem_test.flat" \
+  "$current_datum_project/artifacts/blaster_current_datum_theorem_test.single-cbor.hex" \
+  "$current_datum_spec" \
+  "$current_datum_theorems" \
+  "$current_datum_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster current-datum artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolCurrentDatumIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolCurrentDatumConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
+  'def cabolCurrentDatumDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolCurrentDatumDataFieldIntegerCompare' \
+  'def cabolCurrentDatumDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=' \
+  'def cabolData_expected_payload (ctx : ScriptContext) : Data :=' \
+  'Data.B "payload"' \
+  'def cabolInteger_limit_value_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_expected_tag_of_spend_redeemer (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF -- "$expected" "$current_datum_spec"; then
+    echo -e "${RED}missing current-datum Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$current_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for forbidden in \
+  'opaque cabolData_expected_payload' \
+  'opaque cabolInteger_limit_value_of_spend_redeemer' \
+  'opaque cabolInteger_expected_tag_of_spend_redeemer'
+do
+  if grep -qF -- "$forbidden" "$current_datum_spec"; then
+    echo -e "${RED}unexpected current-datum Spec.lean text:${NC} $forbidden" >&2
+    sed 's/^/  /' "$current_datum_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_uses_current_datum' \
+  'CURRENT-DATUM IS EXPECTED-PAYLOAD' \
+  'CURRENT-DATUM CONSTR-TAG IS 0' \
+  'CURRENT-DATUM DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD' \
+  'CURRENT-DATUM DATA-FIELD 1 IS LESS THAN LIMIT-VALUE OF SPEND-REDEEMER' \
+  'CURRENT-DATUM DATA-FIELD 2 CONSTR-TAG IS EXPECTED-TAG OF SPEND-REDEEMER' \
+  'cabolCurrentDatumIs (cabolData_expected_payload ctx) ctx' \
+  'cabolCurrentDatumConstrTagIs (0) ctx' \
+  'cabolCurrentDatumDataFieldEquals 0 (cabolData_expected_payload ctx) ctx' \
+  'cabolCurrentDatumDataFieldIntegerCompare 1 CabolIntegerComparison.lessThan (cabolInteger_limit_value_of_spend_redeemer ctx) ctx' \
+  'cabolCurrentDatumDataFieldConstrTagIs 2 (cabolInteger_expected_tag_of_spend_redeemer ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$current_datum_theorems"; then
+    echo -e "${RED}missing current-datum Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$current_datum_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-CURRENT-DATUM-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_current_datum_theorem_test.single-cbor.hex"' \
+  '"theorems": ["SPEND-SUCCESS-USES-CURRENT-DATUM"]'
+do
+  if ! grep -qF -- "$expected" "$current_datum_manifest"; then
+    echo -e "${RED}missing current-datum manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$current_datum_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster current-datum theorem fixture generation${NC}"
+
 policy_src="test/contracts/blaster_policy_id_theorem_test.cabol"
 policy_uplc="$TMPDIR/blaster_policy_id_theorem_test.uplc"
 policy_project="$TMPDIR/blaster-policy-id"

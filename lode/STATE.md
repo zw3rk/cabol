@@ -373,6 +373,14 @@ Current 2026-06-05 syntax / maintenance round:
     traversal. Redeemer fields from `*-REDEEMER` linkage records,
     including nested group fields, are decoded through
     `ctx.scriptContextRedeemer`. Theorem predicates can also inspect
+    the raw current spending datum with `CURRENT-DATUM IS ...`,
+    `CURRENT-DATUM CONSTR-TAG IS ...`, `CURRENT-DATUM DATA-FIELD N
+    EQUAL TO ...`, `CURRENT-DATUM DATA-FIELD N IS LESS THAN ...` /
+    `IS GREATER THAN ...` / `IS NOT LESS THAN ...` /
+    `IS NOT GREATER THAN ...`, and
+    `CURRENT-DATUM DATA-FIELD N CONSTR-TAG IS ...`; these predicates
+    are spending-purpose only and read the datum from `ScriptInfo`.
+    Theorem predicates can also inspect
     the raw current redeemer with `CURRENT-REDEEMER DATA-FIELD N
     EQUAL TO ...` and `CURRENT-REDEEMER DATA-FIELD N CONSTR-TAG IS
     ...`. Certifying theorem operands from
@@ -433,7 +441,7 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash lovelace thresholds/totals,
     reference-inputs-at-script,
     current-spending-UTxO, current-redeemer equality/data-field,
-    current-redeemer selected-datum,
+    current-redeemer selected-datum, current-datum,
     mint asset-total, mint-selected-policy-asset,
     outputs-at-script-hash, output datum-field,
     output datum-from, output datum-field-tag,
