@@ -537,7 +537,19 @@ nested length or field-extraction operands. `FUNCTION
 CONS-BYTESTRING(byte, bytes)` and `FUNCTION REPLICATE-BYTE(length,
 byte)` lower in byte-like theorem operand positions, validate their
 integer and byte arguments through the same paths, and totalize
-Blaster's `Except` byte results. It emits shared
+Blaster's `Except` byte results. Byte-producing bitwise functions now
+also lower in byte-like theorem operand positions:
+`FUNCTION AND-BYTESTRING(extend, left, right)`,
+`OR-BYTESTRING`, and `XOR-BYTESTRING` validate a `TRUE` / `FALSE`
+extension flag plus byte operands; `FUNCTION
+COMPLEMENT-BYTESTRING(bytes)` validates one byte operand; `FUNCTION
+SHIFT-BYTESTRING(bytes, amount)` and `ROTATE-BYTESTRING(bytes, amount)`
+validate a byte operand plus an integer amount; and `FUNCTION
+WRITE-BIT-BYTESTRING(bytes, index, value)` validates a byte operand,
+integer index, and `TRUE` / `FALSE` bit value, totalizing Blaster's
+`writeBits` result. `FUNCTION TEST-BIT-BYTESTRING(...)` remains
+deferred until the theorem language has a first-class boolean
+predicate/operator shape for function-returning conditions. It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
 `cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`
 `blaster_byte_field_function_theorem_test`, and
@@ -546,7 +558,8 @@ Blaster's `Except` byte results. It emits shared
 `blaster_bytestring_to_integer_function_theorem_test` and
 `blaster_integer_to_bytestring_function_theorem_test`, plus
 `blaster_construct_bytes_function_theorem_test` and
-`blaster_slice_bytestring_function_theorem_test`, cover generated
+`blaster_slice_bytestring_function_theorem_test` and
+`blaster_bitwise_bytestring_function_theorem_test`, cover generated
 Lean, manifest metadata, and focused Lake Spec/Obligations
 typechecking.
 The

@@ -989,6 +989,44 @@ END-THEOREM.
 
 |}
 
+let bitwise_bytestring_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BITWISE-BYTESTRING-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION AND-BYTESTRING(
+              TRUE,
+              FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH),
+              FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 0))
+           COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH "abcd"
+           WITH DATUM-HASH
+             FUNCTION BLAKE2B-256(
+                FUNCTION SHIFT-BYTESTRING(
+                   FUNCTION COMPLEMENT-BYTESTRING(BENEFICIARY-PKH),
+                   FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER, 1)))
+           COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH "abcd"
+           CONTAINING ASSET
+             FUNCTION ROTATE-BYTESTRING(BENEFICIARY-PKH, 1)
+             FUNCTION WRITE-BIT-BYTESTRING(
+                FUNCTION REPLICATE-BYTE(2, 255),
+                FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER, 2),
+                FALSE)
+           COUNT 1
+       AND TRANSACTION SIGNED BY
+           FUNCTION XOR-BYTESTRING(
+              FALSE,
+              FUNCTION OR-BYTESTRING(TRUE, BENEFICIARY-PKH, "bb"),
+              BENEFICIARY-PKH).
+END-THEOREM.
+
+|}
+
 let unsupported_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1144,6 +1182,81 @@ THEOREM SLICE-BYTESTRING-BAD-BYTES-IS-ACTIONABLE.
    IF SCRIPT ACCEPTS
       THEN OUTPUTS AT SCRIPT-HASH
            FUNCTION SLICE-BYTESTRING(0, 1, 1)
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let bitwise_bytestring_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BITWISE-BYTESTRING-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION AND-BYTESTRING(TRUE, BENEFICIARY-PKH)
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let bitwise_bytestring_bad_extend_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BITWISE-BYTESTRING-BAD-EXTEND-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION AND-BYTESTRING(1, BENEFICIARY-PKH, "aa")
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let bitwise_bytestring_bad_bytes_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BITWISE-BYTESTRING-BAD-BYTES-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION AND-BYTESTRING(TRUE, 1, "aa")
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let shift_bytestring_bad_amount_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SHIFT-BYTESTRING-BAD-AMOUNT-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION SHIFT-BYTESTRING(BENEFICIARY-PKH, "aa")
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let write_bit_bytestring_bad_value_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM WRITE-BIT-BYTESTRING-BAD-VALUE-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION WRITE-BIT-BYTESTRING(BENEFICIARY-PKH, 1, 0)
            COUNT 1.
 END-THEOREM.
 
@@ -11007,7 +11120,7 @@ let test_generator_lowers_bytestring_to_integer_function_theorem_operands _ =
   in
   assert_contains spec "import PlutusCore.Bitwise";
   assert_contains spec
-    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)";
+    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)";
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -11035,7 +11148,7 @@ let test_generator_lowers_integer_to_bytestring_function_theorem_operands _ =
         "artifacts/blaster_integer_to_bytestring_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)";
+    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)";
   assert_contains spec
     "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0";
   assert_contains spec
@@ -11065,7 +11178,7 @@ let test_generator_lowers_construct_bytes_function_theorem_operands _ =
   assert_contains spec
     "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)";
   assert_contains spec
-    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)";
+    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)";
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -11118,6 +11231,44 @@ let test_generator_lowers_slice_bytestring_function_theorem_operands _ =
     "opaque cabolScriptHash_function_slice_bytestring_function_data_constr_field_int_vesting_redeemer__0___function_length_bytestring_beneficiary_pkh___function_append_bytestring__aa___beneficiary_pkh__";
   assert_not_contains spec
     "opaque cabolPubKeyHash_function_slice_bytestring_0__function_data_constr_field_int_vesting_redeemer__1___function_data_constr_field_bytes_vesting_redeemer__2__"
+
+let test_generator_lowers_bitwise_bytestring_function_theorem_operands _ =
+  let program =
+    parse bitwise_bytestring_function_theorem_operand_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bitwise_bytestring_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)";
+  assert_contains spec
+    "andByteString true ((cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx).data) ((cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx).data)";
+  assert_contains spec
+    "complementByteString ((cabolBytes_beneficiary_pkh ctx).data)";
+  assert_contains spec
+    "shiftByteString ((cabolBytes_function_complement_bytestring_beneficiary_pkh_ ctx).data) (cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ ctx)";
+  assert_contains spec
+    "rotateByteString ((cabolBytes_beneficiary_pkh ctx).data) (1)";
+  assert_contains spec
+    "(match writeBits ((cabolBytes_function_replicate_byte_2__255_ ctx).data) [cabolInteger_function_data_constr_field_int_vesting_redeemer__2_ ctx] false with";
+  assert_contains spec
+    "orByteString true ((cabolBytes_beneficiary_pkh ctx).data) (\"bb\")";
+  assert_contains spec
+    "xorByteString false ((cabolBytes_function_or_bytestring_true__beneficiary_pkh___bb__ ctx).data) ((cabolBytes_beneficiary_pkh ctx).data)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_and_bytestring_true__function_append_bytestring__aa___beneficiary_pkh___function_data_constr_field_bytes_vesting_redeemer__0__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
+  assert_contains lean
+    "cabolOutputsAtScriptHashDatumHashCount \"abcd\" (cabolDatumHash_function_blake2b_256_function_shift_bytestring_function_complement_bytestring_beneficiary_pkh___function_data_constr_field_int_vesting_redeemer__1___ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_function_xor_bytestring";
+  assert_not_contains spec "opaque cabolScriptHash_function_and_bytestring";
+  assert_not_contains spec "opaque cabolDatumHash_function_blake2b_256_function_shift_bytestring";
+  assert_not_contains spec "opaque cabolTokenName_function_write_bit_bytestring";
+  assert_not_contains spec "opaque cabolPubKeyHash_function_xor_bytestring"
 
 let test_generator_lowers_data_field_function_theorem_operands _ =
   let program = parse data_field_function_theorem_operand_contract in
@@ -11294,6 +11445,40 @@ let test_generator_rejects_slice_bytestring_bad_bytes_theorem_operand _ =
   let program = parse slice_bytestring_bad_bytes_theorem_operand_contract in
   assert_failure_contains
     "integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bitwise_bytestring_arity_theorem_operand _ =
+  let program = parse bitwise_bytestring_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem BITWISE-BYTESTRING-ARITY-IS-ACTIONABLE: operand FUNCTION AND-BYTESTRING(TRUE, BENEFICIARY-PKH) is used as ScriptHash, but FUNCTION AND-BYTESTRING expects 3 arguments when used as a byte-string theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bitwise_bytestring_bad_extend_theorem_operand _ =
+  let program =
+    parse bitwise_bytestring_bad_extend_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem BITWISE-BYTESTRING-BAD-EXTEND-IS-ACTIONABLE: operand FUNCTION AND-BYTESTRING(1, BENEFICIARY-PKH, \"aa\") is used as ScriptHash, but FUNCTION AND-BYTESTRING extension argument must be TRUE or FALSE when used as a byte-string theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bitwise_bytestring_bad_bytes_theorem_operand _ =
+  let program = parse bitwise_bytestring_bad_bytes_theorem_operand_contract in
+  assert_failure_contains
+    "integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_shift_bytestring_bad_amount_theorem_operand _ =
+  let program = parse shift_bytestring_bad_amount_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem SHIFT-BYTESTRING-BAD-AMOUNT-IS-ACTIONABLE: operand \"aa\" is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_write_bit_bytestring_bad_value_theorem_operand _ =
+  let program =
+    parse write_bit_bytestring_bad_value_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem WRITE-BIT-BYTESTRING-BAD-VALUE-IS-ACTIONABLE: operand FUNCTION WRITE-BIT-BYTESTRING(BENEFICIARY-PKH, 1, 0) is used as ScriptHash, but FUNCTION WRITE-BIT-BYTESTRING value argument must be TRUE or FALSE when used as a byte-string theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_length_bytestring_arity_theorem_operand _ =
@@ -15439,6 +15624,8 @@ let suite =
       test_generator_lowers_construct_bytes_function_theorem_operands;
     "generator_lowers_slice_bytestring_function_theorem_operands" >::
       test_generator_lowers_slice_bytestring_function_theorem_operands;
+    "generator_lowers_bitwise_bytestring_function_theorem_operands" >::
+      test_generator_lowers_bitwise_bytestring_function_theorem_operands;
     "generator_lowers_data_field_function_theorem_operands" >::
       test_generator_lowers_data_field_function_theorem_operands;
     "generator_lowers_byte_field_function_theorem_operands" >::
@@ -15467,6 +15654,16 @@ let suite =
       test_generator_rejects_slice_bytestring_bad_start_theorem_operand;
     "generator_rejects_slice_bytestring_bad_bytes_theorem_operand" >::
       test_generator_rejects_slice_bytestring_bad_bytes_theorem_operand;
+    "generator_rejects_bitwise_bytestring_arity_theorem_operand" >::
+      test_generator_rejects_bitwise_bytestring_arity_theorem_operand;
+    "generator_rejects_bitwise_bytestring_bad_extend_theorem_operand" >::
+      test_generator_rejects_bitwise_bytestring_bad_extend_theorem_operand;
+    "generator_rejects_bitwise_bytestring_bad_bytes_theorem_operand" >::
+      test_generator_rejects_bitwise_bytestring_bad_bytes_theorem_operand;
+    "generator_rejects_shift_bytestring_bad_amount_theorem_operand" >::
+      test_generator_rejects_shift_bytestring_bad_amount_theorem_operand;
+    "generator_rejects_write_bit_bytestring_bad_value_theorem_operand" >::
+      test_generator_rejects_write_bit_bytestring_bad_value_theorem_operand;
     "generator_rejects_length_bytestring_arity_theorem_operand" >::
       test_generator_rejects_length_bytestring_arity_theorem_operand;
     "generator_rejects_length_bytestring_bad_arg_theorem_operand" >::

@@ -1523,6 +1523,40 @@ let is_replicate_byte_function_name name =
   | "REPLICATE-BYTE" | "REPLICATE_BYTE" -> true
   | _ -> false
 
+let lean_binary_bitwise_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "AND-BYTESTRING" | "AND_BYTESTRING" | "AND-BYTES" | "AND_BYTES" ->
+      Some "andByteString"
+  | "OR-BYTESTRING" | "OR_BYTESTRING" | "OR-BYTES" | "OR_BYTES" ->
+      Some "orByteString"
+  | "XOR-BYTESTRING" | "XOR_BYTESTRING" | "XOR-BYTES" | "XOR_BYTES" ->
+      Some "xorByteString"
+  | _ -> None
+
+let is_complement_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "COMPLEMENT-BYTESTRING" | "COMPLEMENT_BYTESTRING"
+  | "COMPLEMENT-BYTES" | "COMPLEMENT_BYTES" ->
+      true
+  | _ -> false
+
+let lean_integer_shift_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "SHIFT-BYTESTRING" | "SHIFT_BYTESTRING"
+  | "SHIFT-BYTES" | "SHIFT_BYTES" ->
+      Some "shiftByteString"
+  | "ROTATE-BYTESTRING" | "ROTATE_BYTESTRING"
+  | "ROTATE-BYTES" | "ROTATE_BYTES" ->
+      Some "rotateByteString"
+  | _ -> None
+
+let is_write_bit_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "WRITE-BIT-BYTESTRING" | "WRITE_BIT_BYTESTRING"
+  | "WRITE-BIT-BYTES" | "WRITE_BIT_BYTES" ->
+      true
+  | _ -> false
+
 let is_data_constr_tag_function_name name =
   match String.uppercase_ascii name with
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
@@ -1653,6 +1687,10 @@ let lean_data_operand operand =
   | OpInteger n -> "Data.I " ^ string_of_int n
   | _ -> placeholder_data_operand_name operand ^ " ctx"
 
+let lean_contextual_function_body expr =
+  if string_contains ~needle:"ctx" expr then expr
+  else "let _ctx := ctx\n  " ^ expr
+
 let lean_data_constr_field_data_expr name args =
   match is_data_constr_field_data_function_name name, args with
   | true, [data_arg; OpInteger index] when index >= 0 ->
@@ -1775,79 +1813,148 @@ let lean_byte_function_expr name args =
          is_integer_to_bytestring_function_name name,
          is_cons_bytestring_function_name name,
          is_replicate_byte_function_name name,
+         lean_binary_bitwise_bytestring_function_name name,
+         is_complement_bytestring_function_name name,
+         lean_integer_shift_bytestring_function_name name,
+         is_write_bit_bytestring_function_name name,
          args) with
-  | Some lean_name, _, _, _, _, _, _, _, [arg] ->
+  | Some lean_name, _, _, _, _, _, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
-  | Some _, _, _, _, _, _, _, _, _ ->
+  | Some _, _, _, _, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, true, _, _, _, _, _, _, [arg] ->
+  | None, true, _, _, _, _, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "cabolSerialiseData (%s)" (lean_data_operand arg)
-  | None, true, _, _, _, _, _, _, _ ->
+  | None, true, _, _, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, false, true, _, _, _, _, _, [left; right] ->
+  | None, false, true, _, _, _, _, _, _, _, _, _, [left; right] ->
       Printf.sprintf "appendByteString (%s) (%s)"
         (lean_bytes_operand left)
         (lean_bytes_operand right)
-  | None, false, true, _, _, _, _, _, _ ->
+  | None, false, true, _, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, true, _, _, _, _, [start; length; bytes_arg] ->
+  | None, false, false, true, _, _, _, _, _, _, _, _,
+    [start; length; bytes_arg] ->
       Printf.sprintf "sliceByteString (%s) (%s) (%s)"
         (lean_integer_operand start)
         (lean_integer_operand length)
         (lean_bytes_operand bytes_arg)
-  | None, false, false, true, _, _, _, _, _ ->
+  | None, false, false, true, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, true, _, _, _, _ ->
+  | None, false, false, false, true, _, _, _, _, _, _, _, _ ->
       lean_data_constr_field_bytes_expr name args
-  | None, false, false, false, false, true, _, _, [OpBool endian; size; value] ->
+  | None, false, false, false, false, true, _, _, _, _, _, _,
+    [OpBool endian; size; value] ->
       Printf.sprintf
         "(match integerToByteString %s (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (if endian then "true" else "false")
         (lean_integer_operand size)
         (lean_integer_operand value)
-  | None, false, false, false, false, true, _, _, [_; _; _] ->
+  | None, false, false, false, false, true, _, _, _, _, _, _, [_; _; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, true, _, _, _ ->
+  | None, false, false, false, false, true, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, false, true, _, [byte; bytes_arg] ->
+  | None, false, false, false, false, false, true, _, _, _, _, _,
+    [byte; bytes_arg] ->
       Printf.sprintf
         "(match consByteStringV2 (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (lean_integer_operand byte)
         (lean_bytes_operand bytes_arg)
-  | None, false, false, false, false, false, true, _, _ ->
+  | None, false, false, false, false, false, true, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, false, false, true, [length; byte] ->
+  | None, false, false, false, false, false, false, true, _, _, _, _,
+    [length; byte] ->
       Printf.sprintf
         "(match replicateByte (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (lean_integer_operand length)
         (lean_integer_operand byte)
-  | None, false, false, false, false, false, false, true, _ ->
+  | None, false, false, false, false, false, false, true, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, false, false, false, _ ->
+  | None, false, false, false, false, false, false, false,
+    Some lean_name, _, _, _, [OpBool extend; left; right] ->
+      Printf.sprintf "%s %s (%s) (%s)"
+        lean_name
+        (if extend then "true" else "false")
+        (lean_raw_bytes_operand left)
+        (lean_raw_bytes_operand right)
+  | None, false, false, false, false, false, false, false,
+    Some _, _, _, _, [_; _; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s extension argument must be TRUE or FALSE when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, false, false, false,
+    Some _, _, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, false, false, false,
+    None, true, _, _, [bytes_arg] ->
+      Printf.sprintf "complementByteString (%s)"
+        (lean_raw_bytes_operand bytes_arg)
+  | None, false, false, false, false, false, false, false,
+    None, true, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, false, false, false,
+    None, false, Some lean_name, _, [bytes_arg; amount] ->
+      Printf.sprintf "%s (%s) (%s)"
+        lean_name
+        (lean_raw_bytes_operand bytes_arg)
+        (lean_integer_operand amount)
+  | None, false, false, false, false, false, false, false,
+    None, false, Some _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, false, false, false,
+    None, false, None, true, [bytes_arg; index; OpBool value] ->
+      Printf.sprintf
+        "(match writeBits (%s) [%s] %s with\n   | .ok value => value\n   | .error _ => \"\")"
+        (lean_raw_bytes_operand bytes_arg)
+        (lean_integer_operand index)
+        (if value then "true" else "false")
+  | None, false, false, false, false, false, false, false,
+    None, false, None, true, [_; _; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s value argument must be TRUE or FALSE when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, false, false, false,
+    None, false, None, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, false, false, false,
+    None, false, None, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -3070,6 +3177,59 @@ let rec function_argument_placeholders operands =
                @ nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
+            when Option.is_some
+                   (lean_binary_bitwise_bytestring_function_name name) ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [OpBool _; left; right] ->
+                   (bytes_placeholders_of_operand left
+                    @ bytes_placeholders_of_operand right
+                    @ nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
+            when is_complement_bytestring_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (List.concat_map bytes_placeholders_of_operand args
+               @ nested_bytes @ bytes,
+               nested_ints @ ints,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when Option.is_some
+                   (lean_integer_shift_bytestring_function_name name) ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [bytes_arg; amount] ->
+                   (bytes_placeholders_of_operand bytes_arg
+                    @ nested_bytes @ bytes,
+                    integer_placeholders_of_operand amount
+                    @ nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
+            when is_write_bit_bytestring_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [bytes_arg; index; _] ->
+                   (bytes_placeholders_of_operand bytes_arg
+                    @ nested_bytes @ bytes,
+                    integer_placeholders_of_operand index
+                    @ nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
             when is_serialise_data_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -3800,6 +3960,68 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
            fail_theorem_operand_validation theorem
              (Printf.sprintf
                 "operand %s is used as %s, but FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
+  | None when Option.is_some
+                (lean_binary_bitwise_bytestring_function_name name) ->
+      (match args with
+       | [OpBool _; left; right] ->
+           validate_bytes_operand program theorem left;
+           validate_bytes_operand program theorem right
+       | [_; _; _] ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s extension argument must be TRUE or FALSE when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name)
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
+  | None when is_complement_bytestring_function_name name ->
+      (match args with
+       | [bytes_arg] -> validate_bytes_operand program theorem bytes_arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
+  | None when Option.is_some
+                (lean_integer_shift_bytestring_function_name name) ->
+      (match args with
+       | [bytes_arg; amount] ->
+           validate_bytes_operand program theorem bytes_arg;
+           validate_integer_operand program theorem amount
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
+  | None when is_write_bit_bytestring_function_name name ->
+      (match args with
+       | [bytes_arg; index; OpBool _] ->
+           validate_bytes_operand program theorem bytes_arg;
+           validate_integer_operand program theorem index
+       | [_; _; _] ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s value argument must be TRUE or FALSE when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name)
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
                 (show_operand operand)
                 expected
                 name))
@@ -4577,7 +4799,8 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : PubKeyHash :=\n  %s"
                (placeholder_pubkey_operand_name operand)
-               (lean_byte_function_expr name args)
+               (lean_contextual_function_body
+                  (lean_byte_function_expr name args))
          | Some _, OpIdentifier id ->
              let hash =
                match find_selected_key_hash program id with
@@ -4636,7 +4859,8 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  %s"
                (placeholder_bytes_operand_name operand)
-               (lean_byte_function_expr name args)
+               (lean_contextual_function_body
+                  (lean_byte_function_expr name args))
              |> Option.some
          | Some _, _, _, OpIdentifier id ->
              let hash =
@@ -4710,7 +4934,9 @@ let spec_source ~program =
       when is_integer_to_bytestring_function_name name
         || is_slice_bytestring_function_name name
         || is_cons_bytestring_function_name name
-        || is_replicate_byte_function_name name ->
+        || is_replicate_byte_function_name name
+        || Option.is_some (lean_integer_shift_bytestring_function_name name)
+        || is_write_bit_bytestring_function_name name ->
         true
     | _ -> false
   in
@@ -4732,7 +4958,8 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : TokenName :=\n  %s"
                (placeholder_token_name_operand_name operand)
-               (lean_byte_function_expr name args)
+               (lean_contextual_function_body
+                  (lean_byte_function_expr name args))
              |> Option.some
          | Some _, OpIdentifier id ->
              let value =
@@ -4809,7 +5036,8 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : ScriptHash :=\n  %s"
                (placeholder_script_hash_operand_name operand)
-               (lean_byte_function_expr name args)
+               (lean_contextual_function_body
+                  (lean_byte_function_expr name args))
          | Some _, _ -> assert false
          | None, _ ->
              match external_parameter_kind_of_operand program operand with
@@ -4854,7 +5082,8 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : DatumHash :=\n  %s"
                (placeholder_datum_hash_operand_name operand)
-               (lean_byte_function_expr name args)
+               (lean_contextual_function_body
+                  (lean_byte_function_expr name args))
              |> Option.some
          | Some name, OpIdentifier id ->
              let value =
@@ -4927,7 +5156,8 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : Integer :=\n  %s"
                (placeholder_integer_operand_name operand)
-               (lean_integer_function_expr name args)
+               (lean_contextual_function_body
+                  (lean_integer_function_expr name args))
              |> Option.some
          | _ ->
          (match external_parameter_kind_of_operand program operand with
@@ -4973,7 +5203,8 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : Data :=\n  %s"
                (placeholder_data_operand_name operand)
-               (lean_data_constr_field_data_expr name args)
+               (lean_contextual_function_body
+                  (lean_data_constr_field_data_expr name args))
              |> Option.some
          | OpIdentifier id
            when Option.is_some (find_selected_data_constant program id) ->
@@ -5135,7 +5366,7 @@ open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer)
 open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)
-open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)
+open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)
 
 def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=
   match ctx.scriptContextScriptInfo with

@@ -1478,7 +1478,16 @@ Current 2026-06-05 syntax / maintenance round:
     those same byte-string theorem operand positions by validating one
     Data-compatible argument and emitting a generated wrapper over
     `PlutusCore.Cbor.encodeData`, including nested hash-of-serialised-
-    data datum-hash predicates. `WITH DATUM FROM ... REPLACING ...`
+    data datum-hash predicates. Byte-producing theorem operands now
+    also include `FUNCTION APPEND-BYTESTRING`, `SLICE-BYTESTRING`,
+    `INTEGER-TO-BYTESTRING`, `CONS-BYTESTRING`, `REPLICATE-BYTE`,
+    and the byte-producing bitwise family (`AND-BYTESTRING`,
+    `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,
+    `SHIFT-BYTESTRING`, `ROTATE-BYTESTRING`, and
+    `WRITE-BIT-BYTESTRING`) with source-span validation for byte,
+    integer, and `TRUE` / `FALSE` flag arguments. `TEST-BIT-BYTESTRING`
+    remains deferred until theorem predicates grow a boolean function
+    condition shape. `WITH DATUM FROM ... REPLACING ...`
     source-record and replacement-field validation also runs before
     placeholder collision analysis and reports the source theorem span.
     Plain `make test-blaster` also parses every generated

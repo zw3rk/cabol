@@ -2328,7 +2328,7 @@ done
 
 for expected in \
   'import PlutusCore.Bitwise' \
-  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_bytestring_to_integer_true__function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
@@ -2402,7 +2402,7 @@ done
 
 for expected in \
   'import PlutusCore.Bitwise' \
-  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
   'def cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : Integer :=' \
   'cabolDataConstrFieldInteger (cabolData_expected_redeemer_of_spend_redeemer ctx) 0' \
   'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
@@ -2480,7 +2480,7 @@ for expected in \
   'import PlutusCore.ByteString' \
   'import PlutusCore.Bitwise' \
   'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
-  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : Integer :=' \
@@ -2604,6 +2604,82 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster slice-bytestring-function theorem fixture generation${NC}"
+
+bitwise_bytestring_function_src="test/contracts/blaster_bitwise_bytestring_function_theorem_test.cabol"
+bitwise_bytestring_function_uplc="$TMPDIR/blaster_bitwise_bytestring_function_theorem_test.uplc"
+bitwise_bytestring_function_project="$TMPDIR/blaster-bitwise-bytestring-function"
+bitwise_bytestring_function_spec="$bitwise_bytestring_function_project/CabolBlaster/Spec.lean"
+bitwise_bytestring_function_theorems="$bitwise_bytestring_function_project/CabolBlaster/Theorems.lean"
+bitwise_bytestring_function_manifest="$bitwise_bytestring_function_project/manifest.json"
+
+"$CABOL" compile "$bitwise_bytestring_function_src" -o "$bitwise_bytestring_function_uplc" --blaster "$bitwise_bytestring_function_project" >/dev/null
+
+for path in \
+  "$bitwise_bytestring_function_project/lakefile.lean" \
+  "$bitwise_bytestring_function_project/lean-toolchain" \
+  "$bitwise_bytestring_function_project/CabolBlaster.lean" \
+  "$bitwise_bytestring_function_project/artifacts/blaster_bitwise_bytestring_function_theorem_test.uplc" \
+  "$bitwise_bytestring_function_project/artifacts/blaster_bitwise_bytestring_function_theorem_test.flat" \
+  "$bitwise_bytestring_function_project/artifacts/blaster_bitwise_bytestring_function_theorem_test.single-cbor.hex" \
+  "$bitwise_bytestring_function_spec" \
+  "$bitwise_bytestring_function_theorems" \
+  "$bitwise_bytestring_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster bitwise-bytestring-function artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
+  'def cabolBytes_mask_bytes_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolInteger_shift_amount_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_bit_index_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
+  'complementByteString ((cabolBytes_beneficiary_pkh ctx).data)' \
+  'orByteString true ((cabolBytes_beneficiary_pkh ctx).data) ("bb")' \
+  'rotateByteString ((cabolBytes_beneficiary_pkh ctx).data) (1)' \
+  'shiftByteString ((cabolBytes_function_complement_bytestring_beneficiary_pkh_ ctx).data) (cabolInteger_shift_amount_of_spend_redeemer ctx)' \
+  'xorByteString false ((cabolBytes_function_or_bytestring_true__beneficiary_pkh___bb__ ctx).data) ((cabolBytes_beneficiary_pkh ctx).data)' \
+  '(match writeBits ((cabolBytes_function_replicate_byte_2__255_ ctx).data) [cabolInteger_bit_index_of_spend_redeemer ctx] false with' \
+  'andByteString true ((cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx).data) ((cabolBytes_mask_bytes_of_spend_redeemer ctx).data)'
+do
+  if ! grep -qF -- "$expected" "$bitwise_bytestring_function_spec"; then
+    echo -e "${RED}missing bitwise-bytestring-function Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bitwise_bytestring_function_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem bitwise_bytes_accept' \
+  'SCRIPT ACCEPTS THEN OUTPUTS AT SCRIPT-HASH FUNCTION AND-BYTESTRING(TRUE, FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH), MASK-BYTES OF SPEND-REDEEMER) COUNT 1 AND OUTPUTS AT SCRIPT-HASH "abcd" WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION SHIFT-BYTESTRING(FUNCTION COMPLEMENT-BYTESTRING(BENEFICIARY-PKH), SHIFT-AMOUNT OF SPEND-REDEEMER)) COUNT 1 AND OUTPUTS AT SCRIPT-HASH "abcd" CONTAINING ASSET FUNCTION ROTATE-BYTESTRING(BENEFICIARY-PKH, 1) FUNCTION WRITE-BIT-BYTESTRING(FUNCTION REPLICATE-BYTE(2, 255), BIT-INDEX OF SPEND-REDEEMER, FALSE) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION XOR-BYTESTRING(FALSE, FUNCTION OR-BYTESTRING(TRUE, BENEFICIARY-PKH, "bb"), BENEFICIARY-PKH)' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_and_bytestring_true__function_append_bytestring__aa___beneficiary_pkh___mask_bytes_of_spend_redeemer_ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)' \
+  'cabolOutputsAtScriptHashDatumHashCount "abcd" (cabolDatumHash_function_blake2b_256_function_shift_bytestring_function_complement_bytestring_beneficiary_pkh___shift_amount_of_spend_redeemer__ ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  '/\ cabolTxSignedBy (cabolPubKeyHash_function_xor_bytestring_false__function_or_bytestring_true__beneficiary_pkh___bb____beneficiary_pkh_ ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$bitwise_bytestring_function_theorems"; then
+    echo -e "${RED}missing bitwise-bytestring-function Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bitwise_bytestring_function_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-BITWISE-BYTESTRING-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_bitwise_bytestring_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_bitwise_bytestring_function_theorem_test.cabol"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN OUTPUTS AT SCRIPT-HASH FUNCTION AND-BYTESTRING(TRUE, FUNCTION APPEND-BYTESTRING(\"aa\", BENEFICIARY-PKH), MASK-BYTES OF SPEND-REDEEMER) COUNT 1 AND OUTPUTS AT SCRIPT-HASH \"abcd\" WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION SHIFT-BYTESTRING(FUNCTION COMPLEMENT-BYTESTRING(BENEFICIARY-PKH), SHIFT-AMOUNT OF SPEND-REDEEMER)) COUNT 1 AND OUTPUTS AT SCRIPT-HASH \"abcd\" CONTAINING ASSET FUNCTION ROTATE-BYTESTRING(BENEFICIARY-PKH, 1) FUNCTION WRITE-BIT-BYTESTRING(FUNCTION REPLICATE-BYTE(2, 255), BIT-INDEX OF SPEND-REDEEMER, FALSE) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION XOR-BYTESTRING(FALSE, FUNCTION OR-BYTESTRING(TRUE, BENEFICIARY-PKH, \"bb\"), BENEFICIARY-PKH)"' \
+  '"leanName": "bitwise_bytes_accept"'
+do
+  if ! grep -qF -- "$expected" "$bitwise_bytestring_function_manifest"; then
+    echo -e "${RED}missing bitwise-bytestring-function manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bitwise_bytestring_function_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bitwise-bytestring-function theorem fixture generation${NC}"
 
 data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
 data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
@@ -15487,6 +15563,10 @@ echo -e "${GREEN}✓ Blaster Lake construct-bytes-function spec/obligations buil
 run_lake_project_targets "$slice_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake slice-bytestring-function spec/obligations build${NC}"
+
+run_lake_project_targets "$bitwise_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake bitwise-bytestring-function spec/obligations build${NC}"
 
 run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
