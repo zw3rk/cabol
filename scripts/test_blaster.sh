@@ -127,6 +127,64 @@ validate_all_manifest_json() {
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
+bad_operand_src="$TMPDIR/blaster_bad_operand_cli.cabol"
+bad_operand_uplc="$TMPDIR/blaster_bad_operand_cli.uplc"
+bad_operand_project="$TMPDIR/blaster-bad-operand"
+bad_operand_out="$TMPDIR/blaster_bad_operand_cli.out"
+bad_operand_err="$TMPDIR/blaster_bad_operand_cli.err"
+
+cat > "$bad_operand_src" <<'EOF'
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BLASTER-BAD-OPERAND-CLI.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM BAD-MISSING-OPERAND.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF SCRIPT ACCEPTS
+             THEN VALIDITY-RANGE START IS AFTER MISSING-DEADLINE.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           ACCEPT.
+
+       END CONTRACT BLASTER-BAD-OPERAND-CLI.
+EOF
+
+if "$CABOL" compile "$bad_operand_src" -o "$bad_operand_uplc" \
+  --blaster "$bad_operand_project" >"$bad_operand_out" 2>"$bad_operand_err"; then
+  echo -e "${RED}expected Blaster generation failure for unsupported theorem operand${NC}" >&2
+  exit 1
+fi
+
+for expected in \
+  'Blaster generation error: Blaster theorem BAD-MISSING-OPERAND: operand MISSING-DEADLINE is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal' \
+  'blaster_bad_operand_cli.cabol:'
+do
+  if ! grep -qF -- "$expected" "$bad_operand_err"; then
+    echo -e "${RED}missing Blaster CLI error text:${NC} $expected" >&2
+    sed 's/^/  /' "$bad_operand_err" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  'Fatal error' \
+  'Raised at' \
+  'Error: Blaster theorem BAD-MISSING-OPERAND'
+do
+  if grep -qF -- "$unexpected" "$bad_operand_err"; then
+    echo -e "${RED}unexpected Blaster CLI exception text:${NC} $unexpected" >&2
+    sed 's/^/  /' "$bad_operand_err" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster CLI theorem error reporting${NC}"
+
 src="test/contracts/blaster_theorem_test.cabol"
 uplc="$TMPDIR/blaster_theorem_test.uplc"
 project="$TMPDIR/blaster"

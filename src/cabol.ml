@@ -102,12 +102,30 @@ let maybe_generate_blaster opts program uplc_text =
         Printf.eprintf
           "No Blaster theorems declared; skipped %s\n" output_dir
       else begin
-        let flat_bytes = pluc_flat_encode uplc_text in
-        Cabol_blaster.Blaster_gen.generate_with_prep_fuel
-          ~program ~uplc_text ~flat_bytes ~output_dir
-          ~prep_fuel:opts.Cli_args.blaster_prep_fuel
-          ~solver_timeout:opts.Cli_args.blaster_solver_timeout;
-        Printf.eprintf "Wrote Blaster project %s\n" output_dir
+        let flat_bytes =
+          try pluc_flat_encode uplc_text with
+          | Failure msg ->
+              Printf.eprintf "Blaster artifact error: %s\n" msg;
+              exit 1
+          | e ->
+              Printf.eprintf "Unexpected error during Blaster artifact generation: %s\n"
+                (Printexc.to_string e);
+              exit 1
+        in
+        (try
+           Cabol_blaster.Blaster_gen.generate_with_prep_fuel
+             ~program ~uplc_text ~flat_bytes ~output_dir
+             ~prep_fuel:opts.Cli_args.blaster_prep_fuel
+             ~solver_timeout:opts.Cli_args.blaster_solver_timeout;
+           Printf.eprintf "Wrote Blaster project %s\n" output_dir
+         with
+         | Failure msg ->
+             Printf.eprintf "Blaster generation error: %s\n" msg;
+             exit 1
+         | e ->
+             Printf.eprintf "Unexpected error during Blaster generation: %s\n"
+               (Printexc.to_string e);
+             exit 1)
       end
 
 (** Reset all global counters to ensure deterministic output.

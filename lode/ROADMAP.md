@@ -350,7 +350,9 @@ validation. The same validation path now appends CABOL source spans to
 duplicate-name, theorem-purpose mismatch, current-purpose predicate
 mismatch, and unsupported theorem operand errors, so users can jump
 directly to the offending `THEOREM` block before inspecting generated
-Lean.
+Lean. The `cabol compile --blaster` CLI reports those generator
+failures with explicit `Blaster generation error: ...` diagnostics
+instead of falling through to the generic top-level failure wording.
 `make test-blaster` validates
 the richer generated vesting artifacts, checks that every generated
 `manifest.json` is parseable JSON, checks every generated `README.md`

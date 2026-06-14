@@ -397,7 +397,10 @@ Current 2026-06-05 syntax / maintenance round:
     theorem operands now fail with an actionable generator error instead
     of silently becoming unconstrained opaque Lean declarations; those
     errors name the source theorem and include the theorem block's CABOL
-    source span.
+    source span. The `cabol compile --blaster` CLI catches those
+    generator failures at the Blaster boundary and reports them as
+    `Blaster generation error: ...` diagnostics rather than relying on
+    the generic top-level failure handler.
     `make test-blaster` now checks the
     rich generated Blaster project surface and, when `lake` is
     available on PATH, typechecks the rich predicate-bearing vesting,
