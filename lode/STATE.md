@@ -259,6 +259,10 @@ Current 2026-06-05 syntax / maintenance round:
     fee-bound helper in the same direction. The matching upper-bound
     fixture states `TRANSACTION FEE IS NOT GREATER THAN ... THEN
     SCRIPT ACCEPTS`, covering `CabolIntegerComparison.notGreaterThan`.
+    Verified 2026-06-14: `BLASTER_SMOKE_CASES=transaction-fee-upper-bound-accepts
+    make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`.
     `REFERENCE-INPUTS AT SCRIPT-HASH ... COUNT ...`,
     `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD N EQUAL TO ...
     COUNT ...`, `REFERENCE-INPUTS AT SCRIPT-HASH ...
@@ -1130,6 +1134,7 @@ Current 2026-06-05 syntax / maintenance round:
     builds for the smoke/custom-fuel fixtures. `make test-blaster-smoke-strict` is the
     routine strict proof gate: it generates
     `blaster_deadline_accepts_theorem_test`,
+    `blaster_transaction_fee_upper_bound_accepts_theorem_test`,
     `blaster_redeemer_tag_accepts_theorem_test`,
     `blaster_redeemer_field_tag_accepts_theorem_test`,
     `blaster_redeemer_field_equals_accepts_theorem_test`,
@@ -1176,12 +1181,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    forty-six projects, which validates forty-six validator-backed
+    forty-seven projects, which validates forty-seven validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the forty-six smoke labels) to run one focused strict project when
+    of the forty-seven smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
