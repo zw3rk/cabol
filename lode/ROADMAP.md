@@ -63,7 +63,9 @@ decoder-backed operands, and decodes bytes, integer, raw `Data`, and
 grouped `TxOutRef` fields from its inline datum. Filter operands that
 depend on selected reference-input fields or whole selected
 reference-input records are rejected to avoid circular selector
-definitions. Certifying
+definitions. Whole selected reference-input datum equality is covered
+by a generated Blaster project fixture in addition to focused generator
+unit tests. Certifying
 `CERTIFICATE` / `*-CERTIFICATE` theorem operands are decoder-backed
 from the current certificate in `ScriptInfo`; proposing
 `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and `PROPOSAL` /
@@ -408,7 +410,7 @@ threshold signatures,
 reference-inputs-at-address count/lovelace/asset,
 outputs-at-address count/lovelace-total,
 script-hash lovelace thresholds/totals,
-reference-inputs-at-script,
+reference-inputs-at-script, selected-reference whole-datum,
 current-spending-UTxO, current-redeemer data-field,
 current-redeemer selected-datum, current-datum,
 mint asset-total, mint-selected-policy-asset, output-count,

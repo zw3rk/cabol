@@ -4342,6 +4342,65 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster reference-inputs-at-script theorem fixture generation${NC}"
 
+selected_reference_whole_src="test/contracts/blaster_selected_reference_input_whole_datum_theorem_test.cabol"
+selected_reference_whole_uplc="$TMPDIR/blaster_selected_reference_input_whole_datum_theorem_test.uplc"
+selected_reference_whole_project="$TMPDIR/blaster-selected-reference-input-whole-datum"
+selected_reference_whole_spec="$selected_reference_whole_project/CabolBlaster/Spec.lean"
+selected_reference_whole_theorems="$selected_reference_whole_project/CabolBlaster/Theorems.lean"
+
+"$CABOL" compile "$selected_reference_whole_src" -o "$selected_reference_whole_uplc" --blaster "$selected_reference_whole_project" >/dev/null
+
+for path in \
+  "$selected_reference_whole_project/lakefile.lean" \
+  "$selected_reference_whole_project/lean-toolchain" \
+  "$selected_reference_whole_project/CabolBlaster.lean" \
+  "$selected_reference_whole_project/artifacts/blaster_selected_reference_input_whole_datum_theorem_test.uplc" \
+  "$selected_reference_whole_project/artifacts/blaster_selected_reference_input_whole_datum_theorem_test.flat" \
+  "$selected_reference_whole_project/artifacts/blaster_selected_reference_input_whole_datum_theorem_test.single-cbor.hex" \
+  "$selected_reference_whole_spec" \
+  "$selected_reference_whole_theorems" \
+  "$selected_reference_whole_project/manifest.json"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster selected-reference whole-datum artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolReferenceInput_price_feedDatum (ctx : ScriptContext) : Option Data :=' \
+  'def cabolData_price_feed (ctx : ScriptContext) : Data :=' \
+  'match cabolReferenceInput_price_feedDatum ctx with' \
+  '| some datum => datum' \
+  '| none => Data.Constr 0 []'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_whole_spec"; then
+    echo -e "${RED}missing selected-reference whole-datum Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_whole_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF -- 'opaque cabolData_price_feed' "$selected_reference_whole_spec"; then
+  echo -e "${RED}unexpected selected-reference whole-datum Spec.lean opaque reference${NC}" >&2
+  sed 's/^/  /' "$selected_reference_whole_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  'theorem spend_success_uses_selected_reference_datum' \
+  'CURRENT-REDEEMER IS PRICE-FEED' \
+  'cabolCurrentRedeemerIs (cabolData_price_feed ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_whole_theorems"; then
+    echo -e "${RED}missing selected-reference whole-datum Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_whole_theorems" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster selected-reference whole-datum theorem fixture generation${NC}"
+
 spending_utxo_src="test/contracts/blaster_spending_utxo_theorem_test.cabol"
 spending_utxo_uplc="$TMPDIR/blaster_spending_utxo_theorem_test.uplc"
 spending_utxo_project="$TMPDIR/blaster-spending-utxo"

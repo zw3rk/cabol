@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 183 unit/regression test contracts in
+2 at top-level + 184 unit/regression test contracts in
 `test/contracts/` ; **684 / 684 pluc-integration tests pass**
 at O3 ; **all dune tests pass** ; **44 contracts in
 `examples/complex/` production-tested end-to-end in CI** ;
@@ -238,7 +238,9 @@ Current 2026-06-05 syntax / maintenance round:
     `WITH DATUM-FIELD N EQUAL TO ...`) using literal, selected, or
     decoder-backed filter operands; filters that depend on selected
     reference-input fields or whole selected reference-input records
-    are rejected to avoid circular selector definitions. Theorem predicates can also assert
+    are rejected to avoid circular selector definitions. Whole selected
+    reference-input datum equality is covered by a generated Blaster
+    project fixture, not only by generator unit tests. Theorem predicates can also assert
     threshold transaction signatures with
     `TRANSACTION SIGNED BY signer-0, signer-1, ... AT LEAST n`,
     decoding signer fields as `PubKeyHash` and the threshold as an
@@ -454,7 +456,7 @@ Current 2026-06-05 syntax / maintenance round:
     reference-input-UTxO, reference-inputs-at-address count/lovelace/asset,
     outputs-at-address count/lovelace-total,
     script-hash lovelace thresholds/totals,
-    reference-inputs-at-script,
+    reference-inputs-at-script, selected-reference whole-datum,
     current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum, current-datum,
     mint asset-total, mint-selected-policy-asset,
