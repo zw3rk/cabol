@@ -1175,6 +1175,94 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-datum-from-predicate-accepts theorem fixture generation${NC}"
 
+script_hash_datum_from_predicate_src="test/contracts/blaster_script_hash_datum_from_predicate_accepts_theorem_test.cabol"
+script_hash_datum_from_predicate_uplc="$TMPDIR/blaster_script_hash_datum_from_predicate_accepts_theorem_test.uplc"
+script_hash_datum_from_predicate_project="$TMPDIR/blaster-script-hash-datum-from-predicate-accepts"
+script_hash_datum_from_predicate_spec="$script_hash_datum_from_predicate_project/CabolBlaster/Spec.lean"
+script_hash_datum_from_predicate_theorems="$script_hash_datum_from_predicate_project/CabolBlaster/Theorems.lean"
+script_hash_datum_from_predicate_manifest="$script_hash_datum_from_predicate_project/manifest.json"
+
+"$CABOL" compile "$script_hash_datum_from_predicate_src" -o "$script_hash_datum_from_predicate_uplc" --blaster "$script_hash_datum_from_predicate_project" >/dev/null
+
+for path in \
+  "$script_hash_datum_from_predicate_project/lakefile.lean" \
+  "$script_hash_datum_from_predicate_project/lean-toolchain" \
+  "$script_hash_datum_from_predicate_project/CabolBlaster.lean" \
+  "$script_hash_datum_from_predicate_project/artifacts/blaster_script_hash_datum_from_predicate_accepts_theorem_test.uplc" \
+  "$script_hash_datum_from_predicate_project/artifacts/blaster_script_hash_datum_from_predicate_accepts_theorem_test.flat" \
+  "$script_hash_datum_from_predicate_project/artifacts/blaster_script_hash_datum_from_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$script_hash_datum_from_predicate_spec" \
+  "$script_hash_datum_from_predicate_theorems" \
+  "$script_hash_datum_from_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster script-hash-datum-from-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem output_script_hash_datum_from_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx' \
+  'ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'theorem input_script_hash_datum_from_predicate_implies_accepts' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 2 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx' \
+  'ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'theorem reference_input_script_hash_datum_from_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 3 THEN SCRIPT ACCEPTS' \
+  'ctx.scriptContextTxInfo.txInfoReferenceInputs) (3) ->' \
+  'isSuccessful (applied_blaster_script_hash_datum_from_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$script_hash_datum_from_predicate_theorems"; then
+    echo -e "${RED}missing script-hash-datum-from-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_datum_from_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolData_next_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=' \
+  'def cabolOutputsAtScriptHashDatumEqualsCount' \
+  'def cabolInputsAtScriptHashDatumEqualsCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$script_hash_datum_from_predicate_spec"; then
+    echo -e "${RED}missing script-hash-datum-from-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_datum_from_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-SCRIPT-HASH-DATUM-FROM-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_script_hash_datum_from_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OUTPUT-SCRIPT-HASH-DATUM-FROM-PREDICATE-IMPLIES-ACCEPTS", "INPUT-SCRIPT-HASH-DATUM-FROM-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-SCRIPT-HASH-DATUM-FROM-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_script_hash_datum_from_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 3 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "output_script_hash_datum_from_predicate_implies_accepts"' \
+  '"leanName": "reference_input_script_hash_datum_from_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$script_hash_datum_from_predicate_manifest"; then
+    echo -e "${RED}missing script-hash-datum-from-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_datum_from_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster script-hash-datum-from-predicate-accepts theorem fixture generation${NC}"
+
 output_datum_hash_predicate_src="test/contracts/blaster_output_datum_hash_predicate_accepts_theorem_test.cabol"
 output_datum_hash_predicate_uplc="$TMPDIR/blaster_output_datum_hash_predicate_accepts_theorem_test.uplc"
 output_datum_hash_predicate_project="$TMPDIR/blaster-output-datum-hash-predicate-accepts"
@@ -12628,6 +12716,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field spec/obligations
 run_lake_project_targets "$outputs_datum_from_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-from spec/obligations build${NC}"
+
+run_lake_project_targets "$script_hash_datum_from_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake script-hash-datum-from-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$inputs_datum_from_project" CabolBlaster.Spec CabolBlaster.Obligations
 
