@@ -227,14 +227,17 @@ Current 2026-06-05 syntax / maintenance round:
     serialized fields are bytes tx-id and integer output index.
     `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same
     selected or decoder-backed `TxOutRef` operands against
-    `txInfoReferenceInputs`. Unfiltered
+    `txInfoReferenceInputs`.
     `SELECT ... ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH ...`
     selectors are now theorem operand sources when a matching linkage
     record exists: `FIELD OF SELECTED-REFERENCE` lowers through a
     generated reference-input inline-datum decoder for bytes, integer,
-    raw `Data`, and grouped `TxOutRef` fields. Filtered selected
-    reference-input theorem decoding remains intentionally unsupported
-    and reports an explicit generator error. Theorem predicates can also assert
+    raw `Data`, and grouped `TxOutRef` fields. The generated decoder
+    also honors selector filters (`CONTAINING ASSET ... ...` and
+    `WITH DATUM-FIELD N EQUAL TO ...`) using literal, selected, or
+    decoder-backed filter operands; filters that depend on selected
+    reference-input fields are rejected to avoid circular selector
+    definitions. Theorem predicates can also assert
     threshold transaction signatures with
     `TRANSACTION SIGNED BY signer-0, signer-1, ... AT LEAST n`,
     decoding signer fields as `PubKeyHash` and the threshold as an

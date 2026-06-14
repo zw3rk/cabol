@@ -1437,6 +1437,92 @@ END-THEOREM.
 END CONTRACT BLASTER-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
+let selected_reference_input_bad_asset_filter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BAD-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        CONTAINING ASSET POLICY-ID OF LOCK-REDEEMER
+                         BAD-ASSET-NAME OF LOCK-REDEEMER.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 BAD-ASSET-NAME PIC S9(18) USAGE COMP-5.
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-BAD-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
+let selected_reference_input_circular_filter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        WITH DATUM-FIELD 0 EQUAL TO PRICE OF PRICE-FEED.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
 let spending_current_utxo_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SPENDING-UTXO-REDEEMER-THEOREM-TEST.
@@ -8965,9 +9051,9 @@ let test_generated_selected_reference_input_fields _ =
   assert_contains rendered
     "REFERENCE-INPUTS CONTAIN SOURCE-UTXO OF PRICE-FEED COUNT EXPECTED-COUNT OF LOCK-REDEEMER";
   assert_contains spec
-    "def cabolReferenceInput_price_feedDatumFromList (scriptHash : ScriptHash) : List TxInInfo -> Option Data";
+    "def cabolReferenceInput_price_feedDatumFromList (scriptHash : ScriptHash) (ctx : ScriptContext) : List TxInInfo -> Option Data";
   assert_contains spec
-    "cabolReferenceInput_price_feedDatumFromList \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\" ctx.scriptContextTxInfo.txInfoReferenceInputs";
+    "cabolReferenceInput_price_feedDatumFromList \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\" ctx ctx.scriptContextTxInfo.txInfoReferenceInputs";
   assert_contains spec
     "def cabolReferenceInput_price_feedPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=";
   assert_contains spec
@@ -9005,11 +9091,49 @@ let test_generated_selected_reference_input_fields _ =
   assert_not_contains spec "opaque cabolData_payload_of_price_feed";
   assert_not_contains spec "opaque cabolUtxoRef_source_utxo_of_price_feed"
 
-let test_generator_rejects_filtered_selected_reference_input_fields _ =
+let test_generated_filtered_selected_reference_input_fields _ =
   let program = parse selected_reference_input_filtered_fields_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_filtered_selected_reference_input_fields.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH ORACLE-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-ROUND OF LOCK-REDEEMER";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=";
+  assert_contains spec
+    "hasScriptAddress scriptHash output &&";
+  assert_contains spec
+    "| .OutputDatum (Data.Constr _ fields) =>";
+  assert_contains spec
+    "| some value => value == (cabolData_expected_round_of_lock_redeemer ctx)";
+  assert_contains spec
+    "def cabolData_expected_round_of_lock_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolRedeemerPathField [0] ctx with";
+  assert_contains spec
+    "def cabolInteger_price_of_price_feed (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedIntegerPathField [0] ctx with";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx";
+  assert_not_contains spec "opaque cabolData_expected_round_of_lock_redeemer";
+  assert_not_contains spec "opaque cabolInteger_price_of_price_feed"
+
+let test_generator_rejects_selected_reference_input_bad_asset_filter _ =
+  let program = parse selected_reference_input_bad_asset_filter_contract in
   assert_raises
     (Failure
-       "Blaster theorem selected reference input PRICE-FEED uses filters; theorem decoding for filtered selected reference inputs is not supported yet")
+       "Blaster theorem field BAD-ASSET-NAME OF LOCK-REDEEMER is used as TokenName, but field is integer")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_reference_input_circular_filter _ =
+  let program = parse selected_reference_input_circular_filter_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-FEED: selected reference input PRICE-FEED filter operand PRICE OF PRICE-FEED depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_spending_utxo_field _ =
@@ -11938,8 +12062,12 @@ let suite =
       test_generator_rejects_reference_inputs_at_script_hash_bad_lovelace;
     "generated_selected_reference_input_fields" >::
       test_generated_selected_reference_input_fields;
-    "generator_rejects_filtered_selected_reference_input_fields" >::
-      test_generator_rejects_filtered_selected_reference_input_fields;
+    "generated_filtered_selected_reference_input_fields" >::
+      test_generated_filtered_selected_reference_input_fields;
+    "generator_rejects_selected_reference_input_bad_asset_filter" >::
+      test_generator_rejects_selected_reference_input_bad_asset_filter;
+    "generator_rejects_selected_reference_input_circular_filter" >::
+      test_generator_rejects_selected_reference_input_circular_filter;
     "generated_spec_lowers_current_spending_utxo_field" >::
       test_generated_spec_lowers_current_spending_utxo_field;
     "generated_current_spending_utxo_selected_binding" >::

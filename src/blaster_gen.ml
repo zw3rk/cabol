@@ -2572,6 +2572,48 @@ let referenced_selected_reference_input_names program =
            None)
   |> unique
 
+let referenced_selected_reference_input_names_for_theorem ~program theorem =
+  referenced_fields_for_theorem ~program theorem
+  |> List.filter_map (fun field ->
+       match field.theorem_field_source with
+       | SourceReferenceInput name -> Some name
+       | SourceDatum | SourceRedeemer | SourceCurrentCertificate
+       | SourceCurrentProposalAction | SourceCurrentProposal
+       | SourceCurrentStakeCredential | SourceCurrentVoter ->
+           None)
+  |> unique
+
+let placeholders_for_reference_input_filters filters =
+  filters
+  |> List.fold_left
+       (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) -> function
+          | ReferenceInputContainingAsset (policy_id, asset_name) ->
+              (pkhs, bytes_placeholders_of_operand policy_id @ bytes,
+               token_name_placeholders_of_operand asset_name @ token_names,
+               ints, utxos, scripts, datas)
+          | ReferenceInputDatumFieldEquals (_, expected) ->
+              (pkhs, bytes, token_names, ints, utxos, scripts,
+               data_placeholders_of_operand expected @ datas))
+       ([], [], [], [], [], [], [])
+
+let selected_reference_input_filter_placeholders_for_names program names =
+  names
+  |> List.fold_left
+       (fun (pkhs, bytes, token_names, ints, utxos, scripts, datas) name ->
+          match find_selected_reference_input program name with
+          | None -> (pkhs, bytes, token_names, ints, utxos, scripts, datas)
+          | Some (_, _, filters) ->
+              let p, b, tn, i, u, s, d =
+                placeholders_for_reference_input_filters filters
+              in
+              (p @ pkhs, b @ bytes, tn @ token_names, i @ ints,
+               u @ utxos, s @ scripts, d @ datas))
+       ([], [], [], [], [], [], [])
+
+let selected_reference_input_filter_placeholders program =
+  let names = referenced_selected_reference_input_names program in
+  selected_reference_input_filter_placeholders_for_names program names
+
 let lean_script_hash_target program name = function
   | ScriptHashLiteral hash -> lean_string hash
   | ScriptHashBinding binding ->
@@ -2583,28 +2625,59 @@ let lean_script_hash_target program name = function
                 "Blaster theorem selected reference input %s uses unknown SCRIPT-HASH binding %s"
                 name binding))
 
-let lean_selected_reference_input_declaration program name script_hash filters =
-  match filters with
-  | _ :: _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem selected reference input %s uses filters; theorem decoding for filtered selected reference inputs is not supported yet"
-           name)
-  | [] ->
-      let prefix = "cabolReferenceInput_" ^ lower_lean_name name in
-      let script_hash_expr = lean_script_hash_target program name script_hash in
+let lean_selected_reference_input_filter_expr prefix = function
+  | ReferenceInputContainingAsset (policy_id, asset_name) ->
+      Printf.sprintf "%sAssetPresentInValue (%s) (%s) output.txOutValue"
+        prefix
+        (lean_bytes_operand policy_id)
+        (lean_token_name_operand asset_name)
+  | ReferenceInputDatumFieldEquals (idx, expected) ->
       Printf.sprintf
-        {|def %sDatumFromList (scriptHash : ScriptHash) : List TxInInfo -> Option Data
+        "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some value => value == (%s)\n           | none => false\n       | _ => false)"
+        idx
+        (lean_data_operand expected)
+
+let lean_selected_reference_input_declaration program name script_hash filters =
+  let prefix = "cabolReferenceInput_" ^ lower_lean_name name in
+  let script_hash_expr = lean_script_hash_target program name script_hash in
+  let filter_expr =
+    let checks =
+      "hasScriptAddress scriptHash output"
+      :: List.map (lean_selected_reference_input_filter_expr prefix) filters
+    in
+    String.concat " &&\n     " checks
+  in
+  Printf.sprintf
+    {|def %sAssetPresentInTokens (name : TokenName) : List (Prod Data Data) -> Bool
+  | [] => false
+  | (Data.B name', Data.I n) :: rest =>
+      if name == name' then
+        if n == 0 then false else true
+      else %sAssetPresentInTokens name rest
+  | _ :: rest => %sAssetPresentInTokens name rest
+
+def %sAssetPresentInValue (cs : CurrencySymbol) (name : TokenName) : Value -> Bool
+  | [] => false
+  | (Data.B cs', Data.Map tokens) :: rest =>
+      if cs == cs' then
+        %sAssetPresentInTokens name tokens
+      else %sAssetPresentInValue cs name rest
+  | _ :: rest => %sAssetPresentInValue cs name rest
+
+def %sOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=
+  %s
+
+def %sDatumFromList (scriptHash : ScriptHash) (ctx : ScriptContext) : List TxInInfo -> Option Data
   | [] => none
   | input :: rest =>
-      if hasScriptAddress scriptHash input.txInInfoResolved then
+      if %sOutputMatches scriptHash ctx input.txInInfoResolved then
         match input.txInInfoResolved.txOutDatum with
         | .OutputDatum datum => some datum
-        | _ => %sDatumFromList scriptHash rest
-      else %sDatumFromList scriptHash rest
+        | _ => %sDatumFromList scriptHash ctx rest
+      else %sDatumFromList scriptHash ctx rest
 
 def %sDatum (ctx : ScriptContext) : Option Data :=
-  %sDatumFromList %s ctx.scriptContextTxInfo.txInfoReferenceInputs
+  %sDatumFromList %s ctx ctx.scriptContextTxInfo.txInfoReferenceInputs
 
 def %sPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=
   match %sDatum ctx with
@@ -2625,20 +2698,30 @@ def %sTxOutRefPathField (path : List Nat) (ctx : ScriptContext) : Option TxOutRe
   match %sPathField path ctx with
   | some value => cabolTxOutRefFromData value
   | none => none|}
-        prefix
-        prefix
-        prefix
-        prefix
-        prefix
-        script_hash_expr
-        prefix
-        prefix
-        prefix
-        prefix
-        prefix
-        prefix
-        prefix
-        prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    filter_expr
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    script_hash_expr
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
+    prefix
 
 let selected_reference_input_decls program =
   referenced_selected_reference_input_names program
@@ -2831,6 +2914,32 @@ let validate_utxo_operand program theorem operand =
                 validate_unsupported_operand_for_theorem theorem ~operand
                   ~expected:"TxOutRef"))
 
+let validate_no_selected_reference_filter_cycle program theorem selector_name operand =
+  match theorem_field_for_operand program operand with
+  | Some { theorem_field_source = SourceReferenceInput _; _ } ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "selected reference input %s filter operand %s depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
+           selector_name
+           (show_operand operand))
+  | _ -> ()
+
+let validate_selected_reference_input_filter_operands program theorem selector_name
+    filters =
+  filters
+  |> List.iter (function
+       | ReferenceInputContainingAsset (policy_id, asset_name) ->
+           validate_no_selected_reference_filter_cycle program theorem
+             selector_name policy_id;
+           validate_no_selected_reference_filter_cycle program theorem
+             selector_name asset_name;
+           validate_bytes_operand program theorem policy_id;
+           validate_token_name_operand program theorem asset_name
+       | ReferenceInputDatumFieldEquals (_, expected) ->
+           validate_no_selected_reference_filter_cycle program theorem
+             selector_name expected;
+           validate_data_operand program theorem expected)
+
 let validate_theorem_generation_operands program =
   program.verification.node.blaster_theorems
   |> List.iter (fun theorem ->
@@ -2850,7 +2959,15 @@ let validate_theorem_generation_operands program =
        List.iter (validate_integer_operand program theorem) ints;
        List.iter (validate_utxo_operand program theorem) utxos;
        List.iter (validate_script_hash_operand program theorem) scripts;
-       List.iter (validate_data_operand program theorem) datas)
+       List.iter (validate_data_operand program theorem) datas;
+       referenced_selected_reference_input_names_for_theorem
+         ~program theorem.node
+       |> List.iter (fun name ->
+            match find_selected_reference_input program name with
+            | Some (_, _, filters) ->
+                validate_selected_reference_input_filter_operands
+                  program theorem name filters
+            | None -> ()))
 
 let validate_theorem_generation program =
   validate_theorems program;
@@ -2861,6 +2978,30 @@ let spec_source ~program =
   let pkhs, bytes, token_names, ints, utxos, script_hashes, datas =
     placeholders_for_program program
   in
+  let _, filter_bytes, filter_token_names, _, _, _, filter_datas =
+    selected_reference_input_filter_placeholders program
+  in
+  let unique_operands xs =
+    List.sort_uniq
+      (fun a b -> String.compare (show_operand a) (show_operand b))
+      xs
+  in
+  let filter_bytes = unique_operands filter_bytes in
+  let filter_token_names = unique_operands filter_token_names in
+  let filter_datas = unique_operands filter_datas in
+  let filter_operand_keys =
+    List.map show_operand (filter_bytes @ filter_token_names @ filter_datas)
+  in
+  let is_filter_operand operand =
+    List.exists
+      (fun key -> key = show_operand operand)
+      filter_operand_keys
+  in
+  let bytes = List.filter (fun operand -> not (is_filter_operand operand)) bytes in
+  let token_names =
+    List.filter (fun operand -> not (is_filter_operand operand)) token_names
+  in
+  let datas = List.filter (fun operand -> not (is_filter_operand operand)) datas in
   let selected_utxo_needed name =
     List.exists
       (function OpIdentifier id -> id = name | _ -> false)
@@ -2907,7 +3048,7 @@ let spec_source ~program =
                         ~expected:"PubKeyHash"))
     |> String.concat "\n"
   in
-  let bytes_decls =
+  let bytes_decls_for bytes =
     bytes
     |> List.map (fun operand ->
          match (selected_script_hash_operand_name program operand,
@@ -2971,7 +3112,9 @@ let spec_source ~program =
                         ~expected:"bytes"))
     |> String.concat "\n"
   in
-  let token_name_decls =
+  let filter_bytes_decls = bytes_decls_for filter_bytes in
+  let bytes_decls = bytes_decls_for bytes in
+  let token_name_decls_for token_names =
     token_names
     |> List.map (fun operand ->
          match selected_asset_name_operand_name program operand, operand with
@@ -3021,6 +3164,10 @@ let spec_source ~program =
                         ~expected:"TokenName"))
     |> String.concat "\n"
   in
+  let filter_token_name_decls =
+    token_name_decls_for filter_token_names
+  in
+  let token_name_decls = token_name_decls_for token_names in
   let script_hash_decls =
     script_hashes
     |> List.map (fun operand ->
@@ -3091,7 +3238,7 @@ let spec_source ~program =
              fail_unsupported_theorem_operand ~operand ~expected:"Integer")
     |> String.concat "\n"
   in
-  let data_decls =
+  let data_decls_for datas =
     let data_decl_for_field operand theorem_field_source theorem_field_path =
       Printf.sprintf
         "def %s (ctx : ScriptContext) : Data :=\n  match %s %s ctx with\n  | some value => value\n  | none => Data.Constr 0 []"
@@ -3169,6 +3316,8 @@ let spec_source ~program =
                               ~expected:"Data"))))
     |> String.concat "\n"
   in
+  let filter_data_decls = data_decls_for filter_datas in
+  let data_decls = data_decls_for datas in
   let selected_utxo_decls =
     selected_utxo_refs program
     |> List.filter (fun (name, _) -> selected_utxo_needed name)
@@ -3208,9 +3357,10 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let generated_decls =
-    [ pkh_decls; bytes_decls; token_name_decls; script_hash_decls; int_decls;
-      data_decls; selected_utxo_decls; selected_reference_input_decls;
-      utxo_decls ]
+    [ filter_bytes_decls; filter_token_name_decls; filter_data_decls;
+      selected_reference_input_decls; pkh_decls; bytes_decls;
+      token_name_decls; script_hash_decls; int_decls; data_decls;
+      selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
