@@ -442,6 +442,7 @@ outputs-at-address count/lovelace-total,
 address asset-total predicate-accepts,
 address datum-hash predicate-accepts,
 address datum-field predicate-accepts,
+address datum-from predicate-accepts,
 script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference whole-datum,
@@ -1254,6 +1255,7 @@ generates `blaster_true_theorem_test`,
 `blaster_address_asset_total_predicate_accepts_theorem_test`, and
 `blaster_address_datum_hash_predicate_accepts_theorem_test`, and
 `blaster_address_datum_field_predicate_accepts_theorem_test`, and
+`blaster_address_datum_from_predicate_accepts_theorem_test`, and
 `blaster_output_address_lovelace_predicate_accepts_theorem_test`, and
 `blaster_output_address_count_predicate_accepts_theorem_test`, and
 `blaster_output_address_lovelace_total_predicate_accepts_theorem_test`, and
@@ -1271,12 +1273,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-eighty projects, thereby validating one proof-pipeline smoke theorem
-plus ninety-seven predicate-bearing theorems while reporting
+eighty-one projects, thereby validating one proof-pipeline smoke theorem
+plus one hundred predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the eighty smoke labels for focused Lake runs during proof work.
+the eighty-one smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
@@ -1361,6 +1363,13 @@ make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
 all six input, reference-input, and output address datum-field
 equality/tag count predicate antecedents.
+Evidence recorded 2026-06-14:
+`BLASTER_SMOKE_CASES=address-datum-from-predicate-accepts
+make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
+all three input, reference-input, and output address datum-from count
+predicate antecedents.
 Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_output_address_lovelace_predicate_accepts_theorem_test` with
 prep fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
@@ -1810,7 +1819,8 @@ dependencies.
   levels, the bank series, and any future upstream additions, and prove
   each defect with Blaster within the corresponding CABOL contract's
   own `.cabol` file before marking the track done. This explicitly
-  covers the upstream
+  covers the CTF contracts from the upstream repository, not only local
+  surrogate examples, including the upstream
   original vulnerable CTF
   challenges, currently `01_sell_nft` through `10_king_of_cardano`,
   plus the `bank_*` challenge series; keep `00_hello_world` skipped as
