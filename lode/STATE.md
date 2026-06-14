@@ -505,7 +505,13 @@ Current 2026-06-05 syntax / maintenance round:
     declarations; the function-integer fixture is covered by generator
     unit tests, `make test-blaster` artifact/manifest checks, and a
     focused Lake `CabolBlaster.Spec` / `CabolBlaster.Obligations`
-    typecheck.
+    typecheck. `FUNCTION DATA-CONSTR-FIELD-DATA(data, index)` and
+    `FUNCTION DATA-CONSTR-FIELD-INT(data, index)` lower as Data and
+    Integer theorem operands when the source is Data-compatible and
+    the index is a non-negative integer literal, including nested
+    field extraction under `FUNCTION DATA-CONSTR-TAG(...)`; the
+    data-field-function fixture covers generated Lean text, manifest
+    metadata, and focused Lake Spec/Obligations typechecking.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on

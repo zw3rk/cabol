@@ -1481,6 +1481,16 @@ let is_data_constr_tag_function_name name =
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
   | _ -> false
 
+let is_data_constr_field_data_function_name name =
+  match String.uppercase_ascii name with
+  | "DATA-CONSTR-FIELD-DATA" | "DATA_CONSTR_FIELD_DATA" -> true
+  | _ -> false
+
+let is_data_constr_field_int_function_name name =
+  match String.uppercase_ascii name with
+  | "DATA-CONSTR-FIELD-INT" | "DATA_CONSTR_FIELD_INT" -> true
+  | _ -> false
+
 let show_blaster_parameter_kind = function
   | BlasterParameterPubKeyHash -> "PUBKEY-HASH"
   | BlasterParameterBytes -> "BYTESTRING"
@@ -1581,16 +1591,64 @@ let lean_data_operand operand =
   | OpInteger n -> "Data.I " ^ string_of_int n
   | _ -> placeholder_data_operand_name operand ^ " ctx"
 
-let lean_integer_function_expr name args =
-  match is_data_constr_tag_function_name name, args with
-  | true, [arg] ->
-      Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
+let lean_data_constr_field_data_expr name args =
+  match is_data_constr_field_data_function_name name, args with
+  | true, [data_arg; OpInteger index] when index >= 0 ->
+      Printf.sprintf "cabolDataConstrFieldData (%s) %d"
+        (lean_data_operand data_arg)
+        index
+  | true, [_; OpInteger _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be non-negative when used as a Data theorem operand"
+           name)
+  | true, [_; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as a Data theorem operand"
+           name)
   | true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as a Data theorem operand"
+           name)
+  | false, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+           name)
+
+let lean_integer_function_expr name args =
+  match (is_data_constr_tag_function_name name,
+         is_data_constr_field_int_function_name name,
+         args) with
+  | true, _, [arg] ->
+      Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
+  | true, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, _ ->
+  | false, true, [data_arg; OpInteger index] when index >= 0 ->
+      Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
+        (lean_data_operand data_arg)
+        index
+  | false, true, [_; OpInteger _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be non-negative when used as an integer theorem operand"
+           name)
+  | false, true, [_; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
+           name)
+  | false, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+           name)
+  | false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2767,6 +2825,15 @@ let rec function_argument_placeholders operands =
               (nested_bytes @ bytes,
                List.concat_map data_placeholders_of_operand args
                @ nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when is_data_constr_field_data_function_name name
+              || is_data_constr_field_int_function_name name ->
+              let nested_bytes, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               List.concat_map data_placeholders_of_operand args
+               @ nested_datas @ datas)
           | _ -> (bytes, datas))
        ([], [])
 
@@ -3333,13 +3400,36 @@ let validate_unsupported_operand_for_theorem program theorem ~operand ~expected 
                 (show_operand operand)
                 expected))
 
-let validate_data_like_function_argument program theorem operand =
+let rec validate_data_like_function_argument program theorem operand =
   match operand with
   | OpLiteral _ | OpInteger _ -> ()
   | OpIdentifier id when Option.is_some (find_selected_data_constant program id) ->
       ()
   | OpIdentifier id when Option.is_some (find_selected_address_constant program id) ->
       ()
+  | OpFunctionCall (name, args)
+    when is_data_constr_field_data_function_name name ->
+      (match args with
+       | [data_arg; OpInteger index] when index >= 0 ->
+           validate_data_like_function_argument program theorem data_arg
+       | [_; OpInteger _] ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as Data, but FUNCTION %s field index must be non-negative when used as a Data theorem operand"
+                (show_operand operand)
+                name)
+       | [_; _] ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as Data, but FUNCTION %s field index must be a non-negative integer literal when used as a Data theorem operand"
+                (show_operand operand)
+                name)
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as Data, but FUNCTION %s expects 2 arguments when used as a Data theorem operand"
+                (show_operand operand)
+                name))
   | _ ->
       (match validate_theorem_field_for_operand program theorem operand with
        | Some _ -> ()
@@ -3506,16 +3596,38 @@ let validate_integer_operand program theorem operand =
   match operand with
   | OpInteger _ -> ()
   | OpFunctionCall (name, args) ->
-      if is_data_constr_tag_function_name name then
-        if List.length args <> 1 then
-          fail_theorem_operand_validation theorem
-            (Printf.sprintf
-               "operand %s is used as Integer, but FUNCTION %s expects 1 argument when used as an integer theorem operand"
-               (show_operand operand)
-               name)
-        else
-          List.iter (validate_data_like_function_argument program theorem) args
-      else
+      if is_data_constr_tag_function_name name then begin
+        match args with
+        | [arg] -> validate_data_like_function_argument program theorem arg
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 1 argument when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if is_data_constr_field_int_function_name name then begin
+        match args with
+        | [data_arg; OpInteger index] when index >= 0 ->
+            validate_data_like_function_argument program theorem data_arg
+        | [_; OpInteger _] ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s field index must be non-negative when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+        | [_; _] ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else
         validate_unsupported_operand_for_theorem program theorem ~operand
           ~expected:"Integer"
   | _ ->
@@ -3627,6 +3739,12 @@ let validate_data_operand program theorem operand =
       ()
   | OpIdentifier id when Option.is_some (find_selected_address_constant program id) ->
       ()
+  | OpFunctionCall (name, _)
+    when is_data_constr_field_data_function_name name ->
+      validate_data_like_function_argument program theorem operand
+  | OpFunctionCall _ ->
+      validate_unsupported_operand_for_theorem program theorem ~operand
+        ~expected:"Data"
   | _ ->
       (match validate_theorem_field_for_operand program theorem operand with
        | Some _ -> ()
@@ -4453,6 +4571,12 @@ let spec_source ~program =
     |> List.filter_map (fun operand ->
          match operand with
          | OpLiteral _ | OpInteger _ -> None
+         | OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : Data :=\n  %s"
+               (placeholder_data_operand_name operand)
+               (lean_data_constr_field_data_expr name args)
+             |> Option.some
          | OpIdentifier id
            when Option.is_some (find_selected_data_constant program id) ->
              let value =
@@ -4806,6 +4930,19 @@ def cabolSerialiseData (d : Data) : CurrencySymbol :=
 def cabolDataConstrTag (data : Data) : Integer :=
   match data with
   | Data.Constr tag _ => tag
+  | _ => 0
+
+def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=
+  match data with
+  | Data.Constr _ fields =>
+      match fields[index]? with
+      | some value => value
+      | none => Data.Constr 0 []
+  | _ => Data.Constr 0 []
+
+def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=
+  match cabolDataConstrFieldData data index with
+  | Data.I value => value
   | _ => 0
 
 %s

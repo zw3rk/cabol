@@ -2226,6 +2226,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster function-integer theorem fixture generation${NC}"
 
+data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
+data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
+data_field_function_project="$TMPDIR/blaster-data-field-function"
+data_field_function_spec="$data_field_function_project/CabolBlaster/Spec.lean"
+data_field_function_theorems="$data_field_function_project/CabolBlaster/Theorems.lean"
+data_field_function_manifest="$data_field_function_project/manifest.json"
+
+"$CABOL" compile "$data_field_function_src" -o "$data_field_function_uplc" --blaster "$data_field_function_project" >/dev/null
+
+for path in \
+  "$data_field_function_project/lakefile.lean" \
+  "$data_field_function_project/lean-toolchain" \
+  "$data_field_function_project/CabolBlaster.lean" \
+  "$data_field_function_project/artifacts/blaster_data_field_function_theorem_test.uplc" \
+  "$data_field_function_project/artifacts/blaster_data_field_function_theorem_test.flat" \
+  "$data_field_function_project/artifacts/blaster_data_field_function_theorem_test.single-cbor.hex" \
+  "$data_field_function_spec" \
+  "$data_field_function_theorems" \
+  "$data_field_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster data-field-function artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=' \
+  'def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=' \
+  'def cabolData_function_data_constr_field_data_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : Data :=' \
+  'cabolDataConstrFieldData (cabolData_expected_redeemer_of_spend_redeemer ctx) 0' \
+  'def cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__1_ (ctx : ScriptContext) : Integer :=' \
+  'cabolDataConstrFieldInteger (cabolData_expected_redeemer_of_spend_redeemer ctx) 1' \
+  'def cabolInteger_function_data_constr_tag_function_data_constr_field_data_expected_redeemer_of_spend_redeemer__2__ (ctx : ScriptContext) : Integer :=' \
+  'cabolDataConstrTag (cabolData_function_data_constr_field_data_expected_redeemer_of_spend_redeemer__2_ ctx)'
+do
+  if ! grep -qF -- "$expected" "$data_field_function_spec"; then
+    echo -e "${RED}missing data-field-function Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$data_field_function_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem function_derived_data_fields_accept' \
+  'CURRENT-DATUM DATA-FIELD 0 EQUAL TO FUNCTION DATA-CONSTR-FIELD-DATA(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0) AND CURRENT-DATUM DATA-FIELD 1 IS NOT LESS THAN FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 1) AND CURRENT-REDEEMER CONSTR-TAG IS FUNCTION DATA-CONSTR-TAG(FUNCTION DATA-CONSTR-FIELD-DATA(EXPECTED-REDEEMER OF SPEND-REDEEMER, 2)) THEN SCRIPT ACCEPTS' \
+  'cabolCurrentDatumDataFieldEquals 0 (cabolData_function_data_constr_field_data_expected_redeemer_of_spend_redeemer__0_ ctx) ctx ->' \
+  'cabolCurrentDatumDataFieldIntegerCompare 1 CabolIntegerComparison.notLessThan (cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__1_ ctx) ctx ->' \
+  'cabolCurrentRedeemerConstrTagIs (cabolInteger_function_data_constr_tag_function_data_constr_field_data_expected_redeemer_of_spend_redeemer__2__ ctx) ctx ->'
+do
+  if ! grep -qF -- "$expected" "$data_field_function_theorems"; then
+    echo -e "${RED}missing data-field-function Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$data_field_function_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-DATA-FIELD-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_data_field_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_data_field_function_theorem_test.cabol"' \
+  '"conclusion": "CURRENT-DATUM DATA-FIELD 0 EQUAL TO FUNCTION DATA-CONSTR-FIELD-DATA(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0) AND CURRENT-DATUM DATA-FIELD 1 IS NOT LESS THAN FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 1) AND CURRENT-REDEEMER CONSTR-TAG IS FUNCTION DATA-CONSTR-TAG(FUNCTION DATA-CONSTR-FIELD-DATA(EXPECTED-REDEEMER OF SPEND-REDEEMER, 2)) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "function_derived_data_fields_accept"'
+do
+  if ! grep -qF -- "$expected" "$data_field_function_manifest"; then
+    echo -e "${RED}missing data-field-function manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$data_field_function_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster data-field-function theorem fixture generation${NC}"
+
 output_asset_predicate_src="test/contracts/blaster_output_asset_predicate_accepts_theorem_test.cabol"
 output_asset_predicate_uplc="$TMPDIR/blaster_output_asset_predicate_accepts_theorem_test.uplc"
 output_asset_predicate_project="$TMPDIR/blaster-output-asset-predicate-accepts"
@@ -14863,6 +14936,10 @@ echo -e "${GREEN}✓ Blaster Lake function-pubkey-hash spec/obligations build${N
 run_lake_project_targets "$function_integer_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake function-integer spec/obligations build${NC}"
+
+run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake data-field-function spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 

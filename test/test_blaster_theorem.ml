@@ -812,6 +812,25 @@ END-THEOREM.
 
 |}
 
+let data_field_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-FIELD-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-DATUM DATA-FIELD 0 EQUAL TO
+           FUNCTION DATA-CONSTR-FIELD-DATA(VESTING-REDEEMER, 0)
+       AND CURRENT-DATUM DATA-FIELD 1 IS NOT LESS THAN
+           FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER, 1)
+       AND CURRENT-REDEEMER CONSTR-TAG IS
+           FUNCTION DATA-CONSTR-TAG(
+              FUNCTION DATA-CONSTR-FIELD-DATA(VESTING-REDEEMER, 2)).
+END-THEOREM.
+
+|}
+
 let unsupported_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -906,6 +925,35 @@ THEOREM DATA-CONSTR-TAG-ARITY-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN VALIDITY-RANGE START IS AFTER FUNCTION DATA-CONSTR-TAG().
+END-THEOREM.
+
+|}
+
+let data_constr_field_int_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-CONSTR-FIELD-INT-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER).
+END-THEOREM.
+
+|}
+
+let data_constr_field_data_index_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-CONSTR-FIELD-DATA-INDEX-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-DATUM DATA-FIELD 0 EQUAL TO
+           FUNCTION DATA-CONSTR-FIELD-DATA(
+              VESTING-REDEEMER, BENEFICIARY-PKH).
 END-THEOREM.
 
 |}
@@ -10465,6 +10513,38 @@ let test_generator_lowers_integer_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolInteger_function_data_constr_tag_vesting_redeemer_"
 
+let test_generator_lowers_data_field_function_theorem_operands _ =
+  let program = parse data_field_function_theorem_operand_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_data_field_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolDataConstrFieldData (data : Data) (index : Nat) : Data :=\n  match data with\n  | Data.Constr _ fields =>";
+  assert_contains spec
+    "def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=\n  match cabolDataConstrFieldData data index with";
+  assert_contains spec
+    "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=\n  cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 0";
+  assert_contains spec
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 1";
+  assert_contains spec
+    "def cabolData_function_data_constr_field_data_vesting_redeemer__2_ (ctx : ScriptContext) : Data :=\n  cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 2";
+  assert_contains spec
+    "def cabolInteger_function_data_constr_tag_function_data_constr_field_data_vesting_redeemer__2__ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_function_data_constr_field_data_vesting_redeemer__2_ ctx)";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldEquals 0 (cabolData_function_data_constr_field_data_vesting_redeemer__0_ ctx) ctx";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldIntegerCompare 1 CabolIntegerComparison.notLessThan (cabolInteger_function_data_constr_field_int_vesting_redeemer__1_ ctx) ctx";
+  assert_contains lean
+    "cabolCurrentRedeemerConstrTagIs (cabolInteger_function_data_constr_tag_function_data_constr_field_data_vesting_redeemer__2__ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolData_function_data_constr_field_data_vesting_redeemer__0_";
+  assert_not_contains spec
+    "opaque cabolInteger_function_data_constr_field_int_vesting_redeemer__1_"
+
 let test_generator_rejects_unsupported_function_theorem_operand _ =
   let program = parse unsupported_function_theorem_operand_contract in
   assert_failure_contains
@@ -10511,6 +10591,22 @@ let test_generator_rejects_data_constr_tag_arity_theorem_operand _ =
   let program = parse data_constr_tag_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem DATA-CONSTR-TAG-ARITY-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-TAG() is used as Integer, but FUNCTION DATA-CONSTR-TAG expects 1 argument when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_data_constr_field_int_arity_theorem_operand _ =
+  let program =
+    parse data_constr_field_int_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem DATA-CONSTR-FIELD-INT-ARITY-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER) is used as Integer, but FUNCTION DATA-CONSTR-FIELD-INT expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_data_constr_field_data_index_theorem_operand _ =
+  let program =
+    parse data_constr_field_data_index_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem DATA-CONSTR-FIELD-DATA-INDEX-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-FIELD-DATA(VESTING-REDEEMER, BENEFICIARY-PKH) is used as Data, but FUNCTION DATA-CONSTR-FIELD-DATA field index must be a non-negative integer literal when used as a Data theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_raw_data_as_integer_operand _ =
@@ -14530,6 +14626,8 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_lowers_integer_function_theorem_operand" >::
       test_generator_lowers_integer_function_theorem_operand;
+    "generator_lowers_data_field_function_theorem_operands" >::
+      test_generator_lowers_data_field_function_theorem_operands;
     "generator_rejects_unsupported_function_theorem_operand" >::
       test_generator_rejects_unsupported_function_theorem_operand;
     "generator_rejects_unsupported_function_datum_hash_operand" >::
@@ -14544,6 +14642,10 @@ let suite =
       test_generator_rejects_serialise_data_arity_theorem_operand;
     "generator_rejects_data_constr_tag_arity_theorem_operand" >::
       test_generator_rejects_data_constr_tag_arity_theorem_operand;
+    "generator_rejects_data_constr_field_int_arity_theorem_operand" >::
+      test_generator_rejects_data_constr_field_int_arity_theorem_operand;
+    "generator_rejects_data_constr_field_data_index_theorem_operand" >::
+      test_generator_rejects_data_constr_field_data_index_theorem_operand;
     "generator_rejects_raw_data_as_integer_operand" >::
       test_generator_rejects_raw_data_as_integer_operand;
     "generator_rejects_missing_qualified_field" >::
