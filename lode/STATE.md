@@ -514,9 +514,13 @@ Current 2026-06-05 syntax / maintenance round:
     Data-compatible and the index is a non-negative integer literal.
     Nested field extraction under `FUNCTION DATA-CONSTR-TAG(...)` and
     hash functions over `DATA-CONSTR-FIELD-BYTES(...)` are covered by
-    generator unit tests; the data-field-function and
-    byte-field-function fixtures cover generated Lean text, manifest
-    metadata, and focused Lake Spec/Obligations typechecking.
+    generator unit tests. `FUNCTION APPEND-BYTESTRING(left, right)`
+    lowers in byte-like theorem operand positions and validates both
+    arguments through the same byte operand path, including nested
+    field-extraction or hash operands. The append-bytestring,
+    data-field-function, and byte-field-function fixtures cover
+    generated Lean text, manifest metadata, and focused Lake
+    Spec/Obligations typechecking.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on

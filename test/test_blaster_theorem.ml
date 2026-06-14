@@ -857,6 +857,33 @@ END-THEOREM.
 
 |}
 
+let append_bytestring_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM APPEND-BYTESTRING-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH)
+           CONTAINING ASSET
+             FUNCTION APPEND-BYTESTRING(
+                "bb",
+                FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 0))
+             FUNCTION APPEND-BYTESTRING("cc", BENEFICIARY-PKH)
+           COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH "abcd"
+           WITH DATUM-HASH
+             FUNCTION BLAKE2B-256(
+                FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, "ee"))
+           COUNT 1
+       AND TRANSACTION SIGNED BY
+           FUNCTION APPEND-BYTESTRING("ff", BENEFICIARY-PKH).
+END-THEOREM.
+
+|}
+
 let unsupported_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -937,6 +964,36 @@ THEOREM SERIALISE-DATA-ARITY-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN OUTPUTS AT SCRIPT-HASH FUNCTION SERIALISE-DATA()
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let append_bytestring_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM APPEND-BYTESTRING-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH)
+           COUNT 1.
+END-THEOREM.
+
+|}
+
+let append_bytestring_bad_arg_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM APPEND-BYTESTRING-BAD-ARG-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH
+           FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, 1)
            COUNT 1.
 END-THEOREM.
 
@@ -10636,6 +10693,44 @@ let test_generator_lowers_byte_field_function_theorem_operands _ =
   assert_not_contains spec
     "opaque cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_"
 
+let test_generator_lowers_append_bytestring_function_theorem_operands _ =
+  let program = parse append_bytestring_function_theorem_operand_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_append_bytestring_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec "import PlutusCore.ByteString";
+  assert_contains spec "open PlutusCore.ByteString (appendByteString)";
+  assert_contains spec
+    "def cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring__bb___function_data_constr_field_bytes_vesting_redeemer__0__ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"bb\") (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx)";
+  assert_contains spec
+    "def cabolTokenName_function_append_bytestring__cc___beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=\n  appendByteString (\"cc\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring_beneficiary_pkh___ee__ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (cabolBytes_beneficiary_pkh ctx) (\"ee\")";
+  assert_contains spec
+    "def cabolDatumHash_function_blake2b_256_function_append_bytestring_beneficiary_pkh___ee___ (ctx : ScriptContext) : DatumHash :=\n  blake2b_256 (cabolBytes_function_append_bytestring_beneficiary_pkh___ee__ ctx)";
+  assert_contains spec
+    "def cabolPubKeyHash_function_append_bytestring__ff___beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=\n  appendByteString (\"ff\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains lean
+    "cabolOutputsAtScriptHashAssetCount (cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ ctx) (cabolBytes_function_append_bytestring__bb___function_data_constr_field_bytes_vesting_redeemer__0__ ctx) (cabolTokenName_function_append_bytestring__cc___beneficiary_pkh_ ctx)";
+  assert_contains lean
+    "cabolOutputsAtScriptHashDatumHashCount \"abcd\" (cabolDatumHash_function_blake2b_256_function_append_bytestring_beneficiary_pkh___ee___ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolTxSignedBy (cabolPubKeyHash_function_append_bytestring__ff___beneficiary_pkh_ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolBytes_function_append_bytestring__bb___function_data_constr_field_bytes_vesting_redeemer__0__";
+  assert_not_contains spec
+    "opaque cabolPubKeyHash_function_append_bytestring__ff___beneficiary_pkh_"
+
 let test_generator_rejects_unsupported_function_theorem_operand _ =
   let program = parse unsupported_function_theorem_operand_contract in
   assert_failure_contains
@@ -10676,6 +10771,18 @@ let test_generator_rejects_serialise_data_arity_theorem_operand _ =
   let program = parse serialise_data_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem SERIALISE-DATA-ARITY-IS-ACTIONABLE: operand FUNCTION SERIALISE-DATA() is used as ScriptHash, but FUNCTION SERIALISE-DATA expects 1 argument when used as a byte-string theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_append_bytestring_arity_theorem_operand _ =
+  let program = parse append_bytestring_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem APPEND-BYTESTRING-ARITY-IS-ACTIONABLE: operand FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH) is used as ScriptHash, but FUNCTION APPEND-BYTESTRING expects 2 arguments when used as a byte-string theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_append_bytestring_bad_arg_theorem_operand _ =
+  let program = parse append_bytestring_bad_arg_theorem_operand_contract in
+  assert_failure_contains
+    "integer literals are not bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_data_constr_tag_arity_theorem_operand _ =
@@ -14737,6 +14844,8 @@ let suite =
       test_generator_lowers_data_field_function_theorem_operands;
     "generator_lowers_byte_field_function_theorem_operands" >::
       test_generator_lowers_byte_field_function_theorem_operands;
+    "generator_lowers_append_bytestring_function_theorem_operands" >::
+      test_generator_lowers_append_bytestring_function_theorem_operands;
     "generator_rejects_unsupported_function_theorem_operand" >::
       test_generator_rejects_unsupported_function_theorem_operand;
     "generator_rejects_unsupported_function_datum_hash_operand" >::
@@ -14749,6 +14858,10 @@ let suite =
       test_generator_rejects_unsupported_integer_function_operand;
     "generator_rejects_serialise_data_arity_theorem_operand" >::
       test_generator_rejects_serialise_data_arity_theorem_operand;
+    "generator_rejects_append_bytestring_arity_theorem_operand" >::
+      test_generator_rejects_append_bytestring_arity_theorem_operand;
+    "generator_rejects_append_bytestring_bad_arg_theorem_operand" >::
+      test_generator_rejects_append_bytestring_bad_arg_theorem_operand;
     "generator_rejects_data_constr_tag_arity_theorem_operand" >::
       test_generator_rejects_data_constr_tag_arity_theorem_operand;
     "generator_rejects_data_constr_field_int_arity_theorem_operand" >::

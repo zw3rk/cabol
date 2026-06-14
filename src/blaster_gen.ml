@@ -1476,6 +1476,13 @@ let is_serialise_data_function_name name =
       true
   | _ -> false
 
+let is_append_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "APPEND-BYTESTRING" | "APPEND_BYTESTRING" | "APPEND-BYTES"
+  | "APPEND_BYTES" ->
+      true
+  | _ -> false
+
 let is_data_constr_tag_function_name name =
   match String.uppercase_ascii name with
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
@@ -1689,25 +1696,35 @@ let lean_integer_function_expr name args =
 let lean_byte_function_expr name args =
   match (lean_hash_function_name name,
          is_serialise_data_function_name name,
+         is_append_bytestring_function_name name,
          is_data_constr_field_bytes_function_name name,
          args) with
-  | Some lean_name, _, _, [arg] ->
+  | Some lean_name, _, _, _, [arg] ->
       Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
-  | Some _, _, _, _ ->
+  | Some _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, true, _, [arg] ->
+  | None, true, _, _, [arg] ->
       Printf.sprintf "cabolSerialiseData (%s)" (lean_data_operand arg)
-  | None, true, _, _ ->
+  | None, true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, false, true, _ ->
+  | None, false, true, _, [left; right] ->
+      Printf.sprintf "appendByteString (%s) (%s)"
+        (lean_bytes_operand left)
+        (lean_bytes_operand right)
+  | None, false, true, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
+           name)
+  | None, false, false, true, _ ->
       lean_data_constr_field_bytes_expr name args
-  | None, false, false, _ ->
+  | None, false, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2847,6 +2864,14 @@ let rec function_argument_placeholders operands =
                @ nested_bytes @ bytes,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
+            when is_append_bytestring_function_name name ->
+              let nested_bytes, nested_datas =
+                function_argument_placeholders args
+              in
+              (List.concat_map bytes_placeholders_of_operand args
+               @ nested_bytes @ bytes,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
             when is_serialise_data_function_name name ->
               let nested_bytes, nested_datas =
                 function_argument_placeholders args
@@ -3511,6 +3536,16 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
              name)
       else
         List.iter (validate_data_like_function_argument program theorem) args
+  | None when is_append_bytestring_function_name name ->
+      if List.length args <> 2 then
+        fail_theorem_operand_validation theorem
+          (Printf.sprintf
+             "operand %s is used as %s, but FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
+             (show_operand operand)
+             expected
+             name)
+      else
+        List.iter (validate_bytes_operand program theorem) args
   | None when is_data_constr_field_bytes_function_name name ->
       (match args with
        | [data_arg; OpInteger index] when index >= 0 ->
@@ -4790,12 +4825,14 @@ import PlutusCore.Data
 import PlutusCore.Crypto.Hash
 import PlutusCore.Cbor
 import PlutusCore.Integer
+import PlutusCore.ByteString
 
 open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer)
+open PlutusCore.ByteString (appendByteString)
 
 def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=
   match ctx.scriptContextScriptInfo with

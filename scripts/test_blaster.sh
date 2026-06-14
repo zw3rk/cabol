@@ -2373,6 +2373,84 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster byte-field-function theorem fixture generation${NC}"
 
+append_bytestring_function_src="test/contracts/blaster_append_bytestring_function_theorem_test.cabol"
+append_bytestring_function_uplc="$TMPDIR/blaster_append_bytestring_function_theorem_test.uplc"
+append_bytestring_function_project="$TMPDIR/blaster-append-bytestring-function"
+append_bytestring_function_spec="$append_bytestring_function_project/CabolBlaster/Spec.lean"
+append_bytestring_function_theorems="$append_bytestring_function_project/CabolBlaster/Theorems.lean"
+append_bytestring_function_manifest="$append_bytestring_function_project/manifest.json"
+
+"$CABOL" compile "$append_bytestring_function_src" -o "$append_bytestring_function_uplc" --blaster "$append_bytestring_function_project" >/dev/null
+
+for path in \
+  "$append_bytestring_function_project/lakefile.lean" \
+  "$append_bytestring_function_project/lean-toolchain" \
+  "$append_bytestring_function_project/CabolBlaster.lean" \
+  "$append_bytestring_function_project/artifacts/blaster_append_bytestring_function_theorem_test.uplc" \
+  "$append_bytestring_function_project/artifacts/blaster_append_bytestring_function_theorem_test.flat" \
+  "$append_bytestring_function_project/artifacts/blaster_append_bytestring_function_theorem_test.single-cbor.hex" \
+  "$append_bytestring_function_spec" \
+  "$append_bytestring_function_theorems" \
+  "$append_bytestring_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster append-bytestring-function artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import PlutusCore.ByteString' \
+  'open PlutusCore.ByteString (appendByteString)' \
+  'def cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=' \
+  'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolBytes_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'cabolDataConstrFieldBytes (cabolData_expected_redeemer_of_spend_redeemer ctx) 0' \
+  'def cabolBytes_function_append_bytestring__bb___function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0__ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'appendByteString ("bb") (cabolBytes_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0_ ctx)' \
+  'def cabolTokenName_function_append_bytestring__cc___beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=' \
+  'appendByteString ("cc") (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolDatumHash_function_blake2b_256_function_append_bytestring_beneficiary_pkh___ee___ (ctx : ScriptContext) : DatumHash :=' \
+  'blake2b_256 (cabolBytes_function_append_bytestring_beneficiary_pkh___ee__ ctx)' \
+  'def cabolPubKeyHash_function_append_bytestring__ff___beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :='
+do
+  if ! grep -qF -- "$expected" "$append_bytestring_function_spec"; then
+    echo -e "${RED}missing append-bytestring-function Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$append_bytestring_function_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem appended_byte_operands_accept' \
+  'OUTPUTS AT SCRIPT-HASH FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH) CONTAINING ASSET FUNCTION APPEND-BYTESTRING("bb", FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) FUNCTION APPEND-BYTESTRING("cc", BENEFICIARY-PKH) COUNT 1 AND OUTPUTS AT SCRIPT-HASH "abcd" WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, "ee")) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION APPEND-BYTESTRING("ff", BENEFICIARY-PKH) THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetCount (cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ ctx) (cabolBytes_function_append_bytestring__bb___function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0__ ctx) (cabolTokenName_function_append_bytestring__cc___beneficiary_pkh_ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount "abcd" (cabolDatumHash_function_blake2b_256_function_append_bytestring_beneficiary_pkh___ee___ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolTxSignedBy (cabolPubKeyHash_function_append_bytestring__ff___beneficiary_pkh_ ctx) ctx ->'
+do
+  if ! grep -qF -- "$expected" "$append_bytestring_function_theorems"; then
+    echo -e "${RED}missing append-bytestring-function Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$append_bytestring_function_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-APPEND-BYTESTRING-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_append_bytestring_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_append_bytestring_function_theorem_test.cabol"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH FUNCTION APPEND-BYTESTRING(\"aa\", BENEFICIARY-PKH) CONTAINING ASSET FUNCTION APPEND-BYTESTRING(\"bb\", FUNCTION DATA-CONSTR-FIELD-BYTES(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) FUNCTION APPEND-BYTESTRING(\"cc\", BENEFICIARY-PKH) COUNT 1 AND OUTPUTS AT SCRIPT-HASH \"abcd\" WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, \"ee\")) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION APPEND-BYTESTRING(\"ff\", BENEFICIARY-PKH) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "appended_byte_operands_accept"'
+do
+  if ! grep -qF -- "$expected" "$append_bytestring_function_manifest"; then
+    echo -e "${RED}missing append-bytestring-function manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$append_bytestring_function_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster append-bytestring-function theorem fixture generation${NC}"
+
 output_asset_predicate_src="test/contracts/blaster_output_asset_predicate_accepts_theorem_test.cabol"
 output_asset_predicate_uplc="$TMPDIR/blaster_output_asset_predicate_accepts_theorem_test.uplc"
 output_asset_predicate_project="$TMPDIR/blaster-output-asset-predicate-accepts"
@@ -15018,6 +15096,10 @@ echo -e "${GREEN}✓ Blaster Lake data-field-function spec/obligations build${NC
 run_lake_project_targets "$byte_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake byte-field-function spec/obligations build${NC}"
+
+run_lake_project_targets "$append_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake append-bytestring-function spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
