@@ -8489,6 +8489,26 @@ let assert_not_contains haystack needle =
     (Printf.sprintf "expected generated text not to contain: %s" needle)
     (not (string_contains haystack needle))
 
+let parse_json text =
+  try Yojson.Safe.from_string text with
+  | Yojson.Json_error msg ->
+      assert_failure (Printf.sprintf "invalid generated JSON: %s" msg)
+
+let assert_valid_json text =
+  ignore (parse_json text)
+
+let json_member name = function
+  | `Assoc fields ->
+      (match List.assoc_opt name fields with
+       | Some value -> value
+       | None -> assert_failure (Printf.sprintf "missing JSON field: %s" name))
+  | _ -> assert_failure "expected JSON object"
+
+let json_string_member name json =
+  match json_member name json with
+  | `String value -> value
+  | _ -> assert_failure (Printf.sprintf "expected JSON string field: %s" name)
+
 let assert_failure_contains needle f =
   try
     f ();
@@ -9268,6 +9288,7 @@ let test_generated_external_parameter_theorem _ =
       ~flat_file:"artifacts/blaster_external_parameter_test.flat"
       ~cbor_file:"artifacts/blaster_external_parameter_test.single-cbor.hex"
   in
+  assert_valid_json manifest;
   assert_contains rendered
     "PARAMETER EXPECTED-SIGNER USAGE PUBKEY-HASH.";
   assert_contains rendered
@@ -9455,6 +9476,7 @@ let test_generated_external_parameter_address_can_be_data _ =
       ~flat_file:"artifacts/blaster_external_address_as_data.flat"
       ~cbor_file:"artifacts/blaster_external_address_as_data.single-cbor.hex"
   in
+  assert_valid_json manifest;
   assert_contains spec
     "opaque cabolData_beneficiary_address : ScriptContext -> Data";
   assert_contains obligations
@@ -10174,6 +10196,7 @@ let test_generated_manifest_records_blaster_pins _ =
       ~flat_file:"artifacts/blaster_theorem_test.flat"
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
+  assert_valid_json manifest;
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
   assert_contains manifest {|"solverTimeoutSeconds": 10|};
@@ -10241,6 +10264,24 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest
     {|"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"|}
 
+let test_generated_manifest_escapes_json_strings _ =
+  let program = parse (base_contract true_theorem) in
+  let uplc_file = "artifacts/quoted\"slash\\newline\n.uplc" in
+  let flat_file = "artifacts/flat\"slash\\newline\n.flat" in
+  let cbor_file = "artifacts/cbor\"slash\\newline\n.single-cbor.hex" in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json
+      ~program
+      ~uplc_file
+      ~flat_file
+      ~cbor_file
+  in
+  let json = parse_json manifest in
+  let artifacts = json_member "artifacts" json in
+  assert_equal uplc_file (json_string_member "uplc" artifacts);
+  assert_equal flat_file (json_string_member "flat" artifacts);
+  assert_equal cbor_file (json_string_member "singleCborHex" artifacts)
+
 let test_generated_manifest_records_source_theorem_direction _ =
   let program = parse (base_contract accepts_from_predicates_theorem) in
   let manifest =
@@ -10250,6 +10291,7 @@ let test_generated_manifest_records_source_theorem_direction _ =
       ~flat_file:"artifacts/blaster_theorem_test.flat"
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
+  assert_valid_json manifest;
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"theorem": "UNLOCK-CONTEXT-IMPLIES-ACCEPTS"|};
   assert_contains manifest {|"leanName": "unlock_context_implies_accepts"|};
@@ -10279,6 +10321,7 @@ let test_generated_manifest_records_default_theorem_purpose_source _ =
       ~flat_file:"artifacts/blaster_theorem_test.flat"
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
+  assert_valid_json manifest;
   assert_contains manifest {|"theorem": "ACCEPT-SUCCESS-DEFAULTS-PURPOSE"|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
   assert_contains manifest {|"forPurposeSource": "contract-default"|};
@@ -10295,6 +10338,7 @@ let test_generated_manifest_records_custom_prep_fuel_and_solver_timeout _ =
       ~prep_fuel:200
       ~solver_timeout:3
   in
+  assert_valid_json manifest;
   assert_contains manifest {|"prepFuel": 200|};
   assert_not_contains manifest {|"prepFuel": 10000|};
   assert_contains manifest {|"solverTimeoutSeconds": 3|};
@@ -10332,6 +10376,7 @@ let test_generated_manifest_records_recursive_preparation_profile _ =
       ~prep_fuel:10000
       ~solver_timeout:10
   in
+  assert_valid_json manifest;
   assert_contains manifest {|"recursiveUplc": true|};
   assert_contains manifest {|"recursiveListWalker": true|};
   assert_contains manifest {|"preparedPhase": "recursive-list-walker"|}
@@ -14115,6 +14160,8 @@ let suite =
       test_generated_lakefile_pins_blaster_dependencies;
     "generated_manifest_records_blaster_pins" >::
       test_generated_manifest_records_blaster_pins;
+    "generated_manifest_escapes_json_strings" >::
+      test_generated_manifest_escapes_json_strings;
     "generated_manifest_records_source_theorem_direction" >::
       test_generated_manifest_records_source_theorem_direction;
     "generated_manifest_records_default_theorem_purpose_source" >::

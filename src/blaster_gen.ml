@@ -45,6 +45,8 @@ let lower_lean_name s = sanitize_lean_name (String.lowercase_ascii s)
 
 let lean_string s = Printf.sprintf "%S" s
 
+let json_string s = Yojson.Safe.to_string (`String s)
+
 let hex_char_value = function
   | '0' .. '9' as c -> Char.code c - Char.code '0'
   | 'a' .. 'f' as c -> Char.code c - Char.code 'a' + 10
@@ -913,13 +915,13 @@ let conclusion_predicates = function
 let source_location_json loc =
   Printf.sprintf
     {|{
-        "filename": %S,
+        "filename": %s,
         "lineStart": %d,
         "lineEnd": %d,
         "columnStart": %d,
         "columnEnd": %d
       }|}
-    loc.filename
+    (json_string loc.filename)
     loc.line_start
     loc.line_end
     loc.col_start
@@ -928,9 +930,9 @@ let source_location_json loc =
 let source_file_json filename =
   Printf.sprintf
     {|{
-    "filename": %S
+    "filename": %s
   }|}
-    filename
+    (json_string filename)
 
 let predicate_required_purpose = function
   | BlasterCurrentDatumIs _
@@ -6794,27 +6796,29 @@ let manifest_json_with_prep_fuel_with_profile
          let theorem_name = t.node.theorem_name in
          Printf.sprintf
            {|{
-      "theorem": %S,
-      "leanName": %S
+      "theorem": %s,
+      "leanName": %s
     }|}
-           theorem_name
-           (lower_lean_name theorem_name))
+           (json_string theorem_name)
+           (json_string (lower_lean_name theorem_name)))
     |> String.concat ",\n    "
   in
   let parameter_json parameter =
     Printf.sprintf
       {|{
-        "name": %S,
-        "usage": %S,
-        "leanName": %S,
-        "leanType": %S
+        "name": %s,
+        "usage": %s,
+        "leanName": %s,
+        "leanType": %s
       }|}
-      parameter.blaster_parameter_name
-      (show_blaster_parameter_kind
-         parameter.blaster_parameter_kind)
-      (external_parameter_placeholder_name parameter)
-      (lean_type_of_blaster_parameter_kind
-         parameter.blaster_parameter_kind)
+      (json_string parameter.blaster_parameter_name)
+      (json_string
+         (show_blaster_parameter_kind
+            parameter.blaster_parameter_kind))
+      (json_string (external_parameter_placeholder_name parameter))
+      (json_string
+         (lean_type_of_blaster_parameter_kind
+            parameter.blaster_parameter_kind))
   in
   let source_theorems =
     program.verification.node.blaster_theorems
@@ -6824,7 +6828,7 @@ let manifest_json_with_prep_fuel_with_profile
            theorem.conclusion
            |> conclusion_predicates
            |> List.map (fun predicate ->
-                Printf.sprintf "%S" (show_predicate predicate))
+                json_string (show_predicate predicate))
            |> String.concat ", "
          in
          let parameters =
@@ -6846,45 +6850,45 @@ let manifest_json_with_prep_fuel_with_profile
          in
          Printf.sprintf
            {|{
-      "theorem": %S,
-      "leanName": %S,
+      "theorem": %s,
+      "leanName": %s,
       "leanTheorem": {
         "module": "CabolBlaster.Theorems",
-        "name": %S
+        "name": %s
       },
       "diagnostics": {
         "module": "CabolBlaster.Obligations",
-        "hypotheses": %S,
-        "goal": %S,
-        "obligation": %S
+        "hypotheses": %s,
+        "goal": %s,
+        "obligation": %s
       },
-      "forPurpose": %S,
-      "forPurposeSource": %S,
+      "forPurpose": %s,
+      "forPurposeSource": %s,
       "sourceLocation": %s,
       "assumeValidLedgerContext": %s,
       "assumptions": [%s],
       "parameters": [%s],
-      "direction": %S,
-      "conclusion": %S,
+      "direction": %s,
+      "conclusion": %s,
       "predicates": [%s]
     }|}
-           theorem.theorem_name
-           (lower_lean_name theorem.theorem_name)
-           (lower_lean_name theorem.theorem_name)
-           (diagnostic_theorem_name theorem.theorem_name "hypotheses")
-           (diagnostic_theorem_name theorem.theorem_name "goal")
-           (diagnostic_theorem_name theorem.theorem_name "obligation")
-           for_purpose
-           purpose_source
+           (json_string theorem.theorem_name)
+           (json_string (lower_lean_name theorem.theorem_name))
+           (json_string (lower_lean_name theorem.theorem_name))
+           (json_string (diagnostic_theorem_name theorem.theorem_name "hypotheses"))
+           (json_string (diagnostic_theorem_name theorem.theorem_name "goal"))
+           (json_string (diagnostic_theorem_name theorem.theorem_name "obligation"))
+           (json_string for_purpose)
+           (json_string purpose_source)
            (source_location_json t.loc)
            (if theorem.assume_valid_context then "true" else "false")
            (if theorem.assume_valid_context then
-              "\"VALID LEDGER CONTEXT\""
+              json_string "VALID LEDGER CONTEXT"
             else
               "")
            parameters
-           (conclusion_direction theorem.conclusion)
-           (show_conclusion theorem.conclusion)
+           (json_string (conclusion_direction theorem.conclusion))
+           (json_string (show_conclusion theorem.conclusion))
            predicates)
     |> String.concat ",\n    "
   in
@@ -6899,34 +6903,34 @@ let manifest_json_with_prep_fuel_with_profile
          let theorem_name = t.node.theorem_name in
          Printf.sprintf
            {|{
-      "theorem": %S,
-      "hypotheses": %S,
-      "goal": %S,
-      "obligation": %S
+      "theorem": %s,
+      "hypotheses": %s,
+      "goal": %s,
+      "obligation": %s
     }|}
-           theorem_name
-           (diagnostic_theorem_name theorem_name "hypotheses")
-           (diagnostic_theorem_name theorem_name "goal")
-           (diagnostic_theorem_name theorem_name "obligation"))
+           (json_string theorem_name)
+           (json_string (diagnostic_theorem_name theorem_name "hypotheses"))
+           (json_string (diagnostic_theorem_name theorem_name "goal"))
+           (json_string (diagnostic_theorem_name theorem_name "obligation")))
     |> String.concat ",\n    "
   in
   let quoted xs =
     xs
-    |> List.map (Printf.sprintf "%S")
+    |> List.map json_string
     |> String.concat ", "
   in
   Printf.sprintf
     {|{
-  "contract": %S,
-  "purpose": %S,
+  "contract": %s,
+  "purpose": %s,
   "source": %s,
   "artifacts": {
-    "uplc": %S,
-    "flat": %S,
-    "singleCborHex": %S
+    "uplc": %s,
+    "flat": %s,
+    "singleCborHex": %s
   },
   "lean": {
-    "toolchain": %S,
+    "toolchain": %s,
     "root": "CabolBlaster.lean",
     "rootTarget": "CabolBlaster",
     "spec": "CabolBlaster/Spec.lean",
@@ -6953,20 +6957,20 @@ let manifest_json_with_prep_fuel_with_profile
   "proofPreparation": {
     "recursiveUplc": %s,
     "recursiveListWalker": %s,
-    "preparedPhase": %S
+    "preparedPhase": %s
   },
   "blasterDependencies": {
     "PlutusCoreBlaster": {
       "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
-      "rev": %S
+      "rev": %s
     },
     "CardanoLedgerApiBlaster": {
       "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
-      "rev": %S
+      "rev": %s
     },
     "Lean-blaster": {
       "url": "https://github.com/input-output-hk/Lean-blaster",
-      "rev": %S
+      "rev": %s
     }
   },
   "theorems": [%s],
@@ -6976,26 +6980,27 @@ let manifest_json_with_prep_fuel_with_profile
   "theoremDiagnostics": [%s]
 }
 |}
-    program.identification.node.contract_id
-    (show_script_purpose program.identification.node.script_purpose)
+    (json_string program.identification.node.contract_id)
+    (json_string (show_script_purpose program.identification.node.script_purpose))
     (source_file_json source_filename)
-    uplc_file
-    flat_file
-    cbor_file
-    lean_toolchain
+    (json_string uplc_file)
+    (json_string flat_file)
+    (json_string cbor_file)
+    (json_string lean_toolchain)
     prep_fuel
     solver_timeout
     (if proof_profile.recursive_uplc then "true" else "false")
     (if proof_profile.recursive_list_walker then "true" else "false")
-    (if proof_profile.recursive_list_walker then
-       "recursive-list-walker"
-     else if proof_profile.recursive_uplc then
-       "recursive-uplc"
-     else
-       "nonrecursive")
-    plutus_core_blaster_rev
-    cardano_ledger_api_blaster_rev
-    lean_blaster_rev
+    (json_string
+       (if proof_profile.recursive_list_walker then
+          "recursive-list-walker"
+        else if proof_profile.recursive_uplc then
+          "recursive-uplc"
+        else
+          "nonrecursive"))
+    (json_string plutus_core_blaster_rev)
+    (json_string cardano_ledger_api_blaster_rev)
+    (json_string lean_blaster_rev)
     (quoted theorem_names)
     theorem_parameters
     source_theorems

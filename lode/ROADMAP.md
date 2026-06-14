@@ -427,7 +427,10 @@ text), records unique explicit theorem parameter metadata under
 records the obligations module as
 `lean.obligations`, and the generated package root `CabolBlaster.lean`
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
-`Diagnostics`. It also records the Lake module build targets under
+`Diagnostics`. Manifest string values are emitted with JSON-aware
+escaping, and generator tests parse representative manifests with
+Yojson, including artifact paths containing quotes, backslashes, and
+newlines. It also records the Lake module build targets under
 `lean.buildTargets` so tooling can build generated projects directly
 from `manifest.json`, records the aggregate package build under
 `lean.rootTarget`, and records proof-build requirements under

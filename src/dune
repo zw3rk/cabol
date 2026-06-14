@@ -4,7 +4,7 @@
  (name cabol_blaster)
  (public_name cabol.blaster)
  (modules blaster_gen)
- (libraries cabol.common))
+ (libraries cabol.common yojson))
 
 (executable
  (public_name cabol)
