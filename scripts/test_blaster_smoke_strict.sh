@@ -173,6 +173,12 @@ build_smoke \
   "$TMPDIR/blaster-address-asset-total-predicate-accepts-smoke"
 
 build_smoke \
+  "address-datum-hash-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_address_datum_hash_predicate_accepts_theorem_test.cabol" \
+  "blaster_address_datum_hash_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-address-datum-hash-predicate-accepts-smoke"
+
+build_smoke \
   "output-address-lovelace-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_output_address_lovelace_predicate_accepts_theorem_test.cabol" \
   "blaster_output_address_lovelace_predicate_accepts_theorem_test" \

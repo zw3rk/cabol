@@ -1613,6 +1613,92 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster address-asset-total-predicate-accepts theorem fixture generation${NC}"
 
+address_datum_hash_predicate_src="test/contracts/blaster_address_datum_hash_predicate_accepts_theorem_test.cabol"
+address_datum_hash_predicate_uplc="$TMPDIR/blaster_address_datum_hash_predicate_accepts_theorem_test.uplc"
+address_datum_hash_predicate_project="$TMPDIR/blaster-address-datum-hash-predicate-accepts"
+address_datum_hash_predicate_spec="$address_datum_hash_predicate_project/CabolBlaster/Spec.lean"
+address_datum_hash_predicate_theorems="$address_datum_hash_predicate_project/CabolBlaster/Theorems.lean"
+address_datum_hash_predicate_manifest="$address_datum_hash_predicate_project/manifest.json"
+
+"$CABOL" compile "$address_datum_hash_predicate_src" -o "$address_datum_hash_predicate_uplc" --blaster "$address_datum_hash_predicate_project" >/dev/null
+
+for path in \
+  "$address_datum_hash_predicate_project/lakefile.lean" \
+  "$address_datum_hash_predicate_project/lean-toolchain" \
+  "$address_datum_hash_predicate_project/CabolBlaster.lean" \
+  "$address_datum_hash_predicate_project/artifacts/blaster_address_datum_hash_predicate_accepts_theorem_test.uplc" \
+  "$address_datum_hash_predicate_project/artifacts/blaster_address_datum_hash_predicate_accepts_theorem_test.flat" \
+  "$address_datum_hash_predicate_project/artifacts/blaster_address_datum_hash_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$address_datum_hash_predicate_spec" \
+  "$address_datum_hash_predicate_theorems" \
+  "$address_datum_hash_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster address-datum-hash-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem output_address_datum_hash_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'theorem input_address_datum_hash_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 2 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'theorem reference_input_address_datum_hash_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 3 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumHashCount (cabolData_owner_address ctx) (cabolBytes_expected_datum_hash ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (3) ->' \
+  'isSuccessful (applied_blaster_address_datum_hash_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$address_datum_hash_predicate_theorems"; then
+    echo -e "${RED}missing address-datum-hash-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_hash_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_datum_hash (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
+  'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef24"], Data.Constr 1 []]' \
+  'def cabolOutputsAtAddressDatumHashCount' \
+  'def cabolInputsAtAddressDatumHashCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$address_datum_hash_predicate_spec"; then
+    echo -e "${RED}missing address-datum-hash-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_hash_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-ADDRESS-DATUM-HASH-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_address_datum_hash_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OUTPUT-ADDRESS-DATUM-HASH-PREDICATE-IMPLIES-ACCEPTS", "INPUT-ADDRESS-DATUM-HASH-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-ADDRESS-DATUM-HASH-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_address_datum_hash_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 3 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "output_address_datum_hash_predicate_implies_accepts"' \
+  '"leanName": "reference_input_address_datum_hash_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$address_datum_hash_predicate_manifest"; then
+    echo -e "${RED}missing address-datum-hash-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_hash_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster address-datum-hash-predicate-accepts theorem fixture generation${NC}"
+
 output_address_lovelace_predicate_src="test/contracts/blaster_output_address_lovelace_predicate_accepts_theorem_test.cabol"
 output_address_lovelace_predicate_uplc="$TMPDIR/blaster_output_address_lovelace_predicate_accepts_theorem_test.uplc"
 output_address_lovelace_predicate_project="$TMPDIR/blaster-output-address-lovelace-predicate-accepts"
@@ -12410,6 +12496,10 @@ echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec/obligations b
 run_lake_project_targets "$address_asset_total_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake address-asset-total-predicate-accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$address_datum_hash_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake address-datum-hash-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_address_lovelace_total_project" CabolBlaster.Spec CabolBlaster.Obligations
 
