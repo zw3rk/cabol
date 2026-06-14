@@ -444,7 +444,8 @@ reference-inputs-at-script, selected-reference whole-datum,
 current-spending-UTxO, current-redeemer data-field,
 current-redeemer selected-datum, current-datum,
 mint asset-total, mint-selected-policy-asset,
-mint-selected-policy-asset predicate-accepts, output-count,
+mint-selected-policy-asset predicate-accepts,
+mint-current-policy predicate-accepts, output-count,
 output datum-field, output datum-from, output datum-field-tag,
 input/reference-input/output datum-hash, output selected-datum-hash,
 address datum-from,
@@ -1041,7 +1042,9 @@ acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
 redeemer-field integer-comparison acceptance, whole-redeemer equality
 safety, current-policy-id acceptance,
-selected-policy mint asset-total predicate acceptance, current-cert-index acceptance,
+selected-policy mint asset-total predicate acceptance,
+current-policy mint asset-count / total-quantity / asset-total
+predicate acceptance, current-cert-index acceptance,
 current-cert-index integer-comparison acceptance,
 current-certificate tag acceptance, current-certificate data-field
 equality acceptance, current-certificate data-field integer-comparison
@@ -1136,6 +1139,18 @@ TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS`, the generated UPLC is
 nonrecursive, and Lake/Blaster reports `Valid`. This keeps strict
 coverage on `cabolMintAssetTotalQuantity` / `cabolIntegerEquals`
 antecedent lowering for `txInfoMint`.
+`blaster_mint_current_policy_predicate_accepts_theorem_test` is the
+strict proof target for current-policy mint predicates: the minting
+validator accepts unconditionally, the theorems state
+`MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT 1 THEN SCRIPT ACCEPTS`,
+`MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS`,
+and `MINT CONTAINING ASSET CURRENT-POLICY-ID EXPECTED-ASSET
+TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS`, the generated UPLC is
+nonrecursive, and Lake/Blaster reports `Valid`. This keeps strict
+coverage on `cabolMintCurrentPolicyAssetCount`,
+`cabolMintCurrentPolicyTotalQuantity`, and
+`cabolMintCurrentPolicyAssetTotalQuantity` antecedent lowering through
+`ownCurrencySymbol`.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
@@ -1213,18 +1228,19 @@ generates `blaster_true_theorem_test`,
 `blaster_reference_input_address_lovelace_total_predicate_accepts_theorem_test`, and
 `blaster_reference_input_address_asset_predicate_accepts_theorem_test`, and
 `blaster_reference_input_address_lovelace_predicate_accepts_theorem_test`, and
-`blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test`,
+`blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test`, and
+`blaster_mint_current_policy_predicate_accepts_theorem_test`,
 sets
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-seventy-four projects, thereby validating one proof-pipeline smoke theorem
-plus seventy-three predicate-bearing theorems while reporting
+seventy-five projects, thereby validating one proof-pipeline smoke theorem
+plus seventy-six predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the seventy-four smoke labels for focused Lake runs during proof work.
+the seventy-five smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14: a direct manifest run for
@@ -1421,6 +1437,12 @@ built all four generated Lean modules for
 `blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test`;
 the theorem build reported `✅ Valid` for the selected-policy mint
 asset-total predicate acceptance theorem.
+Evidence recorded 2026-06-14: the same focused command with
+`BLASTER_SMOKE_CASES=mint-current-policy-predicate-accepts` built all
+four generated Lean modules for
+`blaster_mint_current_policy_predicate_accepts_theorem_test`; the
+theorem build reported `✅ Valid` for current-policy mint asset-count,
+total-quantity, and asset-total predicate acceptance theorems.
 Evidence recorded 2026-06-08: the same focused command with
 `BLASTER_SMOKE_CASES=spending-utxo-accepts` built all four generated
 Lean modules for `blaster_spending_utxo_accepts_theorem_test`; the

@@ -329,6 +329,12 @@ build_smoke \
   "$TMPDIR/blaster-mint-selected-policy-asset-total-predicate-accepts-smoke"
 
 build_smoke \
+  "mint-current-policy-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_mint_current_policy_predicate_accepts_theorem_test.cabol" \
+  "blaster_mint_current_policy_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-mint-current-policy-predicate-accepts-smoke"
+
+build_smoke \
   "spending-utxo-accepts" \
   "$REPO_ROOT/test/contracts/blaster_spending_utxo_accepts_theorem_test.cabol" \
   "blaster_spending_utxo_accepts_theorem_test" \
