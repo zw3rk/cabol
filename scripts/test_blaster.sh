@@ -12711,6 +12711,87 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep key-hash theorem fixture generation${NC}"
 
+voter_drep_external_key_src="test/contracts/blaster_voter_drep_external_key_hash_theorem_test.cabol"
+voter_drep_external_key_uplc="$TMPDIR/blaster_voter_drep_external_key_hash_theorem_test.uplc"
+voter_drep_external_key_project="$TMPDIR/blaster-voter-drep-external-key-hash"
+voter_drep_external_key_spec="$voter_drep_external_key_project/CabolBlaster/Spec.lean"
+voter_drep_external_key_theorems="$voter_drep_external_key_project/CabolBlaster/Theorems.lean"
+voter_drep_external_key_manifest="$voter_drep_external_key_project/manifest.json"
+voter_drep_external_key_readme="$voter_drep_external_key_project/README.md"
+
+"$CABOL" compile "$voter_drep_external_key_src" -o "$voter_drep_external_key_uplc" --blaster "$voter_drep_external_key_project" >/dev/null
+
+for path in \
+  "$voter_drep_external_key_project/lakefile.lean" \
+  "$voter_drep_external_key_project/lean-toolchain" \
+  "$voter_drep_external_key_project/CabolBlaster.lean" \
+  "$voter_drep_external_key_project/artifacts/blaster_voter_drep_external_key_hash_theorem_test.uplc" \
+  "$voter_drep_external_key_project/artifacts/blaster_voter_drep_external_key_hash_theorem_test.flat" \
+  "$voter_drep_external_key_project/artifacts/blaster_voter_drep_external_key_hash_theorem_test.single-cbor.hex" \
+  "$voter_drep_external_key_spec" \
+  "$voter_drep_external_key_theorems" \
+  "$voter_drep_external_key_manifest" \
+  "$voter_drep_external_key_readme"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter DRep external-key-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'opaque cabolPubKeyHash_drep_pkh : ScriptContext -> PubKeyHash' \
+  'def cabolCurrentVoterDRepKeyHashIs' \
+  '| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_key_spec"; then
+    echo -e "${RED}missing voter DRep external-key-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_key_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_external_drep_key' \
+  'cabolCurrentVoterDRepKeyHashIs (cabolPubKeyHash_drep_pkh ctx) ctx'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_key_theorems"; then
+    echo -e "${RED}missing voter DRep external-key-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_key_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-DREP-EXTERNAL-KEY-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_drep_external_key_hash_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTE-SUCCESS-USES-EXTERNAL-DREP-KEY"]' \
+  '"name": "DREP-PKH"' \
+  '"usage": "PUBKEY-HASH"' \
+  '"leanName": "cabolPubKeyHash_drep_pkh"' \
+  '"leanType": "PubKeyHash"'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_key_manifest"; then
+    echo -e "${RED}missing voter DRep external-key-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_key_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'Source: `test/contracts/blaster_voter_drep_external_key_hash_theorem_test.cabol`' \
+  '## Theorem Parameters' \
+  '- `VOTE-SUCCESS-USES-EXTERNAL-DREP-KEY` parameter `DREP-PKH` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_drep_pkh : PubKeyHash`)'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_key_readme"; then
+    echo -e "${RED}missing voter DRep external-key-hash README text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_key_readme" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter DRep external-key-hash theorem fixture generation${NC}"
+
 voter_drep_key_accepts_src="test/contracts/blaster_voter_drep_key_hash_accepts_theorem_test.cabol"
 voter_drep_key_accepts_uplc="$TMPDIR/blaster_voter_drep_key_hash_accepts_theorem_test.uplc"
 voter_drep_key_accepts_project="$TMPDIR/blaster-voter-drep-key-hash-accepts"

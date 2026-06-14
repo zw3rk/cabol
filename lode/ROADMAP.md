@@ -1991,7 +1991,10 @@ dependencies.
   for transaction-signature predicates and current-object
   key-hash-shaped predicates such as
   `CURRENT-VOTER DREP KEY-HASH IS ...`, alongside explicit
-  `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. Selected
+  `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters; the
+  `blaster_voter_drep_external_key_hash_theorem_test` smoke fixture
+  checks the generated Lean opaque, theorem call, manifest metadata,
+  and README runbook entry for that path. Selected
   `POLICY-ID` constants
   are valid bytes operands for Blaster theorem predicates, and selected
   `ASSET-NAME` constants are valid bytes operands and valid

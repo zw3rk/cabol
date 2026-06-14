@@ -218,7 +218,11 @@ Current 2026-06-05 syntax / maintenance round:
     constants via `SELECT ... ASSIGN TO KEY-HASH ...` are valid
     `PubKeyHash` operands for transaction-signature predicates and
     current-object key-hash predicates, alongside explicit
-    `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. Selected
+    `PARAMETER ... USAGE PUBKEY-HASH` theorem parameters. The
+    `blaster_voter_drep_external_key_hash_theorem_test` fixture
+    exercises that explicit-parameter path through generated
+    `Spec.lean`, `Theorems.lean`, `manifest.json`, and README
+    artifacts. Selected
     `POLICY-ID` constants are valid bytes operands for Blaster theorem
     predicates; selected `ASSET-NAME` constants are valid bytes
     operands and also valid `TokenName` operands for asset predicates.
