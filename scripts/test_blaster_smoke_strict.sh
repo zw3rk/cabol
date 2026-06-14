@@ -209,6 +209,12 @@ build_smoke \
   "$TMPDIR/blaster-address-datum-field-predicate-accepts-smoke"
 
 build_smoke \
+  "address-datum-field-compare-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_address_datum_field_compare_predicate_accepts_theorem_test.cabol" \
+  "blaster_address_datum_field_compare_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-address-datum-field-compare-predicate-accepts-smoke"
+
+build_smoke \
   "address-datum-from-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_address_datum_from_predicate_accepts_theorem_test.cabol" \
   "blaster_address_datum_from_predicate_accepts_theorem_test" \

@@ -2161,6 +2161,100 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster address-datum-field-predicate-accepts theorem fixture generation${NC}"
 
+address_datum_field_compare_predicate_src="test/contracts/blaster_address_datum_field_compare_predicate_accepts_theorem_test.cabol"
+address_datum_field_compare_predicate_uplc="$TMPDIR/blaster_address_datum_field_compare_predicate_accepts_theorem_test.uplc"
+address_datum_field_compare_predicate_project="$TMPDIR/blaster-address-datum-field-compare-predicate-accepts"
+address_datum_field_compare_predicate_spec="$address_datum_field_compare_predicate_project/CabolBlaster/Spec.lean"
+address_datum_field_compare_predicate_theorems="$address_datum_field_compare_predicate_project/CabolBlaster/Theorems.lean"
+address_datum_field_compare_predicate_manifest="$address_datum_field_compare_predicate_project/manifest.json"
+
+"$CABOL" compile "$address_datum_field_compare_predicate_src" -o "$address_datum_field_compare_predicate_uplc" --blaster "$address_datum_field_compare_predicate_project" >/dev/null
+
+for path in \
+  "$address_datum_field_compare_predicate_project/lakefile.lean" \
+  "$address_datum_field_compare_predicate_project/lean-toolchain" \
+  "$address_datum_field_compare_predicate_project/CabolBlaster.lean" \
+  "$address_datum_field_compare_predicate_project/artifacts/blaster_address_datum_field_compare_predicate_accepts_theorem_test.uplc" \
+  "$address_datum_field_compare_predicate_project/artifacts/blaster_address_datum_field_compare_predicate_accepts_theorem_test.flat" \
+  "$address_datum_field_compare_predicate_project/artifacts/blaster_address_datum_field_compare_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$address_datum_field_compare_predicate_spec" \
+  "$address_datum_field_compare_predicate_theorems" \
+  "$address_datum_field_compare_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster address-datum-field-compare-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem output_address_datum_field_less_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS LESS THAN 10 COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address ctx) 0 CabolIntegerComparison.lessThan (10) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'theorem output_address_datum_field_not_greater_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS NOT GREATER THAN 20 COUNT 2 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address ctx) 0 CabolIntegerComparison.notGreaterThan (20) ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'theorem input_address_datum_field_greater_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS GREATER THAN 30 COUNT 3 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address ctx) 0 CabolIntegerComparison.greaterThan (30) ctx.scriptContextTxInfo.txInfoInputs) (3) ->' \
+  'theorem input_address_datum_field_not_less_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS NOT LESS THAN 40 COUNT 4 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address ctx) 0 CabolIntegerComparison.notLessThan (40) ctx.scriptContextTxInfo.txInfoInputs) (4) ->' \
+  'theorem reference_input_address_datum_field_less_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS LESS THAN 50 COUNT 5 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address ctx) 0 CabolIntegerComparison.lessThan (50) ctx.scriptContextTxInfo.txInfoReferenceInputs) (5) ->' \
+  'theorem reference_input_address_datum_field_not_greater_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS NOT GREATER THAN 60 COUNT 6 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldIntegerCompareCount (cabolData_owner_address ctx) 0 CabolIntegerComparison.notGreaterThan (60) ctx.scriptContextTxInfo.txInfoReferenceInputs) (6) ->' \
+  'isSuccessful (applied_blaster_address_datum_field_compare_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$address_datum_field_compare_predicate_theorems"; then
+    echo -e "${RED}missing address-datum-field-compare-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_field_compare_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
+  'inductive CabolIntegerComparison where' \
+  'def cabolOutputInlineDatumFieldIntegerCompare' \
+  'def cabolOutputsAtAddressDatumFieldIntegerCompareCount' \
+  'def cabolInputsAtAddressDatumFieldIntegerCompareCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$address_datum_field_compare_predicate_spec"; then
+    echo -e "${RED}missing address-datum-field-compare-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_field_compare_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-ADDRESS-DATUM-FIELD-COMPARE-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_address_datum_field_compare_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OUTPUT-ADDRESS-DATUM-FIELD-LESS-PREDICATE-IMPLIES-ACCEPTS", "OUTPUT-ADDRESS-DATUM-FIELD-NOT-GREATER-PREDICATE-IMPLIES-ACCEPTS", "INPUT-ADDRESS-DATUM-FIELD-GREATER-PREDICATE-IMPLIES-ACCEPTS", "INPUT-ADDRESS-DATUM-FIELD-NOT-LESS-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-ADDRESS-DATUM-FIELD-LESS-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-ADDRESS-DATUM-FIELD-NOT-GREATER-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_address_datum_field_compare_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS LESS THAN 10 COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 IS NOT GREATER THAN 60 COUNT 6 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "output_address_datum_field_less_predicate_implies_accepts"' \
+  '"leanName": "reference_input_address_datum_field_not_greater_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$address_datum_field_compare_predicate_manifest"; then
+    echo -e "${RED}missing address-datum-field-compare-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_field_compare_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster address-datum-field-compare-predicate-accepts theorem fixture generation${NC}"
+
 address_datum_from_predicate_src="test/contracts/blaster_address_datum_from_predicate_accepts_theorem_test.cabol"
 address_datum_from_predicate_uplc="$TMPDIR/blaster_address_datum_from_predicate_accepts_theorem_test.uplc"
 address_datum_from_predicate_project="$TMPDIR/blaster-address-datum-from-predicate-accepts"
@@ -13069,6 +13163,10 @@ echo -e "${GREEN}✓ Blaster Lake address-datum-hash-predicate-accepts spec/obli
 run_lake_project_targets "$address_datum_field_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake address-datum-field-predicate-accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$address_datum_field_compare_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake address-datum-field-compare-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$address_datum_from_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 

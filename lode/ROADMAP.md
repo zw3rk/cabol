@@ -442,6 +442,7 @@ outputs-at-address count/lovelace-total,
 address asset-total predicate-accepts,
 address datum-hash predicate-accepts,
 address datum-field predicate-accepts,
+address datum-field comparison predicate-accepts,
 address datum-from predicate-accepts,
 script-hash datum-from predicate-accepts,
 script-hash datum-hash predicate-accepts,
@@ -1279,12 +1280,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-eighty-five projects, thereby validating one proof-pipeline smoke theorem
-plus one hundred eighteen predicate-bearing theorems while reporting
+eighty-six projects, thereby validating one proof-pipeline smoke theorem
+plus one hundred twenty-four predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the eighty-five smoke labels for focused Lake runs during proof work.
+the eighty-six smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
@@ -1401,6 +1402,15 @@ make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
 all six input, reference-input, and output address datum-field
 equality/tag count predicate antecedents.
+Evidence recorded 2026-06-14:
+`BLASTER_SMOKE_CASES=address-datum-field-compare-predicate-accepts
+make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics` for
+`blaster_address_datum_field_compare_predicate_accepts_theorem_test`;
+the theorem build reported `✅ Valid` for all six input, reference-input,
+and output address datum-field integer-comparison count predicate
+antecedents.
 Evidence recorded 2026-06-14:
 `BLASTER_SMOKE_CASES=address-datum-from-predicate-accepts
 make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
