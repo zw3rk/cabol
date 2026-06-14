@@ -91,8 +91,11 @@ external theorem parameters are available inside a `THEOREM` block as
 `PARAMETER NAME USAGE KIND.`, where `KIND` covers `PUBKEY-HASH`,
 `BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`, `ADDRESS`,
 `SCRIPT-HASH`, and `UTXO-REFERENCE`; these lower to explicit
-`opaque` Lean declarations and are recorded in `manifest.json`, while
-undeclared unresolved operands remain actionable generator errors.
+`opaque` Lean declarations and are recorded in `manifest.json` with
+source usage, generated Lean name, and Lean type, while undeclared
+unresolved operands remain actionable generator errors. `ADDRESS`
+parameters intentionally record Lean type `Data` because the generated
+address predicates decode the address from Plutus `Data`.
 Validity-window
 predicates cover `VALIDITY-RANGE START IS AFTER ...`,
 `VALIDITY-RANGE START IS BEFORE ...`,

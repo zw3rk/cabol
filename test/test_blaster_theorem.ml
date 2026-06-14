@@ -8628,12 +8628,30 @@ let test_generated_external_parameter_theorem _ =
   assert_contains manifest {|"name": "EXPECTED-SIGNER"|};
   assert_contains manifest {|"usage": "PUBKEY-HASH"|};
   assert_contains manifest {|"leanName": "cabolPubKeyHash_expected_signer"|};
+  assert_contains manifest {|"leanType": "PubKeyHash"|};
   assert_contains manifest {|"name": "MIN-FEE"|};
   assert_contains manifest {|"usage": "INTEGER"|};
   assert_contains manifest {|"leanName": "cabolInteger_min_fee"|};
+  assert_contains manifest {|"leanType": "Integer"|};
+  assert_contains manifest {|"name": "POOL-SCRIPT"|};
+  assert_contains manifest {|"usage": "SCRIPT-HASH"|};
+  assert_contains manifest {|"leanType": "ScriptHash"|};
+  assert_contains manifest {|"name": "EXPECTED-DATUM"|};
+  assert_contains manifest {|"usage": "DATA"|};
+  assert_contains manifest {|"leanType": "Data"|};
   assert_contains manifest {|"name": "BENEFICIARY-ADDRESS"|};
   assert_contains manifest {|"usage": "ADDRESS"|};
-  assert_contains manifest {|"leanName": "cabolData_beneficiary_address"|}
+  assert_contains manifest {|"leanName": "cabolData_beneficiary_address"|};
+  assert_contains manifest {|"leanType": "Data"|};
+  assert_contains manifest {|"name": "ASSET-POLICY"|};
+  assert_contains manifest {|"usage": "BYTESTRING"|};
+  assert_contains manifest {|"leanType": "CurrencySymbol"|};
+  assert_contains manifest {|"name": "ASSET-NAME"|};
+  assert_contains manifest {|"usage": "TOKEN-NAME"|};
+  assert_contains manifest {|"leanType": "TokenName"|};
+  assert_contains manifest {|"name": "EXPECTED-UTXO"|};
+  assert_contains manifest {|"usage": "UTXO-REFERENCE"|};
+  assert_contains manifest {|"leanType": "TxOutRef"|}
 
 let test_generator_rejects_external_parameter_bad_kind _ =
   let program = parse (base_contract external_parameter_bad_kind_theorem) in

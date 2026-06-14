@@ -6407,12 +6407,15 @@ let manifest_json_with_prep_fuel_with_profile
                   {|{
         "name": %S,
         "usage": %S,
-        "leanName": %S
+        "leanName": %S,
+        "leanType": %S
       }|}
                   parameter.blaster_parameter_name
                   (show_blaster_parameter_kind
                      parameter.blaster_parameter_kind)
-                  (external_parameter_placeholder_name parameter))
+                  (external_parameter_placeholder_name parameter)
+                  (lean_type_of_blaster_parameter_kind
+                     parameter.blaster_parameter_kind))
            |> String.concat ", "
          in
          let for_purpose =

@@ -467,7 +467,10 @@ Current 2026-06-05 syntax / maintenance round:
     `PUBKEY-HASH`, `BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`,
     `ADDRESS`, `SCRIPT-HASH`, and `UTXO-REFERENCE`; declared
     parameters lower to explicit `opaque` Lean declarations and are
-    recorded in `manifest.json`. Undeclared unresolved-operand errors name the
+    recorded in `manifest.json` with their source `usage`, generated
+    `leanName`, and Lean type. `ADDRESS` remains a semantic source
+    usage but records Lean type `Data`, matching the address predicate
+    helper representation. Undeclared unresolved-operand errors name the
     source theorem and include the theorem block's CABOL source span.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as

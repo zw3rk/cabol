@@ -812,12 +812,30 @@ require_text "$external_parameters_manifest" "external-parameters manifest" \
   '"name": "EXPECTED-SIGNER"' \
   '"usage": "PUBKEY-HASH"' \
   '"leanName": "cabolPubKeyHash_expected_signer"' \
+  '"leanType": "PubKeyHash"' \
   '"name": "MIN-FEE"' \
   '"usage": "INTEGER"' \
   '"leanName": "cabolInteger_min_fee"' \
+  '"leanType": "Integer"' \
+  '"name": "POOL-SCRIPT"' \
+  '"usage": "SCRIPT-HASH"' \
+  '"leanType": "ScriptHash"' \
+  '"name": "EXPECTED-DATUM"' \
+  '"usage": "DATA"' \
+  '"leanType": "Data"' \
   '"name": "BENEFICIARY-ADDRESS"' \
   '"usage": "ADDRESS"' \
   '"leanName": "cabolData_beneficiary_address"' \
+  '"leanType": "Data"' \
+  '"name": "ASSET-POLICY"' \
+  '"usage": "BYTESTRING"' \
+  '"leanType": "CurrencySymbol"' \
+  '"name": "ASSET-NAME"' \
+  '"usage": "TOKEN-NAME"' \
+  '"leanType": "TokenName"' \
+  '"name": "EXPECTED-UTXO"' \
+  '"usage": "UTXO-REFERENCE"' \
+  '"leanType": "TxOutRef"' \
   '"direction": "predicates-imply-accepts"'
 
 echo -e "${GREEN}✓ CABOL Blaster external-parameters theorem fixture generation${NC}"
