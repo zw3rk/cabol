@@ -1699,6 +1699,103 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster address-datum-hash-predicate-accepts theorem fixture generation${NC}"
 
+address_datum_field_predicate_src="test/contracts/blaster_address_datum_field_predicate_accepts_theorem_test.cabol"
+address_datum_field_predicate_uplc="$TMPDIR/blaster_address_datum_field_predicate_accepts_theorem_test.uplc"
+address_datum_field_predicate_project="$TMPDIR/blaster-address-datum-field-predicate-accepts"
+address_datum_field_predicate_spec="$address_datum_field_predicate_project/CabolBlaster/Spec.lean"
+address_datum_field_predicate_theorems="$address_datum_field_predicate_project/CabolBlaster/Theorems.lean"
+address_datum_field_predicate_manifest="$address_datum_field_predicate_project/manifest.json"
+
+"$CABOL" compile "$address_datum_field_predicate_src" -o "$address_datum_field_predicate_uplc" --blaster "$address_datum_field_predicate_project" >/dev/null
+
+for path in \
+  "$address_datum_field_predicate_project/lakefile.lean" \
+  "$address_datum_field_predicate_project/lean-toolchain" \
+  "$address_datum_field_predicate_project/CabolBlaster.lean" \
+  "$address_datum_field_predicate_project/artifacts/blaster_address_datum_field_predicate_accepts_theorem_test.uplc" \
+  "$address_datum_field_predicate_project/artifacts/blaster_address_datum_field_predicate_accepts_theorem_test.flat" \
+  "$address_datum_field_predicate_project/artifacts/blaster_address_datum_field_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$address_datum_field_predicate_spec" \
+  "$address_datum_field_predicate_theorems" \
+  "$address_datum_field_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster address-datum-field-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem output_address_datum_field_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumFieldEqualsCount (cabolData_owner_address ctx) 0 (cabolData_expected_owner ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'theorem output_address_datum_field_tag_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 2 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressDatumFieldConstrTagCount (cabolData_owner_address ctx) 0 (0) ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'theorem input_address_datum_field_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 3 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldEqualsCount (cabolData_owner_address ctx) 0 (cabolData_expected_owner ctx) ctx.scriptContextTxInfo.txInfoInputs) (3) ->' \
+  'theorem input_address_datum_field_tag_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 4 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldConstrTagCount (cabolData_owner_address ctx) 0 (0) ctx.scriptContextTxInfo.txInfoInputs) (4) ->' \
+  'theorem reference_input_address_datum_field_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 5 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldEqualsCount (cabolData_owner_address ctx) 0 (cabolData_expected_owner ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (5) ->' \
+  'theorem reference_input_address_datum_field_tag_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 6 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressDatumFieldConstrTagCount (cabolData_owner_address ctx) 0 (0) ctx.scriptContextTxInfo.txInfoReferenceInputs) (6) ->' \
+  'isSuccessful (applied_blaster_address_datum_field_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$address_datum_field_predicate_theorems"; then
+    echo -e "${RED}missing address-datum-field-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_field_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_owner (ctx : ScriptContext) : Data :=' \
+  'Data.B "owner"' \
+  'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef25"], Data.Constr 1 []]' \
+  'def cabolOutputsAtAddressDatumFieldEqualsCount' \
+  'def cabolOutputsAtAddressDatumFieldConstrTagCount' \
+  'def cabolInputsAtAddressDatumFieldEqualsCount' \
+  'def cabolInputsAtAddressDatumFieldConstrTagCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$address_datum_field_predicate_spec"; then
+    echo -e "${RED}missing address-datum-field-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_field_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-ADDRESS-DATUM-FIELD-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_address_datum_field_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OUTPUT-ADDRESS-DATUM-FIELD-PREDICATE-IMPLIES-ACCEPTS", "OUTPUT-ADDRESS-DATUM-FIELD-TAG-PREDICATE-IMPLIES-ACCEPTS", "INPUT-ADDRESS-DATUM-FIELD-PREDICATE-IMPLIES-ACCEPTS", "INPUT-ADDRESS-DATUM-FIELD-TAG-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-ADDRESS-DATUM-FIELD-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-ADDRESS-DATUM-FIELD-TAG-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_address_datum_field_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 6 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "output_address_datum_field_predicate_implies_accepts"' \
+  '"leanName": "reference_input_address_datum_field_tag_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$address_datum_field_predicate_manifest"; then
+    echo -e "${RED}missing address-datum-field-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$address_datum_field_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster address-datum-field-predicate-accepts theorem fixture generation${NC}"
+
 output_address_lovelace_predicate_src="test/contracts/blaster_output_address_lovelace_predicate_accepts_theorem_test.cabol"
 output_address_lovelace_predicate_uplc="$TMPDIR/blaster_output_address_lovelace_predicate_accepts_theorem_test.uplc"
 output_address_lovelace_predicate_project="$TMPDIR/blaster-output-address-lovelace-predicate-accepts"
@@ -12500,6 +12597,10 @@ echo -e "${GREEN}✓ Blaster Lake address-asset-total-predicate-accepts spec/obl
 run_lake_project_targets "$address_datum_hash_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake address-datum-hash-predicate-accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$address_datum_field_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake address-datum-field-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_address_lovelace_total_project" CabolBlaster.Spec CabolBlaster.Obligations
 

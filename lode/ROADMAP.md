@@ -441,6 +441,7 @@ reference-inputs-at-address count/lovelace/asset,
 outputs-at-address count/lovelace-total,
 address asset-total predicate-accepts,
 address datum-hash predicate-accepts,
+address datum-field predicate-accepts,
 script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference whole-datum,
@@ -560,6 +561,12 @@ strict predicate-only coverage to address-filtered inputs, reference
 inputs, and outputs with `WITH DATUM-HASH ... COUNT ...` predicates.
 The validator accepts unconditionally, the generated UPLC is
 nonrecursive, and Lake/Blaster reports `Valid`.
+`blaster_address_datum_field_predicate_accepts_theorem_test` extends
+strict predicate-only coverage to address-filtered inputs, reference
+inputs, and outputs with `WITH DATUM-FIELD ... EQUAL TO ... COUNT ...`
+and `WITH DATUM-FIELD ... CONSTR-TAG IS ... COUNT ...` predicates. The
+validator accepts unconditionally, the generated UPLC is nonrecursive,
+and Lake/Blaster reports `Valid`.
 `blaster_output_address_lovelace_predicate_accepts_theorem_test`
 extends strict predicate-only coverage to
 `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...` with a
@@ -1246,6 +1253,7 @@ generates `blaster_true_theorem_test`,
 `blaster_output_address_asset_predicate_accepts_theorem_test`, and
 `blaster_address_asset_total_predicate_accepts_theorem_test`, and
 `blaster_address_datum_hash_predicate_accepts_theorem_test`, and
+`blaster_address_datum_field_predicate_accepts_theorem_test`, and
 `blaster_output_address_lovelace_predicate_accepts_theorem_test`, and
 `blaster_output_address_count_predicate_accepts_theorem_test`, and
 `blaster_output_address_lovelace_total_predicate_accepts_theorem_test`, and
@@ -1263,12 +1271,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-seventy-nine projects, thereby validating one proof-pipeline smoke theorem
-plus ninety-one predicate-bearing theorems while reporting
+eighty projects, thereby validating one proof-pipeline smoke theorem
+plus ninety-seven predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the seventy-nine smoke labels for focused Lake runs during proof work.
+the eighty smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
@@ -1346,6 +1354,13 @@ make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
 all three input, reference-input, and output address datum-hash count
 predicate antecedents.
+Evidence recorded 2026-06-14:
+`BLASTER_SMOKE_CASES=address-datum-field-predicate-accepts
+make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
+all six input, reference-input, and output address datum-field
+equality/tag count predicate antecedents.
 Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_output_address_lovelace_predicate_accepts_theorem_test` with
 prep fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
