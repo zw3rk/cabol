@@ -2175,6 +2175,40 @@ let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
                       [TVar actual;
                        Transform_expr.lift_operand_to_data ctx expected_op],
                       k_match)))))
+        | ReferenceInputDatumFieldCompare (idx, op, expected_op) :: rest ->
+            let inline_pair = fresh_var "ri_inline_pair" in
+            let inline_fields = fresh_var "ri_inline_fields" in
+            let actual = fresh_var "ri_datum_field" in
+            let actual_int = fresh_var "ri_datum_field_int" in
+            let expected_int = fresh_var "ri_expected_int" in
+            let matches = fresh_var "ri_datum_cmp_match" in
+            let k_match = fresh_cont "ri_datum_cmp_match" in
+            let comparison =
+              match op with
+              | LessThan ->
+                  TPrimApp (PLt, [TVar actual_int; TVar expected_int], k_match)
+              | GreaterThan ->
+                  TPrimApp (PLt, [TVar expected_int; TVar actual_int], k_match)
+              | NotGreaterThan ->
+                  TPrimApp (PLte, [TVar actual_int; TVar expected_int], k_match)
+              | NotLessThan ->
+                  TPrimApp (PLte, [TVar expected_int; TVar actual_int], k_match)
+              | Equal | NotEqual ->
+                  failwith
+                    "selected reference input datum-field comparisons support LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
+            in
+            bind_primop PUnConstrData [TVar inline_d] inline_pair
+              (bind_primop PSndPair [TVar inline_pair] inline_fields
+                (H.access_field_at inline_fields idx actual
+                  (bind_primop PUnIData [TVar actual] actual_int
+                    (bind_primop PUnIData
+                      [Transform_expr.lift_operand_to_data ctx expected_op]
+                      expected_int
+                      (TLetCont (k_match, [matches],
+                        TIf (TVar matches,
+                          apply_filters to_flds inline_d rest success,
+                          recurse),
+                        comparison))))))
         | ReferenceInputDatumFieldConstrTagIs (idx, expected_op) :: rest ->
             let inline_pair = fresh_var "ri_inline_pair" in
             let inline_fields = fresh_var "ri_inline_fields" in

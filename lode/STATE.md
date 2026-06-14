@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 296 unit/regression test contracts in
+2 at top-level + 297 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -238,9 +238,10 @@ Current 2026-06-05 syntax / maintenance round:
     `Data`, and `FIELD OF SELECTED-REFERENCE` lowers through a
     generated reference-input inline-datum decoder for bytes, integer,
     raw `Data`, and grouped `TxOutRef` fields. The generated decoder
-    also honors selector filters (`CONTAINING ASSET ... ...` and
-    `WITH DATUM-FIELD N EQUAL TO ...` /
-    `WITH DATUM-FIELD N CONSTR-TAG IS ...`) using literal, selected,
+    also honors selector filters (`CONTAINING ASSET ... ...`,
+    `WITH DATUM-FIELD N EQUAL TO ...`,
+    `WITH DATUM-FIELD N IS LESS/GREATER/NOT LESS/NOT GREATER THAN ...`,
+    and `WITH DATUM-FIELD N CONSTR-TAG IS ...`) using literal, selected,
     or decoder-backed filter operands; filters that depend on selected
     reference-input fields or whole selected reference-input records
     are rejected to avoid circular selector definitions. Whole selected

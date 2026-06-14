@@ -71,6 +71,8 @@ let suite =
     "compile time_validation_test" >:: test_compile_contract "time_validation_test";
     "compile selected_reference_input_tag_filter_test" >::
       test_compile_contract "selected_reference_input_tag_filter_test";
+    "compile selected_reference_input_compare_filter_test" >::
+      test_compile_contract "selected_reference_input_compare_filter_test";
     "compile vesting" >:: test_compile_contract "vesting";
   ]
 

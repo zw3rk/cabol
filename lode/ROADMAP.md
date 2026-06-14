@@ -57,10 +57,11 @@ also reference fields of
 records either as whole raw `Data` operands or with standard
 `FIELD OF SELECTED-REFERENCE` qualification; the generated Lean finds
 the matching reference input by script hash,
-applies selector filters (`CONTAINING ASSET ... ...` and
-`WITH DATUM-FIELD N EQUAL TO ...` /
-`WITH DATUM-FIELD N CONSTR-TAG IS ...`) using literal, selected, or
-decoder-backed operands, and decodes bytes, integer, raw `Data`, and
+applies selector filters (`CONTAINING ASSET ... ...`,
+`WITH DATUM-FIELD N EQUAL TO ...`,
+`WITH DATUM-FIELD N IS LESS/GREATER/NOT LESS/NOT GREATER THAN ...`,
+and `WITH DATUM-FIELD N CONSTR-TAG IS ...`) using literal, selected,
+or decoder-backed operands, and decodes bytes, integer, raw `Data`, and
 grouped `TxOutRef` fields from its inline datum. Filter operands that
 depend on selected reference-input fields or whole selected
 reference-input records are rejected to avoid circular selector

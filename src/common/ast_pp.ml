@@ -569,6 +569,9 @@ let show_reference_input_filter = function
   | ReferenceInputDatumFieldEquals (idx, expected) ->
       Printf.sprintf " WITH DATUM-FIELD %d EQUAL TO %s"
         idx (show_operand expected)
+  | ReferenceInputDatumFieldCompare (idx, op, expected) ->
+      Printf.sprintf " WITH DATUM-FIELD %d %s %s"
+        idx (show_theorem_comparison_op op) (show_operand expected)
   | ReferenceInputDatumFieldConstrTagIs (idx, expected) ->
       Printf.sprintf " WITH DATUM-FIELD %d CONSTR-TAG IS %s"
         idx (show_operand expected)

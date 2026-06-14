@@ -267,6 +267,9 @@ reference_input_filter:
     { ReferenceInputContainingAsset (policy, name) }
   | WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     { ReferenceInputDatumFieldEquals (idx, expected) }
+  | WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
+    op = blaster_integer_comparison expected = operand
+    { ReferenceInputDatumFieldCompare (idx, op, expected) }
   | WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     { ReferenceInputDatumFieldConstrTagIs (idx, expected) }
 

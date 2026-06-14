@@ -2660,6 +2660,10 @@ let placeholders_for_reference_input_filters filters =
           | ReferenceInputDatumFieldEquals (_, expected) ->
               (pkhs, bytes, token_names, ints, utxos, scripts,
                data_placeholders_of_operand expected @ datas)
+          | ReferenceInputDatumFieldCompare (_, _, expected) ->
+              (pkhs, bytes, token_names,
+               integer_placeholders_of_operand expected @ ints, utxos, scripts,
+               datas)
           | ReferenceInputDatumFieldConstrTagIs (_, expected) ->
               (pkhs, bytes, token_names,
                integer_placeholders_of_operand expected @ ints, utxos, scripts,
@@ -2706,6 +2710,22 @@ let lean_selected_reference_input_filter_expr prefix = function
         "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some value => value == (%s)\n           | none => false\n       | _ => false)"
         idx
         (lean_data_operand expected)
+  | ReferenceInputDatumFieldCompare (idx, op, expected) ->
+      let cmp =
+        match op with
+        | LessThan -> "actual < expected"
+        | GreaterThan -> "actual > expected"
+        | NotLessThan -> "actual >= expected"
+        | NotGreaterThan -> "actual <= expected"
+        | Equal | NotEqual ->
+            failwith
+              "Blaster selected reference input datum-field comparisons support LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
+      in
+      Printf.sprintf
+        "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some (Data.I actual) =>\n               let expected := %s\n               if %s then true else false\n           | _ => false\n       | _ => false)"
+        idx
+        (lean_integer_operand expected)
+        cmp
   | ReferenceInputDatumFieldConstrTagIs (idx, expected) ->
       Printf.sprintf
         "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some (Data.Constr tag _) => tag = (%s)\n           | _ => false\n       | _ => false)"
@@ -3027,6 +3047,15 @@ let validate_selected_reference_input_filter_operands program theorem selector_n
            validate_no_selected_reference_filter_cycle program theorem
              selector_name expected;
            validate_data_operand program theorem expected
+       | ReferenceInputDatumFieldCompare (_, op, expected) ->
+           validate_no_selected_reference_filter_cycle program theorem
+             selector_name expected;
+           validate_integer_operand program theorem expected;
+           (match op with
+            | LessThan | GreaterThan | NotLessThan | NotGreaterThan -> ()
+            | Equal | NotEqual ->
+                fail_theorem_operand_validation theorem
+                  "selected reference input datum-field comparisons support LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN")
        | ReferenceInputDatumFieldConstrTagIs (_, expected) ->
            validate_no_selected_reference_filter_cycle program theorem
              selector_name expected;
