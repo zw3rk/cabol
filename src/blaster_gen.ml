@@ -1354,6 +1354,7 @@ let show_blaster_parameter_kind = function
   | BlasterParameterTokenName -> "TOKEN-NAME"
   | BlasterParameterInteger -> "INTEGER"
   | BlasterParameterData -> "DATA"
+  | BlasterParameterAddress -> "ADDRESS"
   | BlasterParameterScriptHash -> "SCRIPT-HASH"
   | BlasterParameterTxOutRef -> "UTXO-REFERENCE"
 
@@ -1363,6 +1364,7 @@ let lean_type_of_blaster_parameter_kind = function
   | BlasterParameterTokenName -> "TokenName"
   | BlasterParameterInteger -> "Integer"
   | BlasterParameterData -> "Data"
+  | BlasterParameterAddress -> "Data"
   | BlasterParameterScriptHash -> "ScriptHash"
   | BlasterParameterTxOutRef -> "TxOutRef"
 
@@ -1374,6 +1376,7 @@ let external_parameter_placeholder_name parameter =
   | BlasterParameterTokenName -> placeholder_token_name_operand_name operand
   | BlasterParameterInteger -> placeholder_integer_operand_name operand
   | BlasterParameterData -> placeholder_data_operand_name operand
+  | BlasterParameterAddress -> placeholder_data_operand_name operand
   | BlasterParameterScriptHash -> placeholder_script_hash_operand_name operand
   | BlasterParameterTxOutRef -> placeholder_utxo_operand_name operand
 
@@ -2514,6 +2517,60 @@ let placeholders_for_theorem ~program theorem =
             u @ utxos, s @ scripts, d @ datas))
         ([], [], [], [], [], [], []) predicates
 
+let address_operands_for_predicate = function
+  | BlasterInputsAtAddressCount (address, _)
+  | BlasterReferenceInputsAtAddressCount (address, _)
+  | BlasterOutputsAtAddressCount (address, _)
+  | BlasterInputsAtAddressLovelaceAtLeastCount (address, _, _)
+  | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
+      (address, _, _)
+  | BlasterOutputsAtAddressLovelaceAtLeastCount (address, _, _)
+  | BlasterInputsAtAddressLovelaceTotalQuantity (address, _)
+  | BlasterReferenceInputsAtAddressLovelaceTotalQuantity (address, _)
+  | BlasterOutputsAtAddressLovelaceTotalQuantity (address, _)
+  | BlasterInputsAtAddressAssetCount (address, _, _, _)
+  | BlasterReferenceInputsAtAddressAssetCount (address, _, _, _)
+  | BlasterOutputsAtAddressAssetCount (address, _, _, _)
+  | BlasterInputsAtAddressAssetTotalQuantity (address, _, _, _)
+  | BlasterReferenceInputsAtAddressAssetTotalQuantity
+      (address, _, _, _)
+  | BlasterOutputsAtAddressAssetTotalQuantity (address, _, _, _)
+  | BlasterInputsAtAddressDatumFieldEqualsCount (address, _, _, _)
+  | BlasterReferenceInputsAtAddressDatumFieldEqualsCount
+      (address, _, _, _)
+  | BlasterOutputsAtAddressDatumFieldEqualsCount (address, _, _, _)
+  | BlasterInputsAtAddressDatumFieldCompareCount (address, _, _, _, _)
+  | BlasterReferenceInputsAtAddressDatumFieldCompareCount
+      (address, _, _, _, _)
+  | BlasterOutputsAtAddressDatumFieldCompareCount
+      (address, _, _, _, _)
+  | BlasterInputsAtAddressDatumFieldConstrTagCount
+      (address, _, _, _)
+  | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount
+      (address, _, _, _)
+  | BlasterOutputsAtAddressDatumFieldConstrTagCount
+      (address, _, _, _)
+  | BlasterInputsAtAddressDatumFromCount (address, _, _, _)
+  | BlasterReferenceInputsAtAddressDatumFromCount (address, _, _, _)
+  | BlasterOutputsAtAddressDatumFromCount (address, _, _, _)
+  | BlasterInputsAtAddressDatumHashCount (address, _, _)
+  | BlasterReferenceInputsAtAddressDatumHashCount (address, _, _)
+  | BlasterOutputsAtAddressDatumHashCount (address, _, _) ->
+      [address]
+  | _ -> []
+
+let address_operands_for_theorem theorem =
+  let predicates =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies predicates
+    | BlasterPredicatesImplyAccepts predicates ->
+        predicates
+  in
+  predicates
+  |> List.concat_map address_operands_for_predicate
+  |> List.sort_uniq
+       (fun a b -> String.compare (show_operand a) (show_operand b))
+
 let referenced_fields_for_operand program operand =
   match theorem_field_for_operand program operand with
   | Some field -> [field]
@@ -3113,8 +3170,28 @@ let validate_data_operand program theorem operand =
                      validate_selected_kind_for_theorem theorem ~operand
                        ~expected:"Data" selected_kind
                  | None ->
-                     validate_unsupported_operand_for_theorem theorem ~operand
-                       ~expected:"Data"))))
+                validate_unsupported_operand_for_theorem theorem ~operand
+                  ~expected:"Data"))))
+
+let validate_address_operand program theorem operand =
+  match operand with
+  | OpLiteral _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as Address, but byte string literals are not addresses"
+           (show_operand operand))
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as Address, but integer literals are not addresses"
+           (show_operand operand))
+  | _ ->
+      (match external_parameter_kind_of_operand program operand with
+       | Some BlasterParameterAddress -> ()
+       | Some kind ->
+           validate_external_parameter_for_theorem theorem ~operand
+             ~expected:"Address" kind
+       | None -> validate_data_operand program theorem operand)
 
 let validate_utxo_operand program theorem operand =
   match selected_utxo_operand_name program operand with
@@ -3259,12 +3336,26 @@ let validate_theorem_generation_operands program =
              else
                failwith message
        in
+       let address_operands = address_operands_for_theorem theorem.node in
+       let address_operand_keys =
+         List.map show_operand address_operands
+       in
+       let datas =
+         List.filter
+           (fun operand ->
+              not
+                (List.exists
+                   (fun key -> key = show_operand operand)
+                   address_operand_keys))
+           datas
+       in
        List.iter (validate_pubkey_operand program theorem) pkhs;
        List.iter (validate_bytes_operand program theorem) bytes;
        List.iter (validate_token_name_operand program theorem) token_names;
        List.iter (validate_integer_operand program theorem) ints;
        List.iter (validate_utxo_operand program theorem) utxos;
        List.iter (validate_script_hash_operand program theorem) scripts;
+       List.iter (validate_address_operand program theorem) address_operands;
        List.iter (validate_data_operand program theorem) datas;
        referenced_selected_reference_input_names_for_theorem
          ~program theorem.node
@@ -3657,7 +3748,8 @@ let spec_source ~program =
              |> Option.some
          | _ ->
              (match external_parameter_kind_of_operand program operand with
-              | Some BlasterParameterData -> None
+              | Some (BlasterParameterData | BlasterParameterAddress) ->
+                  None
               | Some kind ->
                   fail_external_parameter_type ~operand ~expected:"Data" kind
               | None ->

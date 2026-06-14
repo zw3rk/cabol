@@ -89,10 +89,11 @@ theorem operands now fail during Blaster spec generation instead of
 silently becoming unconstrained opaque Lean declarations. Explicit
 external theorem parameters are available inside a `THEOREM` block as
 `PARAMETER NAME USAGE KIND.`, where `KIND` covers `PUBKEY-HASH`,
-`BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`, `SCRIPT-HASH`, and
-`UTXO-REFERENCE`; these lower to explicit `opaque` Lean declarations
-and are recorded in `manifest.json`, while undeclared unresolved
-operands remain actionable generator errors. Validity-window
+`BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`, `ADDRESS`,
+`SCRIPT-HASH`, and `UTXO-REFERENCE`; these lower to explicit
+`opaque` Lean declarations and are recorded in `manifest.json`, while
+undeclared unresolved operands remain actionable generator errors.
+Validity-window
 predicates cover `VALIDITY-RANGE START IS AFTER ...`,
 `VALIDITY-RANGE START IS BEFORE ...`,
 `VALIDITY-RANGE END IS AFTER ...`, and

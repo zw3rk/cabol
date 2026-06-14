@@ -792,6 +792,7 @@ require_text "$external_parameters_spec" "external-parameters Spec.lean" \
   'opaque cabolInteger_min_fee : ScriptContext -> Integer' \
   'opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash' \
   'opaque cabolData_expected_datum : ScriptContext -> Data' \
+  'opaque cabolData_beneficiary_address : ScriptContext -> Data' \
   'opaque cabolBytes_asset_policy : ScriptContext -> CurrencySymbol' \
   'opaque cabolTokenName_asset_name : ScriptContext -> TokenName' \
   'opaque cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef'
@@ -801,6 +802,7 @@ require_text "$external_parameters_obligations" "external-parameters Obligations
   'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee ctx) ctx' \
   'cabolOutputsAtScriptHashDatumFieldEqualsCount (cabolScriptHash_pool_script ctx) 0 (cabolData_expected_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
   'cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
   'cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx'
 
 require_text "$external_parameters_manifest" "external-parameters manifest" \
@@ -813,6 +815,9 @@ require_text "$external_parameters_manifest" "external-parameters manifest" \
   '"name": "MIN-FEE"' \
   '"usage": "INTEGER"' \
   '"leanName": "cabolInteger_min_fee"' \
+  '"name": "BENEFICIARY-ADDRESS"' \
+  '"usage": "ADDRESS"' \
+  '"leanName": "cabolData_beneficiary_address"' \
   '"direction": "predicates-imply-accepts"'
 
 echo -e "${GREEN}✓ CABOL Blaster external-parameters theorem fixture generation${NC}"

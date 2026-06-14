@@ -465,9 +465,9 @@ Current 2026-06-05 syntax / maintenance round:
     Explicit theorem parameters can be declared inside a `THEOREM`
     block with `PARAMETER NAME USAGE KIND.`, where `KIND` covers
     `PUBKEY-HASH`, `BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`,
-    `SCRIPT-HASH`, and `UTXO-REFERENCE`; declared parameters lower to
-    explicit `opaque` Lean declarations and are recorded in
-    `manifest.json`. Undeclared unresolved-operand errors name the
+    `ADDRESS`, `SCRIPT-HASH`, and `UTXO-REFERENCE`; declared
+    parameters lower to explicit `opaque` Lean declarations and are
+    recorded in `manifest.json`. Undeclared unresolved-operand errors name the
     source theorem and include the theorem block's CABOL source span.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as

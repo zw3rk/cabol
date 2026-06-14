@@ -1380,6 +1380,7 @@ let show_blaster_parameter_kind = function
   | BlasterParameterTokenName -> "TOKEN-NAME"
   | BlasterParameterInteger -> "INTEGER"
   | BlasterParameterData -> "DATA"
+  | BlasterParameterAddress -> "ADDRESS"
   | BlasterParameterScriptHash -> "SCRIPT-HASH"
   | BlasterParameterTxOutRef -> "UTXO-REFERENCE"
 

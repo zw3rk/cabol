@@ -546,6 +546,7 @@ blaster_parameter_kind:
           BlasterParameterTokenName
       | "INTEGER" -> BlasterParameterInteger
       | "DATA" -> BlasterParameterData
+      | "ADDRESS" -> BlasterParameterAddress
       | "SCRIPT-HASH" -> BlasterParameterScriptHash
       | "UTXO-REFERENCE" | "TX-OUT-REF" ->
           BlasterParameterTxOutRef

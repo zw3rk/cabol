@@ -495,6 +495,7 @@ and blaster_parameter_kind =
   | BlasterParameterTokenName
   | BlasterParameterInteger
   | BlasterParameterData
+  | BlasterParameterAddress
   | BlasterParameterScriptHash
   | BlasterParameterTxOutRef
 

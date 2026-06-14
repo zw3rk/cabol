@@ -99,6 +99,7 @@ THEOREM EXTERNAL-PARAMETERS-IMPLY-ACCEPTS.
    PARAMETER MIN-FEE USAGE INTEGER.
    PARAMETER POOL-SCRIPT USAGE SCRIPT-HASH.
    PARAMETER EXPECTED-DATUM USAGE DATA.
+   PARAMETER BENEFICIARY-ADDRESS USAGE ADDRESS.
    PARAMETER ASSET-POLICY USAGE BYTESTRING.
    PARAMETER ASSET-NAME USAGE TOKEN-NAME.
    PARAMETER EXPECTED-UTXO USAGE UTXO-REFERENCE.
@@ -106,6 +107,7 @@ THEOREM EXTERNAL-PARAMETERS-IMPLY-ACCEPTS.
        AND TRANSACTION FEE IS NOT LESS THAN MIN-FEE
        AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-DATUM COUNT 1
        AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET ASSET-POLICY ASSET-NAME COUNT 1
+       AND OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1
        AND INPUTS CONTAIN EXPECTED-UTXO COUNT 1
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
@@ -119,6 +121,18 @@ THEOREM EXTERNAL-PARAMETER-BAD-KIND.
    FOR SPENDING.
    PARAMETER MIN-FEE USAGE BYTESTRING.
    IF TRANSACTION FEE IS MIN-FEE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let external_parameter_address_bad_kind_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-ADDRESS-BAD-KIND.
+   FOR SPENDING.
+   PARAMETER BENEFICIARY-ADDRESS USAGE DATA.
+   IF OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -7962,7 +7976,7 @@ let test_parse_external_parameter_theorem _ =
   | [ theorem ] ->
       assert_equal "EXTERNAL-PARAMETERS-IMPLY-ACCEPTS"
         theorem.node.theorem_name;
-      assert_equal 7 (List.length theorem.node.theorem_parameters);
+      assert_equal 8 (List.length theorem.node.theorem_parameters);
       assert_equal "EXPECTED-SIGNER"
         (List.hd theorem.node.theorem_parameters).blaster_parameter_name;
       assert_equal
@@ -8580,6 +8594,8 @@ let test_generated_external_parameter_theorem _ =
     "PARAMETER EXPECTED-SIGNER USAGE PUBKEY-HASH.";
   assert_contains rendered
     "PARAMETER MIN-FEE USAGE INTEGER.";
+  assert_contains rendered
+    "PARAMETER BENEFICIARY-ADDRESS USAGE ADDRESS.";
   assert_contains spec
     "opaque cabolPubKeyHash_expected_signer : ScriptContext -> PubKeyHash";
   assert_contains spec
@@ -8588,6 +8604,8 @@ let test_generated_external_parameter_theorem _ =
     "opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash";
   assert_contains spec
     "opaque cabolData_expected_datum : ScriptContext -> Data";
+  assert_contains spec
+    "opaque cabolData_beneficiary_address : ScriptContext -> Data";
   assert_contains spec
     "opaque cabolBytes_asset_policy : ScriptContext -> CurrencySymbol";
   assert_contains spec
@@ -8603,6 +8621,8 @@ let test_generated_external_parameter_theorem _ =
   assert_contains obligations
     "cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains obligations
+    "cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains obligations
     "cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx";
   assert_contains manifest {|"parameters": [{|};
   assert_contains manifest {|"name": "EXPECTED-SIGNER"|};
@@ -8610,12 +8630,23 @@ let test_generated_external_parameter_theorem _ =
   assert_contains manifest {|"leanName": "cabolPubKeyHash_expected_signer"|};
   assert_contains manifest {|"name": "MIN-FEE"|};
   assert_contains manifest {|"usage": "INTEGER"|};
-  assert_contains manifest {|"leanName": "cabolInteger_min_fee"|}
+  assert_contains manifest {|"leanName": "cabolInteger_min_fee"|};
+  assert_contains manifest {|"name": "BENEFICIARY-ADDRESS"|};
+  assert_contains manifest {|"usage": "ADDRESS"|};
+  assert_contains manifest {|"leanName": "cabolData_beneficiary_address"|}
 
 let test_generator_rejects_external_parameter_bad_kind _ =
   let program = parse (base_contract external_parameter_bad_kind_theorem) in
   assert_failure_contains
     "Blaster theorem EXTERNAL-PARAMETER-BAD-KIND: parameter MIN-FEE is declared USAGE BYTESTRING, but is used as Integer (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_external_parameter_address_bad_kind _ =
+  let program =
+    parse (base_contract external_parameter_address_bad_kind_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-ADDRESS-BAD-KIND: parameter BENEFICIARY-ADDRESS is declared USAGE DATA, but is used as Address (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_threshold_signature_theorem _ =
@@ -12977,6 +13008,8 @@ let suite =
       test_generated_external_parameter_theorem;
     "generator_rejects_external_parameter_bad_kind" >::
       test_generator_rejects_external_parameter_bad_kind;
+    "generator_rejects_external_parameter_address_bad_kind" >::
+      test_generator_rejects_external_parameter_address_bad_kind;
     "generated_threshold_signature_theorem" >::
       test_generated_threshold_signature_theorem;
     "generator_rejects_threshold_signature_integer_signer" >::
