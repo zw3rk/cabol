@@ -209,6 +209,12 @@ build_smoke \
   "$TMPDIR/blaster-reference-input-address-asset-predicate-accepts-smoke"
 
 build_smoke \
+  "reference-input-address-lovelace-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_reference_input_address_lovelace_predicate_accepts_theorem_test.cabol" \
+  "blaster_reference_input_address_lovelace_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-reference-input-address-lovelace-predicate-accepts-smoke"
+
+build_smoke \
   "transaction-fee-accepts" \
   "$REPO_ROOT/test/contracts/blaster_transaction_fee_accepts_theorem_test.cabol" \
   "blaster_transaction_fee_accepts_theorem_test" \
