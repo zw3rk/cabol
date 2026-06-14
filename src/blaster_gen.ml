@@ -3155,11 +3155,23 @@ let validate_external_parameter_for_theorem theorem ~operand ~expected kind =
        (show_blaster_parameter_kind kind)
        expected)
 
-let validate_field_kind_for_theorem _theorem ~operand ~expected actual =
-  fail_theorem_field_type ~operand ~expected actual
+let validate_field_kind_for_theorem theorem ~operand ~expected actual =
+  failwith
+    (with_source_location theorem.loc
+       (Printf.sprintf
+          "Blaster theorem field %s is used as %s, but field is %s"
+          (show_operand operand)
+          expected
+          (show_optional_lean_field_kind actual)))
 
-let validate_selected_kind_for_theorem _theorem ~operand ~expected selected_kind =
-  fail_selected_binding_type ~operand ~selected_kind ~expected
+let validate_selected_kind_for_theorem theorem ~operand ~expected selected_kind =
+  failwith
+    (with_source_location theorem.loc
+       (Printf.sprintf
+          "Blaster theorem operand %s is used as %s, but selected binding is %s"
+          (show_operand operand)
+          expected
+          (show_selected_binding_kind selected_kind)))
 
 let validate_unsupported_operand_for_theorem program theorem ~operand ~expected =
   match external_parameter_kind_of_operand program operand with

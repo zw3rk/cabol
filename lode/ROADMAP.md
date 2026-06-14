@@ -471,7 +471,8 @@ validation. It also rejects duplicate selected binding names across
 operands can resolve by declaration order. The same validation path now
 appends CABOL source spans to
 duplicate-name, theorem-purpose mismatch, current-purpose predicate
-mismatch, and unsupported theorem operand errors, so users can jump
+mismatch, unsupported theorem operand errors, linkage-field kind
+mismatches, and selected-binding kind mismatches, so users can jump
 directly to the offending `THEOREM` block before inspecting generated
 Lean. The `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics

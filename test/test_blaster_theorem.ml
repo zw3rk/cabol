@@ -9260,9 +9260,8 @@ let test_generator_rejects_selected_binding_linkage_field_lean_name_collision
 
 let test_generator_rejects_lowercase_linkage_bad_kind _ =
   let program = parse (base_contract lowercase_linkage_bad_kind_theorem) in
-  assert_raises
-    (Failure
-       "Blaster theorem field beneficiary-pkh is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field beneficiary-pkh is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_external_parameter_theorem _ =
@@ -9528,16 +9527,14 @@ let test_generated_threshold_signature_theorem _ =
 
 let test_generator_rejects_threshold_signature_integer_signer _ =
   let program = parse threshold_signatures_bad_signer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field SIGNER-0 OF MULTISIG-DATUM is used as PubKeyHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field SIGNER-0 OF MULTISIG-DATUM is used as PubKeyHash, but field is integer (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_threshold_signature_bytes_threshold _ =
   let program = parse threshold_signatures_bad_threshold_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field THRESHOLD OF MULTISIG-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field THRESHOLD OF MULTISIG-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_transaction_fee_theorem _ =
@@ -9573,9 +9570,8 @@ let test_generated_transaction_fee_theorem _ =
 
 let test_generator_rejects_transaction_fee_bytes_operand _ =
   let program = parse transaction_fee_bad_operand_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field BAD-FEE OF FEE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field BAD-FEE OF FEE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_transaction_fee_accepts_theorem _ =
@@ -9683,9 +9679,8 @@ let test_generated_validity_range_endpoint_predicates _ =
 
 let test_generator_rejects_validity_range_endpoint_bytes_field _ =
   let program = parse validity_range_endpoint_bad_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field BENEFICIARY-PKH is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field BENEFICIARY-PKH is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_decodes_nested_datum_fields _ =
@@ -9701,9 +9696,8 @@ let test_generated_spec_decodes_nested_datum_fields _ =
 
 let test_generator_rejects_ambiguous_datum_field _ =
   let program = parse ambiguous_datum_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field AMOUNT is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name")
+  assert_failure_contains
+    "Blaster theorem field AMOUNT is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_decodes_redeemer_fields _ =
@@ -9757,9 +9751,8 @@ let test_generated_spec_lowers_current_redeemer_data_fields _ =
 
 let test_generator_rejects_current_redeemer_data_field_bad_tag _ =
   let program = parse current_redeemer_data_field_bad_tag_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-PAYLOAD-TAG OF SPEND-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_current_data_field_integer_comparisons _ =
@@ -9881,9 +9874,8 @@ let test_generator_rejects_current_data_field_integer_comparison_bad_bound _ =
   let program =
     parse current_data_field_integer_comparison_bad_bound_contract
   in
-  assert_raises
-    (Failure
-       "Blaster theorem field BAD-BOUND OF COMPARE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field BAD-BOUND OF COMPARE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_current_redeemer_selected_datum _ =
@@ -9916,9 +9908,8 @@ let test_generated_current_redeemer_selected_datum _ =
 
 let test_generator_rejects_current_redeemer_policy_id_operand _ =
   let program = parse current_redeemer_bad_data_operand_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-PAYLOAD is used as Data, but selected binding is POLICY-ID")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-PAYLOAD is used as Data, but selected binding is POLICY-ID (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_current_redeemer_top_level_datum _ =
@@ -10007,9 +9998,8 @@ let test_generator_rejects_current_redeemer_context_operand _ =
 
 let test_generator_rejects_selected_datum_as_integer _ =
   let program = parse current_redeemer_selected_datum_bad_integer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-PAYLOAD is used as Integer, but selected binding is DATUM")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-PAYLOAD is used as Integer, but selected binding is DATUM"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_current_datum_predicates _ =
@@ -10064,16 +10054,14 @@ let test_generator_rejects_current_datum_wrong_purpose _ =
 
 let test_generator_rejects_current_datum_bad_integer_bound _ =
   let program = parse current_datum_bad_integer_bound_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field BAD-BOUND OF SPEND-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field BAD-BOUND OF SPEND-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_ambiguous_datum_redeemer_field _ =
   let program = parse ambiguous_datum_redeemer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name")
+  assert_failure_contains
+    "Blaster theorem field DEADLINE-TIMESTAMP is ambiguous across theorem linkage fields; rename duplicate fields or use a unique theorem field name"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_decodes_qualified_fields _ =
@@ -10136,16 +10124,14 @@ let test_generator_rejects_missing_theorem_operand _ =
 
 let test_generator_rejects_raw_data_as_integer_operand _ =
   let program = parse raw_data_as_integer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field RAW-EXPECTED is used as Integer, but field is data")
+  assert_failure_contains
+    "Blaster theorem field RAW-EXPECTED is used as Integer, but field is data"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_missing_qualified_field _ =
   let program = parse missing_qualified_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared theorem linkage records")
+  assert_failure_contains
+    "Blaster theorem field DEADLINE-TIMESTAMP OF MISSING-QUAL-REDEEMER was not found in the declared theorem linkage records"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_duplicate_theorem_name _ =
@@ -10512,9 +10498,8 @@ let test_generated_spec_lowers_redeemer_utxo_ref_field _ =
 
 let test_generator_rejects_input_utxo_ref_bytes_field _ =
   let program = parse input_utxo_bad_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field AUTH-UTXO OF CLAIM-REDEEMER is used as TxOutRef, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field AUTH-UTXO OF CLAIM-REDEEMER is used as TxOutRef, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_at_script_hash_count _ =
@@ -10666,9 +10651,8 @@ let test_generator_rejects_inputs_at_script_hash_datum_from_duplicate_field _ =
 
 let test_generator_rejects_inputs_at_script_hash_bad_count _ =
   let program = parse inputs_at_script_hash_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF TREASURY-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF TREASURY-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_reference_input_utxo_selected_binding _ =
@@ -10720,9 +10704,8 @@ let test_generated_reference_input_utxo_redeemer_field _ =
 
 let test_generator_rejects_reference_input_utxo_ref_bytes_field _ =
   let program = parse reference_input_utxo_bad_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field ORACLE-UTXO OF ORACLE-REDEEMER is used as TxOutRef, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field ORACLE-UTXO OF ORACLE-REDEEMER is used as TxOutRef, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_reference_inputs_at_script_hash_predicates _ =
@@ -10798,23 +10781,20 @@ let test_generated_reference_inputs_at_script_hash_predicates _ =
 
 let test_generator_rejects_reference_inputs_at_script_hash_bad_count _ =
   let program = parse reference_inputs_at_script_hash_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF ORACLE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF ORACLE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_script_hash_bad_asset_name _ =
   let program = parse reference_inputs_at_script_hash_bad_asset_name_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field ASSET-NAME OF ORACLE-REDEEMER is used as TokenName, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field ASSET-NAME OF ORACLE-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_script_hash_bad_lovelace _ =
   let program = parse reference_inputs_at_script_hash_bad_lovelace_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-LOVELACE OF ORACLE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-LOVELACE OF ORACLE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_selected_reference_input_fields _ =
@@ -11047,9 +11027,8 @@ let test_generator_rejects_selected_binding_lean_name_collision _ =
 
 let test_generator_rejects_selected_reference_input_as_integer _ =
   let program = parse selected_reference_input_as_integer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand PRICE-FEED is used as Integer, but selected binding is REFERENCE-INPUT")
+  assert_failure_contains
+    "Blaster theorem operand PRICE-FEED is used as Integer, but selected binding is REFERENCE-INPUT"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_reference_input_parameter_collision _ =
@@ -11113,16 +11092,14 @@ let test_generated_selected_bindings_case_insensitive _ =
 
 let test_generator_rejects_selected_binding_case_insensitive_bad_kind _ =
   let program = parse selected_binding_case_insensitive_bad_kind_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand seller-address is used as Integer, but selected binding is ADDRESS AT SCRIPT-HASH")
+  assert_failure_contains
+    "Blaster theorem operand seller-address is used as Integer, but selected binding is ADDRESS AT SCRIPT-HASH"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_reference_input_bad_asset_filter _ =
   let program = parse selected_reference_input_bad_asset_filter_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field BAD-ASSET-NAME OF LOCK-REDEEMER is used as TokenName, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field BAD-ASSET-NAME OF LOCK-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_reference_input_bad_literal_asset_filter
@@ -11136,18 +11113,16 @@ let test_generator_rejects_selected_reference_input_bad_literal_asset_filter
 
 let test_generator_rejects_selected_reference_input_bad_tag_filter _ =
   let program = parse selected_reference_input_bad_tag_filter_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field BAD-TAG OF LOCK-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field BAD-TAG OF LOCK-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_reference_input_bad_compare_filter _ =
   let program =
     parse selected_reference_input_bad_compare_filter_contract
   in
-  assert_raises
-    (Failure
-       "Blaster theorem field BAD-BOUND OF LOCK-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field BAD-BOUND OF LOCK-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_reference_input_circular_filter _ =
@@ -11221,9 +11196,8 @@ let test_generated_current_spending_utxo_selected_binding _ =
 
 let test_generator_rejects_current_spending_utxo_bytes_field _ =
   let program = parse spending_current_utxo_bad_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-UTXO OF SPEND-REDEEMER is used as TxOutRef, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-UTXO OF SPEND-REDEEMER is used as TxOutRef, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_script_hash_selected_binding _ =
@@ -11280,9 +11254,8 @@ let test_generated_outputs_at_script_hash_redeemer_field _ =
 
 let test_generator_rejects_outputs_at_script_hash_integer_field _ =
   let program = parse outputs_at_script_bad_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-SCRIPT-HASH OF POOL-REDEEMER is used as ScriptHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-SCRIPT-HASH OF POOL-REDEEMER is used as ScriptHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_address_lovelace_redeemer_fields _ =
@@ -11330,16 +11303,14 @@ let test_generated_outputs_at_address_lovelace_redeemer_fields _ =
 
 let test_generator_rejects_outputs_at_address_lovelace_bytes_minimum _ =
   let program = parse outputs_at_address_lovelace_bad_minimum_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field PRICE-LOVELACE OF SALE-DATUM is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field PRICE-LOVELACE OF SALE-DATUM is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_address_lovelace_bytes_total _ =
   let program = parse outputs_at_address_lovelace_bad_total_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_reference_outputs_at_address_count _ =
@@ -11442,16 +11413,14 @@ let test_generated_inputs_reference_outputs_at_selected_address_count _ =
 
 let test_generator_rejects_outputs_at_selected_address_bad_count _ =
   let program = parse outputs_at_selected_address_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand SELLER-ADDRESS is used as Integer, but selected binding is ADDRESS AT SCRIPT-HASH")
+  assert_failure_contains
+    "Blaster theorem operand SELLER-ADDRESS is used as Integer, but selected binding is ADDRESS AT SCRIPT-HASH"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_address_count_bad_count _ =
   let program = parse outputs_at_address_count_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field OUTPUT-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field OUTPUT-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_address_asset_redeemer_fields _ =
@@ -11485,9 +11454,8 @@ let test_generated_outputs_at_address_asset_redeemer_fields _ =
 
 let test_generator_rejects_outputs_at_address_asset_integer_name_field _ =
   let program = parse outputs_at_address_asset_bad_name_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_address_datum_field_redeemer_fields _ =
@@ -11535,16 +11503,14 @@ let test_generated_outputs_at_address_datum_field_redeemer_fields _ =
 
 let test_generator_rejects_outputs_at_address_datum_field_bad_count _ =
   let program = parse outputs_at_address_datum_field_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_address_datum_field_bad_tag _ =
   let program = parse outputs_at_address_datum_field_bad_tag_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-OWNER-TAG OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-OWNER-TAG OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_reference_inputs_at_address_datum_field _ =
@@ -11644,9 +11610,8 @@ let test_generated_datum_field_integer_comparison_predicates _ =
 
 let test_generator_rejects_datum_field_integer_comparison_bad_bound _ =
   let program = parse datum_field_integer_comparison_bad_bound_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field BAD-BOUND OF ACCOUNT-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field BAD-BOUND OF ACCOUNT-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_reference_outputs_at_address_datum_from _ =
@@ -11719,9 +11684,8 @@ let test_generator_rejects_reference_inputs_at_address_datum_from_duplicate_fiel
 
 let test_generator_rejects_outputs_at_address_datum_from_bad_count _ =
   let program = parse outputs_at_address_datum_from_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_reference_outputs_at_address_datum_hash _ =
@@ -11771,16 +11735,14 @@ let test_generated_inputs_reference_outputs_at_address_datum_hash _ =
 
 let test_generator_rejects_inputs_at_address_datum_hash_bad_hash _ =
   let program = parse inputs_at_address_datum_hash_bad_hash_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-DATUM-HASH OF SALE-REDEEMER is used as DatumHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-DATUM-HASH OF SALE-REDEEMER is used as DatumHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_address_datum_hash_bad_count _ =
   let program = parse outputs_at_address_datum_hash_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_at_address_lovelace_and_asset _ =
@@ -11884,9 +11846,8 @@ let test_generated_reference_inputs_at_address_lovelace_and_asset _ =
 
 let test_generator_rejects_inputs_at_address_lovelace_bytes_minimum _ =
   let program = parse inputs_at_address_lovelace_bad_minimum_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field MIN-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field MIN-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_address_lovelace_bytes_minimum
@@ -11894,16 +11855,14 @@ let test_generator_rejects_reference_inputs_at_address_lovelace_bytes_minimum
   let program =
     parse reference_inputs_at_address_lovelace_bad_minimum_contract
   in
-  assert_raises
-    (Failure
-       "Blaster theorem field MIN-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field MIN-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_inputs_at_address_lovelace_bytes_total _ =
   let program = parse inputs_at_address_lovelace_bad_total_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_address_lovelace_bytes_total
@@ -11911,24 +11870,21 @@ let test_generator_rejects_reference_inputs_at_address_lovelace_bytes_total
   let program =
     parse reference_inputs_at_address_lovelace_bad_total_contract
   in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_inputs_at_address_asset_integer_name_field _ =
   let program = parse inputs_at_address_asset_bad_name_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_address_asset_integer_name_field
     _ =
   let program = parse reference_inputs_at_address_asset_bad_name_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field SOLD-ASSET-NAME OF OFFER-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_script_hash_datum_field_redeemer_value _ =
@@ -12035,9 +11991,8 @@ let test_generated_outputs_at_script_hash_datum_field_literal _ =
 
 let test_generator_rejects_outputs_at_script_hash_datum_field_bad_count _ =
   let program = parse outputs_at_script_datum_field_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF POOL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF POOL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_script_hash_datum_field_constr_tag_redeemer_value _ =
@@ -12090,9 +12045,8 @@ let test_generated_outputs_at_script_hash_datum_field_constr_tag_literal _ =
 
 let test_generator_rejects_outputs_at_script_hash_datum_field_constr_tag_bad_tag _ =
   let program = parse outputs_at_script_datum_field_constr_tag_bad_tag_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-OWNER-TAG OF POOL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-OWNER-TAG OF POOL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_script_hash_datum_hash_redeemer_value _ =
@@ -12168,44 +12122,38 @@ let test_generated_outputs_at_script_hash_datum_hash_selected_binding _ =
 
 let test_generator_rejects_selected_datum_hash_as_integer _ =
   let program = parse outputs_at_script_datum_hash_selected_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-DATUM-HASH is used as Integer, but selected binding is DATUM-HASH")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-DATUM-HASH is used as Integer, but selected binding is DATUM-HASH"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_asset_as_pubkey_hash _ =
   let program = parse selected_asset_as_signer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-ASSET is used as PubKeyHash, but selected binding is ASSET-NAME")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-ASSET is used as PubKeyHash, but selected binding is ASSET-NAME"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_policy_as_script_hash _ =
   let program = parse selected_policy_as_script_hash_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-POLICY is used as ScriptHash, but selected binding is POLICY-ID")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-POLICY is used as ScriptHash, but selected binding is POLICY-ID"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_policy_as_data _ =
   let program = parse selected_policy_as_data_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-POLICY is used as Data, but selected binding is POLICY-ID")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-POLICY is used as Data, but selected binding is POLICY-ID"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_datum_hash_as_utxo _ =
   let program = parse selected_datum_hash_as_utxo_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-DATUM-HASH is used as TxOutRef, but selected binding is DATUM-HASH")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-DATUM-HASH is used as TxOutRef, but selected binding is DATUM-HASH"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_script_hash_datum_hash_bad_hash _ =
   let program = parse outputs_at_script_datum_hash_bad_hash_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as DatumHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as DatumHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
@@ -12247,16 +12195,14 @@ let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
 
 let test_generator_rejects_inputs_at_script_hash_datum_hash_bad_hash _ =
   let program = parse inputs_at_script_datum_hash_bad_hash_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as DatumHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-DATUM-HASH OF POOL-REDEEMER is used as DatumHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_reference_inputs_at_script_hash_datum_hash_bad_count _ =
   let program = parse reference_inputs_at_script_datum_hash_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF POOL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF POOL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
@@ -12388,44 +12334,38 @@ let test_generated_utxo_asset_count_predicates _ =
 
 let test_generator_rejects_utxo_asset_count_bad_count _ =
   let program = parse utxo_asset_count_bad_count_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_script_hash_asset_integer_name_field _ =
   let program = parse outputs_at_script_asset_bad_name_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-ASSET-NAME OF POOL-REDEEMER is used as TokenName, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-ASSET-NAME OF POOL-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_script_hash_lovelace_bad_total _ =
   let program = parse outputs_at_script_lovelace_bad_total_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-LOVELACE OF POOL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-LOVELACE OF POOL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_inputs_at_script_hash_lovelace_bad_total _ =
   let program = parse inputs_at_script_lovelace_bad_total_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-LOVELACE OF ACCOUNT-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-LOVELACE OF ACCOUNT-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_outputs_at_script_hash_lovelace_bad_count _ =
   let program = parse outputs_at_script_lovelace_bad_count_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COUNT OF POOL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF POOL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_inputs_at_script_hash_lovelace_bad_minimum _ =
   let program = parse inputs_at_script_lovelace_bad_minimum_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-LOVELACE OF ACCOUNT-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-LOVELACE OF ACCOUNT-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_mint_current_policy_asset_total_redeemer_fields _ =
@@ -12476,9 +12416,8 @@ let test_generated_mint_current_policy_asset_total_literal _ =
 
 let test_generator_rejects_mint_asset_total_integer_name_field _ =
   let program = parse minting_asset_total_bad_name_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-ASSET-NAME OF MINT-REDEEMER is used as TokenName, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-ASSET-NAME OF MINT-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_mint_policy_asset_total_redeemer_fields _ =
@@ -12563,9 +12502,8 @@ let test_generated_mint_selected_policy_asset_total _ =
 
 let test_generator_rejects_selected_policy_as_asset_name _ =
   let program = parse minting_selected_policy_as_asset_name_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand EXPECTED-POLICY is used as TokenName, but selected binding is POLICY-ID")
+  assert_failure_contains
+    "Blaster theorem operand EXPECTED-POLICY is used as TokenName, but selected binding is POLICY-ID"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spending_mint_policy_asset_total_redeemer_fields _ =
@@ -12607,9 +12545,8 @@ let test_generator_rejects_spending_current_policy_mint_asset_total _ =
 
 let test_generator_rejects_mint_asset_total_integer_policy_field _ =
   let program = parse minting_policy_asset_total_bad_policy_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-POLICY-ID OF MINT-REDEEMER is used as bytes, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-POLICY-ID OF MINT-REDEEMER is used as bytes, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_policy_id_field _ =
@@ -12649,9 +12586,8 @@ let test_generated_current_policy_id_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_policy_id_integer_field _ =
   let program = parse minting_policy_id_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-POLICY-ID OF POLICY-REDEEMER is used as bytes, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-POLICY-ID OF POLICY-REDEEMER is used as bytes, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_cert_index_field _ =
@@ -12712,16 +12648,14 @@ let test_generated_current_cert_index_comparison _ =
 
 let test_generator_rejects_current_cert_index_comparison_bad_bound _ =
   let program = parse cert_index_comparison_bad_bound_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field MAX-CERT-INDEX OF CERT-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field MAX-CERT-INDEX OF CERT-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_cert_index_bytes_field _ =
   let program = parse cert_index_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-CERT-INDEX OF CERT-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-CERT-INDEX OF CERT-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_certificate_constr_tag _ =
@@ -12765,9 +12699,8 @@ let test_generated_current_certificate_constr_tag_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_certificate_constr_tag_bytes_field _ =
   let program = parse cert_constr_tag_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-CERT-TAG OF CERT-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-CERT-TAG OF CERT-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_certificate_data_field _ =
@@ -12852,9 +12785,8 @@ let test_generated_current_certificate_data_field_constr_tag_literal_has_no_plac
 
 let test_generator_rejects_current_certificate_data_field_constr_tag_bytes_field _ =
   let program = parse cert_data_field_constr_tag_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-CERT-PAYLOAD-TAG OF CERT-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_certificate_data_field_constr_tag_wrong_current _ =
@@ -12908,9 +12840,8 @@ let test_generated_spec_lowers_current_certificate_linkage_fields _ =
 
 let test_generator_rejects_current_certificate_linkage_integer_type_mismatch _ =
   let program = parse cert_current_certificate_bad_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-CERT-PAYLOAD-TAG OF CERT-CERTIFICATE is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_certificate_is_context_record _ =
@@ -12981,9 +12912,8 @@ let test_generated_spec_lowers_current_proposal_linkage_fields _ =
 
 let test_generator_rejects_current_proposal_linkage_integer_type_mismatch _ =
   let program = parse proposal_current_bad_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-ACTION is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-ACTION-DESTINATION-TAG OF PROPOSAL-ACTION is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_proposal_action_is_context_record _ =
@@ -13050,9 +12980,8 @@ let test_generated_current_proposal_index_comparison _ =
 
 let test_generator_rejects_current_proposal_index_bytes_field _ =
   let program = parse proposal_index_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-PROPOSAL-INDEX OF PROPOSAL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_constr_tag _ =
@@ -13092,9 +13021,8 @@ let test_generated_current_proposal_constr_tag_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_proposal_constr_tag_bytes_field _ =
   let program = parse proposal_constr_tag_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-PROPOSAL-TAG OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-PROPOSAL-TAG OF PROPOSAL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_proposal_constr_tag_wrong_purpose _ =
@@ -13140,9 +13068,8 @@ let test_generated_current_proposal_action_constr_tag_literal_has_no_placeholder
 
 let test_generator_rejects_current_proposal_action_constr_tag_bytes_field _ =
   let program = parse proposal_action_tag_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-ACTION-TAG OF PROPOSAL-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-ACTION-TAG OF PROPOSAL-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_proposal_action_data_field _ =
@@ -13315,9 +13242,8 @@ let test_generated_current_stake_credential_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_stake_credential_integer_field _ =
   let program = parse rewarding_stake_credential_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as ScriptHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-REDEEMER is used as ScriptHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_stake_credential_key_hash _ =
@@ -13358,9 +13284,8 @@ let test_generated_current_stake_credential_key_hash_literal_has_no_placeholder 
 
 let test_generator_rejects_current_stake_credential_key_hash_integer_field _ =
   let program = parse rewarding_stake_credential_key_hash_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER is used as PubKeyHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-STAKE-KEY-HASH OF REWARD-REDEEMER is used as PubKeyHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_stake_credential_key_hash_wrong_purpose _ =
@@ -13406,9 +13331,8 @@ let test_generated_current_stake_credential_constr_tag_literal_has_no_placeholde
 
 let test_generator_rejects_current_stake_credential_constr_tag_bytes_field _ =
   let program = parse rewarding_stake_credential_constr_tag_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-STAKE-CRED-TAG OF REWARD-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-STAKE-CRED-TAG OF REWARD-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_stake_credential_constr_tag_wrong_purpose _ =
@@ -13503,9 +13427,8 @@ let test_generated_spec_lowers_current_stake_credential_linkage_fields _ =
 
 let test_generator_rejects_current_stake_credential_linkage_bytes_type_mismatch _ =
   let program = parse stake_credential_current_bad_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-STAKE-CRED is used as ScriptHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-STAKE-SCRIPT-HASH OF REWARD-STAKE-CRED is used as ScriptHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_drep_script_hash _ =
@@ -13589,9 +13512,8 @@ let test_generated_current_voter_drep_script_hash_external_parameter _ =
 
 let test_generator_rejects_current_voter_drep_script_hash_integer_field _ =
   let program = parse voting_drep_script_hash_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as ScriptHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-REDEEMER is used as ScriptHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_voter_drep_script_hash_external_parameter_bad_kind _ =
@@ -13604,9 +13526,8 @@ let test_generator_rejects_current_voter_drep_script_hash_external_parameter_bad
 
 let test_generator_rejects_selected_script_hash_as_integer _ =
   let program = parse voting_drep_script_hash_selected_bad_integer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand DREP-SCRIPT is used as Integer, but selected binding is SCRIPT-HASH")
+  assert_failure_contains
+    "Blaster theorem operand DREP-SCRIPT is used as Integer, but selected binding is SCRIPT-HASH"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_drep_key_hash _ =
@@ -13701,9 +13622,8 @@ let test_generated_current_voter_drep_key_hash_external_parameter _ =
 
 let test_generator_rejects_current_voter_drep_key_hash_integer_field _ =
   let program = parse voting_drep_key_hash_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-DREP-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-DREP-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_voter_drep_key_hash_external_parameter_bad_kind _ =
@@ -13716,9 +13636,8 @@ let test_generator_rejects_current_voter_drep_key_hash_external_parameter_bad_ki
 
 let test_generator_rejects_selected_key_hash_as_integer _ =
   let program = parse voting_drep_key_hash_selected_bad_integer_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem operand DREP-PKH is used as Integer, but selected binding is KEY-HASH")
+  assert_failure_contains
+    "Blaster theorem operand DREP-PKH is used as Integer, but selected binding is KEY-HASH"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_voter_drep_key_hash_wrong_purpose _ =
@@ -13764,9 +13683,8 @@ let test_generated_current_voter_constr_tag_literal_has_no_placeholder _ =
 
 let test_generator_rejects_current_voter_constr_tag_bytes_field _ =
   let program = parse voting_voter_constr_tag_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-VOTER-TAG OF VOTE-REDEEMER is used as Integer, but field is bytes")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-VOTER-TAG OF VOTE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_voter_constr_tag_wrong_purpose _ =
@@ -13861,9 +13779,8 @@ let test_generated_spec_lowers_current_voter_linkage_fields _ =
 
 let test_generator_rejects_current_voter_linkage_bytes_type_mismatch _ =
   let program = parse voter_current_bad_bytes_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-VOTER is used as ScriptHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-DREP-SCRIPT-HASH OF VOTE-VOTER is used as ScriptHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_committee_script_hash _ =
@@ -13904,9 +13821,8 @@ let test_generated_current_voter_committee_script_hash_literal_has_no_placeholde
 
 let test_generator_rejects_current_voter_committee_script_hash_integer_field _ =
   let program = parse voting_committee_script_hash_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER is used as ScriptHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COMMITTEE-SCRIPT-HASH OF VOTE-REDEEMER is used as ScriptHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_committee_key_hash _ =
@@ -13949,9 +13865,8 @@ let test_generated_current_voter_committee_key_hash_literal_has_no_placeholder _
 
 let test_generator_rejects_current_voter_committee_key_hash_integer_field _ =
   let program = parse voting_committee_key_hash_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-COMMITTEE-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COMMITTEE-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_voter_stake_pool_key_hash _ =
@@ -13992,9 +13907,8 @@ let test_generated_current_voter_stake_pool_key_hash_literal_has_no_placeholder 
 
 let test_generator_rejects_current_voter_stake_pool_key_hash_integer_field _ =
   let program = parse voting_stake_pool_key_hash_integer_field_contract in
-  assert_raises
-    (Failure
-       "Blaster theorem field EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer")
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-STAKE-POOL-KEY-HASH OF VOTE-REDEEMER is used as PubKeyHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_purpose_mismatch _ =

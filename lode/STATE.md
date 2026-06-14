@@ -1406,6 +1406,9 @@ Current 2026-06-05 syntax / maintenance round:
     declaration order. Theorem validation errors for
     duplicate Lean names, explicit purpose mismatches, and
     current-purpose predicate mismatches include CABOL source spans.
+    Linkage-field kind mismatches and selected-binding kind mismatches
+    now carry the same source spans, so type errors in theorem
+    operands point directly to the relevant `THEOREM` block.
     Plain `make test-blaster` also parses every generated
     `manifest.json`, so manifest field assertions are backed by a
     whole-corpus JSON validity check. Generated Blaster projects now
