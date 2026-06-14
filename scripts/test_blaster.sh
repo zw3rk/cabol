@@ -1349,6 +1349,94 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-asset-predicate-accepts theorem fixture generation${NC}"
 
+input_asset_predicate_src="test/contracts/blaster_input_asset_predicate_accepts_theorem_test.cabol"
+input_asset_predicate_uplc="$TMPDIR/blaster_input_asset_predicate_accepts_theorem_test.uplc"
+input_asset_predicate_project="$TMPDIR/blaster-input-asset-predicate-accepts"
+input_asset_predicate_spec="$input_asset_predicate_project/CabolBlaster/Spec.lean"
+input_asset_predicate_theorems="$input_asset_predicate_project/CabolBlaster/Theorems.lean"
+input_asset_predicate_manifest="$input_asset_predicate_project/manifest.json"
+
+"$CABOL" compile "$input_asset_predicate_src" -o "$input_asset_predicate_uplc" --blaster "$input_asset_predicate_project" >/dev/null
+
+for path in \
+  "$input_asset_predicate_project/lakefile.lean" \
+  "$input_asset_predicate_project/lean-toolchain" \
+  "$input_asset_predicate_project/CabolBlaster.lean" \
+  "$input_asset_predicate_project/artifacts/blaster_input_asset_predicate_accepts_theorem_test.uplc" \
+  "$input_asset_predicate_project/artifacts/blaster_input_asset_predicate_accepts_theorem_test.flat" \
+  "$input_asset_predicate_project/artifacts/blaster_input_asset_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$input_asset_predicate_spec" \
+  "$input_asset_predicate_theorems" \
+  "$input_asset_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster input-asset-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem pool_input_asset_predicate_implies_accepts' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashAssetCount cabolScriptHash_pool_script (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolBlasterDiagnostic_pool_input_asset_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_input_asset_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_pool_input_asset_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_pool_input_asset_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_pool_input_asset_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_input_asset_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$input_asset_predicate_theorems"; then
+    echo -e "${RED}missing input-asset-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_asset_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
+  '"POOL"' \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolAssetPresentInTokens' \
+  'def cabolAssetPresentInValue' \
+  'def cabolInputsAtScriptHashAssetCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$input_asset_predicate_spec"; then
+    echo -e "${RED}missing input-asset-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$input_asset_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-INPUT-ASSET-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_input_asset_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["POOL-INPUT-ASSET-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_input_asset_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "pool_input_asset_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_pool_input_asset_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$input_asset_predicate_manifest"; then
+    echo -e "${RED}missing input-asset-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$input_asset_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster input-asset-predicate-accepts theorem fixture generation${NC}"
+
 redeemer_tag_accepts_src="test/contracts/blaster_redeemer_tag_accepts_theorem_test.cabol"
 redeemer_tag_accepts_uplc="$TMPDIR/blaster_redeemer_tag_accepts_theorem_test.uplc"
 redeemer_tag_accepts_project="$TMPDIR/blaster-redeemer-tag-accepts"

@@ -544,6 +544,12 @@ strict predicate-only coverage for `INPUTS CONTAIN ... COUNT ...` with
 a selected UTxO reference constant. The validator accepts
 unconditionally, the generated UPLC is nonrecursive, and Lake/Blaster
 reports `Valid`.
+`blaster_input_asset_predicate_accepts_theorem_test` extends strict
+predicate-only coverage to
+`INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... COUNT ...` with selected
+script hash, policy-id, and asset-name constants. The validator accepts
+unconditionally, the generated UPLC is nonrecursive, and Lake/Blaster
+reports `Valid`.
 `blaster_redeemer_tag_accepts_theorem_test` is now the second strict
 validator-backed predicate proof target: it branches on the current
 redeemer constructor with `EVALUATE MATCHING`, states
@@ -1107,17 +1113,18 @@ generates `blaster_true_theorem_test`,
 `blaster_voter_drep_key_hash_accepts_theorem_test`, and
 `blaster_voter_stake_pool_key_hash_accepts_theorem_test`, and
 `blaster_reference_input_utxo_predicate_accepts_theorem_test`, and
-`blaster_input_utxo_predicate_accepts_theorem_test`, sets
+`blaster_input_utxo_predicate_accepts_theorem_test`, and
+`blaster_input_asset_predicate_accepts_theorem_test`, sets
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-fifty-nine projects, thereby validating one proof-pipeline smoke theorem
-plus fifty-eight predicate-bearing theorems while reporting
+sixty projects, thereby validating one proof-pipeline smoke theorem
+plus fifty-nine predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the fifty-nine smoke labels for focused Lake runs during proof work.
+the sixty smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14: a direct manifest run for
@@ -1173,6 +1180,12 @@ and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for an
 input UTxO-count predicate antecedent implying acceptance.
+Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_input_asset_predicate_accepts_theorem_test` with prep fuel
+10000 and solver timeout 3 built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for an
+input asset-count predicate antecedent implying acceptance.
 Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

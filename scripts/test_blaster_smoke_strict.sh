@@ -167,6 +167,12 @@ build_smoke \
   "$TMPDIR/blaster-input-utxo-predicate-accepts-smoke"
 
 build_smoke \
+  "input-asset-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_input_asset_predicate_accepts_theorem_test.cabol" \
+  "blaster_input_asset_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-input-asset-predicate-accepts-smoke"
+
+build_smoke \
   "transaction-fee-accepts" \
   "$REPO_ROOT/test/contracts/blaster_transaction_fee_accepts_theorem_test.cabol" \
   "blaster_transaction_fee_accepts_theorem_test" \
