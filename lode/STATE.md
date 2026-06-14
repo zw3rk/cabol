@@ -1523,6 +1523,15 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`
     against the pinned Blaster dependencies. The
+    `FUNCTION EQ-DATA`, `FUNCTION EQUALS-DATA`, and
+    `FUNCTION DATA-EQUALS` theorem predicates now lower over raw
+    `Data` operands, including nested
+    `FUNCTION DATA-CONSTR-FIELD-DATA(...)`, through the same explicit
+    `IS TRUE` / `IS FALSE` theorem shape. The
+    `blaster_data_bool_function_predicate_theorem_test` fixture is in
+    the strict smoke list and reaches Blaster `Valid` for
+    `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`. The
     `blaster_signature_bool_function_predicate_theorem_test` fixture is
     promoted to strict smoke coverage and reaches Blaster `Valid` for
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

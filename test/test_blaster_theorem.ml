@@ -1069,6 +1069,22 @@ END-THEOREM.
 
 |}
 
+let data_bool_function_predicate_theorem_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-BOOLEAN-FUNCTION-PREDICATES-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQUALS-DATA(VESTING-REDEEMER, VESTING-REDEEMER) IS TRUE
+      AND FUNCTION EQ-DATA(
+         FUNCTION DATA-CONSTR-FIELD-DATA(VESTING-REDEEMER, 0),
+         VESTING-DATUM) IS FALSE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let signature_bool_function_predicate_theorem_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1290,6 +1306,34 @@ THEOREM BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE.
    FOR SPENDING.
    ASSUME VALID LEDGER CONTEXT.
    IF FUNCTION LESS-THAN-BYTESTRING(1, BENEFICIARY-PKH) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let data_bool_function_predicate_arity_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQUALS-DATA(VESTING-REDEEMER) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let data_bool_function_predicate_bad_data_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-BOOLEAN-FUNCTION-PREDICATE-DATA-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQUALS-DATA(
+         FUNCTION SHA-256(BENEFICIARY-PKH),
+         VESTING-REDEEMER) IS TRUE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -9632,6 +9676,16 @@ let string_contains haystack needle =
   in
   needle_len = 0 || loop 0
 
+let string_index_of haystack needle =
+  let haystack_len = String.length haystack in
+  let needle_len = String.length needle in
+  let rec loop i =
+    if i + needle_len > haystack_len then None
+    else if String.sub haystack i needle_len = needle then Some i
+    else loop (i + 1)
+  in
+  if needle_len = 0 then Some 0 else loop 0
+
 let assert_contains haystack needle =
   assert_bool
     (Printf.sprintf "expected generated text to contain: %s" needle)
@@ -9641,6 +9695,19 @@ let assert_not_contains haystack needle =
   assert_bool
     (Printf.sprintf "expected generated text not to contain: %s" needle)
     (not (string_contains haystack needle))
+
+let assert_occurs_before haystack first second =
+  match string_index_of haystack first, string_index_of haystack second with
+  | Some first_index, Some second_index ->
+      assert_bool
+        (Printf.sprintf "expected %S to occur before %S" first second)
+        (first_index < second_index)
+  | None, _ ->
+      assert_failure
+        (Printf.sprintf "expected generated text to contain: %s" first)
+  | _, None ->
+      assert_failure
+        (Printf.sprintf "expected generated text to contain: %s" second)
 
 let parse_json text =
   try Yojson.Safe.from_string text with
@@ -11677,6 +11744,43 @@ let test_generator_lowers_bytestring_bool_function_theorem_predicates _ =
   assert_not_contains spec
     "opaque cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_"
 
+let test_generator_lowers_data_bool_function_theorem_predicates _ =
+  let program =
+    parse data_bool_function_predicate_theorem_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let obligations =
+    Cabol_blaster.Blaster_gen.obligations_source ~program
+      ~artifact_hex:
+        "artifacts/blaster_data_bool_function_predicate_theorem_test.single-cbor.hex"
+  in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_data_bool_function_predicate_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec "import PlutusCore.Data";
+  assert_contains obligations "open PlutusCore.Data (equalsData)";
+  assert_contains lean "open PlutusCore.Data (equalsData)";
+  assert_contains spec
+    "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer";
+  assert_contains spec
+    "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=\n  cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 0";
+  assert_occurs_before spec
+    "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :="
+    "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=";
+  assert_contains lean
+    "cabolBoolHolds (equalsData (cabolData_vesting_redeemer ctx) (cabolData_vesting_redeemer ctx))";
+  assert_contains lean
+    "if equalsData (cabolData_function_data_constr_field_data_vesting_redeemer__0_ ctx) (cabolData_vesting_datum ctx) then False else True";
+  assert_contains lean
+    "theorem data_boolean_function_predicates_are_actionable";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolData_function_data_constr_field_data_vesting_redeemer__0_"
+
 let test_generator_lowers_signature_bool_function_theorem_predicates _ =
   let program =
     parse signature_bool_function_predicate_theorem_contract
@@ -11788,6 +11892,22 @@ let test_generator_rejects_bytestring_bool_function_predicate_bad_bytes _ =
   in
   assert_failure_contains
     "Blaster theorem BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE: operand 1 is used as bytes, but integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_data_bool_function_predicate_arity _ =
+  let program =
+    parse data_bool_function_predicate_arity_contract
+  in
+  assert_failure_contains
+    "Blaster theorem DATA-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE: operand FUNCTION EQUALS-DATA(VESTING-REDEEMER) is used as a boolean theorem predicate, but FUNCTION EQUALS-DATA expects 2 arguments"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_data_bool_function_predicate_bad_data _ =
+  let program =
+    parse data_bool_function_predicate_bad_data_contract
+  in
+  assert_failure_contains
+    "Blaster theorem DATA-BOOLEAN-FUNCTION-PREDICATE-DATA-IS-ACTIONABLE: operand FUNCTION SHA-256(BENEFICIARY-PKH) is used as Data, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_signature_bool_function_predicate_arity _ =
@@ -16228,6 +16348,8 @@ let suite =
       test_generator_lowers_bool_function_theorem_predicates;
     "generator_lowers_bytestring_bool_function_theorem_predicates" >::
       test_generator_lowers_bytestring_bool_function_theorem_predicates;
+    "generator_lowers_data_bool_function_theorem_predicates" >::
+      test_generator_lowers_data_bool_function_theorem_predicates;
     "generator_lowers_signature_bool_function_theorem_predicates" >::
       test_generator_lowers_signature_bool_function_theorem_predicates;
     "generator_lowers_bls_bool_function_theorem_predicates" >::
@@ -16282,6 +16404,10 @@ let suite =
       test_generator_rejects_bytestring_bool_function_predicate_arity;
     "generator_rejects_bytestring_bool_function_predicate_bad_bytes" >::
       test_generator_rejects_bytestring_bool_function_predicate_bad_bytes;
+    "generator_rejects_data_bool_function_predicate_arity" >::
+      test_generator_rejects_data_bool_function_predicate_arity;
+    "generator_rejects_data_bool_function_predicate_bad_data" >::
+      test_generator_rejects_data_bool_function_predicate_bad_data;
     "generator_rejects_signature_bool_function_predicate_arity" >::
       test_generator_rejects_signature_bool_function_predicate_arity;
     "generator_rejects_signature_bool_function_predicate_bad_bytes" >::

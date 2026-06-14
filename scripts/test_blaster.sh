@@ -2828,6 +2828,78 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bytestring-bool-function-predicate theorem fixture generation${NC}"
 
+data_bool_function_predicate_src="test/contracts/blaster_data_bool_function_predicate_theorem_test.cabol"
+data_bool_function_predicate_uplc="$TMPDIR/blaster_data_bool_function_predicate_theorem_test.uplc"
+data_bool_function_predicate_project="$TMPDIR/blaster-data-bool-function-predicate"
+data_bool_function_predicate_spec="$data_bool_function_predicate_project/CabolBlaster/Spec.lean"
+data_bool_function_predicate_theorems="$data_bool_function_predicate_project/CabolBlaster/Theorems.lean"
+data_bool_function_predicate_manifest="$data_bool_function_predicate_project/manifest.json"
+
+"$CABOL" compile "$data_bool_function_predicate_src" -o "$data_bool_function_predicate_uplc" --blaster "$data_bool_function_predicate_project" >/dev/null
+
+for path in \
+  "$data_bool_function_predicate_project/lakefile.lean" \
+  "$data_bool_function_predicate_project/lean-toolchain" \
+  "$data_bool_function_predicate_project/CabolBlaster.lean" \
+  "$data_bool_function_predicate_project/artifacts/blaster_data_bool_function_predicate_theorem_test.uplc" \
+  "$data_bool_function_predicate_project/artifacts/blaster_data_bool_function_predicate_theorem_test.flat" \
+  "$data_bool_function_predicate_project/artifacts/blaster_data_bool_function_predicate_theorem_test.single-cbor.hex" \
+  "$data_bool_function_predicate_spec" \
+  "$data_bool_function_predicate_theorems" \
+  "$data_bool_function_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster data-bool-function-predicate artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'import PlutusCore.Data' \
+  'def cabolData_spend_redeemer (ctx : ScriptContext) : Data :=' \
+  'ctx.scriptContextRedeemer' \
+  'def cabolData_function_data_constr_field_data_spend_redeemer__0_ (ctx : ScriptContext) : Data :=' \
+  'cabolDataConstrFieldData (cabolData_spend_redeemer ctx) 0' \
+  'def cabolData_expected_data_of_spend_redeemer (ctx : ScriptContext) : Data :='
+do
+  if ! grep -qF -- "$expected" "$data_bool_function_predicate_spec"; then
+    echo -e "${RED}missing data-bool-function-predicate Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$data_bool_function_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem data_boolean_function_predicates_are_actionable' \
+  'FUNCTION EQUALS-DATA(SPEND-REDEEMER, SPEND-REDEEMER) IS TRUE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-FIELD-DATA(SPEND-REDEEMER, 0), EXPECTED-DATA OF SPEND-REDEEMER) IS FALSE THEN SCRIPT ACCEPTS' \
+  'cabolBoolHolds (equalsData (cabolData_spend_redeemer ctx) (cabolData_spend_redeemer ctx))' \
+  'if equalsData (cabolData_function_data_constr_field_data_spend_redeemer__0_ ctx) (cabolData_expected_data_of_spend_redeemer ctx) then False else True' \
+  'isSuccessful (applied_blaster_data_bool_function_predicate_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$data_bool_function_predicate_theorems"; then
+    echo -e "${RED}missing data-bool-function-predicate Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$data_bool_function_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-DATA-BOOL-FUNCTION-PREDICATE-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_data_bool_function_predicate_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_data_bool_function_predicate_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "FUNCTION EQUALS-DATA(SPEND-REDEEMER, SPEND-REDEEMER) IS TRUE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-FIELD-DATA(SPEND-REDEEMER, 0), EXPECTED-DATA OF SPEND-REDEEMER) IS FALSE THEN SCRIPT ACCEPTS"' \
+  '"leanName": "data_boolean_function_predicates_are_actionable"'
+do
+  if ! grep -qF -- "$expected" "$data_bool_function_predicate_manifest"; then
+    echo -e "${RED}missing data-bool-function-predicate manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$data_bool_function_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster data-bool-function-predicate theorem fixture generation${NC}"
+
 signature_bool_function_predicate_src="test/contracts/blaster_signature_bool_function_predicate_theorem_test.cabol"
 signature_bool_function_predicate_uplc="$TMPDIR/blaster_signature_bool_function_predicate_theorem_test.uplc"
 signature_bool_function_predicate_project="$TMPDIR/blaster-signature-bool-function-predicate"

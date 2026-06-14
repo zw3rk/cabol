@@ -2232,7 +2232,13 @@ dependencies.
   first-class `DatumHash` operands for `WITH DATUM-HASH ...` predicates.
   Selected `DATUM` constants lower as `Data.B` operands for raw `Data`
   theorem predicates such as
-  `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`.
+  `CURRENT-REDEEMER DATA-FIELD N EQUAL TO ...`. Data boolean theorem
+  predicates now support `FUNCTION EQ-DATA`, `FUNCTION EQUALS-DATA`,
+  and `FUNCTION DATA-EQUALS` over raw `Data` operands, including nested
+  `FUNCTION DATA-CONSTR-FIELD-DATA(...)`, through the explicit
+  `IS TRUE` / `IS FALSE` theorem shape; the
+  `blaster_data_bool_function_predicate_theorem_test` fixture is in
+  strict smoke coverage and reaches Blaster `Valid`.
   Selected address constants via
   `SELECT ... ASSIGN TO ADDRESS AT SCRIPT-HASH ...` and
   `SELECT ... ASSIGN TO ADDRESS AT KEY-HASH ...` lower as full Plutus
