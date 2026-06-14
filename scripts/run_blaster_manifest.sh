@@ -70,50 +70,57 @@ if [ -z "$PYTHON3" ]; then
   exit 1
 fi
 
-readarray -t manifest_targets < <("$PYTHON3" - "$manifest" <<'PY'
+manifest_tmp=$(mktemp -d)
+trap 'rm -rf "$manifest_tmp"' EXIT
+
+manifest_targets_file="$manifest_tmp/build-targets"
+manifest_allowed_targets_file="$manifest_tmp/allowed-targets"
+
+"$PYTHON3" - "$manifest" "$manifest_targets_file" "$manifest_allowed_targets_file" <<'PY'
 import json
 import sys
 
-path = sys.argv[1]
-with open(path, "r", encoding="utf-8") as handle:
-    manifest = json.load(handle)
-
-targets = manifest.get("lean", {}).get("buildTargets")
-if not isinstance(targets, list) or not targets:
-    raise SystemExit("manifest lean.buildTargets is missing or empty")
-
-for target in targets:
-    if not isinstance(target, str) or not target:
-        raise SystemExit("manifest lean.buildTargets must contain non-empty strings")
-    print(target)
-PY
-)
-
-readarray -t manifest_allowed_targets < <("$PYTHON3" - "$manifest" <<'PY'
-import json
-import sys
-
-path = sys.argv[1]
-with open(path, "r", encoding="utf-8") as handle:
-    manifest = json.load(handle)
+path, targets_path, allowed_targets_path = sys.argv[1:]
+try:
+    with open(path, "r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+except json.JSONDecodeError as exc:
+    raise SystemExit(f"invalid Blaster manifest JSON: {exc}")
+except OSError as exc:
+    raise SystemExit(f"unable to read Blaster manifest: {exc}")
 
 lean = manifest.get("lean", {})
+if not isinstance(lean, dict):
+    raise SystemExit("manifest lean must be an object")
+
 targets = lean.get("buildTargets")
 if not isinstance(targets, list) or not targets:
     raise SystemExit("manifest lean.buildTargets is missing or empty")
 
+build_targets = []
 for target in targets:
     if not isinstance(target, str) or not target:
         raise SystemExit("manifest lean.buildTargets must contain non-empty strings")
-    print(target)
+    build_targets.append(target)
 
 root_target = lean.get("rootTarget")
+allowed_targets = list(build_targets)
 if root_target is not None:
     if not isinstance(root_target, str) or not root_target:
         raise SystemExit("manifest lean.rootTarget must be a non-empty string")
-    print(root_target)
+    allowed_targets.append(root_target)
+
+with open(targets_path, "w", encoding="utf-8") as handle:
+    for target in build_targets:
+        print(target, file=handle)
+
+with open(allowed_targets_path, "w", encoding="utf-8") as handle:
+    for target in allowed_targets:
+        print(target, file=handle)
 PY
-)
+
+readarray -t manifest_targets < "$manifest_targets_file"
+readarray -t manifest_allowed_targets < "$manifest_allowed_targets_file"
 
 if [ "$#" -gt 0 ]; then
   targets=("$@")

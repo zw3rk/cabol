@@ -1386,7 +1386,10 @@ Current 2026-06-05 syntax / maintenance round:
     falls back to `nix develop ... --command lake` when ambient `lake`
     is unavailable. Target overrides are checked against
     `lean.buildTargets` and `lean.rootTarget` unless explicitly
-    bypassed for local experiments.
+    bypassed for local experiments. The runner now parses
+    `manifest.json` once up front and reports malformed JSON as an
+    explicit manifest error, instead of printing Python tracebacks or
+    falling through to an empty-target diagnostic.
     It also records `proofPreparation.recursiveUplc`,
     `proofPreparation.recursiveListWalker`, and
     `proofPreparation.preparedPhase`; generated `Prepared.lean` carries

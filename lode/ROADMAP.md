@@ -447,7 +447,9 @@ target overrides, per-Lake-command timeout, and the same `nix develop
 ... --command lake` fallback used by the strict Blaster test path.
 Target overrides are rejected unless they are declared by
 `lean.buildTargets` or `lean.rootTarget`, keeping proof automation tied
-to generated manifest metadata.
+to generated manifest metadata. The runner parses `manifest.json` once
+up front and reports malformed JSON as an explicit manifest error,
+without falling through to a misleading empty-target diagnostic.
 The optional Lake phase in `scripts/test_blaster.sh` and the required
 Lake phase in `scripts/test_blaster_smoke_strict.sh` both delegate to
 that runner, so test gates and external proof automation use the same

@@ -85,4 +85,20 @@ fi
 bad_output=$(cat "$tmpdir/bad.out")
 assert_contains "$bad_output" "manifest lean.buildTargets is missing or empty"
 
+invalid_project="$tmpdir/invalid-project"
+mkdir -p "$invalid_project"
+printf '{bad json\n' > "$invalid_project/manifest.json"
+
+if BLASTER_RUN_DRY_RUN=1 "$RUNNER" "$invalid_project" >"$tmpdir/invalid.out" 2>&1; then
+  fail "runner accepted invalid manifest JSON"
+fi
+invalid_output=$(cat "$tmpdir/invalid.out")
+assert_contains "$invalid_output" "invalid Blaster manifest JSON:"
+if [[ "$invalid_output" == *"Traceback"* ]]; then
+  fail "runner printed a Python traceback for invalid manifest JSON"
+fi
+if [[ "$invalid_output" == *"no Blaster Lake targets selected"* ]]; then
+  fail "runner hid invalid manifest JSON behind an empty-target error"
+fi
+
 echo -e "${GREEN}✓ CABOL Blaster manifest runner${NC}"
