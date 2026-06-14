@@ -1227,6 +1227,8 @@ blaster_field_operand:
       | [record] -> OpQualified (field, record)
       | _ -> OpQualifiedMulti (field, rest)
     }
+  | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
+    { OpFunctionCall (fname, args) }
 
 blaster_integer_comparison:
   | IS LESS_THAN { LessThan }

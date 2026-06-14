@@ -125,6 +125,12 @@ build_smoke \
   "$TMPDIR/blaster-signature-predicate-accepts-smoke"
 
 build_smoke \
+  "function-pubkey-hash-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
+  "blaster_function_pubkey_hash_theorem_test" \
+  "$TMPDIR/blaster-function-pubkey-hash-predicate-accepts-smoke"
+
+build_smoke \
   "output-count-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_output_count_predicate_accepts_theorem_test.cabol" \
   "blaster_output_count_predicate_accepts_theorem_test" \

@@ -1219,6 +1219,7 @@ Current 2026-06-05 syntax / maintenance round:
     The strict smoke script
     proves the deadline/time-range acceptance, predicate-only
     validity-range antecedent acceptance, transaction-signature
+    predicate acceptance, function-derived public-key-hash signature
     predicate acceptance, output-count predicate acceptance,
     output datum-field predicate acceptance,
     redeemer-tag acceptance,
@@ -1426,9 +1427,9 @@ Current 2026-06-05 syntax / maintenance round:
     missing-field or missing-binding error. Supported byte-string hash
     calls (`SHA-256` / `SHA2-256`, `SHA3-256`, `BLAKE2B-224`,
     `BLAKE2B-256`, and `KECCAK-256`) now lower to generated Lean
-    helpers when used as bytes, `TOKEN-NAME`, `SCRIPT-HASH`, or
-    `DATUM-HASH` theorem operands, with one byte-compatible argument
-    validated through the same source-span path. `FUNCTION
+    helpers when used as bytes, `PUBKEY-HASH`, `TOKEN-NAME`,
+    `SCRIPT-HASH`, or `DATUM-HASH` theorem operands, with one
+    byte-compatible argument validated through the same source-span path. `FUNCTION
     SERIALISE-DATA(...)` now lowers in
     those same byte-string theorem operand positions by validating one
     Data-compatible argument and emitting a generated wrapper over

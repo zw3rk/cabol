@@ -2093,6 +2093,72 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster function-token-name theorem fixture generation${NC}"
 
+function_pubkey_hash_src="test/contracts/blaster_function_pubkey_hash_theorem_test.cabol"
+function_pubkey_hash_uplc="$TMPDIR/blaster_function_pubkey_hash_theorem_test.uplc"
+function_pubkey_hash_project="$TMPDIR/blaster-function-pubkey-hash"
+function_pubkey_hash_spec="$function_pubkey_hash_project/CabolBlaster/Spec.lean"
+function_pubkey_hash_theorems="$function_pubkey_hash_project/CabolBlaster/Theorems.lean"
+function_pubkey_hash_manifest="$function_pubkey_hash_project/manifest.json"
+
+"$CABOL" compile "$function_pubkey_hash_src" -o "$function_pubkey_hash_uplc" --blaster "$function_pubkey_hash_project" >/dev/null
+
+for path in \
+  "$function_pubkey_hash_project/lakefile.lean" \
+  "$function_pubkey_hash_project/lean-toolchain" \
+  "$function_pubkey_hash_project/CabolBlaster.lean" \
+  "$function_pubkey_hash_project/artifacts/blaster_function_pubkey_hash_theorem_test.uplc" \
+  "$function_pubkey_hash_project/artifacts/blaster_function_pubkey_hash_theorem_test.flat" \
+  "$function_pubkey_hash_project/artifacts/blaster_function_pubkey_hash_theorem_test.single-cbor.hex" \
+  "$function_pubkey_hash_spec" \
+  "$function_pubkey_hash_theorems" \
+  "$function_pubkey_hash_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster function-pubkey-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=' \
+  'blake2b_224 (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolBytes_beneficiary_pkh (ctx : ScriptContext) : CurrencySymbol :='
+do
+  if ! grep -qF -- "$expected" "$function_pubkey_hash_spec"; then
+    echo -e "${RED}missing function-pubkey-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_pubkey_hash_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem function_pubkey_hash_predicate_implies_accepts' \
+  'TRANSACTION SIGNED BY FUNCTION BLAKE2B-224(BENEFICIARY-PKH) THEN SCRIPT ACCEPTS' \
+  'cabolTxSignedBy (cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_ ctx) ctx ->'
+do
+  if ! grep -qF -- "$expected" "$function_pubkey_hash_theorems"; then
+    echo -e "${RED}missing function-pubkey-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_pubkey_hash_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-FUNCTION-PUBKEY-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_function_pubkey_hash_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_function_pubkey_hash_theorem_test.cabol"' \
+  '"conclusion": "TRANSACTION SIGNED BY FUNCTION BLAKE2B-224(BENEFICIARY-PKH) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "function_pubkey_hash_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$function_pubkey_hash_manifest"; then
+    echo -e "${RED}missing function-pubkey-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$function_pubkey_hash_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster function-pubkey-hash theorem fixture generation${NC}"
+
 output_asset_predicate_src="test/contracts/blaster_output_asset_predicate_accepts_theorem_test.cabol"
 output_asset_predicate_uplc="$TMPDIR/blaster_output_asset_predicate_accepts_theorem_test.uplc"
 output_asset_predicate_project="$TMPDIR/blaster-output-asset-predicate-accepts"
@@ -14642,6 +14708,10 @@ echo -e "${GREEN}✓ Blaster Lake function-datum-hash spec/obligations build${NC
 run_lake_project_targets "$function_token_name_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake function-token-name spec/obligations build${NC}"
+
+run_lake_project_targets "$function_pubkey_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake function-pubkey-hash spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 

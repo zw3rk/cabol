@@ -493,9 +493,9 @@ explicit "not yet supported by Blaster theorem lowering" diagnostic
 instead of treating them as a missing linkage field or selected
 binding. Supported byte-string hash calls (`SHA-256` / `SHA2-256`,
 `SHA3-256`, `BLAKE2B-224`, `BLAKE2B-256`, and `KECCAK-256`) now lower
-to generated Lean helpers when used as bytes, `TOKEN-NAME`,
-`SCRIPT-HASH`, or `DATUM-HASH` theorem operands; the helper validates one
-byte-compatible argument and imports
+to generated Lean helpers when used as bytes, `PUBKEY-HASH`,
+`TOKEN-NAME`, `SCRIPT-HASH`, or `DATUM-HASH` theorem operands; the
+helper validates one byte-compatible argument and imports
 `PlutusCore.Crypto.Hash`. `FUNCTION SERIALISE-DATA(...)` now lowers in
 those same byte-string theorem operand positions by validating one
 Data-compatible argument and emitting a generated wrapper over
@@ -1206,6 +1206,7 @@ reaches Blaster `Valid` under Lake. This adds strict proof coverage for
 the top-level current-voter linkage binding.
 The strict smoke script proves the
 deadline/time-range acceptance, predicate-only validity-range antecedent
+acceptance, function-derived public-key-hash signature predicate
 acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
 redeemer-field integer-comparison acceptance, whole-redeemer equality

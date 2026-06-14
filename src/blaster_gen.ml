@@ -3287,38 +3287,6 @@ let validate_unsupported_operand_for_theorem program theorem ~operand ~expected 
                 (show_operand operand)
                 expected))
 
-let validate_pubkey_operand program theorem operand =
-  match operand with
-  | OpLiteral _ -> ()
-  | OpInteger _ ->
-      fail_theorem_operand_validation theorem
-        (Printf.sprintf
-           "operand %s is used as PubKeyHash, but integer literals are not public key hashes"
-           (show_operand operand))
-  | _ ->
-      (match selected_key_hash_operand_name program operand with
-       | Some _ -> ()
-       | None ->
-           (match validate_theorem_field_for_operand program theorem operand with
-            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-            | Some { theorem_field_kind; _ } ->
-                validate_field_kind_for_theorem theorem ~operand
-                  ~expected:"PubKeyHash" theorem_field_kind
-            | None ->
-                (match external_parameter_kind_of_theorem theorem.node operand with
-                 | Some BlasterParameterPubKeyHash -> ()
-                 | Some kind ->
-                     validate_external_parameter_for_theorem theorem ~operand
-                       ~expected:"PubKeyHash" kind
-                 | None ->
-                     (match selected_binding_kind_of_operand program operand with
-                      | Some selected_kind ->
-                          validate_selected_kind_for_theorem theorem ~operand
-                            ~expected:"PubKeyHash" selected_kind
-                      | None ->
-                          validate_unsupported_operand_for_theorem program theorem ~operand
-                            ~expected:"PubKeyHash"))))
-
 let validate_data_like_function_argument program theorem operand =
   match operand with
   | OpLiteral _ | OpInteger _ -> ()
@@ -3409,6 +3377,41 @@ and validate_bytes_operand program theorem operand =
                  | None ->
                      validate_unsupported_operand_for_theorem program theorem ~operand
                        ~expected:"bytes"))))
+
+let validate_pubkey_operand program theorem operand =
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as PubKeyHash, but integer literals are not public key hashes"
+           (show_operand operand))
+  | OpFunctionCall (name, args) ->
+      validate_hash_function_operand program theorem ~operand
+        ~expected:"PubKeyHash" name args
+  | _ ->
+      (match selected_key_hash_operand_name program operand with
+       | Some _ -> ()
+       | None ->
+           (match validate_theorem_field_for_operand program theorem operand with
+            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+            | Some { theorem_field_kind; _ } ->
+                validate_field_kind_for_theorem theorem ~operand
+                  ~expected:"PubKeyHash" theorem_field_kind
+            | None ->
+                (match external_parameter_kind_of_theorem theorem.node operand with
+                 | Some BlasterParameterPubKeyHash -> ()
+                 | Some kind ->
+                     validate_external_parameter_for_theorem theorem ~operand
+                       ~expected:"PubKeyHash" kind
+                 | None ->
+                     (match selected_binding_kind_of_operand program operand with
+                      | Some selected_kind ->
+                          validate_selected_kind_for_theorem theorem ~operand
+                            ~expected:"PubKeyHash" selected_kind
+                      | None ->
+                          validate_unsupported_operand_for_theorem program theorem ~operand
+                            ~expected:"PubKeyHash"))))
 
 let validate_token_name_operand program theorem operand =
   match operand with
@@ -4001,6 +4004,11 @@ let spec_source ~program =
     pkhs
     |> List.map (fun operand ->
          match selected_key_hash_operand_name program operand, operand with
+         | _, OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : PubKeyHash :=\n  %s"
+               (placeholder_pubkey_operand_name operand)
+               (lean_byte_function_expr name args)
          | Some _, OpIdentifier id ->
              let hash =
                match find_selected_key_hash program id with
@@ -4508,7 +4516,7 @@ let spec_source ~program =
   let generated_decls =
     [ external_parameter_decls; selected_reference_input_decls; filter_data_decls;
       data_decls; filter_bytes_decls; filter_token_name_decls; filter_int_decls;
-      pkh_decls; bytes_decls; token_name_decls; script_hash_decls;
+      bytes_decls; pkh_decls; token_name_decls; script_hash_decls;
       datum_hash_decls; int_decls; selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
