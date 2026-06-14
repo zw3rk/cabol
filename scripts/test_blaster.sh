@@ -1086,6 +1086,103 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-datum-field-predicate-accepts theorem fixture generation${NC}"
 
+script_hash_datum_field_predicate_src="test/contracts/blaster_script_hash_datum_field_predicate_accepts_theorem_test.cabol"
+script_hash_datum_field_predicate_uplc="$TMPDIR/blaster_script_hash_datum_field_predicate_accepts_theorem_test.uplc"
+script_hash_datum_field_predicate_project="$TMPDIR/blaster-script-hash-datum-field-predicate-accepts"
+script_hash_datum_field_predicate_spec="$script_hash_datum_field_predicate_project/CabolBlaster/Spec.lean"
+script_hash_datum_field_predicate_theorems="$script_hash_datum_field_predicate_project/CabolBlaster/Theorems.lean"
+script_hash_datum_field_predicate_manifest="$script_hash_datum_field_predicate_project/manifest.json"
+
+"$CABOL" compile "$script_hash_datum_field_predicate_src" -o "$script_hash_datum_field_predicate_uplc" --blaster "$script_hash_datum_field_predicate_project" >/dev/null
+
+for path in \
+  "$script_hash_datum_field_predicate_project/lakefile.lean" \
+  "$script_hash_datum_field_predicate_project/lean-toolchain" \
+  "$script_hash_datum_field_predicate_project/CabolBlaster.lean" \
+  "$script_hash_datum_field_predicate_project/artifacts/blaster_script_hash_datum_field_predicate_accepts_theorem_test.uplc" \
+  "$script_hash_datum_field_predicate_project/artifacts/blaster_script_hash_datum_field_predicate_accepts_theorem_test.flat" \
+  "$script_hash_datum_field_predicate_project/artifacts/blaster_script_hash_datum_field_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$script_hash_datum_field_predicate_spec" \
+  "$script_hash_datum_field_predicate_theorems" \
+  "$script_hash_datum_field_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster script-hash-datum-field-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem output_script_hash_datum_field_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'theorem output_script_hash_datum_field_tag_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 2 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (0) ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'theorem input_script_hash_datum_field_predicate_implies_accepts' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 3 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner ctx) ctx.scriptContextTxInfo.txInfoInputs) (3) ->' \
+  'theorem input_script_hash_datum_field_tag_predicate_implies_accepts' \
+  'INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 4 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (0) ctx.scriptContextTxInfo.txInfoInputs) (4) ->' \
+  'theorem reference_input_script_hash_datum_field_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 5 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (5) ->' \
+  'theorem reference_input_script_hash_datum_field_tag_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 6 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldConstrTagCount cabolScriptHash_pool_script 0 (0) ctx.scriptContextTxInfo.txInfoReferenceInputs) (6) ->' \
+  'isSuccessful (applied_blaster_script_hash_datum_field_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$script_hash_datum_field_predicate_theorems"; then
+    echo -e "${RED}missing script-hash-datum-field-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_datum_field_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolData_expected_owner (ctx : ScriptContext) : Data :=' \
+  'Data.B "owner"' \
+  'def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : TxOut) : Bool :=' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolOutputsAtScriptHashDatumFieldConstrTagCount' \
+  'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolInputsAtScriptHashDatumFieldConstrTagCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$script_hash_datum_field_predicate_spec"; then
+    echo -e "${RED}missing script-hash-datum-field-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_datum_field_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-SCRIPT-HASH-DATUM-FIELD-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_script_hash_datum_field_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OUTPUT-SCRIPT-HASH-DATUM-FIELD-PREDICATE-IMPLIES-ACCEPTS", "OUTPUT-SCRIPT-HASH-DATUM-FIELD-TAG-PREDICATE-IMPLIES-ACCEPTS", "INPUT-SCRIPT-HASH-DATUM-FIELD-PREDICATE-IMPLIES-ACCEPTS", "INPUT-SCRIPT-HASH-DATUM-FIELD-TAG-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-SCRIPT-HASH-DATUM-FIELD-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-SCRIPT-HASH-DATUM-FIELD-TAG-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_script_hash_datum_field_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 CONSTR-TAG IS 0 COUNT 6 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "output_script_hash_datum_field_predicate_implies_accepts"' \
+  '"leanName": "reference_input_script_hash_datum_field_tag_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$script_hash_datum_field_predicate_manifest"; then
+    echo -e "${RED}missing script-hash-datum-field-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$script_hash_datum_field_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster script-hash-datum-field-predicate-accepts theorem fixture generation${NC}"
+
 output_datum_from_predicate_src="test/contracts/blaster_output_datum_from_predicate_accepts_theorem_test.cabol"
 output_datum_from_predicate_uplc="$TMPDIR/blaster_output_datum_from_predicate_accepts_theorem_test.uplc"
 output_datum_from_predicate_project="$TMPDIR/blaster-output-datum-from-predicate-accepts"
@@ -12798,6 +12895,10 @@ echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec/obligations build${NC}"
 run_lake_project_targets "$outputs_datum_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script datum-field spec/obligations build${NC}"
+
+run_lake_project_targets "$script_hash_datum_field_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake script-hash-datum-field-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_datum_from_project" CabolBlaster.Spec CabolBlaster.Obligations
 
