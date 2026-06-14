@@ -92,12 +92,14 @@ external theorem parameters are available inside a `THEOREM` block as
 `BYTESTRING`, `TOKEN-NAME`, `INTEGER`, `DATA`, `ADDRESS`,
 `SCRIPT-HASH`, and `UTXO-REFERENCE`; these lower to explicit
 `opaque` Lean declarations and are recorded in `manifest.json` with
-source usage, generated Lean name, and Lean type, while undeclared
-unresolved operands remain actionable generator errors. `ADDRESS`
-parameters intentionally record Lean type `Data` because the generated
-address predicates decode the address from Plutus `Data`. Generated
-Blaster project READMEs include the same source usage and Lean
-name/type mapping in a `Theorem Parameters` runbook section.
+source usage, generated Lean name, and Lean type both in per-theorem
+source entries and in the top-level `theoremParameters` registry,
+while undeclared unresolved operands remain actionable generator
+errors. `ADDRESS` parameters intentionally record Lean type `Data`
+because the generated address predicates decode the address from
+Plutus `Data`. Generated Blaster project READMEs include the same
+source usage and Lean name/type mapping in a `Theorem Parameters`
+runbook section.
 Validity-window
 predicates cover `VALIDITY-RANGE START IS AFTER ...`,
 `VALIDITY-RANGE START IS BEFORE ...`,
@@ -391,8 +393,9 @@ metadata under `sourceTheorems` (source location, source purpose,
 whether that purpose was explicit or defaulted from the contract,
 `ASSUME VALID LEDGER CONTEXT` status, accepts-implies vs
 predicates-imply-accepts direction, conclusion text, and predicate
-text), records the prepared module as `lean.prepared`, records the
-obligations module as
+text), records unique explicit theorem parameter metadata under
+`theoremParameters`, records the prepared module as `lean.prepared`,
+records the obligations module as
 `lean.obligations`, and the generated package root `CabolBlaster.lean`
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
 `Diagnostics`. It also records the Lake module build targets under

@@ -468,13 +468,14 @@ Current 2026-06-05 syntax / maintenance round:
     `ADDRESS`, `SCRIPT-HASH`, and `UTXO-REFERENCE`; declared
     parameters lower to explicit `opaque` Lean declarations and are
     recorded in `manifest.json` with their source `usage`, generated
-    `leanName`, and Lean type. `ADDRESS` remains a semantic source
-    usage but records Lean type `Data`, matching the address predicate
-    helper representation. Generated Blaster project READMEs include a
-    `Theorem Parameters` section with the same source usage and Lean
-    name/type mapping for human proof runbooks. Undeclared
-    unresolved-operand errors name the source theorem and include the
-    theorem block's CABOL source span.
+    `leanName`, and Lean type both in each source theorem entry and in
+    the top-level `theoremParameters` registry. `ADDRESS` remains a
+    semantic source usage but records Lean type `Data`, matching the
+    address predicate helper representation. Generated Blaster project
+    READMEs include a `Theorem Parameters` section with the same
+    source usage and Lean name/type mapping for human proof runbooks.
+    Undeclared unresolved-operand errors name the source theorem and
+    include the theorem block's CABOL source span.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on
@@ -1333,7 +1334,8 @@ Current 2026-06-05 syntax / maintenance round:
     that purpose was explicit or defaulted from the contract, `ASSUME
     VALID LEDGER CONTEXT` status, accepts-implies vs
     predicates-imply-accepts direction, conclusion text, and predicate
-    text), records the prepared module as
+    text), records unique explicit theorem parameter metadata under
+    `theoremParameters`, records the prepared module as
     `lean.prepared`, records the obligations module as
     `lean.obligations`, and generated `CabolBlaster.lean` imports
     `Spec`, `Prepared`, `Obligations`, `Theorems`, and `Diagnostics`.

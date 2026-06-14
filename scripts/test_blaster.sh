@@ -532,6 +532,7 @@ for expected in \
   '"prepFuel": 10000' \
   '"solverTimeoutSeconds": 10' \
   '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]' \
+  '"theoremParameters": []' \
   '"theoremDeclarations": [' \
   '"leanName": "accept_success_is_true"' \
   '"obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"'
@@ -811,6 +812,7 @@ require_text "$external_parameters_obligations" "external-parameters Obligations
 require_text "$external_parameters_manifest" "external-parameters manifest" \
   '"contract": "BLASTER-EXTERNAL-PARAMETERS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_external_parameters_theorem_test.single-cbor.hex"' \
+  '"theoremParameters": [{' \
   '"parameters": [{' \
   '"name": "EXPECTED-SIGNER"' \
   '"usage": "PUBKEY-HASH"' \

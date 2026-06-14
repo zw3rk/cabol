@@ -8631,6 +8631,15 @@ let test_generated_external_parameter_theorem _ =
     "cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains obligations
     "cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx";
+  assert_contains manifest {|"theoremParameters": [{|};
+  assert_contains manifest {|"name": "EXPECTED-SIGNER"|};
+  assert_contains manifest {|"usage": "PUBKEY-HASH"|};
+  assert_contains manifest {|"leanName": "cabolPubKeyHash_expected_signer"|};
+  assert_contains manifest {|"leanType": "PubKeyHash"|};
+  assert_contains manifest {|"name": "BENEFICIARY-ADDRESS"|};
+  assert_contains manifest {|"usage": "ADDRESS"|};
+  assert_contains manifest {|"leanName": "cabolData_beneficiary_address"|};
+  assert_contains manifest {|"leanType": "Data"|};
   assert_contains manifest {|"parameters": [{|};
   assert_contains manifest {|"name": "EXPECTED-SIGNER"|};
   assert_contains manifest {|"usage": "PUBKEY-HASH"|};
@@ -9408,6 +9417,7 @@ let test_generated_manifest_records_blaster_pins _ =
     {|"rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"|};
   assert_contains manifest {|"theoremDeclarations": [|};
   assert_contains manifest {|"leanName": "accept_success_is_true"|};
+  assert_contains manifest {|"theoremParameters": []|};
   assert_contains manifest {|"sourceTheorems": [|};
   assert_contains manifest {|"forPurpose": "SPENDING"|};
   assert_contains manifest {|"forPurposeSource": "explicit"|};
