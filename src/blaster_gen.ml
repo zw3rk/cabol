@@ -2704,6 +2704,7 @@ def %sAssetPresentInValue (cs : CurrencySymbol) (name : TokenName) : Value -> Bo
   | _ :: rest => %sAssetPresentInValue cs name rest
 
 def %sOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=
+  let _ctx := ctx
   %s
 
 def %sDatumFromList (scriptHash : ScriptHash) (ctx : ScriptContext) : List TxInInfo -> Option Data

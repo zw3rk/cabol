@@ -64,8 +64,12 @@ grouped `TxOutRef` fields from its inline datum. Filter operands that
 depend on selected reference-input fields or whole selected
 reference-input records are rejected to avoid circular selector
 definitions. Whole selected reference-input datum equality is covered
-by a generated Blaster project fixture in addition to focused generator
-unit tests. Certifying
+by generated Blaster project fixtures, including a
+predicate-implies-accepts fixture, in addition to focused generator
+unit tests. A 2026-06-14 focused strict proof probe for that predicate
+fixture built `CabolBlaster.Spec` and then stalled in
+`CabolBlaster.Prepared`, so keep it out of the strict smoke set until
+the preparation path improves. Certifying
 `CERTIFICATE` / `*-CERTIFICATE` theorem operands are decoder-backed
 from the current certificate in `ScriptInfo`; proposing
 `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and `PROPOSAL` /

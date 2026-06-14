@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 294 unit/regression test contracts in
+2 at top-level + 295 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -243,8 +243,12 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed filter operands; filters that depend on selected
     reference-input fields or whole selected reference-input records
     are rejected to avoid circular selector definitions. Whole selected
-    reference-input datum equality is covered by a generated Blaster
-    project fixture, not only by generator unit tests. Theorem predicates can also assert
+    reference-input datum equality is covered by generated Blaster
+    project fixtures, including a predicate-implies-accepts fixture,
+    not only by generator unit tests. A 2026-06-14 focused strict
+    proof probe for that predicate fixture built `CabolBlaster.Spec`
+    and then stalled in `CabolBlaster.Prepared`, so it is intentionally
+    not part of the strict smoke set yet. Theorem predicates can also assert
     threshold transaction signatures with
     `TRANSACTION SIGNED BY signer-0, signer-1, ... AT LEAST n`,
     decoding signer fields as `PubKeyHash` and the threshold as an
