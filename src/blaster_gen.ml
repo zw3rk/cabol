@@ -1476,6 +1476,11 @@ let is_serialise_data_function_name name =
       true
   | _ -> false
 
+let is_data_constr_tag_function_name name =
+  match String.uppercase_ascii name with
+  | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
+  | _ -> false
+
 let show_blaster_parameter_kind = function
   | BlasterParameterPubKeyHash -> "PUBKEY-HASH"
   | BlasterParameterBytes -> "BYTESTRING"
@@ -1575,6 +1580,21 @@ let lean_data_operand operand =
   | OpLiteral s -> "Data.B " ^ lean_string s
   | OpInteger n -> "Data.I " ^ string_of_int n
   | _ -> placeholder_data_operand_name operand ^ " ctx"
+
+let lean_integer_function_expr name args =
+  match is_data_constr_tag_function_name name, args with
+  | true, [arg] ->
+      Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
+  | true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
+           name)
+  | false, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+           name)
 
 let lean_byte_function_expr name args =
   match lean_hash_function_name name, is_serialise_data_function_name name, args with
@@ -2739,6 +2759,14 @@ let rec function_argument_placeholders operands =
               (nested_bytes @ bytes,
                List.concat_map data_placeholders_of_operand args
                @ nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when is_data_constr_tag_function_name name ->
+              let nested_bytes, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               List.concat_map data_placeholders_of_operand args
+               @ nested_datas @ datas)
           | _ -> (bytes, datas))
        ([], [])
 
@@ -3477,6 +3505,19 @@ let validate_token_name_operand program theorem operand =
 let validate_integer_operand program theorem operand =
   match operand with
   | OpInteger _ -> ()
+  | OpFunctionCall (name, args) ->
+      if is_data_constr_tag_function_name name then
+        if List.length args <> 1 then
+          fail_theorem_operand_validation theorem
+            (Printf.sprintf
+               "operand %s is used as Integer, but FUNCTION %s expects 1 argument when used as an integer theorem operand"
+               (show_operand operand)
+               name)
+        else
+          List.iter (validate_data_like_function_argument program theorem) args
+      else
+        validate_unsupported_operand_for_theorem program theorem ~operand
+          ~expected:"Integer"
   | _ ->
       (match operand with
        | OpIdentifier id ->
@@ -4010,8 +4051,17 @@ let spec_source ~program =
   let datum_function_bytes, datum_function_datas =
     function_argument_placeholders datum_hashes
   in
-  let bytes = unique_operands (bytes @ datum_function_bytes) in
-  let datas = unique_operands (datas @ datum_function_datas) in
+  let integer_function_bytes, integer_function_datas =
+    function_argument_placeholders ints
+  in
+  let bytes =
+    unique_operands
+      (bytes @ datum_function_bytes @ integer_function_bytes)
+  in
+  let datas =
+    unique_operands
+      (datas @ datum_function_datas @ integer_function_datas)
+  in
   let selected_utxo_needed name =
     List.exists
       (function OpIdentifier id -> same_identifier id name | _ -> false)
@@ -4357,6 +4407,12 @@ let spec_source ~program =
           | _ -> ());
          match operand with
          | OpInteger _ -> None
+         | OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : Integer :=\n  %s"
+               (placeholder_integer_operand_name operand)
+               (lean_integer_function_expr name args)
+             |> Option.some
          | _ ->
          (match external_parameter_kind_of_operand program operand with
          | Some BlasterParameterInteger -> None
@@ -4746,6 +4802,11 @@ def cabolSerialiseData (d : Data) : CurrencySymbol :=
   match PlutusCore.Cbor.encodeData d with
   | some bytes => { data := bytes }
   | none => ""
+
+def cabolDataConstrTag (data : Data) : Integer :=
+  match data with
+  | Data.Constr tag _ => tag
+  | _ => 0
 
 %s
 

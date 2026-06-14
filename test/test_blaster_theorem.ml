@@ -798,6 +798,20 @@ END-THEOREM.
 
 |}
 
+let integer_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INTEGER-FUNCTION-OPERAND-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER CONSTR-TAG IS
+           FUNCTION DATA-CONSTR-TAG(VESTING-REDEEMER).
+END-THEOREM.
+
+|}
+
 let unsupported_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -855,6 +869,20 @@ END-THEOREM.
 
 |}
 
+let unsupported_integer_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM UNSUPPORTED-INTEGER-FUNCTION-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION NOT-A-BUILTIN(VESTING-REDEEMER).
+END-THEOREM.
+
+|}
+
 let serialise_data_arity_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -865,6 +893,19 @@ THEOREM SERIALISE-DATA-ARITY-IS-ACTIONABLE.
    IF SCRIPT ACCEPTS
       THEN OUTPUTS AT SCRIPT-HASH FUNCTION SERIALISE-DATA()
            COUNT 1.
+END-THEOREM.
+
+|}
+
+let data_constr_tag_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM DATA-CONSTR-TAG-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER FUNCTION DATA-CONSTR-TAG().
 END-THEOREM.
 
 |}
@@ -10404,6 +10445,26 @@ let test_generator_lowers_hash_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolPubKeyHash_function_blake2b_224_beneficiary_pkh_"
 
+let test_generator_lowers_integer_function_theorem_operand _ =
+  let program = parse integer_function_theorem_operand_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_integer_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolDataConstrTag (data : Data) : Integer :=\n  match data with\n  | Data.Constr tag _ => tag\n  | _ => 0";
+  assert_contains spec
+    "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer";
+  assert_contains spec
+    "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_vesting_redeemer ctx)";
+  assert_contains lean
+    "cabolCurrentRedeemerConstrTagIs (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_function_data_constr_tag_vesting_redeemer_"
+
 let test_generator_rejects_unsupported_function_theorem_operand _ =
   let program = parse unsupported_function_theorem_operand_contract in
   assert_failure_contains
@@ -10434,10 +10495,22 @@ let test_generator_rejects_unsupported_function_pubkey_hash_operand _ =
     "Blaster theorem UNSUPPORTED-FUNCTION-PUBKEY-HASH-IS-ACTIONABLE: operand FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH) is used as PubKeyHash, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_unsupported_integer_function_operand _ =
+  let program = parse unsupported_integer_function_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem UNSUPPORTED-INTEGER-FUNCTION-IS-ACTIONABLE: operand FUNCTION NOT-A-BUILTIN(VESTING-REDEEMER) is used as Integer, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_serialise_data_arity_theorem_operand _ =
   let program = parse serialise_data_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem SERIALISE-DATA-ARITY-IS-ACTIONABLE: operand FUNCTION SERIALISE-DATA() is used as ScriptHash, but FUNCTION SERIALISE-DATA expects 1 argument when used as a byte-string theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_data_constr_tag_arity_theorem_operand _ =
+  let program = parse data_constr_tag_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem DATA-CONSTR-TAG-ARITY-IS-ACTIONABLE: operand FUNCTION DATA-CONSTR-TAG() is used as Integer, but FUNCTION DATA-CONSTR-TAG expects 1 argument when used as an integer theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_raw_data_as_integer_operand _ =
@@ -14455,6 +14528,8 @@ let suite =
       test_generator_rejects_missing_theorem_operand;
     "generator_lowers_hash_function_theorem_operand" >::
       test_generator_lowers_hash_function_theorem_operand;
+    "generator_lowers_integer_function_theorem_operand" >::
+      test_generator_lowers_integer_function_theorem_operand;
     "generator_rejects_unsupported_function_theorem_operand" >::
       test_generator_rejects_unsupported_function_theorem_operand;
     "generator_rejects_unsupported_function_datum_hash_operand" >::
@@ -14463,8 +14538,12 @@ let suite =
       test_generator_rejects_unsupported_function_token_name_operand;
     "generator_rejects_unsupported_function_pubkey_hash_operand" >::
       test_generator_rejects_unsupported_function_pubkey_hash_operand;
+    "generator_rejects_unsupported_integer_function_operand" >::
+      test_generator_rejects_unsupported_integer_function_operand;
     "generator_rejects_serialise_data_arity_theorem_operand" >::
       test_generator_rejects_serialise_data_arity_theorem_operand;
+    "generator_rejects_data_constr_tag_arity_theorem_operand" >::
+      test_generator_rejects_data_constr_tag_arity_theorem_operand;
     "generator_rejects_raw_data_as_integer_operand" >::
       test_generator_rejects_raw_data_as_integer_operand;
     "generator_rejects_missing_qualified_field" >::

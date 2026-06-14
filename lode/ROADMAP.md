@@ -501,7 +501,13 @@ those same byte-string theorem operand positions by validating one
 Data-compatible argument and emitting a generated wrapper over
 `PlutusCore.Cbor.encodeData`, including nested shapes such as
 `FUNCTION BLAKE2B-256(FUNCTION SERIALISE-DATA(...))` for datum-hash
-predicates.
+predicates. `FUNCTION DATA-CONSTR-TAG(...)` now lowers as an integer
+theorem operand by validating one Data-compatible argument and emitting
+a generated `cabolDataConstrTag` helper before dependent operand
+declarations; `blaster_function_integer_theorem_test` covers the
+generated `Spec.lean` / `Theorems.lean` text, manifest metadata, and
+focused Lake `CabolBlaster.Spec` / `CabolBlaster.Obligations`
+typechecking.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics

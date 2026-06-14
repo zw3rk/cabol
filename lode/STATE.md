@@ -499,6 +499,13 @@ Current 2026-06-05 syntax / maintenance round:
     source usage and Lean name/type mapping for human proof runbooks.
     Undeclared unresolved-operand errors name the source theorem and
     include the theorem block's CABOL source span.
+    `FUNCTION DATA-CONSTR-TAG(...)` now lowers as an integer theorem
+    operand by validating one Data-compatible argument and emitting a
+    generated `cabolDataConstrTag` helper before dependent operand
+    declarations; the function-integer fixture is covered by generator
+    unit tests, `make test-blaster` artifact/manifest checks, and a
+    focused Lake `CabolBlaster.Spec` / `CabolBlaster.Obligations`
+    typecheck.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on

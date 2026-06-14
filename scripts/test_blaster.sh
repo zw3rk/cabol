@@ -2159,6 +2159,73 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster function-pubkey-hash theorem fixture generation${NC}"
 
+function_integer_src="test/contracts/blaster_function_integer_theorem_test.cabol"
+function_integer_uplc="$TMPDIR/blaster_function_integer_theorem_test.uplc"
+function_integer_project="$TMPDIR/blaster-function-integer"
+function_integer_spec="$function_integer_project/CabolBlaster/Spec.lean"
+function_integer_theorems="$function_integer_project/CabolBlaster/Theorems.lean"
+function_integer_manifest="$function_integer_project/manifest.json"
+
+"$CABOL" compile "$function_integer_src" -o "$function_integer_uplc" --blaster "$function_integer_project" >/dev/null
+
+for path in \
+  "$function_integer_project/lakefile.lean" \
+  "$function_integer_project/lean-toolchain" \
+  "$function_integer_project/CabolBlaster.lean" \
+  "$function_integer_project/artifacts/blaster_function_integer_theorem_test.uplc" \
+  "$function_integer_project/artifacts/blaster_function_integer_theorem_test.flat" \
+  "$function_integer_project/artifacts/blaster_function_integer_theorem_test.single-cbor.hex" \
+  "$function_integer_spec" \
+  "$function_integer_theorems" \
+  "$function_integer_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster function-integer artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolDataConstrTag (data : Data) : Integer :=' \
+  'def cabolData_expected_redeemer_of_spend_redeemer (ctx : ScriptContext) : Data :=' \
+  'def cabolInteger_function_data_constr_tag_expected_redeemer_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolDataConstrTag (cabolData_expected_redeemer_of_spend_redeemer ctx)'
+do
+  if ! grep -qF -- "$expected" "$function_integer_spec"; then
+    echo -e "${RED}missing function-integer Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_integer_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem function_derived_redeemer_tag_accepts' \
+  'CURRENT-REDEEMER CONSTR-TAG IS FUNCTION DATA-CONSTR-TAG(EXPECTED-REDEEMER OF SPEND-REDEEMER) THEN SCRIPT ACCEPTS' \
+  'cabolCurrentRedeemerConstrTagIs (cabolInteger_function_data_constr_tag_expected_redeemer_of_spend_redeemer_ ctx) ctx ->'
+do
+  if ! grep -qF -- "$expected" "$function_integer_theorems"; then
+    echo -e "${RED}missing function-integer Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$function_integer_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-FUNCTION-INTEGER-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_function_integer_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_function_integer_theorem_test.cabol"' \
+  '"conclusion": "CURRENT-REDEEMER CONSTR-TAG IS FUNCTION DATA-CONSTR-TAG(EXPECTED-REDEEMER OF SPEND-REDEEMER) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "function_derived_redeemer_tag_accepts"'
+do
+  if ! grep -qF -- "$expected" "$function_integer_manifest"; then
+    echo -e "${RED}missing function-integer manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$function_integer_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster function-integer theorem fixture generation${NC}"
+
 output_asset_predicate_src="test/contracts/blaster_output_asset_predicate_accepts_theorem_test.cabol"
 output_asset_predicate_uplc="$TMPDIR/blaster_output_asset_predicate_accepts_theorem_test.uplc"
 output_asset_predicate_project="$TMPDIR/blaster-output-asset-predicate-accepts"
@@ -14792,6 +14859,10 @@ echo -e "${GREEN}✓ Blaster Lake function-token-name spec/obligations build${NC
 run_lake_project_targets "$function_pubkey_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake function-pubkey-hash spec/obligations build${NC}"
+
+run_lake_project_targets "$function_integer_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake function-integer spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_selected_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
 
