@@ -7981,6 +7981,82 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster selected-reference compare-filter predicate theorem fixture generation${NC}"
 
+selected_reference_literal_src="test/contracts/blaster_selected_reference_input_literal_filter_theorem_test.cabol"
+selected_reference_literal_uplc="$TMPDIR/blaster_selected_reference_input_literal_filter_theorem_test.uplc"
+selected_reference_literal_project="$TMPDIR/blaster-selected-reference-input-literal-filter"
+selected_reference_literal_spec="$selected_reference_literal_project/CabolBlaster/Spec.lean"
+selected_reference_literal_theorems="$selected_reference_literal_project/CabolBlaster/Theorems.lean"
+selected_reference_literal_manifest="$selected_reference_literal_project/manifest.json"
+
+"$CABOL" compile "$selected_reference_literal_src" -o "$selected_reference_literal_uplc" --blaster "$selected_reference_literal_project" >/dev/null
+
+for path in \
+  "$selected_reference_literal_project/lakefile.lean" \
+  "$selected_reference_literal_project/lean-toolchain" \
+  "$selected_reference_literal_project/CabolBlaster.lean" \
+  "$selected_reference_literal_project/artifacts/blaster_selected_reference_input_literal_filter_theorem_test.uplc" \
+  "$selected_reference_literal_project/artifacts/blaster_selected_reference_input_literal_filter_theorem_test.flat" \
+  "$selected_reference_literal_project/artifacts/blaster_selected_reference_input_literal_filter_theorem_test.single-cbor.hex" \
+  "$selected_reference_literal_spec" \
+  "$selected_reference_literal_theorems" \
+  "$selected_reference_literal_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster selected-reference literal-filter artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=' \
+  'cabolReferenceInput_price_feedAssetPresentInValue ("feedface") ("price-feed") output.txOutValue' \
+  '| some value => value == (Data.B "round-1")' \
+  'let expected := 100' \
+  'if actual >= expected then true else false' \
+  '| some (Data.Constr tag _) => tag = (0)' \
+  'def cabolInteger_price_of_price_feed (ctx : ScriptContext) : Integer :=' \
+  'match cabolReferenceInput_price_feedIntegerPathField [1] ctx with'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_literal_spec"; then
+    echo -e "${RED}missing selected-reference literal-filter Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_literal_spec" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  'opaque cabolBytes_feedface' \
+  'opaque cabolTokenName_price_feed' \
+  'opaque cabolData_round_1' \
+  'opaque cabolInteger_100' \
+  'opaque cabolInteger_0' \
+  'opaque cabolInteger_price_of_price_feed'
+do
+  if grep -qF -- "$unexpected" "$selected_reference_literal_spec"; then
+    echo -e "${RED}unexpected selected-reference literal-filter Spec.lean opaque reference:${NC} $unexpected" >&2
+    sed 's/^/  /' "$selected_reference_literal_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_uses_literal_filtered_reference_feed' \
+  'SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED' \
+  'cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx' \
+  '"contract": "BLASTER-SELECTED-REFERENCE-INPUT-LITERAL-FILTER-THEOREM-TEST"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED"' \
+  '"predicates": ["VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED"]'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_literal_theorems" "$selected_reference_literal_manifest"; then
+    echo -e "${RED}missing selected-reference literal-filter generated text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_literal_theorems" >&2
+    sed 's/^/  /' "$selected_reference_literal_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster selected-reference literal-filter theorem fixture generation${NC}"
+
 selected_reference_whole_src="test/contracts/blaster_selected_reference_input_whole_datum_theorem_test.cabol"
 selected_reference_whole_uplc="$TMPDIR/blaster_selected_reference_input_whole_datum_theorem_test.uplc"
 selected_reference_whole_project="$TMPDIR/blaster-selected-reference-input-whole-datum"
@@ -13447,6 +13523,10 @@ echo -e "${GREEN}✓ Blaster Lake selected-reference compare-filter spec/obligat
 run_lake_project_targets "$selected_reference_compare_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake selected-reference compare-filter predicate-accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$selected_reference_literal_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake selected-reference literal-filter spec/obligations build${NC}"
 
 run_lake_project_targets "$spending_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 

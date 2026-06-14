@@ -465,7 +465,7 @@ script-hash count predicate-accepts,
 script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference compare-filter
-accept/predicate,
+accept/predicate, selected-reference literal-filter,
 selected-reference whole-datum,
 current-spending-UTxO, current-redeemer data-field,
 current-redeemer selected-datum, current-datum,
@@ -487,8 +487,9 @@ voter-data-field, voter-data-field-tag, voter-current-fields, and
 voter-committee-key-hash
 `CabolBlaster.Spec` projects. The optional Lake phase also builds
 `CabolBlaster.Obligations` for the selected-reference compare-filter
-accept and predicate-accepts fixtures, so decoder-backed
-reference-input selector filters get checked when `lake` is available.
+accept/predicate-accepts fixtures and the selected-reference
+literal-filter fixture, so decoder-backed and literal reference-input
+selector filters get checked when `lake` is available.
 It then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's

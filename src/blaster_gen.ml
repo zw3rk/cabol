@@ -3203,11 +3203,14 @@ let spec_source ~program =
   in
   let bytes_decls_for bytes =
     bytes
-    |> List.map (fun operand ->
+    |> List.filter_map (fun operand ->
          match (selected_script_hash_operand_name program operand,
                 selected_key_hash_operand_name program operand,
                 selected_byte_constant_operand_name program operand,
                 operand) with
+         | _, _, _, OpLiteral _ -> None
+         | _, _, _, OpInteger _ ->
+             fail_unsupported_theorem_operand ~operand ~expected:"bytes"
          | Some _, _, _, OpIdentifier id ->
              let hash =
                match find_selected_script_hash program id with
@@ -3218,6 +3221,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string hash)
+             |> Option.some
          | _, Some _, _, OpIdentifier id ->
              let hash =
                match find_selected_key_hash program id with
@@ -3228,6 +3232,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string hash)
+             |> Option.some
          | _, _, Some _, OpIdentifier id ->
              let value =
                match find_selected_byte_constant program id with
@@ -3238,6 +3243,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
                (lean_string value)
+             |> Option.some
          | Some _, _, _, _ | _, Some _, _, _ | _, _, Some _, _ -> assert false
          | None, None, None, _ ->
              match theorem_field_for_operand program operand with
@@ -3252,6 +3258,7 @@ let spec_source ~program =
                    (placeholder_bytes_operand_name operand)
                    (lean_path_accessor theorem_field_source LeanBytes)
                    (lean_nat_list theorem_field_path)
+                 |> Option.some
              | Some { theorem_field_kind; _ } ->
                  fail_theorem_field_type ~operand ~expected:"bytes"
                    theorem_field_kind
@@ -3269,8 +3276,11 @@ let spec_source ~program =
   let bytes_decls = bytes_decls_for bytes in
   let token_name_decls_for token_names =
     token_names
-    |> List.map (fun operand ->
+    |> List.filter_map (fun operand ->
          match selected_asset_name_operand_name program operand, operand with
+         | _, OpLiteral _ -> None
+         | _, OpInteger _ ->
+             fail_unsupported_theorem_operand ~operand ~expected:"TokenName"
          | Some _, OpIdentifier id ->
              let value =
                match find_selected_byte_constant program id with
@@ -3281,6 +3291,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : TokenName :=\n  let _ctx := ctx\n  %s"
                (placeholder_token_name_operand_name operand)
                (lean_string value)
+             |> Option.some
          | Some _, _ -> assert false
          | None, _ ->
              (match operand with
@@ -3304,6 +3315,7 @@ let spec_source ~program =
                    (placeholder_token_name_operand_name operand)
                    (lean_path_accessor theorem_field_source LeanBytes)
                    (lean_nat_list theorem_field_path)
+                 |> Option.some
              | Some { theorem_field_kind; _ } ->
                  fail_theorem_field_type ~operand ~expected:"TokenName"
                    theorem_field_kind
@@ -3363,8 +3375,9 @@ let spec_source ~program =
   in
   let int_decls_for ints =
     ints
-    |> List.map (fun operand ->
+    |> List.filter_map (fun operand ->
          (match operand with
+          | OpInteger _ -> ()
           | OpIdentifier id ->
               (match selected_binding_kind program id with
                | Some selected_kind ->
@@ -3372,7 +3385,10 @@ let spec_source ~program =
                      ~expected:"Integer"
                | None -> ())
           | _ -> ());
-         match theorem_field_for_operand program operand with
+         match operand with
+         | OpInteger _ -> None
+         | _ ->
+         (match theorem_field_for_operand program operand with
          | Some {
              theorem_field_source;
              theorem_field_path;
@@ -3384,11 +3400,12 @@ let spec_source ~program =
                (placeholder_integer_operand_name operand)
                (lean_path_accessor theorem_field_source LeanInteger)
                (lean_nat_list theorem_field_path)
+             |> Option.some
          | Some { theorem_field_kind; _ } ->
              fail_theorem_field_type ~operand ~expected:"Integer"
                theorem_field_kind
          | None ->
-             fail_unsupported_theorem_operand ~operand ~expected:"Integer")
+             fail_unsupported_theorem_operand ~operand ~expected:"Integer"))
     |> String.concat "\n"
   in
   let filter_int_decls = int_decls_for filter_ints in
@@ -3402,8 +3419,9 @@ let spec_source ~program =
         (lean_nat_list theorem_field_path)
     in
     datas
-    |> List.map (fun operand ->
+    |> List.filter_map (fun operand ->
          match operand with
+         | OpLiteral _ | OpInteger _ -> None
          | OpIdentifier id
            when Option.is_some (find_selected_data_constant program id) ->
              let value =
@@ -3415,6 +3433,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : Data :=\n  let _ctx := ctx\n  Data.B %s"
                (placeholder_data_operand_name operand)
                (lean_string value)
+             |> Option.some
          | OpIdentifier id
            when Option.is_some (find_selected_address_constant program id) ->
              let kind, hash =
@@ -3426,46 +3445,56 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : Data :=\n  let _ctx := ctx\n  %s"
                (placeholder_data_operand_name operand)
                (lean_selected_address_data kind hash)
+             |> Option.some
          | _ ->
              (match theorem_field_for_operand program operand with
               | Some { theorem_field_source; theorem_field_path; _ } ->
                   data_decl_for_field operand theorem_field_source
                     theorem_field_path
+                  |> Option.some
               | None ->
                   (match top_level_data_record_for_operand program operand with
                    | Some TopLevelDatum ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match cabolSpendingDatum ctx with\n  | some datum => datum\n  | none => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
+                       |> Option.some
                    | Some TopLevelRedeemer ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer"
                          (placeholder_data_operand_name operand)
+                       |> Option.some
                    | Some (TopLevelReferenceInput name) ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match cabolReferenceInput_%sDatum ctx with\n  | some datum => datum\n  | none => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
                          (lower_lean_name name)
+                       |> Option.some
                    | Some TopLevelCurrentCertificate ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .CertifyingScript _ cert => IsData.toData cert\n  | _ => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
+                       |> Option.some
                    | Some TopLevelCurrentProposalAction ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .ProposingScript _ proposal => proposal.ppGovernanceAction\n  | _ => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
+                       |> Option.some
                    | Some TopLevelCurrentProposal ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .ProposingScript _ proposal => IsData.toData proposal\n  | _ => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
+                       |> Option.some
                    | Some TopLevelCurrentStakeCredential ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .RewardingScript cred => IsData.toData cred\n  | _ => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
+                       |> Option.some
                    | Some TopLevelCurrentVoter ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .VotingScript voter => IsData.toData voter\n  | _ => Data.Constr 0 []"
                          (placeholder_data_operand_name operand)
+                       |> Option.some
                    | None ->
                        (match selected_binding_kind_of_operand program operand with
                         | Some selected_kind ->
