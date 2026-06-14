@@ -915,6 +915,89 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-count-accepts theorem fixture generation${NC}"
 
+output_count_predicate_src="test/contracts/blaster_output_count_predicate_accepts_theorem_test.cabol"
+output_count_predicate_uplc="$TMPDIR/blaster_output_count_predicate_accepts_theorem_test.uplc"
+output_count_predicate_project="$TMPDIR/blaster-output-count-predicate-accepts"
+output_count_predicate_spec="$output_count_predicate_project/CabolBlaster/Spec.lean"
+output_count_predicate_theorems="$output_count_predicate_project/CabolBlaster/Theorems.lean"
+output_count_predicate_manifest="$output_count_predicate_project/manifest.json"
+
+"$CABOL" compile "$output_count_predicate_src" -o "$output_count_predicate_uplc" --blaster "$output_count_predicate_project" >/dev/null
+
+for path in \
+  "$output_count_predicate_project/lakefile.lean" \
+  "$output_count_predicate_project/lean-toolchain" \
+  "$output_count_predicate_project/CabolBlaster.lean" \
+  "$output_count_predicate_project/artifacts/blaster_output_count_predicate_accepts_theorem_test.uplc" \
+  "$output_count_predicate_project/artifacts/blaster_output_count_predicate_accepts_theorem_test.flat" \
+  "$output_count_predicate_project/artifacts/blaster_output_count_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$output_count_predicate_spec" \
+  "$output_count_predicate_theorems" \
+  "$output_count_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster output-count-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem one_pool_output_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolBlasterDiagnostic_one_pool_output_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_output_count_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_one_pool_output_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_one_pool_output_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_one_pool_output_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_output_count_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$output_count_predicate_theorems"; then
+    echo -e "${RED}missing output-count-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$output_count_predicate_spec"; then
+    echo -e "${RED}missing output-count-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-OUTPUT-COUNT-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_output_count_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["ONE-POOL-OUTPUT-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"sourceLocation": {' \
+  '"filename": "test/contracts/blaster_output_count_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "one_pool_output_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_one_pool_output_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$output_count_predicate_manifest"; then
+    echo -e "${RED}missing output-count-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster output-count-predicate-accepts theorem fixture generation${NC}"
+
 redeemer_tag_accepts_src="test/contracts/blaster_redeemer_tag_accepts_theorem_test.cabol"
 redeemer_tag_accepts_uplc="$TMPDIR/blaster_redeemer_tag_accepts_theorem_test.uplc"
 redeemer_tag_accepts_project="$TMPDIR/blaster-redeemer-tag-accepts"

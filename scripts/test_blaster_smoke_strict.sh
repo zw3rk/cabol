@@ -125,6 +125,12 @@ build_smoke \
   "$TMPDIR/blaster-signature-predicate-accepts-smoke"
 
 build_smoke \
+  "output-count-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_output_count_predicate_accepts_theorem_test.cabol" \
+  "blaster_output_count_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-output-count-predicate-accepts-smoke"
+
+build_smoke \
   "transaction-fee-accepts" \
   "$REPO_ROOT/test/contracts/blaster_transaction_fee_accepts_theorem_test.cabol" \
   "blaster_transaction_fee_accepts_theorem_test" \
