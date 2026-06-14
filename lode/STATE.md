@@ -554,7 +554,12 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Obligations` in a few seconds but spent several
     minutes in `CabolBlaster.Prepared`; do not promote it to the strict
     proof gate until `#prep_uplc` preparation completes within the
-    bounded Lake window or the validator lowering is reduced.
+    bounded Lake window or the validator lowering is reduced. A
+    2026-06-14 rerun with `--blaster-prep-fuel 10000` and solver
+    timeout 3 built `CabolBlaster.Spec`, then remained in
+    `CabolBlaster.Prepared` for several minutes before the probe was
+    stopped; this confirms the fixture is still a preparation
+    bottleneck rather than a routine strict-smoke target.
     `blaster_output_count_accepts_theorem_test` adds the analogous
     validator-backed proof-promotion fixture for output cardinality:
     the validator calls `count-tx-outputs-at-script`, rejects unless
@@ -1043,7 +1048,10 @@ Current 2026-06-05 syntax / maintenance round:
     after the module split, but a full proof run spent several minutes
     in `CabolBlaster.Prepared`, despite the source theorem containing
     only the single-signature predicate mirrored by
-    `VALIDATE SIGNATURE`.
+    `VALIDATE SIGNATURE`. A 2026-06-14 rerun built `CabolBlaster.Spec`
+    but again remained in `CabolBlaster.Prepared` for several minutes;
+    keep this fixture out of the strict smoke set until preparation is
+    reduced or Blaster handles the generated validator shape faster.
     Direct proof-friendly balance lowering remains deferred because
     `isBalanced`, fee-coverage, and order-based lovelace equality
     helpers still hit Blaster's unsupported `Eq` path, but balance is

@@ -484,7 +484,12 @@ the `Prepared.lean` / `Obligations.lean` split, a 2026-06-07 Lake run
 built `CabolBlaster.Obligations` in a few seconds but spent several
 minutes in `CabolBlaster.Prepared`; keep it out of the strict proof
 gate until `#prep_uplc` preparation completes within the bounded Lake
-window or validator lowering is reduced.
+window or validator lowering is reduced. A 2026-06-14 rerun with
+`--blaster-prep-fuel 10000` and solver timeout 3 built
+`CabolBlaster.Spec`, then remained in `CabolBlaster.Prepared` for
+several minutes before the probe was stopped; this confirms the
+fixture is still a preparation bottleneck rather than a routine
+strict-smoke target.
 `blaster_output_count_accepts_theorem_test` adds the analogous
 validator-backed proof-promotion fixture for output cardinality: the
 validator calls `count-tx-outputs-at-script`, rejects unless the
@@ -984,7 +989,10 @@ A 2026-06-07 exploratory run of
 `blaster_signature_accepts_theorem_test` with prep fuel 10000 and
 solver timeout 3 now builds `CabolBlaster.Obligations` quickly after
 the module split, but a full proof run spent several minutes in
-`CabolBlaster.Prepared`.
+`CabolBlaster.Prepared`. A 2026-06-14 rerun built `CabolBlaster.Spec`
+but again remained in `CabolBlaster.Prepared` for several minutes;
+keep this fixture out of the strict smoke set until preparation is
+reduced or Blaster handles the generated validator shape faster.
 `make test-blaster-strict` now
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
