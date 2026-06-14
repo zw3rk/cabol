@@ -316,7 +316,11 @@ Current 2026-06-05 syntax / maintenance round:
     also count full inline datums built from a linkage record with
     runtime-style replacement syntax via
     `OUTPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
-    COUNT ...`; generated Lean synthesizes the expected `Data.Constr 0`
+    COUNT ...`; the shared replacement parser also accepts a bare
+    `REPLACING FIELD-NAME` item as shorthand for
+    `REPLACING FIELD-NAME BY FIELD-NAME` and canonicalizes generated
+    comments / pretty-printed source to the explicit form. Generated
+    Lean synthesizes the expected `Data.Constr 0`
     from decoded record leaves plus replacement operands, then counts
     outputs whose script hash and whole inline datum both match.
     Input, reference-input, and output predicates can use the same
@@ -2061,7 +2065,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 | LENGTH OF / LENGTH-OF | DONE | Arithmetic atom; lowers to PListLength on a list-valued identifier via `transform_v3_helpers.with_iter_list` (GAP-M11) |
 | CALL "value-of-output-asset" | DONE | Multi-asset Value Map lookup: N, policy, name → Integer amount. Two nested fix-combinator walkers; returns 0 on absent key (GAP-M12, AMM Stage-2). |
 | ASSERT OUTPUT N AT SCRIPT-HASH | DONE | Verifies output's payment credential is a ScriptCredential hashing to the SELECT SCRIPT-HASH binding (GAP-M13, AMM Stage-2). |
-| ASSERT OUTPUT N HAS-DATUM FROM record REPLACING ... | DONE | Expands record leaves, applies explicit replacements, builds the corresponding Constr inline, and compares against the output's inline datum (GAP-M14 follow-up, AMM Stage-2). Syntax decision recorded 2026-06-05: this is the settled datum-replacement spelling. |
+| ASSERT OUTPUT N HAS-DATUM FROM record REPLACING ... | DONE | Expands record leaves, applies explicit replacements, builds the corresponding Constr inline, and compares against the output's inline datum (GAP-M14 follow-up, AMM Stage-2). Syntax decision recorded 2026-06-05: this is the settled datum-replacement spelling. Update 2026-06-14: bare `REPLACING FIELD` is accepted as shorthand for `REPLACING FIELD BY FIELD` across assertions and Blaster theorem datum-from predicates. |
 
 ## CPS Transformation
 

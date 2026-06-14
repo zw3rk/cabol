@@ -238,12 +238,16 @@ ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
 ```
 
 By default, omitted fields pass through unchanged from the source
-record/datum. Authors should not need to write identity replacements
-like `OPENED-AT BY OPENED-AT`; only changed or intentionally asserted
-fields should appear in `REPLACING`.
+record/datum. Decision recorded 2026-06-14: when an author
+intentionally lists an identity replacement, `REPLACING OPENED-AT`
+is accepted as shorthand for `REPLACING OPENED-AT BY OPENED-AT` and
+the pretty-printer/generator canonicalizes it to the explicit form.
+Only changed or intentionally asserted fields should appear in
+`REPLACING`.
 
 The same `HAS-DATUM FROM ... REPLACING ...` subclause is also
-available inside `ASSERT CONTINUING OUTPUT ...`.
+available inside `ASSERT CONTINUING OUTPUT ...`, and Blaster theorem
+`... WITH DATUM FROM ...` predicates use the same replacement syntax.
 
 ### 6. Improve reference-input selectors
 

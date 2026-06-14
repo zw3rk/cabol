@@ -20,6 +20,16 @@ let assert_parses code =
   | Error err ->
       assert_failure (Printf.sprintf "Unexpected parse error: %s" (Parse.format_error err))
 
+let assert_string_contains haystack needle =
+  let haystack_len = String.length haystack in
+  let needle_len = String.length needle in
+  let rec loop i =
+    i + needle_len <= haystack_len
+    && (String.sub haystack i needle_len = needle || loop (i + 1))
+  in
+  if not (needle_len = 0 || loop 0) then
+    assert_failure (Printf.sprintf "Expected output to contain: %s" needle)
+
 (* Helper: assert that parsing succeeds and full compilation fails *)
 let assert_compile_fails ?(msg="Expected compilation error") code =
   match Parse.parse_string ~filename:"test.cabol" code with
@@ -711,10 +721,10 @@ MAIN.
 END CONTRACT BAD-MATCHING-BINDS.
 |}
 
-let test_datum_replacing_requires_by _ =
-  assert_parse_fails {|
+let test_datum_replacing_identity_shorthand _ =
+  let code = {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. BAD-DATUM-REPLACING.
+CONTRACT-ID. DATUM-REPLACING-SHORTHAND.
 SCRIPT-PURPOSE. SPENDING.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -729,8 +739,16 @@ PROCEDURE DIVISION.
 MAIN.
     ASSERT OUTPUT 0 HAS-DATUM FROM D REPLACING A X.
     ACCEPT.
-END CONTRACT BAD-DATUM-REPLACING.
-|}
+END CONTRACT DATUM-REPLACING-SHORTHAND.
+|} in
+  match Parse.parse_string ~filename:"test.cabol" code with
+  | Ok program ->
+      let rendered = Cabol_common.Ast_pp.show_contract program in
+      assert_string_contains rendered
+        "OUTPUT 0 HAS-DATUM FROM D REPLACING A BY A X BY X"
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "Unexpected parse error: %s" (Parse.format_error err))
 
 let test_datum_constr_surface_removed _ =
   assert_parse_fails {|
@@ -1151,7 +1169,7 @@ let suite =
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;
-    "datum REPLACING requires BY"           >:: test_datum_replacing_requires_by;
+    "datum REPLACING identity shorthand"   >:: test_datum_replacing_identity_shorthand;
     "datum constr surface removed"          >:: test_datum_constr_surface_removed;
     "continuing datum constr surface removed" >:: test_continuing_datum_constr_surface_removed;
     "datum REPLACING unknown field"         >:: test_datum_replacing_unknown_field_rejected;

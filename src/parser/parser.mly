@@ -1606,6 +1606,8 @@ datum_replacement_clause:
 datum_replacement:
   | field = IDENTIFIER BY value = operand
     { { replace_field = field; replace_value = value } }
+  | field = IDENTIFIER
+    { { replace_field = field; replace_value = OpIdentifier field } }
 
 reject_statement:
   | REJECT reason = option(because_clause)

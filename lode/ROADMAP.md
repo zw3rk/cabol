@@ -241,7 +241,11 @@ Output predicates can also count full inline datums built from a
 linkage record with the same replacement surface as runtime
 continuing-output assertions:
 `OUTPUTS AT SCRIPT-HASH ... WITH DATUM FROM ... REPLACING ... BY ...
-COUNT ...`. Generated Lean synthesizes the expected `Data.Constr 0`
+COUNT ...`. The shared replacement parser also accepts a bare
+`REPLACING FIELD-NAME` item as shorthand for
+`REPLACING FIELD-NAME BY FIELD-NAME`, and generated comments /
+pretty-printing canonicalize it to the explicit form. Generated Lean
+synthesizes the expected `Data.Constr 0`
 from decoded record leaves plus replacement operands, then counts
 outputs whose script hash and whole inline datum both match.
 Input, reference-input, and output predicates can use the same

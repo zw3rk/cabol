@@ -917,6 +917,47 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-THEOREM-TEST.
 |}
 
+let inputs_at_script_hash_datum_from_identity_replacement_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-IDENTITY-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+   05 OWNER-PKH PIC X(56) USAGE PKH.
+01 POOL-REDEEMER.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-CONSUMES-SAME-POOL-DATUM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A
+           COUNT EXPECTED-COUNT OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-IDENTITY-THEOREM-TEST.
+|}
+
 let inputs_at_script_hash_datum_from_unknown_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-FIELD-THEOREM-TEST.
@@ -947,6 +988,38 @@ THEOREM SPEND-SUCCESS-CONSUMES-POOL-DATUM.
 END-THEOREM.
 
 END CONTRACT BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-FIELD-THEOREM-TEST.
+|}
+
+let inputs_at_script_hash_datum_from_identity_unknown_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-IDENTITY-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-CONSUMES-POOL-DATUM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH "abcdef"
+           WITH DATUM FROM POOL-DATUM
+              REPLACING MISSING
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-INPUTS-AT-SCRIPT-DATUM-FROM-BAD-IDENTITY-FIELD-THEOREM-TEST.
 |}
 
 let inputs_at_script_hash_datum_from_duplicate_field_contract = {|
@@ -8578,8 +8651,41 @@ let test_generated_inputs_at_script_hash_datum_from_replacing _ =
   assert_not_contains spec "opaque cabolData_previous_reserve_a_of_pool_redeemer";
   assert_not_contains spec "opaque cabolInteger_expected_count_of_pool_redeemer"
 
+let test_generated_inputs_at_script_hash_datum_from_identity_replacing _ =
+  let program =
+    parse inputs_at_script_hash_datum_from_identity_replacement_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_inputs_at_script_datum_from_identity.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY RESERVE-A COUNT EXPECTED-COUNT OF POOL-REDEEMER";
+  assert_contains spec
+    "def cabolData_reserve_a (ctx : ScriptContext) : Data :=";
+  assert_contains spec "match cabolDatumPathField [0] ctx with";
+  assert_contains lean
+    "cabolInputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_reserve_a ctx, (match cabolDatumBytesPathField [1] ctx with";
+  assert_contains lean
+    "ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
+  assert_not_contains spec "opaque cabolData_reserve_a";
+  assert_not_contains spec "opaque cabolInteger_expected_count_of_pool_redeemer"
+
 let test_generator_rejects_inputs_at_script_hash_datum_from_unknown_field _ =
   let program = parse inputs_at_script_hash_datum_from_unknown_field_contract in
+  assert_raises
+    (Failure
+       "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found")
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_inputs_at_script_hash_datum_from_identity_unknown_field
+    _ =
+  let program =
+    parse inputs_at_script_hash_datum_from_identity_unknown_field_contract
+  in
   assert_raises
     (Failure
        "Blaster theorem AT SCRIPT-HASH WITH DATUM FROM POOL-DATUM: replacement field MISSING not found")
@@ -11644,8 +11750,13 @@ let suite =
       test_generated_inputs_at_script_hash_datum_field_constr_tag_literal;
     "generated_inputs_at_script_hash_datum_from_replacing" >::
       test_generated_inputs_at_script_hash_datum_from_replacing;
+    "generated_inputs_at_script_hash_datum_from_identity_replacing" >::
+      test_generated_inputs_at_script_hash_datum_from_identity_replacing;
     "generator_rejects_inputs_at_script_hash_datum_from_unknown_field" >::
       test_generator_rejects_inputs_at_script_hash_datum_from_unknown_field;
+    "generator_rejects_inputs_at_script_hash_datum_from_identity_unknown_field"
+    >::
+      test_generator_rejects_inputs_at_script_hash_datum_from_identity_unknown_field;
     "generator_rejects_inputs_at_script_hash_datum_from_duplicate_field" >::
       test_generator_rejects_inputs_at_script_hash_datum_from_duplicate_field;
     "generator_rejects_inputs_at_script_hash_bad_count" >::
