@@ -2328,7 +2328,7 @@ done
 
 for expected in \
   'import PlutusCore.Bitwise' \
-  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_bytestring_to_integer_true__function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
@@ -2402,7 +2402,7 @@ done
 
 for expected in \
   'import PlutusCore.Bitwise' \
-  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)' \
   'def cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : Integer :=' \
   'cabolDataConstrFieldInteger (cabolData_expected_redeemer_of_spend_redeemer ctx) 0' \
   'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
@@ -2480,7 +2480,7 @@ for expected in \
   'import PlutusCore.ByteString' \
   'import PlutusCore.Bitwise' \
   'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
-  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : Integer :=' \
@@ -2632,7 +2632,7 @@ do
 done
 
 for expected in \
-  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)' \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)' \
   'def cabolBytes_mask_bytes_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
   'def cabolInteger_shift_amount_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInteger_bit_index_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -2680,6 +2680,80 @@ do
 done
 
 echo -e "${GREEN}✓ CABOL Blaster bitwise-bytestring-function theorem fixture generation${NC}"
+
+bool_function_predicate_src="test/contracts/blaster_bool_function_predicate_theorem_test.cabol"
+bool_function_predicate_uplc="$TMPDIR/blaster_bool_function_predicate_theorem_test.uplc"
+bool_function_predicate_project="$TMPDIR/blaster-bool-function-predicate"
+bool_function_predicate_spec="$bool_function_predicate_project/CabolBlaster/Spec.lean"
+bool_function_predicate_theorems="$bool_function_predicate_project/CabolBlaster/Theorems.lean"
+bool_function_predicate_manifest="$bool_function_predicate_project/manifest.json"
+
+"$CABOL" compile "$bool_function_predicate_src" -o "$bool_function_predicate_uplc" --blaster "$bool_function_predicate_project" >/dev/null
+
+for path in \
+  "$bool_function_predicate_project/lakefile.lean" \
+  "$bool_function_predicate_project/lean-toolchain" \
+  "$bool_function_predicate_project/CabolBlaster.lean" \
+  "$bool_function_predicate_project/artifacts/blaster_bool_function_predicate_theorem_test.uplc" \
+  "$bool_function_predicate_project/artifacts/blaster_bool_function_predicate_theorem_test.flat" \
+  "$bool_function_predicate_project/artifacts/blaster_bool_function_predicate_theorem_test.single-cbor.hex" \
+  "$bool_function_predicate_spec" \
+  "$bool_function_predicate_theorems" \
+  "$bool_function_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster bool-function-predicate artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)' \
+  'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolBytes_mask_bytes_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolInteger_bit_index_of_spend_redeemer (ctx : ScriptContext) : Integer :='
+do
+  if ! grep -qF -- "$expected" "$bool_function_predicate_spec"; then
+    echo -e "${RED}missing bool-function-predicate Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bool_function_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem bit_predicates_imply_accepts' \
+  'FUNCTION TEST-BIT-BYTESTRING(FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH), BIT-INDEX OF SPEND-REDEEMER) IS TRUE AND FUNCTION TEST-BIT-BYTESTRING(MASK-BYTES OF SPEND-REDEEMER, 0) IS FALSE THEN SCRIPT ACCEPTS' \
+  'match PlutusCore.Bitwise.readBit ((cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx).data) (cabolInteger_bit_index_of_spend_redeemer ctx) with' \
+  '| .ok value => cabolBoolHolds value' \
+  'match PlutusCore.Bitwise.readBit ((cabolBytes_mask_bytes_of_spend_redeemer ctx).data) (0) with' \
+  '| .ok value => if value then False else True' \
+  '| .error _ => False' \
+  'isSuccessful (applied_blaster_bool_function_predicate_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$bool_function_predicate_theorems"; then
+    echo -e "${RED}missing bool-function-predicate Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bool_function_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-BOOL-FUNCTION-PREDICATE-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_bool_function_predicate_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_bool_function_predicate_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "FUNCTION TEST-BIT-BYTESTRING(FUNCTION APPEND-BYTESTRING(\"aa\", BENEFICIARY-PKH), BIT-INDEX OF SPEND-REDEEMER) IS TRUE AND FUNCTION TEST-BIT-BYTESTRING(MASK-BYTES OF SPEND-REDEEMER, 0) IS FALSE THEN SCRIPT ACCEPTS"' \
+  '"leanName": "bit_predicates_imply_accepts"'
+do
+  if ! grep -qF -- "$expected" "$bool_function_predicate_manifest"; then
+    echo -e "${RED}missing bool-function-predicate manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bool_function_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bool-function-predicate theorem fixture generation${NC}"
 
 data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
 data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
@@ -15567,6 +15641,10 @@ echo -e "${GREEN}✓ Blaster Lake slice-bytestring-function spec/obligations bui
 run_lake_project_targets "$bitwise_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake bitwise-bytestring-function spec/obligations build${NC}"
+
+run_lake_project_targets "$bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake bool-function-predicate spec/obligations build${NC}"
 
 run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

@@ -1485,9 +1485,14 @@ Current 2026-06-05 syntax / maintenance round:
     `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,
     `SHIFT-BYTESTRING`, `ROTATE-BYTESTRING`, and
     `WRITE-BIT-BYTESTRING`) with source-span validation for byte,
-    integer, and `TRUE` / `FALSE` flag arguments. `TEST-BIT-BYTESTRING`
-    remains deferred until theorem predicates grow a boolean function
-    condition shape. `WITH DATUM FROM ... REPLACING ...`
+    integer, and `TRUE` / `FALSE` flag arguments.
+    `TEST-BIT-BYTESTRING` now lowers as a boolean theorem predicate
+    with `FUNCTION TEST-BIT-BYTESTRING(bytes, index) IS TRUE` / `IS
+    FALSE`, validating the byte operand and integer index and emitting
+    a Prop-level match over Blaster's `readBit` through the generated
+    `Spec.lean` / `Theorems.lean`; `.error` does not satisfy either
+    truth value. Other Bool-returning builtin predicates remain
+    follow-up work. `WITH DATUM FROM ... REPLACING ...`
     source-record and replacement-field validation also runs before
     placeholder collision analysis and reports the source theorem span.
     Plain `make test-blaster` also parses every generated

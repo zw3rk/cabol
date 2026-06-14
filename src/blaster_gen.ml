@@ -192,6 +192,10 @@ let show_theorem_comparison_op = function
   | NotEqual -> "IS NOT EQUAL TO"
 
 let show_predicate = function
+  | BlasterFunctionBoolIs (operand, expected) ->
+      Printf.sprintf "%s IS %s"
+        (show_operand operand)
+        (if expected then "TRUE" else "FALSE")
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
   | BlasterTransactionSignedByAtLeast (signers, threshold) ->
@@ -1004,6 +1008,7 @@ let predicate_required_purpose = function
   | BlasterCurrentVoterStakePoolKeyHashIs _ ->
       Some Voting
   | BlasterTransactionSignedBy _
+  | BlasterFunctionBoolIs _
   | BlasterTransactionSignedByAtLeast _
   | BlasterTransactionFeeIs _
   | BlasterTransactionFeeCompare _
@@ -1557,6 +1562,13 @@ let is_write_bit_bytestring_function_name name =
       true
   | _ -> false
 
+let is_test_bit_bytestring_function_name name =
+  match String.uppercase_ascii name with
+  | "TEST-BIT-BYTESTRING" | "TEST_BIT_BYTESTRING"
+  | "TEST-BIT-BYTES" | "TEST_BIT_BYTES" ->
+      true
+  | _ -> false
+
 let is_data_constr_tag_function_name name =
   match String.uppercase_ascii name with
   | "DATA-CONSTR-TAG" | "DATA_CONSTR_TAG" -> true
@@ -1958,6 +1970,33 @@ let lean_byte_function_expr name args =
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+           name)
+
+let lean_bool_function_prop_expr name args expected =
+  match is_test_bit_bytestring_function_name name, args with
+  | true, [bytes_arg; index] ->
+      let bit_expr =
+        Printf.sprintf "PlutusCore.Bitwise.readBit (%s) (%s)"
+        (lean_raw_bytes_operand bytes_arg)
+        (lean_integer_operand index)
+      in
+      if expected then
+        Printf.sprintf
+          "(match %s with\n   | .ok value => cabolBoolHolds value\n   | .error _ => False)"
+          bit_expr
+      else
+        Printf.sprintf
+          "(match %s with\n   | .ok value => if value then False else True\n   | .error _ => False)"
+          bit_expr
+  | true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
+           name)
+  | false, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not yet supported as a boolean theorem predicate"
            name)
 
 let lean_selected_address_data kind hash =
@@ -2697,6 +2736,14 @@ let unique xs =
   List.sort_uniq String.compare xs
 
 let placeholders_for_predicate ~program = function
+  | BlasterFunctionBoolIs (operand, _) ->
+      (match operand with
+       | OpFunctionCall (name, [bytes_arg; index])
+         when is_test_bit_bytestring_function_name name ->
+           ([], bytes_placeholders_of_operand bytes_arg, [],
+            integer_placeholders_of_operand index, [], [], [])
+       | OpFunctionCall _ -> ([], [], [], [], [], [], [])
+       | _ -> ([], [], [], [], [], [], []))
   | BlasterTransactionSignedBy operand -> ([operand], [], [], [], [], [], [])
   | BlasterTransactionSignedByAtLeast (signers, threshold) ->
       (signers, [], [],
@@ -3230,6 +3277,20 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
+            when is_test_bit_bytestring_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [bytes_arg; index] ->
+                   (bytes_placeholders_of_operand bytes_arg
+                    @ nested_bytes @ bytes,
+                    integer_placeholders_of_operand index
+                    @ nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
             when is_serialise_data_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -3381,6 +3442,7 @@ let datum_from_source_fields program = function
   | BlasterReferenceInputsAtAddressDatumFromCount (_, source, _, _)
   | BlasterOutputsAtAddressDatumFromCount (_, source, _, _) ->
       theorem_leaf_fields_for_source ~context:"AT ADDRESS" program source
+  | BlasterFunctionBoolIs _
   | BlasterTransactionSignedBy _
   | BlasterTransactionSignedByAtLeast _
   | BlasterTransactionFeeIs _
@@ -4212,6 +4274,32 @@ let validate_pubkey_operand program theorem operand =
                           validate_unsupported_operand_for_theorem program theorem ~operand
                             ~expected:"PubKeyHash"))))
 
+let validate_bool_function_operand program theorem operand =
+  match operand with
+  | OpFunctionCall (name, args)
+    when is_test_bit_bytestring_function_name name ->
+      (match args with
+       | [bytes_arg; index] ->
+           validate_bytes_operand program theorem bytes_arg;
+           validate_integer_operand program theorem index
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
+  | OpFunctionCall (name, _) ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a boolean theorem predicate, but FUNCTION %s is not yet supported as a boolean theorem predicate"
+           (show_operand operand)
+           name)
+  | _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as a boolean theorem predicate, but only FUNCTION calls are supported"
+           (show_operand operand))
+
 let validate_token_name_operand program theorem operand =
   match operand with
   | OpLiteral _ -> ()
@@ -4490,6 +4578,17 @@ let validate_datum_from_replacements program theorem =
   | BlasterPredicatesImplyAccepts predicates ->
       List.iter validate_predicate predicates
 
+let validate_bool_function_predicates program theorem =
+  let validate_predicate = function
+    | BlasterFunctionBoolIs (operand, _) ->
+        validate_bool_function_operand program theorem operand
+    | _ -> ()
+  in
+  match theorem.node.conclusion with
+  | BlasterAcceptsImplies predicates
+  | BlasterPredicatesImplyAccepts predicates ->
+      List.iter validate_predicate predicates
+
 let selected_binding_for_lean_name program lean_name =
   selected_binding_declarations program
   |> List.find_map (fun (name, kind) ->
@@ -4714,6 +4813,8 @@ let validate_theorem_generation program =
   validate_external_parameter_declarations program;
   program.verification.node.blaster_theorems
   |> List.iter (validate_datum_from_replacements program);
+  program.verification.node.blaster_theorems
+  |> List.iter (validate_bool_function_predicates program);
   validate_placeholder_lean_name_collisions program;
   validate_theorem_generation_operands program
 
@@ -5366,7 +5467,7 @@ open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer)
 open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)
-open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString writeBits)
+open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)
 
 def cabolSpendingDatum (ctx : ScriptContext) : Option Datum :=
   match ctx.scriptContextScriptInfo with
@@ -6557,6 +6658,13 @@ let lean_integer_comparison = function
         "Blaster datum-field integer comparisons support LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
 
 let predicate_expr ~program = function
+  | BlasterFunctionBoolIs (OpFunctionCall (name, args), expected) ->
+      lean_bool_function_prop_expr name args expected
+  | BlasterFunctionBoolIs (operand, _) ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem operand %s is used as a boolean theorem predicate, but only FUNCTION calls are supported"
+           (show_operand operand))
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf
         "cabolTxSignedBy (%s ctx) ctx"

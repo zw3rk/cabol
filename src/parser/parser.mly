@@ -567,6 +567,10 @@ blaster_conclusion:
     { BlasterPredicatesImplyAccepts preds }
 
 blaster_predicate:
+  | fn = blaster_function_operand IS TRUE
+    { BlasterFunctionBoolIs (fn, true) }
+  | fn = blaster_function_operand IS FALSE
+    { BlasterFunctionBoolIs (fn, false) }
   | TRANSACTION signed_kw BY
     signers = separated_nonempty_list(COMMA_DELIM, blaster_field_operand)
     AT LEAST threshold = operand
@@ -1227,6 +1231,9 @@ blaster_field_operand:
       | [record] -> OpQualified (field, record)
       | _ -> OpQualifiedMulti (field, rest)
     }
+  | fn = blaster_function_operand { fn }
+
+blaster_function_operand:
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
     { OpFunctionCall (fname, args) }
 

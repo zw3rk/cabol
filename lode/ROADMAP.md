@@ -547,9 +547,14 @@ SHIFT-BYTESTRING(bytes, amount)` and `ROTATE-BYTESTRING(bytes, amount)`
 validate a byte operand plus an integer amount; and `FUNCTION
 WRITE-BIT-BYTESTRING(bytes, index, value)` validates a byte operand,
 integer index, and `TRUE` / `FALSE` bit value, totalizing Blaster's
-`writeBits` result. `FUNCTION TEST-BIT-BYTESTRING(...)` remains
-deferred until the theorem language has a first-class boolean
-predicate/operator shape for function-returning conditions. It emits shared
+`writeBits` result. Boolean function theorem predicates now support
+the COBOL-style shape `FUNCTION TEST-BIT-BYTESTRING(bytes, index) IS
+TRUE` / `IS FALSE`, validating the byte operand and integer index and
+lowering to a Prop-level match over Blaster's `readBit`, where `.error`
+does not satisfy either `IS TRUE` or `IS FALSE`. Other Bool-returning
+builtins such as byte-string ordering and signature verification remain
+deferred until they are wired through the same boolean predicate path.
+It emits shared
 `cabolDataConstrFieldData` / `cabolDataConstrFieldInteger` helpers, and
 `cabolDataConstrFieldBytes`; the `blaster_data_field_function_theorem_test`
 `blaster_byte_field_function_theorem_test`, and
@@ -559,9 +564,9 @@ predicate/operator shape for function-returning conditions. It emits shared
 `blaster_integer_to_bytestring_function_theorem_test`, plus
 `blaster_construct_bytes_function_theorem_test` and
 `blaster_slice_bytestring_function_theorem_test` and
-`blaster_bitwise_bytestring_function_theorem_test`, cover generated
-Lean, manifest metadata, and focused Lake Spec/Obligations
-typechecking.
+`blaster_bitwise_bytestring_function_theorem_test`, plus
+`blaster_bool_function_predicate_theorem_test`, cover generated Lean,
+manifest metadata, and focused Lake Spec/Obligations typechecking.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics

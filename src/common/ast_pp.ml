@@ -667,6 +667,10 @@ let show_script_purpose = function
   | Proposing -> "PROPOSING"
 
 let show_blaster_predicate = function
+  | BlasterFunctionBoolIs (operand, expected) ->
+      Printf.sprintf "%s IS %s"
+        (show_operand operand)
+        (if expected then "TRUE" else "FALSE")
   | BlasterTransactionSignedBy operand ->
       Printf.sprintf "TRANSACTION SIGNED BY %s" (show_operand operand)
   | BlasterTransactionSignedByAtLeast (signers, threshold) ->

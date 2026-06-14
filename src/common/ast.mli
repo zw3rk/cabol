@@ -482,6 +482,7 @@ and blaster_conclusion =
   | BlasterPredicatesImplyAccepts of blaster_predicate list
 
 and blaster_predicate =
+  | BlasterFunctionBoolIs of operand * bool
   | BlasterTransactionSignedBy of operand
   | BlasterTransactionSignedByAtLeast of operand list * operand
   | BlasterTransactionFeeIs of operand
