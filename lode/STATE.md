@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 282 unit/regression test contracts in
+2 at top-level + 283 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -489,6 +489,7 @@ Current 2026-06-05 syntax / maintenance round:
     reference-input-UTxO, reference-inputs-at-address count/lovelace/asset,
     outputs-at-address count/lovelace-total,
     script-hash lovelace thresholds/totals and predicate-accepts,
+    script-hash asset-total predicate-accepts,
     reference-inputs-at-script, selected-reference whole-datum,
     current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum, current-datum,
@@ -630,6 +631,12 @@ Current 2026-06-05 syntax / maintenance round:
     strict predicate-only coverage to
     `OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... COUNT ...` with
     selected policy-id and asset-name constants. The validator accepts
+    unconditionally, the generated UPLC is nonrecursive, and the proof
+    reaches Blaster `Valid` under Lake.
+    `blaster_script_hash_asset_total_predicate_accepts_theorem_test`
+    extends strict predicate-only coverage to script-hash-filtered
+    inputs, reference inputs, and outputs with `CONTAINING ASSET ...
+    TOTAL-QUANTITY ...` predicates. The validator accepts
     unconditionally, the generated UPLC is nonrecursive, and the proof
     reaches Blaster `Valid` under Lake.
     `blaster_output_address_asset_predicate_accepts_theorem_test`
@@ -1380,6 +1387,7 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_output_address_lovelace_predicate_accepts_theorem_test`, and
     `blaster_output_address_count_predicate_accepts_theorem_test`, and
     `blaster_output_address_lovelace_total_predicate_accepts_theorem_test`, and
+    `blaster_script_hash_asset_total_predicate_accepts_theorem_test`, and
     `blaster_reference_input_asset_predicate_accepts_theorem_test`, and
     `blaster_reference_input_address_count_predicate_accepts_theorem_test`, and
     `blaster_reference_input_address_lovelace_total_predicate_accepts_theorem_test`, and
@@ -1392,12 +1400,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    seventy-six projects, which validates one proof-pipeline smoke theorem
-    plus eighty-two predicate-bearing theorems while
+    seventy-seven projects, which validates one proof-pipeline smoke theorem
+    plus eighty-five predicate-bearing theorems while
     reporting whether a future failure is in UPLC preparation, source
     obligation lowering, theorem proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the seventy-six smoke labels) to run one focused strict project when
+    of the seventy-seven smoke labels) to run one focused strict project when
     investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
     print the generated strict-smoke label list without requiring a
     built `cabol` executable or invoking Lake. Verified 2026-06-14: a
@@ -1446,6 +1454,14 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
     `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`
     for an output asset-count predicate antecedent implying acceptance.
+    Verified 2026-06-14:
+    `BLASTER_SMOKE_CASES=script-hash-asset-total-predicate-accepts make test-blaster-smoke-strict`
+    built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
+    `blaster_script_hash_asset_total_predicate_accepts_theorem_test`;
+    the theorem build reported `✅ Valid` for all three input,
+    reference-input, and output script-hash asset-total predicate
+    antecedents implying acceptance.
     Verified 2026-06-14: a direct manifest run for
     `blaster_output_address_asset_predicate_accepts_theorem_test` with
     prep fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,

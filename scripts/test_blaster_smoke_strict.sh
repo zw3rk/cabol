@@ -155,6 +155,12 @@ build_smoke \
   "$TMPDIR/blaster-output-asset-predicate-accepts-smoke"
 
 build_smoke \
+  "script-hash-asset-total-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_script_hash_asset_total_predicate_accepts_theorem_test.cabol" \
+  "blaster_script_hash_asset_total_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-script-hash-asset-total-predicate-accepts-smoke"
+
+build_smoke \
   "output-address-asset-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_output_address_asset_predicate_accepts_theorem_test.cabol" \
   "blaster_output_address_asset_predicate_accepts_theorem_test" \
