@@ -1503,8 +1503,12 @@ Current 2026-06-05 syntax / maintenance round:
     `VERIFY-SCHNORR-SECP256K1-SIGNATURE` validate their public-key,
     message, and signature byte operands and emit Prop-level matches
     over Blaster's Ed25519 / secp256k1 verification functions; `.error`
-    results satisfy neither `IS TRUE` nor `IS FALSE`. `WITH DATUM FROM
-    ... REPLACING ...`
+    results satisfy neither `IS TRUE` nor `IS FALSE`. The
+    `blaster_signature_bool_function_predicate_theorem_test` fixture is
+    promoted to strict smoke coverage and reaches Blaster `Valid` for
+    `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`. `WITH
+    DATUM FROM ... REPLACING ...`
     source-record and replacement-field validation also runs before
     placeholder collision analysis and reports the source theorem span.
     Plain `make test-blaster` also parses every generated

@@ -582,7 +582,10 @@ It emits shared
 `blaster_bytestring_bool_function_predicate_theorem_test`, plus
 `blaster_signature_bool_function_predicate_theorem_test`, cover
 generated Lean, manifest metadata, and focused Lake Spec/Obligations
-typechecking.
+typechecking; the signature boolean predicate fixture is also in the
+strict smoke list and reaches Blaster `Valid` for
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -1382,6 +1385,15 @@ generated UPLC is nonrecursive, and Lake/Blaster reports `Valid`. This
 keeps strict coverage on the generated `cabolTxSignedBy` antecedent
 lowering without reintroducing the runtime `VALIDATE SIGNATURE`
 preparation bottleneck into routine proof smoke.
+`blaster_signature_bool_function_predicate_theorem_test` is the strict
+proof target for theorem-level signature verification function
+predicates: the validator accepts unconditionally, the theorem combines
+Ed25519, ECDSA secp256k1, and Schnorr secp256k1
+`FUNCTION ... IS TRUE/FALSE` antecedents, the generated UPLC is
+nonrecursive, and Lake/Blaster reports `Valid`. This keeps strict
+coverage on the Prop-level `.ok` / `.error` lowering for Blaster's
+signature verification functions without requiring the validator body
+to execute signature verification during proof preparation.
 `blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test`
 is the strict proof target for selected-policy mint asset-total
 predicates: the minting validator accepts unconditionally, the theorem
