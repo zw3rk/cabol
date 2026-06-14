@@ -540,6 +540,12 @@ strict predicate-only coverage to
 address plus selected policy-id and asset-name constants. The validator
 accepts unconditionally, the generated UPLC is nonrecursive, and
 Lake/Blaster reports `Valid`.
+`blaster_output_address_lovelace_predicate_accepts_theorem_test`
+extends strict predicate-only coverage to
+`OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT ...` with a
+selected address plus literal lovelace threshold and count operands.
+The validator accepts unconditionally, the generated UPLC is
+nonrecursive, and Lake/Blaster reports `Valid`.
 `blaster_reference_input_utxo_predicate_accepts_theorem_test` extends
 strict predicate-only coverage to `REFERENCE-INPUTS CONTAIN ... COUNT
 ...` with a selected UTxO reference constant. The validator accepts
@@ -1141,6 +1147,7 @@ generates `blaster_true_theorem_test`,
 `blaster_input_asset_predicate_accepts_theorem_test`, and
 `blaster_input_address_asset_predicate_accepts_theorem_test`, and
 `blaster_output_address_asset_predicate_accepts_theorem_test`, and
+`blaster_output_address_lovelace_predicate_accepts_theorem_test`, and
 `blaster_reference_input_asset_predicate_accepts_theorem_test`, and
 `blaster_reference_input_address_asset_predicate_accepts_theorem_test`,
 sets
@@ -1148,12 +1155,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-sixty-four projects, thereby validating one proof-pipeline smoke theorem
-plus sixty-three predicate-bearing theorems while reporting
+sixty-five projects, thereby validating one proof-pipeline smoke theorem
+plus sixty-four predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the sixty-four smoke labels for focused Lake runs during proof work.
+the sixty-five smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14: a direct manifest run for
@@ -1203,6 +1210,13 @@ fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for an
 output-address asset-count predicate antecedent implying acceptance.
+Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_output_address_lovelace_predicate_accepts_theorem_test` with
+prep fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for
+an output-address lovelace-at-least count predicate antecedent implying
+acceptance.
 Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_reference_input_utxo_predicate_accepts_theorem_test` with prep
 fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,

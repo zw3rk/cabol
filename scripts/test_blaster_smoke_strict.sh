@@ -161,6 +161,12 @@ build_smoke \
   "$TMPDIR/blaster-output-address-asset-predicate-accepts-smoke"
 
 build_smoke \
+  "output-address-lovelace-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_output_address_lovelace_predicate_accepts_theorem_test.cabol" \
+  "blaster_output_address_lovelace_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-output-address-lovelace-predicate-accepts-smoke"
+
+build_smoke \
   "reference-input-utxo-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_reference_input_utxo_predicate_accepts_theorem_test.cabol" \
   "blaster_reference_input_utxo_predicate_accepts_theorem_test" \
