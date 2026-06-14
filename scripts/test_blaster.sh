@@ -998,6 +998,94 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-count-predicate-accepts theorem fixture generation${NC}"
 
+output_datum_field_predicate_src="test/contracts/blaster_output_datum_field_predicate_accepts_theorem_test.cabol"
+output_datum_field_predicate_uplc="$TMPDIR/blaster_output_datum_field_predicate_accepts_theorem_test.uplc"
+output_datum_field_predicate_project="$TMPDIR/blaster-output-datum-field-predicate-accepts"
+output_datum_field_predicate_spec="$output_datum_field_predicate_project/CabolBlaster/Spec.lean"
+output_datum_field_predicate_theorems="$output_datum_field_predicate_project/CabolBlaster/Theorems.lean"
+output_datum_field_predicate_manifest="$output_datum_field_predicate_project/manifest.json"
+
+"$CABOL" compile "$output_datum_field_predicate_src" -o "$output_datum_field_predicate_uplc" --blaster "$output_datum_field_predicate_project" >/dev/null
+
+for path in \
+  "$output_datum_field_predicate_project/lakefile.lean" \
+  "$output_datum_field_predicate_project/lean-toolchain" \
+  "$output_datum_field_predicate_project/CabolBlaster.lean" \
+  "$output_datum_field_predicate_project/artifacts/blaster_output_datum_field_predicate_accepts_theorem_test.uplc" \
+  "$output_datum_field_predicate_project/artifacts/blaster_output_datum_field_predicate_accepts_theorem_test.flat" \
+  "$output_datum_field_predicate_project/artifacts/blaster_output_datum_field_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$output_datum_field_predicate_spec" \
+  "$output_datum_field_predicate_theorems" \
+  "$output_datum_field_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster output-datum-field-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem pool_owner_datum_field_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_pool_script 0 (cabolData_expected_owner_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx) ->' \
+  'cabolBlasterDiagnostic_pool_owner_datum_field_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_output_datum_field_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_pool_owner_datum_field_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_pool_owner_datum_field_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_pool_owner_datum_field_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_output_datum_field_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$output_datum_field_predicate_theorems"; then
+    echo -e "${RED}missing output-datum-field-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_datum_field_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolData_expected_owner_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [1] ctx with' \
+  'def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : TxOut) : Bool :=' \
+  '| .OutputDatum (Data.Constr _ fields) =>' \
+  'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$output_datum_field_predicate_spec"; then
+    echo -e "${RED}missing output-datum-field-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_datum_field_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-OUTPUT-DATUM-FIELD-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_output_datum_field_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["POOL-OWNER-DATUM-FIELD-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_output_datum_field_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "pool_owner_datum_field_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_pool_owner_datum_field_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$output_datum_field_predicate_manifest"; then
+    echo -e "${RED}missing output-datum-field-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$output_datum_field_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster output-datum-field-predicate-accepts theorem fixture generation${NC}"
+
 redeemer_tag_accepts_src="test/contracts/blaster_redeemer_tag_accepts_theorem_test.cabol"
 redeemer_tag_accepts_uplc="$TMPDIR/blaster_redeemer_tag_accepts_theorem_test.uplc"
 redeemer_tag_accepts_project="$TMPDIR/blaster-redeemer-tag-accepts"

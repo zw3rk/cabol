@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 259 unit/regression test contracts in
+2 at top-level + 260 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -592,6 +592,12 @@ Current 2026-06-05 syntax / maintenance round:
     `cabolOutputsAtScriptHashCount` / `cabolIntegerEquals` antecedent
     lowering while the runtime `count-tx-outputs-at-script` validator
     remains a separate preparation-performance target.
+    `blaster_output_datum_field_predicate_accepts_theorem_test` extends
+    that strict predicate-only coverage to
+    `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD ... COUNT ...` with
+    redeemer-backed expected datum and count operands. The validator
+    accepts unconditionally, the generated UPLC is nonrecursive, and
+    the proof reaches Blaster `Valid` under Lake.
     `blaster_redeemer_tag_accepts_theorem_test` is now the second
     strict validator-backed predicate proof target: it branches on the
     current redeemer constructor with `EVALUATE MATCHING`, states
@@ -985,6 +991,7 @@ Current 2026-06-05 syntax / maintenance round:
     proves the deadline/time-range acceptance, predicate-only
     validity-range antecedent acceptance, transaction-signature
     predicate acceptance, output-count predicate acceptance,
+    output datum-field predicate acceptance,
     redeemer-tag acceptance,
     redeemer-field-tag acceptance, redeemer-field-equality acceptance,
     redeemer-field integer-comparison acceptance, whole-redeemer
@@ -1226,12 +1233,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    fifty-three projects, which validates one proof-pipeline smoke theorem
-    plus fifty-two predicate-bearing theorems while
+    fifty-four projects, which validates one proof-pipeline smoke theorem
+    plus fifty-three predicate-bearing theorems while
     reporting whether a future failure is in UPLC preparation, source
     obligation lowering, theorem proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the fifty-three smoke labels) to run one focused strict project when
+    of the fifty-four smoke labels) to run one focused strict project when
     investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
     print the generated strict-smoke label list without requiring a
     built `cabol` executable or invoking Lake. Verified 2026-06-14: a
@@ -1252,6 +1259,13 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
     `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`
     for a script-hash output-count predicate antecedent implying
+    acceptance.
+    Verified 2026-06-14: a direct manifest run for
+    `blaster_output_datum_field_predicate_accepts_theorem_test` with
+    prep fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid`
+    for an output datum-field count predicate antecedent implying
     acceptance.
     Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
