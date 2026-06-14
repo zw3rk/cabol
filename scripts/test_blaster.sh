@@ -1086,6 +1086,95 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-datum-field-predicate-accepts theorem fixture generation${NC}"
 
+output_datum_from_predicate_src="test/contracts/blaster_output_datum_from_predicate_accepts_theorem_test.cabol"
+output_datum_from_predicate_uplc="$TMPDIR/blaster_output_datum_from_predicate_accepts_theorem_test.uplc"
+output_datum_from_predicate_project="$TMPDIR/blaster-output-datum-from-predicate-accepts"
+output_datum_from_predicate_spec="$output_datum_from_predicate_project/CabolBlaster/Spec.lean"
+output_datum_from_predicate_theorems="$output_datum_from_predicate_project/CabolBlaster/Theorems.lean"
+output_datum_from_predicate_manifest="$output_datum_from_predicate_project/manifest.json"
+
+"$CABOL" compile "$output_datum_from_predicate_src" -o "$output_datum_from_predicate_uplc" --blaster "$output_datum_from_predicate_project" >/dev/null
+
+for path in \
+  "$output_datum_from_predicate_project/lakefile.lean" \
+  "$output_datum_from_predicate_project/lean-toolchain" \
+  "$output_datum_from_predicate_project/CabolBlaster.lean" \
+  "$output_datum_from_predicate_project/artifacts/blaster_output_datum_from_predicate_accepts_theorem_test.uplc" \
+  "$output_datum_from_predicate_project/artifacts/blaster_output_datum_from_predicate_accepts_theorem_test.flat" \
+  "$output_datum_from_predicate_project/artifacts/blaster_output_datum_from_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$output_datum_from_predicate_spec" \
+  "$output_datum_from_predicate_theorems" \
+  "$output_datum_from_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster output-datum-from-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem pool_datum_from_predicate_implies_accepts' \
+  'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumEqualsCount cabolScriptHash_pool_script (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx' \
+  'match cabolDatumBytesPathField [1] ctx with' \
+  'match cabolDatumPathField [2] ctx with' \
+  'cabolBlasterDiagnostic_pool_datum_from_predicate_implies_accepts_obligation (isSuccessful (applied_blaster_output_datum_from_predicate_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_pool_datum_from_predicate_implies_accepts_obligation' \
+  'unfold cabolBlasterDiagnostic_pool_datum_from_predicate_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_pool_datum_from_predicate_implies_accepts_goal' \
+  'isSuccessful (applied_blaster_output_datum_from_predicate_accepts_theorem_test.prop ctx) := by' \
+  'blaster (timeout: 10)'
+do
+  if ! grep -qF -- "$expected" "$output_datum_from_predicate_theorems"; then
+    echo -e "${RED}missing output-datum-from-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_datum_from_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolData_next_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
+  'match cabolRedeemerPathField [0] ctx with' \
+  'def cabolDatumBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=' \
+  'def cabolDatumPathField (path : List Nat) (ctx : ScriptContext) : Option Data :=' \
+  'def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=' \
+  'def cabolOutputsAtScriptHashDatumEqualsCount' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$output_datum_from_predicate_spec"; then
+    echo -e "${RED}missing output-datum-from-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_datum_from_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-OUTPUT-DATUM-FROM-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_output_datum_from_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["POOL-DATUM-FROM-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_output_datum_from_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 1 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 1"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "pool_datum_from_predicate_implies_accepts"' \
+  '"obligation": "cabolBlasterDiagnostic_pool_datum_from_predicate_implies_accepts_obligation"'
+do
+  if ! grep -qF -- "$expected" "$output_datum_from_predicate_manifest"; then
+    echo -e "${RED}missing output-datum-from-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$output_datum_from_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster output-datum-from-predicate-accepts theorem fixture generation${NC}"
+
 output_datum_hash_predicate_src="test/contracts/blaster_output_datum_hash_predicate_accepts_theorem_test.cabol"
 output_datum_hash_predicate_uplc="$TMPDIR/blaster_output_datum_hash_predicate_accepts_theorem_test.uplc"
 output_datum_hash_predicate_project="$TMPDIR/blaster-output-datum-hash-predicate-accepts"
