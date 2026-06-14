@@ -54,14 +54,16 @@ and `*-REDEEMER` linkage records, including nested group fields via
 generated path-aware `Data.Constr` traversal. Theorem operands can
 also reference fields of
 `SELECT ... ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH ...` linkage
-records with standard `FIELD OF SELECTED-REFERENCE` qualification; the
-generated Lean finds the matching reference input by script hash,
+records either as whole raw `Data` operands or with standard
+`FIELD OF SELECTED-REFERENCE` qualification; the generated Lean finds
+the matching reference input by script hash,
 applies selector filters (`CONTAINING ASSET ... ...` and
 `WITH DATUM-FIELD N EQUAL TO ...`) using literal, selected, or
 decoder-backed operands, and decodes bytes, integer, raw `Data`, and
 grouped `TxOutRef` fields from its inline datum. Filter operands that
-depend on selected reference-input fields are rejected to avoid
-circular selector definitions. Certifying
+depend on selected reference-input fields or whole selected
+reference-input records are rejected to avoid circular selector
+definitions. Certifying
 `CERTIFICATE` / `*-CERTIFICATE` theorem operands are decoder-backed
 from the current certificate in `ScriptInfo`; proposing
 `PROPOSAL-ACTION` / `*-PROPOSAL-ACTION` and `PROPOSAL` /

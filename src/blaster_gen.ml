@@ -1639,6 +1639,7 @@ let selected_reference_input_record_fields program =
 type top_level_data_record_source =
   | TopLevelDatum
   | TopLevelRedeemer
+  | TopLevelReferenceInput of string
   | TopLevelCurrentCertificate
   | TopLevelCurrentProposalAction
   | TopLevelCurrentProposal
@@ -1661,6 +1662,15 @@ let top_level_data_record_for_operand program = function
       in
       let redeemer_record =
         find_record_by_suffix records ~exact:"REDEEMER" ~suffix:"-REDEEMER"
+      in
+      let selected_reference_records =
+        selected_reference_inputs program
+        |> List.filter_map (fun (selected_name, _, _) ->
+             records
+             |> List.find_opt (fun (record_name, _, _) ->
+                  same_identifier record_name selected_name)
+             |> Option.map (fun record ->
+                  (TopLevelReferenceInput selected_name, record)))
       in
       let current_records =
         match program.identification.node.script_purpose with
@@ -1701,6 +1711,7 @@ let top_level_data_record_for_operand program = function
         @ (match redeemer_record with
            | Some record -> [(TopLevelRedeemer, record)]
            | None -> [])
+        @ selected_reference_records
         @ current_records
       in
       candidates
@@ -2559,10 +2570,8 @@ let referenced_fields_for_theorem ~program theorem =
   in
   List.concat_map (referenced_fields_for_predicate ~program) predicates
 
-let referenced_selected_reference_input_names program =
-  program.verification.node.blaster_theorems
-  |> List.concat_map (fun theorem ->
-       referenced_fields_for_theorem ~program theorem.node)
+let referenced_selected_reference_input_field_names_for_theorem ~program theorem =
+  referenced_fields_for_theorem ~program theorem
   |> List.filter_map (fun field ->
        match field.theorem_field_source with
        | SourceReferenceInput name -> Some name
@@ -2572,15 +2581,31 @@ let referenced_selected_reference_input_names program =
            None)
   |> unique
 
-let referenced_selected_reference_input_names_for_theorem ~program theorem =
-  referenced_fields_for_theorem ~program theorem
-  |> List.filter_map (fun field ->
-       match field.theorem_field_source with
-       | SourceReferenceInput name -> Some name
-       | SourceDatum | SourceRedeemer | SourceCurrentCertificate
-       | SourceCurrentProposalAction | SourceCurrentProposal
-       | SourceCurrentStakeCredential | SourceCurrentVoter ->
+let referenced_selected_reference_input_data_names_for_theorem ~program theorem =
+  let _, _, _, _, _, _, datas =
+    placeholders_for_theorem ~program theorem
+  in
+  datas
+  |> List.filter_map (fun operand ->
+       match top_level_data_record_for_operand program operand with
+       | Some (TopLevelReferenceInput name) -> Some name
+       | Some (TopLevelDatum | TopLevelRedeemer | TopLevelCurrentCertificate
+              | TopLevelCurrentProposalAction | TopLevelCurrentProposal
+              | TopLevelCurrentStakeCredential | TopLevelCurrentVoter)
+       | None ->
            None)
+  |> unique
+
+let referenced_selected_reference_input_names_for_theorem ~program theorem =
+  referenced_selected_reference_input_field_names_for_theorem ~program theorem
+  @ referenced_selected_reference_input_data_names_for_theorem ~program theorem
+  |> unique
+
+let referenced_selected_reference_input_names program =
+  program.verification.node.blaster_theorems
+  |> List.concat_map (fun theorem ->
+       referenced_selected_reference_input_names_for_theorem
+         ~program theorem.node)
   |> unique
 
 let placeholders_for_reference_input_filters filters =
@@ -2922,7 +2947,19 @@ let validate_no_selected_reference_filter_cycle program theorem selector_name op
            "selected reference input %s filter operand %s depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
            selector_name
            (show_operand operand))
-  | _ -> ()
+  | _ ->
+      (match top_level_data_record_for_operand program operand with
+       | Some (TopLevelReferenceInput _) ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "selected reference input %s filter operand %s depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
+                selector_name
+                (show_operand operand))
+       | Some (TopLevelDatum | TopLevelRedeemer | TopLevelCurrentCertificate
+              | TopLevelCurrentProposalAction | TopLevelCurrentProposal
+              | TopLevelCurrentStakeCredential | TopLevelCurrentVoter)
+       | None ->
+           ())
 
 let validate_selected_reference_input_filter_operands program theorem selector_name
     filters =
@@ -3286,6 +3323,11 @@ let spec_source ~program =
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer"
                          (placeholder_data_operand_name operand)
+                   | Some (TopLevelReferenceInput name) ->
+                       Printf.sprintf
+                         "def %s (ctx : ScriptContext) : Data :=\n  match cabolReferenceInput_%sDatum ctx with\n  | some datum => datum\n  | none => Data.Constr 0 []"
+                         (placeholder_data_operand_name operand)
+                         (lower_lean_name name)
                    | Some TopLevelCurrentCertificate ->
                        Printf.sprintf
                          "def %s (ctx : ScriptContext) : Data :=\n  match ctx.scriptContextScriptInfo with\n  | .CertifyingScript _ cert => IsData.toData cert\n  | _ => Data.Constr 0 []"

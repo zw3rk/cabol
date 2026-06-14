@@ -1437,6 +1437,48 @@ END-THEOREM.
 END CONTRACT BLASTER-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
+let selected_reference_input_whole_datum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SELECTED-REFERENCE-INPUT-WHOLE-DATUM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 ROUND-ID PIC S9(18) USAGE COMP-5.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-SELECTED-REFERENCE-DATUM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-SELECTED-REFERENCE-INPUT-WHOLE-DATUM-THEOREM-TEST.
+|}
+
 let selected_reference_input_bad_asset_filter_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-BAD-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
@@ -1521,6 +1563,48 @@ THEOREM SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-FEED.
 END-THEOREM.
 
 END CONTRACT BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
+let selected_reference_input_whole_datum_circular_filter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-WHOLE-DATUM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        WITH DATUM-FIELD 0 EQUAL TO PRICE-FEED.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 FILLER PIC X(1).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-DATUM.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-CIRCULAR-FILTERED-REFERENCE-INPUT-WHOLE-DATUM-THEOREM-TEST.
 |}
 
 let spending_current_utxo_redeemer_contract = {|
@@ -9123,6 +9207,26 @@ let test_generated_filtered_selected_reference_input_fields _ =
   assert_not_contains spec "opaque cabolData_expected_round_of_lock_redeemer";
   assert_not_contains spec "opaque cabolInteger_price_of_price_feed"
 
+let test_generated_selected_reference_input_whole_datum _ =
+  let program = parse selected_reference_input_whole_datum_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_selected_reference_input_whole_datum.single-cbor.hex"
+  in
+  assert_contains rendered "CURRENT-REDEEMER IS PRICE-FEED";
+  assert_contains spec
+    "def cabolReferenceInput_price_feedDatum (ctx : ScriptContext) : Option Data :=";
+  assert_contains spec
+    "def cabolData_price_feed (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedDatum ctx with";
+  assert_contains lean
+    "cabolCurrentRedeemerIs (cabolData_price_feed ctx) ctx";
+  assert_not_contains spec "opaque cabolData_price_feed"
+
 let test_generator_rejects_selected_reference_input_bad_asset_filter _ =
   let program = parse selected_reference_input_bad_asset_filter_contract in
   assert_raises
@@ -9134,6 +9238,15 @@ let test_generator_rejects_selected_reference_input_circular_filter _ =
   let program = parse selected_reference_input_circular_filter_contract in
   assert_failure_contains
     "Blaster theorem SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-FEED: selected reference input PRICE-FEED filter operand PRICE OF PRICE-FEED depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_reference_input_whole_datum_circular_filter
+    _ =
+  let program =
+    parse selected_reference_input_whole_datum_circular_filter_contract
+  in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-CIRCULAR-FILTERED-REFERENCE-DATUM: selected reference input PRICE-FEED filter operand PRICE-FEED depends on a selected reference input; filter operands must come from datum/redeemer/current records, selected constants, or literals"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_current_spending_utxo_field _ =
@@ -12064,10 +12177,15 @@ let suite =
       test_generated_selected_reference_input_fields;
     "generated_filtered_selected_reference_input_fields" >::
       test_generated_filtered_selected_reference_input_fields;
+    "generated_selected_reference_input_whole_datum" >::
+      test_generated_selected_reference_input_whole_datum;
     "generator_rejects_selected_reference_input_bad_asset_filter" >::
       test_generator_rejects_selected_reference_input_bad_asset_filter;
     "generator_rejects_selected_reference_input_circular_filter" >::
       test_generator_rejects_selected_reference_input_circular_filter;
+    "generator_rejects_selected_reference_input_whole_datum_circular_filter"
+    >::
+      test_generator_rejects_selected_reference_input_whole_datum_circular_filter;
     "generated_spec_lowers_current_spending_utxo_field" >::
       test_generated_spec_lowers_current_spending_utxo_field;
     "generated_current_spending_utxo_selected_binding" >::
