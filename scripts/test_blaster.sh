@@ -194,6 +194,9 @@ validate_all_manifest_json() {
       '# CABOL Blaster Project' \
       'Source: `' \
       '## Theorem Parameters' \
+      'Required tools for proof builds: `lake`, `git`, `cvc5`, and `z3`.' \
+      'fall back to `nix develop . --command lake` when ambient `lake` is' \
+      'Set `BLASTER_LAKE_TIMEOUT_SECONDS` to adjust the' \
       'scripts/run_blaster_manifest.sh path/to/blaster-project' \
       'The runner reads `lean.buildTargets` from `manifest.json`' \
       'To build the package root that imports every generated module:' \
@@ -534,6 +537,11 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_true_theorem_test.single-cbor.hex"' \
   '"prepFuel": 10000' \
   '"solverTimeoutSeconds": 10' \
+  '"requirements": {' \
+  '"runner": "scripts/run_blaster_manifest.sh"' \
+  '"requiredCommands": ["lake", "git", "cvc5", "z3"]' \
+  '"nixFallback": "nix develop . --command lake"' \
+  '"wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"' \
   '"theorems": ["ACCEPT-SUCCESS-IS-TRUE"]' \
   '"theoremParameters": []' \
   '"theoremDeclarations": [' \

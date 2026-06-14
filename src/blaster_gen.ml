@@ -6545,6 +6545,12 @@ let manifest_json_with_prep_fuel_with_profile
     "prepFuel": %d,
     "solverTimeoutSeconds": %d
   },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
   "proofPreparation": {
     "recursiveUplc": %s,
     "recursiveListWalker": %s,
@@ -6698,6 +6704,12 @@ This directory was generated from in-source CABOL `VERIFICATION DIVISION`
 - `CabolBlaster/Diagnostics.lean`
 
 ## Commands
+
+Required tools for proof builds: `lake`, `git`, `cvc5`, and `z3`.
+From the CABOL repository root, `scripts/run_blaster_manifest.sh` can
+fall back to `nix develop . --command lake` when ambient `lake` is
+unavailable. Set `BLASTER_LAKE_TIMEOUT_SECONDS` to adjust the
+per-command wall-clock timeout.
 
 From the CABOL repository root, prefer the manifest-driven runner:
 

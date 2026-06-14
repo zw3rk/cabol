@@ -401,8 +401,12 @@ records the obligations module as
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and
 `Diagnostics`. It also records the Lake module build targets under
 `lean.buildTargets` so tooling can build generated projects directly
-from `manifest.json`, and records the aggregate package build under
-`lean.rootTarget`. `scripts/run_blaster_manifest.sh` is the
+from `manifest.json`, records the aggregate package build under
+`lean.rootTarget`, and records proof-build requirements under
+`requirements`, including the manifest runner path, required `lake` /
+`git` / `cvc5` / `z3` commands, the `nix develop . --command lake`
+fallback, and the `BLASTER_LAKE_TIMEOUT_SECONDS` timeout knob.
+`scripts/run_blaster_manifest.sh` is the
 manifest-driven runner for that field, with dry-run support, optional
 target overrides, per-Lake-command timeout, and the same `nix develop
 ... --command lake` fallback used by the strict Blaster test path.
@@ -2365,8 +2369,10 @@ Open implementation questions before wiring CI:
   `leanprover/lean4:v4.24.0` and exact known-good revisions for
   `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
   `Lean-blaster`. The Nix dev shell carries `elan`, `lake`, `cvc5`,
-  and `z3`; `make test-blaster-strict` will enter that flake dev shell
-  automatically when ambient `lake` is absent and `nix` is available.
+  and `z3`; generated project manifests now record those proof-build
+  requirements plus the Nix fallback, and `make test-blaster-strict`
+  will enter that flake dev shell automatically when ambient `lake` is
+  absent and `nix` is available.
   The remaining CI work is to run that target in a job allowed to
   fetch the pinned Lake dependencies.
 - Decide whether committed proof fixtures live under

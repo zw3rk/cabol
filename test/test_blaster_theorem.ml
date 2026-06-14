@@ -9399,6 +9399,11 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"source": {|};
   assert_contains manifest {|"filename": "blaster_test.cabol"|};
   assert_contains manifest {|"rootTarget": "CabolBlaster"|};
+  assert_contains manifest {|"requirements": {|};
+  assert_contains manifest {|"runner": "scripts/run_blaster_manifest.sh"|};
+  assert_contains manifest {|"requiredCommands": ["lake", "git", "cvc5", "z3"]|};
+  assert_contains manifest {|"nixFallback": "nix develop . --command lake"|};
+  assert_contains manifest {|"wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"|};
   assert_contains manifest {|"proofPreparation": {|};
   assert_contains manifest {|"recursiveUplc": false|};
   assert_contains manifest {|"recursiveListWalker": false|};
@@ -9551,6 +9556,12 @@ let test_generated_readme_records_runbook _ =
     "- `ACCEPT-SUCCESS-IS-TRUE` -> `accept_success_is_true` (`FOR SPENDING`, explicit, at `blaster_test.cabol:";
   assert_contains readme "## Theorem Parameters";
   assert_contains readme "- No explicit theorem parameters.";
+  assert_contains readme
+    "Required tools for proof builds: `lake`, `git`, `cvc5`, and `z3`.";
+  assert_contains readme
+    "fall back to `nix develop . --command lake` when ambient `lake` is";
+  assert_contains readme
+    "Set `BLASTER_LAKE_TIMEOUT_SECONDS` to adjust the";
   assert_contains readme "`CabolBlaster/Theorems.lean`";
   assert_contains readme
     "scripts/run_blaster_manifest.sh path/to/blaster-project";

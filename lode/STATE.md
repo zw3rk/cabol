@@ -1343,7 +1343,11 @@ Current 2026-06-05 syntax / maintenance round:
     It also records those Lake module build targets under
     `lean.buildTargets`, so external proof runners can drive generated
     projects from `manifest.json` without scraping README text, and
-    records the aggregate package build as `lean.rootTarget`.
+    records the aggregate package build as `lean.rootTarget`, plus
+    proof-build requirements under `requirements`, including
+    the manifest runner path, required `lake` / `git` / `cvc5` / `z3`
+    commands, the `nix develop . --command lake` fallback, and the
+    `BLASTER_LAKE_TIMEOUT_SECONDS` timeout knob.
     `scripts/run_blaster_manifest.sh` is the manifest-driven runner for
     that field: it runs `lake update` and each recorded
     `lake build <target>`, supports a dry-run mode for CI checks, and
