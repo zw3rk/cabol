@@ -1788,6 +1788,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster transaction-fee accepts theorem fixture generation${NC}"
 
+transaction_fee_compare_accepts_src="test/contracts/blaster_transaction_fee_compare_accepts_theorem_test.cabol"
+transaction_fee_compare_accepts_uplc="$TMPDIR/blaster_transaction_fee_compare_accepts_theorem_test.uplc"
+transaction_fee_compare_accepts_project="$TMPDIR/blaster-transaction-fee-compare-accepts"
+transaction_fee_compare_accepts_spec="$transaction_fee_compare_accepts_project/CabolBlaster/Spec.lean"
+transaction_fee_compare_accepts_theorems="$transaction_fee_compare_accepts_project/CabolBlaster/Theorems.lean"
+transaction_fee_compare_accepts_manifest="$transaction_fee_compare_accepts_project/manifest.json"
+
+"$CABOL" compile "$transaction_fee_compare_accepts_src" -o "$transaction_fee_compare_accepts_uplc" --blaster "$transaction_fee_compare_accepts_project" >/dev/null
+
+for path in \
+  "$transaction_fee_compare_accepts_project/lakefile.lean" \
+  "$transaction_fee_compare_accepts_project/lean-toolchain" \
+  "$transaction_fee_compare_accepts_project/CabolBlaster.lean" \
+  "$transaction_fee_compare_accepts_project/artifacts/blaster_transaction_fee_compare_accepts_theorem_test.uplc" \
+  "$transaction_fee_compare_accepts_project/artifacts/blaster_transaction_fee_compare_accepts_theorem_test.flat" \
+  "$transaction_fee_compare_accepts_project/artifacts/blaster_transaction_fee_compare_accepts_theorem_test.single-cbor.hex" \
+  "$transaction_fee_compare_accepts_spec" \
+  "$transaction_fee_compare_accepts_theorems" \
+  "$transaction_fee_compare_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster transaction-fee compare-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolInteger_min_fee_of_fee_redeemer' \
+  'match cabolRedeemerIntegerPathField [0] ctx with' \
+  'def cabolTransactionFeeIntegerCompare' \
+  'if cabolCompareInteger cmp ctx.scriptContextTxInfo.txInfoFee expected then True else False'
+do
+  if ! grep -qF -- "$expected" "$transaction_fee_compare_accepts_spec"; then
+    echo -e "${RED}missing transaction-fee compare-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$transaction_fee_compare_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+if grep -qF -- 'opaque cabolInteger_min_fee_of_fee_redeemer' "$transaction_fee_compare_accepts_spec"; then
+  echo -e "${RED}unexpected transaction-fee compare-accepts Spec.lean opaque fee accessor${NC}" >&2
+  sed 's/^/  /' "$transaction_fee_compare_accepts_spec" >&2
+  exit 1
+fi
+
+for expected in \
+  'theorem min_fee_implies_accepts' \
+  'TRANSACTION FEE IS NOT LESS THAN MIN-FEE OF FEE-REDEEMER THEN SCRIPT ACCEPTS' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee_of_fee_redeemer ctx) ctx ->' \
+  'isSuccessful (applied_blaster_transaction_fee_compare_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$transaction_fee_compare_accepts_theorems"; then
+    echo -e "${RED}missing transaction-fee compare-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$transaction_fee_compare_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-TRANSACTION-FEE-COMPARE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_transaction_fee_compare_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["MIN-FEE-IMPLIES-ACCEPTS"]' \
+  '"direction": "predicates-imply-accepts"'
+do
+  if ! grep -qF -- "$expected" "$transaction_fee_compare_accepts_manifest"; then
+    echo -e "${RED}missing transaction-fee compare-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$transaction_fee_compare_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster transaction-fee compare-accepts theorem fixture generation${NC}"
+
 ctf_sell_nft_src="test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol"
 ctf_sell_nft_uplc="$TMPDIR/ctf_01_sell_nft_shared_payment_defect.uplc"
 ctf_sell_nft_project="$TMPDIR/blaster-ctf-01-sell-nft"
@@ -9736,6 +9809,10 @@ echo -e "${GREEN}✓ Blaster Lake transaction-fee spec/obligations build${NC}"
 run_lake_project_targets "$transaction_fee_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake transaction-fee accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$transaction_fee_compare_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake transaction-fee compare-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$ctf_sell_nft_project" CabolBlaster.Spec CabolBlaster.Obligations
 
