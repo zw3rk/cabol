@@ -1501,7 +1501,11 @@ Current 2026-06-05 syntax / maintenance round:
     `EQ-BYTESTRING`, `LESS-THAN-BYTESTRING`, and
     `LESS-THAN-EQUALS-BYTESTRING` validate both byte operands and emit
     Blaster `equalsByteString`, `lessThanByteString`, and
-    `lessThanEqualsByteString` propositions. Signature-verification
+    `lessThanEqualsByteString` propositions. Runtime CABOL
+    `FUNCTION LESS-THAN-EQUALS-BYTESTRING(left, right)` now lowers to
+    the matching UPLC `lessThanEqualsByteString` builtin as well, so
+    normal procedure code and theorem predicates share the same
+    byte-string comparison surface. Signature-verification
     boolean predicates now lower through the same explicit theorem
     shape: `VERIFY-ED25519-SIGNATURE`,
     `VERIFY-ECDSA-SECP256K1-SIGNATURE`, and

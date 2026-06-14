@@ -159,6 +159,7 @@ let convert_primop = function
   | PLengthOfByteString -> LengthOfByteString
   | PEqualsByteString -> EqualsByteString
   | PLessThanByteString -> LessThanByteString
+  | PLessThanEqualsByteString -> LessThanEqualsByteString
   | PUnConstrData -> UnConstrData
   | PFstPair -> FstPair
   | PSndPair -> SndPair

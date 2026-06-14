@@ -644,6 +644,33 @@ MAIN.
 END CONTRACT BAD-SERIALISE-DATA-ARITY.
 |}
 
+let test_less_than_equals_bytestring_function_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected LESS-THAN-EQUALS-BYTESTRING arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-LE-BYTESTRING-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-LEFT PIC X(8).
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    IF FUNCTION LESS-THAN-EQUALS-BYTESTRING(WS-LEFT) = TRUE
+       ACCEPT
+    ELSE
+       REJECT
+    END-IF.
+END CONTRACT BAD-LE-BYTESTRING-ARITY.
+|}
+
 let test_threshold_where_length_rejected _ =
   assert_compile_fails
     ~msg:"Expected threshold signature WHERE length failure"
@@ -1166,6 +1193,8 @@ let suite =
     "ASSERT BECAUSE requires string"        >:: test_assert_because_requires_string;
     "helper FUNCTION arity rejected"        >:: test_function_helper_arity_rejected;
     "SERIALISE-DATA arity rejected"         >:: test_serialise_data_function_arity_rejected;
+    "LESS-THAN-EQUALS-BYTESTRING arity rejected" >::
+      test_less_than_equals_bytestring_function_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;

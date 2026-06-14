@@ -95,6 +95,7 @@ type primop =
   | PLengthOfByteString
   | PEqualsByteString
   | PLessThanByteString
+  | PLessThanEqualsByteString
   (* Data destructuring — used for V3 ScriptContext access *)
   | PUnConstrData    (* Data -> Pair Integer (List Data) *)
   | PFstPair         (* Pair a b -> a *)

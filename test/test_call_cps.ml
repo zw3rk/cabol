@@ -330,6 +330,81 @@ END CONTRACT test-index-bytestring.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_less_than_equals_bytestring_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-less-than-equals-bytestring.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-LEFT PIC X(8).
+77 WS-RIGHT PIC X(8).
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE "aa" TO WS-LEFT.
+        MOVE "bb" TO WS-RIGHT.
+        COMPUTE WS-OK = FUNCTION LESS-THAN-EQUALS-BYTESTRING(WS-LEFT, WS-RIGHT).
+        IF WS-OK = TRUE
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+
+END CONTRACT test-less-than-equals-bytestring.
+|} in
+  match Parse.parse_string ~filename:"test_less_than_equals_bytestring.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let rec contains_less_than_equals_bytestring = function
+        | Cps_ast.TPrimApp (Cps_ast.PLessThanEqualsByteString, _, _) -> true
+        | Cps_ast.TLet (_, e1, e2) ->
+            contains_less_than_equals_bytestring e1
+            || contains_less_than_equals_bytestring e2
+        | Cps_ast.TLetCont (_, _, e1, e2) ->
+            contains_less_than_equals_bytestring e1
+            || contains_less_than_equals_bytestring e2
+        | Cps_ast.TIf (_, t, f) ->
+            contains_less_than_equals_bytestring t
+            || contains_less_than_equals_bytestring f
+        | Cps_ast.TApp (fn, args) ->
+            contains_less_than_equals_bytestring fn
+            || List.exists contains_less_than_equals_bytestring args
+        | Cps_ast.TPrimApp (_, args, _) ->
+            List.exists contains_less_than_equals_bytestring args
+        | Cps_ast.TContApp (_, args) ->
+            List.exists contains_less_than_equals_bytestring args
+        | Cps_ast.TRecord fields ->
+            List.exists
+              (fun (_, term) -> contains_less_than_equals_bytestring term)
+              fields
+        | Cps_ast.TSelect (term, _) ->
+            contains_less_than_equals_bytestring term
+        | Cps_ast.TCase (term, arms, default) ->
+            contains_less_than_equals_bytestring term
+            || List.exists
+                 (fun (_, body) -> contains_less_than_equals_bytestring body)
+                 arms
+            || Option.fold ~none:false
+                 ~some:contains_less_than_equals_bytestring default
+        | Cps_ast.THalt term -> contains_less_than_equals_bytestring term
+        | _ -> false
+      in
+      assert_bool
+        "FUNCTION LESS-THAN-EQUALS-BYTESTRING should lower to lessThanEqualsByteString"
+        (contains_less_than_equals_bytestring cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -339,6 +414,8 @@ let suite =
     "test_assert_because_cps" >:: test_assert_because_cps;
     "test_function_serialise_data_cps" >:: test_function_serialise_data_cps;
     "test_function_index_bytestring_cps" >:: test_function_index_bytestring_cps;
+    "test_function_less_than_equals_bytestring_cps" >::
+      test_function_less_than_equals_bytestring_cps;
   ]
 
 let () =

@@ -89,6 +89,7 @@ let pp_primop fmt = function
   | PLengthOfByteString -> fprintf fmt "lengthOfByteString"
   | PEqualsByteString -> fprintf fmt "equalsByteString"
   | PLessThanByteString -> fprintf fmt "lessThanByteString"
+  | PLessThanEqualsByteString -> fprintf fmt "lessThanEqualsByteString"
   | PUnConstrData -> fprintf fmt "unConstrData"
   | PFstPair -> fprintf fmt "fstPair"
   | PSndPair -> fprintf fmt "sndPair"
