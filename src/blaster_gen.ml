@@ -2890,89 +2890,117 @@ let validate_pubkey_operand program theorem operand =
                   ~expected:"PubKeyHash"))
 
 let validate_bytes_operand program theorem operand =
-  match (selected_script_hash_operand_name program operand,
-         selected_key_hash_operand_name program operand,
-         selected_byte_constant_operand_name program operand) with
-  | Some _, _, _ | _, Some _, _ | _, _, Some _ -> ()
-  | None, None, None ->
-      (match theorem_field_for_operand program operand with
-       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-       | Some { theorem_field_kind; _ } ->
-           validate_field_kind_for_theorem theorem ~operand
-             ~expected:"bytes" theorem_field_kind
-       | None ->
-           (match selected_binding_kind_of_operand program operand with
-            | Some selected_kind ->
-                validate_selected_kind_for_theorem theorem ~operand
-                  ~expected:"bytes" selected_kind
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as bytes, but integer literals are not bytes"
+           (show_operand operand))
+  | _ ->
+      (match (selected_script_hash_operand_name program operand,
+              selected_key_hash_operand_name program operand,
+              selected_byte_constant_operand_name program operand) with
+       | Some _, _, _ | _, Some _, _ | _, _, Some _ -> ()
+       | None, None, None ->
+           (match theorem_field_for_operand program operand with
+            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+            | Some { theorem_field_kind; _ } ->
+                validate_field_kind_for_theorem theorem ~operand
+                  ~expected:"bytes" theorem_field_kind
             | None ->
-                validate_unsupported_operand_for_theorem theorem ~operand
-                  ~expected:"bytes"))
+                (match selected_binding_kind_of_operand program operand with
+                 | Some selected_kind ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"bytes" selected_kind
+                 | None ->
+                     validate_unsupported_operand_for_theorem theorem ~operand
+                       ~expected:"bytes")))
 
 let validate_token_name_operand program theorem operand =
-  match selected_asset_name_operand_name program operand with
-  | Some _ -> ()
-  | None ->
-      (match operand with
-       | OpIdentifier id ->
-           (match find_selected_byte_constant program id with
-            | Some (_, kind, _) ->
-                validate_selected_kind_for_theorem theorem ~operand
-                  ~expected:"TokenName" (SelectedByteConstant kind)
-            | None -> ())
-       | _ -> ());
-      (match theorem_field_for_operand program operand with
-       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-       | Some { theorem_field_kind; _ } ->
-           validate_field_kind_for_theorem theorem ~operand
-             ~expected:"TokenName" theorem_field_kind
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as TokenName, but integer literals are not token names"
+           (show_operand operand))
+  | _ ->
+      (match selected_asset_name_operand_name program operand with
+       | Some _ -> ()
        | None ->
-           (match selected_binding_kind_of_operand program operand with
-            | Some selected_kind ->
-                validate_selected_kind_for_theorem theorem ~operand
-                  ~expected:"TokenName" selected_kind
+           (match operand with
+            | OpIdentifier id ->
+                (match find_selected_byte_constant program id with
+                 | Some (_, kind, _) ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"TokenName" (SelectedByteConstant kind)
+                 | None -> ())
+            | _ -> ());
+           (match theorem_field_for_operand program operand with
+            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+            | Some { theorem_field_kind; _ } ->
+                validate_field_kind_for_theorem theorem ~operand
+                  ~expected:"TokenName" theorem_field_kind
             | None ->
-                validate_unsupported_operand_for_theorem theorem ~operand
-                  ~expected:"TokenName"))
+                (match selected_binding_kind_of_operand program operand with
+                 | Some selected_kind ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"TokenName" selected_kind
+                 | None ->
+                     validate_unsupported_operand_for_theorem theorem ~operand
+                       ~expected:"TokenName")))
 
 let validate_integer_operand program theorem operand =
-  (match operand with
-   | OpIdentifier id ->
-       (match selected_binding_kind program id with
-        | Some selected_kind ->
-            validate_selected_kind_for_theorem theorem ~operand
-              ~expected:"Integer" selected_kind
-        | None -> ())
-   | _ -> ());
-  match theorem_field_for_operand program operand with
-  | Some { theorem_field_kind = Some LeanInteger; _ } -> ()
-  | Some { theorem_field_kind; _ } ->
-      validate_field_kind_for_theorem theorem ~operand
-        ~expected:"Integer" theorem_field_kind
-  | None ->
-      validate_unsupported_operand_for_theorem theorem ~operand
-        ~expected:"Integer"
-
-let validate_script_hash_operand program theorem operand =
-  match selected_script_hash_operand_name program operand with
-  | Some _ -> ()
-  | None ->
-      (match theorem_field_for_operand program operand with
-       | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-       | Some { theorem_field_kind; _ } ->
-           validate_field_kind_for_theorem theorem ~operand
-             ~expected:"ScriptHash" theorem_field_kind
-       | None ->
-           (match selected_binding_kind_of_operand program operand with
+  match operand with
+  | OpInteger _ -> ()
+  | _ ->
+      (match operand with
+       | OpIdentifier id ->
+           (match selected_binding_kind program id with
             | Some selected_kind ->
                 validate_selected_kind_for_theorem theorem ~operand
-                  ~expected:"ScriptHash" selected_kind
+                  ~expected:"Integer" selected_kind
+            | None -> ())
+       | _ -> ());
+      match theorem_field_for_operand program operand with
+      | Some { theorem_field_kind = Some LeanInteger; _ } -> ()
+      | Some { theorem_field_kind; _ } ->
+          validate_field_kind_for_theorem theorem ~operand
+            ~expected:"Integer" theorem_field_kind
+      | None ->
+          validate_unsupported_operand_for_theorem theorem ~operand
+            ~expected:"Integer"
+
+let validate_script_hash_operand program theorem operand =
+  match operand with
+  | OpLiteral _ -> ()
+  | OpInteger _ ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as ScriptHash, but integer literals are not bytes"
+           (show_operand operand))
+  | _ ->
+      (match selected_script_hash_operand_name program operand with
+       | Some _ -> ()
+       | None ->
+           (match theorem_field_for_operand program operand with
+            | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+            | Some { theorem_field_kind; _ } ->
+                validate_field_kind_for_theorem theorem ~operand
+                  ~expected:"ScriptHash" theorem_field_kind
             | None ->
-                validate_unsupported_operand_for_theorem theorem ~operand
-                  ~expected:"ScriptHash"))
+                (match selected_binding_kind_of_operand program operand with
+                 | Some selected_kind ->
+                     validate_selected_kind_for_theorem theorem ~operand
+                       ~expected:"ScriptHash" selected_kind
+                 | None ->
+                     validate_unsupported_operand_for_theorem theorem ~operand
+                       ~expected:"ScriptHash")))
 
 let validate_data_operand program theorem operand =
   match operand with
+  | OpLiteral _ | OpInteger _ -> ()
   | OpIdentifier id when Option.is_some (find_selected_data_constant program id) ->
       ()
   | OpIdentifier id when Option.is_some (find_selected_address_constant program id) ->

@@ -244,7 +244,11 @@ Current 2026-06-05 syntax / maintenance round:
     and `WITH DATUM-FIELD N CONSTR-TAG IS ...`) using literal, selected,
     or decoder-backed filter operands; filters that depend on selected
     reference-input fields or whole selected reference-input records
-    are rejected to avoid circular selector definitions. Whole selected
+    are rejected to avoid circular selector definitions. Literal
+    filter operands are validated through the same kind checks as
+    decoder-backed fields, so bytes/token-name/data/integer literals
+    lower directly while invalid forms such as an integer policy-id
+    fail before Lean generation. Whole selected
     reference-input datum equality is covered by generated Blaster
     project fixtures, including a predicate-implies-accepts fixture,
     not only by generator unit tests. A 2026-06-14 focused strict
