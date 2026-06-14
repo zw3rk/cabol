@@ -550,6 +550,12 @@ predicate-only coverage to
 script hash, policy-id, and asset-name constants. The validator accepts
 unconditionally, the generated UPLC is nonrecursive, and Lake/Blaster
 reports `Valid`.
+`blaster_reference_input_asset_predicate_accepts_theorem_test` extends
+strict predicate-only coverage to
+`REFERENCE-INPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... COUNT ...`
+with selected script hash, policy-id, and asset-name constants. The
+validator accepts unconditionally, the generated UPLC is nonrecursive,
+and Lake/Blaster reports `Valid`.
 `blaster_redeemer_tag_accepts_theorem_test` is now the second strict
 validator-backed predicate proof target: it branches on the current
 redeemer constructor with `EVALUATE MATCHING`, states
@@ -1114,17 +1120,18 @@ generates `blaster_true_theorem_test`,
 `blaster_voter_stake_pool_key_hash_accepts_theorem_test`, and
 `blaster_reference_input_utxo_predicate_accepts_theorem_test`, and
 `blaster_input_utxo_predicate_accepts_theorem_test`, and
-`blaster_input_asset_predicate_accepts_theorem_test`, sets
+`blaster_input_asset_predicate_accepts_theorem_test`, and
+`blaster_reference_input_asset_predicate_accepts_theorem_test`, sets
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-sixty projects, thereby validating one proof-pipeline smoke theorem
-plus fifty-nine predicate-bearing theorems while reporting
+sixty-one projects, thereby validating one proof-pipeline smoke theorem
+plus sixty predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the sixty smoke labels for focused Lake runs during proof work.
+the sixty-one smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14: a direct manifest run for
@@ -1186,6 +1193,12 @@ Evidence recorded 2026-06-14: a direct manifest run for
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
 `CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for an
 input asset-count predicate antecedent implying acceptance.
+Evidence recorded 2026-06-14: a direct manifest run for
+`blaster_reference_input_asset_predicate_accepts_theorem_test` with prep
+fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics`; the theorem build reported `✅ Valid` for a
+reference-input asset-count predicate antecedent implying acceptance.
 Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
@@ -1549,7 +1562,9 @@ dependencies.
   each relevant vulnerable validator has a CABOL
   transcription plus an in-file theorem proving each corresponding
   defect with Blaster inside that same `.cabol` source, not in a
-  detached proof note or external-only Lean module. Keep
+  detached proof note or external-only Lean module. Local surrogate
+  examples are not enough unless they are explicitly mapped back to the
+  matching upstream vulnerable validator and defect. Keep
   positive/negative/regression coverage for any syntax or helper
   support added while closing this out.
 - **Blaster / Cardano High Assurance proof lowering.** In-contract
