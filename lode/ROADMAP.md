@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-08
+> Last updated: 2026-06-14
 
 ## Status
 
@@ -1885,14 +1885,18 @@ dependencies.
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
   for the CTF transcode track. Todo reaffirmed 2026-06-14 and kept
   here as the authoritative todo-list item:
-  transcode the upstream Invariant-0 Cardano CTF challenges to CABOL,
+  transcode every relevant upstream Invariant-0 Cardano CTF challenge
+  to CABOL,
   audit every upstream challenge folder, including the original CTF
   levels, the bank series, and any future upstream additions, and prove
   each defect with Blaster within the corresponding CABOL contract's
-  own `.cabol` file before marking the track done. This explicitly
-  covers the CTF contracts from the upstream repository, not only local
-  surrogate examples, including the upstream
-  original vulnerable CTF
+  own `.cabol` file before marking the track done. The proof source
+  belongs in the relevant contract's `VERIFICATION DIVISION` /
+  `BLASTER SECTION`, so `cabol compile --blaster` can regenerate the
+  matching Blaster project from that `.cabol` file alone. This
+  explicitly covers the CTF contracts from the upstream repository,
+  not only local surrogate examples, including the upstream original
+  vulnerable CTF
   challenges, currently `01_sell_nft` through `10_king_of_cardano`,
   plus the `bank_*` challenge series; keep `00_hello_world` skipped as
   the non-defect warmup.
