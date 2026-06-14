@@ -1475,6 +1475,9 @@ Current 2026-06-05 syntax / maintenance round:
     its in-source Blaster theorem with `END-THEOREM`, enforces the
     defect-proof direction `THEN SCRIPT ACCEPTS.`, and still checks
     that `scripts/test_blaster.sh` generates each transcription.
+    `make audit-cardano-ctf-upstream` now fetches
+    `https://github.com/Invariant-0/cardano-ctf` into a temporary
+    checkout and runs the same upstream folder comparison.
 
 Round 5 — quick wins (suite 631 → 668):
 

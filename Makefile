@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-smoke-strict test-blaster-manifest-runner audit-cardano-ctf compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-smoke-strict test-blaster-manifest-runner audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -232,6 +232,9 @@ test-blaster-manifest-runner: ## Validate manifest-driven Blaster Lake target ru
 
 audit-cardano-ctf: ## Audit local CTF CABOL defect transcriptions; set CARDANO_CTF_DIR for upstream comparison
 	@./scripts/audit_cardano_ctf_corpus.sh
+
+audit-cardano-ctf-upstream: ## Fetch Invariant-0/cardano-ctf and audit local CABOL CTF transcriptions against it
+	@./scripts/audit_cardano_ctf_upstream.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)
 	@echo "Running LSP regression tests..."
