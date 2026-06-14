@@ -108,6 +108,7 @@ THEOREM EXTERNAL-PARAMETERS-IMPLY-ACCEPTS.
        AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-DATUM COUNT 1
        AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET ASSET-POLICY ASSET-NAME COUNT 1
        AND OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1
+       AND CURRENT-REDEEMER IS BENEFICIARY-ADDRESS
        AND INPUTS CONTAIN EXPECTED-UTXO COUNT 1
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
@@ -8654,6 +8655,8 @@ let test_generated_external_parameter_theorem _ =
     "cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains obligations
     "cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains obligations
+    "cabolCurrentRedeemerIs (cabolData_beneficiary_address ctx) ctx";
   assert_contains obligations
     "cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx";
   assert_contains manifest {|"source": {|};

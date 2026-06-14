@@ -522,7 +522,9 @@ literal-filter fixture, so decoder-backed and literal reference-input
 selector filters get checked when `lake` is available. It also builds
 `CabolBlaster.Spec` / `CabolBlaster.Obligations` for the
 external-parameters fixture, so explicit theorem `PARAMETER` opaques
-and their lowered predicate uses are checked by Lake when available.
+and their lowered predicate uses are checked by Lake when available,
+including an `ADDRESS` parameter used both by an `... AT ADDRESS ...`
+predicate and by `CURRENT-REDEEMER IS ...` as raw Plutus `Data`.
 It then runs a bounded Lake build on
 `blaster_deadline_accepts_theorem_test` generated with
 `--blaster-prep-fuel 10000`, which currently reaches Blaster's

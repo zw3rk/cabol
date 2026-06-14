@@ -572,7 +572,9 @@ Current 2026-06-05 syntax / maintenance round:
     `lake` is available. It also includes the external-parameters
     fixture at `CabolBlaster.Spec` / `CabolBlaster.Obligations`, so
     explicit theorem `PARAMETER` opaques and their lowered predicate
-    uses are checked when Lake is available. Generated
+    uses are checked when Lake is available, including an `ADDRESS`
+    parameter used both by an `... AT ADDRESS ...` predicate and by
+    `CURRENT-REDEEMER IS ...` as raw Plutus `Data`. Generated
     Lake projects now pin Lean 4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
     `lakefile.lean` and `manifest.json`. The strict smoke theorem is

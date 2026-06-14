@@ -825,6 +825,7 @@ require_text "$external_parameters_obligations" "external-parameters Obligations
   'cabolOutputsAtScriptHashDatumFieldEqualsCount (cabolScriptHash_pool_script ctx) 0 (cabolData_expected_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
   'cabolOutputsAtScriptHashAssetCount (cabolScriptHash_pool_script ctx) (cabolBytes_asset_policy ctx) (cabolTokenName_asset_name ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
   'cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'cabolCurrentRedeemerIs (cabolData_beneficiary_address ctx) ctx' \
   'cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx'
 
 require_text "$external_parameters_manifest" "external-parameters manifest" \
