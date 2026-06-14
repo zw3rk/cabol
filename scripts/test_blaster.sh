@@ -1525,6 +1525,94 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster output-address-asset-predicate-accepts theorem fixture generation${NC}"
 
+address_asset_total_predicate_src="test/contracts/blaster_address_asset_total_predicate_accepts_theorem_test.cabol"
+address_asset_total_predicate_uplc="$TMPDIR/blaster_address_asset_total_predicate_accepts_theorem_test.uplc"
+address_asset_total_predicate_project="$TMPDIR/blaster-address-asset-total-predicate-accepts"
+address_asset_total_predicate_spec="$address_asset_total_predicate_project/CabolBlaster/Spec.lean"
+address_asset_total_predicate_theorems="$address_asset_total_predicate_project/CabolBlaster/Theorems.lean"
+address_asset_total_predicate_manifest="$address_asset_total_predicate_project/manifest.json"
+
+"$CABOL" compile "$address_asset_total_predicate_src" -o "$address_asset_total_predicate_uplc" --blaster "$address_asset_total_predicate_project" >/dev/null
+
+for path in \
+  "$address_asset_total_predicate_project/lakefile.lean" \
+  "$address_asset_total_predicate_project/lean-toolchain" \
+  "$address_asset_total_predicate_project/CabolBlaster.lean" \
+  "$address_asset_total_predicate_project/artifacts/blaster_address_asset_total_predicate_accepts_theorem_test.uplc" \
+  "$address_asset_total_predicate_project/artifacts/blaster_address_asset_total_predicate_accepts_theorem_test.flat" \
+  "$address_asset_total_predicate_project/artifacts/blaster_address_asset_total_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$address_asset_total_predicate_spec" \
+  "$address_asset_total_predicate_theorems" \
+  "$address_asset_total_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster address-asset-total-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem output_address_asset_total_predicate_implies_accepts' \
+  'OUTPUTS AT ADDRESS OWNER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 200 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address ctx) (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx.scriptContextTxInfo.txInfoOutputs) (200) ->' \
+  'theorem input_address_asset_total_predicate_implies_accepts' \
+  'INPUTS AT ADDRESS OWNER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 300 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address ctx) (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx.scriptContextTxInfo.txInfoInputs) (300) ->' \
+  'theorem reference_input_address_asset_total_predicate_implies_accepts' \
+  'REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 400 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInputsAtAddressAssetTotalQuantity (cabolData_owner_address ctx) (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx.scriptContextTxInfo.txInfoReferenceInputs) (400) ->' \
+  'isSuccessful (applied_blaster_address_asset_total_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$address_asset_total_predicate_theorems"; then
+    echo -e "${RED}missing address-asset-total-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_asset_total_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
+  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
+  '"POOL"' \
+  'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef24"], Data.Constr 1 []]' \
+  'def cabolOutputsAtAddressAssetTotalQuantity' \
+  'def cabolInputsAtAddressAssetTotalQuantity' \
+  'def cabolIntegerEquals (actual expected : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$address_asset_total_predicate_spec"; then
+    echo -e "${RED}missing address-asset-total-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$address_asset_total_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-ADDRESS-ASSET-TOTAL-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_address_asset_total_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["OUTPUT-ADDRESS-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS", "INPUT-ADDRESS-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS", "REFERENCE-INPUT-ADDRESS-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_address_asset_total_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "OUTPUTS AT ADDRESS OWNER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 200 THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "REFERENCE-INPUTS AT ADDRESS OWNER-ADDRESS CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 400 THEN SCRIPT ACCEPTS"' \
+  '"leanName": "output_address_asset_total_predicate_implies_accepts"' \
+  '"leanName": "reference_input_address_asset_total_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$address_asset_total_predicate_manifest"; then
+    echo -e "${RED}missing address-asset-total-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$address_asset_total_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster address-asset-total-predicate-accepts theorem fixture generation${NC}"
+
 output_address_lovelace_predicate_src="test/contracts/blaster_output_address_lovelace_predicate_accepts_theorem_test.cabol"
 output_address_lovelace_predicate_uplc="$TMPDIR/blaster_output_address_lovelace_predicate_accepts_theorem_test.uplc"
 output_address_lovelace_predicate_project="$TMPDIR/blaster-output-address-lovelace-predicate-accepts"
@@ -12318,6 +12406,10 @@ echo -e "${GREEN}✓ Blaster Lake selected-address spec/obligations build${NC}"
 run_lake_project_targets "$reference_inputs_address_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake reference-inputs-at-address spec/obligations build${NC}"
+
+run_lake_project_targets "$address_asset_total_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake address-asset-total-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$outputs_address_lovelace_total_project" CabolBlaster.Spec CabolBlaster.Obligations
 
