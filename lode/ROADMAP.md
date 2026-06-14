@@ -98,8 +98,8 @@ while undeclared unresolved operands remain actionable generator
 errors. `ADDRESS` parameters intentionally record Lean type `Data`
 because the generated address predicates decode the address from
 Plutus `Data`. Generated Blaster project READMEs include the same
-source usage and Lean name/type mapping in a `Theorem Parameters`
-runbook section.
+source filename plus the same source usage and Lean name/type mapping
+in a `Theorem Parameters` runbook section.
 Validity-window
 predicates cover `VALIDITY-RANGE START IS AFTER ...`,
 `VALIDITY-RANGE START IS BEFORE ...`,
@@ -394,7 +394,8 @@ whether that purpose was explicit or defaulted from the contract,
 `ASSUME VALID LEDGER CONTEXT` status, accepts-implies vs
 predicates-imply-accepts direction, conclusion text, and predicate
 text), records unique explicit theorem parameter metadata under
-`theoremParameters`, records the prepared module as `lean.prepared`,
+`theoremParameters`, records the CABOL source filename under
+`source.filename`, records the prepared module as `lean.prepared`,
 records the obligations module as
 `lean.obligations`, and the generated package root `CabolBlaster.lean`
 imports `Spec`, `Prepared`, `Obligations`, `Theorems`, and

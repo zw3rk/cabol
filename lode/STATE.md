@@ -1335,7 +1335,8 @@ Current 2026-06-05 syntax / maintenance round:
     VALID LEDGER CONTEXT` status, accepts-implies vs
     predicates-imply-accepts direction, conclusion text, and predicate
     text), records unique explicit theorem parameter metadata under
-    `theoremParameters`, records the prepared module as
+    `theoremParameters`, records the CABOL source filename under
+    `source.filename`, records the prepared module as
     `lean.prepared`, records the obligations module as
     `lean.obligations`, and generated `CabolBlaster.lean` imports
     `Spec`, `Prepared`, `Obligations`, `Theorems`, and `Diagnostics`.

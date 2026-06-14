@@ -8631,6 +8631,8 @@ let test_generated_external_parameter_theorem _ =
     "cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains obligations
     "cabolConsumedUtxoCount (cabolUtxoRef_expected_utxo ctx) ctx";
+  assert_contains manifest {|"source": {|};
+  assert_contains manifest {|"filename": "blaster_test.cabol"|};
   assert_contains manifest {|"theoremParameters": [{|};
   assert_contains manifest {|"name": "EXPECTED-SIGNER"|};
   assert_contains manifest {|"usage": "PUBKEY-HASH"|};
@@ -8669,6 +8671,7 @@ let test_generated_external_parameter_theorem _ =
   assert_contains manifest {|"usage": "UTXO-REFERENCE"|};
   assert_contains manifest {|"leanType": "TxOutRef"|};
   assert_contains readme "## Theorem Parameters";
+  assert_contains readme "Source: `blaster_test.cabol`";
   assert_contains readme
     "- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-SIGNER` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_expected_signer : PubKeyHash`)";
   assert_contains readme
@@ -9393,6 +9396,8 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"toolchain": "leanprover/lean4:v4.24.0"|};
   assert_contains manifest {|"prepFuel": 10000|};
   assert_contains manifest {|"solverTimeoutSeconds": 10|};
+  assert_contains manifest {|"source": {|};
+  assert_contains manifest {|"filename": "blaster_test.cabol"|};
   assert_contains manifest {|"rootTarget": "CabolBlaster"|};
   assert_contains manifest {|"proofPreparation": {|};
   assert_contains manifest {|"recursiveUplc": false|};
@@ -9541,6 +9546,7 @@ let test_generated_readme_records_runbook _ =
   assert_contains readme "# CABOL Blaster Project";
   assert_contains readme "Contract: `BLASTER-THEOREM-TEST`";
   assert_contains readme "Purpose: `SPENDING`";
+  assert_contains readme "Source: `blaster_test.cabol`";
   assert_contains readme
     "- `ACCEPT-SUCCESS-IS-TRUE` -> `accept_success_is_true` (`FOR SPENDING`, explicit, at `blaster_test.cabol:";
   assert_contains readme "## Theorem Parameters";

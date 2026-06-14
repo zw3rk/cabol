@@ -92,6 +92,25 @@ let show_source_location loc =
       loc.line_end
       loc.col_end
 
+let loc_filename loc =
+  if loc.filename = "" then None else Some loc.filename
+
+let program_source_filename program =
+  let theorem_locs =
+    program.verification.node.blaster_theorems
+    |> List.map (fun theorem -> theorem.loc)
+  in
+  [
+    program.identification.loc;
+    program.environment.loc;
+    program.data.loc;
+    program.verification.loc;
+    program.procedure.loc;
+  ]
+  @ theorem_locs
+  |> List.find_map loc_filename
+  |> Option.value ~default:""
+
 let with_source_location loc message =
   Printf.sprintf "%s (at %s)" message (show_source_location loc)
 
@@ -898,6 +917,13 @@ let source_location_json loc =
     loc.line_end
     loc.col_start
     loc.col_end
+
+let source_file_json filename =
+  Printf.sprintf
+    {|{
+    "filename": %S
+  }|}
+    filename
 
 let predicate_required_purpose = function
   | BlasterCurrentDatumIs _
@@ -6372,6 +6398,7 @@ let manifest_json_with_prep_fuel_with_profile
       ~flat_file
       ~cbor_file =
   validate_theorem_generation program;
+  let source_filename = program_source_filename program in
   let theorem_names =
     program.verification.node.blaster_theorems
     |> List.map (fun t -> t.node.theorem_name)
@@ -6493,6 +6520,7 @@ let manifest_json_with_prep_fuel_with_profile
     {|{
   "contract": %S,
   "purpose": %S,
+  "source": %s,
   "artifacts": {
     "uplc": %S,
     "flat": %S,
@@ -6545,6 +6573,7 @@ let manifest_json_with_prep_fuel_with_profile
 |}
     program.identification.node.contract_id
     (show_script_purpose program.identification.node.script_purpose)
+    (source_file_json source_filename)
     uplc_file
     flat_file
     cbor_file
@@ -6588,6 +6617,10 @@ let readme_source_with_prep_fuel_with_profile
       ~cbor_file =
   validate_theorem_generation program;
   let purpose = program.identification.node.script_purpose in
+  let source_filename = program_source_filename program in
+  let source_label =
+    if source_filename = "" then "unknown source" else source_filename
+  in
   let theorem_lines =
     program.verification.node.blaster_theorems
     |> List.map (fun theorem ->
@@ -6639,6 +6672,7 @@ let readme_source_with_prep_fuel_with_profile
 
 Contract: `%s`
 Purpose: `%s`
+Source: `%s`
 
 This directory was generated from in-source CABOL `VERIFICATION DIVISION`
 / `BLASTER SECTION` theorem annotations.
@@ -6698,6 +6732,7 @@ Default `blaster` solver timeout: `%d` seconds
 |}
     program.identification.node.contract_id
     (show_script_purpose purpose)
+    source_label
     (if theorem_lines = "" then "- No source theorems." else theorem_lines)
     (if parameter_lines = "" then
        "- No explicit theorem parameters."

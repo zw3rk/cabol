@@ -192,6 +192,7 @@ validate_all_manifest_json() {
     fi
     for expected in \
       '# CABOL Blaster Project' \
+      'Source: `' \
       '## Theorem Parameters' \
       'scripts/run_blaster_manifest.sh path/to/blaster-project' \
       'The runner reads `lean.buildTargets` from `manifest.json`' \
@@ -528,6 +529,8 @@ done
 
 for expected in \
   '"contract": "BLASTER-TRUE-THEOREM-TEST"' \
+  '"source": {' \
+  '"filename": "test/contracts/blaster_true_theorem_test.cabol"' \
   '"singleCborHex": "artifacts/blaster_true_theorem_test.single-cbor.hex"' \
   '"prepFuel": 10000' \
   '"solverTimeoutSeconds": 10' \
@@ -811,6 +814,8 @@ require_text "$external_parameters_obligations" "external-parameters Obligations
 
 require_text "$external_parameters_manifest" "external-parameters manifest" \
   '"contract": "BLASTER-EXTERNAL-PARAMETERS-THEOREM-TEST"' \
+  '"source": {' \
+  '"filename": "test/contracts/blaster_external_parameters_theorem_test.cabol"' \
   '"singleCborHex": "artifacts/blaster_external_parameters_theorem_test.single-cbor.hex"' \
   '"theoremParameters": [{' \
   '"parameters": [{' \
@@ -844,6 +849,7 @@ require_text "$external_parameters_manifest" "external-parameters manifest" \
   '"direction": "predicates-imply-accepts"'
 
 require_text "$external_parameters_readme" "external-parameters README" \
+  'Source: `test/contracts/blaster_external_parameters_theorem_test.cabol`' \
   '## Theorem Parameters' \
   '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `EXPECTED-SIGNER` (`USAGE PUBKEY-HASH`, Lean `cabolPubKeyHash_expected_signer : PubKeyHash`)' \
   '- `EXTERNAL-PARAMETERS-IMPLY-ACCEPTS` parameter `BENEFICIARY-ADDRESS` (`USAGE ADDRESS`, Lean `cabolData_beneficiary_address : Data`)' \
