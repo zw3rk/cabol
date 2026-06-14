@@ -1363,6 +1363,85 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster current-datum-accepts theorem fixture generation${NC}"
 
+current_datum_fields_accepts_src="test/contracts/blaster_current_datum_fields_accepts_theorem_test.cabol"
+current_datum_fields_accepts_uplc="$TMPDIR/blaster_current_datum_fields_accepts_theorem_test.uplc"
+current_datum_fields_accepts_project="$TMPDIR/blaster-current-datum-fields-accepts"
+current_datum_fields_accepts_spec="$current_datum_fields_accepts_project/CabolBlaster/Spec.lean"
+current_datum_fields_accepts_theorems="$current_datum_fields_accepts_project/CabolBlaster/Theorems.lean"
+current_datum_fields_accepts_manifest="$current_datum_fields_accepts_project/manifest.json"
+
+"$CABOL" compile "$current_datum_fields_accepts_src" -o "$current_datum_fields_accepts_uplc" \
+  --blaster "$current_datum_fields_accepts_project" \
+  --blaster-prep-fuel 10000 \
+  --blaster-solver-timeout 3 >/dev/null
+
+for path in \
+  "$current_datum_fields_accepts_project/lakefile.lean" \
+  "$current_datum_fields_accepts_project/lean-toolchain" \
+  "$current_datum_fields_accepts_project/CabolBlaster.lean" \
+  "$current_datum_fields_accepts_project/artifacts/blaster_current_datum_fields_accepts_theorem_test.uplc" \
+  "$current_datum_fields_accepts_project/artifacts/blaster_current_datum_fields_accepts_theorem_test.flat" \
+  "$current_datum_fields_accepts_project/artifacts/blaster_current_datum_fields_accepts_theorem_test.single-cbor.hex" \
+  "$current_datum_fields_accepts_spec" \
+  "$current_datum_fields_accepts_theorems" \
+  "$current_datum_fields_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster current-datum-fields-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem accepts_implies_current_datum_fields' \
+  'SCRIPT ACCEPTS THEN CURRENT-DATUM DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF FIELD-DATUM AND CURRENT-DATUM DATA-FIELD 2 IS NOT LESS THAN LOWER-BOUND OF FIELD-REDEEMER AND CURRENT-DATUM DATA-FIELD 3 CONSTR-TAG IS 2' \
+  'cabolCurrentDatumDataFieldEquals 1 (cabolData_expected_payload_of_field_datum ctx) ctx' \
+  'cabolCurrentDatumDataFieldIntegerCompare 2 CabolIntegerComparison.notLessThan (cabolInteger_lower_bound_of_field_redeemer ctx) ctx' \
+  'cabolCurrentDatumDataFieldConstrTagIs 3 (2) ctx' \
+  'cabolBlasterDiagnostic_accepts_implies_current_datum_fields_obligation (isSuccessful (applied_blaster_current_datum_fields_accepts_theorem_test.prop ctx)) ctx := by' \
+  'unfold cabolBlasterDiagnostic_accepts_implies_current_datum_fields_obligation' \
+  'unfold cabolBlasterDiagnostic_accepts_implies_current_datum_fields_hypotheses' \
+  'unfold cabolBlasterDiagnostic_accepts_implies_current_datum_fields_goal' \
+  'blaster (timeout: 3)'
+do
+  if ! grep -qF -- "$expected" "$current_datum_fields_accepts_theorems"; then
+    echo -e "${RED}missing current-datum-fields-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$current_datum_fields_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolData_expected_payload_of_field_datum (ctx : ScriptContext) : Data :=' \
+  'def cabolInteger_lower_bound_of_field_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolCurrentDatumDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
+  'def cabolCurrentDatumDataFieldIntegerCompare' \
+  'def cabolCurrentDatumDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$current_datum_fields_accepts_spec"; then
+    echo -e "${RED}missing current-datum-fields-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$current_datum_fields_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-CURRENT-DATUM-FIELDS-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_current_datum_fields_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["ACCEPTS-IMPLIES-CURRENT-DATUM-FIELDS"]' \
+  '"theoremDeclarations": [' \
+  '"leanName": "accepts_implies_current_datum_fields"' \
+  '"obligation": "cabolBlasterDiagnostic_accepts_implies_current_datum_fields_obligation"'
+do
+  if ! grep -qF -- "$expected" "$current_datum_fields_accepts_manifest"; then
+    echo -e "${RED}missing current-datum-fields-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$current_datum_fields_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster current-datum-fields-accepts theorem fixture generation${NC}"
+
 deadline_src="test/contracts/blaster_deadline_accepts_theorem_test.cabol"
 deadline_uplc="$TMPDIR/blaster_deadline_accepts_theorem_test.uplc"
 deadline_project="$TMPDIR/blaster-deadline-accepts"

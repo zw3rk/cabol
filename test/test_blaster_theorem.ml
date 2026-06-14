@@ -6695,6 +6695,68 @@ END-THEOREM.
 END CONTRACT BLASTER-CURRENT-DATUM-ACCEPTS-THEOREM-TEST.
 |}
 
+let current_datum_fields_accepts_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-DATUM-FIELDS-ACCEPTS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-EXPECTED      USAGE DATA.
+77 WS-ACTUAL        USAGE DATA.
+77 WS-SHAPE         USAGE DATA.
+77 WS-ACTUAL-VALUE  PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-SAME          PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 FIELD-DATUM.
+   05 EXPECTED-PAYLOAD USAGE DATA.
+   05 ACTUAL-PAYLOAD   USAGE DATA.
+   05 ACTUAL-VALUE     PIC S9(18) USAGE COMP-5.
+   05 SHAPE            USAGE DATA.
+01 FIELD-REDEEMER.
+   05 LOWER-BOUND      PIC S9(18) USAGE COMP-5.
+01 FIELD-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    EVALUATE MATCHING FIELD-DATUM
+       WHEN CONSTR 0 (WS-EXPECTED, WS-ACTUAL, WS-ACTUAL-VALUE, WS-SHAPE)
+          CALL "data-equals"
+             USING WS-ACTUAL WS-EXPECTED
+             RETURNING WS-SAME
+          IF WS-SAME IS EQUAL TO 1
+             IF WS-ACTUAL-VALUE IS NOT LESS THAN LOWER-BOUND OF FIELD-REDEEMER
+                EVALUATE MATCHING WS-SHAPE
+                   WHEN CONSTR 2 ()
+                      ACCEPT
+                   WHEN OTHER
+                      REJECT BECAUSE "unexpected datum field shape"
+                END-EVALUATE
+             ELSE
+                REJECT BECAUSE "datum value below lower bound"
+             END-IF
+          ELSE
+             REJECT BECAUSE "datum payload mismatch"
+          END-IF
+       WHEN OTHER
+          REJECT BECAUSE "unexpected datum tag"
+    END-EVALUATE.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ACCEPTS-IMPLIES-CURRENT-DATUM-FIELDS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-DATUM DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF FIELD-DATUM
+       AND CURRENT-DATUM DATA-FIELD 2 IS NOT LESS THAN LOWER-BOUND OF FIELD-REDEEMER
+       AND CURRENT-DATUM DATA-FIELD 3 CONSTR-TAG IS 2.
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-DATUM-FIELDS-ACCEPTS-THEOREM-TEST.
+|}
+
 let current_redeemer_bad_top_level_context_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-CURRENT-REDEEMER-BAD-CONTEXT-OPERAND-THEOREM-TEST.
@@ -7918,6 +7980,41 @@ let test_generated_current_datum_top_level_redeemer _ =
   assert_contains lean
     "cabolCurrentDatumIs (cabolData_eq_redeemer ctx) ctx";
   assert_not_contains spec "opaque cabolData_eq_redeemer"
+
+let test_generated_current_datum_fields_accepts _ =
+  let program = parse current_datum_fields_accepts_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_current_datum_fields_accepts_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-DATUM DATA-FIELD 1 EQUAL TO EXPECTED-PAYLOAD OF FIELD-DATUM";
+  assert_contains rendered
+    "CURRENT-DATUM DATA-FIELD 2 IS NOT LESS THAN LOWER-BOUND OF FIELD-REDEEMER";
+  assert_contains rendered
+    "CURRENT-DATUM DATA-FIELD 3 CONSTR-TAG IS 2";
+  assert_contains spec
+    "def cabolData_expected_payload_of_field_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_lower_bound_of_field_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolCurrentDatumDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=";
+  assert_contains spec
+    "def cabolCurrentDatumDataFieldIntegerCompare";
+  assert_contains spec
+    "def cabolCurrentDatumDataFieldConstrTagIs (idx : Nat) (expected : Integer) (ctx : ScriptContext) : Prop :=";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldEquals 1 (cabolData_expected_payload_of_field_datum ctx) ctx";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldIntegerCompare 2 CabolIntegerComparison.notLessThan (cabolInteger_lower_bound_of_field_redeemer ctx) ctx";
+  assert_contains lean
+    "cabolCurrentDatumDataFieldConstrTagIs 3 (2) ctx";
+  assert_not_contains spec "opaque cabolData_expected_payload_of_field_datum";
+  assert_not_contains spec "opaque cabolInteger_lower_bound_of_field_redeemer"
 
 let test_generator_rejects_current_redeemer_context_operand _ =
   let program = parse current_redeemer_bad_top_level_context_contract in
@@ -11486,6 +11583,8 @@ let suite =
       test_generated_current_redeemer_top_level_datum;
     "generated_current_datum_top_level_redeemer" >::
       test_generated_current_datum_top_level_redeemer;
+    "generated_current_datum_fields_accepts" >::
+      test_generated_current_datum_fields_accepts;
     "generator_rejects_current_redeemer_context_operand" >::
       test_generator_rejects_current_redeemer_context_operand;
     "generator_rejects_selected_datum_as_integer" >::

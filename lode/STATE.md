@@ -1138,16 +1138,17 @@ Current 2026-06-05 syntax / maintenance round:
     `blaster_voter_drep_script_hash_accepts_theorem_test`, and
     `blaster_voter_drep_key_hash_accepts_theorem_test`, and
     `blaster_voter_stake_pool_key_hash_accepts_theorem_test`, and
-    `blaster_current_datum_accepts_theorem_test` with prep fuel 10000 and
+    `blaster_current_datum_accepts_theorem_test`, and
+    `blaster_current_datum_fields_accepts_theorem_test` with prep fuel 10000 and
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    forty-five projects, which validates forty-five validator-backed
+    forty-six projects, which validates forty-six validator-backed
     predicate-bearing theorems while reporting whether a future failure
     is in UPLC preparation, source obligation lowering, theorem
     proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the forty-five smoke labels) to run one focused strict project when
+    of the forty-six smoke labels) to run one focused strict project when
     investigating Lake performance. Verified 2026-06-07: with ambient
     `lake` absent, the Nix fallback generated
     `blaster_deadline_accepts_theorem_test` and built
