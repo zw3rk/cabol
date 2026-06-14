@@ -563,6 +563,7 @@ script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference compare-filter
 accept/predicate, selected-reference literal-filter,
+selected-reference function-filter,
 selected-reference whole-datum, range-accepts, external-parameters,
 current-spending-UTxO, current-redeemer data-field,
 current-redeemer selected-datum, current-datum,

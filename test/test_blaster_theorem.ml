@@ -2199,6 +2199,50 @@ END-THEOREM.
 END CONTRACT BLASTER-LITERAL-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
+let selected_reference_input_function_filtered_fields_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-FUNCTION-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        CONTAINING ASSET FUNCTION BLAKE2B-224(POLICY-SEED OF LOCK-REDEEMER)
+                         ASSET-NAME OF LOCK-REDEEMER.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 POLICY-SEED PIC X(28).
+   05 ASSET-NAME PIC X(8).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-FUNCTION-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-FUNCTION-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
 let selected_reference_input_whole_datum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SELECTED-REFERENCE-INPUT-WHOLE-DATUM-THEOREM-TEST.
@@ -11308,6 +11352,37 @@ let test_generated_literal_filtered_selected_reference_input_fields _ =
   assert_not_contains spec "opaque cabolInteger_100";
   assert_not_contains spec "opaque cabolInteger_0"
 
+let test_generated_function_filtered_selected_reference_input_fields _ =
+  let program =
+    parse selected_reference_input_function_filtered_fields_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_function_filtered_selected_reference_input_fields.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH ORACLE-SCRIPT CONTAINING ASSET FUNCTION BLAKE2B-224(POLICY-SEED OF LOCK-REDEEMER) ASSET-NAME OF LOCK-REDEEMER";
+  assert_contains spec
+    "cabolReferenceInput_price_feedAssetPresentInValue (cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ ctx) (cabolTokenName_asset_name_of_lock_redeemer ctx) output.txOutValue";
+  assert_contains spec
+    "def cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_policy_seed_of_lock_redeemer ctx)";
+  assert_contains spec
+    "def cabolBytes_policy_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=\n  match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolTokenName_asset_name_of_lock_redeemer (ctx : ScriptContext) : TokenName :=\n  match cabolRedeemerBytesPathField [1] ctx with";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_";
+  assert_not_contains spec
+    "opaque cabolBytes_policy_seed_of_lock_redeemer";
+  assert_not_contains spec
+    "opaque cabolTokenName_asset_name_of_lock_redeemer"
+
 let test_generated_selected_reference_input_whole_datum _ =
   let program = parse selected_reference_input_whole_datum_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -14468,6 +14543,8 @@ let suite =
       test_generated_compare_filtered_selected_reference_input_fields;
     "generated_literal_filtered_selected_reference_input_fields" >::
       test_generated_literal_filtered_selected_reference_input_fields;
+    "generated_function_filtered_selected_reference_input_fields" >::
+      test_generated_function_filtered_selected_reference_input_fields;
     "generated_selected_reference_input_whole_datum" >::
       test_generated_selected_reference_input_whole_datum;
     "generator_rejects_duplicate_selected_binding" >::

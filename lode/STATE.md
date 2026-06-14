@@ -549,6 +549,7 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash asset-total predicate-accepts,
     reference-inputs-at-script, selected-reference compare-filter
     accept/predicate, selected-reference literal-filter,
+    selected-reference function-filter,
     selected-reference whole-datum, range-accepts, external-parameters,
     current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum, current-datum,

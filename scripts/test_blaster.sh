@@ -8507,6 +8507,82 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster selected-reference literal-filter theorem fixture generation${NC}"
 
+selected_reference_function_src="test/contracts/blaster_selected_reference_input_function_filter_theorem_test.cabol"
+selected_reference_function_uplc="$TMPDIR/blaster_selected_reference_input_function_filter_theorem_test.uplc"
+selected_reference_function_project="$TMPDIR/blaster-selected-reference-input-function-filter"
+selected_reference_function_spec="$selected_reference_function_project/CabolBlaster/Spec.lean"
+selected_reference_function_theorems="$selected_reference_function_project/CabolBlaster/Theorems.lean"
+selected_reference_function_manifest="$selected_reference_function_project/manifest.json"
+
+"$CABOL" compile "$selected_reference_function_src" -o "$selected_reference_function_uplc" --blaster "$selected_reference_function_project" >/dev/null
+
+for path in \
+  "$selected_reference_function_project/lakefile.lean" \
+  "$selected_reference_function_project/lean-toolchain" \
+  "$selected_reference_function_project/CabolBlaster.lean" \
+  "$selected_reference_function_project/artifacts/blaster_selected_reference_input_function_filter_theorem_test.uplc" \
+  "$selected_reference_function_project/artifacts/blaster_selected_reference_input_function_filter_theorem_test.flat" \
+  "$selected_reference_function_project/artifacts/blaster_selected_reference_input_function_filter_theorem_test.single-cbor.hex" \
+  "$selected_reference_function_spec" \
+  "$selected_reference_function_theorems" \
+  "$selected_reference_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster selected-reference function-filter artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=' \
+  'cabolReferenceInput_price_feedAssetPresentInValue (cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ ctx) (cabolTokenName_asset_name_of_lock_redeemer ctx) output.txOutValue' \
+  'def cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'blake2b_224 (cabolBytes_policy_seed_of_lock_redeemer ctx)' \
+  'def cabolBytes_policy_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'match cabolRedeemerBytesPathField [0] ctx with' \
+  'def cabolTokenName_asset_name_of_lock_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'match cabolRedeemerBytesPathField [1] ctx with' \
+  'def cabolInteger_price_of_price_feed (ctx : ScriptContext) : Integer :=' \
+  'match cabolReferenceInput_price_feedIntegerPathField [0] ctx with'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_function_spec"; then
+    echo -e "${RED}missing selected-reference function-filter Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_function_spec" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  'opaque cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_' \
+  'opaque cabolBytes_policy_seed_of_lock_redeemer' \
+  'opaque cabolTokenName_asset_name_of_lock_redeemer' \
+  'opaque cabolInteger_price_of_price_feed'
+do
+  if grep -qF -- "$unexpected" "$selected_reference_function_spec"; then
+    echo -e "${RED}unexpected selected-reference function-filter Spec.lean opaque reference:${NC} $unexpected" >&2
+    sed 's/^/  /' "$selected_reference_function_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem spend_success_uses_function_filtered_reference_feed' \
+  'SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED' \
+  'cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx' \
+  '"contract": "BLASTER-SELECTED-REFERENCE-INPUT-FUNCTION-FILTER-THEOREM-TEST"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED"' \
+  '"predicates": ["VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED"]'
+do
+  if ! grep -qF -- "$expected" "$selected_reference_function_theorems" "$selected_reference_function_manifest"; then
+    echo -e "${RED}missing selected-reference function-filter generated text:${NC} $expected" >&2
+    sed 's/^/  /' "$selected_reference_function_theorems" >&2
+    sed 's/^/  /' "$selected_reference_function_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster selected-reference function-filter theorem fixture generation${NC}"
+
 selected_reference_whole_src="test/contracts/blaster_selected_reference_input_whole_datum_theorem_test.cabol"
 selected_reference_whole_uplc="$TMPDIR/blaster_selected_reference_input_whole_datum_theorem_test.uplc"
 selected_reference_whole_project="$TMPDIR/blaster-selected-reference-input-whole-datum"
@@ -14648,6 +14724,10 @@ echo -e "${GREEN}✓ Blaster Lake selected-reference compare-filter predicate-ac
 run_lake_project_targets "$selected_reference_literal_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake selected-reference literal-filter spec/obligations build${NC}"
+
+run_lake_project_targets "$selected_reference_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake selected-reference function-filter spec/obligations build${NC}"
 
 run_lake_project_targets "$spending_utxo_project" CabolBlaster.Spec CabolBlaster.Obligations
 

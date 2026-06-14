@@ -166,6 +166,23 @@ let unique_operands xs =
     (fun a b -> String.compare (operand_sort_key a) (operand_sort_key b))
     xs
 
+let rec operand_function_depth = function
+  | OpFunctionCall (_, args) ->
+      1 + List.fold_left
+            (fun max_depth operand ->
+               max max_depth (operand_function_depth operand))
+            0 args
+  | _ -> 0
+
+let dependency_order_operands xs =
+  xs
+  |> unique_operands
+  |> List.sort
+       (fun a b ->
+          match compare (operand_function_depth a) (operand_function_depth b) with
+          | 0 -> String.compare (operand_sort_key a) (operand_sort_key b)
+          | n -> n)
+
 let show_theorem_comparison_op = function
   | LessThan -> "IS LESS THAN"
   | GreaterThan -> "IS GREATER THAN"
@@ -3060,6 +3077,7 @@ let selected_reference_input_filter_placeholders_for_names program names =
 let selected_reference_input_filter_placeholders program =
   let names = referenced_selected_reference_input_names program in
   selected_reference_input_filter_placeholders_for_names program names
+  |> add_function_argument_placeholders
 
 let lean_script_hash_target program name = function
   | ScriptHashLiteral hash -> lean_string hash
@@ -4054,6 +4072,7 @@ let spec_source ~program =
   in
   let bytes_decls_for bytes =
     bytes
+    |> dependency_order_operands
     |> List.filter_map (fun operand ->
          match (selected_script_hash_operand_name program operand,
                 selected_key_hash_operand_name program operand,
@@ -4514,9 +4533,9 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let generated_decls =
-    [ external_parameter_decls; selected_reference_input_decls; filter_data_decls;
-      data_decls; filter_bytes_decls; filter_token_name_decls; filter_int_decls;
-      bytes_decls; pkh_decls; token_name_decls; script_hash_decls;
+    [ external_parameter_decls; filter_data_decls; filter_bytes_decls;
+      filter_token_name_decls; filter_int_decls; selected_reference_input_decls;
+      data_decls; bytes_decls; pkh_decls; token_name_decls; script_hash_decls;
       datum_hash_decls; int_decls; selected_utxo_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
