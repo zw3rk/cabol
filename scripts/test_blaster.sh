@@ -12595,6 +12595,87 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster voter DRep selected-script theorem fixture generation${NC}"
 
+voter_drep_external_script_src="test/contracts/blaster_voter_drep_external_script_hash_theorem_test.cabol"
+voter_drep_external_script_uplc="$TMPDIR/blaster_voter_drep_external_script_hash_theorem_test.uplc"
+voter_drep_external_script_project="$TMPDIR/blaster-voter-drep-external-script-hash"
+voter_drep_external_script_spec="$voter_drep_external_script_project/CabolBlaster/Spec.lean"
+voter_drep_external_script_theorems="$voter_drep_external_script_project/CabolBlaster/Theorems.lean"
+voter_drep_external_script_manifest="$voter_drep_external_script_project/manifest.json"
+voter_drep_external_script_readme="$voter_drep_external_script_project/README.md"
+
+"$CABOL" compile "$voter_drep_external_script_src" -o "$voter_drep_external_script_uplc" --blaster "$voter_drep_external_script_project" >/dev/null
+
+for path in \
+  "$voter_drep_external_script_project/lakefile.lean" \
+  "$voter_drep_external_script_project/lean-toolchain" \
+  "$voter_drep_external_script_project/CabolBlaster.lean" \
+  "$voter_drep_external_script_project/artifacts/blaster_voter_drep_external_script_hash_theorem_test.uplc" \
+  "$voter_drep_external_script_project/artifacts/blaster_voter_drep_external_script_hash_theorem_test.flat" \
+  "$voter_drep_external_script_project/artifacts/blaster_voter_drep_external_script_hash_theorem_test.single-cbor.hex" \
+  "$voter_drep_external_script_spec" \
+  "$voter_drep_external_script_theorems" \
+  "$voter_drep_external_script_manifest" \
+  "$voter_drep_external_script_readme"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster voter DRep external-script-hash artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'opaque cabolScriptHash_drep_script : ScriptContext -> ScriptHash' \
+  'def cabolCurrentVoterDRepScriptHashIs' \
+  '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_script_spec"; then
+    echo -e "${RED}missing voter DRep external-script-hash Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_script_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem vote_success_uses_external_drep_script' \
+  'cabolCurrentVoterDRepScriptHashIs ((cabolScriptHash_drep_script ctx)) ctx'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_script_theorems"; then
+    echo -e "${RED}missing voter DRep external-script-hash Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_script_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-VOTER-DREP-EXTERNAL-SCRIPT-HASH-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_voter_drep_external_script_hash_theorem_test.single-cbor.hex"' \
+  '"theorems": ["VOTE-SUCCESS-USES-EXTERNAL-DREP-SCRIPT"]' \
+  '"name": "DREP-SCRIPT"' \
+  '"usage": "SCRIPT-HASH"' \
+  '"leanName": "cabolScriptHash_drep_script"' \
+  '"leanType": "ScriptHash"'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_script_manifest"; then
+    echo -e "${RED}missing voter DRep external-script-hash manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_script_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'Source: `test/contracts/blaster_voter_drep_external_script_hash_theorem_test.cabol`' \
+  '## Theorem Parameters' \
+  '- `VOTE-SUCCESS-USES-EXTERNAL-DREP-SCRIPT` parameter `DREP-SCRIPT` (`USAGE SCRIPT-HASH`, Lean `cabolScriptHash_drep_script : ScriptHash`)'
+do
+  if ! grep -qF -- "$expected" "$voter_drep_external_script_readme"; then
+    echo -e "${RED}missing voter DRep external-script-hash README text:${NC} $expected" >&2
+    sed 's/^/  /' "$voter_drep_external_script_readme" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster voter DRep external-script-hash theorem fixture generation${NC}"
+
 voter_drep_script_accepts_src="test/contracts/blaster_voter_drep_script_hash_accepts_theorem_test.cabol"
 voter_drep_script_accepts_uplc="$TMPDIR/blaster_voter_drep_script_hash_accepts_theorem_test.uplc"
 voter_drep_script_accepts_project="$TMPDIR/blaster-voter-drep-script-hash-accepts"

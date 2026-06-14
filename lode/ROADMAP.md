@@ -1986,7 +1986,10 @@ dependencies.
   operands directly, so those facts can use string literals,
   decoder-backed bytes fields, named `SELECT ... ASSIGN TO
   SCRIPT-HASH ...` bindings, or explicit `PARAMETER ... USAGE
-  SCRIPT-HASH` theorem parameters. Selected key-hash constants via
+  SCRIPT-HASH` theorem parameters; the
+  `blaster_voter_drep_external_script_hash_theorem_test` smoke fixture
+  checks the generated Lean opaque, theorem call, manifest metadata,
+  and README runbook entry for that path. Selected key-hash constants via
   `SELECT ... ASSIGN TO KEY-HASH ...` are valid `PubKeyHash` operands
   for transaction-signature predicates and current-object
   key-hash-shaped predicates such as
