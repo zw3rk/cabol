@@ -471,7 +471,9 @@ Current 2026-06-05 syntax / maintenance round:
     `leanName`, and Lean type both in each source theorem entry and in
     the top-level `theoremParameters` registry. `ADDRESS` remains a
     semantic source usage but records Lean type `Data`, matching the
-    address predicate helper representation. Generated Blaster project
+    address predicate helper representation, and those parameters are
+    also valid raw Plutus `Data` operands in theorem predicates.
+    Generated Blaster project
     READMEs include a `Theorem Parameters` section with the same
     source usage and Lean name/type mapping for human proof runbooks.
     Undeclared unresolved-operand errors name the source theorem and

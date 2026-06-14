@@ -3186,7 +3186,7 @@ let validate_data_operand program theorem operand =
            | Some _ -> ()
            | None ->
                 (match external_parameter_kind_of_operand program operand with
-                 | Some BlasterParameterData -> ()
+                 | Some (BlasterParameterData | BlasterParameterAddress) -> ()
                  | Some kind ->
                      validate_external_parameter_for_theorem theorem ~operand
                        ~expected:"Data" kind

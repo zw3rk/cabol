@@ -138,6 +138,31 @@ END-THEOREM.
 
 |}
 
+let external_parameter_address_as_data_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-ADDRESS-AS-DATA.
+   FOR SPENDING.
+   PARAMETER BENEFICIARY-ADDRESS USAGE ADDRESS.
+   IF CURRENT-REDEEMER IS BENEFICIARY-ADDRESS
+       AND OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let external_parameter_bytes_as_data_bad_kind_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-BYTES-AS-DATA-BAD-KIND.
+   FOR SPENDING.
+   PARAMETER EXPECTED-DATUM USAGE BYTESTRING.
+   IF CURRENT-REDEEMER IS EXPECTED-DATUM
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let range_accepts_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-RANGE-ACCEPTS-THEOREM-TEST.
@@ -8693,6 +8718,42 @@ let test_generator_rejects_external_parameter_address_bad_kind _ =
     "Blaster theorem EXTERNAL-PARAMETER-ADDRESS-BAD-KIND: parameter BENEFICIARY-ADDRESS is declared USAGE DATA, but is used as Address (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generated_external_parameter_address_can_be_data _ =
+  let program =
+    parse (base_contract external_parameter_address_as_data_theorem)
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let obligations =
+    Cabol_blaster.Blaster_gen.obligations_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_external_address_as_data.single-cbor.hex"
+  in
+  let manifest =
+    Cabol_blaster.Blaster_gen.manifest_json
+      ~program
+      ~uplc_file:"artifacts/blaster_external_address_as_data.uplc"
+      ~flat_file:"artifacts/blaster_external_address_as_data.flat"
+      ~cbor_file:"artifacts/blaster_external_address_as_data.single-cbor.hex"
+  in
+  assert_contains spec
+    "opaque cabolData_beneficiary_address : ScriptContext -> Data";
+  assert_contains obligations
+    "cabolCurrentRedeemerIs (cabolData_beneficiary_address ctx) ctx";
+  assert_contains obligations
+    "cabolOutputsAtAddressCount (cabolData_beneficiary_address ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains manifest {|"name": "BENEFICIARY-ADDRESS"|};
+  assert_contains manifest {|"usage": "ADDRESS"|};
+  assert_contains manifest {|"leanName": "cabolData_beneficiary_address"|};
+  assert_contains manifest {|"leanType": "Data"|}
+
+let test_generator_rejects_external_parameter_bytes_as_data _ =
+  let program =
+    parse (base_contract external_parameter_bytes_as_data_bad_kind_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-BYTES-AS-DATA-BAD-KIND: parameter EXPECTED-DATUM is declared USAGE BYTESTRING, but is used as Data (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_threshold_signature_theorem _ =
   let program = parse threshold_signatures_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -13087,6 +13148,10 @@ let suite =
       test_generator_rejects_external_parameter_bad_kind;
     "generator_rejects_external_parameter_address_bad_kind" >::
       test_generator_rejects_external_parameter_address_bad_kind;
+    "generated_external_parameter_address_can_be_data" >::
+      test_generated_external_parameter_address_can_be_data;
+    "generator_rejects_external_parameter_bytes_as_data" >::
+      test_generator_rejects_external_parameter_bytes_as_data;
     "generated_threshold_signature_theorem" >::
       test_generated_threshold_signature_theorem;
     "generator_rejects_threshold_signature_integer_signer" >::

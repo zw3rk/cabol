@@ -97,7 +97,9 @@ source entries and in the top-level `theoremParameters` registry,
 while undeclared unresolved operands remain actionable generator
 errors. `ADDRESS` parameters intentionally record Lean type `Data`
 because the generated address predicates decode the address from
-Plutus `Data`. Generated Blaster project READMEs include the same
+Plutus `Data`, and the same address parameters are valid anywhere a
+theorem predicate expects a raw Plutus `Data` operand. Generated
+Blaster project READMEs include the same
 source filename plus the same source usage and Lean name/type mapping
 in a `Theorem Parameters` runbook section.
 Validity-window
