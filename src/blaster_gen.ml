@@ -3468,11 +3468,23 @@ let validate_external_parameter_declarations program =
   let seen_lean_names = Hashtbl.create 16 in
   program.verification.node.blaster_theorems
   |> List.iter (fun theorem ->
+       let theorem_seen_names = Hashtbl.create 16 in
        theorem.node.theorem_parameters
        |> List.iter (fun parameter ->
             let name = parameter.blaster_parameter_name in
             let operand = OpIdentifier name in
             let key = String.uppercase_ascii name in
+            (match Hashtbl.find_opt theorem_seen_names key with
+             | None ->
+                 Hashtbl.add theorem_seen_names key
+                   parameter.blaster_parameter_kind
+             | Some first_kind
+               when first_kind = parameter.blaster_parameter_kind ->
+                 fail_theorem_operand_validation theorem
+                   (Printf.sprintf
+                      "parameter %s is declared more than once in this THEOREM block; remove the duplicate declaration"
+                      name)
+             | Some _ -> ());
             (match Hashtbl.find_opt seen_names key with
              | None ->
                  Hashtbl.add seen_names key

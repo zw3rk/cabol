@@ -96,7 +96,8 @@ source usage, generated Lean name, and Lean type both in per-theorem
 source entries and in the top-level `theoremParameters` registry,
 while undeclared unresolved operands remain actionable generator
 errors. Regression tests cover incompatible duplicate `PARAMETER`
-declarations plus collisions with selected bindings and theorem
+declarations, compatible duplicate declarations inside the same
+`THEOREM` block, and collisions with selected bindings and theorem
 linkage fields, so these cases fail before ambiguous Lean opaques or
 manifest entries are emitted. Parameter use is theorem-scoped:
 a parameter declared in one `THEOREM` block is rejected if referenced

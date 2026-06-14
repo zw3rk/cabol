@@ -216,6 +216,19 @@ END-THEOREM.
 
 |}
 
+let external_parameter_duplicate_compatible_theorem = {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM EXTERNAL-PARAMETER-DUPLICATE-COMPATIBLE.
+   FOR SPENDING.
+   PARAMETER MIN-FEE USAGE INTEGER.
+   PARAMETER min-fee USAGE INTEGER.
+   IF TRANSACTION FEE IS MIN-FEE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let external_parameter_selected_collision_theorem = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-EXTERNAL-PARAMETER-SELECTED-COLLISION.
@@ -9183,6 +9196,14 @@ let test_generator_rejects_external_parameter_duplicate_incompatible _ =
     "Blaster theorem EXTERNAL-PARAMETER-DUPLICATE-INCOMPATIBLE: parameter MIN-FEE is declared USAGE BYTESTRING, but MIN-FEE was already declared USAGE INTEGER; theorem parameter names must be globally compatible (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
+let test_generator_rejects_external_parameter_duplicate_compatible _ =
+  let program =
+    parse (base_contract external_parameter_duplicate_compatible_theorem)
+  in
+  assert_failure_contains
+    "Blaster theorem EXTERNAL-PARAMETER-DUPLICATE-COMPATIBLE: parameter min-fee is declared more than once in this THEOREM block; remove the duplicate declaration (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generator_rejects_external_parameter_selected_collision _ =
   let program = parse external_parameter_selected_collision_theorem in
   assert_failure_contains
@@ -13778,6 +13799,8 @@ let suite =
       test_generator_rejects_external_parameter_datum_hash_bad_kind;
     "generator_rejects_external_parameter_duplicate_incompatible" >::
       test_generator_rejects_external_parameter_duplicate_incompatible;
+    "generator_rejects_external_parameter_duplicate_compatible" >::
+      test_generator_rejects_external_parameter_duplicate_compatible;
     "generator_rejects_external_parameter_selected_collision" >::
       test_generator_rejects_external_parameter_selected_collision;
     "generator_rejects_external_parameter_linkage_collision" >::

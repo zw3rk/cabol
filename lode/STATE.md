@@ -2063,9 +2063,10 @@ Current 2026-06-05 syntax / maintenance round:
     `Lean-blaster` source revisions used by generated Lake projects, and
     `checks.blaster-source-pins` verifies those lock entries.
     Explicit theorem `PARAMETER` validation has regression coverage for
-    incompatible duplicate declarations plus collisions with selected
-    bindings and theorem linkage fields, preventing ambiguous generated
-    Lean opaques and manifest metadata. Selected `REFERENCE-INPUT`
+    incompatible duplicate declarations, compatible duplicate
+    declarations inside the same theorem block, and collisions with
+    selected bindings and theorem linkage fields, preventing ambiguous
+    generated Lean opaques and manifest metadata. Selected `REFERENCE-INPUT`
     bindings now participate in the same selected-binding operand
     classification as UTxO, script-hash, key-hash, byte, datum, and
     address bindings, so parameter collisions and invalid scalar
