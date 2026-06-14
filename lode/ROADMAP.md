@@ -786,6 +786,11 @@ DATA-FIELD 1 CONSTR-TAG IS EXPECTED-RETURN-ADDRESS-TAG OF
 PROPOSAL-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
 under Lake. This adds strict proof coverage for current-proposal
 data-field constructor-tag predicates.
+`blaster_proposal_current_proposal_accepts_theorem_test` is the
+forty-second strict proof target: the proposing validator accepts, the
+source theorem states `IF SCRIPT ACCEPTS THEN CURRENT-PROPOSAL IS
+PROPOSAL`, and reaches Blaster `Valid` under Lake. This adds strict
+proof coverage for the top-level current-proposal linkage binding.
 `blaster_stake_credential_data_field_tag_accepts_theorem_test` is the
 thirty-first strict validator-backed predicate proof target: the
 rewarding validator extracts `CURRENT-STAKE-CRED` field 0 with `CALL
@@ -796,6 +801,12 @@ DATA-FIELD 0 CONSTR-TAG IS EXPECTED-STAKE-CREDENTIAL-TAG OF
 REWARD-REDEEMER THEN SCRIPT ACCEPTS`, and reaches Blaster `Valid`
 under Lake. This adds strict proof coverage for current-stake-cred
 data-field constructor-tag predicates.
+`blaster_stake_credential_current_stake_accepts_theorem_test` is the
+forty-third strict proof target: the rewarding validator accepts, the
+source theorem states `IF SCRIPT ACCEPTS THEN CURRENT-STAKE-CRED IS
+REWARD-STAKE-CRED`, and reaches Blaster `Valid` under Lake. This adds
+strict proof coverage for the top-level current-stake-credential
+linkage binding.
 `blaster_voter_data_field_tag_accepts_theorem_test` is the
 thirty-second strict validator-backed predicate proof target: the
 voting validator extracts `CURRENT-VOTER` field 0 with `CALL
@@ -806,6 +817,11 @@ decoder-backed redeemer integer field, states `CURRENT-VOTER DATA-FIELD
 SCRIPT ACCEPTS`, and reaches Blaster `Valid` under Lake. This adds
 strict proof coverage for current-voter data-field constructor-tag
 predicates.
+`blaster_voter_current_voter_accepts_theorem_test` is the forty-fourth
+strict proof target: the voting validator accepts, the source theorem
+states `IF SCRIPT ACCEPTS THEN CURRENT-VOTER IS VOTE-VOTER`, and
+reaches Blaster `Valid` under Lake. This adds strict proof coverage for
+the top-level current-voter linkage binding.
 The strict smoke script proves the
 deadline/time-range acceptance, redeemer-tag acceptance,
 redeemer-field-tag acceptance, redeemer-field-equality acceptance,
@@ -823,13 +839,15 @@ current-proposal action data-field integer-comparison acceptance,
 current-proposal action data-field constructor-tag acceptance,
 current-proposal data-field equality acceptance, current-proposal
 data-field integer-comparison acceptance, current-proposal data-field
-constructor-tag acceptance, current-stake-cred key-hash acceptance, current-stake-cred script-hash
+constructor-tag acceptance, whole-current-proposal linkage equality,
+current-stake-cred key-hash acceptance, current-stake-cred script-hash
 acceptance, current-stake-cred tag acceptance, current-stake-cred
 data-field equality acceptance, current-stake-cred data-field
-constructor-tag acceptance, and current-voter
+constructor-tag acceptance, whole-current-stake-cred linkage equality, and current-voter
 committee script-hash, committee key-hash, DRep script-hash, DRep
 key-hash, stake-pool key-hash, and tag acceptance, plus current-voter
-data-field equality and constructor-tag acceptance theorems.
+data-field equality, constructor-tag acceptance, and whole-current-voter
+linkage equality theorems.
 Generated theorem
 obligations now always include the theorem's `FOR ...` script-purpose
 guard plus purpose-specific script shape guards such as the spending
@@ -914,16 +932,19 @@ generates `blaster_deadline_accepts_theorem_test` and
 `blaster_proposal_data_field_accepts_theorem_test`, and
 `blaster_proposal_data_field_compare_accepts_theorem_test`, and
 `blaster_proposal_data_field_tag_accepts_theorem_test`, and
+`blaster_proposal_current_proposal_accepts_theorem_test`, and
 `blaster_stake_credential_key_hash_accepts_theorem_test`, and
 `blaster_stake_credential_script_hash_accepts_theorem_test`, and
 `blaster_stake_credential_tag_accepts_theorem_test`, and
 `blaster_stake_credential_data_field_accepts_theorem_test`, and
 `blaster_stake_credential_data_field_compare_accepts_theorem_test`, and
 `blaster_stake_credential_data_field_tag_accepts_theorem_test`, and
+`blaster_stake_credential_current_stake_accepts_theorem_test`, and
 `blaster_voter_tag_accepts_theorem_test`, and
 `blaster_voter_data_field_accepts_theorem_test`, and
 `blaster_voter_data_field_compare_accepts_theorem_test`, and
 `blaster_voter_data_field_tag_accepts_theorem_test`, and
+`blaster_voter_current_voter_accepts_theorem_test`, and
 `blaster_voter_committee_script_hash_accepts_theorem_test`, and
 `blaster_voter_committee_key_hash_accepts_theorem_test`, and
 `blaster_voter_drep_script_hash_accepts_theorem_test`, and
@@ -932,12 +953,12 @@ generates `blaster_deadline_accepts_theorem_test` and
 `#prep_uplc` fuel to 10000, and requires Lake through the manifest
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all forty-one
-projects, thereby validating forty-one validator-backed predicate-bearing
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all forty-four
+projects, thereby validating forty-four validator-backed predicate-bearing
 theorems while reporting whether failures occur in UPLC preparation,
 source obligations, theorem proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the forty-one smoke labels for focused Lake runs during proof work. Evidence
+the forty-four smoke labels for focused Lake runs during proof work. Evidence
 recorded 2026-06-07: with ambient `lake` absent, the Nix fallback built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
@@ -1080,6 +1101,11 @@ generated Lean modules for
 `blaster_proposal_data_field_tag_accepts_theorem_test`; the theorem
 build reported `✅ Valid` for the current-proposal data-field
 constructor-tag acceptance theorem.
+Evidence recorded 2026-06-14: the focused command with
+`BLASTER_SMOKE_CASES=proposal-current-proposal-accepts` built all four
+generated Lean modules for
+`blaster_proposal_current_proposal_accepts_theorem_test`; the theorem
+build reported `✅ Valid` for whole-current-proposal linkage equality.
 Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=stake-credential-key-hash-accepts` built all four
 generated Lean modules for
@@ -1116,6 +1142,12 @@ four generated Lean modules for
 `blaster_stake_credential_data_field_tag_accepts_theorem_test`; the
 theorem build reported `✅ Valid` for the current-stake-cred data-field
 constructor-tag acceptance theorem.
+Evidence recorded 2026-06-14: the focused command with
+`BLASTER_SMOKE_CASES=stake-credential-current-stake-accepts` built all
+four generated Lean modules for
+`blaster_stake_credential_current_stake_accepts_theorem_test`; the
+theorem build reported `✅ Valid` for whole-current-stake-credential
+linkage equality.
 Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=voter-committee-script-hash-accepts` built all
 four generated Lean modules for
@@ -1169,6 +1201,11 @@ generated Lean modules for
 `blaster_voter_data_field_tag_accepts_theorem_test`; the theorem build
 reported `✅ Valid` for the current-voter data-field constructor-tag
 acceptance theorem.
+Evidence recorded 2026-06-14: the focused command with
+`BLASTER_SMOKE_CASES=voter-current-voter-accepts` built all four
+generated Lean modules for
+`blaster_voter_current_voter_accepts_theorem_test`; the theorem build
+reported `✅ Valid` for whole-current-voter linkage equality.
 Use that target for
 routine strict proof CI; reserve
 `make test-blaster-strict` for the full generated spec/obligations
@@ -1248,7 +1285,7 @@ dependencies.
   of representative production shapes, not as release blockers.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Todo reaffirmed 2026-06-08:
+  for the CTF transcode track. Todo reaffirmed 2026-06-14:
   transcode the upstream Invariant-0 Cardano CTF challenges to CABOL,
   audit every upstream challenge folder, including the original CTF
   levels, the bank series, and any future upstream additions, and prove
@@ -1268,7 +1305,7 @@ dependencies.
   mappings against an upstream checkout. The latest manual upstream
   audit checked `main` at `43de1e4186674f10563f30b29cc2bc1f743cf30d`;
   `00_hello_world` is intentionally skipped as a non-defect warmup.
-  A web check on 2026-06-08 confirmed the upstream root still lists the
+  A web check on 2026-06-14 confirmed the upstream root still lists the
   original challenge series through `10_king_of_cardano` and the bank
   series through `bank_13_almost_there`.
   Done means the upstream corpus is the authoritative checklist, and
@@ -1609,7 +1646,7 @@ dependencies.
   original CTF challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
   CABOL contracts. Decision recorded 2026-06-06 and reaffirmed
-  2026-06-08: for each translated challenge, including the non-bank CTF
+  2026-06-14: for each translated challenge, including the non-bank CTF
   levels from Invariant-0/cardano-ctf, encode the defect theorem within
   that challenge's corresponding `.cabol` source using its
   `VERIFICATION DIVISION` / `BLASTER SECTION`, then have
