@@ -2254,7 +2254,7 @@ done
 
 for expected in \
   'import PlutusCore.ByteString' \
-  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_length_bytestring_function_append_bytestring__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
@@ -2479,7 +2479,7 @@ done
 for expected in \
   'import PlutusCore.ByteString' \
   'import PlutusCore.Bitwise' \
-  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)' \
   'open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
@@ -2558,7 +2558,7 @@ done
 
 for expected in \
   'import PlutusCore.ByteString' \
-  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)' \
   'def cabolInteger_start_offset_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
   'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
@@ -2755,6 +2755,79 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bool-function-predicate theorem fixture generation${NC}"
 
+bytestring_bool_function_predicate_src="test/contracts/blaster_bytestring_bool_function_predicate_theorem_test.cabol"
+bytestring_bool_function_predicate_uplc="$TMPDIR/blaster_bytestring_bool_function_predicate_theorem_test.uplc"
+bytestring_bool_function_predicate_project="$TMPDIR/blaster-bytestring-bool-function-predicate"
+bytestring_bool_function_predicate_spec="$bytestring_bool_function_predicate_project/CabolBlaster/Spec.lean"
+bytestring_bool_function_predicate_theorems="$bytestring_bool_function_predicate_project/CabolBlaster/Theorems.lean"
+bytestring_bool_function_predicate_manifest="$bytestring_bool_function_predicate_project/manifest.json"
+
+"$CABOL" compile "$bytestring_bool_function_predicate_src" -o "$bytestring_bool_function_predicate_uplc" --blaster "$bytestring_bool_function_predicate_project" >/dev/null
+
+for path in \
+  "$bytestring_bool_function_predicate_project/lakefile.lean" \
+  "$bytestring_bool_function_predicate_project/lean-toolchain" \
+  "$bytestring_bool_function_predicate_project/CabolBlaster.lean" \
+  "$bytestring_bool_function_predicate_project/artifacts/blaster_bytestring_bool_function_predicate_theorem_test.uplc" \
+  "$bytestring_bool_function_predicate_project/artifacts/blaster_bytestring_bool_function_predicate_theorem_test.flat" \
+  "$bytestring_bool_function_predicate_project/artifacts/blaster_bytestring_bool_function_predicate_theorem_test.single-cbor.hex" \
+  "$bytestring_bool_function_predicate_spec" \
+  "$bytestring_bool_function_predicate_theorems" \
+  "$bytestring_bool_function_predicate_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster bytestring-bool-function-predicate artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)' \
+  'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolBytes_mask_bytes_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_function_append_bytestring_beneficiary_pkh___ff__ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'appendByteString (cabolBytes_beneficiary_pkh ctx) ("ff")'
+do
+  if ! grep -qF -- "$expected" "$bytestring_bool_function_predicate_spec"; then
+    echo -e "${RED}missing bytestring-bool-function-predicate Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bytestring_bool_function_predicate_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem bytestring_predicates_imply_accepts' \
+  'FUNCTION EQ-BYTESTRING(FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH), FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH)) IS TRUE AND FUNCTION LESS-THAN-BYTESTRING(MASK-BYTES OF SPEND-REDEEMER, BENEFICIARY-PKH) IS FALSE AND FUNCTION LESS-THAN-EQUALS-BYTESTRING(BENEFICIARY-PKH, FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, "ff")) IS TRUE THEN SCRIPT ACCEPTS' \
+  'cabolBoolHolds (equalsByteString (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx) (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx))' \
+  'if lessThanByteString (cabolBytes_mask_bytes_of_spend_redeemer ctx) (cabolBytes_beneficiary_pkh ctx) then False else True' \
+  'cabolBoolHolds (lessThanEqualsByteString (cabolBytes_beneficiary_pkh ctx) (cabolBytes_function_append_bytestring_beneficiary_pkh___ff__ ctx))' \
+  'isSuccessful (applied_blaster_bytestring_bool_function_predicate_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$bytestring_bool_function_predicate_theorems"; then
+    echo -e "${RED}missing bytestring-bool-function-predicate Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bytestring_bool_function_predicate_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-BYTESTRING-BOOL-FUNCTION-PREDICATE-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_bytestring_bool_function_predicate_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_bytestring_bool_function_predicate_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "FUNCTION EQ-BYTESTRING(FUNCTION APPEND-BYTESTRING(\"aa\", BENEFICIARY-PKH), FUNCTION APPEND-BYTESTRING(\"aa\", BENEFICIARY-PKH)) IS TRUE AND FUNCTION LESS-THAN-BYTESTRING(MASK-BYTES OF SPEND-REDEEMER, BENEFICIARY-PKH) IS FALSE AND FUNCTION LESS-THAN-EQUALS-BYTESTRING(BENEFICIARY-PKH, FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, \"ff\")) IS TRUE THEN SCRIPT ACCEPTS"' \
+  '"leanName": "bytestring_predicates_imply_accepts"'
+do
+  if ! grep -qF -- "$expected" "$bytestring_bool_function_predicate_manifest"; then
+    echo -e "${RED}missing bytestring-bool-function-predicate manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$bytestring_bool_function_predicate_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster bytestring-bool-function-predicate theorem fixture generation${NC}"
+
 data_field_function_src="test/contracts/blaster_data_field_function_theorem_test.cabol"
 data_field_function_uplc="$TMPDIR/blaster_data_field_function_theorem_test.uplc"
 data_field_function_project="$TMPDIR/blaster-data-field-function"
@@ -2930,7 +3003,7 @@ done
 
 for expected in \
   'import PlutusCore.ByteString' \
-  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)' \
+  'open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)' \
   'def cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=' \
   'appendByteString ("aa") (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolBytes_function_data_constr_field_bytes_expected_redeemer_of_spend_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=' \
@@ -15645,6 +15718,10 @@ echo -e "${GREEN}✓ Blaster Lake bitwise-bytestring-function spec/obligations b
 run_lake_project_targets "$bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake bool-function-predicate spec/obligations build${NC}"
+
+run_lake_project_targets "$bytestring_bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake bytestring-bool-function-predicate spec/obligations build${NC}"
 
 run_lake_project_targets "$data_field_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

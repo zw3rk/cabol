@@ -1045,6 +1045,27 @@ END-THEOREM.
 
 |}
 
+let bytestring_bool_function_predicate_theorem_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BYTESTRING-BOOLEAN-FUNCTION-PREDICATES-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQ-BYTESTRING(
+         FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH),
+         FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH)) IS TRUE
+      AND FUNCTION LESS-THAN-BYTESTRING(
+         FUNCTION DATA-CONSTR-FIELD-BYTES(VESTING-REDEEMER, 0),
+         BENEFICIARY-PKH) IS FALSE
+      AND FUNCTION LESS-THAN-EQUALS-BYTESTRING(
+         BENEFICIARY-PKH,
+         FUNCTION APPEND-BYTESTRING(BENEFICIARY-PKH, "ff")) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let bool_function_predicate_arity_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1079,6 +1100,32 @@ THEOREM BOOLEAN-FUNCTION-PREDICATE-INDEX-IS-ACTIONABLE.
    FOR SPENDING.
    ASSUME VALID LEDGER CONTEXT.
    IF FUNCTION TEST-BIT-BYTESTRING(BENEFICIARY-PKH, "aa") IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let bytestring_bool_function_predicate_arity_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQ-BYTESTRING(BENEFICIARY-PKH) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let bytestring_bool_function_predicate_bad_bytes_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION LESS-THAN-BYTESTRING(1, BENEFICIARY-PKH) IS TRUE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -11161,7 +11208,7 @@ let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   in
   assert_contains spec "import PlutusCore.ByteString";
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -11246,7 +11293,7 @@ let test_generator_lowers_construct_bytes_function_theorem_operands _ =
         "artifacts/blaster_construct_bytes_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)";
   assert_contains spec
@@ -11278,7 +11325,7 @@ let test_generator_lowers_slice_bytestring_function_theorem_operands _ =
         "artifacts/blaster_slice_bytestring_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrFieldInteger (cabolData_vesting_redeemer ctx) 0";
   assert_contains spec
@@ -11384,6 +11431,40 @@ let test_generator_lowers_bool_function_theorem_predicates _ =
   assert_not_contains spec
     "opaque cabolInteger_function_length_bytestring_beneficiary_pkh_"
 
+let test_generator_lowers_bytestring_bool_function_theorem_predicates _ =
+  let program =
+    parse bytestring_bool_function_predicate_theorem_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bytestring_bool_function_predicate_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ (ctx : ScriptContext) : CurrencySymbol :=\n  cabolDataConstrFieldBytes (cabolData_vesting_redeemer ctx) 0";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring_beneficiary_pkh___ff__ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (cabolBytes_beneficiary_pkh ctx) (\"ff\")";
+  assert_contains lean
+    "cabolBoolHolds (equalsByteString (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx) (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx))";
+  assert_contains lean
+    "if lessThanByteString (cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_ ctx) (cabolBytes_beneficiary_pkh ctx) then False else True";
+  assert_contains lean
+    "cabolBoolHolds (lessThanEqualsByteString (cabolBytes_beneficiary_pkh ctx) (cabolBytes_function_append_bytestring_beneficiary_pkh___ff__ ctx))";
+  assert_contains lean
+    "theorem bytestring_boolean_function_predicates_are_actionable";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolBytes_function_append_bytestring__aa___beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_"
+
 let test_generator_rejects_bool_function_predicate_arity _ =
   let program = parse bool_function_predicate_arity_contract in
   assert_failure_contains
@@ -11400,6 +11481,22 @@ let test_generator_rejects_bool_function_predicate_bad_index _ =
   let program = parse bool_function_predicate_bad_index_contract in
   assert_failure_contains
     "Blaster theorem BOOLEAN-FUNCTION-PREDICATE-INDEX-IS-ACTIONABLE: operand \"aa\" is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bytestring_bool_function_predicate_arity _ =
+  let program =
+    parse bytestring_bool_function_predicate_arity_contract
+  in
+  assert_failure_contains
+    "Blaster theorem BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE: operand FUNCTION EQ-BYTESTRING(BENEFICIARY-PKH) is used as a boolean theorem predicate, but FUNCTION EQ-BYTESTRING expects 2 arguments"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_bytestring_bool_function_predicate_bad_bytes _ =
+  let program =
+    parse bytestring_bool_function_predicate_bad_bytes_contract
+  in
+  assert_failure_contains
+    "Blaster theorem BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE: operand 1 is used as bytes, but integer literals are not bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_unsupported_bool_function_predicate _ =
@@ -11485,7 +11582,7 @@ let test_generator_lowers_append_bytestring_function_theorem_operands _ =
   in
   assert_contains spec "import PlutusCore.ByteString";
   assert_contains spec
-    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2)";
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
@@ -15768,6 +15865,8 @@ let suite =
       test_parse_accepts_bool_function_theorem_predicates;
     "generator_lowers_bool_function_theorem_predicates" >::
       test_generator_lowers_bool_function_theorem_predicates;
+    "generator_lowers_bytestring_bool_function_theorem_predicates" >::
+      test_generator_lowers_bytestring_bool_function_theorem_predicates;
     "generator_lowers_data_field_function_theorem_operands" >::
       test_generator_lowers_data_field_function_theorem_operands;
     "generator_lowers_byte_field_function_theorem_operands" >::
@@ -15812,6 +15911,10 @@ let suite =
       test_generator_rejects_bool_function_predicate_bad_bytes;
     "generator_rejects_bool_function_predicate_bad_index" >::
       test_generator_rejects_bool_function_predicate_bad_index;
+    "generator_rejects_bytestring_bool_function_predicate_arity" >::
+      test_generator_rejects_bytestring_bool_function_predicate_arity;
+    "generator_rejects_bytestring_bool_function_predicate_bad_bytes" >::
+      test_generator_rejects_bytestring_bool_function_predicate_bad_bytes;
     "generator_rejects_unsupported_bool_function_predicate" >::
       test_generator_rejects_unsupported_bool_function_predicate;
     "generator_rejects_length_bytestring_arity_theorem_operand" >::
