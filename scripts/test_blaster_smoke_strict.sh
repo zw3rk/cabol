@@ -323,6 +323,12 @@ build_smoke \
   "$TMPDIR/blaster-script-hash-lovelace-predicate-accepts-smoke"
 
 build_smoke \
+  "threshold-signatures-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol" \
+  "blaster_threshold_signatures_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-threshold-signatures-predicate-accepts-smoke"
+
+build_smoke \
   "transaction-fee-accepts" \
   "$REPO_ROOT/test/contracts/blaster_transaction_fee_accepts_theorem_test.cabol" \
   "blaster_transaction_fee_accepts_theorem_test" \

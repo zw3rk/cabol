@@ -434,7 +434,8 @@ bank 13 almost-there cheque-id defect
 `CabolBlaster.Spec` projects, typechecks the decoder-backed
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
-threshold signatures, transaction fee, transaction-fee accepts,
+threshold signatures, threshold-signatures predicate-accepts,
+transaction fee, transaction-fee accepts,
 transaction-fee compare-accepts,
 transaction-fee upper-bound-accepts,
 reference-inputs-at-address count/lovelace/asset,
@@ -1281,12 +1282,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-eighty-seven projects, thereby validating one proof-pipeline smoke theorem
-plus one hundred twenty-seven predicate-bearing theorems while reporting
+eighty-eight projects, thereby validating one proof-pipeline smoke theorem
+plus one hundred twenty-eight predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the eighty-seven smoke labels for focused Lake runs during proof work.
+the eighty-eight smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
@@ -1308,6 +1309,12 @@ with prep fuel 10000 and solver timeout 3 built
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
 build reported `✅ Valid` for a single-signer predicate antecedent
 implying acceptance. Evidence recorded 2026-06-14: a direct manifest
+run for `blaster_threshold_signatures_predicate_accepts_theorem_test`
+with prep fuel 10000 and solver timeout 3 built
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+build reported `✅ Valid` for a threshold-signer-count predicate
+antecedent implying acceptance. Evidence recorded 2026-06-14: a direct manifest
 run for `blaster_output_count_predicate_accepts_theorem_test` with prep
 fuel 10000 and solver timeout 3 built `CabolBlaster.Prepared`,
 `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and

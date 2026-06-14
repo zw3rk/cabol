@@ -4435,6 +4435,83 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster threshold-signatures theorem fixture generation${NC}"
 
+threshold_predicate_accepts_src="test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol"
+threshold_predicate_accepts_uplc="$TMPDIR/blaster_threshold_signatures_predicate_accepts_theorem_test.uplc"
+threshold_predicate_accepts_project="$TMPDIR/blaster-threshold-signatures-predicate-accepts"
+threshold_predicate_accepts_spec="$threshold_predicate_accepts_project/CabolBlaster/Spec.lean"
+threshold_predicate_accepts_theorems="$threshold_predicate_accepts_project/CabolBlaster/Theorems.lean"
+threshold_predicate_accepts_manifest="$threshold_predicate_accepts_project/manifest.json"
+
+"$CABOL" compile "$threshold_predicate_accepts_src" -o "$threshold_predicate_accepts_uplc" --blaster "$threshold_predicate_accepts_project" >/dev/null
+
+for path in \
+  "$threshold_predicate_accepts_project/lakefile.lean" \
+  "$threshold_predicate_accepts_project/lean-toolchain" \
+  "$threshold_predicate_accepts_project/CabolBlaster.lean" \
+  "$threshold_predicate_accepts_project/artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.uplc" \
+  "$threshold_predicate_accepts_project/artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.flat" \
+  "$threshold_predicate_accepts_project/artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.single-cbor.hex" \
+  "$threshold_predicate_accepts_spec" \
+  "$threshold_predicate_accepts_theorems" \
+  "$threshold_predicate_accepts_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster threshold-signatures-predicate-accepts artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'def cabolPubKeyHash_signer_0 (ctx : ScriptContext) : PubKeyHash :=' \
+  'def cabolPubKeyHash_signer_1 (ctx : ScriptContext) : PubKeyHash :=' \
+  'def cabolPubKeyHash_signer_2 (ctx : ScriptContext) : PubKeyHash :=' \
+  'def cabolTransactionSignedByCount' \
+  'def cabolIntegerAtLeast (actual minimum : Integer) : Prop :='
+do
+  if ! grep -qF -- "$expected" "$threshold_predicate_accepts_spec"; then
+    echo -e "${RED}missing threshold-signatures-predicate-accepts Spec.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$threshold_predicate_accepts_spec" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  'theorem threshold_signatures_predicate_implies_accepts' \
+  'TRANSACTION SIGNED BY SIGNER-0, SIGNER-1, SIGNER-2 AT LEAST 2 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerAtLeast (cabolTransactionSignedByCount [(cabolPubKeyHash_signer_0 ctx), (cabolPubKeyHash_signer_1 ctx), (cabolPubKeyHash_signer_2 ctx)] ctx.scriptContextTxInfo) (2) ->' \
+  'isSuccessful (applied_blaster_threshold_signatures_predicate_accepts_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$threshold_predicate_accepts_theorems"; then
+    echo -e "${RED}missing threshold-signatures-predicate-accepts Theorems.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$threshold_predicate_accepts_theorems" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '"contract": "BLASTER-THRESHOLD-SIGNATURES-PREDICATE-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.single-cbor.hex"' \
+  '"theorems": ["THRESHOLD-SIGNATURES-PREDICATE-IMPLIES-ACCEPTS"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
+  '"filename": "test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol"' \
+  '"assumeValidLedgerContext": true' \
+  '"assumptions": ["VALID LEDGER CONTEXT"]' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "TRANSACTION SIGNED BY SIGNER-0, SIGNER-1, SIGNER-2 AT LEAST 2 THEN SCRIPT ACCEPTS"' \
+  '"predicates": ["TRANSACTION SIGNED BY SIGNER-0, SIGNER-1, SIGNER-2 AT LEAST 2"]' \
+  '"leanName": "threshold_signatures_predicate_implies_accepts"'
+do
+  if ! grep -qF -- "$expected" "$threshold_predicate_accepts_manifest"; then
+    echo -e "${RED}missing threshold-signatures-predicate-accepts manifest field:${NC} $expected" >&2
+    sed 's/^/  /' "$threshold_predicate_accepts_manifest" >&2
+    exit 1
+  fi
+done
+
+echo -e "${GREEN}✓ CABOL Blaster threshold-signatures-predicate-accepts theorem fixture generation${NC}"
+
 transaction_fee_src="test/contracts/blaster_transaction_fee_theorem_test.cabol"
 transaction_fee_uplc="$TMPDIR/blaster_transaction_fee_theorem_test.uplc"
 transaction_fee_project="$TMPDIR/blaster-transaction-fee"
@@ -12994,6 +13071,10 @@ echo -e "${GREEN}✓ Blaster Lake deadline-accepts spec/obligations build${NC}"
 run_lake_project_targets "$threshold_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake threshold-signatures spec/obligations build${NC}"
+
+run_lake_project_targets "$threshold_predicate_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake threshold-signatures-predicate-accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$transaction_fee_project" CabolBlaster.Spec CabolBlaster.Obligations
 
