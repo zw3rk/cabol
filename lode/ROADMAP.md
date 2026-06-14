@@ -446,6 +446,7 @@ address datum-from predicate-accepts,
 script-hash datum-from predicate-accepts,
 script-hash datum-hash predicate-accepts,
 script-hash datum-field predicate-accepts,
+script-hash datum-field comparison predicate-accepts,
 script-hash lovelace thresholds/totals and predicate-accepts,
 script-hash asset-total predicate-accepts,
 reference-inputs-at-script, selected-reference whole-datum,
@@ -1278,12 +1279,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-eighty-four projects, thereby validating one proof-pipeline smoke theorem
-plus one hundred twelve predicate-bearing theorems while reporting
+eighty-five projects, thereby validating one proof-pipeline smoke theorem
+plus one hundred eighteen predicate-bearing theorems while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the eighty-four smoke labels for focused Lake runs during proof work.
+the eighty-five smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
@@ -1350,6 +1351,15 @@ make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
 `blaster_script_hash_datum_field_predicate_accepts_theorem_test`; the
 theorem build reported `✅ Valid` for all six input, reference-input,
 and output script-hash datum-field equality/tag count predicate
+antecedents.
+Evidence recorded 2026-06-14:
+`BLASTER_SMOKE_CASES=script-hash-datum-field-compare-predicate-accepts
+make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
+`CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+`CabolBlaster.Diagnostics` for
+`blaster_script_hash_datum_field_compare_predicate_accepts_theorem_test`;
+the theorem build reported `✅ Valid` for all six input, reference-input,
+and output script-hash datum-field integer-comparison count predicate
 antecedents.
 Evidence recorded 2026-06-14: a direct manifest run for
 `blaster_output_asset_predicate_accepts_theorem_test` with prep fuel

@@ -143,6 +143,12 @@ build_smoke \
   "$TMPDIR/blaster-script-hash-datum-field-predicate-accepts-smoke"
 
 build_smoke \
+  "script-hash-datum-field-compare-predicate-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_script_hash_datum_field_compare_predicate_accepts_theorem_test.cabol" \
+  "blaster_script_hash_datum_field_compare_predicate_accepts_theorem_test" \
+  "$TMPDIR/blaster-script-hash-datum-field-compare-predicate-accepts-smoke"
+
+build_smoke \
   "output-datum-from-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_output_datum_from_predicate_accepts_theorem_test.cabol" \
   "blaster_output_datum_from_predicate_accepts_theorem_test" \

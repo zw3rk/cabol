@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 290 unit/regression test contracts in
+2 at top-level + 291 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -495,6 +495,7 @@ Current 2026-06-05 syntax / maintenance round:
     script-hash datum-from predicate-accepts,
     script-hash datum-hash predicate-accepts,
     script-hash datum-field predicate-accepts,
+    script-hash datum-field comparison predicate-accepts,
     script-hash lovelace thresholds/totals and predicate-accepts,
     script-hash asset-total predicate-accepts,
     reference-inputs-at-script, selected-reference whole-datum,
@@ -1432,12 +1433,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    eighty-four projects, which validates one proof-pipeline smoke theorem
-    plus one hundred twelve predicate-bearing theorems while
+    eighty-five projects, which validates one proof-pipeline smoke theorem
+    plus one hundred eighteen predicate-bearing theorems while
     reporting whether a future failure is in UPLC preparation, source
     obligation lowering, theorem proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the eighty-four smoke labels) to run one focused strict project when
+    of the eighty-five smoke labels) to run one focused strict project when
     investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
     print the generated strict-smoke label list without requiring a
     built `cabol` executable or invoking Lake. Verified 2026-06-14: a
@@ -1504,6 +1505,14 @@ Current 2026-06-05 syntax / maintenance round:
     the theorem build reported `✅ Valid` for all six input,
     reference-input, and output script-hash datum-field equality/tag
     count predicate antecedents implying acceptance.
+    Verified 2026-06-14:
+    `BLASTER_SMOKE_CASES=script-hash-datum-field-compare-predicate-accepts make test-blaster-smoke-strict`
+    built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for
+    `blaster_script_hash_datum_field_compare_predicate_accepts_theorem_test`;
+    the theorem build reported `✅ Valid` for all six input,
+    reference-input, and output script-hash datum-field integer
+    comparison count predicate antecedents implying acceptance.
     Verified 2026-06-14: a direct manifest run for
     `blaster_output_asset_predicate_accepts_theorem_test` with prep fuel
     10000 and solver timeout 3 built `CabolBlaster.Prepared`,
