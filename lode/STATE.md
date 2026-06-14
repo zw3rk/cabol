@@ -2004,7 +2004,10 @@ Current 2026-06-05 syntax / maintenance round:
     theorem build reported `✅ Valid` for whole-current-voter linkage
     equality. The
     `blaster-requirements` flake check
-    verifies `lake` directly, not just `elan`.
+    verifies `lake` directly, not just `elan`; the repository flake also
+    locks the exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
+    `Lean-blaster` source revisions used by generated Lake projects, and
+    `checks.blaster-source-pins` verifies those lock entries.
     `make audit-cardano-ctf` now shares one upstream-to-local mapping
     table, requires every local CTF/bank defect transcription to close
     its in-source Blaster theorem with `END-THEOREM`, enforces the

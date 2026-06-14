@@ -17,6 +17,23 @@
         "type": "github"
       }
     },
+    "cardano-ledger-api-blaster": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1777290903,
+        "narHash": "sha256-EORoTM/YbdjV7sc+7e1VTl7IuP2IyIgBvT0Oe9HhxSk=",
+        "owner": "input-output-hk",
+        "repo": "CardanoLedgerApiBlaster",
+        "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "input-output-hk",
+        "repo": "CardanoLedgerApiBlaster",
+        "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": "nixpkgs-lib"
@@ -74,6 +91,23 @@
       "original": {
         "owner": "input-output-hk",
         "repo": "iohk-nix",
+        "type": "github"
+      }
+    },
+    "lean-blaster": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1777020748,
+        "narHash": "sha256-wFK/s43gCJtciaiQa7cnYbKmX/EHDFS74Wrgyy47LVc=",
+        "owner": "input-output-hk",
+        "repo": "Lean-blaster",
+        "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "input-output-hk",
+        "repo": "Lean-blaster",
+        "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
         "type": "github"
       }
     },
@@ -160,11 +194,31 @@
         "url": "ssh://git@github.com/zw3rk/pluc-private"
       }
     },
+    "plutus-core-blaster": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1779431702,
+        "narHash": "sha256-z2JzC712YnQfrhmjZrEcSMlmLzGIT+ovafJHwgqz3R4=",
+        "owner": "input-output-hk",
+        "repo": "PlutusCoreBlaster",
+        "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+        "type": "github"
+      },
+      "original": {
+        "owner": "input-output-hk",
+        "repo": "PlutusCoreBlaster",
+        "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
+        "cardano-ledger-api-blaster": "cardano-ledger-api-blaster",
         "flake-parts": "flake-parts",
+        "lean-blaster": "lean-blaster",
         "nixpkgs": "nixpkgs",
-        "pluc": "pluc"
+        "pluc": "pluc",
+        "plutus-core-blaster": "plutus-core-blaster"
       }
     },
     "secp256k1": {

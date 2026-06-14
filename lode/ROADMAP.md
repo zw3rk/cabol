@@ -343,7 +343,10 @@ plus exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
 `Lean-blaster` revisions, and record those pins in `manifest.json`.
 The Nix dev shell includes `elan`, `lake`, `cvc5`, and `z3`; `flake check`
 has a `blaster-requirements` check for that tooling surface, including
-`lake` itself. Generated
+`lake` itself. The repository flake also carries those three exact
+Blaster source repositories as non-flake inputs, and
+`checks.blaster-source-pins` verifies their locked revisions against the
+generated Lake-project pins. Generated
 projects can tune the theorem-preparation fuel with
 `cabol compile --blaster-prep-fuel N`, recorded as `lean.prepFuel` in
 `manifest.json`, so proof-debugging runs can lower `#prep_uplc` fuel

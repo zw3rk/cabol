@@ -5,6 +5,18 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixos-25.05";
     flake-parts.url = "github:hercules-ci/flake-parts";
     pluc.url = "git+ssh://git@github.com/zw3rk/pluc-private";
+    plutus-core-blaster = {
+      url = "github:input-output-hk/PlutusCoreBlaster/0cc9b4604afc33eb3df9c1d44faeeadf63044869";
+      flake = false;
+    };
+    cardano-ledger-api-blaster = {
+      url = "github:input-output-hk/CardanoLedgerApiBlaster/577e3eb03b5be09354cfdb1c0d0c12e9e16541a0";
+      flake = false;
+    };
+    lean-blaster = {
+      url = "github:input-output-hk/Lean-blaster/402f6d22c1fc42e6e26255faac77e15b2450e4ab";
+      flake = false;
+    };
   };
 
   outputs = inputs@{ self, nixpkgs, flake-parts, pluc, ... }:
@@ -27,6 +39,23 @@
           command -v make >/dev/null
           command -v cvc5 >/dev/null
           command -v z3 >/dev/null
+          mkdir -p "$out"
+          touch "$out/ok"
+        '';
+
+        checks.blaster-source-pins = pkgs.runCommand "cabol-blaster-source-pins" {
+          nativeBuildInputs = with pkgs; [
+            jq
+          ];
+        } ''
+          grep -q "0cc9b4604afc33eb3df9c1d44faeeadf63044869" ${./src/blaster_gen.ml}
+          grep -q "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0" ${./src/blaster_gen.ml}
+          grep -q "402f6d22c1fc42e6e26255faac77e15b2450e4ab" ${./src/blaster_gen.ml}
+          jq -e '
+            .nodes."plutus-core-blaster".locked.rev == "0cc9b4604afc33eb3df9c1d44faeeadf63044869" and
+            .nodes."cardano-ledger-api-blaster".locked.rev == "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0" and
+            .nodes."lean-blaster".locked.rev == "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+          ' ${./flake.lock} >/dev/null
           mkdir -p "$out"
           touch "$out/ok"
         '';
