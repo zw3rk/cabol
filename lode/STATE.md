@@ -581,7 +581,12 @@ Current 2026-06-05 syntax / maintenance round:
     helper argument positions: function-valued policy ids, token
     names, public key hashes, and script hashes lower to typed Lean
     helpers instead of opaque placeholders, while integer-valued
-    functions used as token names remain actionable errors. `FUNCTION
+    functions used as token names remain actionable errors.
+    `blaster_value_function_nested_operands_theorem_test.cabol` is the
+    checked-in CLI fixture for that path; `make test-blaster` validates
+    its generated Lean helpers, theorem references, manifest metadata,
+    and, when `lake` is available, its `CabolBlaster.Spec` /
+    `CabolBlaster.Obligations` targets. `FUNCTION
     COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and `FUNCTION
     COUNT-TX-OUTPUTS-AT-SCRIPT(script-hash)` lower as integer theorem
     operands through the existing script-hash input/output count
@@ -655,6 +660,7 @@ Current 2026-06-05 syntax / maintenance round:
     accept/predicate, selected-reference literal-filter,
     selected-reference function-filter,
     selected-reference whole-datum, range-accepts, external-parameters,
+    value-function-nested-operands,
     current-spending-UTxO, current-redeemer equality/data-field,
     current-redeemer selected-datum, current-datum,
     mint asset-total, mint-selected-policy-asset,

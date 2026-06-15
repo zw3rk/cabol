@@ -2521,6 +2521,72 @@ require_text "$value_paid_to_pubkey_accepts_manifest" "value-paid-to-pubkey acce
 
 echo -e "${GREEN}✓ CABOL Blaster value-paid-to-pubkey accepts theorem fixture generation${NC}"
 
+value_function_nested_src="test/contracts/blaster_value_function_nested_operands_theorem_test.cabol"
+value_function_nested_uplc="$TMPDIR/blaster_value_function_nested_operands_theorem_test.uplc"
+value_function_nested_project="$TMPDIR/blaster-value-function-nested-operands"
+value_function_nested_spec="$value_function_nested_project/CabolBlaster/Spec.lean"
+value_function_nested_theorems="$value_function_nested_project/CabolBlaster/Theorems.lean"
+value_function_nested_manifest="$value_function_nested_project/manifest.json"
+
+"$CABOL" compile "$value_function_nested_src" -o "$value_function_nested_uplc" --blaster "$value_function_nested_project" >/dev/null
+
+for path in \
+  "$value_function_nested_project/lakefile.lean" \
+  "$value_function_nested_project/lean-toolchain" \
+  "$value_function_nested_project/CabolBlaster.lean" \
+  "$value_function_nested_project/artifacts/blaster_value_function_nested_operands_theorem_test.uplc" \
+  "$value_function_nested_project/artifacts/blaster_value_function_nested_operands_theorem_test.flat" \
+  "$value_function_nested_project/artifacts/blaster_value_function_nested_operands_theorem_test.single-cbor.hex" \
+  "$value_function_nested_spec" \
+  "$value_function_nested_theorems" \
+  "$value_function_nested_manifest"
+do
+  require_nonempty_file "$path" "Blaster value-function-nested-operands"
+done
+
+require_text "$value_function_nested_spec" "value-function-nested-operands Spec.lean" \
+  'def cabolBytes_function_sha_256_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_ (ctx : ScriptContext) : TokenName :=' \
+  'cabolAssetQuantityInValue (cabolBytes_function_sha_256_beneficiary_pkh_ ctx) (cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_ ctx) ctx.scriptContextTxInfo.txInfoMint' \
+  'def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_function_slice_bytestring_0__2__beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=' \
+  'cabolAssetQuantityInValue (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx) (cabolTokenName_function_slice_bytestring_0__2__beneficiary_pkh_ ctx) output.txOutValue' \
+  'def cabolBytes_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_function_cons_bytestring_1__beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=' \
+  'cabolInputsAssetTotalQuantity (cabolBytes_function_blake2b_224_beneficiary_pkh_ ctx) (cabolTokenName_function_cons_bytestring_1__beneficiary_pkh_ ctx) ctx.scriptContextTxInfo.txInfoInputs' \
+  'def cabolPubKeyHash_function_append_bytestring__pk___beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=' \
+  'def cabolBytes_function_sha3_256_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_function_replicate_byte_2__7_ (ctx : ScriptContext) : TokenName :=' \
+  'cabolOutputsAtPubKeyAssetTotalQuantity (cabolPubKeyHash_function_append_bytestring__pk___beneficiary_pkh_ ctx) (cabolBytes_function_sha3_256_beneficiary_pkh_ ctx) (cabolTokenName_function_replicate_byte_2__7_ ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'def cabolScriptHash_function_keccak_256_beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=' \
+  'def cabolBytes_function_sha_256_function_append_bytestring__bb___beneficiary_pkh__ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_function_integer_to_bytestring_false__4__deadline_timestamp_ (ctx : ScriptContext) : TokenName :=' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity (cabolScriptHash_function_keccak_256_beneficiary_pkh_ ctx) (cabolBytes_function_sha_256_function_append_bytestring__bb___beneficiary_pkh__ ctx) (cabolTokenName_function_integer_to_bytestring_false__4__deadline_timestamp_ ctx) ctx.scriptContextTxInfo.txInfoOutputs'
+
+reject_text "$value_function_nested_spec" "value-function-nested-operands Spec.lean" \
+  'opaque cabolBytes_function_sha_256_beneficiary_pkh_' \
+  'opaque cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_' \
+  'opaque cabolPubKeyHash_function_append_bytestring__pk___beneficiary_pkh_' \
+  'opaque cabolScriptHash_function_keccak_256_beneficiary_pkh_'
+
+require_text "$value_function_nested_theorems" "value-function-nested-operands Theorems.lean" \
+  'theorem value_function_nested_operands_are_actionable' \
+  'SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-MINT-ASSET(FUNCTION SHA-256(BENEFICIARY-PKH), FUNCTION INTEGER-TO-BYTESTRING(TRUE, 4, DEADLINE-TIMESTAMP))' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_of_mint_asset_function_sha_256_beneficiary_pkh___function_integer_to_bytestring_true__4__deadline_timestamp__ ctx) ctx' \
+  'cabolValidityRangeStartBefore (cabolInteger_function_value_of_output_asset_0__function_append_bytestring__aa___beneficiary_pkh___function_slice_bytestring_0__2__beneficiary_pkh__ ctx) ctx' \
+  'cabolValidityRangeEndAfter (cabolInteger_function_value_spent_of_asset_function_blake2b_224_beneficiary_pkh___function_cons_bytestring_1__beneficiary_pkh__ ctx) ctx' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_value_paid_to_pubkey_function_append_bytestring__pk___beneficiary_pkh___function_sha3_256_beneficiary_pkh___function_replicate_byte_2__7__ ctx) ctx' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notGreaterThan (cabolInteger_function_sum_output_value_at_script_function_keccak_256_beneficiary_pkh___function_sha_256_function_append_bytestring__bb___beneficiary_pkh____function_integer_to_bytestring_false__4__deadline_timestamp__ ctx) ctx'
+
+require_text "$value_function_nested_manifest" "value-function-nested-operands manifest" \
+  '"contract": "BLASTER-VALUE-FUNCTION-NESTED-OPERANDS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_value_function_nested_operands_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_value_function_nested_operands_theorem_test.cabol"' \
+  '"theorems": ["VALUE-FUNCTION-NESTED-OPERANDS-ARE-ACTIONABLE"]' \
+  '"leanName": "value_function_nested_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster value-function-nested-operands theorem fixture generation${NC}"
+
 sum_value_at_script_function_src="test/contracts/blaster_sum_value_at_script_function_theorem_test.cabol"
 sum_value_at_script_function_uplc="$TMPDIR/blaster_sum_value_at_script_function_theorem_test.uplc"
 sum_value_at_script_function_project="$TMPDIR/blaster-sum-value-at-script-function"
@@ -16463,6 +16529,10 @@ echo -e "${GREEN}✓ Blaster Lake value-paid-to-pubkey-function spec/obligations
 run_lake_project_targets "$value_paid_to_pubkey_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake value-paid-to-pubkey accepts spec/obligations build${NC}"
+
+run_lake_project_targets "$value_function_nested_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake value-function-nested-operands spec/obligations build${NC}"
 
 run_lake_project_targets "$sum_value_at_script_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

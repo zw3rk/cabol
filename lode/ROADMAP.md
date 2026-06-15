@@ -581,7 +581,11 @@ regression coverage now locks down nested byte-producing function
 operands inside these value-helper argument positions, including
 function-valued policy ids, token names, public key hashes, and script
 hashes, plus a negative case for an integer-valued function misused as
-a token name. `FUNCTION
+a token name. `blaster_value_function_nested_operands_theorem_test.cabol`
+keeps this as a checked-in CLI fixture whose generated Blaster project
+must expose typed Lean helpers, manifest metadata, theorem references,
+and focused `CabolBlaster.Spec` / `CabolBlaster.Obligations` coverage
+when Lake is available. `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting
@@ -2203,7 +2207,9 @@ dependencies.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
   for the CTF transcode track. Todo reaffirmed 2026-06-14 and
-  2026-06-15, and kept
+  2026-06-15, including the explicit request to transcode the CTF
+  contracts from that upstream repository and prove each defect with
+  Blaster inside the relevant CABOL file, and kept
   here as the authoritative todo-list item:
   transcode every relevant upstream Invariant-0 Cardano CTF challenge
   to CABOL,
