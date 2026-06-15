@@ -571,14 +571,15 @@ pubkey-hash, policy-id, and token-name arguments before Lean
 generation. The `value-paid-to-pubkey-function-accepts` strict smoke
 selector covers the predicate-implies-accepts direction for this
 operand and reaches Blaster `Valid` under Lake. `FUNCTION
-SUM-OUTPUT-VALUE-AT-ADDRESS(address, policy, name)` lowers as an
-integer theorem operand over matching output-address asset totals, and
-`FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(address,
-minimum)` lowers as an integer theorem operand over matching
-output-address lovelace threshold counts. Runtime `FUNCTION` lowering
-maps those same spellings to the existing output-address walkers, and
-the `address-value-function` strict smoke selector reaches Blaster
-`Valid` under Lake. `FUNCTION
+SUM-INPUT-VALUE-AT-ADDRESS(address, policy, name)` and `FUNCTION
+SUM-OUTPUT-VALUE-AT-ADDRESS(address, policy, name)` lower as integer
+theorem operands over matching input/output address asset totals, and
+`FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(address,
+minimum)` plus the matching `COUNT-TX-OUTPUTS...` spelling lower as
+integer theorem operands over matching input/output address lovelace
+threshold counts. Runtime `FUNCTION` lowering maps those same spellings
+to input/output address walkers, and the `address-value-function` strict
+smoke selector reaches Blaster `Valid` under Lake. `FUNCTION
 SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` and `FUNCTION
 SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` lower as
 integer theorem operands over the generated script-hash asset-total

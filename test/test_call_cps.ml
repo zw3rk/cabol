@@ -791,6 +791,8 @@ WORKING-STORAGE SECTION.
 77 WS-MIN PIC S9(18) USAGE COMP-5 VALUE 2000000.
 77 WS-SUM PIC S9(18) USAGE COMP-5.
 77 WS-COUNT PIC S9(18) USAGE COMP-5.
+77 WS-IN-SUM PIC S9(18) USAGE COMP-5.
+77 WS-IN-COUNT PIC S9(18) USAGE COMP-5.
 LINKAGE SECTION.
 01 D.
    05 FILLER PIC X(1).
@@ -805,6 +807,10 @@ PROCEDURE DIVISION.
            SELLER-ADDRESS, WS-POLICY, WS-NAME) TO WS-SUM.
         MOVE FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
            SELLER-ADDRESS, WS-MIN) TO WS-COUNT.
+        MOVE FUNCTION SUM-INPUT-VALUE-AT-ADDRESS(
+           SELLER-ADDRESS, WS-POLICY, WS-NAME) TO WS-IN-SUM.
+        MOVE FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+           SELLER-ADDRESS, WS-MIN) TO WS-IN-COUNT.
         ACCEPT.
 
 END CONTRACT test-address-value-helper-functions.
@@ -816,6 +822,7 @@ END CONTRACT test-address-value-helper-functions.
         [
           (Cps_ast.PEqualsData, "address equality");
           (Cps_ast.PUnMapData, "value map access");
+          (Cps_ast.PUnConstrData, "resolved input traversal");
           (Cps_ast.PAdd, "sum/count accumulation");
           (Cps_ast.PLte, "lovelace-at-least threshold");
         ]

@@ -571,13 +571,15 @@ Current 2026-06-05 syntax / maintenance round:
     built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
     build reported `✅ Valid`.
+    `FUNCTION SUM-INPUT-VALUE-AT-ADDRESS(address, policy, name)` and
     `FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(address, policy, name)`
-    lowers as an integer theorem operand over outputs whose full
-    address matches the address Data operand, and `FUNCTION
-    COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(address,
-    minimum)` lowers as an integer theorem operand over matching output
-    lovelace threshold counts. Runtime `FUNCTION` lowering maps those
-    same spellings to the existing output-address walkers. The
+    lower as integer theorem operands over resolved inputs or outputs
+    whose full address matches the address Data operand, and
+    `FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(address,
+    minimum)` plus the matching `COUNT-TX-OUTPUTS...` spelling lower
+    as integer theorem operands over input/output lovelace threshold
+    counts. Runtime `FUNCTION` lowering maps those same spellings to
+    input/output address walkers. The
     `blaster_address_value_function_theorem_test.cabol` fixture covers
     generated Lean, manifest metadata, optional Lake Spec/Obligations
     hooks, and strict proof-smoke validation.
@@ -1635,9 +1637,10 @@ Current 2026-06-05 syntax / maintenance round:
     `value-paid-to-pubkey-function-accepts` strict smoke selector covers
     the predicate-implies-accepts proof direction for that operand and
     reaches Blaster `Valid` under Lake.
-    `SUM-OUTPUT-VALUE-AT-ADDRESS` and
+    `SUM-INPUT-VALUE-AT-ADDRESS`, `SUM-OUTPUT-VALUE-AT-ADDRESS`,
+    `COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST`, and
     `COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` now lower as
-    integer theorem operands over output-address asset totals and
+    integer theorem operands over input/output address asset totals and
     lovelace threshold counts, with selected address constants,
     decoder-backed policy-id and asset-name operands, and integer
     minimum operands validated before Lean generation. The

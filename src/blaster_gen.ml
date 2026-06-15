@@ -1627,6 +1627,12 @@ let is_sum_output_value_at_address_function_name name =
       true
   | _ -> false
 
+let is_sum_input_value_at_address_function_name name =
+  match String.uppercase_ascii name with
+  | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
+      true
+  | _ -> false
+
 let is_count_tx_inputs_at_script_function_name name =
   match String.uppercase_ascii name with
   | "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT" -> true
@@ -1645,6 +1651,13 @@ let is_count_tx_outputs_at_address_lovelace_at_least_function_name name =
   match String.uppercase_ascii name with
   | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
   | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
+      true
+  | _ -> false
+
+let is_count_tx_inputs_at_address_lovelace_at_least_function_name name =
+  match String.uppercase_ascii name with
+  | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+  | "COUNT_TX_INPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
       true
   | _ -> false
 
@@ -2739,11 +2752,36 @@ let lean_integer_function_expr program name args =
           (Printf.sprintf
              "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
              name)
+  end else if is_sum_input_value_at_address_function_name name then begin
+    match args with
+    | [address; policy_id; asset_name] ->
+        Printf.sprintf
+          "cabolInputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+          (lean_data_operand address)
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
+             name)
   end else if is_count_tx_outputs_at_address_lovelace_at_least_function_name name then begin
     match args with
     | [address; minimum] ->
         Printf.sprintf
           "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+          (lean_data_operand address)
+          (lean_integer_operand minimum)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+             name)
+  end else if is_count_tx_inputs_at_address_lovelace_at_least_function_name name then begin
+    match args with
+    | [address; minimum] ->
+        Printf.sprintf
+          "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
           (lean_data_operand address)
           (lean_integer_operand minimum)
     | _ ->
@@ -2883,7 +2921,9 @@ let is_integer_theorem_operand_function_name name =
   || is_count_tx_at_script_function_name name
   || is_sum_value_at_script_function_name name
   || is_sum_output_value_at_address_function_name name
+  || is_sum_input_value_at_address_function_name name
   || is_count_tx_outputs_at_address_lovelace_at_least_function_name name
+  || is_count_tx_inputs_at_address_lovelace_at_least_function_name name
   || is_data_constr_tag_function_name name
   || is_data_constr_field_int_function_name name
   || is_length_bytestring_function_name name
@@ -4288,7 +4328,35 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
+            when is_sum_input_value_at_address_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [address; policy_id; _asset_name] ->
+                   (bytes_placeholders_of_operand policy_id
+                    @ nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    data_placeholders_of_operand address
+                    @ nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
             when is_count_tx_outputs_at_address_lovelace_at_least_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [address; minimum] ->
+                   (nested_bytes @ bytes,
+                    integer_placeholders_of_operand minimum
+                    @ nested_ints @ ints,
+                    data_placeholders_of_operand address
+                    @ nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
+            when is_count_tx_inputs_at_address_lovelace_at_least_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
@@ -4608,6 +4676,14 @@ let rec function_argument_token_name_placeholders operands =
                      | operand -> [operand])
                     @ nested_token_names @ token_names
                 | _ -> nested_token_names @ token_names
+              else if is_sum_input_value_at_address_function_name name then
+                match args with
+                | [_address; _policy_id; asset_name] ->
+                    (match asset_name with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_token_names @ token_names
+                | _ -> nested_token_names @ token_names
               else
                 nested_token_names @ token_names
           | _ -> token_names)
@@ -4647,6 +4723,12 @@ let rec value_asset_function_bytes_placeholders operands =
                     @ nested_bytes @ bytes
                 | _ -> nested_bytes @ bytes
               else if is_sum_output_value_at_address_function_name name then
+                match args with
+                | [_address; policy_id; _asset_name] ->
+                    safe_bytes_placeholders_of_function_argument policy_id
+                    @ nested_bytes @ bytes
+                | _ -> nested_bytes @ bytes
+              else if is_sum_input_value_at_address_function_name name then
                 match args with
                 | [_address; policy_id; _asset_name] ->
                     safe_bytes_placeholders_of_function_argument policy_id
@@ -6151,7 +6233,30 @@ and validate_integer_operand program theorem operand =
                  "operand %s is used as Integer, but FUNCTION %s expects 3 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
+      end else if is_sum_input_value_at_address_function_name name then begin
+        match args with
+        | [address; policy_id; asset_name] ->
+            validate_data_like_function_argument program theorem address;
+            validate_bytes_operand program theorem policy_id;
+            validate_function_token_name asset_name
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 3 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
       end else if is_count_tx_outputs_at_address_lovelace_at_least_function_name name then begin
+        match args with
+        | [address; minimum] ->
+            validate_data_like_function_argument program theorem address;
+            validate_integer_operand program theorem minimum
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if is_count_tx_inputs_at_address_lovelace_at_least_function_name name then begin
         match args with
         | [address; minimum] ->
             validate_data_like_function_argument program theorem address;

@@ -1049,6 +1049,15 @@ and transform_operand ctx = function
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
              | _ -> assert false)
+       | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
+           expect_args "SUM-INPUT-VALUE-AT-ADDRESS" 3 (fun () ->
+             match args with
+             | [address_op; policy_op; name_op] ->
+                 Transform_v3_helpers.sum_input_value_at_address_lookup ctx
+                   ~address_data_term:(lift_data_arg address_op)
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> assert false)
        | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
        | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
            expect_args
@@ -1058,6 +1067,21 @@ and transform_operand ctx = function
                match args with
                | [address_op; minimum_op] ->
                    Transform_v3_helpers.count_outputs_at_address_lovelace_at_least_lookup
+                     ctx
+                     ~address_data_term:(lift_data_arg address_op)
+                     ~minimum_term:
+                       (unwrap_integer_arg_if_linkage minimum_op
+                          (transform_operand ctx minimum_op))
+               | _ -> assert false)
+       | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+       | "COUNT_TX_INPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
+           expect_args
+             "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+             2
+             (fun () ->
+               match args with
+               | [address_op; minimum_op] ->
+                   Transform_v3_helpers.count_inputs_at_address_lovelace_at_least_lookup
                      ctx
                      ~address_data_term:(lift_data_arg address_op)
                      ~minimum_term:

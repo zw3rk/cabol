@@ -2676,19 +2676,27 @@ require_text "$address_value_function_spec" "address-value-function Spec.lean" \
   'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
   'def cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ (ctx : ScriptContext) : Integer :=' \
   'cabolOutputsAtAddressAssetTotalQuantity (cabolData_seller_address ctx) (cabolBytes_expected_policy_id_of_spend_datum ctx) (cabolTokenName_expected_asset_name_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'def cabolInteger_function_sum_input_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ (ctx : ScriptContext) : Integer :=' \
+  'cabolInputsAtAddressAssetTotalQuantity (cabolData_seller_address ctx) (cabolBytes_expected_policy_id_of_spend_datum ctx) (cabolTokenName_expected_asset_name_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoInputs' \
   'def cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ (ctx : ScriptContext) : Integer :=' \
-  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs'
+  'cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs' \
+  'def cabolInteger_function_count_tx_inputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ (ctx : ScriptContext) : Integer :=' \
+  'cabolInputsAtAddressLovelaceAtLeastCount (cabolData_seller_address ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoInputs'
 
 reject_text "$address_value_function_spec" "address-value-function Spec.lean" \
   'opaque cabolData_seller_address' \
   'opaque cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_' \
-  'opaque cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_'
+  'opaque cabolInteger_function_sum_input_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_' \
+  'opaque cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_' \
+  'opaque cabolInteger_function_count_tx_inputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_'
 
 require_text "$address_value_function_theorems" "address-value-function Theorems.lean" \
   'theorem address_value_function_operands_are_actionable' \
-  'TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(SELLER-ADDRESS, EXPECTED-POLICY-ID OF SPEND-DATUM, EXPECTED-ASSET-NAME OF SPEND-DATUM) AND TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS, MIN-LOVELACE OF SPEND-DATUM) THEN SCRIPT ACCEPTS' \
+  'TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(SELLER-ADDRESS, EXPECTED-POLICY-ID OF SPEND-DATUM, EXPECTED-ASSET-NAME OF SPEND-DATUM) AND TRANSACTION FEE IS LESS THAN FUNCTION SUM-INPUT-VALUE-AT-ADDRESS(SELLER-ADDRESS, EXPECTED-POLICY-ID OF SPEND-DATUM, EXPECTED-ASSET-NAME OF SPEND-DATUM) AND TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS, MIN-LOVELACE OF SPEND-DATUM) AND TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS, MIN-LOVELACE OF SPEND-DATUM) THEN SCRIPT ACCEPTS' \
   'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ ctx) ctx' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_sum_input_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ ctx) ctx' \
   'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ ctx) ctx' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_count_tx_inputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ ctx) ctx' \
   'isSuccessful (applied_blaster_address_value_function_theorem_test.prop ctx)'
 
 require_text "$address_value_function_manifest" "address-value-function manifest" \
@@ -2696,7 +2704,7 @@ require_text "$address_value_function_manifest" "address-value-function manifest
   '"singleCborHex": "artifacts/blaster_address_value_function_theorem_test.single-cbor.hex"' \
   '"filename": "test/contracts/blaster_address_value_function_theorem_test.cabol"' \
   '"direction": "predicates-imply-accepts"' \
-  '"conclusion": "TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(SELLER-ADDRESS, EXPECTED-POLICY-ID OF SPEND-DATUM, EXPECTED-ASSET-NAME OF SPEND-DATUM) AND TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS, MIN-LOVELACE OF SPEND-DATUM) THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(SELLER-ADDRESS, EXPECTED-POLICY-ID OF SPEND-DATUM, EXPECTED-ASSET-NAME OF SPEND-DATUM) AND TRANSACTION FEE IS LESS THAN FUNCTION SUM-INPUT-VALUE-AT-ADDRESS(SELLER-ADDRESS, EXPECTED-POLICY-ID OF SPEND-DATUM, EXPECTED-ASSET-NAME OF SPEND-DATUM) AND TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS, MIN-LOVELACE OF SPEND-DATUM) AND TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS, MIN-LOVELACE OF SPEND-DATUM) THEN SCRIPT ACCEPTS"' \
   '"leanName": "address_value_function_operands_are_actionable"'
 
 echo -e "${GREEN}✓ CABOL Blaster address-value-function theorem fixture generation${NC}"

@@ -1163,6 +1163,42 @@ and count_tx_outputs_at_address_lovelace_at_least ctx call =
         "count-tx-outputs-at-address-with-lovelace-at-least requires \
          (address, minimum-lovelace) and a RETURNING variable")
 
+(** [count-tx-inputs-at-address-with-lovelace-at-least address min] —
+    folds over [txInfo.inputs] counting resolved entries whose full
+    Address equals [address] and whose lovelace quantity is >= [min]. *)
+and count_tx_inputs_at_address_lovelace_at_least ctx call =
+  match call.using_params, call.returning with
+  | [address_op; minimum_op], Some result ->
+      let address_data_term =
+        Transform_expr.lift_operand_to_data ctx address_op
+      in
+      let minimum_raw = Transform_expr.transform_operand ctx minimum_op in
+      let minimum_expr =
+        Cabol_common.Ast.{
+          loc = { filename = ""; line_start = 0; col_start = 0;
+                  line_end = 0; col_end = 0 };
+          node = AEOperand minimum_op;
+        }
+      in
+      let minimum_needs_unwrap =
+        Transform_expr.is_linkage_field_expr ctx minimum_expr
+      in
+      let minimum_raw_var = fresh_var "cial_min_raw" in
+      let minimum_term =
+        TLet (minimum_raw_var, minimum_raw,
+          Transform_expr.maybe_unwrap_int minimum_needs_unwrap
+            minimum_raw_var
+            (fun minimum_ref -> TVar minimum_ref))
+      in
+      TLet (result,
+        Transform_v3_helpers.count_inputs_at_address_lovelace_at_least_lookup
+          ctx ~address_data_term ~minimum_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "count-tx-inputs-at-address-with-lovelace-at-least requires \
+         (address, minimum-lovelace) and a RETURNING variable")
+
 (** [sum-output-value-at-address address policy name] — aggregates the
     [(policy, name)] asset amount across every output whose full Address
     equals [address]. *)
@@ -1181,6 +1217,26 @@ and sum_output_value_at_address ctx call =
   | _ ->
       Error.raise (InvalidCallUsage
         "sum-output-value-at-address requires (address, policy, name) \
+         and a RETURNING variable")
+
+(** [sum-input-value-at-address address policy name] — aggregates the
+    [(policy, name)] asset amount across every resolved input whose full
+    Address equals [address]. *)
+and sum_input_value_at_address ctx call =
+  match call.using_params, call.returning with
+  | [address_op; policy_op; name_op], Some result ->
+      let address_data_term =
+        Transform_expr.lift_operand_to_data ctx address_op
+      in
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.sum_input_value_at_address_lookup ctx
+          ~address_data_term ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "sum-input-value-at-address requires (address, policy, name) \
          and a RETURNING variable")
 
 (** [sum-output-value-at-script script-hash policy name] —
@@ -1438,8 +1494,11 @@ and transform_call_stmt ctx call =
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
     ("count-tx-outputs-at-address-with-lovelace-at-least",
-      count_tx_outputs_at_address_lovelace_at_least);
+     count_tx_outputs_at_address_lovelace_at_least);
+    ("count-tx-inputs-at-address-with-lovelace-at-least",
+     count_tx_inputs_at_address_lovelace_at_least);
     ("sum-output-value-at-address",  sum_output_value_at_address);
+    ("sum-input-value-at-address",   sum_input_value_at_address);
     ("sum-output-value-at-script",  sum_output_value_at_script);
     ("read-output-datum-field-int",   read_output_datum_field_int);
     ("read-output-datum-field-bytes", read_output_datum_field_bytes);

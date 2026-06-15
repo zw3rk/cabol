@@ -1644,8 +1644,17 @@ THEOREM ADDRESS-VALUE-FUNCTION-OPERANDS-ARE-ACTIONABLE.
            SELLER-ADDRESS,
            EXPECTED-POLICY-ID OF SPEND-DATUM,
            EXPECTED-ASSET-NAME OF SPEND-DATUM)
+      AND TRANSACTION FEE IS LESS THAN
+        FUNCTION SUM-INPUT-VALUE-AT-ADDRESS(
+           SELLER-ADDRESS,
+           EXPECTED-POLICY-ID OF SPEND-DATUM,
+           EXPECTED-ASSET-NAME OF SPEND-DATUM)
       AND TRANSACTION FEE IS NOT LESS THAN
         FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+           SELLER-ADDRESS,
+           MIN-LOVELACE OF SPEND-DATUM)
+      AND TRANSACTION FEE IS NOT LESS THAN
+        FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
            SELLER-ADDRESS,
            MIN-LOVELACE OF SPEND-DATUM)
       THEN SCRIPT ACCEPTS.
@@ -2710,6 +2719,45 @@ THEOREM ADDRESS-COUNT-ARITY-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF TRANSACTION FEE IS LESS THAN
         FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+           SELLER-ADDRESS)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
+|}
+
+let address_input_count_arity_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef31".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ADDRESS-INPUT-COUNT-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS LESS THAN
+        FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
            SELLER-ADDRESS)
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
@@ -13911,17 +13959,27 @@ let test_generator_lowers_address_value_function_theorem_operands _ =
   assert_contains spec
     "def cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains spec
+    "def cabolInteger_function_count_tx_inputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtAddressLovelaceAtLeastCount (cabolData_seller_address ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains spec
     "def cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtAddressAssetTotalQuantity (cabolData_seller_address ctx) (cabolBytes_expected_policy_id_of_spend_datum ctx) (cabolTokenName_expected_asset_name_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains spec
+    "def cabolInteger_function_sum_input_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtAddressAssetTotalQuantity (cabolData_seller_address ctx) (cabolBytes_expected_policy_id_of_spend_datum ctx) (cabolTokenName_expected_asset_name_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
     "theorem address_value_function_operands_are_actionable";
   assert_contains lean
     "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ ctx) ctx";
   assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_sum_input_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ ctx) ctx";
+  assert_contains lean
     "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ ctx) ctx";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_count_tx_inputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ ctx) ctx";
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_"
+    "opaque cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_";
+  assert_not_contains spec
+    "opaque cabolInteger_function_sum_input_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_"
 
 let test_generator_lowers_signature_bool_function_theorem_predicates _ =
   let program =
@@ -14539,6 +14597,12 @@ let test_generator_rejects_address_count_arity_theorem_operand _ =
   let program = parse address_count_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem ADDRESS-COUNT-ARITY-IS-ACTIONABLE: operand FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS) is used as Integer, but FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_address_input_count_arity_theorem_operand _ =
+  let program = parse address_input_count_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem ADDRESS-INPUT-COUNT-ARITY-IS-ACTIONABLE: operand FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS) is used as Integer, but FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_value_of_mint_asset_arity_theorem_operand _ =
@@ -18989,6 +19053,8 @@ let suite =
       test_generator_rejects_address_value_bad_token_theorem_operand;
     "generator_rejects_address_count_arity_theorem_operand" >::
       test_generator_rejects_address_count_arity_theorem_operand;
+    "generator_rejects_address_input_count_arity_theorem_operand" >::
+      test_generator_rejects_address_input_count_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_arity_theorem_operand" >::
       test_generator_rejects_value_of_mint_asset_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_bad_name_theorem_operand" >::
