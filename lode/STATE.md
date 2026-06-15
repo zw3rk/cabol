@@ -689,13 +689,14 @@ Current 2026-06-05 syntax / maintenance round:
     literal-filter and function-filter fixtures at
     `CabolBlaster.Spec` / `CabolBlaster.Obligations`; update
     2026-06-15: the function-filter fixture covers
-    integer-dependent byte operands in
-    `CONTAINING ASSET FUNCTION INTEGER-TO-BYTESTRING(...)` and the
-    same function as a raw `Data` datum-field filter, with selected
-    filter integer helpers generated before their dependent byte
+    integer-dependent byte and token-name operands in
+    `CONTAINING ASSET FUNCTION INTEGER-TO-BYTESTRING(...) FUNCTION
+    INTEGER-TO-BYTESTRING(...)` and the same byte-producing function
+    as a raw `Data` datum-field filter, with selected filter integer
+    helpers generated before their dependent byte and token-name
     helpers and selected-reference matcher. It also includes the
-    external-parameters
-    fixture at `CabolBlaster.Spec` / `CabolBlaster.Obligations`, so
+    external-parameters fixture at `CabolBlaster.Spec` /
+    `CabolBlaster.Obligations`, so
     explicit theorem `PARAMETER` opaques and their lowered predicate
     uses are checked when Lake is available, including an `ADDRESS`
     parameter used both by an `... AT ADDRESS ...` predicate and by

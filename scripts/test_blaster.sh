@@ -10149,24 +10149,26 @@ done
 
 for expected in \
   'def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=' \
-  'cabolReferenceInput_price_feedAssetPresentInValue (cabolBytes_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ ctx) (cabolTokenName_asset_name_of_lock_redeemer ctx) output.txOutValue' \
+  'cabolReferenceInput_price_feedAssetPresentInValue (cabolBytes_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ ctx) (cabolTokenName_function_integer_to_bytestring_false__4__expected_asset_id_of_lock_redeemer_ ctx) output.txOutValue' \
   '| some value => value == (cabolData_function_sha_256_payload_seed_of_lock_redeemer_ ctx)' \
   'let expected := cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_ ctx' \
   'if actual >= expected then true else false' \
   'def cabolBytes_asset_name_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
   'match cabolRedeemerBytesPathField [1] ctx with' \
-  'def cabolTokenName_asset_name_of_lock_redeemer (ctx : ScriptContext) : TokenName :=' \
-  'match cabolRedeemerBytesPathField [1] ctx with' \
   'def cabolBytes_payload_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
   'match cabolRedeemerBytesPathField [2] ctx with' \
   'def cabolInteger_expected_nonce_of_lock_redeemer (ctx : ScriptContext) : Integer :=' \
   'match cabolRedeemerIntegerPathField [3] ctx with' \
+  'def cabolInteger_expected_asset_id_of_lock_redeemer (ctx : ScriptContext) : Integer :=' \
+  'match cabolRedeemerIntegerPathField [4] ctx with' \
   'def cabolData_function_sha_256_payload_seed_of_lock_redeemer_ (ctx : ScriptContext) : Data :=' \
   'Data.B (sha2_256 (cabolBytes_payload_seed_of_lock_redeemer ctx))' \
   'def cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_ (ctx : ScriptContext) : Integer :=' \
   'lengthOfByteString (cabolBytes_asset_name_of_lock_redeemer ctx)' \
   'def cabolBytes_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'integerToByteString true (8) (cabolInteger_expected_nonce_of_lock_redeemer ctx)' \
+  'def cabolTokenName_function_integer_to_bytestring_false__4__expected_asset_id_of_lock_redeemer_ (ctx : ScriptContext) : TokenName :=' \
+  'integerToByteString false (4) (cabolInteger_expected_asset_id_of_lock_redeemer ctx)' \
   'def cabolData_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ (ctx : ScriptContext) : Data :=' \
   'Data.B ((match integerToByteString true (8) (cabolInteger_expected_nonce_of_lock_redeemer ctx) with' \
   '| some value => value == (cabolData_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ ctx)' \
@@ -10183,10 +10185,11 @@ done
 for unexpected in \
   'opaque cabolBytes_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_' \
   'opaque cabolBytes_asset_name_of_lock_redeemer' \
-  'opaque cabolTokenName_asset_name_of_lock_redeemer' \
   'opaque cabolBytes_payload_seed_of_lock_redeemer' \
   'opaque cabolData_function_sha_256_payload_seed_of_lock_redeemer_' \
   'opaque cabolInteger_expected_nonce_of_lock_redeemer' \
+  'opaque cabolInteger_expected_asset_id_of_lock_redeemer' \
+  'opaque cabolTokenName_function_integer_to_bytestring_false__4__expected_asset_id_of_lock_redeemer_' \
   'opaque cabolData_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_' \
   'opaque cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_' \
   'opaque cabolInteger_price_of_price_feed'

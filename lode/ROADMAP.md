@@ -749,11 +749,14 @@ accept/predicate-accepts fixtures and the selected-reference
 literal-filter and function-filter fixtures, so decoder-backed,
 literal, and function-backed reference-input selector filters get
 checked when `lake` is available. Update 2026-06-15: the
-function-filter fixture covers integer-dependent byte operands in
-`CONTAINING ASSET FUNCTION INTEGER-TO-BYTESTRING(...)` and the same
-function lowered as a raw `Data` datum-field filter, with generator
-ordering that emits selected-reference filter integer helpers before
-the byte helpers and selected-reference matcher that depend on them.
+function-filter fixture covers integer-dependent byte and token-name
+operands in
+`CONTAINING ASSET FUNCTION INTEGER-TO-BYTESTRING(...) FUNCTION
+INTEGER-TO-BYTESTRING(...)` and the same byte-producing function
+lowered as a raw `Data` datum-field filter, with generator ordering
+that emits selected-reference filter integer helpers before the byte
+and token-name helpers and selected-reference matcher that depend on
+them.
 It also builds
 `CabolBlaster.Spec` / `CabolBlaster.Obligations` for the
 external-parameters fixture, so explicit theorem `PARAMETER` opaques
