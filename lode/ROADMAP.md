@@ -571,6 +571,14 @@ pubkey-hash, policy-id, and token-name arguments before Lean
 generation. The `value-paid-to-pubkey-function-accepts` strict smoke
 selector covers the predicate-implies-accepts direction for this
 operand and reaches Blaster `Valid` under Lake. `FUNCTION
+SUM-OUTPUT-VALUE-AT-ADDRESS(address, policy, name)` lowers as an
+integer theorem operand over matching output-address asset totals, and
+`FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(address,
+minimum)` lowers as an integer theorem operand over matching
+output-address lovelace threshold counts. Runtime `FUNCTION` lowering
+maps those same spellings to the existing output-address walkers, and
+the `address-value-function` strict smoke selector reaches Blaster
+`Valid` under Lake. `FUNCTION
 SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` and `FUNCTION
 SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` lower as
 integer theorem operands over the generated script-hash asset-total
@@ -1467,7 +1475,7 @@ acceptance, current-stake-cred tag acceptance, current-stake-cred
 data-field equality acceptance, current-stake-cred data-field
 constructor-tag acceptance, whole-current-stake-cred linkage equality,
 value-spent-of-asset and value-paid-to-pubkey function predicate
-acceptance, and current-voter
+acceptance, address-value function predicate acceptance, and current-voter
 committee script-hash, committee key-hash, DRep script-hash, DRep
 key-hash, stake-pool key-hash, and tag acceptance, plus current-voter
 data-field equality, constructor-tag acceptance, and whole-current-voter

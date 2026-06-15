@@ -717,6 +717,26 @@ and transform_operand ctx = function
             (Printf.sprintf "FUNCTION %s expects %d argument(s)"
                label expected))
       in
+      let unwrap_integer_arg_if_linkage op raw =
+        let needs_unwrap =
+          match op with
+          | Cabol_common.Ast.OpIdentifier id ->
+              Field_resolver.find_field_hierarchical
+                ctx.linkage_records ctx.linkage_param_names id <> None
+          | Cabol_common.Ast.OpQualified (field, record) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field [record]
+              <> None
+          | _ -> false
+        in
+        if not needs_unwrap then raw
+        else
+          let raw_var = fresh_var "fnarg_int_data" in
+          let unwrapped = fresh_var "fnarg_int" in
+          TLet (raw_var, raw,
+            bind_primop PUnIData [TVar raw_var] unwrapped
+              (TVar unwrapped))
+      in
       let fn_upper = String.uppercase_ascii fname in
       (match fn_upper with
        (* Cryptographic hashes. *)
@@ -1020,6 +1040,30 @@ and transform_operand ctx = function
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
              | _ -> assert false)
+       | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS" ->
+           expect_args "SUM-OUTPUT-VALUE-AT-ADDRESS" 3 (fun () ->
+             match args with
+             | [address_op; policy_op; name_op] ->
+                 Transform_v3_helpers.sum_output_value_at_address_lookup ctx
+                   ~address_data_term:(lift_data_arg address_op)
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> assert false)
+       | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+       | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
+           expect_args
+             "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+             2
+             (fun () ->
+               match args with
+               | [address_op; minimum_op] ->
+                   Transform_v3_helpers.count_outputs_at_address_lovelace_at_least_lookup
+                     ctx
+                     ~address_data_term:(lift_data_arg address_op)
+                     ~minimum_term:
+                       (unwrap_integer_arg_if_linkage minimum_op
+                          (transform_operand ctx minimum_op))
+               | _ -> assert false)
        | "TX-VALID-FROM" | "TX_VALID_FROM" ->
            expect_args "TX-VALID-FROM" 0 (fun () ->
              Transform_v3_helpers.valid_from_lookup ctx)

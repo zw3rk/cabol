@@ -771,6 +771,66 @@ END CONTRACT test-list-accessor-functions.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_address_value_helpers_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-address-value-helper-functions.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef11".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-POLICY PIC X(28) USAGE POLICY-ID.
+77 WS-NAME PIC X(8) USAGE ASSET-NAME.
+77 WS-MIN PIC S9(18) USAGE COMP-5 VALUE 2000000.
+77 WS-SUM PIC S9(18) USAGE COMP-5.
+77 WS-COUNT PIC S9(18) USAGE COMP-5.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(
+           SELLER-ADDRESS, WS-POLICY, WS-NAME) TO WS-SUM.
+        MOVE FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+           SELLER-ADDRESS, WS-MIN) TO WS-COUNT.
+        ACCEPT.
+
+END CONTRACT test-address-value-helper-functions.
+|} in
+  match Parse.parse_string ~filename:"test_address_value_helpers.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let expected =
+        [
+          (Cps_ast.PEqualsData, "address equality");
+          (Cps_ast.PUnMapData, "value map access");
+          (Cps_ast.PAdd, "sum/count accumulation");
+          (Cps_ast.PLte, "lovelace-at-least threshold");
+        ]
+      in
+      List.iter
+        (fun (primop, label) ->
+          assert_bool
+            (Printf.sprintf
+               "address value FUNCTION helper should lower %s"
+               label)
+            (contains_primop primop cps.body))
+        expected
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -793,6 +853,8 @@ let suite =
       test_function_constr_data_cps;
     "test_function_list_accessors_cps" >::
       test_function_list_accessors_cps;
+    "test_function_address_value_helpers_cps" >::
+      test_function_address_value_helpers_cps;
   ]
 
 let () =

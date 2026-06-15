@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 344 unit/regression test contracts in
+2 at top-level + 345 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -571,6 +571,16 @@ Current 2026-06-05 syntax / maintenance round:
     built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
     build reported `✅ Valid`.
+    `FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(address, policy, name)`
+    lowers as an integer theorem operand over outputs whose full
+    address matches the address Data operand, and `FUNCTION
+    COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(address,
+    minimum)` lowers as an integer theorem operand over matching output
+    lovelace threshold counts. Runtime `FUNCTION` lowering maps those
+    same spellings to the existing output-address walkers. The
+    `blaster_address_value_function_theorem_test.cabol` fixture covers
+    generated Lean, manifest metadata, optional Lake Spec/Obligations
+    hooks, and strict proof-smoke validation.
     `FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)`
     and `FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy,
     name)` lower as integer theorem operands through the existing
@@ -1625,6 +1635,14 @@ Current 2026-06-05 syntax / maintenance round:
     `value-paid-to-pubkey-function-accepts` strict smoke selector covers
     the predicate-implies-accepts proof direction for that operand and
     reaches Blaster `Valid` under Lake.
+    `SUM-OUTPUT-VALUE-AT-ADDRESS` and
+    `COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` now lower as
+    integer theorem operands over output-address asset totals and
+    lovelace threshold counts, with selected address constants,
+    decoder-backed policy-id and asset-name operands, and integer
+    minimum operands validated before Lean generation. The
+    `address-value-function` strict smoke selector reaches Blaster
+    `Valid` under Lake.
     `SUM-INPUT-VALUE-AT-SCRIPT` and
     `SUM-OUTPUT-VALUE-AT-SCRIPT` now lower as integer theorem operands
     over the generated script-hash asset-total helpers, with selected

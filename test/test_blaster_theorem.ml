@@ -1611,6 +1611,53 @@ END-THEOREM.
 
 |}
 
+let address_value_function_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef31".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 MIN-LOVELACE PIC S9(18) USAGE COMP-5.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ADDRESS-VALUE-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS LESS THAN
+        FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(
+           SELLER-ADDRESS,
+           EXPECTED-POLICY-ID OF SPEND-DATUM,
+           EXPECTED-ASSET-NAME OF SPEND-DATUM)
+      AND TRANSACTION FEE IS NOT LESS THAN
+        FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+           SELLER-ADDRESS,
+           MIN-LOVELACE OF SPEND-DATUM)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
+|}
+
 let signature_bool_function_predicate_theorem_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -2557,6 +2604,121 @@ THEOREM NULL-LIST-BAD-ARG-IS-ACTIONABLE.
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
+|}
+
+let address_value_bad_address_parameter_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ADDRESS-VALUE-BAD-ADDRESS-IS-ACTIONABLE.
+   FOR SPENDING.
+   PARAMETER BAD-ADDRESS USAGE INTEGER.
+   IF TRANSACTION FEE IS LESS THAN
+        FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(
+           BAD-ADDRESS,
+           EXPECTED-POLICY-ID OF SPEND-DATUM,
+           EXPECTED-ASSET-NAME OF SPEND-DATUM)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
+|}
+
+let address_value_bad_token_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef31".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ADDRESS-VALUE-BAD-TOKEN-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS LESS THAN
+        FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(
+           SELLER-ADDRESS,
+           EXPECTED-POLICY-ID OF SPEND-DATUM,
+           1)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
+|}
+
+let address_count_arity_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT SELLER-ADDRESS ASSIGN TO ADDRESS AT
+        KEY-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef31".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM ADDRESS-COUNT-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS LESS THAN
+        FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+           SELLER-ADDRESS)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
 |}
 
 let value_of_mint_asset_arity_theorem_operand_contract =
@@ -13733,6 +13895,34 @@ let test_generator_lowers_list_accessor_function_theorem_operands _ =
   assert_not_contains spec
     "opaque cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___"
 
+let test_generator_lowers_address_value_function_theorem_operands _ =
+  let program =
+    parse address_value_function_theorem_operand_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_address_value_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolData_seller_address (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains spec
+    "def cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtAddressAssetTotalQuantity (cabolData_seller_address ctx) (cabolBytes_expected_policy_id_of_spend_datum ctx) (cabolTokenName_expected_asset_name_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "theorem address_value_function_operands_are_actionable";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_ ctx) ctx";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address__min_lovelace_of_spend_datum_ ctx) ctx";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolInteger_function_sum_output_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_"
+
 let test_generator_lowers_signature_bool_function_theorem_predicates _ =
   let program =
     parse signature_bool_function_predicate_theorem_contract
@@ -14329,6 +14519,26 @@ let test_generator_rejects_null_list_bad_arg_theorem_operand _ =
   let program = parse null_list_bad_arg_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem NULL-LIST-BAD-ARG-IS-ACTIONABLE: operand FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH) is used as Data, but FUNCTION NOT-A-BUILTIN is not yet supported by Blaster theorem lowering (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_address_value_bad_address_parameter_theorem_operand _ =
+  let program =
+    parse address_value_bad_address_parameter_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem ADDRESS-VALUE-BAD-ADDRESS-IS-ACTIONABLE: parameter BAD-ADDRESS is declared USAGE INTEGER, but is used as Data (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_address_value_bad_token_theorem_operand _ =
+  let program = parse address_value_bad_token_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem ADDRESS-VALUE-BAD-TOKEN-IS-ACTIONABLE: operand 1 is used as TokenName, but integer literals are not token names (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_address_count_arity_theorem_operand _ =
+  let program = parse address_count_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem ADDRESS-COUNT-ARITY-IS-ACTIONABLE: operand FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS) is used as Integer, but FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_value_of_mint_asset_arity_theorem_operand _ =
@@ -18637,6 +18847,8 @@ let suite =
       test_generator_lowers_constr_data_function_theorem_operands;
     "generator_lowers_list_accessor_function_theorem_operands" >::
       test_generator_lowers_list_accessor_function_theorem_operands;
+    "generator_lowers_address_value_function_theorem_operands" >::
+      test_generator_lowers_address_value_function_theorem_operands;
     "generator_lowers_signature_bool_function_theorem_predicates" >::
       test_generator_lowers_signature_bool_function_theorem_predicates;
     "generator_lowers_bls_bool_function_theorem_predicates" >::
@@ -18771,6 +18983,12 @@ let suite =
       test_generator_rejects_list_accessor_arity_theorem_operand;
     "generator_rejects_null_list_bad_arg_theorem_operand" >::
       test_generator_rejects_null_list_bad_arg_theorem_operand;
+    "generator_rejects_address_value_bad_address_parameter_theorem_operand" >::
+      test_generator_rejects_address_value_bad_address_parameter_theorem_operand;
+    "generator_rejects_address_value_bad_token_theorem_operand" >::
+      test_generator_rejects_address_value_bad_token_theorem_operand;
+    "generator_rejects_address_count_arity_theorem_operand" >::
+      test_generator_rejects_address_count_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_arity_theorem_operand" >::
       test_generator_rejects_value_of_mint_asset_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_bad_name_theorem_operand" >::
