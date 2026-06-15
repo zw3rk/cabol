@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-06 (Tiers 1–4 shipped + the full
+> Last updated: 2026-06-15 (Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
 > end-to-end; nested-Constr Data destructuring (incl. raw-Data
@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 300 unit/regression test contracts in
+2 at top-level + 301 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -545,7 +545,12 @@ Current 2026-06-05 syntax / maintenance round:
     `FUNCTION VALUE-SPENT-OF-ASSET(policy, name)` lowers as an integer
     theorem operand over all resolved transaction inputs'
     `txOutValue`s, validating policy-id and token-name arguments
-    through the same decoder-backed operand paths.
+    through the same decoder-backed operand paths. `FUNCTION
+    VALUE-PAID-TO-PUBKEY(pubkey-hash, policy, name)` lowers as an
+    integer theorem operand over outputs paid to the given public key
+    hash, using Blaster's `hasPubKeyAddress` helper and validating
+    pubkey-hash, policy-id, and token-name arguments before Lean
+    generation.
     `FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)`
     and `FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy,
     name)` lower as integer theorem operands through the existing
@@ -1526,6 +1531,9 @@ Current 2026-06-05 syntax / maintenance round:
     output-index validation. `VALUE-SPENT-OF-ASSET` now lowers as an
     integer theorem operand over all resolved input values, with
     decoder-backed policy-id and asset-name argument support.
+    `VALUE-PAID-TO-PUBKEY` now lowers as an integer theorem operand
+    over outputs paid to a public key hash, with decoder-backed
+    pubkey-hash, policy-id, and asset-name argument support.
     `SUM-INPUT-VALUE-AT-SCRIPT` and
     `SUM-OUTPUT-VALUE-AT-SCRIPT` now lower as integer theorem operands
     over the generated script-hash asset-total helpers, with selected
@@ -3055,7 +3063,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 143 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 144 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

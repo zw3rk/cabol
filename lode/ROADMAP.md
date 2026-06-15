@@ -551,6 +551,11 @@ VALUE-SPENT-OF-ASSET(policy, name)` lowers as an integer theorem
 operand over all resolved transaction inputs' `txOutValue`s,
 validating policy-id and token-name arguments through the same
 decoder-backed operand paths. `FUNCTION
+VALUE-PAID-TO-PUBKEY(pubkey-hash, policy, name)` lowers as an integer
+theorem operand over outputs paid to a public key hash, using
+Blaster's exported `hasPubKeyAddress` helper and validating
+pubkey-hash, policy-id, and token-name arguments before Lean
+generation. `FUNCTION
 SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` and `FUNCTION
 SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` lower as
 integer theorem operands over the generated script-hash asset-total

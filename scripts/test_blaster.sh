@@ -2372,6 +2372,58 @@ require_text "$value_spent_of_asset_function_manifest" "value-spent-of-asset-fun
 
 echo -e "${GREEN}✓ CABOL Blaster value-spent-of-asset-function theorem fixture generation${NC}"
 
+value_paid_to_pubkey_function_src="test/contracts/blaster_value_paid_to_pubkey_function_theorem_test.cabol"
+value_paid_to_pubkey_function_uplc="$TMPDIR/blaster_value_paid_to_pubkey_function_theorem_test.uplc"
+value_paid_to_pubkey_function_project="$TMPDIR/blaster-value-paid-to-pubkey-function"
+value_paid_to_pubkey_function_spec="$value_paid_to_pubkey_function_project/CabolBlaster/Spec.lean"
+value_paid_to_pubkey_function_theorems="$value_paid_to_pubkey_function_project/CabolBlaster/Theorems.lean"
+value_paid_to_pubkey_function_manifest="$value_paid_to_pubkey_function_project/manifest.json"
+
+"$CABOL" compile "$value_paid_to_pubkey_function_src" -o "$value_paid_to_pubkey_function_uplc" --blaster "$value_paid_to_pubkey_function_project" >/dev/null
+
+for path in \
+  "$value_paid_to_pubkey_function_project/lakefile.lean" \
+  "$value_paid_to_pubkey_function_project/lean-toolchain" \
+  "$value_paid_to_pubkey_function_project/CabolBlaster.lean" \
+  "$value_paid_to_pubkey_function_project/artifacts/blaster_value_paid_to_pubkey_function_theorem_test.uplc" \
+  "$value_paid_to_pubkey_function_project/artifacts/blaster_value_paid_to_pubkey_function_theorem_test.flat" \
+  "$value_paid_to_pubkey_function_project/artifacts/blaster_value_paid_to_pubkey_function_theorem_test.single-cbor.hex" \
+  "$value_paid_to_pubkey_function_spec" \
+  "$value_paid_to_pubkey_function_theorems" \
+  "$value_paid_to_pubkey_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster value-paid-to-pubkey-function"
+done
+
+require_text "$value_paid_to_pubkey_function_spec" "value-paid-to-pubkey-function Spec.lean" \
+  'def cabolOutputsAtPubKeyAssetTotalQuantity' \
+  'hasPubKeyAddress pkh output' \
+  'def cabolPubKeyHash_seller_pkh_of_spend_redeemer (ctx : ScriptContext) : PubKeyHash :=' \
+  'def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolOutputsAtPubKeyAssetTotalQuantity (cabolPubKeyHash_seller_pkh_of_spend_redeemer ctx) (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs'
+
+reject_text "$value_paid_to_pubkey_function_spec" "value-paid-to-pubkey-function Spec.lean" \
+  'opaque cabolPubKeyHash_seller_pkh_of_spend_redeemer' \
+  'opaque cabolBytes_expected_policy_id_of_spend_redeemer' \
+  'opaque cabolTokenName_expected_asset_name_of_spend_redeemer' \
+  'opaque cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_'
+
+require_text "$value_paid_to_pubkey_function_theorems" "value-paid-to-pubkey-function Theorems.lean" \
+  'theorem value_paid_to_pubkey_function_operands_are_actionable' \
+  'SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION VALUE-PAID-TO-PUBKEY(SELLER-PKH OF SPEND-REDEEMER, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx'
+
+require_text "$value_paid_to_pubkey_function_manifest" "value-paid-to-pubkey-function manifest" \
+  '"contract": "BLASTER-VALUE-PAID-TO-PUBKEY-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_value_paid_to_pubkey_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_value_paid_to_pubkey_function_theorem_test.cabol"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION VALUE-PAID-TO-PUBKEY(SELLER-PKH OF SPEND-REDEEMER, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)"' \
+  '"leanName": "value_paid_to_pubkey_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster value-paid-to-pubkey-function theorem fixture generation${NC}"
+
 sum_value_at_script_function_src="test/contracts/blaster_sum_value_at_script_function_theorem_test.cabol"
 sum_value_at_script_function_uplc="$TMPDIR/blaster_sum_value_at_script_function_theorem_test.uplc"
 sum_value_at_script_function_project="$TMPDIR/blaster-sum-value-at-script-function"
@@ -16255,6 +16307,10 @@ echo -e "${GREEN}✓ Blaster Lake value-of-output-asset-function spec/obligation
 run_lake_project_targets "$value_spent_of_asset_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake value-spent-of-asset-function spec/obligations build${NC}"
+
+run_lake_project_targets "$value_paid_to_pubkey_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake value-paid-to-pubkey-function spec/obligations build${NC}"
 
 run_lake_project_targets "$sum_value_at_script_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

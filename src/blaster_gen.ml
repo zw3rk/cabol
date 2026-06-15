@@ -1541,6 +1541,11 @@ let is_value_spent_of_asset_function_name name =
   | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" -> true
   | _ -> false
 
+let is_value_paid_to_pubkey_function_name name =
+  match String.uppercase_ascii name with
+  | "VALUE-PAID-TO-PUBKEY" | "VALUE_PAID_TO_PUBKEY" -> true
+  | _ -> false
+
 let is_value_asset_function_name name =
   is_value_of_mint_asset_function_name name
   || is_value_of_output_asset_function_name name
@@ -2525,6 +2530,19 @@ let lean_integer_function_expr program name args =
         failwith
           (Printf.sprintf
              "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+             name)
+  end else if is_value_paid_to_pubkey_function_name name then begin
+    match args with
+    | [pubkey_hash; policy_id; asset_name] ->
+        Printf.sprintf
+          "cabolOutputsAtPubKeyAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+          (lean_pubkey_operand pubkey_hash)
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
              name)
   end else if is_count_tx_at_script_function_name name then begin
     match args with
@@ -3897,6 +3915,19 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
+            when is_value_paid_to_pubkey_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [_pubkey_hash; policy_id; _asset_name] ->
+                   (bytes_placeholders_of_operand policy_id
+                    @ nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
             when is_sum_value_at_script_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -4094,6 +4125,14 @@ let rec function_argument_token_name_placeholders operands =
                      | operand -> [operand])
                     @ nested_token_names @ token_names
                 | _ -> nested_token_names @ token_names
+              else if is_value_paid_to_pubkey_function_name name then
+                match args with
+                | [_pubkey_hash; _policy_id; asset_name] ->
+                    (match asset_name with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_token_names @ token_names
+                | _ -> nested_token_names @ token_names
               else if is_sum_value_at_script_function_name name then
                 match args with
                 | [_script_hash; _policy_id; asset_name] ->
@@ -4128,6 +4167,12 @@ let rec value_asset_function_bytes_placeholders operands =
                     safe_bytes_placeholders_of_function_argument policy_id
                     @ nested_bytes @ bytes
                 | _ -> nested_bytes @ bytes
+              else if is_value_paid_to_pubkey_function_name name then
+                match args with
+                | [_pubkey_hash; policy_id; _asset_name] ->
+                    safe_bytes_placeholders_of_function_argument policy_id
+                    @ nested_bytes @ bytes
+                | _ -> nested_bytes @ bytes
               else if is_sum_value_at_script_function_name name then
                 match args with
                 | [_script_hash; policy_id; _asset_name] ->
@@ -4137,6 +4182,27 @@ let rec value_asset_function_bytes_placeholders operands =
               else
                 nested_bytes @ bytes
           | _ -> bytes)
+       []
+
+let rec function_argument_pubkey_placeholders operands =
+  operands
+  |> List.fold_left
+       (fun pkhs -> function
+          | OpFunctionCall (name, args) ->
+              let nested_pkhs =
+                function_argument_pubkey_placeholders args
+              in
+              if is_value_paid_to_pubkey_function_name name then
+                match args with
+                | [pubkey_hash; _policy_id; _asset_name] ->
+                    (match pubkey_hash with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_pkhs @ pkhs
+                | _ -> nested_pkhs @ pkhs
+              else
+                nested_pkhs @ pkhs
+          | _ -> pkhs)
        []
 
 let rec function_argument_script_hash_placeholders operands =
@@ -4180,10 +4246,13 @@ let add_function_argument_placeholders
   let value_asset_function_bytes =
     value_asset_function_bytes_placeholders ints
   in
+  let function_pkhs =
+    function_argument_pubkey_placeholders (operands @ ints)
+  in
   let function_script_hashes =
     function_argument_script_hash_placeholders (operands @ ints)
   in
-  (pkhs,
+  (pkhs @ function_pkhs,
    bytes @ function_bytes @ value_asset_function_bytes,
    token_names @ function_token_names,
    ints @ function_ints, utxos, scripts @ function_script_hashes,
@@ -5233,6 +5302,97 @@ and validate_integer_operand program theorem operand =
                                   program theorem ~operand:script_hash
                                   ~expected:"ScriptHash"))))
       in
+      let validate_function_pubkey pubkey_hash =
+        match pubkey_hash with
+        | OpLiteral _ -> ()
+        | OpInteger _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as PubKeyHash, but integer literals are not public key hashes"
+                 (show_operand pubkey_hash))
+        | OpFunctionCall (arg_name, arg_args) ->
+            validate_hash_function_operand program theorem
+              ~operand:pubkey_hash ~expected:"PubKeyHash" arg_name arg_args
+        | _ ->
+            (match selected_key_hash_operand_name program pubkey_hash with
+             | Some _ -> ()
+             | None ->
+                 (match validate_theorem_field_for_operand program theorem
+                          pubkey_hash with
+                  | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+                  | Some { theorem_field_kind; _ } ->
+                      validate_field_kind_for_theorem theorem
+                        ~operand:pubkey_hash ~expected:"PubKeyHash"
+                        theorem_field_kind
+                  | None ->
+                      (match external_parameter_kind_of_theorem theorem.node
+                               pubkey_hash with
+                       | Some BlasterParameterPubKeyHash -> ()
+                       | Some kind ->
+                           validate_external_parameter_for_theorem theorem
+                             ~operand:pubkey_hash ~expected:"PubKeyHash" kind
+                       | None ->
+                           (match selected_binding_kind_of_operand program
+                                    pubkey_hash with
+                            | Some selected_kind ->
+                                validate_selected_kind_for_theorem theorem
+                                  ~operand:pubkey_hash
+                                  ~expected:"PubKeyHash" selected_kind
+                            | None ->
+                                validate_unsupported_operand_for_theorem
+                                  program theorem ~operand:pubkey_hash
+                                  ~expected:"PubKeyHash"))))
+      in
+      let validate_function_token_name asset_name =
+        match asset_name with
+        | OpLiteral _ -> ()
+        | OpInteger _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as TokenName, but integer literals are not token names"
+                 (show_operand asset_name))
+        | OpFunctionCall (arg_name, arg_args) ->
+            validate_hash_function_operand program theorem ~operand:asset_name
+              ~expected:"TokenName" arg_name arg_args
+        | _ ->
+            (match selected_asset_name_operand_name program asset_name with
+             | Some _ -> ()
+             | None ->
+                 (match asset_name with
+                  | OpIdentifier id ->
+                      (match find_selected_byte_constant program id with
+                       | Some (_, kind, _) ->
+                           validate_selected_kind_for_theorem theorem
+                             ~operand:asset_name ~expected:"TokenName"
+                             (SelectedByteConstant kind)
+                       | None -> ())
+                  | _ -> ());
+                 (match validate_theorem_field_for_operand program theorem
+                          asset_name with
+                  | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+                  | Some { theorem_field_kind; _ } ->
+                      validate_field_kind_for_theorem theorem
+                        ~operand:asset_name ~expected:"TokenName"
+                        theorem_field_kind
+                  | None ->
+                      (match external_parameter_kind_of_theorem theorem.node
+                               asset_name with
+                       | Some BlasterParameterTokenName -> ()
+                       | Some kind ->
+                           validate_external_parameter_for_theorem theorem
+                             ~operand:asset_name ~expected:"TokenName" kind
+                       | None ->
+                           (match selected_binding_kind_of_operand program
+                                    asset_name with
+                            | Some selected_kind ->
+                                validate_selected_kind_for_theorem theorem
+                                  ~operand:asset_name ~expected:"TokenName"
+                                  selected_kind
+                            | None ->
+                                validate_unsupported_operand_for_theorem
+                                  program theorem ~operand:asset_name
+                                  ~expected:"TokenName"))))
+      in
       if is_data_constr_tag_function_name name then begin
         match args with
         | [arg] -> validate_data_like_function_argument program theorem arg
@@ -5391,6 +5551,18 @@ and validate_integer_operand program theorem operand =
             fail_theorem_operand_validation theorem
               (Printf.sprintf
                  "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if is_value_paid_to_pubkey_function_name name then begin
+        match args with
+        | [pubkey_hash; policy_id; asset_name] ->
+            validate_function_pubkey pubkey_hash;
+            validate_bytes_operand program theorem policy_id;
+            validate_function_token_name asset_name
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 3 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
       end else if is_count_tx_at_script_function_name name then begin
@@ -7359,6 +7531,17 @@ def cabolInputsAssetTotalQuantity
   | input :: rest =>
       cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
       + cabolInputsAssetTotalQuantity cs name rest
+
+def cabolOutputsAtPubKeyAssetTotalQuantity
+    (pkh : PubKeyHash)
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxOut -> Integer
+  | [] => 0
+  | output :: rest =>
+      (if hasPubKeyAddress pkh output then
+        cabolAssetQuantityInValue cs name output.txOutValue
+      else 0)
+      + cabolOutputsAtPubKeyAssetTotalQuantity pkh cs name rest
 
 def cabolAssetPresentInTokens (name : TokenName) : List (Prod Data Data) -> Bool
   | [] => false

@@ -932,6 +932,42 @@ END-THEOREM.
 END CONTRACT BLASTER-VALUE-SPENT-OF-ASSET-FUNCTION-THEOREM-TEST.
 |}
 
+let value_paid_to_pubkey_function_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALUE-PAID-TO-PUBKEY-FUNCTION-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 SELLER-PKH PIC X(56).
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-PAID-TO-PUBKEY-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-PAID-TO-PUBKEY(
+              SELLER-PKH OF SPEND-REDEEMER,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-VALUE-PAID-TO-PUBKEY-FUNCTION-THEOREM-TEST.
+|}
+
 let sum_value_at_script_function_theorem_operand_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SUM-VALUE-AT-SCRIPT-FUNCTION-THEOREM-TEST.
@@ -2266,6 +2302,92 @@ THEOREM VALUE-SPENT-OF-ASSET-BAD-NAME-IS-ACTIONABLE.
 END-THEOREM.
 
 END CONTRACT BLASTER-VALUE-SPENT-OF-ASSET-BAD-NAME-THEOREM-TEST.
+|}
+
+let value_paid_to_pubkey_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-PAID-TO-PUBKEY-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-PAID-TO-PUBKEY("abcd", "ef01").
+END-THEOREM.
+
+|}
+
+let value_paid_to_pubkey_bad_pubkey_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALUE-PAID-TO-PUBKEY-BAD-PUBKEY-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 BAD-PKH PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-PAID-TO-PUBKEY-BAD-PUBKEY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-PAID-TO-PUBKEY(
+              BAD-PKH OF SPEND-REDEEMER,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-VALUE-PAID-TO-PUBKEY-BAD-PUBKEY-THEOREM-TEST.
+|}
+
+let value_paid_to_pubkey_bad_name_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALUE-PAID-TO-PUBKEY-BAD-NAME-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 SELLER-PKH PIC X(56).
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 BAD-ASSET-NAME PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-PAID-TO-PUBKEY-BAD-NAME-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-PAID-TO-PUBKEY(
+              SELLER-PKH OF SPEND-REDEEMER,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              BAD-ASSET-NAME OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-VALUE-PAID-TO-PUBKEY-BAD-NAME-THEOREM-TEST.
 |}
 
 let sum_value_at_script_arity_theorem_operand_contract =
@@ -12132,6 +12254,45 @@ let test_generator_lowers_value_spent_of_asset_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolInteger_function_value_spent_of_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
 
+let test_generator_lowers_value_paid_to_pubkey_function_theorem_operand _ =
+  let program =
+    parse value_paid_to_pubkey_function_theorem_operand_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_value_paid_to_pubkey_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION FEE IS LESS THAN FUNCTION VALUE-PAID-TO-PUBKEY(SELLER-PKH OF SPEND-REDEEMER, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)";
+  assert_contains spec
+    "def cabolOutputsAtPubKeyAssetTotalQuantity\n    (pkh : PubKeyHash)\n    (cs : CurrencySymbol)\n    (name : TokenName) : List TxOut -> Integer";
+  assert_contains spec "hasPubKeyAddress pkh output";
+  assert_contains spec
+    "def cabolPubKeyHash_seller_pkh_of_spend_redeemer (ctx : ScriptContext) : PubKeyHash :=";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec "match cabolRedeemerBytesPathField [1] ctx with";
+  assert_contains spec "match cabolRedeemerBytesPathField [2] ctx with";
+  assert_contains spec
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtPubKeyAssetTotalQuantity (cabolPubKeyHash_seller_pkh_of_spend_redeemer ctx) (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolPubKeyHash_seller_pkh_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_policy_id_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
+
 let test_generator_lowers_sum_value_at_script_function_theorem_operands _ =
   let program =
     parse sum_value_at_script_function_theorem_operand_contract
@@ -13113,6 +13274,30 @@ let test_generator_rejects_value_spent_of_asset_arity_theorem_operand _ =
 let test_generator_rejects_value_spent_of_asset_bad_name_theorem_operand _ =
   let program =
     parse value_spent_of_asset_bad_name_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem field BAD-ASSET-NAME OF SPEND-REDEEMER is used as TokenName, but field is integer"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_value_paid_to_pubkey_arity_theorem_operand _ =
+  let program =
+    parse value_paid_to_pubkey_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem VALUE-PAID-TO-PUBKEY-ARITY-IS-ACTIONABLE: operand FUNCTION VALUE-PAID-TO-PUBKEY(\"abcd\", \"ef01\") is used as Integer, but FUNCTION VALUE-PAID-TO-PUBKEY expects 3 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_value_paid_to_pubkey_bad_pubkey_theorem_operand _ =
+  let program =
+    parse value_paid_to_pubkey_bad_pubkey_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem field BAD-PKH OF SPEND-REDEEMER is used as PubKeyHash, but field is integer"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_value_paid_to_pubkey_bad_name_theorem_operand _ =
+  let program =
+    parse value_paid_to_pubkey_bad_name_theorem_operand_contract
   in
   assert_failure_contains
     "Blaster theorem field BAD-ASSET-NAME OF SPEND-REDEEMER is used as TokenName, but field is integer"
@@ -17207,6 +17392,8 @@ let suite =
       test_generator_lowers_value_of_output_asset_function_theorem_operand;
     "generator_lowers_value_spent_of_asset_function_theorem_operand" >::
       test_generator_lowers_value_spent_of_asset_function_theorem_operand;
+    "generator_lowers_value_paid_to_pubkey_function_theorem_operand" >::
+      test_generator_lowers_value_paid_to_pubkey_function_theorem_operand;
     "generator_lowers_sum_value_at_script_function_theorem_operands" >::
       test_generator_lowers_sum_value_at_script_function_theorem_operands;
     "generator_lowers_count_tx_at_script_function_theorem_operands" >::
@@ -17359,6 +17546,12 @@ let suite =
       test_generator_rejects_value_spent_of_asset_arity_theorem_operand;
     "generator_rejects_value_spent_of_asset_bad_name_theorem_operand" >::
       test_generator_rejects_value_spent_of_asset_bad_name_theorem_operand;
+    "generator_rejects_value_paid_to_pubkey_arity_theorem_operand" >::
+      test_generator_rejects_value_paid_to_pubkey_arity_theorem_operand;
+    "generator_rejects_value_paid_to_pubkey_bad_pubkey_theorem_operand" >::
+      test_generator_rejects_value_paid_to_pubkey_bad_pubkey_theorem_operand;
+    "generator_rejects_value_paid_to_pubkey_bad_name_theorem_operand" >::
+      test_generator_rejects_value_paid_to_pubkey_bad_name_theorem_operand;
     "generator_rejects_sum_value_at_script_arity_theorem_operand" >::
       test_generator_rejects_sum_value_at_script_arity_theorem_operand;
     "generator_rejects_sum_value_at_script_bad_script_theorem_operand" >::
