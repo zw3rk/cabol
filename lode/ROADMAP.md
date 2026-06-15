@@ -768,7 +768,11 @@ operands in script-hash and signer theorem predicates. The
 length-bytestring fixture is also in the strict smoke list and reaches
 Blaster `Valid` for the same four generated modules, covering
 `FUNCTION LENGTH-BYTESTRING(...)` as an integer-valued theorem operand
-in validity-range and datum-field comparison predicates.
+in validity-range and datum-field comparison predicates. The
+index-bytestring fixture is also in the strict smoke list and reaches
+Blaster `Valid` for the same four generated modules, covering
+`FUNCTION INDEX-BYTESTRING(...)` as an integer-valued theorem operand
+with both literal and function-derived index operands.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -1717,12 +1721,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-108 projects, thereby validating one proof-pipeline smoke theorem
+109 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 108 smoke labels for focused Lake runs during proof work.
+the 109 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:

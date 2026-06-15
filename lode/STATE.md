@@ -683,7 +683,11 @@ Current 2026-06-05 syntax / maintenance round:
     strict smoke selector and reaches Blaster `Valid` for the same
     four modules, covering `FUNCTION LENGTH-BYTESTRING(...)` as an
     integer-valued theorem operand in validity-range and datum-field
-    comparison predicates.
+    comparison predicates. The index-bytestring fixture is also in the
+    strict smoke selector and reaches Blaster `Valid` for the same
+    four modules, covering `FUNCTION INDEX-BYTESTRING(...)` as an
+    integer-valued theorem operand with both literal and function-
+    derived index operands.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on
