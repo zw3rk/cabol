@@ -542,6 +542,10 @@ Current 2026-06-05 syntax / maintenance round:
     `txOutValue`, requiring a non-negative integer-literal output
     index, validating policy and asset-name arguments through the same
     operand paths, and totalizing missing output indices to `0`.
+    `FUNCTION VALUE-SPENT-OF-ASSET(policy, name)` lowers as an integer
+    theorem operand over all resolved transaction inputs'
+    `txOutValue`s, validating policy-id and token-name arguments
+    through the same decoder-backed operand paths.
     `FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)`
     and `FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy,
     name)` lower as integer theorem operands through the existing
@@ -1519,7 +1523,10 @@ Current 2026-06-05 syntax / maintenance round:
     `VALUE-OF-OUTPUT-ASSET` now lowers as an integer theorem operand
     over an indexed output's `txOutValue`, with the same policy-id and
     asset-name argument support and explicit non-negative literal
-    output-index validation. `SUM-INPUT-VALUE-AT-SCRIPT` and
+    output-index validation. `VALUE-SPENT-OF-ASSET` now lowers as an
+    integer theorem operand over all resolved input values, with
+    decoder-backed policy-id and asset-name argument support.
+    `SUM-INPUT-VALUE-AT-SCRIPT` and
     `SUM-OUTPUT-VALUE-AT-SCRIPT` now lower as integer theorem operands
     over the generated script-hash asset-total helpers, with selected
     script-hash constants plus decoder-backed policy-id and asset-name
@@ -3048,7 +3055,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 142 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 143 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

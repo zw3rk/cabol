@@ -547,6 +547,10 @@ theorem operand over an indexed output's `txOutValue`, requiring a
 non-negative integer-literal output index, validating policy/name
 arguments through the same operand paths, and totalizing missing
 output indices to `0`. `FUNCTION
+VALUE-SPENT-OF-ASSET(policy, name)` lowers as an integer theorem
+operand over all resolved transaction inputs' `txOutValue`s,
+validating policy-id and token-name arguments through the same
+decoder-backed operand paths. `FUNCTION
 SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` and `FUNCTION
 SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` lower as
 integer theorem operands over the generated script-hash asset-total
@@ -623,6 +627,7 @@ It emits shared
 `blaster_integer_to_bytestring_function_theorem_test`, plus
 `blaster_value_of_mint_asset_function_theorem_test` and
 `blaster_value_of_output_asset_function_theorem_test` and
+`blaster_value_spent_of_asset_function_theorem_test` and
 `blaster_sum_value_at_script_function_theorem_test` and
 `blaster_count_tx_at_script_function_theorem_test`, plus
 `blaster_construct_bytes_function_theorem_test` and

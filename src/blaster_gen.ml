@@ -1536,9 +1536,15 @@ let is_value_of_output_asset_function_name name =
   | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" -> true
   | _ -> false
 
+let is_value_spent_of_asset_function_name name =
+  match String.uppercase_ascii name with
+  | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" -> true
+  | _ -> false
+
 let is_value_asset_function_name name =
   is_value_of_mint_asset_function_name name
   || is_value_of_output_asset_function_name name
+  || is_value_spent_of_asset_function_name name
 
 let is_sum_input_value_at_script_function_name name =
   match String.uppercase_ascii name with
@@ -2501,6 +2507,18 @@ let lean_integer_function_expr program name args =
     | [policy_id; asset_name] ->
         Printf.sprintf
           "cabolAssetQuantityInValue (%s) (%s) ctx.scriptContextTxInfo.txInfoMint"
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+             name)
+  end else if is_value_spent_of_asset_function_name name then begin
+    match args with
+    | [policy_id; asset_name] ->
+        Printf.sprintf
+          "cabolInputsAssetTotalQuantity (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
           (lean_bytes_operand policy_id)
           (lean_token_name_operand asset_name)
     | _ ->
@@ -7333,6 +7351,14 @@ def cabolAssetQuantityInValue (cs : CurrencySymbol) (name : TokenName) : Value -
       (if cs == cs' then cabolAssetQuantityInTokens name tokens else 0)
       + cabolAssetQuantityInValue cs name rest
   | _ :: rest => cabolAssetQuantityInValue cs name rest
+
+def cabolInputsAssetTotalQuantity
+    (cs : CurrencySymbol)
+    (name : TokenName) : List TxInInfo -> Integer
+  | [] => 0
+  | input :: rest =>
+      cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
+      + cabolInputsAssetTotalQuantity cs name rest
 
 def cabolAssetPresentInTokens (name : TokenName) : List (Prod Data Data) -> Bool
   | [] => false
