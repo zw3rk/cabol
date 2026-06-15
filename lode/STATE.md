@@ -691,7 +691,11 @@ Current 2026-06-05 syntax / maintenance round:
     in the strict smoke selector and reaches Blaster `Valid` for the
     same four modules, covering `FUNCTION BYTESTRING-TO-INTEGER(...)`
     with both big- and little-endian flags over literal-derived and
-    datum-field-derived byte operands.
+    datum-field-derived byte operands. The integer-to-bytestring
+    fixture is also in the strict smoke selector and reaches Blaster
+    `Valid` for the same four modules, covering `FUNCTION
+    INTEGER-TO-BYTESTRING(...)` as a byte-producing theorem operand
+    with both literal and function-derived size and value operands.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on
