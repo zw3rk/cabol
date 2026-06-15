@@ -1552,6 +1552,11 @@ let is_list_data_function_name name =
   | "LIST-DATA" | "LIST_DATA" -> true
   | _ -> false
 
+let is_constr_data_function_name name =
+  match String.uppercase_ascii name with
+  | "CONSTR-DATA" | "CONSTR_DATA" -> true
+  | _ -> false
+
 let is_un_i_data_function_name name =
   match String.uppercase_ascii name with
   | "UN-I-DATA" | "UN_I_DATA" -> true
@@ -2876,6 +2881,17 @@ let lean_data_function_expr program name args =
   else if is_list_data_function_name name then
     Printf.sprintf "Data.List [%s]"
       (String.concat ", " (List.map lean_data_operand args))
+  else if is_constr_data_function_name name then
+    match args with
+    | [tag; fields] ->
+        Printf.sprintf "Data.Constr (%s) (cabolDataListFields (%s))"
+          (lean_integer_operand tag)
+          (lean_data_operand fields)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as a Data theorem operand"
+             name)
   else if is_data_constr_field_data_function_name name then
     lean_data_constr_field_data_expr name args
   else if is_byte_theorem_operand_function_name name then
@@ -4374,6 +4390,22 @@ let rec function_argument_placeholders operands =
                nested_ints @ ints,
                List.concat_map data_placeholders_of_operand args
                @ nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when is_constr_data_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [tag; fields] ->
+                   (nested_bytes @ bytes,
+                    integer_placeholders_of_operand tag
+                    @ nested_ints @ ints,
+                    data_placeholders_of_operand fields
+                    @ nested_datas @ datas)
+               | _ ->
+                   (nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    nested_datas @ datas))
           | OpFunctionCall (name, args)
             when is_data_constr_tag_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
@@ -6007,6 +6039,17 @@ let rec validate_raw_data_operand program theorem operand =
        | _ -> assert false)
   | OpFunctionCall (name, args) when is_list_data_function_name name ->
       List.iter (validate_raw_data_operand program theorem) args
+  | OpFunctionCall (name, args) when is_constr_data_function_name name ->
+      (match args with
+       | [tag; fields] ->
+           validate_integer_operand program theorem tag;
+           validate_raw_data_operand program theorem fields
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as Data, but FUNCTION %s expects 2 arguments when used as a Data theorem operand"
+                (show_operand operand)
+                name))
   | OpFunctionCall (name, _)
     when is_byte_theorem_operand_function_name name ->
       validate_bytes_operand program theorem operand
@@ -6783,7 +6826,8 @@ let spec_source ~program =
            || is_integer_theorem_operand_function_name name
            || is_i_data_function_name name
            || is_b_data_function_name name
-           || is_list_data_function_name name ->
+           || is_list_data_function_name name
+           || is_constr_data_function_name name ->
         true
     | _ -> false
   in
@@ -7675,6 +7719,10 @@ def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
   match cabolDataConstrFieldData data index with
   | Data.B value => value
   | _ => ""
+
+def cabolDataListFields : Data -> List Data
+  | Data.List fields => fields
+  | _ => []
 
 def cabolUnIData : Data -> Integer
   | Data.I value => value

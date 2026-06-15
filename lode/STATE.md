@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 342 unit/regression test contracts in
+2 at top-level + 343 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -605,18 +605,21 @@ Current 2026-06-05 syntax / maintenance round:
     over Blaster's integer comparison helpers, validate both arguments
     through the integer operand path, and share the same runtime
     dispatch to UPLC integer comparison builtins.
-    `FUNCTION I-DATA(integer)`, `FUNCTION B-DATA(bytes)`, and variadic
-    `FUNCTION LIST-DATA(...)` now lower as raw `Data` theorem operands,
-    and `FUNCTION UN-I-DATA(data)` / `FUNCTION UN-B-DATA(data)` lower as
+    `FUNCTION I-DATA(integer)`, `FUNCTION B-DATA(bytes)`, variadic
+    `FUNCTION LIST-DATA(...)`, and `FUNCTION CONSTR-DATA(tag,
+    field-list)` now lower as raw `Data` theorem operands, and
+    `FUNCTION UN-I-DATA(data)` / `FUNCTION UN-B-DATA(data)` lower as
     integer and byte-like theorem operands via totalized generated
     helpers. Runtime `FUNCTION` lowering maps those same spellings to
-    the existing UPLC Data wrapper/unwrapper and list-data builtins.
-    The `blaster_data_wrapper_function_theorem_test.cabol` and
-    `blaster_list_data_function_theorem_test.cabol` fixtures cover
+    the existing UPLC Data wrapper/unwrapper, list-data, and
+    constr-data builtins. The
+    `blaster_data_wrapper_function_theorem_test.cabol`,
+    `blaster_list_data_function_theorem_test.cabol`, and
+    `blaster_constr_data_function_theorem_test.cabol` fixtures cover
     generated Lean helpers, theorem references, manifest metadata, and
     focused Lake Spec/Obligations typechecking when Lake is available;
-    the list-data fixture is also in the strict smoke selector set for
-    full Blaster proof coverage.
+    the list-data and constr-data fixtures are also in the strict smoke
+    selector set for full Blaster proof coverage.
     `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,

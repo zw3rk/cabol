@@ -608,18 +608,20 @@ fixture covers the generated predicate lowering and dependency
 ordering for nested integer-producing operands, including both the
 positive `EQ-INTEGER ... IS TRUE` path and the negative
 `EQ-INTEGER ... IS FALSE` path.
-`FUNCTION I-DATA(integer)`, `FUNCTION B-DATA(bytes)`, and variadic
-`FUNCTION LIST-DATA(...)` lower as raw `Data` theorem operands, while
-`FUNCTION UN-I-DATA(data)` and `FUNCTION UN-B-DATA(data)` lower as
-integer and byte-like theorem operands through totalized generated
-helpers; runtime `FUNCTION` lowering uses the matching UPLC Data
-wrapper/unwrapper and list-data builtins. The checked-in
-`blaster_data_wrapper_function_theorem_test.cabol` and
-`blaster_list_data_function_theorem_test.cabol` fixtures keep this path
-covered in generated Lean, manifest metadata, and focused
+`FUNCTION I-DATA(integer)`, `FUNCTION B-DATA(bytes)`, variadic
+`FUNCTION LIST-DATA(...)`, and `FUNCTION CONSTR-DATA(tag, field-list)`
+lower as raw `Data` theorem operands, while `FUNCTION
+UN-I-DATA(data)` and `FUNCTION UN-B-DATA(data)` lower as integer and
+byte-like theorem operands through totalized generated helpers; runtime
+`FUNCTION` lowering uses the matching UPLC Data wrapper/unwrapper,
+list-data, and constr-data builtins. The checked-in
+`blaster_data_wrapper_function_theorem_test.cabol`,
+`blaster_list_data_function_theorem_test.cabol`, and
+`blaster_constr_data_function_theorem_test.cabol` fixtures keep this
+path covered in generated Lean, manifest metadata, and focused
 `CabolBlaster.Spec` / `CabolBlaster.Obligations` builds when Lake is
-available, with the list-data fixture also covered by the strict smoke
-selector for full Blaster proof validation.
+available, with the list-data and constr-data fixtures also covered by
+the strict smoke selector for full Blaster proof validation.
 `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both

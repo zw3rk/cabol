@@ -848,6 +848,23 @@ and transform_operand ctx = function
              let r = fresh_var "list_data_result" in
              TLetCont (k, [r], TVar r,
                TPrimApp (PListData, [TVar list_var], k)))
+       | "CONSTR-DATA" | "CONSTR_DATA" ->
+           expect_args "CONSTR-DATA" 2 (fun () ->
+             match args with
+             | [tag_op; fields_op] ->
+                 let fields_data = fresh_var "constr_data_fields_data" in
+                 let fields = fresh_var "constr_data_fields" in
+                 let k_unlist = fresh_cont "constr_data_unlist" in
+                 let k_constr = fresh_cont "constr_data" in
+                 let r = fresh_var "constr_data_result" in
+                 TLet (fields_data, lift_data_arg fields_op,
+                   TLetCont (k_constr, [r], TVar r,
+                     TLetCont (k_unlist, [fields],
+                       TPrimApp (PConstrData,
+                         [transform_operand ctx tag_op; TVar fields],
+                         k_constr),
+                       TPrimApp (PUnListData, [TVar fields_data], k_unlist))))
+             | _ -> assert false)
        | "UN-I-DATA" | "UN_I_DATA" ->
            expect_args "UN-I-DATA" 1 (fun () ->
              match args with

@@ -1570,6 +1570,24 @@ END-THEOREM.
 
 |}
 
+let constr_data_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CONSTR-DATA-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF CURRENT-REDEEMER IS FUNCTION CONSTR-DATA(
+         2,
+         FUNCTION LIST-DATA(
+            BENEFICIARY-PKH,
+            FUNCTION I-DATA(DEADLINE-TIMESTAMP),
+            FUNCTION B-DATA(BENEFICIARY-PKH)))
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let signature_bool_function_predicate_theorem_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -2460,6 +2478,33 @@ THEOREM LIST-DATA-BAD-ARG-IS-ACTIONABLE.
    IF SCRIPT ACCEPTS
       THEN CURRENT-REDEEMER IS
            FUNCTION LIST-DATA(FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH)).
+END-THEOREM.
+
+|}
+
+let constr_data_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CONSTR-DATA-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS FUNCTION CONSTR-DATA(2).
+END-THEOREM.
+
+|}
+
+let constr_data_bad_tag_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM CONSTR-DATA-BAD-TAG-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS
+           FUNCTION CONSTR-DATA(BENEFICIARY-PKH, FUNCTION LIST-DATA()).
 END-THEOREM.
 
 |}
@@ -13578,6 +13623,32 @@ let test_generator_lowers_list_data_function_theorem_operands _ =
   assert_not_contains spec
     "opaque cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__"
 
+let test_generator_lowers_constr_data_function_theorem_operands _ =
+  let program =
+    parse constr_data_function_theorem_operand_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_constr_data_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolDataListFields : Data -> List Data\n  | Data.List fields => fields\n  | _ => []";
+  assert_contains spec
+    "def cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__ (ctx : ScriptContext) : Data :=\n  Data.List [cabolData_beneficiary_pkh ctx, cabolData_function_i_data_deadline_timestamp_ ctx, cabolData_function_b_data_beneficiary_pkh_ ctx]";
+  assert_contains spec
+    "def cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___ (ctx : ScriptContext) : Data :=\n  Data.Constr (2) (cabolDataListFields (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__ ctx))";
+  assert_contains lean
+    "theorem constr_data_function_operands_are_actionable";
+  assert_contains lean
+    "cabolCurrentRedeemerIs (cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___ ctx) ctx";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___"
+
 let test_generator_lowers_signature_bool_function_theorem_predicates _ =
   let program =
     parse signature_bool_function_predicate_theorem_contract
@@ -14150,6 +14221,18 @@ let test_generator_rejects_list_data_bad_arg_theorem_operand _ =
   let program = parse list_data_bad_arg_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem LIST-DATA-BAD-ARG-IS-ACTIONABLE: operand FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH) is used as Data, but FUNCTION NOT-A-BUILTIN is not yet supported by Blaster theorem lowering (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_constr_data_arity_theorem_operand _ =
+  let program = parse constr_data_arity_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem CONSTR-DATA-ARITY-IS-ACTIONABLE: operand FUNCTION CONSTR-DATA(2) is used as Data, but FUNCTION CONSTR-DATA expects 2 arguments when used as a Data theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_constr_data_bad_tag_theorem_operand _ =
+  let program = parse constr_data_bad_tag_theorem_operand_contract in
+  assert_failure_contains
+    "Blaster theorem field BENEFICIARY-PKH is used as Integer, but field is bytes (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_value_of_mint_asset_arity_theorem_operand _ =
@@ -18454,6 +18537,8 @@ let suite =
       test_generator_lowers_data_wrapper_function_theorem_operands;
     "generator_lowers_list_data_function_theorem_operands" >::
       test_generator_lowers_list_data_function_theorem_operands;
+    "generator_lowers_constr_data_function_theorem_operands" >::
+      test_generator_lowers_constr_data_function_theorem_operands;
     "generator_lowers_signature_bool_function_theorem_predicates" >::
       test_generator_lowers_signature_bool_function_theorem_predicates;
     "generator_lowers_bls_bool_function_theorem_predicates" >::
@@ -18580,6 +18665,10 @@ let suite =
       test_generator_rejects_data_wrapper_bad_arg_theorem_operand;
     "generator_rejects_list_data_bad_arg_theorem_operand" >::
       test_generator_rejects_list_data_bad_arg_theorem_operand;
+    "generator_rejects_constr_data_arity_theorem_operand" >::
+      test_generator_rejects_constr_data_arity_theorem_operand;
+    "generator_rejects_constr_data_bad_tag_theorem_operand" >::
+      test_generator_rejects_constr_data_bad_tag_theorem_operand;
     "generator_rejects_value_of_mint_asset_arity_theorem_operand" >::
       test_generator_rejects_value_of_mint_asset_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_bad_name_theorem_operand" >::
