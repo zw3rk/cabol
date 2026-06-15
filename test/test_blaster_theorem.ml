@@ -945,6 +945,46 @@ END-THEOREM.
 END CONTRACT BLASTER-SUM-VALUE-AT-SCRIPT-FUNCTION-THEOREM-TEST.
 |}
 
+let count_tx_at_script_function_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-COUNT-TX-AT-SCRIPT-FUNCTION-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM COUNT-TX-AT-SCRIPT-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT)
+       AND TRANSACTION FEE IS LESS THAN
+           FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT).
+END-THEOREM.
+
+END CONTRACT BLASTER-COUNT-TX-AT-SCRIPT-FUNCTION-THEOREM-TEST.
+|}
+
 let length_bytestring_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -2194,6 +2234,52 @@ THEOREM SUM-VALUE-AT-SCRIPT-BAD-SCRIPT-IS-ACTIONABLE.
 END-THEOREM.
 
 END CONTRACT BLASTER-SUM-VALUE-AT-SCRIPT-BAD-SCRIPT-THEOREM-TEST.
+|}
+
+let count_tx_at_script_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM COUNT-TX-AT-SCRIPT-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT().
+END-THEOREM.
+
+|}
+
+let count_tx_at_script_bad_script_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-COUNT-TX-AT-SCRIPT-BAD-SCRIPT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 BAD-SCRIPT-HASH PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM COUNT-TX-AT-SCRIPT-BAD-SCRIPT-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(
+              BAD-SCRIPT-HASH OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-COUNT-TX-AT-SCRIPT-BAD-SCRIPT-THEOREM-TEST.
 |}
 
 let data_constr_field_int_arity_theorem_operand_contract =
@@ -11969,6 +12055,38 @@ let test_generator_lowers_sum_value_at_script_function_theorem_operands _ =
   assert_not_contains spec
     "opaque cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
 
+let test_generator_lowers_count_tx_at_script_function_theorem_operands _ =
+  let program =
+    parse count_tx_at_script_function_theorem_operand_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_count_tx_at_script_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "VALIDITY-RANGE START IS AFTER FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT)";
+  assert_contains rendered
+    "TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)";
+  assert_contains spec
+    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolInteger_function_count_tx_inputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains spec
+    "def cabolInteger_function_count_tx_outputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_function_count_tx_inputs_at_script_pool_script_ ctx) ctx";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_count_tx_outputs_at_script_pool_script_ ctx) ctx";
+  assert_not_contains spec "opaque cabolScriptHash_pool_script";
+  assert_not_contains spec
+    "opaque cabolInteger_function_count_tx_inputs_at_script_pool_script_";
+  assert_not_contains spec
+    "opaque cabolInteger_function_count_tx_outputs_at_script_pool_script_"
+
 let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   let program = parse length_bytestring_function_theorem_operand_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -12880,6 +12998,22 @@ let test_generator_rejects_sum_value_at_script_arity_theorem_operand _ =
 let test_generator_rejects_sum_value_at_script_bad_script_theorem_operand _ =
   let program =
     parse sum_value_at_script_bad_script_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem field BAD-SCRIPT-HASH OF SPEND-REDEEMER is used as ScriptHash, but field is integer"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_count_tx_at_script_arity_theorem_operand _ =
+  let program =
+    parse count_tx_at_script_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem COUNT-TX-AT-SCRIPT-ARITY-IS-ACTIONABLE: operand FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT() is used as Integer, but FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT expects 1 argument when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_count_tx_at_script_bad_script_theorem_operand _ =
+  let program =
+    parse count_tx_at_script_bad_script_theorem_operand_contract
   in
   assert_failure_contains
     "Blaster theorem field BAD-SCRIPT-HASH OF SPEND-REDEEMER is used as ScriptHash, but field is integer"
@@ -16942,6 +17076,8 @@ let suite =
       test_generator_lowers_value_of_output_asset_function_theorem_operand;
     "generator_lowers_sum_value_at_script_function_theorem_operands" >::
       test_generator_lowers_sum_value_at_script_function_theorem_operands;
+    "generator_lowers_count_tx_at_script_function_theorem_operands" >::
+      test_generator_lowers_count_tx_at_script_function_theorem_operands;
     "generator_lowers_length_bytestring_function_theorem_operands" >::
       test_generator_lowers_length_bytestring_function_theorem_operands;
     "generator_lowers_index_bytestring_function_theorem_operands" >::
@@ -17090,6 +17226,10 @@ let suite =
       test_generator_rejects_sum_value_at_script_arity_theorem_operand;
     "generator_rejects_sum_value_at_script_bad_script_theorem_operand" >::
       test_generator_rejects_sum_value_at_script_bad_script_theorem_operand;
+    "generator_rejects_count_tx_at_script_arity_theorem_operand" >::
+      test_generator_rejects_count_tx_at_script_arity_theorem_operand;
+    "generator_rejects_count_tx_at_script_bad_script_theorem_operand" >::
+      test_generator_rejects_count_tx_at_script_bad_script_theorem_operand;
     "generator_rejects_data_constr_field_int_arity_theorem_operand" >::
       test_generator_rejects_data_constr_field_int_arity_theorem_operand;
     "generator_rejects_data_constr_field_data_index_theorem_operand" >::

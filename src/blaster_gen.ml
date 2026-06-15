@@ -1554,6 +1554,20 @@ let is_sum_value_at_script_function_name name =
   is_sum_input_value_at_script_function_name name
   || is_sum_output_value_at_script_function_name name
 
+let is_count_tx_inputs_at_script_function_name name =
+  match String.uppercase_ascii name with
+  | "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT" -> true
+  | _ -> false
+
+let is_count_tx_outputs_at_script_function_name name =
+  match String.uppercase_ascii name with
+  | "COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT_TX_OUTPUTS_AT_SCRIPT" -> true
+  | _ -> false
+
+let is_count_tx_at_script_function_name name =
+  is_count_tx_inputs_at_script_function_name name
+  || is_count_tx_outputs_at_script_function_name name
+
 let is_bytestring_to_integer_function_name name =
   match String.uppercase_ascii name with
   | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
@@ -2493,6 +2507,26 @@ let lean_integer_function_expr program name args =
         failwith
           (Printf.sprintf
              "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+             name)
+  end else if is_count_tx_at_script_function_name name then begin
+    match args with
+    | [script_hash] ->
+        let helper, list_expr =
+          if is_count_tx_inputs_at_script_function_name name then
+            ("cabolInputsAtScriptHashCount",
+             "ctx.scriptContextTxInfo.txInfoInputs")
+          else
+            ("cabolOutputsAtScriptHashCount",
+             "ctx.scriptContextTxInfo.txInfoOutputs")
+        in
+        Printf.sprintf "%s %s %s"
+          helper
+          (lean_script_hash_operand program script_hash)
+          list_expr
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
              name)
   end else if is_sum_value_at_script_function_name name then begin
     match args with
@@ -4103,6 +4137,14 @@ let rec function_argument_script_hash_placeholders operands =
                      | operand -> [operand])
                     @ nested_script_hashes @ script_hashes
                 | _ -> nested_script_hashes @ script_hashes
+              else if is_count_tx_at_script_function_name name then
+                match args with
+                | [script_hash] ->
+                    (match script_hash with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_script_hashes @ script_hashes
+                | _ -> nested_script_hashes @ script_hashes
               else
                 nested_script_hashes @ script_hashes
           | _ -> script_hashes)
@@ -5132,6 +5174,47 @@ and validate_integer_operand program theorem operand =
   match operand with
   | OpInteger _ -> ()
   | OpFunctionCall (name, args) ->
+      let validate_function_script_hash script_hash =
+        match script_hash with
+        | OpLiteral _ -> ()
+        | OpInteger _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as ScriptHash, but integer literals are not bytes"
+                 (show_operand script_hash))
+        | OpFunctionCall (arg_name, arg_args) ->
+            validate_hash_function_operand program theorem
+              ~operand:script_hash ~expected:"ScriptHash" arg_name arg_args
+        | _ ->
+            (match selected_script_hash_operand_name program script_hash with
+             | Some _ -> ()
+             | None ->
+                 (match validate_theorem_field_for_operand program theorem
+                          script_hash with
+                  | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+                  | Some { theorem_field_kind; _ } ->
+                      validate_field_kind_for_theorem theorem
+                        ~operand:script_hash ~expected:"ScriptHash"
+                        theorem_field_kind
+                  | None ->
+                      (match external_parameter_kind_of_theorem theorem.node
+                               script_hash with
+                       | Some BlasterParameterScriptHash -> ()
+                       | Some kind ->
+                           validate_external_parameter_for_theorem theorem
+                             ~operand:script_hash ~expected:"ScriptHash" kind
+                       | None ->
+                           (match selected_binding_kind_of_operand program
+                                    script_hash with
+                            | Some selected_kind ->
+                                validate_selected_kind_for_theorem theorem
+                                  ~operand:script_hash
+                                  ~expected:"ScriptHash" selected_kind
+                            | None ->
+                                validate_unsupported_operand_for_theorem
+                                  program theorem ~operand:script_hash
+                                  ~expected:"ScriptHash"))))
+      in
       if is_data_constr_tag_function_name name then begin
         match args with
         | [arg] -> validate_data_like_function_argument program theorem arg
@@ -5292,48 +5375,16 @@ and validate_integer_operand program theorem operand =
                  "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
+      end else if is_count_tx_at_script_function_name name then begin
+        match args with
+        | [script_hash] -> validate_function_script_hash script_hash
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 1 argument when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
       end else if is_sum_value_at_script_function_name name then begin
-        let validate_sum_script_hash script_hash =
-          match script_hash with
-          | OpLiteral _ -> ()
-          | OpInteger _ ->
-              fail_theorem_operand_validation theorem
-                (Printf.sprintf
-                   "operand %s is used as ScriptHash, but integer literals are not bytes"
-                   (show_operand script_hash))
-          | OpFunctionCall (arg_name, arg_args) ->
-              validate_hash_function_operand program theorem
-                ~operand:script_hash ~expected:"ScriptHash" arg_name arg_args
-          | _ ->
-              (match selected_script_hash_operand_name program script_hash with
-               | Some _ -> ()
-               | None ->
-                   (match validate_theorem_field_for_operand program theorem
-                            script_hash with
-                    | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
-                    | Some { theorem_field_kind; _ } ->
-                        validate_field_kind_for_theorem theorem
-                          ~operand:script_hash ~expected:"ScriptHash"
-                          theorem_field_kind
-                    | None ->
-                        (match external_parameter_kind_of_theorem
-                                 theorem.node script_hash with
-                         | Some BlasterParameterScriptHash -> ()
-                         | Some kind ->
-                             validate_external_parameter_for_theorem theorem
-                               ~operand:script_hash ~expected:"ScriptHash" kind
-                         | None ->
-                             (match selected_binding_kind_of_operand program
-                                      script_hash with
-                              | Some selected_kind ->
-                                  validate_selected_kind_for_theorem theorem
-                                    ~operand:script_hash
-                                    ~expected:"ScriptHash" selected_kind
-                              | None ->
-                                  validate_unsupported_operand_for_theorem
-                                    program theorem ~operand:script_hash
-                                    ~expected:"ScriptHash"))))
-        in
         let validate_asset_name asset_name =
           match asset_name with
           | OpLiteral _ -> ()
@@ -5386,7 +5437,7 @@ and validate_integer_operand program theorem operand =
         in
         match args with
         | [script_hash; policy_id; asset_name] ->
-            validate_sum_script_hash script_hash;
+            validate_function_script_hash script_hash;
             validate_bytes_operand program theorem policy_id;
             validate_asset_name asset_name
         | _ ->

@@ -552,7 +552,11 @@ SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` lower as
 integer theorem operands over the generated script-hash asset-total
 helpers, preserving selected script-hash constants and validating
 script-hash, policy-id, and token-name operands before Lean
-generation. `FUNCTION
+generation. `FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and
+`FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(script-hash)` lower as integer
+theorem operands over the generated script-hash input/output count
+helpers, with selected script-hash constants and decoder-backed
+script-hash operands validated before Lean generation. `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting
@@ -619,7 +623,8 @@ It emits shared
 `blaster_integer_to_bytestring_function_theorem_test`, plus
 `blaster_value_of_mint_asset_function_theorem_test` and
 `blaster_value_of_output_asset_function_theorem_test` and
-`blaster_sum_value_at_script_function_theorem_test`, plus
+`blaster_sum_value_at_script_function_theorem_test` and
+`blaster_count_tx_at_script_function_theorem_test`, plus
 `blaster_construct_bytes_function_theorem_test` and
 `blaster_slice_bytestring_function_theorem_test` and
 `blaster_bitwise_bytestring_function_theorem_test`, plus

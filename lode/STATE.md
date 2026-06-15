@@ -547,7 +547,12 @@ Current 2026-06-05 syntax / maintenance round:
     name)` lower as integer theorem operands through the existing
     script-hash asset-total helpers, preserving selected script-hash
     constants and validating script-hash, policy-id, and token-name
-    operands before Lean generation.
+    operands before Lean generation. `FUNCTION
+    COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and `FUNCTION
+    COUNT-TX-OUTPUTS-AT-SCRIPT(script-hash)` lower as integer theorem
+    operands through the existing script-hash input/output count
+    helpers, with selected script-hash constants and decoder-backed
+    script-hash operands validated before Lean generation.
     `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,
@@ -1518,7 +1523,9 @@ Current 2026-06-05 syntax / maintenance round:
     `SUM-OUTPUT-VALUE-AT-SCRIPT` now lower as integer theorem operands
     over the generated script-hash asset-total helpers, with selected
     script-hash constants plus decoder-backed policy-id and asset-name
-    argument support.
+    argument support. `COUNT-TX-INPUTS-AT-SCRIPT` and
+    `COUNT-TX-OUTPUTS-AT-SCRIPT` now lower as integer theorem operands
+    over the generated script-hash input/output count helpers.
     Byte-producing theorem operands now also include
     the byte-producing bitwise family (`AND-BYTESTRING`,
     `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,

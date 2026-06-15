@@ -2376,6 +2376,56 @@ require_text "$sum_value_at_script_function_manifest" "sum-value-at-script-funct
 
 echo -e "${GREEN}✓ CABOL Blaster sum-value-at-script-function theorem fixture generation${NC}"
 
+count_tx_at_script_function_src="test/contracts/blaster_count_tx_at_script_function_theorem_test.cabol"
+count_tx_at_script_function_uplc="$TMPDIR/blaster_count_tx_at_script_function_theorem_test.uplc"
+count_tx_at_script_function_project="$TMPDIR/blaster-count-tx-at-script-function"
+count_tx_at_script_function_spec="$count_tx_at_script_function_project/CabolBlaster/Spec.lean"
+count_tx_at_script_function_theorems="$count_tx_at_script_function_project/CabolBlaster/Theorems.lean"
+count_tx_at_script_function_manifest="$count_tx_at_script_function_project/manifest.json"
+
+"$CABOL" compile "$count_tx_at_script_function_src" -o "$count_tx_at_script_function_uplc" --blaster "$count_tx_at_script_function_project" >/dev/null
+
+for path in \
+  "$count_tx_at_script_function_project/lakefile.lean" \
+  "$count_tx_at_script_function_project/lean-toolchain" \
+  "$count_tx_at_script_function_project/CabolBlaster.lean" \
+  "$count_tx_at_script_function_project/artifacts/blaster_count_tx_at_script_function_theorem_test.uplc" \
+  "$count_tx_at_script_function_project/artifacts/blaster_count_tx_at_script_function_theorem_test.flat" \
+  "$count_tx_at_script_function_project/artifacts/blaster_count_tx_at_script_function_theorem_test.single-cbor.hex" \
+  "$count_tx_at_script_function_spec" \
+  "$count_tx_at_script_function_theorems" \
+  "$count_tx_at_script_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster count-tx-at-script-function"
+done
+
+require_text "$count_tx_at_script_function_spec" "count-tx-at-script-function Spec.lean" \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolInteger_function_count_tx_inputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=' \
+  'cabolInputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs' \
+  'def cabolInteger_function_count_tx_outputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=' \
+  'cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs'
+
+reject_text "$count_tx_at_script_function_spec" "count-tx-at-script-function Spec.lean" \
+  'opaque cabolScriptHash_pool_script' \
+  'opaque cabolInteger_function_count_tx_inputs_at_script_pool_script_' \
+  'opaque cabolInteger_function_count_tx_outputs_at_script_pool_script_'
+
+require_text "$count_tx_at_script_function_theorems" "count-tx-at-script-function Theorems.lean" \
+  'theorem count_tx_at_script_function_operands_are_actionable' \
+  'SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT) AND TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_count_tx_inputs_at_script_pool_script_ ctx) ctx' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_count_tx_outputs_at_script_pool_script_ ctx) ctx'
+
+require_text "$count_tx_at_script_function_manifest" "count-tx-at-script-function manifest" \
+  '"contract": "BLASTER-COUNT-TX-AT-SCRIPT-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_count_tx_at_script_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_count_tx_at_script_function_theorem_test.cabol"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT) AND TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)"' \
+  '"leanName": "count_tx_at_script_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster count-tx-at-script-function theorem fixture generation${NC}"
+
 length_bytestring_function_src="test/contracts/blaster_length_bytestring_function_theorem_test.cabol"
 length_bytestring_function_uplc="$TMPDIR/blaster_length_bytestring_function_theorem_test.uplc"
 length_bytestring_function_project="$TMPDIR/blaster-length-bytestring-function"
@@ -16156,6 +16206,10 @@ echo -e "${GREEN}✓ Blaster Lake value-of-output-asset-function spec/obligation
 run_lake_project_targets "$sum_value_at_script_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake sum-value-at-script-function spec/obligations build${NC}"
+
+run_lake_project_targets "$count_tx_at_script_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake count-tx-at-script-function spec/obligations build${NC}"
 
 run_lake_project_targets "$length_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
