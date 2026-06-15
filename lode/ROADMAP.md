@@ -748,7 +748,12 @@ Blaster `Valid` for
 The integer boolean predicate fixture is also in the strict smoke list
 and, with `USE_NIX_LAKE=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200`, reaches
 Blaster `Valid` for the same four generated modules against the pinned
-Blaster dependencies. The append-bytestring fixture is also in the
+Blaster dependencies. The bytestring boolean predicate fixture is also
+in the strict smoke list and reaches Blaster `Valid` for the same four
+generated modules, covering `FUNCTION EQ-BYTESTRING`, `FUNCTION
+LESS-THAN-BYTESTRING`, and `FUNCTION
+LESS-THAN-EQUALS-BYTESTRING` boolean theorem predicates. The
+append-bytestring fixture is also in the
 strict smoke list and reaches Blaster `Valid` for the same four
 generated modules, covering nested byte-producing function operands in
 script-hash, asset, datum-hash, and signer theorem predicates.
@@ -1700,12 +1705,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-104 projects, thereby validating one proof-pipeline smoke theorem
+105 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 104 smoke labels for focused Lake runs during proof work.
+the 105 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:

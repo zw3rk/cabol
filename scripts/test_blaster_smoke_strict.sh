@@ -155,6 +155,12 @@ build_smoke \
   "$TMPDIR/blaster-data-bool-function-predicate-smoke"
 
 build_smoke \
+  "bytestring-bool-function-predicate" \
+  "$REPO_ROOT/test/contracts/blaster_bytestring_bool_function_predicate_theorem_test.cabol" \
+  "blaster_bytestring_bool_function_predicate_theorem_test" \
+  "$TMPDIR/blaster-bytestring-bool-function-predicate-smoke"
+
+build_smoke \
   "list-data-function" \
   "$REPO_ROOT/test/contracts/blaster_list_data_function_theorem_test.cabol" \
   "blaster_list_data_function_theorem_test" \
