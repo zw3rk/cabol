@@ -2342,9 +2342,11 @@ dependencies.
   mappings against an upstream checkout. `make audit-cardano-ctf-upstream`
   clones the public upstream repository into a temporary directory and
   runs that same comparison without requiring a preexisting checkout.
-  The latest manual upstream
-  audit checked `main` at `43de1e4186674f10563f30b29cc2bc1f743cf30d`;
-  `00_hello_world` is intentionally skipped as a non-defect warmup.
+  A 2026-06-15 `make audit-cardano-ctf-upstream` run checked `main`
+  at `43de1e4186674f10563f30b29cc2bc1f743cf30d`, skipped
+  `00_hello_world` as the intentional non-defect warmup, and audited
+  all 24 mapped local CTF/bank CABOL transcriptions and generated
+  Blaster manifests against the upstream folder list.
   A web check on 2026-06-14 confirmed the upstream root still lists the
   original challenge series through `10_king_of_cardano` and the bank
   series through `bank_13_almost_there`.
