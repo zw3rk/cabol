@@ -605,7 +605,9 @@ arguments through the integer operand path, and share the same runtime
 `FUNCTION` dispatch to UPLC integer comparison builtins. The
 checked-in `blaster_integer_bool_function_predicate_theorem_test.cabol`
 fixture covers the generated predicate lowering and dependency
-ordering for nested integer-producing operands.
+ordering for nested integer-producing operands, including both the
+positive `EQ-INTEGER ... IS TRUE` path and the negative
+`EQ-INTEGER ... IS FALSE` path.
 `FUNCTION I-DATA(integer)` and `FUNCTION B-DATA(bytes)` lower as raw
 `Data` theorem operands, while `FUNCTION UN-I-DATA(data)` and
 `FUNCTION UN-B-DATA(data)` lower as integer and byte-like theorem

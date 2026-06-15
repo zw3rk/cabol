@@ -1480,6 +1480,7 @@ THEOREM INTEGER-BOOLEAN-FUNCTION-PREDICATES-ARE-ACTIONABLE.
          FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH),
          FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH)) IS TRUE
       AND FUNCTION LESS-THAN-INTEGER(0, DEADLINE-TIMESTAMP) IS TRUE
+      AND FUNCTION EQ-INTEGER(0, 1) IS FALSE
       AND FUNCTION LE-INTEGER(DEADLINE-TIMESTAMP, 1) IS FALSE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
@@ -13380,6 +13381,7 @@ let test_generator_lowers_integer_bool_function_theorem_predicates _ =
     "cabolIntegerEquals (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)";
   assert_contains lean
     "cabolBoolHolds (PlutusCore.Integer.lessThanInteger (0) (cabolInteger_deadline_timestamp ctx))";
+  assert_contains lean "Not (cabolIntegerEquals (0) (1))";
   assert_contains lean
     "if PlutusCore.Integer.lessThanEqualsInteger (cabolInteger_deadline_timestamp ctx) (1) then False else True";
   assert_contains lean
