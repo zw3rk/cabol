@@ -656,8 +656,9 @@ It emits shared
 generated Lean, manifest metadata, and focused Lake Spec/Obligations
 typechecking; byte-like theorem helper declarations for raw bytes,
 pubkey hashes, token names, script hashes, datum hashes, and
-selected-reference filters now place integer-dependent byte functions
-after their generated integer prerequisites. The signature boolean
+selected-reference filters now place direct and nested
+integer-dependent byte functions after their generated integer
+prerequisites. The signature boolean
 predicate fixture and the BLS
 boolean predicate fixture are also in the strict smoke list and reach
 Blaster `Valid` for
