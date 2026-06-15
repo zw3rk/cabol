@@ -1613,7 +1613,12 @@ Current 2026-06-05 syntax / maintenance round:
     `FUNCTION DATA-EQUALS` theorem predicates now lower over raw
     `Data` operands, including nested
     `FUNCTION DATA-CONSTR-FIELD-DATA(...)`, through the same explicit
-    `IS TRUE` / `IS FALSE` theorem shape. The
+    `IS TRUE` / `IS FALSE` theorem shape. Raw `Data` operands for
+    these predicates also accept byte-producing theorem functions such
+    as `FUNCTION SHA-256(...)`, lowering them as `Data.B (...)`, and
+    integer-producing theorem functions such as
+    `FUNCTION DATA-CONSTR-TAG(...)`, lowering them as `Data.I (...)`.
+    The
     `blaster_data_bool_function_predicate_theorem_test` fixture is in
     the strict smoke list and reaches Blaster `Valid` for
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

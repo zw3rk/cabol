@@ -3334,7 +3334,11 @@ for expected in \
   'ctx.scriptContextRedeemer' \
   'def cabolData_function_data_constr_field_data_spend_redeemer__0_ (ctx : ScriptContext) : Data :=' \
   'cabolDataConstrFieldData (cabolData_spend_redeemer ctx) 0' \
-  'def cabolData_expected_data_of_spend_redeemer (ctx : ScriptContext) : Data :='
+  'def cabolData_expected_data_of_spend_redeemer (ctx : ScriptContext) : Data :=' \
+  'def cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ (ctx : ScriptContext) : Data :=' \
+  'Data.B (sha2_256 (cabolBytes_beneficiary_pkh_of_spend_datum ctx))' \
+  'def cabolData_function_data_constr_tag_spend_redeemer_ (ctx : ScriptContext) : Data :=' \
+  'Data.I (cabolDataConstrTag (cabolData_spend_redeemer ctx))'
 do
   if ! grep -qF -- "$expected" "$data_bool_function_predicate_spec"; then
     echo -e "${RED}missing data-bool-function-predicate Spec.lean text:${NC} $expected" >&2
@@ -3345,9 +3349,11 @@ done
 
 for expected in \
   'theorem data_boolean_function_predicates_are_actionable' \
-  'FUNCTION EQUALS-DATA(SPEND-REDEEMER, SPEND-REDEEMER) IS TRUE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-FIELD-DATA(SPEND-REDEEMER, 0), EXPECTED-DATA OF SPEND-REDEEMER) IS FALSE THEN SCRIPT ACCEPTS' \
+  'FUNCTION EQUALS-DATA(SPEND-REDEEMER, SPEND-REDEEMER) IS TRUE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-FIELD-DATA(SPEND-REDEEMER, 0), EXPECTED-DATA OF SPEND-REDEEMER) IS FALSE AND FUNCTION EQUALS-DATA(FUNCTION SHA-256(BENEFICIARY-PKH OF SPEND-DATUM), "hash") IS FALSE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-TAG(SPEND-REDEEMER), 0) IS FALSE THEN SCRIPT ACCEPTS' \
   'cabolBoolHolds (equalsData (cabolData_spend_redeemer ctx) (cabolData_spend_redeemer ctx))' \
   'if equalsData (cabolData_function_data_constr_field_data_spend_redeemer__0_ ctx) (cabolData_expected_data_of_spend_redeemer ctx) then False else True' \
+  'if equalsData (cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ ctx) (Data.B "hash") then False else True' \
+  'if equalsData (cabolData_function_data_constr_tag_spend_redeemer_ ctx) (Data.I 0) then False else True' \
   'isSuccessful (applied_blaster_data_bool_function_predicate_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$data_bool_function_predicate_theorems"; then
@@ -3362,7 +3368,7 @@ for expected in \
   '"singleCborHex": "artifacts/blaster_data_bool_function_predicate_theorem_test.single-cbor.hex"' \
   '"filename": "test/contracts/blaster_data_bool_function_predicate_theorem_test.cabol"' \
   '"direction": "predicates-imply-accepts"' \
-  '"conclusion": "FUNCTION EQUALS-DATA(SPEND-REDEEMER, SPEND-REDEEMER) IS TRUE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-FIELD-DATA(SPEND-REDEEMER, 0), EXPECTED-DATA OF SPEND-REDEEMER) IS FALSE THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "FUNCTION EQUALS-DATA(SPEND-REDEEMER, SPEND-REDEEMER) IS TRUE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-FIELD-DATA(SPEND-REDEEMER, 0), EXPECTED-DATA OF SPEND-REDEEMER) IS FALSE AND FUNCTION EQUALS-DATA(FUNCTION SHA-256(BENEFICIARY-PKH OF SPEND-DATUM), \"hash\") IS FALSE AND FUNCTION EQ-DATA(FUNCTION DATA-CONSTR-TAG(SPEND-REDEEMER), 0) IS FALSE THEN SCRIPT ACCEPTS"' \
   '"leanName": "data_boolean_function_predicates_are_actionable"'
 do
   if ! grep -qF -- "$expected" "$data_bool_function_predicate_manifest"; then

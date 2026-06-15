@@ -2301,7 +2301,10 @@ dependencies.
   predicates now support `FUNCTION EQ-DATA`, `FUNCTION EQUALS-DATA`,
   and `FUNCTION DATA-EQUALS` over raw `Data` operands, including nested
   `FUNCTION DATA-CONSTR-FIELD-DATA(...)`, through the explicit
-  `IS TRUE` / `IS FALSE` theorem shape; the
+  `IS TRUE` / `IS FALSE` theorem shape. Those raw `Data` operands also
+  accept byte-producing functions such as `FUNCTION SHA-256(...)` as
+  `Data.B (...)` and integer-producing functions such as
+  `FUNCTION DATA-CONSTR-TAG(...)` as `Data.I (...)`; the
   `blaster_data_bool_function_predicate_theorem_test` fixture is in
   strict smoke coverage and reaches Blaster `Valid`.
   Selected address constants via

@@ -1410,6 +1410,12 @@ THEOREM DATA-BOOLEAN-FUNCTION-PREDICATES-ARE-ACTIONABLE.
       AND FUNCTION EQ-DATA(
          FUNCTION DATA-CONSTR-FIELD-DATA(VESTING-REDEEMER, 0),
          VESTING-DATUM) IS FALSE
+      AND FUNCTION EQUALS-DATA(
+         FUNCTION SHA-256(BENEFICIARY-PKH),
+         "hash") IS FALSE
+      AND FUNCTION EQ-DATA(
+         FUNCTION DATA-CONSTR-TAG(VESTING-REDEEMER),
+         0) IS FALSE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -1662,7 +1668,7 @@ THEOREM DATA-BOOLEAN-FUNCTION-PREDICATE-DATA-IS-ACTIONABLE.
    FOR SPENDING.
    ASSUME VALID LEDGER CONTEXT.
    IF FUNCTION EQUALS-DATA(
-         FUNCTION SHA-256(BENEFICIARY-PKH),
+         FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH),
          VESTING-REDEEMER) IS TRUE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
@@ -12851,19 +12857,34 @@ let test_generator_lowers_data_bool_function_theorem_predicates _ =
     "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer";
   assert_contains spec
     "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=\n  cabolDataConstrFieldData (cabolData_vesting_redeemer ctx) 0";
+  assert_contains spec
+    "def cabolData_function_sha_256_beneficiary_pkh_ (ctx : ScriptContext) : Data :=\n  Data.B (sha2_256 (cabolBytes_beneficiary_pkh ctx))";
+  assert_contains spec
+    "def cabolData_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.I (cabolDataConstrTag (cabolData_vesting_redeemer ctx))";
   assert_occurs_before spec
     "def cabolData_vesting_redeemer (ctx : ScriptContext) : Data :="
     "def cabolData_function_data_constr_field_data_vesting_redeemer__0_ (ctx : ScriptContext) : Data :=";
+  assert_occurs_before spec
+    "def cabolBytes_beneficiary_pkh (ctx : ScriptContext) : CurrencySymbol :="
+    "def cabolData_function_sha_256_beneficiary_pkh_ (ctx : ScriptContext) : Data :=";
   assert_contains lean
     "cabolBoolHolds (equalsData (cabolData_vesting_redeemer ctx) (cabolData_vesting_redeemer ctx))";
   assert_contains lean
     "if equalsData (cabolData_function_data_constr_field_data_vesting_redeemer__0_ ctx) (cabolData_vesting_datum ctx) then False else True";
   assert_contains lean
+    "if equalsData (cabolData_function_sha_256_beneficiary_pkh_ ctx) (Data.B \"hash\") then False else True";
+  assert_contains lean
+    "if equalsData (cabolData_function_data_constr_tag_vesting_redeemer_ ctx) (Data.I 0) then False else True";
+  assert_contains lean
     "theorem data_boolean_function_predicates_are_actionable";
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolData_function_data_constr_field_data_vesting_redeemer__0_"
+    "opaque cabolData_function_data_constr_field_data_vesting_redeemer__0_";
+  assert_not_contains spec
+    "opaque cabolData_function_sha_256_beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolData_function_data_constr_tag_vesting_redeemer_"
 
 let test_generator_lowers_signature_bool_function_theorem_predicates _ =
   let program =
@@ -12991,7 +13012,7 @@ let test_generator_rejects_data_bool_function_predicate_bad_data _ =
     parse data_bool_function_predicate_bad_data_contract
   in
   assert_failure_contains
-    "Blaster theorem DATA-BOOLEAN-FUNCTION-PREDICATE-DATA-IS-ACTIONABLE: operand FUNCTION SHA-256(BENEFICIARY-PKH) is used as Data, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER"
+    "Blaster theorem DATA-BOOLEAN-FUNCTION-PREDICATE-DATA-IS-ACTIONABLE: operand FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH) is used as Data, but FUNCTION NOT-A-BUILTIN is not yet supported by Blaster theorem lowering"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_signature_bool_function_predicate_arity _ =

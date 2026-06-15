@@ -2672,6 +2672,52 @@ let lean_integer_function_expr program name args =
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
            name)
 
+let is_byte_theorem_operand_function_name name =
+  Option.is_some (lean_hash_function_name name)
+  || is_serialise_data_function_name name
+  || is_append_bytestring_function_name name
+  || is_slice_bytestring_function_name name
+  || is_data_constr_field_bytes_function_name name
+  || is_integer_to_bytestring_function_name name
+  || is_cons_bytestring_function_name name
+  || is_replicate_byte_function_name name
+  || Option.is_some (lean_binary_bitwise_bytestring_function_name name)
+  || is_complement_bytestring_function_name name
+  || Option.is_some (lean_integer_shift_bytestring_function_name name)
+  || is_write_bit_bytestring_function_name name
+  || is_bls_g1_compress_function_name name
+  || is_bls_g2_compress_function_name name
+
+let is_integer_theorem_operand_function_name name =
+  is_value_of_output_asset_function_name name
+  || is_value_of_mint_asset_function_name name
+  || is_value_spent_of_asset_function_name name
+  || is_value_paid_to_pubkey_function_name name
+  || is_count_tx_at_script_function_name name
+  || is_sum_value_at_script_function_name name
+  || is_data_constr_tag_function_name name
+  || is_data_constr_field_int_function_name name
+  || is_length_bytestring_function_name name
+  || is_bytestring_to_integer_function_name name
+  || is_index_bytestring_function_name name
+  || is_tx_valid_from_function_name name
+  || is_tx_valid_to_function_name name
+
+let lean_data_function_expr program name args =
+  if is_data_constr_field_data_function_name name then
+    lean_data_constr_field_data_expr name args
+  else if is_byte_theorem_operand_function_name name then
+    Printf.sprintf "Data.B (%s)" (lean_byte_function_expr name args)
+  else if is_integer_theorem_operand_function_name name then
+    Printf.sprintf "Data.I (%s)"
+      (lean_contextual_function_body
+         (lean_integer_function_expr program name args))
+  else
+    failwith
+      (Printf.sprintf
+         "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+         name)
+
 let integer_placeholders_of_operand operand =
   match operand with
   | OpInteger _ -> []
@@ -5663,6 +5709,25 @@ and validate_integer_operand program theorem operand =
                validate_unsupported_operand_for_theorem program theorem ~operand
                  ~expected:"Integer")
 
+let validate_raw_data_operand program theorem operand =
+  match operand with
+  | OpFunctionCall (name, _)
+    when is_data_constr_field_data_function_name name ->
+      validate_data_like_function_argument program theorem operand
+  | OpFunctionCall (name, _)
+    when is_byte_theorem_operand_function_name name ->
+      validate_bytes_operand program theorem operand
+  | OpFunctionCall (name, _)
+    when is_integer_theorem_operand_function_name name ->
+      validate_integer_operand program theorem operand
+  | OpFunctionCall (name, _) ->
+      fail_theorem_operand_validation theorem
+        (Printf.sprintf
+           "operand %s is used as Data, but FUNCTION %s is not yet supported by Blaster theorem lowering"
+           (show_operand operand)
+           name)
+  | _ -> validate_data_like_function_argument program theorem operand
+
 let validate_pubkey_operand program theorem operand =
   match operand with
   | OpLiteral _ -> ()
@@ -5819,8 +5884,8 @@ let validate_bool_function_operand program theorem operand =
     when Option.is_some (lean_bool_data_function_name name) ->
       (match args with
        | [left; right] ->
-           validate_data_like_function_argument program theorem left;
-           validate_data_like_function_argument program theorem right
+           validate_raw_data_operand program theorem left;
+           validate_raw_data_operand program theorem right
        | _ ->
            fail_theorem_operand_validation theorem
              (Printf.sprintf
@@ -5987,8 +6052,7 @@ let validate_data_operand program theorem operand =
     when is_data_constr_field_data_function_name name ->
       validate_data_like_function_argument program theorem operand
   | OpFunctionCall _ ->
-      validate_unsupported_operand_for_theorem program theorem ~operand
-        ~expected:"Data"
+      validate_raw_data_operand program theorem operand
   | _ ->
       (match validate_theorem_field_for_operand program theorem operand with
        | Some _ -> ()
@@ -6408,6 +6472,13 @@ let spec_source ~program =
   let filter_token_names = unique_operands filter_token_names in
   let filter_ints = unique_operands filter_ints in
   let filter_datas = dependency_order_operands filter_datas in
+  let is_raw_data_function_operand = function
+    | OpFunctionCall (name, _)
+      when is_byte_theorem_operand_function_name name
+           || is_integer_theorem_operand_function_name name ->
+        true
+    | _ -> false
+  in
   let filter_operand_keys =
     List.map operand_sort_key
       (filter_bytes @ filter_token_names @ filter_ints @ filter_datas)
@@ -6450,6 +6521,12 @@ let spec_source ~program =
   let datas =
     dependency_order_operands
       (datas @ datum_function_datas @ integer_function_datas)
+  in
+  let filter_raw_data_functions, filter_datas =
+    List.partition is_raw_data_function_operand filter_datas
+  in
+  let raw_data_functions, datas =
+    List.partition is_raw_data_function_operand datas
   in
   let selected_utxo_needed name =
     List.exists
@@ -6870,7 +6947,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : Data :=\n  %s"
                (placeholder_data_operand_name operand)
                (lean_contextual_function_body
-                  (lean_data_constr_field_data_expr name args))
+                  (lean_data_function_expr program name args))
              |> Option.some
          | OpIdentifier id
            when Option.is_some (find_selected_data_constant program id) ->
@@ -6962,7 +7039,11 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let filter_data_decls = data_decls_for filter_datas in
+  let filter_raw_data_function_decls =
+    data_decls_for filter_raw_data_functions
+  in
   let data_decls = data_decls_for datas in
+  let raw_data_function_decls = data_decls_for raw_data_functions in
   let selected_utxo_decls =
     selected_utxo_refs program
     |> List.filter (fun (name, _) -> selected_utxo_needed name)
@@ -7009,10 +7090,11 @@ let spec_source ~program =
   in
   let generated_decls =
     [ external_parameter_decls; filter_data_decls; filter_bytes_decls;
-      filter_token_name_decls; filter_int_decls; selected_reference_input_decls;
+      filter_token_name_decls; filter_int_decls;
+      filter_raw_data_function_decls; selected_reference_input_decls;
       data_decls; bytes_decls; pkh_decls; token_name_decls;
       script_hash_decls; datum_hash_decls; selected_utxo_decls; utxo_decls;
-      int_decls; integer_dependent_bytes_decls ]
+      int_decls; integer_dependent_bytes_decls; raw_data_function_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
