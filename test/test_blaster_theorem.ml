@@ -1038,6 +1038,44 @@ END-THEOREM.
 END CONTRACT BLASTER-VALUE-PAID-TO-PUBKEY-FUNCTION-ACCEPTS-THEOREM-TEST.
 |}
 
+let value_function_nested_operands_theorem_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-FUNCTION-NESTED-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-OF-MINT-ASSET(
+              FUNCTION SHA-256(BENEFICIARY-PKH),
+              FUNCTION INTEGER-TO-BYTESTRING(
+                 TRUE, 4, DEADLINE-TIMESTAMP))
+       AND VALIDITY-RANGE START IS BEFORE
+           FUNCTION VALUE-OF-OUTPUT-ASSET(
+              0,
+              FUNCTION APPEND-BYTESTRING("aa", BENEFICIARY-PKH),
+              FUNCTION SLICE-BYTESTRING(0, 2, BENEFICIARY-PKH))
+       AND VALIDITY-RANGE END IS AFTER
+           FUNCTION VALUE-SPENT-OF-ASSET(
+              FUNCTION BLAKE2B-224(BENEFICIARY-PKH),
+              FUNCTION CONS-BYTESTRING(1, BENEFICIARY-PKH))
+       AND TRANSACTION FEE IS NOT LESS THAN
+           FUNCTION VALUE-PAID-TO-PUBKEY(
+              FUNCTION APPEND-BYTESTRING("pk", BENEFICIARY-PKH),
+              FUNCTION SHA3-256(BENEFICIARY-PKH),
+              FUNCTION REPLICATE-BYTE(2, 7))
+       AND TRANSACTION FEE IS NOT GREATER THAN
+           FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(
+              FUNCTION KECCAK-256(BENEFICIARY-PKH),
+              FUNCTION SHA-256(
+                 FUNCTION APPEND-BYTESTRING("bb", BENEFICIARY-PKH)),
+              FUNCTION INTEGER-TO-BYTESTRING(
+                 FALSE, 4, DEADLINE-TIMESTAMP)).
+END-THEOREM.
+
+|}
+
 let sum_value_at_script_function_theorem_operand_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SUM-VALUE-AT-SCRIPT-FUNCTION-THEOREM-TEST.
@@ -2302,6 +2340,22 @@ THEOREM VALUE-OF-MINT-ASSET-BAD-NAME-IS-ACTIONABLE.
 END-THEOREM.
 
 END CONTRACT BLASTER-VALUE-OF-MINT-ASSET-BAD-NAME-THEOREM-TEST.
+|}
+
+let value_of_mint_asset_bad_function_name_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-OF-MINT-ASSET-BAD-FUNCTION-NAME-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-OF-MINT-ASSET(
+              "abcd",
+              FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH)).
+END-THEOREM.
+
 |}
 
 let value_of_output_asset_arity_theorem_operand_contract =
@@ -12677,6 +12731,69 @@ let test_generator_lowers_value_paid_to_pubkey_function_accepts_theorem _ =
   assert_not_contains spec
     "opaque cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
 
+let test_generator_lowers_value_function_nested_theorem_operands _ =
+  let program = parse value_function_nested_operands_theorem_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_value_function_nested_operands_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolBytes_function_sha_256_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  sha2_256 (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_ (ctx : ScriptContext) : TokenName :=\n  (match integerToByteString true (4) (cabolInteger_deadline_timestamp ctx) with";
+  assert_contains spec
+    "cabolAssetQuantityInValue (cabolBytes_function_sha_256_beneficiary_pkh_ ctx) (cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_ ctx) ctx.scriptContextTxInfo.txInfoMint";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolTokenName_function_slice_bytestring_0__2__beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=\n  sliceByteString (0) (2) (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "cabolAssetQuantityInValue (cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ ctx) (cabolTokenName_function_slice_bytestring_0__2__beneficiary_pkh_ ctx) output.txOutValue";
+  assert_contains spec
+    "def cabolBytes_function_blake2b_224_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolTokenName_function_cons_bytestring_1__beneficiary_pkh_ (ctx : ScriptContext) : TokenName :=\n  (match consByteStringV2 (1) (cabolBytes_beneficiary_pkh ctx) with";
+  assert_contains spec
+    "cabolInputsAssetTotalQuantity (cabolBytes_function_blake2b_224_beneficiary_pkh_ ctx) (cabolTokenName_function_cons_bytestring_1__beneficiary_pkh_ ctx) ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains spec
+    "def cabolPubKeyHash_function_append_bytestring__pk___beneficiary_pkh_ (ctx : ScriptContext) : PubKeyHash :=\n  appendByteString (\"pk\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_sha3_256_beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  sha3_256 (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolTokenName_function_replicate_byte_2__7_ (ctx : ScriptContext) : TokenName :=\n  let _ctx := ctx\n  (match replicateByte (2) (7) with";
+  assert_contains spec
+    "cabolOutputsAtPubKeyAssetTotalQuantity (cabolPubKeyHash_function_append_bytestring__pk___beneficiary_pkh_ ctx) (cabolBytes_function_sha3_256_beneficiary_pkh_ ctx) (cabolTokenName_function_replicate_byte_2__7_ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains spec
+    "def cabolScriptHash_function_keccak_256_beneficiary_pkh_ (ctx : ScriptContext) : ScriptHash :=\n  keccak_256 (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_append_bytestring__bb___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"bb\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_sha_256_function_append_bytestring__bb___beneficiary_pkh__ (ctx : ScriptContext) : CurrencySymbol :=\n  sha2_256 (cabolBytes_function_append_bytestring__bb___beneficiary_pkh_ ctx)";
+  assert_contains spec
+    "def cabolTokenName_function_integer_to_bytestring_false__4__deadline_timestamp_ (ctx : ScriptContext) : TokenName :=\n  (match integerToByteString false (4) (cabolInteger_deadline_timestamp ctx) with";
+  assert_contains spec
+    "cabolOutputsAtScriptHashAssetTotalQuantity (cabolScriptHash_function_keccak_256_beneficiary_pkh_ ctx) (cabolBytes_function_sha_256_function_append_bytestring__bb___beneficiary_pkh__ ctx) (cabolTokenName_function_integer_to_bytestring_false__4__deadline_timestamp_ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan";
+  assert_contains lean
+    "cabolValidityRangeStartBefore";
+  assert_contains lean
+    "cabolValidityRangeEndAfter";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notGreaterThan";
+  assert_not_contains spec "opaque cabolBytes_function_sha_256_beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_";
+  assert_not_contains spec
+    "opaque cabolScriptHash_function_keccak_256_beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolPubKeyHash_function_append_bytestring__pk___beneficiary_pkh_"
+
 let test_generator_lowers_sum_value_at_script_function_theorem_operands _ =
   let program =
     parse sum_value_at_script_function_theorem_operand_contract
@@ -13696,6 +13813,14 @@ let test_generator_rejects_value_of_mint_asset_bad_name_theorem_operand _ =
   in
   assert_failure_contains
     "Blaster theorem field BAD-ASSET-NAME OF SPEND-REDEEMER is used as TokenName, but field is integer"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_value_of_mint_asset_bad_function_name _ =
+  let program =
+    parse value_of_mint_asset_bad_function_name_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem VALUE-OF-MINT-ASSET-BAD-FUNCTION-NAME-IS-ACTIONABLE: operand FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH) is used as TokenName, but FUNCTION operands are not yet supported by Blaster theorem lowering"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_value_of_output_asset_arity_theorem_operand _ =
@@ -17938,6 +18063,8 @@ let suite =
       test_generator_lowers_value_paid_to_pubkey_function_theorem_operand;
     "generator_lowers_value_paid_to_pubkey_function_accepts_theorem" >::
       test_generator_lowers_value_paid_to_pubkey_function_accepts_theorem;
+    "generator_lowers_value_function_nested_theorem_operands" >::
+      test_generator_lowers_value_function_nested_theorem_operands;
     "generator_lowers_sum_value_at_script_function_theorem_operands" >::
       test_generator_lowers_sum_value_at_script_function_theorem_operands;
     "generator_lowers_count_tx_at_script_function_theorem_operands" >::
@@ -18082,6 +18209,8 @@ let suite =
       test_generator_rejects_value_of_mint_asset_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_bad_name_theorem_operand" >::
       test_generator_rejects_value_of_mint_asset_bad_name_theorem_operand;
+    "generator_rejects_value_of_mint_asset_bad_function_name" >::
+      test_generator_rejects_value_of_mint_asset_bad_function_name;
     "generator_rejects_value_of_output_asset_arity_theorem_operand" >::
       test_generator_rejects_value_of_output_asset_arity_theorem_operand;
     "generator_rejects_value_of_output_asset_bad_index_theorem_operand" >::

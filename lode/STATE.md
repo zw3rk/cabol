@@ -576,7 +576,12 @@ Current 2026-06-05 syntax / maintenance round:
     name)` lower as integer theorem operands through the existing
     script-hash asset-total helpers, preserving selected script-hash
     constants and validating script-hash, policy-id, and token-name
-    operands before Lean generation. `FUNCTION
+    operands before Lean generation. Regression coverage now also
+    exercises nested byte-producing function operands in the value
+    helper argument positions: function-valued policy ids, token
+    names, public key hashes, and script hashes lower to typed Lean
+    helpers instead of opaque placeholders, while integer-valued
+    functions used as token names remain actionable errors. `FUNCTION
     COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and `FUNCTION
     COUNT-TX-OUTPUTS-AT-SCRIPT(script-hash)` lower as integer theorem
     operands through the existing script-hash input/output count

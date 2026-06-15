@@ -576,7 +576,12 @@ generation. `FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and
 `FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(script-hash)` lower as integer
 theorem operands over the generated script-hash input/output count
 helpers, with selected script-hash constants and decoder-backed
-script-hash operands validated before Lean generation. `FUNCTION
+script-hash operands validated before Lean generation. Generator
+regression coverage now locks down nested byte-producing function
+operands inside these value-helper argument positions, including
+function-valued policy ids, token names, public key hashes, and script
+hashes, plus a negative case for an integer-valued function misused as
+a token name. `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting
