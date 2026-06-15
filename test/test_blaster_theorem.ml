@@ -815,6 +815,27 @@ END-THEOREM.
 
 |}
 
+let integer_arithmetic_function_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INTEGER-ARITHMETIC-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION QUOTIENT-INTEGER(
+              DEADLINE-TIMESTAMP,
+              FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH))
+       AND VALIDITY-RANGE START IS AFTER
+           FUNCTION REMAINDER-INTEGER(DEADLINE-TIMESTAMP, 97)
+       AND VALIDITY-RANGE END IS BEFORE
+           FUNCTION MOD-INTEGER(
+              FUNCTION DATA-CONSTR-TAG(VESTING-REDEEMER), 2).
+END-THEOREM.
+
+|}
+
 let tx_valid_endpoint_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -2290,6 +2311,34 @@ THEOREM TX-VALID-ENDPOINT-ARITY-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN VALIDITY-RANGE START IS AFTER FUNCTION TX-VALID-FROM(1).
+END-THEOREM.
+
+|}
+
+let integer_arithmetic_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INTEGER-ARITHMETIC-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION MOD-INTEGER(DEADLINE-TIMESTAMP).
+END-THEOREM.
+
+|}
+
+let integer_arithmetic_bad_arg_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INTEGER-ARITHMETIC-BAD-ARG-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION REMAINDER-INTEGER("aa", 2).
 END-THEOREM.
 
 |}
@@ -12474,6 +12523,40 @@ let test_generator_lowers_integer_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolInteger_function_data_constr_tag_vesting_redeemer_"
 
+let test_generator_lowers_integer_arithmetic_function_theorem_operands _ =
+  let program =
+    parse integer_arithmetic_function_theorem_operand_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_integer_arithmetic_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "open PlutusCore.Integer (Integer quotientInteger remainderInteger modInteger)";
+  assert_contains spec
+    "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)";
+  assert_contains spec
+    "def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=\n  remainderInteger (cabolInteger_deadline_timestamp ctx) (97)";
+  assert_contains spec
+    "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_vesting_redeemer ctx)";
+  assert_contains spec
+    "def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=\n  modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2)";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx) ctx";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) ctx";
+  assert_contains lean
+    "cabolValidityRangeEndBefore (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__";
+  assert_not_contains spec
+    "opaque cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_"
+
 let test_generator_lowers_tx_valid_endpoint_function_theorem_operands _ =
   let program =
     parse tx_valid_endpoint_function_theorem_operand_contract
@@ -13797,6 +13880,22 @@ let test_generator_rejects_tx_valid_endpoint_arity_theorem_operand _ =
   let program = parse tx_valid_endpoint_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem TX-VALID-ENDPOINT-ARITY-IS-ACTIONABLE: operand FUNCTION TX-VALID-FROM(1) is used as Integer, but FUNCTION TX-VALID-FROM expects 0 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_integer_arithmetic_arity_theorem_operand _ =
+  let program =
+    parse integer_arithmetic_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem INTEGER-ARITHMETIC-ARITY-IS-ACTIONABLE: operand FUNCTION MOD-INTEGER(DEADLINE-TIMESTAMP) is used as Integer, but FUNCTION MOD-INTEGER expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_integer_arithmetic_bad_arg_theorem_operand _ =
+  let program =
+    parse integer_arithmetic_bad_arg_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem INTEGER-ARITHMETIC-BAD-ARG-IS-ACTIONABLE: operand \"aa\" is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_value_of_mint_asset_arity_theorem_operand _ =
@@ -18049,6 +18148,8 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_lowers_integer_function_theorem_operand" >::
       test_generator_lowers_integer_function_theorem_operand;
+    "generator_lowers_integer_arithmetic_function_theorem_operands" >::
+      test_generator_lowers_integer_arithmetic_function_theorem_operands;
     "generator_lowers_tx_valid_endpoint_function_theorem_operands" >::
       test_generator_lowers_tx_valid_endpoint_function_theorem_operands;
     "generator_lowers_value_of_mint_asset_function_theorem_operand" >::
@@ -18205,6 +18306,10 @@ let suite =
       test_generator_rejects_data_constr_tag_arity_theorem_operand;
     "generator_rejects_tx_valid_endpoint_arity_theorem_operand" >::
       test_generator_rejects_tx_valid_endpoint_arity_theorem_operand;
+    "generator_rejects_integer_arithmetic_arity_theorem_operand" >::
+      test_generator_rejects_integer_arithmetic_arity_theorem_operand;
+    "generator_rejects_integer_arithmetic_bad_arg_theorem_operand" >::
+      test_generator_rejects_integer_arithmetic_bad_arg_theorem_operand;
     "generator_rejects_value_of_mint_asset_arity_theorem_operand" >::
       test_generator_rejects_value_of_mint_asset_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_bad_name_theorem_operand" >::

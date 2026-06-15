@@ -32,6 +32,9 @@ type primop =
   | PSub
   | PMul
   | PDiv
+  | PQuotient
+  | PRemainder
+  | PMod
   (* Comparison — PGt/PGte/PNeq are desugared during CPS transform *)
   | PEq
   | PLt

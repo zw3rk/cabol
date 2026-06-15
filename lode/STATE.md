@@ -592,6 +592,14 @@ Current 2026-06-05 syntax / maintenance round:
     operands through the existing script-hash input/output count
     helpers, with selected script-hash constants and decoder-backed
     script-hash operands validated before Lean generation.
+    `FUNCTION QUOTIENT-INTEGER(left, right)`, `FUNCTION
+    REMAINDER-INTEGER(left, right)`, and `FUNCTION MOD-INTEGER(left,
+    right)` lower as integer theorem operands over Blaster's
+    `quotientInteger`, `remainderInteger`, and `modInteger` helpers,
+    validating both arguments through the integer operand path and
+    preserving nested integer-producing helper dependencies. Runtime
+    `FUNCTION` lowering now maps the same spellings to the matching
+    UPLC integer builtins.
     `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,
@@ -603,7 +611,7 @@ Current 2026-06-05 syntax / maintenance round:
     arguments through the same theorem operand paths, and totalize
     Blaster's `Except` byte results. The append-bytestring,
     length-bytestring, index-bytestring, bytestring-to-integer,
-    integer-to-bytestring,
+    integer-arithmetic, integer-to-bytestring,
     construct-bytes, slice-bytestring, data-field-function, and
     byte-field-function fixtures cover
     generated Lean text, manifest metadata, and focused Lake

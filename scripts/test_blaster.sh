@@ -2914,6 +2914,62 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bytestring-to-integer-function theorem fixture generation${NC}"
 
+integer_arithmetic_function_src="test/contracts/blaster_integer_arithmetic_function_theorem_test.cabol"
+integer_arithmetic_function_uplc="$TMPDIR/blaster_integer_arithmetic_function_theorem_test.uplc"
+integer_arithmetic_function_project="$TMPDIR/blaster-integer-arithmetic-function"
+integer_arithmetic_function_spec="$integer_arithmetic_function_project/CabolBlaster/Spec.lean"
+integer_arithmetic_function_theorems="$integer_arithmetic_function_project/CabolBlaster/Theorems.lean"
+integer_arithmetic_function_manifest="$integer_arithmetic_function_project/manifest.json"
+
+"$CABOL" compile "$integer_arithmetic_function_src" -o "$integer_arithmetic_function_uplc" --blaster "$integer_arithmetic_function_project" >/dev/null
+
+for path in \
+  "$integer_arithmetic_function_project/lakefile.lean" \
+  "$integer_arithmetic_function_project/lean-toolchain" \
+  "$integer_arithmetic_function_project/CabolBlaster.lean" \
+  "$integer_arithmetic_function_project/artifacts/blaster_integer_arithmetic_function_theorem_test.uplc" \
+  "$integer_arithmetic_function_project/artifacts/blaster_integer_arithmetic_function_theorem_test.flat" \
+  "$integer_arithmetic_function_project/artifacts/blaster_integer_arithmetic_function_theorem_test.single-cbor.hex" \
+  "$integer_arithmetic_function_spec" \
+  "$integer_arithmetic_function_theorems" \
+  "$integer_arithmetic_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster integer-arithmetic-function"
+done
+
+require_text "$integer_arithmetic_function_spec" "integer-arithmetic-function Spec.lean" \
+  'open PlutusCore.Integer (Integer quotientInteger remainderInteger modInteger)' \
+  'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
+  'lengthOfByteString (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
+  'quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)' \
+  'def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=' \
+  'remainderInteger (cabolInteger_deadline_timestamp ctx) (97)' \
+  'def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolDataConstrTag (cabolData_vesting_redeemer ctx)' \
+  'def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=' \
+  'modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2)'
+
+reject_text "$integer_arithmetic_function_spec" "integer-arithmetic-function Spec.lean" \
+  'opaque cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__' \
+  'opaque cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_'
+
+require_text "$integer_arithmetic_function_theorems" "integer-arithmetic-function Theorems.lean" \
+  'theorem integer_arithmetic_function_operands_are_actionable' \
+  'SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION QUOTIENT-INTEGER(DEADLINE-TIMESTAMP, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH))' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx) ctx' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) ctx' \
+  'cabolValidityRangeEndBefore (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) ctx'
+
+require_text "$integer_arithmetic_function_manifest" "integer-arithmetic-function manifest" \
+  '"contract": "BLASTER-INTEGER-ARITHMETIC-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_integer_arithmetic_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_integer_arithmetic_function_theorem_test.cabol"' \
+  '"theorems": ["INTEGER-ARITHMETIC-FUNCTION-OPERANDS-ARE-ACTIONABLE"]' \
+  '"leanName": "integer_arithmetic_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster integer-arithmetic-function theorem fixture generation${NC}"
+
 integer_to_bytestring_function_src="test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol"
 integer_to_bytestring_function_uplc="$TMPDIR/blaster_integer_to_bytestring_function_theorem_test.uplc"
 integer_to_bytestring_function_project="$TMPDIR/blaster-integer-to-bytestring-function"
@@ -16553,6 +16609,10 @@ echo -e "${GREEN}✓ Blaster Lake index-bytestring-function spec/obligations bui
 run_lake_project_targets "$bytestring_to_integer_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake bytestring-to-integer-function spec/obligations build${NC}"
+
+run_lake_project_targets "$integer_arithmetic_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake integer-arithmetic-function spec/obligations build${NC}"
 
 run_lake_project_targets "$integer_to_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

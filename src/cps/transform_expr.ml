@@ -784,6 +784,12 @@ and transform_operand ctx = function
        | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
        | "BYTES-TO-INTEGER" | "BYTES_TO_INTEGER"
                               -> binary_fn PByteStringToInteger  "bs2i"
+       | "QUOTIENT-INTEGER" | "QUOTIENT_INTEGER"
+                              -> binary_fn PQuotient "quotient_integer"
+       | "REMAINDER-INTEGER" | "REMAINDER_INTEGER"
+                              -> binary_fn PRemainder "remainder_integer"
+       | "MOD-INTEGER" | "MOD_INTEGER"
+                              -> binary_fn PMod "mod_integer"
        | "SERIALISE-DATA" | "SERIALISE_DATA"
        | "SERIALIZE-DATA" | "SERIALIZE_DATA" ->
            expect_args "SERIALISE-DATA" 1 (fun () ->

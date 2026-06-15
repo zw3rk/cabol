@@ -586,6 +586,14 @@ keeps this as a checked-in CLI fixture whose generated Blaster project
 must expose typed Lean helpers, manifest metadata, theorem references,
 and focused `CabolBlaster.Spec` / `CabolBlaster.Obligations` coverage
 when Lake is available. `FUNCTION
+QUOTIENT-INTEGER(left, right)`, `FUNCTION REMAINDER-INTEGER(left,
+right)`, and `FUNCTION MOD-INTEGER(left, right)` lower as integer
+theorem operands over Blaster's `quotientInteger`,
+`remainderInteger`, and `modInteger` helpers, validating both
+arguments through the integer operand path and keeping nested
+integer-producing dependencies ordered. Runtime `FUNCTION` lowering
+uses the matching UPLC integer builtins for those same spellings.
+`FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting

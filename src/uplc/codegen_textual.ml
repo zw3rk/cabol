@@ -101,6 +101,9 @@ let convert_primop = function
   | PSub -> SubtractInteger
   | PMul -> MultiplyInteger
   | PDiv -> DivideInteger
+  | PQuotient -> QuotientInteger
+  | PRemainder -> RemainderInteger
+  | PMod -> ModInteger
   | PEq -> EqualsInteger
   | PLt -> LessThanInteger
   | PLte -> LessThanEqualsInteger

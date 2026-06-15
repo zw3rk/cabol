@@ -1526,6 +1526,13 @@ let is_tx_valid_to_function_name name =
   | "TX-VALID-TO" | "TX_VALID_TO" -> true
   | _ -> false
 
+let lean_binary_integer_function_name name =
+  match String.uppercase_ascii name with
+  | "QUOTIENT-INTEGER" | "QUOTIENT_INTEGER" -> Some "quotientInteger"
+  | "REMAINDER-INTEGER" | "REMAINDER_INTEGER" -> Some "remainderInteger"
+  | "MOD-INTEGER" | "MOD_INTEGER" -> Some "modInteger"
+  | _ -> None
+
 let is_value_of_mint_asset_function_name name =
   match String.uppercase_ascii name with
   | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" -> true
@@ -2594,79 +2601,92 @@ let lean_integer_function_expr program name args =
          is_index_bytestring_function_name name,
          is_tx_valid_from_function_name name,
          is_tx_valid_to_function_name name,
+         lean_binary_integer_function_name name,
          args) with
-  | true, _, _, _, _, _, _, [arg] ->
+  | true, _, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
-  | true, _, _, _, _, _, _, _ ->
+  | true, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, _, _, [data_arg; OpInteger index] when index >= 0 ->
+  | false, true, _, _, _, _, _, _, [data_arg; OpInteger index]
+    when index >= 0 ->
       Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
         (lean_data_operand data_arg)
         index
-  | false, true, _, _, _, _, _, [_; OpInteger _] ->
+  | false, true, _, _, _, _, _, _, [_; OpInteger _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be non-negative when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, _, _, [_; _] ->
+  | false, true, _, _, _, _, _, _, [_; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, _, _, _ ->
+  | false, true, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, true, _, _, _, _, [arg] ->
+  | false, false, true, _, _, _, _, _, [arg] ->
       Printf.sprintf "lengthOfByteString (%s)" (lean_bytes_operand arg)
-  | false, false, true, _, _, _, _, _ ->
+  | false, false, true, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, false, false, true, _, _, _, [OpBool endian; bytes_arg] ->
+  | false, false, false, true, _, _, _, _, [OpBool endian; bytes_arg] ->
       Printf.sprintf "byteStringToInteger %s (%s)"
         (if endian then "true" else "false")
         (lean_raw_bytes_operand bytes_arg)
-  | false, false, false, true, _, _, _, [_; _] ->
+  | false, false, false, true, _, _, _, _, [_; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as an integer theorem operand"
            name)
-  | false, false, false, true, _, _, _, _ ->
+  | false, false, false, true, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, true, _, _, [bytes_arg; index] ->
+  | false, false, false, false, true, _, _, _, [bytes_arg; index] ->
       Printf.sprintf
         "(match indexByteString (%s) (%s) with\n   | .ok value => value\n   | .error _ => 0)"
         (lean_bytes_operand bytes_arg)
         (lean_integer_operand index)
-  | false, false, false, false, true, _, _, _ ->
+  | false, false, false, false, true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, false, true, _, [] ->
+  | false, false, false, false, false, true, _, _, [] ->
       "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)"
-  | false, false, false, false, false, true, _, _ ->
+  | false, false, false, false, false, true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, false, false, true, [] ->
+  | false, false, false, false, false, false, true, _, [] ->
       "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)"
-  | false, false, false, false, false, false, true, _ ->
+  | false, false, false, false, false, false, true, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, false, false, false, _ ->
+  | false, false, false, false, false, false, false, Some lean_name,
+    [left; right] ->
+      Printf.sprintf "%s (%s) (%s)"
+        lean_name
+        (lean_integer_operand left)
+        (lean_integer_operand right)
+  | false, false, false, false, false, false, false, Some _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, false, false, false, None, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2702,6 +2722,7 @@ let is_integer_theorem_operand_function_name name =
   || is_index_bytestring_function_name name
   || is_tx_valid_from_function_name name
   || is_tx_valid_to_function_name name
+  || Option.is_some (lean_binary_integer_function_name name)
 
 let rec is_integer_dependent_byte_operand = function
   | OpFunctionCall (name, args) ->
@@ -4033,6 +4054,15 @@ let rec function_argument_placeholders operands =
                 | _ -> [])
                @ nested_bytes @ bytes,
                nested_ints @ ints,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when Option.is_some (lean_binary_integer_function_name name) ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               List.concat_map integer_placeholders_of_operand args
+               @ nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_integer_to_bytestring_function_name name ->
@@ -5548,6 +5578,17 @@ and validate_integer_operand program theorem operand =
             fail_theorem_operand_validation theorem
               (Printf.sprintf
                  "operand %s is used as Integer, but FUNCTION %s expects 0 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if Option.is_some (lean_binary_integer_function_name name) then begin
+        match args with
+        | [left; right] ->
+            validate_integer_operand program theorem left;
+            validate_integer_operand program theorem right
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
       end else if is_value_asset_function_name name then begin
@@ -7183,7 +7224,7 @@ open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
-open PlutusCore.Integer (Integer)
+open PlutusCore.Integer (Integer quotientInteger remainderInteger modInteger)
 open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)
 open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)
 
