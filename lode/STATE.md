@@ -1618,6 +1618,10 @@ Current 2026-06-05 syntax / maintenance round:
     as `FUNCTION SHA-256(...)`, lowering them as `Data.B (...)`, and
     integer-producing theorem functions such as
     `FUNCTION DATA-CONSTR-TAG(...)`, lowering them as `Data.I (...)`.
+    Whole-current-redeemer predicates such as
+    `CURRENT-REDEEMER IS ...` now carry regression coverage for those
+    same byte- and integer-function raw `Data` operands, including
+    generated helper ordering and unsupported-function diagnostics.
     The
     `blaster_data_bool_function_predicate_theorem_test` fixture is in
     the strict smoke list and reaches Blaster `Valid` for

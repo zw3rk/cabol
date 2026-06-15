@@ -8860,7 +8860,13 @@ for expected in \
   'def cabolCurrentRedeemerIs (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'ctx.scriptContextRedeemer = expected' \
   'def cabolData_expected_payload (ctx : ScriptContext) : Data :=' \
-  'Data.B "payload"'
+  'Data.B "payload"' \
+  'def cabolBytes_beneficiary_pkh_of_spend_datum (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolData_spend_redeemer (ctx : ScriptContext) : Data :=' \
+  'def cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ (ctx : ScriptContext) : Data :=' \
+  'Data.B (sha2_256 (cabolBytes_beneficiary_pkh_of_spend_datum ctx))' \
+  'def cabolData_function_data_constr_tag_spend_redeemer_ (ctx : ScriptContext) : Data :=' \
+  'Data.I (cabolDataConstrTag (cabolData_spend_redeemer ctx))'
 do
   if ! grep -qF -- "$expected" "$redeemer_selected_datum_spec"; then
     echo -e "${RED}missing current-redeemer-selected-datum Spec.lean text:${NC} $expected" >&2
@@ -8870,7 +8876,9 @@ do
 done
 
 for forbidden in \
-  'opaque cabolData_expected_payload'
+  'opaque cabolData_expected_payload' \
+  'opaque cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_' \
+  'opaque cabolData_function_data_constr_tag_spend_redeemer_'
 do
   if grep -qF -- "$forbidden" "$redeemer_selected_datum_spec"; then
     echo -e "${RED}unexpected current-redeemer-selected-datum Spec.lean text:${NC} $forbidden" >&2
@@ -8883,7 +8891,11 @@ for expected in \
   'theorem spend_success_uses_selected_datum' \
   'cabolCurrentRedeemerDataFieldEquals 0 (cabolData_expected_payload ctx) ctx' \
   'theorem spend_success_uses_selected_redeemer' \
-  'cabolCurrentRedeemerIs (cabolData_expected_payload ctx) ctx'
+  'cabolCurrentRedeemerIs (cabolData_expected_payload ctx) ctx' \
+  'theorem spend_success_uses_hashed_datum_field' \
+  'cabolCurrentRedeemerIs (cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ ctx) ctx' \
+  'theorem spend_success_uses_redeemer_tag_data' \
+  'cabolCurrentRedeemerIs (cabolData_function_data_constr_tag_spend_redeemer_ ctx) ctx'
 do
   if ! grep -qF -- "$expected" "$redeemer_selected_datum_theorems"; then
     echo -e "${RED}missing current-redeemer-selected-datum Theorems.lean text:${NC} $expected" >&2
@@ -8895,7 +8907,7 @@ done
 for expected in \
   '"contract": "BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_current_redeemer_selected_datum_theorem_test.single-cbor.hex"' \
-  '"theorems": ["SPEND-SUCCESS-USES-SELECTED-DATUM", "SPEND-SUCCESS-USES-SELECTED-REDEEMER"]'
+  '"theorems": ["SPEND-SUCCESS-USES-SELECTED-DATUM", "SPEND-SUCCESS-USES-SELECTED-REDEEMER", "SPEND-SUCCESS-USES-HASHED-DATUM-FIELD", "SPEND-SUCCESS-USES-REDEEMER-TAG-DATA"]'
 do
   if ! grep -qF -- "$expected" "$redeemer_selected_datum_manifest"; then
     echo -e "${RED}missing current-redeemer-selected-datum manifest field:${NC} $expected" >&2

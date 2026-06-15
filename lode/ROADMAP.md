@@ -2306,7 +2306,10 @@ dependencies.
   `Data.B (...)` and integer-producing functions such as
   `FUNCTION DATA-CONSTR-TAG(...)` as `Data.I (...)`; the
   `blaster_data_bool_function_predicate_theorem_test` fixture is in
-  strict smoke coverage and reaches Blaster `Valid`.
+  strict smoke coverage and reaches Blaster `Valid`. Whole
+  current-redeemer predicates such as `CURRENT-REDEEMER IS ...` now carry
+  regression coverage for the same byte- and integer-function raw
+  `Data` operands and unsupported-function diagnostics.
   Selected address constants via
   `SELECT ... ASSIGN TO ADDRESS AT SCRIPT-HASH ...` and
   `SELECT ... ASSIGN TO ADDRESS AT KEY-HASH ...` lower as full Plutus

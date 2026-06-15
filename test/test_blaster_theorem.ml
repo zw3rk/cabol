@@ -10024,7 +10024,7 @@ REFERENCE-SCRIPT-CONTROL.
 DATA DIVISION.
 LINKAGE SECTION.
 01 SPEND-DATUM.
-   05 FILLER PIC X(1).
+   05 BENEFICIARY-PKH PIC X(56).
 01 SPEND-REDEEMER.
    05 FILLER PIC X(1).
 01 SPEND-CONTEXT.
@@ -10048,7 +10048,48 @@ THEOREM SPEND-SUCCESS-USES-SELECTED-REDEEMER.
       THEN CURRENT-REDEEMER IS EXPECTED-PAYLOAD.
 END-THEOREM.
 
+THEOREM SPEND-SUCCESS-USES-HASHED-DATUM-FIELD.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS FUNCTION SHA-256(BENEFICIARY-PKH OF SPEND-DATUM).
+END-THEOREM.
+
+THEOREM SPEND-SUCCESS-USES-REDEEMER-TAG-DATA.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS FUNCTION DATA-CONSTR-TAG(SPEND-REDEEMER).
+END-THEOREM.
+
 END CONTRACT BLASTER-CURRENT-REDEEMER-SELECTED-DATUM-THEOREM-TEST.
+|}
+
+let current_redeemer_bad_function_data_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-CURRENT-REDEEMER-BAD-FUNCTION-DATA-OPERAND-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-CURRENT-REDEEMER-FUNCTION.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-REDEEMER IS FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH OF SPEND-DATUM).
+END-THEOREM.
+
+END CONTRACT BLASTER-CURRENT-REDEEMER-BAD-FUNCTION-DATA-OPERAND-THEOREM-TEST.
 |}
 
 let current_redeemer_bad_data_operand_contract = {|
@@ -11915,6 +11956,10 @@ let test_generated_current_redeemer_selected_datum _ =
     "CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO EXPECTED-PAYLOAD";
   assert_contains rendered
     "CURRENT-REDEEMER IS EXPECTED-PAYLOAD";
+  assert_contains rendered
+    "CURRENT-REDEEMER IS FUNCTION SHA-256(BENEFICIARY-PKH OF SPEND-DATUM)";
+  assert_contains rendered
+    "CURRENT-REDEEMER IS FUNCTION DATA-CONSTR-TAG(SPEND-REDEEMER)";
   assert_contains spec
     "def cabolCurrentRedeemerIs (expected : Data) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
@@ -11922,11 +11967,41 @@ let test_generated_current_redeemer_selected_datum _ =
   assert_contains spec
     "def cabolData_expected_payload (ctx : ScriptContext) : Data :=";
   assert_contains spec "Data.B \"payload\"";
+  assert_contains spec
+    "def cabolBytes_beneficiary_pkh_of_spend_datum (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolData_spend_redeemer (ctx : ScriptContext) : Data :=\n  ctx.scriptContextRedeemer";
+  assert_contains spec
+    "def cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ (ctx : ScriptContext) : Data :=\n  Data.B (sha2_256 (cabolBytes_beneficiary_pkh_of_spend_datum ctx))";
+  assert_contains spec
+    "def cabolData_function_data_constr_tag_spend_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.I (cabolDataConstrTag (cabolData_spend_redeemer ctx))";
+  assert_occurs_before spec
+    "def cabolBytes_beneficiary_pkh_of_spend_datum (ctx : ScriptContext) : CurrencySymbol :="
+    "def cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ (ctx : ScriptContext) : Data :=";
+  assert_occurs_before spec
+    "def cabolData_spend_redeemer (ctx : ScriptContext) : Data :="
+    "def cabolData_function_data_constr_tag_spend_redeemer_ (ctx : ScriptContext) : Data :=";
   assert_contains lean
     "cabolCurrentRedeemerDataFieldEquals 0 (cabolData_expected_payload ctx) ctx";
   assert_contains lean
     "cabolCurrentRedeemerIs (cabolData_expected_payload ctx) ctx";
-  assert_not_contains spec "opaque cabolData_expected_payload"
+  assert_contains lean
+    "cabolCurrentRedeemerIs (cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_ ctx) ctx";
+  assert_contains lean
+    "cabolCurrentRedeemerIs (cabolData_function_data_constr_tag_spend_redeemer_ ctx) ctx";
+  assert_not_contains spec "opaque cabolData_expected_payload";
+  assert_not_contains spec
+    "opaque cabolData_function_sha_256_beneficiary_pkh_of_spend_datum_";
+  assert_not_contains spec
+    "opaque cabolData_function_data_constr_tag_spend_redeemer_"
+
+let test_generator_rejects_current_redeemer_function_data_operand _ =
+  let program =
+    parse current_redeemer_bad_function_data_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-BAD-CURRENT-REDEEMER-FUNCTION: operand FUNCTION NOT-A-BUILTIN(BENEFICIARY-PKH OF SPEND-DATUM) is used as Data, but FUNCTION NOT-A-BUILTIN is not yet supported by Blaster theorem lowering"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_current_redeemer_policy_id_operand _ =
   let program = parse current_redeemer_bad_data_operand_contract in
@@ -17539,6 +17614,8 @@ let suite =
       test_generator_rejects_current_data_field_integer_comparison_bad_bound;
     "generated_current_redeemer_selected_datum" >::
       test_generated_current_redeemer_selected_datum;
+    "generator_rejects_current_redeemer_function_data_operand" >::
+      test_generator_rejects_current_redeemer_function_data_operand;
     "generator_rejects_current_redeemer_policy_id_operand" >::
       test_generator_rejects_current_redeemer_policy_id_operand;
     "generated_current_redeemer_top_level_datum" >::
