@@ -760,7 +760,11 @@ LESS-THAN-EQUALS-BYTESTRING` boolean theorem predicates. The
 append-bytestring fixture is also in the
 strict smoke list and reaches Blaster `Valid` for the same four
 generated modules, covering nested byte-producing function operands in
-script-hash, asset, datum-hash, and signer theorem predicates.
+script-hash, asset, datum-hash, and signer theorem predicates. The
+construct-bytes fixture is also in the strict smoke list and reaches
+Blaster `Valid` for the same four generated modules, covering
+`FUNCTION CONS-BYTESTRING(...)` and `FUNCTION REPLICATE-BYTE(...)`
+operands in script-hash and signer theorem predicates.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -1709,12 +1713,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-106 projects, thereby validating one proof-pipeline smoke theorem
+107 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 106 smoke labels for focused Lake runs during proof work.
+the 107 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:

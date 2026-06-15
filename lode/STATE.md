@@ -675,6 +675,10 @@ Current 2026-06-05 syntax / maintenance round:
     `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
     `CabolBlaster.Diagnostics`, covering nested byte-producing
     function operands in script-hash, asset, datum-hash, and signer
+    theorem predicates. The construct-bytes fixture is also in the
+    strict smoke selector and reaches Blaster `Valid` for the same
+    four modules, covering `FUNCTION CONS-BYTESTRING(...)` and
+    `FUNCTION REPLICATE-BYTE(...)` operands in script-hash and signer
     theorem predicates.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as

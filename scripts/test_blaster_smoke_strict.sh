@@ -203,6 +203,12 @@ build_smoke \
   "$TMPDIR/blaster-append-bytestring-function-smoke"
 
 build_smoke \
+  "construct-bytes-function" \
+  "$REPO_ROOT/test/contracts/blaster_construct_bytes_function_theorem_test.cabol" \
+  "blaster_construct_bytes_function_theorem_test" \
+  "$TMPDIR/blaster-construct-bytes-function-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \
