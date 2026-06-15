@@ -696,6 +696,11 @@ Current 2026-06-05 syntax / maintenance round:
     `Valid` for the same four modules, covering `FUNCTION
     INTEGER-TO-BYTESTRING(...)` as a byte-producing theorem operand
     with both literal and function-derived size and value operands.
+    The byte-field-function fixture is also in the strict smoke
+    selector and reaches Blaster `Valid` for the same four modules,
+    covering `FUNCTION DATA-CONSTR-FIELD-BYTES(...)` as script-hash,
+    policy-id, token-name, datum-hash, and signer theorem operands,
+    including nested hash-function operands.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on

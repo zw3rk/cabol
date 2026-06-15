@@ -233,6 +233,12 @@ build_smoke \
   "$TMPDIR/blaster-integer-to-bytestring-function-smoke"
 
 build_smoke \
+  "byte-field-function" \
+  "$REPO_ROOT/test/contracts/blaster_byte_field_function_theorem_test.cabol" \
+  "blaster_byte_field_function_theorem_test" \
+  "$TMPDIR/blaster-byte-field-function-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \
