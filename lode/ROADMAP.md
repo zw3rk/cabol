@@ -659,7 +659,10 @@ construct, bitwise, bit-test/write, and integer/bytes conversion
 families, with the aliases lowering to the same UPLC primitives as the
 `*-BYTESTRING` spellings; generator regression coverage now exercises
 those aliases in byte, integer, and boolean theorem predicate
-positions. Byte-producing bitwise functions now
+positions, and `blaster_bytes_alias_function_theorem_test.cabol` is a
+checked-in CLI fixture covered by the `bytes-alias-function` strict
+smoke selector for full Blaster proof validation. Byte-producing
+bitwise functions now
 also lower in byte-like theorem operand positions:
 `FUNCTION AND-BYTESTRING(extend, left, right)`,
 `OR-BYTESTRING`, and `XOR-BYTESTRING` validate a `TRUE` / `FALSE`
@@ -1684,12 +1687,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-ninety-four projects, thereby validating one proof-pipeline smoke theorem
+ninety-five projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the ninety-four smoke labels for focused Lake runs during proof work.
+the ninety-five smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:

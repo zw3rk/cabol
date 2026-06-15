@@ -173,6 +173,12 @@ build_smoke \
   "$TMPDIR/blaster-integer-bool-function-predicate-smoke"
 
 build_smoke \
+  "bytes-alias-function" \
+  "$REPO_ROOT/test/contracts/blaster_bytes_alias_function_theorem_test.cabol" \
+  "blaster_bytes_alias_function_theorem_test" \
+  "$TMPDIR/blaster-bytes-alias-function-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \

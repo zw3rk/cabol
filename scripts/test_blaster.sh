@@ -3719,6 +3719,54 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bytestring-bool-function-predicate theorem fixture generation${NC}"
 
+bytes_alias_function_src="test/contracts/blaster_bytes_alias_function_theorem_test.cabol"
+bytes_alias_function_uplc="$TMPDIR/blaster_bytes_alias_function_theorem_test.uplc"
+bytes_alias_function_project="$TMPDIR/blaster-bytes-alias-function"
+bytes_alias_function_spec="$bytes_alias_function_project/CabolBlaster/Spec.lean"
+bytes_alias_function_theorems="$bytes_alias_function_project/CabolBlaster/Theorems.lean"
+bytes_alias_function_manifest="$bytes_alias_function_project/manifest.json"
+
+"$CABOL" compile "$bytes_alias_function_src" -o "$bytes_alias_function_uplc" --blaster "$bytes_alias_function_project" >/dev/null
+
+for path in \
+  "$bytes_alias_function_project/lakefile.lean" \
+  "$bytes_alias_function_project/lean-toolchain" \
+  "$bytes_alias_function_project/CabolBlaster.lean" \
+  "$bytes_alias_function_project/artifacts/blaster_bytes_alias_function_theorem_test.uplc" \
+  "$bytes_alias_function_project/artifacts/blaster_bytes_alias_function_theorem_test.flat" \
+  "$bytes_alias_function_project/artifacts/blaster_bytes_alias_function_theorem_test.single-cbor.hex" \
+  "$bytes_alias_function_spec" \
+  "$bytes_alias_function_theorems" \
+  "$bytes_alias_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster bytes-alias-function"
+done
+
+require_text "$bytes_alias_function_spec" "bytes-alias-function Spec.lean" \
+  'def cabolBytes_function_append_bytes__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolInteger_function_bytes_to_integer_true__function_append_bytes__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_function_length_bytes_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
+  'def cabolBytes_function_slice_bytes_0__1__beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_function_cons_bytes_1__beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolBytes_function_integer_to_bytes_false__function_length_bytes_beneficiary_pkh___7_ (ctx : ScriptContext) : CurrencySymbol :='
+
+require_text "$bytes_alias_function_theorems" "bytes-alias-function Theorems.lean" \
+  'theorem bytes_alias_functions_are_actionable' \
+  'FUNCTION BYTES-TO-INTEGER(TRUE, FUNCTION APPEND-BYTES("aa", BENEFICIARY-PKH))' \
+  'FUNCTION TEST-BIT-BYTES(FUNCTION APPEND-BYTES("aa", BENEFICIARY-PKH), FUNCTION LENGTH-BYTES(BENEFICIARY-PKH)) IS TRUE' \
+  'FUNCTION EQ-BYTES(FUNCTION SLICE-BYTES(0, 1, BENEFICIARY-PKH), FUNCTION CONS-BYTES(1, BENEFICIARY-PKH)) IS FALSE' \
+  'FUNCTION LE-BYTES(BENEFICIARY-PKH, FUNCTION INTEGER-TO-BYTES(FALSE, FUNCTION LENGTH-BYTES(BENEFICIARY-PKH), 7)) IS TRUE' \
+  'isSuccessful (applied_blaster_bytes_alias_function_theorem_test.prop ctx)'
+
+require_text "$bytes_alias_function_manifest" "bytes-alias-function manifest" \
+  '"contract": "BLASTER-BYTES-ALIAS-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_bytes_alias_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_bytes_alias_function_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"leanName": "bytes_alias_functions_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster bytes-alias-function theorem fixture generation${NC}"
+
 integer_bool_function_predicate_src="test/contracts/blaster_integer_bool_function_predicate_theorem_test.cabol"
 integer_bool_function_predicate_uplc="$TMPDIR/blaster_integer_bool_function_predicate_theorem_test.uplc"
 integer_bool_function_predicate_project="$TMPDIR/blaster-integer-bool-function-predicate"
