@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-14
+> Last updated: 2026-06-15
 
 ## Status
 
@@ -2168,8 +2168,12 @@ dependencies.
   not only local surrogate examples, including the upstream original
   vulnerable CTF
   challenges, currently `01_sell_nft` through `10_king_of_cardano`,
-  plus the `bank_*` challenge series; keep `00_hello_world` skipped as
-  the non-defect warmup.
+  plus the `bank_00_core_invariant` through `bank_13_almost_there`
+  challenge series as listed upstream on 2026-06-15; keep
+  `00_hello_world` skipped as the non-defect warmup, and treat any
+  newly-added upstream challenge folder as requiring either a local
+  CABOL transcription with an in-source Blaster defect theorem or a
+  documented reason why that challenge is not yet representable.
   `make audit-cardano-ctf` checks that every local defect
   transcription carries an in-file `VERIFICATION DIVISION` /
   `BLASTER SECTION` theorem, closes it with `END-THEOREM`, uses the
