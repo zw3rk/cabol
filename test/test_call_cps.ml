@@ -558,6 +558,55 @@ END CONTRACT test-integer-arithmetic-functions.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_data_wrappers_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-data-wrapper-functions.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-N PIC S9(18) USAGE COMP-5 VALUE 17.
+77 WS-BYTES PIC X(8).
+77 WS-DATA USAGE DATA.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION I-DATA(WS-N) TO WS-DATA.
+        COMPUTE WS-N = FUNCTION UN-I-DATA(WS-DATA).
+        MOVE FUNCTION B-DATA(WS-BYTES) TO WS-DATA.
+        MOVE FUNCTION UN-B-DATA(WS-DATA) TO WS-BYTES.
+        ACCEPT.
+
+END CONTRACT test-data-wrapper-functions.
+|} in
+  match Parse.parse_string ~filename:"test_data_wrapper_functions.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let expected =
+        [
+          (Cps_ast.PIData, "I-DATA");
+          (Cps_ast.PUnIData, "UN-I-DATA");
+          (Cps_ast.PBData, "B-DATA");
+          (Cps_ast.PUnBData, "UN-B-DATA");
+        ]
+      in
+      List.iter
+        (fun (primop, label) ->
+          assert_bool
+            (Printf.sprintf "FUNCTION %s should lower to the Data builtin" label)
+            (contains_primop primop cps.body))
+        expected
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -572,6 +621,8 @@ let suite =
     "test_function_bytes_aliases_cps" >:: test_function_bytes_aliases_cps;
     "test_function_integer_arithmetic_cps" >::
       test_function_integer_arithmetic_cps;
+    "test_function_data_wrappers_cps" >::
+      test_function_data_wrappers_cps;
   ]
 
 let () =

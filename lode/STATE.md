@@ -599,7 +599,15 @@ Current 2026-06-05 syntax / maintenance round:
     validating both arguments through the integer operand path and
     preserving nested integer-producing helper dependencies. Runtime
     `FUNCTION` lowering now maps the same spellings to the matching
-    UPLC integer builtins.
+    UPLC integer builtins. `FUNCTION I-DATA(integer)` and `FUNCTION
+    B-DATA(bytes)` now lower as raw `Data` theorem operands, and
+    `FUNCTION UN-I-DATA(data)` / `FUNCTION UN-B-DATA(data)` lower as
+    integer and byte-like theorem operands via totalized generated
+    helpers. Runtime `FUNCTION` lowering maps those same spellings to
+    the existing UPLC Data wrapper/unwrapper builtins. The
+    `blaster_data_wrapper_function_theorem_test.cabol` fixture covers
+    generated Lean helpers, theorem references, manifest metadata, and
+    focused Lake Spec/Obligations typechecking when Lake is available.
     `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,
@@ -611,7 +619,7 @@ Current 2026-06-05 syntax / maintenance round:
     arguments through the same theorem operand paths, and totalize
     Blaster's `Except` byte results. The append-bytestring,
     length-bytestring, index-bytestring, bytestring-to-integer,
-    integer-arithmetic, integer-to-bytestring,
+    integer-arithmetic, data-wrapper, integer-to-bytestring,
     construct-bytes, slice-bytestring, data-field-function, and
     byte-field-function fixtures cover
     generated Lean text, manifest metadata, and focused Lake

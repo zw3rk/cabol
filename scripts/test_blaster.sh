@@ -2970,6 +2970,62 @@ require_text "$integer_arithmetic_function_manifest" "integer-arithmetic-functio
 
 echo -e "${GREEN}✓ CABOL Blaster integer-arithmetic-function theorem fixture generation${NC}"
 
+data_wrapper_function_src="test/contracts/blaster_data_wrapper_function_theorem_test.cabol"
+data_wrapper_function_uplc="$TMPDIR/blaster_data_wrapper_function_theorem_test.uplc"
+data_wrapper_function_project="$TMPDIR/blaster-data-wrapper-function"
+data_wrapper_function_spec="$data_wrapper_function_project/CabolBlaster/Spec.lean"
+data_wrapper_function_theorems="$data_wrapper_function_project/CabolBlaster/Theorems.lean"
+data_wrapper_function_manifest="$data_wrapper_function_project/manifest.json"
+
+"$CABOL" compile "$data_wrapper_function_src" -o "$data_wrapper_function_uplc" --blaster "$data_wrapper_function_project" >/dev/null
+
+for path in \
+  "$data_wrapper_function_project/lakefile.lean" \
+  "$data_wrapper_function_project/lean-toolchain" \
+  "$data_wrapper_function_project/CabolBlaster.lean" \
+  "$data_wrapper_function_project/artifacts/blaster_data_wrapper_function_theorem_test.uplc" \
+  "$data_wrapper_function_project/artifacts/blaster_data_wrapper_function_theorem_test.flat" \
+  "$data_wrapper_function_project/artifacts/blaster_data_wrapper_function_theorem_test.single-cbor.hex" \
+  "$data_wrapper_function_spec" \
+  "$data_wrapper_function_theorems" \
+  "$data_wrapper_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster data-wrapper-function"
+done
+
+require_text "$data_wrapper_function_spec" "data-wrapper-function Spec.lean" \
+  'def cabolUnIData : Data -> Integer' \
+  'def cabolUnBData : Data -> CurrencySymbol' \
+  'def cabolData_function_i_data_deadline_timestamp_ (ctx : ScriptContext) : Data :=' \
+  'Data.I (cabolInteger_deadline_timestamp ctx)' \
+  'def cabolData_function_b_data_beneficiary_pkh_ (ctx : ScriptContext) : Data :=' \
+  'Data.B (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolInteger_function_un_i_data_vesting_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolUnIData (cabolData_vesting_redeemer ctx)' \
+  'def cabolPubKeyHash_function_un_b_data_vesting_redeemer_ (ctx : ScriptContext) : PubKeyHash :=' \
+  'cabolUnBData (cabolData_vesting_redeemer ctx)'
+
+reject_text "$data_wrapper_function_spec" "data-wrapper-function Spec.lean" \
+  'opaque cabolData_function_i_data_deadline_timestamp_' \
+  'opaque cabolPubKeyHash_function_un_b_data_vesting_redeemer_'
+
+require_text "$data_wrapper_function_theorems" "data-wrapper-function Theorems.lean" \
+  'theorem data_wrapper_function_operands_are_actionable' \
+  'SCRIPT ACCEPTS THEN CURRENT-REDEEMER IS FUNCTION I-DATA(DEADLINE-TIMESTAMP)' \
+  'cabolCurrentRedeemerIs (cabolData_function_i_data_deadline_timestamp_ ctx) ctx' \
+  'cabolCurrentDatumIs (cabolData_function_b_data_beneficiary_pkh_ ctx) ctx' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_un_i_data_vesting_redeemer_ ctx) ctx' \
+  'cabolTxSignedBy (cabolPubKeyHash_function_un_b_data_vesting_redeemer_ ctx) ctx'
+
+require_text "$data_wrapper_function_manifest" "data-wrapper-function manifest" \
+  '"contract": "BLASTER-DATA-WRAPPER-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_data_wrapper_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_data_wrapper_function_theorem_test.cabol"' \
+  '"theorems": ["DATA-WRAPPER-FUNCTION-OPERANDS-ARE-ACTIONABLE"]' \
+  '"leanName": "data_wrapper_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster data-wrapper-function theorem fixture generation${NC}"
+
 integer_to_bytestring_function_src="test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol"
 integer_to_bytestring_function_uplc="$TMPDIR/blaster_integer_to_bytestring_function_theorem_test.uplc"
 integer_to_bytestring_function_project="$TMPDIR/blaster-integer-to-bytestring-function"
@@ -16613,6 +16669,10 @@ echo -e "${GREEN}✓ Blaster Lake bytestring-to-integer-function spec/obligation
 run_lake_project_targets "$integer_arithmetic_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake integer-arithmetic-function spec/obligations build${NC}"
+
+run_lake_project_targets "$data_wrapper_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake data-wrapper-function spec/obligations build${NC}"
 
 run_lake_project_targets "$integer_to_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

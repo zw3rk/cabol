@@ -1533,6 +1533,26 @@ let lean_binary_integer_function_name name =
   | "MOD-INTEGER" | "MOD_INTEGER" -> Some "modInteger"
   | _ -> None
 
+let is_i_data_function_name name =
+  match String.uppercase_ascii name with
+  | "I-DATA" | "I_DATA" -> true
+  | _ -> false
+
+let is_b_data_function_name name =
+  match String.uppercase_ascii name with
+  | "B-DATA" | "B_DATA" -> true
+  | _ -> false
+
+let is_un_i_data_function_name name =
+  match String.uppercase_ascii name with
+  | "UN-I-DATA" | "UN_I_DATA" -> true
+  | _ -> false
+
+let is_un_b_data_function_name name =
+  match String.uppercase_ascii name with
+  | "UN-B-DATA" | "UN_B_DATA" -> true
+  | _ -> false
+
 let is_value_of_mint_asset_function_name name =
   match String.uppercase_ascii name with
   | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" -> true
@@ -2017,144 +2037,154 @@ let rec lean_byte_function_expr name args =
            is_complement_bytestring_function_name name,
            lean_integer_shift_bytestring_function_name name,
            is_write_bit_bytestring_function_name name,
+           is_un_b_data_function_name name,
            args) with
-  | Some lean_name, _, _, _, _, _, _, _, _, _, _, _, [arg] ->
+  | Some lean_name, _, _, _, _, _, _, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "%s (%s)" lean_name (lean_bytes_operand arg)
-  | Some _, _, _, _, _, _, _, _, _, _, _, _, _ ->
+  | Some _, _, _, _, _, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, true, _, _, _, _, _, _, _, _, _, _, [arg] ->
+  | None, true, _, _, _, _, _, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "cabolSerialiseData (%s)" (lean_data_operand arg)
-  | None, true, _, _, _, _, _, _, _, _, _, _, _ ->
+  | None, true, _, _, _, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
-  | None, false, true, _, _, _, _, _, _, _, _, _, [left; right] ->
+  | None, false, true, _, _, _, _, _, _, _, _, _, _, [left; right] ->
       Printf.sprintf "appendByteString (%s) (%s)"
         (lean_bytes_operand left)
         (lean_bytes_operand right)
-  | None, false, true, _, _, _, _, _, _, _, _, _, _ ->
+  | None, false, true, _, _, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
   | None, false, false, true, _, _, _, _, _, _, _, _,
-    [start; length; bytes_arg] ->
+    _, [start; length; bytes_arg] ->
       Printf.sprintf "sliceByteString (%s) (%s) (%s)"
         (lean_integer_operand start)
         (lean_integer_operand length)
         (lean_bytes_operand bytes_arg)
-  | None, false, false, true, _, _, _, _, _, _, _, _, _ ->
+  | None, false, false, true, _, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, true, _, _, _, _, _, _, _, _ ->
+  | None, false, false, false, true, _, _, _, _, _, _, _, _, _ ->
       lean_data_constr_field_bytes_expr name args
   | None, false, false, false, false, true, _, _, _, _, _, _,
-    [OpBool endian; size; value] ->
+    _, [OpBool endian; size; value] ->
       Printf.sprintf
         "(match integerToByteString %s (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (if endian then "true" else "false")
         (lean_integer_operand size)
         (lean_integer_operand value)
-  | None, false, false, false, false, true, _, _, _, _, _, _, [_; _; _] ->
+  | None, false, false, false, false, true, _, _, _, _, _, _, _, [_; _; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as a byte-string theorem operand"
            name)
-  | None, false, false, false, false, true, _, _, _, _, _, _, _ ->
+  | None, false, false, false, false, true, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, true, _, _, _, _, _,
-    [byte; bytes_arg] ->
+    _, [byte; bytes_arg] ->
       Printf.sprintf
         "(match consByteStringV2 (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (lean_integer_operand byte)
         (lean_bytes_operand bytes_arg)
-  | None, false, false, false, false, false, true, _, _, _, _, _, _ ->
+  | None, false, false, false, false, false, true, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, true, _, _, _, _,
-    [length; byte] ->
+    _, [length; byte] ->
       Printf.sprintf
         "(match replicateByte (%s) (%s) with\n   | .ok value => value\n   | .error _ => \"\")"
         (lean_integer_operand length)
         (lean_integer_operand byte)
-  | None, false, false, false, false, false, false, true, _, _, _, _, _ ->
+  | None, false, false, false, false, false, false, true, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, false,
-    Some lean_name, _, _, _, [OpBool extend; left; right] ->
+    Some lean_name, _, _, _, _, [OpBool extend; left; right] ->
       Printf.sprintf "%s %s (%s) (%s)"
         lean_name
         (if extend then "true" else "false")
         (lean_raw_bytes_operand left)
         (lean_raw_bytes_operand right)
   | None, false, false, false, false, false, false, false,
-    Some _, _, _, _, [_; _; _] ->
+    Some _, _, _, _, _, [_; _; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s extension argument must be TRUE or FALSE when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, false,
-    Some _, _, _, _, _ ->
+    Some _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, false,
-    None, true, _, _, [bytes_arg] ->
+    None, true, _, _, _, [bytes_arg] ->
       Printf.sprintf "complementByteString (%s)"
         (lean_raw_bytes_operand bytes_arg)
   | None, false, false, false, false, false, false, false,
-    None, true, _, _, _ ->
+    None, true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, false,
-    None, false, Some lean_name, _, [bytes_arg; amount] ->
+    None, false, Some lean_name, _, _, [bytes_arg; amount] ->
       Printf.sprintf "%s (%s) (%s)"
         lean_name
         (lean_raw_bytes_operand bytes_arg)
         (lean_integer_operand amount)
   | None, false, false, false, false, false, false, false,
-    None, false, Some _, _, _ ->
+    None, false, Some _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, false,
-    None, false, None, true, [bytes_arg; index; OpBool value] ->
+    None, false, None, true, _, [bytes_arg; index; OpBool value] ->
       Printf.sprintf
         "(match writeBits (%s) [%s] %s with\n   | .ok value => value\n   | .error _ => \"\")"
         (lean_raw_bytes_operand bytes_arg)
         (lean_integer_operand index)
         (if value then "true" else "false")
   | None, false, false, false, false, false, false, false,
-    None, false, None, true, [_; _; _] ->
+    None, false, None, true, _, [_; _; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s value argument must be TRUE or FALSE when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, false,
-    None, false, None, true, _ ->
+    None, false, None, true, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a byte-string theorem operand"
            name)
   | None, false, false, false, false, false, false, false,
-    None, false, None, false, _ ->
+    None, false, None, false, true, [arg] ->
+      Printf.sprintf "cabolUnBData (%s)" (lean_data_operand arg)
+  | None, false, false, false, false, false, false, false,
+    None, false, None, false, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+           name)
+  | None, false, false, false, false, false, false, false,
+    None, false, None, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2602,91 +2632,99 @@ let lean_integer_function_expr program name args =
          is_tx_valid_from_function_name name,
          is_tx_valid_to_function_name name,
          lean_binary_integer_function_name name,
+         is_un_i_data_function_name name,
          args) with
-  | true, _, _, _, _, _, _, _, [arg] ->
+  | true, _, _, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
-  | true, _, _, _, _, _, _, _, _ ->
+  | true, _, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, _, _, _, [data_arg; OpInteger index]
+  | false, true, _, _, _, _, _, _, _, [data_arg; OpInteger index]
     when index >= 0 ->
       Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
         (lean_data_operand data_arg)
         index
-  | false, true, _, _, _, _, _, _, [_; OpInteger _] ->
+  | false, true, _, _, _, _, _, _, _, [_; OpInteger _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be non-negative when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, _, _, _, [_; _] ->
+  | false, true, _, _, _, _, _, _, _, [_; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
            name)
-  | false, true, _, _, _, _, _, _, _ ->
+  | false, true, _, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, true, _, _, _, _, _, [arg] ->
+  | false, false, true, _, _, _, _, _, _, [arg] ->
       Printf.sprintf "lengthOfByteString (%s)" (lean_bytes_operand arg)
-  | false, false, true, _, _, _, _, _, _ ->
+  | false, false, true, _, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
            name)
-  | false, false, false, true, _, _, _, _, [OpBool endian; bytes_arg] ->
+  | false, false, false, true, _, _, _, _, _, [OpBool endian; bytes_arg] ->
       Printf.sprintf "byteStringToInteger %s (%s)"
         (if endian then "true" else "false")
         (lean_raw_bytes_operand bytes_arg)
-  | false, false, false, true, _, _, _, _, [_; _] ->
+  | false, false, false, true, _, _, _, _, _, [_; _] ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as an integer theorem operand"
            name)
-  | false, false, false, true, _, _, _, _, _ ->
+  | false, false, false, true, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, true, _, _, _, [bytes_arg; index] ->
+  | false, false, false, false, true, _, _, _, _, [bytes_arg; index] ->
       Printf.sprintf
         "(match indexByteString (%s) (%s) with\n   | .ok value => value\n   | .error _ => 0)"
         (lean_bytes_operand bytes_arg)
         (lean_integer_operand index)
-  | false, false, false, false, true, _, _, _, _ ->
+  | false, false, false, false, true, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, false, true, _, _, [] ->
+  | false, false, false, false, false, true, _, _, _, [] ->
       "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)"
-  | false, false, false, false, false, true, _, _, _ ->
+  | false, false, false, false, false, true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, false, false, true, _, [] ->
+  | false, false, false, false, false, false, true, _, _, [] ->
       "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)"
-  | false, false, false, false, false, false, true, _, _ ->
+  | false, false, false, false, false, false, true, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
            name)
   | false, false, false, false, false, false, false, Some lean_name,
-    [left; right] ->
+    _, [left; right] ->
       Printf.sprintf "%s (%s) (%s)"
         lean_name
         (lean_integer_operand left)
         (lean_integer_operand right)
-  | false, false, false, false, false, false, false, Some _, _ ->
+  | false, false, false, false, false, false, false, Some _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
-  | false, false, false, false, false, false, false, None, _ ->
+  | false, false, false, false, false, false, false, None, true, [arg] ->
+      Printf.sprintf "cabolUnIData (%s)" (lean_data_operand arg)
+  | false, false, false, false, false, false, false, None, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
+           name)
+  | false, false, false, false, false, false, false, None, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2707,6 +2745,7 @@ let is_byte_theorem_operand_function_name name =
   || is_write_bit_bytestring_function_name name
   || is_bls_g1_compress_function_name name
   || is_bls_g2_compress_function_name name
+  || is_un_b_data_function_name name
 
 let is_integer_theorem_operand_function_name name =
   is_value_of_output_asset_function_name name
@@ -2723,6 +2762,7 @@ let is_integer_theorem_operand_function_name name =
   || is_tx_valid_from_function_name name
   || is_tx_valid_to_function_name name
   || Option.is_some (lean_binary_integer_function_name name)
+  || is_un_i_data_function_name name
 
 let rec is_integer_dependent_byte_operand = function
   | OpFunctionCall (name, args) ->
@@ -2761,7 +2801,23 @@ and is_integer_dependent_operand = function
   | _ -> false
 
 let lean_data_function_expr program name args =
-  if is_data_constr_field_data_function_name name then
+  if is_i_data_function_name name then
+    match args with
+    | [arg] -> Printf.sprintf "Data.I (%s)" (lean_integer_operand arg)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 1 argument when used as a Data theorem operand"
+             name)
+  else if is_b_data_function_name name then
+    match args with
+    | [arg] -> Printf.sprintf "Data.B (%s)" (lean_bytes_operand arg)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 1 argument when used as a Data theorem operand"
+             name)
+  else if is_data_constr_field_data_function_name name then
     lean_data_constr_field_data_expr name args
   else if is_byte_theorem_operand_function_name name then
     Printf.sprintf "Data.B (%s)" (lean_byte_function_expr name args)
@@ -2817,6 +2873,9 @@ let rec data_placeholders_of_operand operand =
   | OpFunctionCall (name, [data_arg; OpInteger _])
     when is_data_constr_field_data_function_name name ->
       data_placeholders_of_operand data_arg @ [operand]
+  | OpFunctionCall (name, [_])
+    when is_i_data_function_name name || is_b_data_function_name name ->
+      [operand]
   | _ -> [operand]
 
 let rec bls_g1_placeholders_of_operand operand =
@@ -4056,6 +4115,15 @@ let rec function_argument_placeholders operands =
                nested_ints @ ints,
                nested_datas @ datas)
           | OpFunctionCall (name, args)
+            when is_un_i_data_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               nested_ints @ ints,
+               List.concat_map data_placeholders_of_operand args
+               @ nested_datas @ datas)
+          | OpFunctionCall (name, args)
             when Option.is_some (lean_binary_integer_function_name name) ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -4140,6 +4208,15 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
+            when is_un_b_data_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               nested_ints @ ints,
+               List.concat_map data_placeholders_of_operand args
+               @ nested_datas @ datas)
+          | OpFunctionCall (name, args)
             when is_bls_g1_compress_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -4192,6 +4269,28 @@ let rec function_argument_placeholders operands =
                nested_ints @ ints,
                List.concat_map data_placeholders_of_operand args
                @ nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when is_i_data_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               List.concat_map integer_placeholders_of_operand args
+               @ nested_ints @ ints,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when is_b_data_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (List.filter_map
+                 (function
+                   | OpLiteral _ | OpInteger _ -> None
+                   | operand -> Some operand)
+                 args
+               @ nested_bytes @ bytes,
+               nested_ints @ ints,
+               nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_data_constr_tag_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
@@ -5274,6 +5373,16 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
                 (show_operand operand)
                 expected
                 name))
+  | None when is_un_b_data_function_name name ->
+      (match args with
+       | [arg] -> validate_data_like_function_argument program theorem arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as %s, but FUNCTION %s expects 1 argument when used as a byte-string theorem operand"
+                (show_operand operand)
+                expected
+                name))
   | None when is_data_constr_field_bytes_function_name name ->
       (match args with
        | [data_arg; OpInteger index] when index >= 0 ->
@@ -5591,6 +5700,15 @@ and validate_integer_operand program theorem operand =
                  "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
+      end else if is_un_i_data_function_name name then begin
+        match args with
+        | [arg] -> validate_data_like_function_argument program theorem arg
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 1 argument when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
       end else if is_value_asset_function_name name then begin
         let validate_asset_name asset_name =
           match asset_name with
@@ -5790,6 +5908,20 @@ let validate_raw_data_operand program theorem operand =
   | OpFunctionCall (name, _)
     when is_data_constr_field_data_function_name name ->
       validate_data_like_function_argument program theorem operand
+  | OpFunctionCall (name, _)
+    when is_i_data_function_name name || is_b_data_function_name name ->
+      (match name, operand with
+       | _, OpFunctionCall (_, [arg]) when is_i_data_function_name name ->
+           validate_integer_operand program theorem arg
+       | _, OpFunctionCall (_, [arg]) when is_b_data_function_name name ->
+           validate_bytes_operand program theorem arg
+       | _, OpFunctionCall (_, _) ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as Data, but FUNCTION %s expects 1 argument when used as a Data theorem operand"
+                (show_operand operand)
+                name)
+       | _ -> assert false)
   | OpFunctionCall (name, _)
     when is_byte_theorem_operand_function_name name ->
       validate_bytes_operand program theorem operand
@@ -6551,7 +6683,9 @@ let spec_source ~program =
   let is_raw_data_function_operand = function
     | OpFunctionCall (name, _)
       when is_byte_theorem_operand_function_name name
-           || is_integer_theorem_operand_function_name name ->
+           || is_integer_theorem_operand_function_name name
+           || is_i_data_function_name name
+           || is_b_data_function_name name ->
         true
     | _ -> false
   in
@@ -7441,6 +7575,14 @@ def cabolDataConstrFieldInteger (data : Data) (index : Nat) : Integer :=
 
 def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
   match cabolDataConstrFieldData data index with
+  | Data.B value => value
+  | _ => ""
+
+def cabolUnIData : Data -> Integer
+  | Data.I value => value
+  | _ => 0
+
+def cabolUnBData : Data -> CurrencySymbol
   | Data.B value => value
   | _ => ""
 

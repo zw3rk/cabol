@@ -790,6 +790,28 @@ and transform_operand ctx = function
                               -> binary_fn PRemainder "remainder_integer"
        | "MOD-INTEGER" | "MOD_INTEGER"
                               -> binary_fn PMod "mod_integer"
+       | "I-DATA" | "I_DATA"
+                              -> unary_fn PIData "i_data"
+       | "B-DATA" | "B_DATA"
+                              -> unary_fn PBData "b_data"
+       | "UN-I-DATA" | "UN_I_DATA" ->
+           expect_args "UN-I-DATA" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 let k = fresh_cont "un_i_data" in
+                 let r = fresh_var "un_i_data_result" in
+                 TLetCont (k, [r], TVar r,
+                   TPrimApp (PUnIData, [lift_data_arg data_op], k))
+             | _ -> assert false)
+       | "UN-B-DATA" | "UN_B_DATA" ->
+           expect_args "UN-B-DATA" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 let k = fresh_cont "un_b_data" in
+                 let r = fresh_var "un_b_data_result" in
+                 TLetCont (k, [r], TVar r,
+                   TPrimApp (PUnBData, [lift_data_arg data_op], k))
+             | _ -> assert false)
        | "SERIALISE-DATA" | "SERIALISE_DATA"
        | "SERIALIZE-DATA" | "SERIALIZE_DATA" ->
            expect_args "SERIALISE-DATA" 1 (fun () ->

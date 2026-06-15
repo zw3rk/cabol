@@ -593,6 +593,15 @@ theorem operands over Blaster's `quotientInteger`,
 arguments through the integer operand path and keeping nested
 integer-producing dependencies ordered. Runtime `FUNCTION` lowering
 uses the matching UPLC integer builtins for those same spellings.
+`FUNCTION I-DATA(integer)` and `FUNCTION B-DATA(bytes)` lower as raw
+`Data` theorem operands, while `FUNCTION UN-I-DATA(data)` and
+`FUNCTION UN-B-DATA(data)` lower as integer and byte-like theorem
+operands through totalized generated helpers; runtime `FUNCTION`
+lowering uses the matching UPLC Data wrapper/unwrapper builtins. The
+checked-in `blaster_data_wrapper_function_theorem_test.cabol` fixture
+keeps this path covered in generated Lean, manifest metadata, and
+focused `CabolBlaster.Spec` / `CabolBlaster.Obligations` builds when
+Lake is available.
 `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
@@ -2228,7 +2237,12 @@ dependencies.
   belongs in the relevant contract's `VERIFICATION DIVISION` /
   `BLASTER SECTION`, so `cabol compile --blaster` can regenerate the
   matching Blaster project from that `.cabol` file alone. This
-  explicitly covers the CTF contracts from the upstream repository,
+  is the required completion criterion: detached Blaster projects,
+  out-of-band proof notes, or local surrogates do not close a CTF
+  item unless the upstream challenge is also represented by a CABOL
+  source file carrying the theorem that proves its defect.
+  The todo explicitly covers the CTF contracts from the upstream
+  repository,
   not only local surrogate examples, including the upstream original
   vulnerable CTF
   challenges, currently `01_sell_nft` through `10_king_of_cardano`,

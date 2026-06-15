@@ -720,6 +720,31 @@ MAIN.
 END CONTRACT BAD-INTEGER-FUNCTION-ARITY.
 |}
 
+let test_data_wrapper_function_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected I-DATA arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-DATA-WRAPPER-FUNCTION-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-N PIC S9(18) USAGE COMP-5 VALUE 17.
+77 WS-DATA USAGE DATA.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE FUNCTION I-DATA() TO WS-DATA.
+    ACCEPT.
+END CONTRACT BAD-DATA-WRAPPER-FUNCTION-ARITY.
+|}
+
 let test_threshold_where_length_rejected _ =
   assert_compile_fails
     ~msg:"Expected threshold signature WHERE length failure"
@@ -1248,6 +1273,8 @@ let suite =
       test_append_bytes_function_alias_arity_rejected;
     "integer arithmetic FUNCTION arity rejected" >::
       test_integer_arithmetic_function_arity_rejected;
+    "data wrapper FUNCTION arity rejected" >::
+      test_data_wrapper_function_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;
