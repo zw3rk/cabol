@@ -3145,6 +3145,62 @@ require_text "$constr_data_function_manifest" "constr-data-function manifest" \
 
 echo -e "${GREEN}✓ CABOL Blaster constr-data-function theorem fixture generation${NC}"
 
+list_accessor_function_src="test/contracts/blaster_list_accessor_function_theorem_test.cabol"
+list_accessor_function_uplc="$TMPDIR/blaster_list_accessor_function_theorem_test.uplc"
+list_accessor_function_project="$TMPDIR/blaster-list-accessor-function"
+list_accessor_function_spec="$list_accessor_function_project/CabolBlaster/Spec.lean"
+list_accessor_function_theorems="$list_accessor_function_project/CabolBlaster/Theorems.lean"
+list_accessor_function_manifest="$list_accessor_function_project/manifest.json"
+
+"$CABOL" compile "$list_accessor_function_src" -o "$list_accessor_function_uplc" --blaster "$list_accessor_function_project" >/dev/null
+
+for path in \
+  "$list_accessor_function_project/lakefile.lean" \
+  "$list_accessor_function_project/lean-toolchain" \
+  "$list_accessor_function_project/CabolBlaster.lean" \
+  "$list_accessor_function_project/artifacts/blaster_list_accessor_function_theorem_test.uplc" \
+  "$list_accessor_function_project/artifacts/blaster_list_accessor_function_theorem_test.flat" \
+  "$list_accessor_function_project/artifacts/blaster_list_accessor_function_theorem_test.single-cbor.hex" \
+  "$list_accessor_function_spec" \
+  "$list_accessor_function_theorems" \
+  "$list_accessor_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster list-accessor-function"
+done
+
+require_text "$list_accessor_function_spec" "list-accessor-function Spec.lean" \
+  'def cabolDataListHead : Data -> Data' \
+  '| Data.List (head :: _) => head' \
+  'def cabolDataListTail : Data -> Data' \
+  '| Data.List (_ :: tail) => Data.List tail' \
+  'def cabolDataListNull : Data -> Bool' \
+  '| Data.List [] => true' \
+  'def cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ (ctx : ScriptContext) : Data :=' \
+  'cabolDataListHead (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp__ ctx)' \
+  'def cabolData_function_tail_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ (ctx : ScriptContext) : Data :=' \
+  'cabolDataListTail (cabolData_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp__ ctx)'
+
+reject_text "$list_accessor_function_spec" "list-accessor-function Spec.lean" \
+  'opaque cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___'
+
+require_text "$list_accessor_function_theorems" "list-accessor-function Theorems.lean" \
+  'theorem list_accessor_function_operands_are_actionable' \
+  'CURRENT-REDEEMER IS FUNCTION HEAD-LIST(FUNCTION LIST-DATA(BENEFICIARY-PKH, FUNCTION I-DATA(DEADLINE-TIMESTAMP))) AND CURRENT-DATUM IS FUNCTION TAIL-LIST(FUNCTION LIST-DATA(BENEFICIARY-PKH, FUNCTION I-DATA(DEADLINE-TIMESTAMP))) AND FUNCTION NULL-LIST(FUNCTION TAIL-LIST(FUNCTION LIST-DATA(BENEFICIARY-PKH))) IS TRUE THEN SCRIPT ACCEPTS' \
+  'cabolCurrentRedeemerIs (cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ ctx) ctx' \
+  'cabolCurrentDatumIs (cabolData_function_tail_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___ ctx) ctx' \
+  'cabolBoolHolds (cabolDataListNull (cabolData_function_tail_list_function_list_data_beneficiary_pkh__ ctx))' \
+  'isSuccessful (applied_blaster_list_accessor_function_theorem_test.prop ctx)'
+
+require_text "$list_accessor_function_manifest" "list-accessor-function manifest" \
+  '"contract": "BLASTER-LIST-ACCESSOR-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_list_accessor_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_list_accessor_function_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "CURRENT-REDEEMER IS FUNCTION HEAD-LIST(FUNCTION LIST-DATA(BENEFICIARY-PKH, FUNCTION I-DATA(DEADLINE-TIMESTAMP))) AND CURRENT-DATUM IS FUNCTION TAIL-LIST(FUNCTION LIST-DATA(BENEFICIARY-PKH, FUNCTION I-DATA(DEADLINE-TIMESTAMP))) AND FUNCTION NULL-LIST(FUNCTION TAIL-LIST(FUNCTION LIST-DATA(BENEFICIARY-PKH))) IS TRUE THEN SCRIPT ACCEPTS"' \
+  '"leanName": "list_accessor_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster list-accessor-function theorem fixture generation${NC}"
+
 integer_to_bytestring_function_src="test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol"
 integer_to_bytestring_function_uplc="$TMPDIR/blaster_integer_to_bytestring_function_theorem_test.uplc"
 integer_to_bytestring_function_project="$TMPDIR/blaster-integer-to-bytestring-function"
@@ -16852,6 +16908,10 @@ echo -e "${GREEN}✓ Blaster Lake list-data-function spec/obligations build${NC}
 run_lake_project_targets "$constr_data_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake constr-data-function spec/obligations build${NC}"
+
+run_lake_project_targets "$list_accessor_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake list-accessor-function spec/obligations build${NC}"
 
 run_lake_project_targets "$integer_to_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

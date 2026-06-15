@@ -9,8 +9,9 @@ let rec contains_primop primop = function
       contains_primop primop e1 || contains_primop primop e2
   | Cps_ast.TLetCont (_, _, e1, e2) ->
       contains_primop primop e1 || contains_primop primop e2
-  | Cps_ast.TIf (_, t, f) ->
-      contains_primop primop t || contains_primop primop f
+  | Cps_ast.TIf (c, t, f) ->
+      contains_primop primop c || contains_primop primop t
+      || contains_primop primop f
   | Cps_ast.TApp (fn, args) ->
       contains_primop primop fn || List.exists (contains_primop primop) args
   | Cps_ast.TContApp (_, args) ->
@@ -715,6 +716,61 @@ END CONTRACT test-constr-data-function.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_list_accessors_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-list-accessor-functions.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-N PIC S9(18) USAGE COMP-5 VALUE 17.
+77 WS-BYTES PIC X(8).
+77 WS-LIST USAGE DATA.
+77 WS-HEAD USAGE DATA.
+77 WS-TAIL USAGE DATA.
+77 WS-EMPTY PIC X(1).
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION LIST-DATA(WS-N, WS-BYTES) TO WS-LIST.
+        MOVE FUNCTION HEAD-LIST(WS-LIST) TO WS-HEAD.
+        MOVE FUNCTION TAIL-LIST(WS-LIST) TO WS-TAIL.
+        IF FUNCTION NULL-LIST(WS-TAIL)
+           MOVE "Y" TO WS-EMPTY
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-list-accessor-functions.
+|} in
+  match Parse.parse_string ~filename:"test_list_accessor_functions.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let expected =
+        [
+          (Cps_ast.PListData, "LIST-DATA or TAIL-LIST");
+          (Cps_ast.PUnListData, "list accessors");
+          (Cps_ast.PHeadList, "HEAD-LIST");
+          (Cps_ast.PTailList, "TAIL-LIST");
+          (Cps_ast.PNullList, "NULL-LIST");
+        ]
+      in
+      List.iter
+        (fun (primop, label) ->
+          assert_bool
+            (Printf.sprintf "FUNCTION %s should lower to the list builtin" label)
+            (contains_primop primop cps.body))
+        expected
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -735,6 +791,8 @@ let suite =
       test_function_data_wrappers_cps;
     "test_function_constr_data_cps" >::
       test_function_constr_data_cps;
+    "test_function_list_accessors_cps" >::
+      test_function_list_accessors_cps;
   ]
 
 let () =

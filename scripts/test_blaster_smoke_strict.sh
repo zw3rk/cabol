@@ -155,6 +155,12 @@ build_smoke \
   "$TMPDIR/blaster-constr-data-function-smoke"
 
 build_smoke \
+  "list-accessor-function" \
+  "$REPO_ROOT/test/contracts/blaster_list_accessor_function_theorem_test.cabol" \
+  "blaster_list_accessor_function_theorem_test" \
+  "$TMPDIR/blaster-list-accessor-function-smoke"
+
+build_smoke \
   "integer-bool-function-predicate" \
   "$REPO_ROOT/test/contracts/blaster_integer_bool_function_predicate_theorem_test.cabol" \
   "blaster_integer_bool_function_predicate_theorem_test" \

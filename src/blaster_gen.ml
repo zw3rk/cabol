@@ -1557,6 +1557,21 @@ let is_constr_data_function_name name =
   | "CONSTR-DATA" | "CONSTR_DATA" -> true
   | _ -> false
 
+let is_head_list_function_name name =
+  match String.uppercase_ascii name with
+  | "HEAD-LIST" | "HEAD_LIST" -> true
+  | _ -> false
+
+let is_tail_list_function_name name =
+  match String.uppercase_ascii name with
+  | "TAIL-LIST" | "TAIL_LIST" -> true
+  | _ -> false
+
+let is_null_list_function_name name =
+  match String.uppercase_ascii name with
+  | "NULL-LIST" | "NULL_LIST" -> true
+  | _ -> false
+
 let is_un_i_data_function_name name =
   match String.uppercase_ascii name with
   | "UN-I-DATA" | "UN_I_DATA" -> true
@@ -2373,6 +2388,20 @@ let lean_bls_bool_except_expr name args =
          name)
 
 let lean_bool_function_prop_expr name args expected =
+  if is_null_list_function_name name then
+    match args with
+    | [arg] ->
+        let bool_expr =
+          Printf.sprintf "cabolDataListNull (%s)" (lean_data_operand arg)
+        in
+        if expected then Printf.sprintf "cabolBoolHolds (%s)" bool_expr
+        else Printf.sprintf "if %s then False else True" bool_expr
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 1 argument when used as a boolean theorem predicate"
+             name)
+  else
   match (is_test_bit_bytestring_function_name name,
          lean_bool_bytestring_function_name name,
          lean_bool_integer_function_name name,
@@ -2891,6 +2920,24 @@ let lean_data_function_expr program name args =
         failwith
           (Printf.sprintf
              "Blaster theorem FUNCTION %s expects 2 arguments when used as a Data theorem operand"
+             name)
+  else if is_head_list_function_name name then
+    match args with
+    | [arg] ->
+        Printf.sprintf "cabolDataListHead (%s)" (lean_data_operand arg)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 1 argument when used as a Data theorem operand"
+             name)
+  else if is_tail_list_function_name name then
+    match args with
+    | [arg] ->
+        Printf.sprintf "cabolDataListTail (%s)" (lean_data_operand arg)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 1 argument when used as a Data theorem operand"
              name)
   else if is_data_constr_field_data_function_name name then
     lean_data_constr_field_data_expr name args
@@ -3649,6 +3696,9 @@ let unique xs =
 let placeholders_for_predicate ~program = function
   | BlasterFunctionBoolIs (operand, _) ->
       (match operand with
+       | OpFunctionCall (name, [arg])
+         when is_null_list_function_name name ->
+           ([], [], [], [], [], [], data_placeholders_of_operand arg)
        | OpFunctionCall (name, [bytes_arg; index])
          when is_test_bit_bytestring_function_name name ->
            ([], bytes_placeholders_of_operand bytes_arg, [],
@@ -4401,6 +4451,22 @@ let rec function_argument_placeholders operands =
                     integer_placeholders_of_operand tag
                     @ nested_ints @ ints,
                     data_placeholders_of_operand fields
+                    @ nested_datas @ datas)
+               | _ ->
+                   (nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    nested_datas @ datas))
+          | OpFunctionCall (name, args)
+            when is_head_list_function_name name
+              || is_tail_list_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [arg] ->
+                   (nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    data_placeholders_of_operand arg
                     @ nested_datas @ datas)
                | _ ->
                    (nested_bytes @ bytes,
@@ -6050,6 +6116,17 @@ let rec validate_raw_data_operand program theorem operand =
                 "operand %s is used as Data, but FUNCTION %s expects 2 arguments when used as a Data theorem operand"
                 (show_operand operand)
                 name))
+  | OpFunctionCall (name, args)
+    when is_head_list_function_name name
+      || is_tail_list_function_name name ->
+      (match args with
+       | [arg] -> validate_raw_data_operand program theorem arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as Data, but FUNCTION %s expects 1 argument when used as a Data theorem operand"
+                (show_operand operand)
+                name))
   | OpFunctionCall (name, _)
     when is_byte_theorem_operand_function_name name ->
       validate_bytes_operand program theorem operand
@@ -6192,6 +6269,16 @@ let validate_bls_bool_function_operand program theorem operand name args =
 
 let validate_bool_function_operand program theorem operand =
   match operand with
+  | OpFunctionCall (name, args)
+    when is_null_list_function_name name ->
+      (match args with
+       | [arg] -> validate_raw_data_operand program theorem arg
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 1 argument"
+                (show_operand operand)
+                name))
   | OpFunctionCall (name, args)
     when is_test_bit_bytestring_function_name name ->
       (match args with
@@ -6827,7 +6914,9 @@ let spec_source ~program =
            || is_i_data_function_name name
            || is_b_data_function_name name
            || is_list_data_function_name name
-           || is_constr_data_function_name name ->
+           || is_constr_data_function_name name
+           || is_head_list_function_name name
+           || is_tail_list_function_name name ->
         true
     | _ -> false
   in
@@ -7723,6 +7812,20 @@ def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
 def cabolDataListFields : Data -> List Data
   | Data.List fields => fields
   | _ => []
+
+def cabolDataListHead : Data -> Data
+  | Data.List (head :: _) => head
+  | _ => Data.Constr 0 []
+
+def cabolDataListTail : Data -> Data
+  | Data.List (_ :: tail) => Data.List tail
+  | Data.List [] => Data.List []
+  | _ => Data.List []
+
+def cabolDataListNull : Data -> Bool
+  | Data.List [] => true
+  | Data.List (_ :: _) => false
+  | _ => true
 
 def cabolUnIData : Data -> Integer
   | Data.I value => value

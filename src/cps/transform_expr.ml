@@ -701,6 +701,15 @@ and transform_operand ctx = function
         in
         lift_all args []
       in
+      let with_unlisted_data label data_op body_with_list =
+        let data = fresh_var (label ^ "_data") in
+        let list = fresh_var (label ^ "_list") in
+        let k_unlist = fresh_cont (label ^ "_unlist") in
+        TLet (data, lift_data_arg data_op,
+          TLetCont (k_unlist, [list],
+            body_with_list list,
+            TPrimApp (PUnListData, [TVar data], k_unlist)))
+      in
       let expect_args label expected body =
         if List.length args = expected then body ()
         else
@@ -864,6 +873,40 @@ and transform_operand ctx = function
                          [transform_operand ctx tag_op; TVar fields],
                          k_constr),
                        TPrimApp (PUnListData, [TVar fields_data], k_unlist))))
+             | _ -> assert false)
+       | "HEAD-LIST" | "HEAD_LIST" ->
+           expect_args "HEAD-LIST" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 with_unlisted_data "head_list" data_op (fun list ->
+                   let k = fresh_cont "head_list" in
+                   let r = fresh_var "head_list_result" in
+                   TLetCont (k, [r], TVar r,
+                     TPrimApp (PHeadList, [TVar list], k)))
+             | _ -> assert false)
+       | "TAIL-LIST" | "TAIL_LIST" ->
+           expect_args "TAIL-LIST" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 with_unlisted_data "tail_list" data_op (fun list ->
+                   let k_tail = fresh_cont "tail_list" in
+                   let k_data = fresh_cont "tail_list_data" in
+                   let tail = fresh_var "tail_list_result" in
+                   let data = fresh_var "tail_list_data_result" in
+                   TLetCont (k_data, [data], TVar data,
+                     TLetCont (k_tail, [tail],
+                       TPrimApp (PListData, [TVar tail], k_data),
+                       TPrimApp (PTailList, [TVar list], k_tail))))
+             | _ -> assert false)
+       | "NULL-LIST" | "NULL_LIST" ->
+           expect_args "NULL-LIST" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 with_unlisted_data "null_list" data_op (fun list ->
+                   let k = fresh_cont "null_list" in
+                   let r = fresh_var "null_list_result" in
+                   TLetCont (k, [r], TVar r,
+                     TPrimApp (PNullList, [TVar list], k)))
              | _ -> assert false)
        | "UN-I-DATA" | "UN_I_DATA" ->
            expect_args "UN-I-DATA" 1 (fun () ->
