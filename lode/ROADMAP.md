@@ -571,6 +571,12 @@ pubkey-hash, policy-id, and token-name arguments before Lean
 generation. The `value-paid-to-pubkey-function-accepts` strict smoke
 selector covers the predicate-implies-accepts direction for this
 operand and reaches Blaster `Valid` under Lake. `FUNCTION
+COUNT-SIGNATURES-IN(present-flag, signer, ...)` lowers as an integer
+theorem operand and runtime `MOVE FUNCTION` expression using the same
+present/signer pair shape as `CALL "count-signatures-in"`; theorem
+generation validates non-empty even arity, integer present flags, and
+`PubKeyHash` signer operands, and the `count-signatures-in-function`
+strict smoke selector reaches Blaster `Valid` under Lake. `FUNCTION
 SUM-INPUT-VALUE-AT-ADDRESS(address, policy, name)` and `FUNCTION
 SUM-OUTPUT-VALUE-AT-ADDRESS(address, policy, name)` lower as integer
 theorem operands over matching input/output address asset totals, and
@@ -777,6 +783,7 @@ bank 13 almost-there cheque-id defect
 input-UTxO, inputs-at-script datum-field, reference-input-UTxO,
 inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
 threshold signatures, threshold-signatures predicate-accepts,
+count-signatures-in-function,
 transaction fee, transaction-fee accepts,
 transaction-fee compare-accepts,
 transaction-fee upper-bound-accepts,

@@ -1667,6 +1667,44 @@ MAIN.
 END CONTRACT BLASTER-THEOREM-TEST.
 |}
 
+let count_signatures_in_function_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MULTISIG-DATUM.
+   05 PRESENT-0 PIC S9(18) USAGE COMP-5.
+   05 SIGNER-0 PIC X(56).
+   05 PRESENT-1 PIC S9(18) USAGE COMP-5.
+   05 SIGNER-1 PIC X(56).
+01 MULTISIG-REDEEMER.
+   05 FILLER PIC X(1).
+01 MULTISIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM COUNT-SIGNATURES-IN-FUNCTION-OPERAND-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS NOT LESS THAN
+        FUNCTION COUNT-SIGNATURES-IN(
+           PRESENT-0 OF MULTISIG-DATUM,
+           SIGNER-0 OF MULTISIG-DATUM,
+           PRESENT-1 OF MULTISIG-DATUM,
+           SIGNER-1 OF MULTISIG-DATUM)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
+|}
+
 let signature_bool_function_predicate_theorem_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -2759,6 +2797,75 @@ THEOREM ADDRESS-INPUT-COUNT-ARITY-IS-ACTIONABLE.
    IF TRANSACTION FEE IS LESS THAN
         FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
            SELLER-ADDRESS)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
+|}
+
+let count_signatures_in_odd_arity_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MULTISIG-DATUM.
+   05 PRESENT-0 PIC S9(18) USAGE COMP-5.
+   05 SIGNER-0 PIC X(56).
+01 MULTISIG-REDEEMER.
+   05 FILLER PIC X(1).
+01 MULTISIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM COUNT-SIGNATURES-IN-ODD-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS NOT LESS THAN
+        FUNCTION COUNT-SIGNATURES-IN(
+           PRESENT-0 OF MULTISIG-DATUM,
+           SIGNER-0 OF MULTISIG-DATUM,
+           PRESENT-0 OF MULTISIG-DATUM)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BLASTER-THEOREM-TEST.
+|}
+
+let count_signatures_in_bad_signer_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MULTISIG-DATUM.
+   05 PRESENT-0 PIC S9(18) USAGE COMP-5.
+   05 BAD-SIGNER PIC S9(18) USAGE COMP-5.
+01 MULTISIG-REDEEMER.
+   05 FILLER PIC X(1).
+01 MULTISIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM COUNT-SIGNATURES-IN-BAD-SIGNER-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS NOT LESS THAN
+        FUNCTION COUNT-SIGNATURES-IN(
+           PRESENT-0 OF MULTISIG-DATUM,
+           BAD-SIGNER OF MULTISIG-DATUM)
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -13981,6 +14088,36 @@ let test_generator_lowers_address_value_function_theorem_operands _ =
   assert_not_contains spec
     "opaque cabolInteger_function_sum_input_value_at_address_seller_address__expected_policy_id_of_spend_datum__expected_asset_name_of_spend_datum_"
 
+let test_generator_lowers_count_signatures_in_function_theorem_operand _ =
+  let program =
+    parse count_signatures_in_function_theorem_operand_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_count_signatures_in_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "def cabolCountSignaturesIn\n    (pairs : List (Integer × PubKeyHash))\n    (txInfo : TxInfo) : Integer :=";
+  assert_contains spec
+    "if PlutusCore.Integer.equalsInteger present 1 then";
+  assert_contains spec
+    "def cabolInteger_function_count_signatures_in_present_0_of_multisig_datum__signer_0_of_multisig_datum__present_1_of_multisig_datum__signer_1_of_multisig_datum_ (ctx : ScriptContext) : Integer :=\n  cabolCountSignaturesIn [(cabolInteger_present_0_of_multisig_datum ctx, cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolInteger_present_1_of_multisig_datum ctx, cabolPubKeyHash_signer_1_of_multisig_datum ctx)] ctx.scriptContextTxInfo";
+  assert_contains lean
+    "theorem count_signatures_in_function_operand_is_actionable";
+  assert_contains lean
+    "TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-SIGNATURES-IN(PRESENT-0 OF MULTISIG-DATUM, SIGNER-0 OF MULTISIG-DATUM, PRESENT-1 OF MULTISIG-DATUM, SIGNER-1 OF MULTISIG-DATUM) THEN SCRIPT ACCEPTS";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_count_signatures_in_present_0_of_multisig_datum__signer_0_of_multisig_datum__present_1_of_multisig_datum__signer_1_of_multisig_datum_ ctx) ctx";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolInteger_function_count_signatures_in_present_0_of_multisig_datum__signer_0_of_multisig_datum__present_1_of_multisig_datum__signer_1_of_multisig_datum_";
+  assert_not_contains spec
+    "opaque cabolPubKeyHash_signer_0_of_multisig_datum"
+
 let test_generator_lowers_signature_bool_function_theorem_predicates _ =
   let program =
     parse signature_bool_function_predicate_theorem_contract
@@ -14603,6 +14740,22 @@ let test_generator_rejects_address_input_count_arity_theorem_operand _ =
   let program = parse address_input_count_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem ADDRESS-INPUT-COUNT-ARITY-IS-ACTIONABLE: operand FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(SELLER-ADDRESS) is used as Integer, but FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_count_signatures_in_odd_arity_theorem_operand _ =
+  let program =
+    parse count_signatures_in_odd_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem COUNT-SIGNATURES-IN-ODD-ARITY-IS-ACTIONABLE: operand FUNCTION COUNT-SIGNATURES-IN(PRESENT-0 OF MULTISIG-DATUM, SIGNER-0 OF MULTISIG-DATUM, PRESENT-0 OF MULTISIG-DATUM) is used as Integer, but FUNCTION COUNT-SIGNATURES-IN expects an even number of arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_count_signatures_in_bad_signer_theorem_operand _ =
+  let program =
+    parse count_signatures_in_bad_signer_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem field BAD-SIGNER OF MULTISIG-DATUM is used as PubKeyHash, but field is integer (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_value_of_mint_asset_arity_theorem_operand _ =
@@ -18913,6 +19066,8 @@ let suite =
       test_generator_lowers_list_accessor_function_theorem_operands;
     "generator_lowers_address_value_function_theorem_operands" >::
       test_generator_lowers_address_value_function_theorem_operands;
+    "generator_lowers_count_signatures_in_function_theorem_operand" >::
+      test_generator_lowers_count_signatures_in_function_theorem_operand;
     "generator_lowers_signature_bool_function_theorem_predicates" >::
       test_generator_lowers_signature_bool_function_theorem_predicates;
     "generator_lowers_bls_bool_function_theorem_predicates" >::
@@ -19055,6 +19210,10 @@ let suite =
       test_generator_rejects_address_count_arity_theorem_operand;
     "generator_rejects_address_input_count_arity_theorem_operand" >::
       test_generator_rejects_address_input_count_arity_theorem_operand;
+    "generator_rejects_count_signatures_in_odd_arity_theorem_operand" >::
+      test_generator_rejects_count_signatures_in_odd_arity_theorem_operand;
+    "generator_rejects_count_signatures_in_bad_signer_theorem_operand" >::
+      test_generator_rejects_count_signatures_in_bad_signer_theorem_operand;
     "generator_rejects_value_of_mint_asset_arity_theorem_operand" >::
       test_generator_rejects_value_of_mint_asset_arity_theorem_operand;
     "generator_rejects_value_of_mint_asset_bad_name_theorem_operand" >::

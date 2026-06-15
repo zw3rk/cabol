@@ -49,6 +49,88 @@ let extract_txinfo_field txinfo_var idx result_var body =
   unpack_constr_fields txinfo_var fields_var
     (access_field_at fields_var idx result_var body)
 
+(** count-signatures-in: count enabled signer/present pairs whose
+    signer appears in txInfo.signatories. If a pair is enabled but the
+    signer is absent, reject, matching the CALL helper semantics. *)
+let count_signatures_in_lookup ctx pairs =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let sig_data = fresh_var "csi_sig_data" in
+  let sig_list = fresh_var "csi_sig_list" in
+  let initial_count = fresh_var "csi_count" in
+  let one_v = fresh_var "csi_one" in
+
+  let signature_present_lookup sig_list_var signer_term =
+    let self_name = "csi_self" in
+    let sigs_param = fresh_var "csi_sigs" in
+    let pkh_param = fresh_var "csi_pkh" in
+    let check_fn = fresh_var "csi_check" in
+    let check_body =
+      let k_null = fresh_cont "csi_null" in
+      let is_empty = fresh_var "csi_empty" in
+      let k_head = fresh_cont "csi_head" in
+      let current_sig = fresh_var "csi_current" in
+      let k_cmp = fresh_cont "csi_cmp" in
+      let is_match = fresh_var "csi_match" in
+      let k_tail = fresh_cont "csi_tail" in
+      let rest_sigs = fresh_var "csi_rest" in
+      TLetCont (k_null, [is_empty],
+        TIf (TVar is_empty,
+          mk_value (VBool false),
+          TLetCont (k_head, [current_sig],
+            TLetCont (k_cmp, [is_match],
+              TIf (TVar is_match,
+                mk_value (VBool true),
+                TLetCont (k_tail, [rest_sigs],
+                  TApp (TVar self_name, [TVar rest_sigs; TVar pkh_param]),
+                  TPrimApp (PTailList, [TVar sigs_param], k_tail))),
+              TPrimApp (PEqualsData,
+                [TVar current_sig; TVar pkh_param], k_cmp)),
+            TPrimApp (PHeadList, [TVar sigs_param], k_head))),
+        TPrimApp (PNullList, [TVar sigs_param], k_null))
+    in
+    TLet (check_fn,
+      TApp (mk_value (VBuiltin "fix"), [
+        TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
+          TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
+            TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
+              check_body])])])]),
+      TApp (mk_var check_fn, [TVar sig_list_var; signer_term]))
+  in
+
+  let rec count_pairs acc_var = function
+    | [] -> TVar acc_var
+    | (present_term, signer_term) :: rest ->
+        let present_var = fresh_var "csi_present" in
+        TLet (present_var, present_term,
+          let k_eq = fresh_cont "csi_present_eq" in
+          let is_present = fresh_var "csi_is_present" in
+          let continue_without_count = count_pairs acc_var rest in
+          let count_after_validation =
+            let k_add = fresh_cont "csi_add" in
+            let next_acc = fresh_var "csi_count" in
+            TLetCont (k_add, [next_acc],
+              count_pairs next_acc rest,
+              TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))
+          in
+          let is_signed = fresh_var "csi_found" in
+          TLetCont (k_eq, [is_present],
+            TIf (TVar is_present,
+              TLet (is_signed,
+                signature_present_lookup sig_list signer_term,
+                TIf (TVar is_signed,
+                  count_after_validation,
+                  TError "Signature not found")),
+              continue_without_count),
+            TPrimApp (PEq, [TVar present_var; TVar one_v], k_eq)))
+  in
+
+  extract_txinfo_field txinfo_var
+    Cabol_common.Plutus_v3.TxInfo.signatories sig_data
+    (bind_primop PUnListData [TVar sig_data] sig_list
+      (TLet (one_v, mk_value (VInt 1),
+        TLet (initial_count, mk_value (VInt 0),
+          count_pairs initial_count pairs))))
+
 (** Look up the FIELD-INDEX (txInfo field position) declared for a
     top-level subordinate name across all LINKAGE records. Returns
     [None] when the identifier is not a FIELD-INDEX subordinate —

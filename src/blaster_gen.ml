@@ -1602,6 +1602,19 @@ let is_value_paid_to_pubkey_function_name name =
   | "VALUE-PAID-TO-PUBKEY" | "VALUE_PAID_TO_PUBKEY" -> true
   | _ -> false
 
+let is_count_signatures_in_function_name name =
+  match String.uppercase_ascii name with
+  | "COUNT-SIGNATURES-IN" | "COUNT_SIGNATURES_IN" -> true
+  | _ -> false
+
+let rec count_signature_pairs_of_args = function
+  | [] -> Some []
+  | present :: signer :: rest ->
+      Option.map
+        (fun pairs -> (present, signer) :: pairs)
+        (count_signature_pairs_of_args rest)
+  | _ -> None
+
 let is_value_asset_function_name name =
   is_value_of_mint_asset_function_name name
   || is_value_of_output_asset_function_name name
@@ -2697,6 +2710,30 @@ let lean_integer_function_expr program name args =
           (Printf.sprintf
              "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
              name)
+  end else if is_count_signatures_in_function_name name then begin
+    match count_signature_pairs_of_args args with
+    | Some (_ :: _ as pairs) ->
+        let pair_exprs =
+          pairs
+          |> List.map (fun (present, signer) ->
+               Printf.sprintf "(%s, %s)"
+                 (lean_integer_operand present)
+                 (lean_pubkey_operand signer))
+          |> String.concat ", "
+        in
+        Printf.sprintf
+          "cabolCountSignaturesIn [%s] ctx.scriptContextTxInfo"
+          pair_exprs
+    | Some [] ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects at least one present-flag/signer pair when used as an integer theorem operand"
+             name)
+    | None ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects an even number of arguments when used as an integer theorem operand"
+             name)
   end else if is_count_tx_at_script_function_name name then begin
     match args with
     | [script_hash] ->
@@ -2918,6 +2955,7 @@ let is_integer_theorem_operand_function_name name =
   || is_value_of_mint_asset_function_name name
   || is_value_spent_of_asset_function_name name
   || is_value_paid_to_pubkey_function_name name
+  || is_count_signatures_in_function_name name
   || is_count_tx_at_script_function_name name
   || is_sum_value_at_script_function_name name
   || is_sum_output_value_at_address_function_name name
@@ -4301,6 +4339,23 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
+            when is_count_signatures_in_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              let present_ints =
+                match count_signature_pairs_of_args args with
+                | Some pairs ->
+                    List.concat_map
+                      (fun (present, _) ->
+                         integer_placeholders_of_operand present)
+                      pairs
+                | None -> []
+              in
+              (nested_bytes @ bytes,
+               present_ints @ nested_ints @ ints,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
             when is_sum_value_at_script_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -4755,6 +4810,18 @@ let rec function_argument_pubkey_placeholders operands =
                      | operand -> [operand])
                     @ nested_pkhs @ pkhs
                 | _ -> nested_pkhs @ pkhs
+              else if is_count_signatures_in_function_name name then
+                match count_signature_pairs_of_args args with
+                | Some pairs ->
+                    let signer_pkhs =
+                      pairs
+                      |> List.filter_map (fun (_, signer) ->
+                           match signer with
+                           | OpLiteral _ | OpInteger _ -> None
+                           | operand -> Some operand)
+                    in
+                    signer_pkhs @ nested_pkhs @ pkhs
+                | None -> nested_pkhs @ pkhs
               else
                 nested_pkhs @ pkhs
           | _ -> pkhs)
@@ -6148,6 +6215,26 @@ and validate_integer_operand program theorem operand =
             fail_theorem_operand_validation theorem
               (Printf.sprintf
                  "operand %s is used as Integer, but FUNCTION %s expects 3 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if is_count_signatures_in_function_name name then begin
+        match count_signature_pairs_of_args args with
+        | Some (_ :: _ as pairs) ->
+            List.iter
+              (fun (present, signer) ->
+                 validate_integer_operand program theorem present;
+                 validate_function_pubkey signer)
+              pairs
+        | Some [] ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects at least one present-flag/signer pair when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+        | None ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects an even number of arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
       end else if is_count_tx_at_script_function_name name then begin
@@ -9016,6 +9103,24 @@ def cabolTransactionSignedByCount
   | signer :: rest =>
       (if txSignedBy signer txInfo then 1 else 0)
       + cabolTransactionSignedByCount rest txInfo
+
+def cabolCountSignaturesIn
+    (pairs : List (Integer × PubKeyHash))
+    (txInfo : TxInfo) : Integer :=
+  match pairs with
+  | [] => 0
+  | (present, signer) :: rest =>
+      let restCount := cabolCountSignaturesIn rest txInfo
+      if PlutusCore.Integer.equalsInteger present 1 then
+        if txSignedBy signer txInfo then
+          if PlutusCore.Integer.lessThanInteger restCount 0 then
+            -1
+          else
+            1 + restCount
+        else
+          -1
+      else
+        restCount
 
 %s
 |}

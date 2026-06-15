@@ -838,6 +838,60 @@ END CONTRACT test-address-value-helper-functions.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_count_signatures_in_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-count-signatures-in-function.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-SIGNER-COUNT PIC S9(18) USAGE COMP-5.
+LINKAGE SECTION.
+01 MULTISIG-DATUM.
+   05 PRESENT-0 PIC S9(18) USAGE COMP-5.
+   05 SIGNER-0 PIC X(56).
+   05 PRESENT-1 PIC S9(18) USAGE COMP-5.
+   05 SIGNER-1 PIC X(56).
+01 MULTISIG-REDEEMER.
+   05 FILLER PIC X(1).
+01 MULTISIG-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION COUNT-SIGNATURES-IN(
+           PRESENT-0 OF MULTISIG-DATUM,
+           SIGNER-0 OF MULTISIG-DATUM,
+           PRESENT-1 OF MULTISIG-DATUM,
+           SIGNER-1 OF MULTISIG-DATUM)
+           TO WS-SIGNER-COUNT.
+        ACCEPT.
+
+END CONTRACT test-count-signatures-in-function.
+|} in
+  match Parse.parse_string ~filename:"test_count_signatures_in_function.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let expected =
+        [
+          (Cps_ast.PUnListData, "signatory list decoding");
+          (Cps_ast.PEqualsData, "signer equality");
+          (Cps_ast.PEq, "present flag equality");
+          (Cps_ast.PAdd, "signature count accumulation");
+        ]
+      in
+      List.iter
+        (fun (primop, label) ->
+          assert_bool
+            (Printf.sprintf
+               "COUNT-SIGNATURES-IN FUNCTION should lower %s"
+               label)
+            (contains_primop primop cps.body))
+        expected
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -862,6 +916,8 @@ let suite =
       test_function_list_accessors_cps;
     "test_function_address_value_helpers_cps" >::
       test_function_address_value_helpers_cps;
+    "test_function_count_signatures_in_cps" >::
+      test_function_count_signatures_in_cps;
   ]
 
 let () =

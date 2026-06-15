@@ -571,6 +571,21 @@ Current 2026-06-05 syntax / maintenance round:
     built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
     build reported `✅ Valid`.
+    `FUNCTION COUNT-SIGNATURES-IN(present-flag, signer, ...)` now
+    lowers as an integer theorem operand and as a runtime
+    `MOVE FUNCTION` expression using the same present/signer pair
+    semantics as `CALL "count-signatures-in"`. Blaster validates that
+    the argument list is non-empty and even, validates present flags as
+    integers and signers as `PubKeyHash`, emits decoded signer helpers
+    instead of opaques, and models an enabled-but-unsigned signer as
+    `-1` so threshold comparisons do not accidentally ignore the
+    runtime rejection path. The `count-signatures-in-function` strict
+    smoke selector covers generated Lean and full proof builds.
+    Verified 2026-06-15:
+    `BLASTER_SMOKE_CASES=count-signatures-in-function make test-blaster-smoke-strict`
+    built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+    build reported `✅ Valid`.
     `FUNCTION SUM-INPUT-VALUE-AT-ADDRESS(address, policy, name)` and
     `FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(address, policy, name)`
     lower as integer theorem operands over resolved inputs or outputs
@@ -683,6 +698,7 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed input-UTxO, inputs-at-script datum-field,
     inputs-at-script datum-from, inputs-at-address count/lovelace/asset,
     threshold signatures, threshold-signatures predicate-accepts,
+    count-signatures-in-function,
     transaction fee, transaction-fee accepts,
     transaction-fee compare-accepts,
     transaction-fee upper-bound-accepts,

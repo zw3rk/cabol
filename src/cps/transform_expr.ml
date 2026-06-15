@@ -1000,6 +1000,29 @@ and transform_operand ctx = function
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
              | _ -> assert false)
+       | "COUNT-SIGNATURES-IN" | "COUNT_SIGNATURES_IN" ->
+           let rec pairs_of_args = function
+             | [] -> []
+             | present :: signer :: rest ->
+                 (present, signer) :: pairs_of_args rest
+             | _ ->
+                 Error.raise (UnsupportedPattern
+                   "FUNCTION COUNT-SIGNATURES-IN expects an even \
+                    number of arguments: present-flag/signer pairs")
+           in
+           if args = [] then
+             Error.raise (UnsupportedPattern
+               "FUNCTION COUNT-SIGNATURES-IN expects at least one \
+                present-flag/signer pair")
+           else
+             let pairs =
+               pairs_of_args args
+               |> List.map (fun (present_op, signer_op) ->
+                    (unwrap_integer_arg_if_linkage present_op
+                       (transform_operand ctx present_op),
+                     lift_data_arg signer_op))
+             in
+             Transform_v3_helpers.count_signatures_in_lookup ctx pairs
        | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" ->
            expect_args "VALUE-SPENT-OF-ASSET" 2 (fun () ->
              match args with

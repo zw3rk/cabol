@@ -1012,7 +1012,7 @@ and count_signatures_in ctx call =
           "count-signatures-in requires an even number of USING \
            operands: present-flag/signer pairs")
   in
-  let operand_as_int_var op body =
+  let operand_as_int_term op =
     let op_node =
       Cabol_common.Ast.{
         loc = dummy_loc;
@@ -1023,82 +1023,20 @@ and count_signatures_in ctx call =
     TLet (raw, Transform_expr.transform_operand ctx op,
       Transform_expr.maybe_unwrap_int
         (Transform_expr.is_linkage_field_expr ctx op_node)
-        raw body)
-  in
-  let signature_present_lookup sig_list_var signer_op =
-    let pkh_to_check = Transform_expr.lift_operand_to_data ctx signer_op in
-    let self_name = "self" in
-    let sigs_param = fresh_var "sigs" in
-    let pkh_param = fresh_var "pkh" in
-    let check_fn = fresh_var "count_sig_check" in
-    let check_body =
-      let k_null = fresh_cont "sig_null" in
-      let is_empty = fresh_var "sig_empty" in
-      let k_head = fresh_cont "sig_head" in
-      let current_sig = fresh_var "sig_current" in
-      let k_cmp = fresh_cont "sig_cmp" in
-      let is_match = fresh_var "sig_match" in
-      let k_tail = fresh_cont "sig_tail" in
-      let rest_sigs = fresh_var "sig_rest" in
-      TLetCont (k_null, [is_empty],
-        TIf (TVar is_empty,
-          mk_value (VBool false),
-          TLetCont (k_head, [current_sig],
-            TLetCont (k_cmp, [is_match],
-              TIf (TVar is_match,
-                mk_value (VBool true),
-                TLetCont (k_tail, [rest_sigs],
-                  TApp (TVar self_name, [TVar rest_sigs; TVar pkh_param]),
-                  TPrimApp (PTailList, [TVar sigs_param], k_tail))),
-              TPrimApp (PEqualsData, [TVar current_sig; TVar pkh_param], k_cmp)),
-            TPrimApp (PHeadList, [TVar sigs_param], k_head))),
-        TPrimApp (PNullList, [TVar sigs_param], k_null))
-    in
-    TLet (check_fn,
-      TApp (mk_value (VBuiltin "fix"), [
-        TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
-          TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
-            TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
-              check_body])])])]),
-      TApp (mk_var check_fn, [TVar sig_list_var; pkh_to_check]))
+        raw
+        (fun present_ref -> TVar present_ref))
   in
   match call.using_params, call.returning with
   | params, Some result when params <> [] ->
-      let pairs = pairs_of_params params in
-      let txinfo = Transform_v3_helpers.find_txinfo_var ctx.linkage_param_names in
-      let sig_data = fresh_var "sig_data" in
-      let sig_list = fresh_var "sig_list" in
-      let initial_count = fresh_var "sig_count" in
-      let rec count_pairs acc_var = function
-        | [] -> TLet (result, TVar acc_var, mk_value VUnit)
-        | (present_op, signer_op) :: rest ->
-            operand_as_int_var present_op (fun present_ref ->
-              let k_eq = fresh_cont "sig_present_eq" in
-              let is_present = fresh_var "sig_is_present" in
-              let continue_without_count = count_pairs acc_var rest in
-              let count_after_validation =
-                let k_add = fresh_cont "sig_add" in
-                let next_acc = fresh_var "sig_count" in
-                TLetCont (k_add, [next_acc],
-                  count_pairs next_acc rest,
-                  TPrimApp (PAdd, [TVar acc_var; mk_value (VInt 1)], k_add))
-              in
-              let is_signed = fresh_var "sig_found" in
-              TLetCont (k_eq, [is_present],
-                TIf (TVar is_present,
-                  TLet (is_signed,
-                    signature_present_lookup sig_list signer_op,
-                    TIf (TVar is_signed,
-                      count_after_validation,
-                      TError "Signature not found")),
-                  continue_without_count),
-                TPrimApp (PEq, [TVar present_ref; mk_value (VInt 1)], k_eq)))
+      let pairs =
+        pairs_of_params params
+        |> List.map (fun (present_op, signer_op) ->
+             (operand_as_int_term present_op,
+              Transform_expr.lift_operand_to_data ctx signer_op))
       in
-      Transform_v3_helpers.extract_txinfo_field
-        txinfo Cabol_common.Plutus_v3.TxInfo.signatories sig_data
-        (bind_primop PUnListData [TVar sig_data] sig_list
-          (TLet (initial_count, mk_value (VInt 0),
-             count_pairs initial_count pairs)))
+      TLet (result,
+        Transform_v3_helpers.count_signatures_in_lookup ctx pairs,
+        mk_value VUnit)
   | _, Some _ ->
       Error.raise (InvalidCallUsage
         "count-signatures-in requires at least one present/signer pair")

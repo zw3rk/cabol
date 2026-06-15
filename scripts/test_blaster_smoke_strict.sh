@@ -395,6 +395,12 @@ build_smoke \
   "$TMPDIR/blaster-threshold-signatures-predicate-accepts-smoke"
 
 build_smoke \
+  "count-signatures-in-function" \
+  "$REPO_ROOT/test/contracts/blaster_count_signatures_in_function_theorem_test.cabol" \
+  "blaster_count_signatures_in_function_theorem_test" \
+  "$TMPDIR/blaster-count-signatures-in-function-smoke"
+
+build_smoke \
   "transaction-fee-accepts" \
   "$REPO_ROOT/test/contracts/blaster_transaction_fee_accepts_theorem_test.cabol" \
   "blaster_transaction_fee_accepts_theorem_test" \

@@ -7033,6 +7033,59 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster threshold-signatures-predicate-accepts theorem fixture generation${NC}"
 
+count_signatures_function_src="test/contracts/blaster_count_signatures_in_function_theorem_test.cabol"
+count_signatures_function_uplc="$TMPDIR/blaster_count_signatures_in_function_theorem_test.uplc"
+count_signatures_function_project="$TMPDIR/blaster-count-signatures-in-function"
+count_signatures_function_spec="$count_signatures_function_project/CabolBlaster/Spec.lean"
+count_signatures_function_theorems="$count_signatures_function_project/CabolBlaster/Theorems.lean"
+count_signatures_function_manifest="$count_signatures_function_project/manifest.json"
+
+"$CABOL" compile "$count_signatures_function_src" -o "$count_signatures_function_uplc" --blaster "$count_signatures_function_project" >/dev/null
+
+for path in \
+  "$count_signatures_function_project/lakefile.lean" \
+  "$count_signatures_function_project/lean-toolchain" \
+  "$count_signatures_function_project/CabolBlaster.lean" \
+  "$count_signatures_function_project/artifacts/blaster_count_signatures_in_function_theorem_test.uplc" \
+  "$count_signatures_function_project/artifacts/blaster_count_signatures_in_function_theorem_test.flat" \
+  "$count_signatures_function_project/artifacts/blaster_count_signatures_in_function_theorem_test.single-cbor.hex" \
+  "$count_signatures_function_spec" \
+  "$count_signatures_function_theorems" \
+  "$count_signatures_function_manifest"
+do
+  if [ ! -s "$path" ]; then
+    echo -e "${RED}missing or empty Blaster count-signatures-in-function artifact:${NC} $path" >&2
+    exit 1
+  fi
+done
+
+require_text "$count_signatures_function_spec" "count-signatures-in-function Spec.lean" \
+  'def cabolCountSignaturesIn' \
+  'if PlutusCore.Integer.equalsInteger present 1 then' \
+  'def cabolInteger_function_count_signatures_in_present_0_of_multisig_datum__signer_0_of_multisig_datum__present_1_of_multisig_datum__signer_1_of_multisig_datum_ (ctx : ScriptContext) : Integer :=' \
+  'cabolCountSignaturesIn [(cabolInteger_present_0_of_multisig_datum ctx, cabolPubKeyHash_signer_0_of_multisig_datum ctx), (cabolInteger_present_1_of_multisig_datum ctx, cabolPubKeyHash_signer_1_of_multisig_datum ctx)] ctx.scriptContextTxInfo'
+
+reject_text "$count_signatures_function_spec" "count-signatures-in-function Spec.lean" \
+  'opaque cabolInteger_function_count_signatures_in_present_0_of_multisig_datum__signer_0_of_multisig_datum__present_1_of_multisig_datum__signer_1_of_multisig_datum_' \
+  'opaque cabolPubKeyHash_signer_0_of_multisig_datum'
+
+require_text "$count_signatures_function_theorems" "count-signatures-in-function Theorems.lean" \
+  'theorem count_signatures_in_function_operand_is_actionable' \
+  'TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-SIGNATURES-IN(PRESENT-0 OF MULTISIG-DATUM, SIGNER-0 OF MULTISIG-DATUM, PRESENT-1 OF MULTISIG-DATUM, SIGNER-1 OF MULTISIG-DATUM) THEN SCRIPT ACCEPTS' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_function_count_signatures_in_present_0_of_multisig_datum__signer_0_of_multisig_datum__present_1_of_multisig_datum__signer_1_of_multisig_datum_ ctx) ctx' \
+  'isSuccessful (applied_blaster_count_signatures_in_function_theorem_test.prop ctx)'
+
+require_text "$count_signatures_function_manifest" "count-signatures-in-function manifest" \
+  '"contract": "BLASTER-COUNT-SIGNATURES-IN-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_count_signatures_in_function_theorem_test.single-cbor.hex"' \
+  '"theorems": ["COUNT-SIGNATURES-IN-FUNCTION-OPERAND-IS-ACTIONABLE"]' \
+  '"filename": "test/contracts/blaster_count_signatures_in_function_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "TRANSACTION FEE IS NOT LESS THAN FUNCTION COUNT-SIGNATURES-IN(PRESENT-0 OF MULTISIG-DATUM, SIGNER-0 OF MULTISIG-DATUM, PRESENT-1 OF MULTISIG-DATUM, SIGNER-1 OF MULTISIG-DATUM) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "count_signatures_in_function_operand_is_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster count-signatures-in-function theorem fixture generation${NC}"
+
 transaction_fee_src="test/contracts/blaster_transaction_fee_theorem_test.cabol"
 transaction_fee_uplc="$TMPDIR/blaster_transaction_fee_theorem_test.uplc"
 transaction_fee_project="$TMPDIR/blaster-transaction-fee"

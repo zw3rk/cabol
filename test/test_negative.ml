@@ -770,6 +770,35 @@ MAIN.
 END CONTRACT BAD-DATA-WRAPPER-FUNCTION-ARITY.
 |}
 
+let test_count_signatures_in_function_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected COUNT-SIGNATURES-IN arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-COUNT-SIGNATURES-IN-FUNCTION-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5.
+LINKAGE SECTION.
+01 D.
+   05 PRESENT-0 PIC S9(18) USAGE COMP-5.
+   05 SIGNER-0 PIC X(56).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE FUNCTION COUNT-SIGNATURES-IN(
+       PRESENT-0 OF D,
+       SIGNER-0 OF D,
+       PRESENT-0 OF D)
+       TO WS-COUNT.
+    ACCEPT.
+END CONTRACT BAD-COUNT-SIGNATURES-IN-FUNCTION-ARITY.
+|}
+
 let test_threshold_where_length_rejected _ =
   assert_compile_fails
     ~msg:"Expected threshold signature WHERE length failure"
@@ -1302,6 +1331,8 @@ let suite =
       test_integer_comparison_function_arity_rejected;
     "data wrapper FUNCTION arity rejected" >::
       test_data_wrapper_function_arity_rejected;
+    "count signatures FUNCTION arity rejected" >::
+      test_count_signatures_in_function_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;
