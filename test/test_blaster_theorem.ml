@@ -898,6 +898,53 @@ END-THEOREM.
 END CONTRACT BLASTER-VALUE-OF-OUTPUT-ASSET-FUNCTION-THEOREM-TEST.
 |}
 
+let sum_value_at_script_function_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SUM-VALUE-AT-SCRIPT-FUNCTION-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SUM-VALUE-AT-SCRIPT-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER
+           FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(
+              POOL-SCRIPT,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+       AND TRANSACTION FEE IS LESS THAN
+           FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(
+              POOL-SCRIPT,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-SUM-VALUE-AT-SCRIPT-FUNCTION-THEOREM-TEST.
+|}
+
 let length_bytestring_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -2097,6 +2144,56 @@ THEOREM VALUE-OF-OUTPUT-ASSET-BAD-NAME-IS-ACTIONABLE.
 END-THEOREM.
 
 END CONTRACT BLASTER-VALUE-OF-OUTPUT-ASSET-BAD-NAME-THEOREM-TEST.
+|}
+
+let sum_value_at_script_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SUM-VALUE-AT-SCRIPT-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT("abcd", "POOL").
+END-THEOREM.
+
+|}
+
+let sum_value_at_script_bad_script_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SUM-VALUE-AT-SCRIPT-BAD-SCRIPT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 BAD-SCRIPT-HASH PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SUM-VALUE-AT-SCRIPT-BAD-SCRIPT-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(
+              BAD-SCRIPT-HASH OF SPEND-REDEEMER,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-SUM-VALUE-AT-SCRIPT-BAD-SCRIPT-THEOREM-TEST.
 |}
 
 let data_constr_field_int_arity_theorem_operand_contract =
@@ -11834,6 +11931,44 @@ let test_generator_lowers_value_of_output_asset_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolInteger_function_value_of_output_asset_0__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
 
+let test_generator_lowers_sum_value_at_script_function_theorem_operands _ =
+  let program =
+    parse sum_value_at_script_function_theorem_operand_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_sum_value_at_script_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "VALIDITY-RANGE START IS AFTER FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(POOL-SCRIPT, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)";
+  assert_contains rendered
+    "TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(POOL-SCRIPT, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)";
+  assert_contains spec
+    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains spec
+    "def cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx";
+  assert_not_contains spec "opaque cabolScriptHash_pool_script";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_";
+  assert_not_contains spec
+    "opaque cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
+
 let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   let program = parse length_bytestring_function_theorem_operand_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -12732,6 +12867,22 @@ let test_generator_rejects_value_of_output_asset_bad_name_theorem_operand _ =
   in
   assert_failure_contains
     "Blaster theorem field BAD-ASSET-NAME OF SPEND-REDEEMER is used as TokenName, but field is integer"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_sum_value_at_script_arity_theorem_operand _ =
+  let program =
+    parse sum_value_at_script_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem SUM-VALUE-AT-SCRIPT-ARITY-IS-ACTIONABLE: operand FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(\"abcd\", \"POOL\") is used as Integer, but FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT expects 3 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_sum_value_at_script_bad_script_theorem_operand _ =
+  let program =
+    parse sum_value_at_script_bad_script_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem field BAD-SCRIPT-HASH OF SPEND-REDEEMER is used as ScriptHash, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_data_constr_field_int_arity_theorem_operand _ =
@@ -16789,6 +16940,8 @@ let suite =
       test_generator_lowers_value_of_mint_asset_function_theorem_operand;
     "generator_lowers_value_of_output_asset_function_theorem_operand" >::
       test_generator_lowers_value_of_output_asset_function_theorem_operand;
+    "generator_lowers_sum_value_at_script_function_theorem_operands" >::
+      test_generator_lowers_sum_value_at_script_function_theorem_operands;
     "generator_lowers_length_bytestring_function_theorem_operands" >::
       test_generator_lowers_length_bytestring_function_theorem_operands;
     "generator_lowers_index_bytestring_function_theorem_operands" >::
@@ -16933,6 +17086,10 @@ let suite =
       test_generator_rejects_value_of_output_asset_bad_index_theorem_operand;
     "generator_rejects_value_of_output_asset_bad_name_theorem_operand" >::
       test_generator_rejects_value_of_output_asset_bad_name_theorem_operand;
+    "generator_rejects_sum_value_at_script_arity_theorem_operand" >::
+      test_generator_rejects_sum_value_at_script_arity_theorem_operand;
+    "generator_rejects_sum_value_at_script_bad_script_theorem_operand" >::
+      test_generator_rejects_sum_value_at_script_bad_script_theorem_operand;
     "generator_rejects_data_constr_field_int_arity_theorem_operand" >::
       test_generator_rejects_data_constr_field_int_arity_theorem_operand;
     "generator_rejects_data_constr_field_data_index_theorem_operand" >::

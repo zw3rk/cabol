@@ -542,6 +542,12 @@ Current 2026-06-05 syntax / maintenance round:
     `txOutValue`, requiring a non-negative integer-literal output
     index, validating policy and asset-name arguments through the same
     operand paths, and totalizing missing output indices to `0`.
+    `FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)`
+    and `FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy,
+    name)` lower as integer theorem operands through the existing
+    script-hash asset-total helpers, preserving selected script-hash
+    constants and validating script-hash, policy-id, and token-name
+    operands before Lean generation.
     `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,
@@ -1508,7 +1514,11 @@ Current 2026-06-05 syntax / maintenance round:
     `VALUE-OF-OUTPUT-ASSET` now lowers as an integer theorem operand
     over an indexed output's `txOutValue`, with the same policy-id and
     asset-name argument support and explicit non-negative literal
-    output-index validation.
+    output-index validation. `SUM-INPUT-VALUE-AT-SCRIPT` and
+    `SUM-OUTPUT-VALUE-AT-SCRIPT` now lower as integer theorem operands
+    over the generated script-hash asset-total helpers, with selected
+    script-hash constants plus decoder-backed policy-id and asset-name
+    argument support.
     Byte-producing theorem operands now also include
     the byte-producing bitwise family (`AND-BYTESTRING`,
     `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,

@@ -2323,6 +2323,59 @@ require_text "$value_of_output_asset_function_manifest" "value-of-output-asset-f
 
 echo -e "${GREEN}✓ CABOL Blaster value-of-output-asset-function theorem fixture generation${NC}"
 
+sum_value_at_script_function_src="test/contracts/blaster_sum_value_at_script_function_theorem_test.cabol"
+sum_value_at_script_function_uplc="$TMPDIR/blaster_sum_value_at_script_function_theorem_test.uplc"
+sum_value_at_script_function_project="$TMPDIR/blaster-sum-value-at-script-function"
+sum_value_at_script_function_spec="$sum_value_at_script_function_project/CabolBlaster/Spec.lean"
+sum_value_at_script_function_theorems="$sum_value_at_script_function_project/CabolBlaster/Theorems.lean"
+sum_value_at_script_function_manifest="$sum_value_at_script_function_project/manifest.json"
+
+"$CABOL" compile "$sum_value_at_script_function_src" -o "$sum_value_at_script_function_uplc" --blaster "$sum_value_at_script_function_project" >/dev/null
+
+for path in \
+  "$sum_value_at_script_function_project/lakefile.lean" \
+  "$sum_value_at_script_function_project/lean-toolchain" \
+  "$sum_value_at_script_function_project/CabolBlaster.lean" \
+  "$sum_value_at_script_function_project/artifacts/blaster_sum_value_at_script_function_theorem_test.uplc" \
+  "$sum_value_at_script_function_project/artifacts/blaster_sum_value_at_script_function_theorem_test.flat" \
+  "$sum_value_at_script_function_project/artifacts/blaster_sum_value_at_script_function_theorem_test.single-cbor.hex" \
+  "$sum_value_at_script_function_spec" \
+  "$sum_value_at_script_function_theorems" \
+  "$sum_value_at_script_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster sum-value-at-script-function"
+done
+
+require_text "$sum_value_at_script_function_spec" "sum-value-at-script-function Spec.lean" \
+  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs' \
+  'def cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs'
+
+reject_text "$sum_value_at_script_function_spec" "sum-value-at-script-function Spec.lean" \
+  'opaque cabolScriptHash_pool_script' \
+  'opaque cabolTokenName_expected_asset_name_of_spend_redeemer' \
+  'opaque cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_' \
+  'opaque cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_'
+
+require_text "$sum_value_at_script_function_theorems" "sum-value-at-script-function Theorems.lean" \
+  'theorem sum_value_at_script_function_operands_are_actionable' \
+  'SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(POOL-SCRIPT, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER) AND TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(POOL-SCRIPT, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx'
+
+require_text "$sum_value_at_script_function_manifest" "sum-value-at-script-function manifest" \
+  '"contract": "BLASTER-SUM-VALUE-AT-SCRIPT-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_sum_value_at_script_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_sum_value_at_script_function_theorem_test.cabol"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(POOL-SCRIPT, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER) AND TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(POOL-SCRIPT, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)"' \
+  '"leanName": "sum_value_at_script_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster sum-value-at-script-function theorem fixture generation${NC}"
+
 length_bytestring_function_src="test/contracts/blaster_length_bytestring_function_theorem_test.cabol"
 length_bytestring_function_uplc="$TMPDIR/blaster_length_bytestring_function_theorem_test.uplc"
 length_bytestring_function_project="$TMPDIR/blaster-length-bytestring-function"
@@ -16099,6 +16152,10 @@ echo -e "${GREEN}✓ Blaster Lake value-of-mint-asset-function spec/obligations 
 run_lake_project_targets "$value_of_output_asset_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake value-of-output-asset-function spec/obligations build${NC}"
+
+run_lake_project_targets "$sum_value_at_script_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake sum-value-at-script-function spec/obligations build${NC}"
 
 run_lake_project_targets "$length_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

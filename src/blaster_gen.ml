@@ -1540,6 +1540,20 @@ let is_value_asset_function_name name =
   is_value_of_mint_asset_function_name name
   || is_value_of_output_asset_function_name name
 
+let is_sum_input_value_at_script_function_name name =
+  match String.uppercase_ascii name with
+  | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT" -> true
+  | _ -> false
+
+let is_sum_output_value_at_script_function_name name =
+  match String.uppercase_ascii name with
+  | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT" -> true
+  | _ -> false
+
+let is_sum_value_at_script_function_name name =
+  is_sum_input_value_at_script_function_name name
+  || is_sum_output_value_at_script_function_name name
+
 let is_bytestring_to_integer_function_name name =
   match String.uppercase_ascii name with
   | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
@@ -1923,128 +1937,6 @@ let lean_data_constr_field_bytes_expr name args =
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a byte-string theorem operand"
            name)
   | false, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
-           name)
-
-let lean_integer_function_expr name args =
-  if is_value_of_output_asset_function_name name then begin
-    match args with
-    | [OpInteger index; policy_id; asset_name] when index >= 0 ->
-        Printf.sprintf
-          "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some output => cabolAssetQuantityInValue (%s) (%s) output.txOutValue\n   | none => 0)"
-          index
-          (lean_bytes_operand policy_id)
-          (lean_token_name_operand asset_name)
-    | [OpInteger _; _; _] ->
-        failwith
-          (Printf.sprintf
-             "Blaster theorem FUNCTION %s output index must be non-negative when used as an integer theorem operand"
-             name)
-    | [_; _; _] ->
-        failwith
-          (Printf.sprintf
-             "Blaster theorem FUNCTION %s output index must be a non-negative integer literal when used as an integer theorem operand"
-             name)
-    | _ ->
-        failwith
-          (Printf.sprintf
-             "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
-             name)
-  end else if is_value_of_mint_asset_function_name name then begin
-    match args with
-    | [policy_id; asset_name] ->
-        Printf.sprintf
-          "cabolAssetQuantityInValue (%s) (%s) ctx.scriptContextTxInfo.txInfoMint"
-          (lean_bytes_operand policy_id)
-          (lean_token_name_operand asset_name)
-    | _ ->
-        failwith
-          (Printf.sprintf
-             "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
-             name)
-  end else
-  match (is_data_constr_tag_function_name name,
-         is_data_constr_field_int_function_name name,
-         is_length_bytestring_function_name name,
-         is_bytestring_to_integer_function_name name,
-         is_index_bytestring_function_name name,
-         is_tx_valid_from_function_name name,
-         is_tx_valid_to_function_name name,
-         args) with
-  | true, _, _, _, _, _, _, [arg] ->
-      Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
-  | true, _, _, _, _, _, _, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
-           name)
-  | false, true, _, _, _, _, _, [data_arg; OpInteger index] when index >= 0 ->
-      Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
-        (lean_data_operand data_arg)
-        index
-  | false, true, _, _, _, _, _, [_; OpInteger _] ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s field index must be non-negative when used as an integer theorem operand"
-           name)
-  | false, true, _, _, _, _, _, [_; _] ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
-           name)
-  | false, true, _, _, _, _, _, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
-           name)
-  | false, false, true, _, _, _, _, [arg] ->
-      Printf.sprintf "lengthOfByteString (%s)" (lean_bytes_operand arg)
-  | false, false, true, _, _, _, _, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
-           name)
-  | false, false, false, true, _, _, _, [OpBool endian; bytes_arg] ->
-      Printf.sprintf "byteStringToInteger %s (%s)"
-        (if endian then "true" else "false")
-        (lean_raw_bytes_operand bytes_arg)
-  | false, false, false, true, _, _, _, [_; _] ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as an integer theorem operand"
-           name)
-  | false, false, false, true, _, _, _, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
-           name)
-  | false, false, false, false, true, _, _, [bytes_arg; index] ->
-      Printf.sprintf
-        "(match indexByteString (%s) (%s) with\n   | .ok value => value\n   | .error _ => 0)"
-        (lean_bytes_operand bytes_arg)
-        (lean_integer_operand index)
-  | false, false, false, false, true, _, _, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
-           name)
-  | false, false, false, false, false, true, _, [] ->
-      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)"
-  | false, false, false, false, false, true, _, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
-           name)
-  | false, false, false, false, false, false, true, [] ->
-      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)"
-  | false, false, false, false, false, false, true, _ ->
-      failwith
-        (Printf.sprintf
-           "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
-           name)
-  | false, false, false, false, false, false, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
@@ -2565,6 +2457,150 @@ let lean_utxo_operand program operand =
   match selected_utxo_operand_name program operand with
   | Some name -> name
   | None -> "(" ^ placeholder_utxo_operand_name operand ^ " ctx)"
+
+let lean_integer_function_expr program name args =
+  if is_value_of_output_asset_function_name name then begin
+    match args with
+    | [OpInteger index; policy_id; asset_name] when index >= 0 ->
+        Printf.sprintf
+          "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some output => cabolAssetQuantityInValue (%s) (%s) output.txOutValue\n   | none => 0)"
+          index
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+    | [OpInteger _; _; _] ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s output index must be non-negative when used as an integer theorem operand"
+             name)
+    | [_; _; _] ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s output index must be a non-negative integer literal when used as an integer theorem operand"
+             name)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
+             name)
+  end else if is_value_of_mint_asset_function_name name then begin
+    match args with
+    | [policy_id; asset_name] ->
+        Printf.sprintf
+          "cabolAssetQuantityInValue (%s) (%s) ctx.scriptContextTxInfo.txInfoMint"
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+             name)
+  end else if is_sum_value_at_script_function_name name then begin
+    match args with
+    | [script_hash; policy_id; asset_name] ->
+        let helper, list_expr =
+          if is_sum_input_value_at_script_function_name name then
+            ("cabolInputsAtScriptHashAssetTotalQuantity",
+             "ctx.scriptContextTxInfo.txInfoInputs")
+          else
+            ("cabolOutputsAtScriptHashAssetTotalQuantity",
+             "ctx.scriptContextTxInfo.txInfoOutputs")
+        in
+        Printf.sprintf "%s %s (%s) (%s) %s"
+          helper
+          (lean_script_hash_operand program script_hash)
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+          list_expr
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
+             name)
+  end else
+  match (is_data_constr_tag_function_name name,
+         is_data_constr_field_int_function_name name,
+         is_length_bytestring_function_name name,
+         is_bytestring_to_integer_function_name name,
+         is_index_bytestring_function_name name,
+         is_tx_valid_from_function_name name,
+         is_tx_valid_to_function_name name,
+         args) with
+  | true, _, _, _, _, _, _, [arg] ->
+      Printf.sprintf "cabolDataConstrTag (%s)" (lean_data_operand arg)
+  | true, _, _, _, _, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
+           name)
+  | false, true, _, _, _, _, _, [data_arg; OpInteger index] when index >= 0 ->
+      Printf.sprintf "cabolDataConstrFieldInteger (%s) %d"
+        (lean_data_operand data_arg)
+        index
+  | false, true, _, _, _, _, _, [_; OpInteger _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be non-negative when used as an integer theorem operand"
+           name)
+  | false, true, _, _, _, _, _, [_; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s field index must be a non-negative integer literal when used as an integer theorem operand"
+           name)
+  | false, true, _, _, _, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+           name)
+  | false, false, true, _, _, _, _, [arg] ->
+      Printf.sprintf "lengthOfByteString (%s)" (lean_bytes_operand arg)
+  | false, false, true, _, _, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 1 argument when used as an integer theorem operand"
+           name)
+  | false, false, false, true, _, _, _, [OpBool endian; bytes_arg] ->
+      Printf.sprintf "byteStringToInteger %s (%s)"
+        (if endian then "true" else "false")
+        (lean_raw_bytes_operand bytes_arg)
+  | false, false, false, true, _, _, _, [_; _] ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s endianness argument must be TRUE or FALSE when used as an integer theorem operand"
+           name)
+  | false, false, false, true, _, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, true, _, _, [bytes_arg; index] ->
+      Printf.sprintf
+        "(match indexByteString (%s) (%s) with\n   | .ok value => value\n   | .error _ => 0)"
+        (lean_bytes_operand bytes_arg)
+        (lean_integer_operand index)
+  | false, false, false, false, true, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, false, true, _, [] ->
+      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)"
+  | false, false, false, false, false, true, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, false, false, true, [] ->
+      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)"
+  | false, false, false, false, false, false, true, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
+           name)
+  | false, false, false, false, false, false, false, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s is not yet supported by Blaster theorem lowering"
+           name)
 
 let integer_placeholders_of_operand operand =
   match operand with
@@ -3809,6 +3845,19 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
+            when is_sum_value_at_script_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [_script_hash; policy_id; _asset_name] ->
+                   (bytes_placeholders_of_operand policy_id
+                    @ nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
             when is_bytestring_to_integer_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -3993,6 +4042,14 @@ let rec function_argument_token_name_placeholders operands =
                      | operand -> [operand])
                     @ nested_token_names @ token_names
                 | _ -> nested_token_names @ token_names
+              else if is_sum_value_at_script_function_name name then
+                match args with
+                | [_script_hash; _policy_id; asset_name] ->
+                    (match asset_name with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_token_names @ token_names
+                | _ -> nested_token_names @ token_names
               else
                 nested_token_names @ token_names
           | _ -> token_names)
@@ -4019,9 +4076,36 @@ let rec value_asset_function_bytes_placeholders operands =
                     safe_bytes_placeholders_of_function_argument policy_id
                     @ nested_bytes @ bytes
                 | _ -> nested_bytes @ bytes
+              else if is_sum_value_at_script_function_name name then
+                match args with
+                | [_script_hash; policy_id; _asset_name] ->
+                    safe_bytes_placeholders_of_function_argument policy_id
+                    @ nested_bytes @ bytes
+                | _ -> nested_bytes @ bytes
               else
                 nested_bytes @ bytes
           | _ -> bytes)
+       []
+
+let rec function_argument_script_hash_placeholders operands =
+  operands
+  |> List.fold_left
+       (fun script_hashes -> function
+          | OpFunctionCall (name, args) ->
+              let nested_script_hashes =
+                function_argument_script_hash_placeholders args
+              in
+              if is_sum_value_at_script_function_name name then
+                match args with
+                | [script_hash; _policy_id; _asset_name] ->
+                    (match script_hash with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_script_hashes @ script_hashes
+                | _ -> nested_script_hashes @ script_hashes
+              else
+                nested_script_hashes @ script_hashes
+          | _ -> script_hashes)
        []
 
 let add_function_argument_placeholders
@@ -4036,10 +4120,14 @@ let add_function_argument_placeholders
   let value_asset_function_bytes =
     value_asset_function_bytes_placeholders ints
   in
+  let function_script_hashes =
+    function_argument_script_hash_placeholders (operands @ ints)
+  in
   (pkhs,
    bytes @ function_bytes @ value_asset_function_bytes,
    token_names @ function_token_names,
-   ints @ function_ints, utxos, scripts, datas @ function_datas)
+   ints @ function_ints, utxos, scripts @ function_script_hashes,
+   datas @ function_datas)
 
 let placeholders_for_theorem ~program theorem =
   match theorem.conclusion with
@@ -5202,6 +5290,109 @@ and validate_integer_operand program theorem operand =
             fail_theorem_operand_validation theorem
               (Printf.sprintf
                  "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+      end else if is_sum_value_at_script_function_name name then begin
+        let validate_sum_script_hash script_hash =
+          match script_hash with
+          | OpLiteral _ -> ()
+          | OpInteger _ ->
+              fail_theorem_operand_validation theorem
+                (Printf.sprintf
+                   "operand %s is used as ScriptHash, but integer literals are not bytes"
+                   (show_operand script_hash))
+          | OpFunctionCall (arg_name, arg_args) ->
+              validate_hash_function_operand program theorem
+                ~operand:script_hash ~expected:"ScriptHash" arg_name arg_args
+          | _ ->
+              (match selected_script_hash_operand_name program script_hash with
+               | Some _ -> ()
+               | None ->
+                   (match validate_theorem_field_for_operand program theorem
+                            script_hash with
+                    | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+                    | Some { theorem_field_kind; _ } ->
+                        validate_field_kind_for_theorem theorem
+                          ~operand:script_hash ~expected:"ScriptHash"
+                          theorem_field_kind
+                    | None ->
+                        (match external_parameter_kind_of_theorem
+                                 theorem.node script_hash with
+                         | Some BlasterParameterScriptHash -> ()
+                         | Some kind ->
+                             validate_external_parameter_for_theorem theorem
+                               ~operand:script_hash ~expected:"ScriptHash" kind
+                         | None ->
+                             (match selected_binding_kind_of_operand program
+                                      script_hash with
+                              | Some selected_kind ->
+                                  validate_selected_kind_for_theorem theorem
+                                    ~operand:script_hash
+                                    ~expected:"ScriptHash" selected_kind
+                              | None ->
+                                  validate_unsupported_operand_for_theorem
+                                    program theorem ~operand:script_hash
+                                    ~expected:"ScriptHash"))))
+        in
+        let validate_asset_name asset_name =
+          match asset_name with
+          | OpLiteral _ -> ()
+          | OpInteger _ ->
+              fail_theorem_operand_validation theorem
+                (Printf.sprintf
+                   "operand %s is used as TokenName, but integer literals are not token names"
+                   (show_operand asset_name))
+          | OpFunctionCall (arg_name, arg_args) ->
+              validate_hash_function_operand program theorem ~operand:asset_name
+                ~expected:"TokenName" arg_name arg_args
+          | _ ->
+              (match selected_asset_name_operand_name program asset_name with
+               | Some _ -> ()
+               | None ->
+                   (match asset_name with
+                    | OpIdentifier id ->
+                        (match find_selected_byte_constant program id with
+                         | Some (_, kind, _) ->
+                             validate_selected_kind_for_theorem theorem
+                               ~operand:asset_name ~expected:"TokenName"
+                               (SelectedByteConstant kind)
+                         | None -> ())
+                    | _ -> ());
+                   (match validate_theorem_field_for_operand program theorem
+                            asset_name with
+                    | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+                    | Some { theorem_field_kind; _ } ->
+                        validate_field_kind_for_theorem theorem
+                          ~operand:asset_name ~expected:"TokenName"
+                          theorem_field_kind
+                    | None ->
+                        (match external_parameter_kind_of_theorem
+                                 theorem.node asset_name with
+                         | Some BlasterParameterTokenName -> ()
+                         | Some kind ->
+                             validate_external_parameter_for_theorem theorem
+                               ~operand:asset_name ~expected:"TokenName" kind
+                         | None ->
+                             (match selected_binding_kind_of_operand program
+                                      asset_name with
+                              | Some selected_kind ->
+                                  validate_selected_kind_for_theorem theorem
+                                    ~operand:asset_name ~expected:"TokenName"
+                                    selected_kind
+                              | None ->
+                                  validate_unsupported_operand_for_theorem
+                                    program theorem ~operand:asset_name
+                                    ~expected:"TokenName"))))
+        in
+        match args with
+        | [script_hash; policy_id; asset_name] ->
+            validate_sum_script_hash script_hash;
+            validate_bytes_operand program theorem policy_id;
+            validate_asset_name asset_name
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 3 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
       end else
@@ -6391,7 +6582,7 @@ let spec_source ~program =
                "def %s (ctx : ScriptContext) : Integer :=\n  %s"
                (placeholder_integer_operand_name operand)
                (lean_contextual_function_body
-                  (lean_integer_function_expr name args))
+                  (lean_integer_function_expr program name args))
              |> Option.some
          | _ ->
          (match external_parameter_kind_of_operand program operand with
