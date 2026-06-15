@@ -2221,15 +2221,21 @@ dependencies.
   `BLASTER_CTF_TARGETS` as a comma-separated Lake target override;
   for example, `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   checks generated source obligations without requiring the slower
-  prepared UPLC theorem target. The default target list remains the
-  full strict proof gate. A 2026-06-15 focused run of `ctf-01-sell-nft`
-  with the default strict target list reached `CabolBlaster.Spec` and
-  then timed out while preparing/proving the UPLC path at a 240-second
-  Lake timeout; the same case with
+  prepared UPLC theorem target. `make test-blaster-ctf-obligations`
+  is the named gate for that source-obligation subset; set
+  `BLASTER_CTF_CASES=...` for focused runs and
+  `BLASTER_CTF_WORKDIR=...` when warming or reusing a generated Lake
+  project. The default target list remains the full strict proof gate.
+  A 2026-06-15 focused run of `ctf-01-sell-nft` with the default
+  strict target list reached `CabolBlaster.Spec` and then timed out
+  while preparing/proving the UPLC path at a 240-second Lake timeout.
+  A cold `ctf-01-sell-nft` source-obligation run with
+  `BLASTER_CTF_WORKDIR=/tmp/cabol-ctf-ctf01-obligations` and
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  built both generated source targets successfully. Treat that as a
-  preparation/proof-performance blocker, not a CTF source-lowering
-  failure.
+  needed multiple 300-second Lake windows to build shared Blaster
+  dependencies, then successfully built both `CabolBlaster.Spec` and
+  `CabolBlaster.Obligations`. Treat that as a preparation/proof-
+  performance blocker, not a CTF source-lowering failure.
   With `CARDANO_CTF_DIR=/path/to/cardano-ctf`, it also compares local
   mappings against an upstream checkout. `make audit-cardano-ctf-upstream`
   clones the public upstream repository into a temporary directory and

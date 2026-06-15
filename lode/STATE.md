@@ -2366,7 +2366,18 @@ Current 2026-06-05 syntax / maintenance round:
     Lake build state, while `BLASTER_CTF_KEEP_WORKDIR=1` preserves the
     automatically-created temporary workdir after a failing or timed
     out proof probe. `make test-blaster-ctf-driver` covers these
-    driver controls without requiring Lake. Verified 2026-06-15:
+    driver controls without requiring Lake.
+    `make test-blaster-ctf-obligations` is the named source-obligation
+    gate for CTF theorem lowering; it builds `CabolBlaster.Spec` and
+    `CabolBlaster.Obligations` through the same strict driver while
+    leaving `make test-blaster-ctf-strict` as the full
+    Prepared/Theorems/Diagnostics proof gate. Verified 2026-06-15:
+    a focused `ctf-01-sell-nft` source-obligation run with
+    `BLASTER_CTF_WORKDIR=/tmp/cabol-ctf-ctf01-obligations` and
+    `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
+    preserved the generated project across two cold-start Lake
+    timeouts and then built both generated source targets
+    successfully. Also verified 2026-06-15:
     `make audit-cardano-ctf-upstream` fetched
     `https://github.com/Invariant-0/cardano-ctf`, skipped the
     non-defect `00_hello_world` warmup, and audited all 24 mapped
