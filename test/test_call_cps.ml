@@ -2,6 +2,29 @@ open OUnit2
 open Cabol_parser
 open Cabol_cps
 
+let rec contains_primop primop = function
+  | Cps_ast.TPrimApp (op, args, _) ->
+      op = primop || List.exists (contains_primop primop) args
+  | Cps_ast.TLet (_, e1, e2) ->
+      contains_primop primop e1 || contains_primop primop e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      contains_primop primop e1 || contains_primop primop e2
+  | Cps_ast.TIf (_, t, f) ->
+      contains_primop primop t || contains_primop primop f
+  | Cps_ast.TApp (fn, args) ->
+      contains_primop primop fn || List.exists (contains_primop primop) args
+  | Cps_ast.TContApp (_, args) ->
+      List.exists (contains_primop primop) args
+  | Cps_ast.TRecord fields ->
+      List.exists (fun (_, term) -> contains_primop primop term) fields
+  | Cps_ast.TSelect (term, _) -> contains_primop primop term
+  | Cps_ast.TCase (term, arms, default) ->
+      contains_primop primop term
+      || List.exists (fun (_, body) -> contains_primop primop body) arms
+      || Option.fold ~none:false ~some:(contains_primop primop) default
+  | Cps_ast.THalt term -> contains_primop primop term
+  | _ -> false
+
 let test_call_sha256_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -405,6 +428,89 @@ END CONTRACT test-less-than-equals-bytestring.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_bytes_aliases_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bytes-aliases.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-LEFT PIC X(8).
+77 WS-RIGHT PIC X(8).
+77 WS-BYTES PIC X(32).
+77 WS-N PIC 9(4) VALUE 1.
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE "aa" TO WS-LEFT.
+        MOVE "bb" TO WS-RIGHT.
+        MOVE FUNCTION APPEND-BYTES(WS-LEFT, WS-RIGHT) TO WS-BYTES.
+        MOVE FUNCTION SLICE-BYTES(0, 1, WS-BYTES) TO WS-BYTES.
+        MOVE FUNCTION CONS-BYTES(1, WS-BYTES) TO WS-BYTES.
+        MOVE FUNCTION AND-BYTES(FALSE, WS-LEFT, WS-RIGHT) TO WS-BYTES.
+        MOVE FUNCTION OR-BYTES(FALSE, WS-LEFT, WS-RIGHT) TO WS-BYTES.
+        MOVE FUNCTION XOR-BYTES(FALSE, WS-LEFT, WS-RIGHT) TO WS-BYTES.
+        MOVE FUNCTION COMPLEMENT-BYTES(WS-BYTES) TO WS-BYTES.
+        MOVE FUNCTION SHIFT-BYTES(WS-BYTES, 1) TO WS-BYTES.
+        MOVE FUNCTION ROTATE-BYTES(WS-BYTES, 1) TO WS-BYTES.
+        MOVE FUNCTION WRITE-BIT-BYTES(WS-BYTES, 0, TRUE) TO WS-BYTES.
+        MOVE FUNCTION INTEGER-TO-BYTES(TRUE, 4, WS-N) TO WS-BYTES.
+        COMPUTE WS-N = FUNCTION LENGTH-BYTES(WS-BYTES).
+        COMPUTE WS-N = FUNCTION BYTES-TO-INTEGER(FALSE, WS-BYTES).
+        COMPUTE WS-OK = FUNCTION EQ-BYTES(WS-LEFT, WS-LEFT).
+        COMPUTE WS-OK = FUNCTION LT-BYTES(WS-LEFT, WS-RIGHT).
+        COMPUTE WS-OK = FUNCTION LE-BYTES(WS-LEFT, WS-RIGHT).
+        COMPUTE WS-OK = FUNCTION TEST-BIT-BYTES(WS-BYTES, 0).
+        IF WS-OK = TRUE
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+
+END CONTRACT test-bytes-aliases.
+|} in
+  match Parse.parse_string ~filename:"test_bytes_aliases.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let expected =
+        [
+          (Cps_ast.PAppendByteString, "APPEND-BYTES");
+          (Cps_ast.PSliceByteString, "SLICE-BYTES");
+          (Cps_ast.PConsByteString, "CONS-BYTES");
+          (Cps_ast.PAndByteString, "AND-BYTES");
+          (Cps_ast.POrByteString, "OR-BYTES");
+          (Cps_ast.PXorByteString, "XOR-BYTES");
+          (Cps_ast.PComplementByteString, "COMPLEMENT-BYTES");
+          (Cps_ast.PShiftByteString, "SHIFT-BYTES");
+          (Cps_ast.PRotateByteString, "ROTATE-BYTES");
+          (Cps_ast.PWriteBitByteString, "WRITE-BIT-BYTES");
+          (Cps_ast.PIntegerToByteString, "INTEGER-TO-BYTES");
+          (Cps_ast.PLengthOfByteString, "LENGTH-BYTES");
+          (Cps_ast.PByteStringToInteger, "BYTES-TO-INTEGER");
+          (Cps_ast.PEqualsByteString, "EQ-BYTES");
+          (Cps_ast.PLessThanByteString, "LT-BYTES");
+          (Cps_ast.PLessThanEqualsByteString, "LE-BYTES");
+          (Cps_ast.PTestBitByteString, "TEST-BIT-BYTES");
+        ]
+      in
+      List.iter
+        (fun (primop, label) ->
+          assert_bool
+            (Printf.sprintf "FUNCTION %s should lower to the bytes builtin" label)
+            (contains_primop primop cps.body))
+        expected
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -416,6 +522,7 @@ let suite =
     "test_function_index_bytestring_cps" >:: test_function_index_bytestring_cps;
     "test_function_less_than_equals_bytestring_cps" >::
       test_function_less_than_equals_bytestring_cps;
+    "test_function_bytes_aliases_cps" >:: test_function_bytes_aliases_cps;
   ]
 
 let () =

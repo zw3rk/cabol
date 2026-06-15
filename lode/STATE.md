@@ -1548,6 +1548,13 @@ Current 2026-06-05 syntax / maintenance round:
     data datum-hash predicates. Byte-producing theorem operands now
     also include `FUNCTION APPEND-BYTESTRING`, `SLICE-BYTESTRING`,
     `INTEGER-TO-BYTESTRING`, `CONS-BYTESTRING`, and `REPLICATE-BYTE`.
+    Runtime `FUNCTION` lowering now accepts the matching shorter
+    `*-BYTES` aliases already recognized by Blaster theorem lowering
+    (`APPEND-BYTES`, `SLICE-BYTES`, `LENGTH-BYTES`, `EQ-BYTES`,
+    `LT-BYTES`, `LE-BYTES`, `CONS-BYTES`, the bitwise `*-BYTES`
+    family, `TEST-BIT-BYTES`, `WRITE-BIT-BYTES`,
+    `INTEGER-TO-BYTES`, and `BYTES-TO-INTEGER`) and maps them to the
+    same UPLC bytes builtins as the `*-BYTESTRING` spellings.
     `INDEX-BYTESTRING` now lowers as an integer theorem operand over a
     byte operand and integer index, totalizing Blaster's
     `indexByteString` `.error` result to `0` for theorem helper

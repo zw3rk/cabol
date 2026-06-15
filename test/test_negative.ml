@@ -671,6 +671,31 @@ MAIN.
 END CONTRACT BAD-LE-BYTESTRING-ARITY.
 |}
 
+let test_append_bytes_function_alias_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected APPEND-BYTES arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-APPEND-BYTES-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-LEFT PIC X(8).
+77 WS-OUT PIC X(16).
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE FUNCTION APPEND-BYTES(WS-LEFT) TO WS-OUT.
+    ACCEPT.
+END CONTRACT BAD-APPEND-BYTES-ARITY.
+|}
+
 let test_threshold_where_length_rejected _ =
   assert_compile_fails
     ~msg:"Expected threshold signature WHERE length failure"
@@ -1195,6 +1220,8 @@ let suite =
     "SERIALISE-DATA arity rejected"         >:: test_serialise_data_function_arity_rejected;
     "LESS-THAN-EQUALS-BYTESTRING arity rejected" >::
       test_less_than_equals_bytestring_function_arity_rejected;
+    "APPEND-BYTES alias arity rejected" >::
+      test_append_bytes_function_alias_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
     "continuing COUNT requires operand"     >:: test_continuing_count_requires_operand;
     "matching ignored binder syntax"        >:: test_matching_ignore_binder_no_trailing_comma;
