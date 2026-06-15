@@ -669,7 +669,13 @@ Current 2026-06-05 syntax / maintenance round:
     construct-bytes, slice-bytestring, data-field-function, and
     byte-field-function fixtures cover
     generated Lean text, manifest metadata, and focused Lake
-    Spec/Obligations typechecking.
+    Spec/Obligations typechecking. Update 2026-06-15: the
+    append-bytestring fixture is also in the strict smoke selector and
+    reaches Blaster `Valid` for `CabolBlaster.Prepared`,
+    `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+    `CabolBlaster.Diagnostics`, covering nested byte-producing
+    function operands in script-hash, asset, datum-hash, and signer
+    theorem predicates.
     The `cabol compile --blaster` CLI catches those
     generator failures at the Blaster boundary and reports them as
     `Blaster generation error: ...` diagnostics rather than relying on
@@ -774,8 +780,12 @@ Current 2026-06-05 syntax / maintenance round:
     and the same byte-producing function as a raw `Data` datum-field
     filter, with selected filter integer helpers generated before
     their dependent byte, token-name, and selected-reference matcher
-    helpers. It also includes the
-    external-parameters fixture at `CabolBlaster.Spec` /
+    helpers. A focused 2026-06-15 probe of the selected-reference
+    whole-datum predicate-accepts fixture built `CabolBlaster.Spec`
+    but was still in `CabolBlaster.Prepared` after 153 seconds, so
+    selected-reference theorem fixtures remain obligations/typecheck
+    coverage rather than default strict-smoke proof targets. It also
+    includes the external-parameters fixture at `CabolBlaster.Spec` /
     `CabolBlaster.Obligations`, so
     explicit theorem `PARAMETER` declarations and their lowered predicate
     uses are checked when Lake is available, including an `ADDRESS`

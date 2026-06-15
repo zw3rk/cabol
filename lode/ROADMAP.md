@@ -748,7 +748,10 @@ Blaster `Valid` for
 The integer boolean predicate fixture is also in the strict smoke list
 and, with `USE_NIX_LAKE=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200`, reaches
 Blaster `Valid` for the same four generated modules against the pinned
-Blaster dependencies.
+Blaster dependencies. The append-bytestring fixture is also in the
+strict smoke list and reaches Blaster `Valid` for the same four
+generated modules, covering nested byte-producing function operands in
+script-hash, asset, datum-hash, and signer theorem predicates.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -848,6 +851,11 @@ lowered as a raw `Data` datum-field filter, with generator ordering
 that emits selected-reference filter integer helpers before the byte
 and token-name helpers and selected-reference matcher that depend on
 them.
+A focused 2026-06-15 probe of the selected-reference whole-datum
+predicate-accepts fixture built `CabolBlaster.Spec` but was still in
+`CabolBlaster.Prepared` after 153 seconds, so selected-reference
+theorem fixtures remain obligations/typecheck coverage rather than
+default strict-smoke proof targets.
 It also builds
 `CabolBlaster.Spec` / `CabolBlaster.Obligations` for the
 external-parameters fixture, so explicit theorem `PARAMETER` declarations
@@ -1692,12 +1700,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-103 projects, thereby validating one proof-pipeline smoke theorem
+104 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 103 smoke labels for focused Lake runs during proof work.
+the 104 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:

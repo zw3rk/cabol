@@ -185,6 +185,12 @@ build_smoke \
   "$TMPDIR/blaster-bytes-alias-function-smoke"
 
 build_smoke \
+  "append-bytestring-function" \
+  "$REPO_ROOT/test/contracts/blaster_append_bytestring_function_theorem_test.cabol" \
+  "blaster_append_bytestring_function_theorem_test" \
+  "$TMPDIR/blaster-append-bytestring-function-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \
