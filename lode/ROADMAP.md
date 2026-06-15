@@ -850,10 +850,15 @@ and token-name helpers and selected-reference matcher that depend on
 them.
 It also builds
 `CabolBlaster.Spec` / `CabolBlaster.Obligations` for the
-external-parameters fixture, so explicit theorem `PARAMETER` opaques
+external-parameters fixture, so explicit theorem `PARAMETER` declarations
 and their lowered predicate uses are checked by Lake when available,
 including an `ADDRESS` parameter used both by an `... AT ADDRESS ...`
-predicate and by `CURRENT-REDEEMER IS ...` as raw Plutus `Data`. The
+predicate and by `CURRENT-REDEEMER IS ...` as raw Plutus `Data`; it is
+also in the strict smoke proof selector for end-to-end theorem
+validation. External `DATA` / `ADDRESS` / `UTXO-REFERENCE` parameters
+emit Lean `axiom` declarations instead of `opaque` declarations because
+Blaster's imported `Data` / `TxOutRef` types do not provide the
+`Inhabited` instances Lean requires for bare `opaque` constants. The
 same optional Lake phase now typechecks the purpose-specific external
 hash fixtures for current stake credentials and current voter
 committee/DRep/stake-pool hashes, so explicit `SCRIPT-HASH` and
@@ -1687,12 +1692,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-ninety-five projects, thereby validating one proof-pipeline smoke theorem
+103 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the ninety-five smoke labels for focused Lake runs during proof work.
+the 103 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:

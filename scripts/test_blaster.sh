@@ -823,12 +823,12 @@ require_text "$external_parameters_spec" "external-parameters Spec.lean" \
   'opaque cabolPubKeyHash_expected_signer : ScriptContext -> PubKeyHash' \
   'opaque cabolInteger_min_fee : ScriptContext -> Integer' \
   'opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash' \
-  'opaque cabolData_expected_datum : ScriptContext -> Data' \
+  'axiom cabolData_expected_datum : ScriptContext -> Data' \
   'opaque cabolDatumHash_expected_datum_hash : ScriptContext -> DatumHash' \
-  'opaque cabolData_beneficiary_address : ScriptContext -> Data' \
+  'axiom cabolData_beneficiary_address : ScriptContext -> Data' \
   'opaque cabolBytes_asset_policy : ScriptContext -> CurrencySymbol' \
   'opaque cabolTokenName_asset_name : ScriptContext -> TokenName' \
-  'opaque cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef'
+  'axiom cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef'
 
 require_text "$external_parameters_obligations" "external-parameters Obligations.lean" \
   'cabolTxSignedBy (cabolPubKeyHash_expected_signer ctx) ctx' \

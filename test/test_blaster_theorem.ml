@@ -12139,17 +12139,17 @@ let test_generated_external_parameter_theorem _ =
   assert_contains spec
     "opaque cabolScriptHash_pool_script : ScriptContext -> ScriptHash";
   assert_contains spec
-    "opaque cabolData_expected_datum : ScriptContext -> Data";
+    "axiom cabolData_expected_datum : ScriptContext -> Data";
   assert_contains spec
     "opaque cabolDatumHash_expected_datum_hash : ScriptContext -> DatumHash";
   assert_contains spec
-    "opaque cabolData_beneficiary_address : ScriptContext -> Data";
+    "axiom cabolData_beneficiary_address : ScriptContext -> Data";
   assert_contains spec
     "opaque cabolBytes_asset_policy : ScriptContext -> CurrencySymbol";
   assert_contains spec
     "opaque cabolTokenName_asset_name : ScriptContext -> TokenName";
   assert_contains spec
-    "opaque cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef";
+    "axiom cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef";
   assert_contains obligations
     "cabolTxSignedBy (cabolPubKeyHash_expected_signer ctx) ctx";
   assert_contains obligations
@@ -12313,7 +12313,7 @@ let test_generated_external_parameter_address_can_be_data _ =
   in
   assert_valid_json manifest;
   assert_contains spec
-    "opaque cabolData_beneficiary_address : ScriptContext -> Data";
+    "axiom cabolData_beneficiary_address : ScriptContext -> Data";
   assert_contains obligations
     "cabolCurrentRedeemerIs (cabolData_beneficiary_address ctx) ctx";
   assert_contains obligations

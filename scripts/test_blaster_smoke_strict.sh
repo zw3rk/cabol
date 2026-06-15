@@ -125,6 +125,12 @@ build_smoke \
   "$TMPDIR/blaster-tx-valid-endpoint-function-smoke"
 
 build_smoke \
+  "external-parameters" \
+  "$REPO_ROOT/test/contracts/blaster_external_parameters_theorem_test.cabol" \
+  "blaster_external_parameters_theorem_test" \
+  "$TMPDIR/blaster-external-parameters-smoke"
+
+build_smoke \
   "signature-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_signature_predicate_accepts_theorem_test.cabol" \
   "blaster_signature_predicate_accepts_theorem_test" \

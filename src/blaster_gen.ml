@@ -7181,14 +7181,23 @@ let unique_blaster_theorem_parameters program =
          true
        end)
 
+let external_parameter_decl parameter =
+  let lean_name = external_parameter_placeholder_name parameter in
+  let lean_type =
+    lean_type_of_blaster_parameter_kind parameter.blaster_parameter_kind
+  in
+  match parameter.blaster_parameter_kind with
+  | BlasterParameterData | BlasterParameterAddress
+  | BlasterParameterTxOutRef ->
+      Printf.sprintf "axiom %s : ScriptContext -> %s" lean_name lean_type
+  | BlasterParameterPubKeyHash | BlasterParameterBytes
+  | BlasterParameterTokenName | BlasterParameterInteger
+  | BlasterParameterScriptHash | BlasterParameterDatumHash ->
+      Printf.sprintf "opaque %s : ScriptContext -> %s" lean_name lean_type
+
 let external_parameter_decls program =
   unique_blaster_theorem_parameters program
-  |> List.map (fun parameter ->
-       Printf.sprintf
-         "opaque %s : ScriptContext -> %s"
-         (external_parameter_placeholder_name parameter)
-         (lean_type_of_blaster_parameter_kind
-            parameter.blaster_parameter_kind))
+  |> List.map external_parameter_decl
   |> String.concat "\n"
 
 let spec_source ~program =

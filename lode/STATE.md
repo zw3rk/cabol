@@ -777,10 +777,16 @@ Current 2026-06-05 syntax / maintenance round:
     helpers. It also includes the
     external-parameters fixture at `CabolBlaster.Spec` /
     `CabolBlaster.Obligations`, so
-    explicit theorem `PARAMETER` opaques and their lowered predicate
+    explicit theorem `PARAMETER` declarations and their lowered predicate
     uses are checked when Lake is available, including an `ADDRESS`
     parameter used both by an `... AT ADDRESS ...` predicate and by
-    `CURRENT-REDEEMER IS ...` as raw Plutus `Data`. Generated
+    `CURRENT-REDEEMER IS ...` as raw Plutus `Data`; it is also in
+    the strict smoke proof selector for end-to-end theorem validation.
+    External `DATA` / `ADDRESS` / `UTXO-REFERENCE` parameters emit
+    Lean `axiom` declarations instead of `opaque` declarations because
+    Blaster's imported `Data` / `TxOutRef` types do not provide the
+    `Inhabited` instances Lean requires for bare `opaque` constants.
+    Generated
     Lake projects now pin Lean 4.24.0 plus exact `PlutusCoreBlaster`,
     `CardanoLedgerApiBlaster`, and `Lean-blaster` revisions in both
     `lakefile.lean` and `manifest.json`. The strict smoke theorem is
