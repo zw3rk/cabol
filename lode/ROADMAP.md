@@ -654,7 +654,11 @@ It emits shared
 `blaster_signature_bool_function_predicate_theorem_test`, plus
 `blaster_bls_bool_function_predicate_theorem_test`, cover
 generated Lean, manifest metadata, and focused Lake Spec/Obligations
-typechecking; the signature boolean predicate fixture and the BLS
+typechecking; byte-like theorem helper declarations for raw bytes,
+pubkey hashes, token names, script hashes, datum hashes, and
+selected-reference filters now place integer-dependent byte functions
+after their generated integer prerequisites. The signature boolean
+predicate fixture and the BLS
 boolean predicate fixture are also in the strict smoke list and reach
 Blaster `Valid` for
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

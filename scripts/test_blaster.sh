@@ -2883,6 +2883,9 @@ for expected in \
   'lengthOfByteString (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0__ (ctx : ScriptContext) : ScriptHash :=' \
   'match integerToByteString true (8) (cabolInteger_function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0_ ctx) with' \
+  'def cabolBytes_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0__ (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolScriptHash_function_sha_256_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0___ (ctx : ScriptContext) : ScriptHash :=' \
+  'sha2_256 (cabolBytes_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0__ ctx)' \
   'def cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ (ctx : ScriptContext) : PubKeyHash :=' \
   'match integerToByteString false (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (7) with' \
   '| .ok value => value' \
@@ -2897,8 +2900,9 @@ done
 
 for expected in \
   'theorem integer_derived_bytes_accept' \
-  'OUTPUTS AT SCRIPT-HASH FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION INTEGER-TO-BYTESTRING(FALSE, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), 7) THEN SCRIPT ACCEPTS' \
+  'OUTPUTS AT SCRIPT-HASH FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) COUNT 1 AND OUTPUTS AT SCRIPT-HASH FUNCTION SHA-256(FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0))) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION INTEGER-TO-BYTESTRING(FALSE, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), 7) THEN SCRIPT ACCEPTS' \
   'cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_sha_256_function_integer_to_bytestring_true__8__function_data_constr_field_int_expected_redeemer_of_spend_redeemer__0___ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'cabolTxSignedBy (cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ ctx) ctx ->'
 do
   if ! grep -qF -- "$expected" "$integer_to_bytestring_function_theorems"; then
@@ -2912,7 +2916,7 @@ for expected in \
   '"contract": "BLASTER-INTEGER-TO-BYTESTRING-FUNCTION-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_integer_to_bytestring_function_theorem_test.single-cbor.hex"' \
   '"filename": "test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol"' \
-  '"conclusion": "OUTPUTS AT SCRIPT-HASH FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION INTEGER-TO-BYTESTRING(FALSE, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), 7) THEN SCRIPT ACCEPTS"' \
+  '"conclusion": "OUTPUTS AT SCRIPT-HASH FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0)) COUNT 1 AND OUTPUTS AT SCRIPT-HASH FUNCTION SHA-256(FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, FUNCTION DATA-CONSTR-FIELD-INT(EXPECTED-REDEEMER OF SPEND-REDEEMER, 0))) COUNT 1 AND TRANSACTION SIGNED BY FUNCTION INTEGER-TO-BYTESTRING(FALSE, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), 7) THEN SCRIPT ACCEPTS"' \
   '"leanName": "integer_derived_bytes_accept"'
 do
   if ! grep -qF -- "$expected" "$integer_to_bytestring_function_manifest"; then

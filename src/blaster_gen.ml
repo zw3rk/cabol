@@ -2703,6 +2703,42 @@ let is_integer_theorem_operand_function_name name =
   || is_tx_valid_from_function_name name
   || is_tx_valid_to_function_name name
 
+let rec is_integer_dependent_byte_operand = function
+  | OpFunctionCall (name, args) ->
+      is_integer_to_bytestring_function_name name
+      || is_slice_bytestring_function_name name
+      || is_cons_bytestring_function_name name
+      || is_replicate_byte_function_name name
+      || Option.is_some (lean_integer_shift_bytestring_function_name name)
+      || is_write_bit_bytestring_function_name name
+      || is_bls_g1_scalar_mul_function_name name
+      || is_bls_g2_scalar_mul_function_name name
+      || List.exists is_integer_dependent_operand args
+  | _ -> false
+
+and is_integer_dependent_operand = function
+  | OpFunctionCall (name, _) when is_integer_theorem_operand_function_name name ->
+      true
+  | OpFunctionCall (name, _) as operand
+    when is_byte_theorem_operand_function_name name ->
+      is_integer_dependent_byte_operand operand
+  | OpFunctionCall (name, args)
+    when is_data_constr_field_data_function_name name
+      || is_bls_g1_uncompress_function_name name
+      || is_bls_g1_hash_to_group_function_name name
+      || is_bls_g1_add_function_name name
+      || is_bls_g1_neg_function_name name
+      || is_bls_g1_scalar_mul_function_name name
+      || is_bls_g2_uncompress_function_name name
+      || is_bls_g2_hash_to_group_function_name name
+      || is_bls_g2_add_function_name name
+      || is_bls_g2_neg_function_name name
+      || is_bls_g2_scalar_mul_function_name name
+      || is_bls_miller_loop_function_name name
+      || is_bls_mul_ml_result_function_name name ->
+      List.exists is_integer_dependent_operand args
+  | _ -> false
+
 let lean_data_function_expr program name args =
   if is_data_constr_field_data_function_name name then
     lean_data_constr_field_data_expr name args
@@ -6533,7 +6569,7 @@ let spec_source ~program =
       utxos
   in
   let external_parameter_decls = external_parameter_decls program in
-  let pkh_decls =
+  let pkh_decls_for pkhs =
     pkhs
     |> List.map (fun operand ->
          match selected_key_hash_operand_name program operand, operand with
@@ -6670,17 +6706,6 @@ let spec_source ~program =
                         ~expected:"bytes"))
     |> String.concat "\n"
   in
-  let is_integer_dependent_byte_operand = function
-    | OpFunctionCall (name, _)
-      when is_integer_to_bytestring_function_name name
-        || is_slice_bytestring_function_name name
-        || is_cons_bytestring_function_name name
-        || is_replicate_byte_function_name name
-        || Option.is_some (lean_integer_shift_bytestring_function_name name)
-        || is_write_bit_bytestring_function_name name ->
-        true
-    | _ -> false
-  in
   let filter_integer_dependent_bytes, filter_bytes =
     List.partition is_integer_dependent_byte_operand filter_bytes
   in
@@ -6691,6 +6716,13 @@ let spec_source ~program =
   let bytes_decls = bytes_decls_for bytes in
   let integer_dependent_bytes_decls =
     bytes_decls_for integer_dependent_bytes
+  in
+  let integer_dependent_pkhs, pkhs =
+    List.partition is_integer_dependent_byte_operand pkhs
+  in
+  let pkh_decls = pkh_decls_for pkhs in
+  let integer_dependent_pkh_decls =
+    pkh_decls_for integer_dependent_pkhs
   in
   let token_name_decls_for token_names =
     token_names
@@ -6772,8 +6804,14 @@ let spec_source ~program =
   let filter_integer_dependent_token_name_decls =
     token_name_decls_for filter_integer_dependent_token_names
   in
+  let integer_dependent_token_names, token_names =
+    List.partition is_integer_dependent_byte_operand token_names
+  in
   let token_name_decls = token_name_decls_for token_names in
-  let script_hash_decls =
+  let integer_dependent_token_name_decls =
+    token_name_decls_for integer_dependent_token_names
+  in
+  let script_hash_decls_for script_hashes =
     script_hashes
     |> List.map (fun operand ->
          match selected_script_hash_operand_name program operand, operand with
@@ -6825,7 +6863,14 @@ let spec_source ~program =
                         ~expected:"ScriptHash"))
     |> String.concat "\n"
   in
-  let datum_hash_decls =
+  let integer_dependent_script_hashes, script_hashes =
+    List.partition is_integer_dependent_byte_operand script_hashes
+  in
+  let script_hash_decls = script_hash_decls_for script_hashes in
+  let integer_dependent_script_hash_decls =
+    script_hash_decls_for integer_dependent_script_hashes
+  in
+  let datum_hash_decls_for datum_hashes =
     datum_hashes
     |> List.filter_map (fun operand ->
          match selected_datum_hash_operand_name program operand, operand with
@@ -6891,6 +6936,13 @@ let spec_source ~program =
                       fail_unsupported_theorem_operand ~operand
                         ~expected:"DatumHash"))
     |> String.concat "\n"
+  in
+  let integer_dependent_datum_hashes, datum_hashes =
+    List.partition is_integer_dependent_byte_operand datum_hashes
+  in
+  let datum_hash_decls = datum_hash_decls_for datum_hashes in
+  let integer_dependent_datum_hash_decls =
+    datum_hash_decls_for integer_dependent_datum_hashes
   in
   let int_decls_for ints =
     ints
@@ -7107,7 +7159,10 @@ let spec_source ~program =
       filter_raw_data_function_decls; selected_reference_input_decls;
       data_decls; bytes_decls; pkh_decls; token_name_decls;
       script_hash_decls; datum_hash_decls; selected_utxo_decls; utxo_decls;
-      int_decls; integer_dependent_bytes_decls; raw_data_function_decls ]
+      int_decls; integer_dependent_bytes_decls;
+      integer_dependent_pkh_decls; integer_dependent_token_name_decls;
+      integer_dependent_script_hash_decls; integer_dependent_datum_hash_decls;
+      raw_data_function_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in

@@ -527,7 +527,12 @@ Current 2026-06-05 syntax / maintenance round:
     nested append or field-extraction operands. `FUNCTION
     BYTESTRING-TO-INTEGER(endian, bytes)` lowers as an integer theorem
     operand for `TRUE` / `FALSE` endian flags and validates the byte
-    payload through that same path. `FUNCTION TX-VALID-FROM()` and
+    payload through that same path. Byte-like theorem helper
+    declarations for `PUBKEY-HASH`, `TOKEN-NAME`, `SCRIPT-HASH`, and
+    `DATUM-HASH` operands that depend on integer-producing byte
+    functions are emitted after their generated integer prerequisites,
+    matching the same dependency order used for raw byte helpers and
+    selected-reference filter helpers. `FUNCTION TX-VALID-FROM()` and
     `FUNCTION TX-VALID-TO()` lower as zero-argument integer theorem
     operands, reading the same serialized validity-range field and
     finite endpoint decoder as the `VALIDITY-RANGE START/END ...`

@@ -1197,6 +1197,13 @@ THEOREM INTEGER-TO-BYTESTRING-FUNCTION-OPERANDS-ARE-ACTIONABLE.
               8,
               FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER, 0))
            COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH
+           FUNCTION SHA-256(
+              FUNCTION INTEGER-TO-BYTESTRING(
+                 TRUE,
+                 8,
+                 FUNCTION DATA-CONSTR-FIELD-INT(VESTING-REDEEMER, 0)))
+           COUNT 1
        AND TRANSACTION SIGNED BY
            FUNCTION INTEGER-TO-BYTESTRING(
               FALSE,
@@ -12819,8 +12826,26 @@ let test_generator_lowers_integer_to_bytestring_function_theorem_operands _ =
     "def cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__ (ctx : ScriptContext) : ScriptHash :=\n  (match integerToByteString true (8) (cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ ctx) with\n   | .ok value => value\n   | .error _ => \"\")";
   assert_contains spec
     "def cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ (ctx : ScriptContext) : PubKeyHash :=\n  (match integerToByteString false (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (7) with\n   | .ok value => value\n   | .error _ => \"\")";
+  assert_contains spec
+    "def cabolBytes_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__ (ctx : ScriptContext) : CurrencySymbol :=\n  (match integerToByteString true (8) (cabolInteger_function_data_constr_field_int_vesting_redeemer__0_ ctx) with\n   | .ok value => value\n   | .error _ => \"\")";
+  assert_contains spec
+    "def cabolScriptHash_function_sha_256_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0___ (ctx : ScriptContext) : ScriptHash :=\n  sha2_256 (cabolBytes_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__ ctx)";
+  assert_occurs_before spec
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_"
+    "def cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__";
+  assert_occurs_before spec
+    "def cabolInteger_function_length_bytestring_beneficiary_pkh_"
+    "def cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_";
+  assert_occurs_before spec
+    "def cabolInteger_function_data_constr_field_int_vesting_redeemer__0_"
+    "def cabolBytes_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__";
+  assert_occurs_before spec
+    "def cabolBytes_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__"
+    "def cabolScriptHash_function_sha_256_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0___";
   assert_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_sha_256_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0___ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_contains lean
     "cabolTxSignedBy (cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ ctx) ctx";
   assert_not_contains spec
