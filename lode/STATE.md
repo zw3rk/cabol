@@ -1483,11 +1483,14 @@ Current 2026-06-05 syntax / maintenance round:
     `--blaster-prep-fuel 200`, but reaches `Valid` at prep fuel 10000
     for the same source-level validity-range-acceptance obligation;
     treat the 200-fuel counterexample as CEK fuel exhaustion unless it
-    reproduces at a sufficient prep fuel. A 2026-06-07 exploratory run
-    of `blaster_accepts_from_predicates_theorem_test` with prep fuel
-    10000 did not reach the theorem tactic quickly enough to promote
-    before the `Prepared.lean` split; this fixture still needs a
-    post-split full proof rerun.
+    reproduces at a sufficient prep fuel. A 2026-06-15 post-split full
+    proof probe of `blaster_accepts_from_predicates_theorem_test` with
+    prep fuel 10000, solver timeout 3, and
+    `BLASTER_LAKE_TIMEOUT_SECONDS=1200` built `CabolBlaster.Spec`, then
+    timed out with status 124 while building `CabolBlaster.Prepared`.
+    Keep this fixture out of the strict smoke set until generated UPLC
+    preparation is reduced or Blaster handles this validator shape
+    faster.
     A 2026-06-07 exploratory run of
     `blaster_signature_accepts_theorem_test` with prep fuel 10000 and
     solver timeout 3 now builds `CabolBlaster.Obligations` quickly
