@@ -675,6 +675,32 @@ and transform_operand ctx = function
           let lifted = fresh_var "lift" in
           bind_primop primop [raw] lifted (TVar lifted)
       in
+      let build_data_list args body_with_list =
+        let unit_var = fresh_var "list_data_unit" in
+        let nil_list = fresh_var "list_data_nil" in
+        let rec cons_chain vars acc =
+          match vars with
+          | [] -> body_with_list acc
+          | v :: rest ->
+              let next = fresh_var "list_data_cons" in
+              bind_primop PMkCons [TVar v; TVar acc] next
+                (cons_chain rest next)
+        in
+        let build_from_vars vars =
+          TLet (unit_var, mk_value VUnit,
+            bind_primop PMkNilData [TVar unit_var] nil_list
+              (cons_chain (List.rev vars) nil_list))
+        in
+        let rec lift_all remaining acc =
+          match remaining with
+          | [] -> build_from_vars (List.rev acc)
+          | op :: rest ->
+              let item = fresh_var "list_data_item" in
+              TLet (item, lift_data_arg op,
+                lift_all rest (item :: acc))
+        in
+        lift_all args []
+      in
       let expect_args label expected body =
         if List.length args = expected then body ()
         else
@@ -816,6 +842,12 @@ and transform_operand ctx = function
                               -> unary_fn PIData "i_data"
        | "B-DATA" | "B_DATA"
                               -> unary_fn PBData "b_data"
+       | "LIST-DATA" | "LIST_DATA" ->
+           build_data_list args (fun list_var ->
+             let k = fresh_cont "list_data" in
+             let r = fresh_var "list_data_result" in
+             TLetCont (k, [r], TVar r,
+               TPrimApp (PListData, [TVar list_var], k)))
        | "UN-I-DATA" | "UN_I_DATA" ->
            expect_args "UN-I-DATA" 1 (fun () ->
              match args with

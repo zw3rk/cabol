@@ -3045,6 +3045,56 @@ require_text "$data_wrapper_function_manifest" "data-wrapper-function manifest" 
 
 echo -e "${GREEN}✓ CABOL Blaster data-wrapper-function theorem fixture generation${NC}"
 
+list_data_function_src="test/contracts/blaster_list_data_function_theorem_test.cabol"
+list_data_function_uplc="$TMPDIR/blaster_list_data_function_theorem_test.uplc"
+list_data_function_project="$TMPDIR/blaster-list-data-function"
+list_data_function_spec="$list_data_function_project/CabolBlaster/Spec.lean"
+list_data_function_theorems="$list_data_function_project/CabolBlaster/Theorems.lean"
+list_data_function_manifest="$list_data_function_project/manifest.json"
+
+"$CABOL" compile "$list_data_function_src" -o "$list_data_function_uplc" --blaster "$list_data_function_project" >/dev/null
+
+for path in \
+  "$list_data_function_project/lakefile.lean" \
+  "$list_data_function_project/lean-toolchain" \
+  "$list_data_function_project/CabolBlaster.lean" \
+  "$list_data_function_project/artifacts/blaster_list_data_function_theorem_test.uplc" \
+  "$list_data_function_project/artifacts/blaster_list_data_function_theorem_test.flat" \
+  "$list_data_function_project/artifacts/blaster_list_data_function_theorem_test.single-cbor.hex" \
+  "$list_data_function_spec" \
+  "$list_data_function_theorems" \
+  "$list_data_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster list-data-function"
+done
+
+require_text "$list_data_function_spec" "list-data-function Spec.lean" \
+  'def cabolData_function_b_data_beneficiary_pkh_ (ctx : ScriptContext) : Data :=' \
+  'Data.B (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolData_function_i_data_deadline_timestamp_ (ctx : ScriptContext) : Data :=' \
+  'Data.I (cabolInteger_deadline_timestamp ctx)' \
+  'def cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__ (ctx : ScriptContext) : Data :=' \
+  'Data.List [cabolData_beneficiary_pkh ctx, cabolData_deadline_timestamp ctx, cabolData_function_i_data_deadline_timestamp_ ctx, cabolData_function_b_data_beneficiary_pkh_ ctx]'
+
+reject_text "$list_data_function_spec" "list-data-function Spec.lean" \
+  'opaque cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__'
+
+require_text "$list_data_function_theorems" "list-data-function Theorems.lean" \
+  'theorem list_data_function_operands_are_actionable' \
+  'CURRENT-REDEEMER IS FUNCTION LIST-DATA(BENEFICIARY-PKH, DEADLINE-TIMESTAMP, FUNCTION I-DATA(DEADLINE-TIMESTAMP), FUNCTION B-DATA(BENEFICIARY-PKH)) THEN SCRIPT ACCEPTS' \
+  'cabolCurrentRedeemerIs (cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__ ctx) ctx' \
+  'isSuccessful (applied_blaster_list_data_function_theorem_test.prop ctx)'
+
+require_text "$list_data_function_manifest" "list-data-function manifest" \
+  '"contract": "BLASTER-LIST-DATA-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_list_data_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_list_data_function_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "CURRENT-REDEEMER IS FUNCTION LIST-DATA(BENEFICIARY-PKH, DEADLINE-TIMESTAMP, FUNCTION I-DATA(DEADLINE-TIMESTAMP), FUNCTION B-DATA(BENEFICIARY-PKH)) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "list_data_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster list-data-function theorem fixture generation${NC}"
+
 integer_to_bytestring_function_src="test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol"
 integer_to_bytestring_function_uplc="$TMPDIR/blaster_integer_to_bytestring_function_theorem_test.uplc"
 integer_to_bytestring_function_project="$TMPDIR/blaster-integer-to-bytestring-function"
@@ -16744,6 +16794,10 @@ echo -e "${GREEN}✓ Blaster Lake integer-arithmetic-function spec/obligations b
 run_lake_project_targets "$data_wrapper_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake data-wrapper-function spec/obligations build${NC}"
+
+run_lake_project_targets "$list_data_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake list-data-function spec/obligations build${NC}"
 
 run_lake_project_targets "$integer_to_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

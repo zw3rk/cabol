@@ -1547,6 +1547,11 @@ let is_b_data_function_name name =
   | "B-DATA" | "B_DATA" -> true
   | _ -> false
 
+let is_list_data_function_name name =
+  match String.uppercase_ascii name with
+  | "LIST-DATA" | "LIST_DATA" -> true
+  | _ -> false
+
 let is_un_i_data_function_name name =
   match String.uppercase_ascii name with
   | "UN-I-DATA" | "UN_I_DATA" -> true
@@ -2868,6 +2873,9 @@ let lean_data_function_expr program name args =
           (Printf.sprintf
              "Blaster theorem FUNCTION %s expects 1 argument when used as a Data theorem operand"
              name)
+  else if is_list_data_function_name name then
+    Printf.sprintf "Data.List [%s]"
+      (String.concat ", " (List.map lean_data_operand args))
   else if is_data_constr_field_data_function_name name then
     lean_data_constr_field_data_expr name args
   else if is_byte_theorem_operand_function_name name then
@@ -4357,6 +4365,15 @@ let rec function_argument_placeholders operands =
                @ nested_bytes @ bytes,
                nested_ints @ ints,
                nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when is_list_data_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               nested_ints @ ints,
+               List.concat_map data_placeholders_of_operand args
+               @ nested_datas @ datas)
           | OpFunctionCall (name, args)
             when is_data_constr_tag_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
@@ -5969,7 +5986,7 @@ and validate_integer_operand program theorem operand =
                validate_unsupported_operand_for_theorem program theorem ~operand
                  ~expected:"Integer")
 
-let validate_raw_data_operand program theorem operand =
+let rec validate_raw_data_operand program theorem operand =
   match operand with
   | OpFunctionCall (name, _)
     when is_data_constr_field_data_function_name name ->
@@ -5988,6 +6005,8 @@ let validate_raw_data_operand program theorem operand =
                 (show_operand operand)
                 name)
        | _ -> assert false)
+  | OpFunctionCall (name, args) when is_list_data_function_name name ->
+      List.iter (validate_raw_data_operand program theorem) args
   | OpFunctionCall (name, _)
     when is_byte_theorem_operand_function_name name ->
       validate_bytes_operand program theorem operand
@@ -6763,7 +6782,8 @@ let spec_source ~program =
       when is_byte_theorem_operand_function_name name
            || is_integer_theorem_operand_function_name name
            || is_i_data_function_name name
-           || is_b_data_function_name name ->
+           || is_b_data_function_name name
+           || is_list_data_function_name name ->
         true
     | _ -> false
   in
