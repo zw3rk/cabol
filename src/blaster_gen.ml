@@ -1526,6 +1526,11 @@ let is_tx_valid_to_function_name name =
   | "TX-VALID-TO" | "TX_VALID_TO" -> true
   | _ -> false
 
+let is_value_of_mint_asset_function_name name =
+  match String.uppercase_ascii name with
+  | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" -> true
+  | _ -> false
+
 let is_bytestring_to_integer_function_name name =
   match String.uppercase_ascii name with
   | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
@@ -1915,6 +1920,19 @@ let lean_data_constr_field_bytes_expr name args =
            name)
 
 let lean_integer_function_expr name args =
+  if is_value_of_mint_asset_function_name name then begin
+    match args with
+    | [policy_id; asset_name] ->
+        Printf.sprintf
+          "cabolAssetQuantityInValue (%s) (%s) ctx.scriptContextTxInfo.txInfoMint"
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+             name)
+  end else
   match (is_data_constr_tag_function_name name,
          is_data_constr_field_int_function_name name,
          is_length_bytestring_function_name name,
@@ -3741,6 +3759,19 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
+            when is_value_of_mint_asset_function_name name ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (match args with
+               | [policy_id; _asset_name] ->
+                   (bytes_placeholders_of_operand policy_id
+                    @ nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    nested_datas @ datas)
+               | _ -> (nested_bytes @ bytes, nested_ints @ ints,
+                       nested_datas @ datas))
+          | OpFunctionCall (name, args)
             when is_bytestring_to_integer_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
@@ -3904,15 +3935,66 @@ let rec function_argument_placeholders operands =
           | _ -> (bytes, ints, datas))
        ([], [], [])
 
+let rec function_argument_token_name_placeholders operands =
+  operands
+  |> List.fold_left
+       (fun token_names -> function
+          | OpFunctionCall (name, args) ->
+              let nested_token_names =
+                function_argument_token_name_placeholders args
+              in
+              if is_value_of_mint_asset_function_name name then
+                match args with
+                | [_policy_id; asset_name] ->
+                    (match asset_name with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_token_names @ token_names
+                | _ -> nested_token_names @ token_names
+              else
+                nested_token_names @ token_names
+          | _ -> token_names)
+       []
+
+let safe_bytes_placeholders_of_function_argument = function
+  | OpLiteral _ | OpInteger _ -> []
+  | operand -> [operand]
+
+let rec value_of_mint_asset_function_bytes_placeholders operands =
+  operands
+  |> List.fold_left
+       (fun bytes -> function
+          | OpFunctionCall (name, args) ->
+              let nested_bytes =
+                value_of_mint_asset_function_bytes_placeholders args
+              in
+              if is_value_of_mint_asset_function_name name then
+                match args with
+                | [policy_id; _asset_name] ->
+                    safe_bytes_placeholders_of_function_argument policy_id
+                    @ nested_bytes @ bytes
+                | _ -> nested_bytes @ bytes
+              else
+                nested_bytes @ bytes
+          | _ -> bytes)
+       []
+
 let add_function_argument_placeholders
     (pkhs, bytes, token_names, ints, utxos, scripts, datas) =
+  let operands = pkhs @ bytes @ token_names @ scripts @ datas in
   let function_bytes, function_ints, function_datas =
-    function_argument_placeholders
-      (pkhs @ bytes @ token_names @ scripts @ datas)
+    function_argument_placeholders operands
+  in
+  let function_token_names =
+    function_argument_token_name_placeholders (operands @ ints)
+  in
+  let value_of_mint_asset_function_bytes =
+    value_of_mint_asset_function_bytes_placeholders ints
   in
   (pkhs,
-   bytes @ function_bytes,
-   token_names, ints @ function_ints, utxos, scripts, datas @ function_datas)
+   bytes @ function_bytes @ value_of_mint_asset_function_bytes,
+   token_names @ function_token_names,
+   ints @ function_ints, utxos, scripts, datas @ function_datas)
 
 let placeholders_for_theorem ~program theorem =
   match theorem.conclusion with
@@ -4993,6 +5075,67 @@ and validate_integer_operand program theorem operand =
                  "operand %s is used as Integer, but FUNCTION %s expects 0 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
+      end else if is_value_of_mint_asset_function_name name then begin
+        let validate_asset_name asset_name =
+          match asset_name with
+          | OpLiteral _ -> ()
+          | OpInteger _ ->
+              fail_theorem_operand_validation theorem
+                (Printf.sprintf
+                   "operand %s is used as TokenName, but integer literals are not token names"
+                   (show_operand asset_name))
+          | OpFunctionCall (arg_name, arg_args) ->
+              validate_hash_function_operand program theorem ~operand:asset_name
+                ~expected:"TokenName" arg_name arg_args
+          | _ ->
+              (match selected_asset_name_operand_name program asset_name with
+               | Some _ -> ()
+               | None ->
+                   (match asset_name with
+                    | OpIdentifier id ->
+                        (match find_selected_byte_constant program id with
+                         | Some (_, kind, _) ->
+                             validate_selected_kind_for_theorem theorem
+                               ~operand:asset_name ~expected:"TokenName"
+                               (SelectedByteConstant kind)
+                         | None -> ())
+                    | _ -> ());
+                   (match validate_theorem_field_for_operand program theorem
+                            asset_name with
+                    | Some { theorem_field_kind = Some LeanBytes; _ } -> ()
+                    | Some { theorem_field_kind; _ } ->
+                        validate_field_kind_for_theorem theorem
+                          ~operand:asset_name ~expected:"TokenName"
+                          theorem_field_kind
+                    | None ->
+                        (match external_parameter_kind_of_theorem
+                                 theorem.node asset_name with
+                         | Some BlasterParameterTokenName -> ()
+                         | Some kind ->
+                             validate_external_parameter_for_theorem theorem
+                               ~operand:asset_name ~expected:"TokenName" kind
+                         | None ->
+                             (match selected_binding_kind_of_operand program
+                                      asset_name with
+                              | Some selected_kind ->
+                                  validate_selected_kind_for_theorem theorem
+                                    ~operand:asset_name ~expected:"TokenName"
+                                    selected_kind
+                              | None ->
+                                  validate_unsupported_operand_for_theorem
+                                    program theorem ~operand:asset_name
+                                    ~expected:"TokenName"))))
+        in
+        match args with
+        | [policy_id; asset_name] ->
+            validate_bytes_operand program theorem policy_id;
+            validate_asset_name asset_name
+        | _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
       end else
         validate_unsupported_operand_for_theorem program theorem ~operand
           ~expected:"Integer"
@@ -5783,12 +5926,22 @@ let spec_source ~program =
   let datum_function_bytes, datum_function_ints, datum_function_datas =
     function_argument_placeholders datum_hashes
   in
+  let datum_function_token_names =
+    function_argument_token_name_placeholders datum_hashes
+  in
   let integer_function_bytes, integer_function_ints, integer_function_datas =
     function_argument_placeholders ints
+  in
+  let integer_function_token_names =
+    function_argument_token_name_placeholders ints
   in
   let bytes =
     unique_operands
       (bytes @ datum_function_bytes @ integer_function_bytes)
+  in
+  let token_names =
+    unique_operands
+      (token_names @ datum_function_token_names @ integer_function_token_names)
   in
   let ints =
     unique_operands

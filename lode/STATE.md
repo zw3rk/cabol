@@ -533,6 +533,11 @@ Current 2026-06-05 syntax / maintenance round:
     finite endpoint decoder as the `VALIDITY-RANGE START/END ...`
     theorem predicates; missing or non-finite endpoints totalize to
     `0` in generated helpers. `FUNCTION
+    VALUE-OF-MINT-ASSET(policy, name)` lowers as an integer theorem
+    operand over `txInfoMint`, validating the policy through the
+    byte/policy-id operand path and the asset name through the
+    token-name operand path, including decoder-backed linkage fields.
+    `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,
     validates both numeric arguments through the integer operand path,
@@ -1492,8 +1497,10 @@ Current 2026-06-05 syntax / maintenance round:
     `indexByteString` `.error` result to `0` for theorem helper
     generation. `TX-VALID-FROM()` and `TX-VALID-TO()` now lower as
     zero-argument integer theorem operands over the serialized
-    TxInfo validity-range endpoint decoders. Byte-producing theorem
-    operands now also include
+    TxInfo validity-range endpoint decoders. `VALUE-OF-MINT-ASSET`
+    now lowers as an integer theorem operand over `txInfoMint`, with
+    decoder-backed policy-id and asset-name argument support.
+    Byte-producing theorem operands now also include
     the byte-producing bitwise family (`AND-BYTESTRING`,
     `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,
     `SHIFT-BYTESTRING`, `ROTATE-BYTESTRING`, and

@@ -538,6 +538,10 @@ zero-argument integer theorem operands, reading the same serialized
 validity-range field and finite endpoint decoder used by the
 `VALIDITY-RANGE START/END ...` theorem predicates, with missing or
 non-finite endpoints totalized to `0` in generated helpers. `FUNCTION
+VALUE-OF-MINT-ASSET(policy, name)` lowers as an integer theorem
+operand over `txInfoMint`, validating policy-id arguments through the
+byte operand path and asset-name arguments through the token-name
+operand path, including decoder-backed linkage fields. `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
 numeric arguments through the integer operand path and supporting
@@ -602,6 +606,7 @@ It emits shared
 `blaster_index_bytestring_function_theorem_test` and
 `blaster_bytestring_to_integer_function_theorem_test` and
 `blaster_integer_to_bytestring_function_theorem_test`, plus
+`blaster_value_of_mint_asset_function_theorem_test`, plus
 `blaster_construct_bytes_function_theorem_test` and
 `blaster_slice_bytestring_function_theorem_test` and
 `blaster_bitwise_bytestring_function_theorem_test`, plus

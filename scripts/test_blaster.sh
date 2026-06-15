@@ -2226,6 +2226,54 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster function-integer theorem fixture generation${NC}"
 
+value_of_mint_asset_function_src="test/contracts/blaster_value_of_mint_asset_function_theorem_test.cabol"
+value_of_mint_asset_function_uplc="$TMPDIR/blaster_value_of_mint_asset_function_theorem_test.uplc"
+value_of_mint_asset_function_project="$TMPDIR/blaster-value-of-mint-asset-function"
+value_of_mint_asset_function_spec="$value_of_mint_asset_function_project/CabolBlaster/Spec.lean"
+value_of_mint_asset_function_theorems="$value_of_mint_asset_function_project/CabolBlaster/Theorems.lean"
+value_of_mint_asset_function_manifest="$value_of_mint_asset_function_project/manifest.json"
+
+"$CABOL" compile "$value_of_mint_asset_function_src" -o "$value_of_mint_asset_function_uplc" --blaster "$value_of_mint_asset_function_project" >/dev/null
+
+for path in \
+  "$value_of_mint_asset_function_project/lakefile.lean" \
+  "$value_of_mint_asset_function_project/lean-toolchain" \
+  "$value_of_mint_asset_function_project/CabolBlaster.lean" \
+  "$value_of_mint_asset_function_project/artifacts/blaster_value_of_mint_asset_function_theorem_test.uplc" \
+  "$value_of_mint_asset_function_project/artifacts/blaster_value_of_mint_asset_function_theorem_test.flat" \
+  "$value_of_mint_asset_function_project/artifacts/blaster_value_of_mint_asset_function_theorem_test.single-cbor.hex" \
+  "$value_of_mint_asset_function_spec" \
+  "$value_of_mint_asset_function_theorems" \
+  "$value_of_mint_asset_function_manifest"
+do
+  require_nonempty_file "$path" "Blaster value-of-mint-asset-function"
+done
+
+require_text "$value_of_mint_asset_function_spec" "value-of-mint-asset-function Spec.lean" \
+  'def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=' \
+  'def cabolInteger_function_value_of_mint_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolAssetQuantityInValue (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoMint'
+
+reject_text "$value_of_mint_asset_function_spec" "value-of-mint-asset-function Spec.lean" \
+  'opaque cabolBytes_expected_policy_id_of_spend_redeemer' \
+  'opaque cabolTokenName_expected_asset_name_of_spend_redeemer' \
+  'opaque cabolInteger_function_value_of_mint_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_'
+
+require_text "$value_of_mint_asset_function_theorems" "value-of-mint-asset-function Theorems.lean" \
+  'theorem value_of_mint_asset_function_operands_are_actionable' \
+  'SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-MINT-ASSET(EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_of_mint_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx'
+
+require_text "$value_of_mint_asset_function_manifest" "value-of-mint-asset-function manifest" \
+  '"contract": "BLASTER-VALUE-OF-MINT-ASSET-FUNCTION-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_value_of_mint_asset_function_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_value_of_mint_asset_function_theorem_test.cabol"' \
+  '"conclusion": "SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-MINT-ASSET(EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)"' \
+  '"leanName": "value_of_mint_asset_function_operands_are_actionable"'
+
+echo -e "${GREEN}✓ CABOL Blaster value-of-mint-asset-function theorem fixture generation${NC}"
+
 length_bytestring_function_src="test/contracts/blaster_length_bytestring_function_theorem_test.cabol"
 length_bytestring_function_uplc="$TMPDIR/blaster_length_bytestring_function_theorem_test.uplc"
 length_bytestring_function_project="$TMPDIR/blaster-length-bytestring-function"
@@ -15994,6 +16042,10 @@ echo -e "${GREEN}✓ Blaster Lake function-pubkey-hash spec/obligations build${N
 run_lake_project_targets "$function_integer_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake function-integer spec/obligations build${NC}"
+
+run_lake_project_targets "$value_of_mint_asset_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake value-of-mint-asset-function spec/obligations build${NC}"
 
 run_lake_project_targets "$length_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

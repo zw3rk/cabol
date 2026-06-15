@@ -829,6 +829,40 @@ END-THEOREM.
 
 |}
 
+let value_of_mint_asset_function_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALUE-OF-MINT-ASSET-FUNCTION-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-OF-MINT-ASSET-FUNCTION-OPERANDS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-OF-MINT-ASSET(
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-VALUE-OF-MINT-ASSET-FUNCTION-THEOREM-TEST.
+|}
+
 let length_bytestring_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1917,6 +1951,54 @@ THEOREM TX-VALID-ENDPOINT-ARITY-IS-ACTIONABLE.
       THEN VALIDITY-RANGE START IS AFTER FUNCTION TX-VALID-FROM(1).
 END-THEOREM.
 
+|}
+
+let value_of_mint_asset_arity_theorem_operand_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-OF-MINT-ASSET-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-OF-MINT-ASSET("abcd").
+END-THEOREM.
+
+|}
+
+let value_of_mint_asset_bad_name_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALUE-OF-MINT-ASSET-BAD-NAME-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 BAD-ASSET-NAME PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-OF-MINT-ASSET-BAD-NAME-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION VALUE-OF-MINT-ASSET(
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              BAD-ASSET-NAME OF SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-VALUE-OF-MINT-ASSET-BAD-NAME-THEOREM-TEST.
 |}
 
 let data_constr_field_int_arity_theorem_operand_contract =
@@ -11592,6 +11674,37 @@ let test_generator_lowers_tx_valid_endpoint_function_theorem_operands _ =
   assert_not_contains spec "opaque cabolInteger_function_tx_valid_from__";
   assert_not_contains spec "opaque cabolInteger_function_tx_valid_to__"
 
+let test_generator_lowers_value_of_mint_asset_function_theorem_operand _ =
+  let program =
+    parse value_of_mint_asset_function_theorem_operand_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_value_of_mint_asset_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-MINT-ASSET(EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec "match cabolRedeemerBytesPathField [1] ctx with";
+  assert_contains spec
+    "def cabolInteger_function_value_of_mint_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolAssetQuantityInValue (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoMint";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_of_mint_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_policy_id_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_function_value_of_mint_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
+
 let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   let program = parse length_bytestring_function_theorem_operand_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -12450,6 +12563,22 @@ let test_generator_rejects_tx_valid_endpoint_arity_theorem_operand _ =
   let program = parse tx_valid_endpoint_arity_theorem_operand_contract in
   assert_failure_contains
     "Blaster theorem TX-VALID-ENDPOINT-ARITY-IS-ACTIONABLE: operand FUNCTION TX-VALID-FROM(1) is used as Integer, but FUNCTION TX-VALID-FROM expects 0 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_value_of_mint_asset_arity_theorem_operand _ =
+  let program =
+    parse value_of_mint_asset_arity_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem VALUE-OF-MINT-ASSET-ARITY-IS-ACTIONABLE: operand FUNCTION VALUE-OF-MINT-ASSET(\"abcd\") is used as Integer, but FUNCTION VALUE-OF-MINT-ASSET expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_value_of_mint_asset_bad_name_theorem_operand _ =
+  let program =
+    parse value_of_mint_asset_bad_name_theorem_operand_contract
+  in
+  assert_failure_contains
+    "Blaster theorem field BAD-ASSET-NAME OF SPEND-REDEEMER is used as TokenName, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_data_constr_field_int_arity_theorem_operand _ =
@@ -16503,6 +16632,8 @@ let suite =
       test_generator_lowers_integer_function_theorem_operand;
     "generator_lowers_tx_valid_endpoint_function_theorem_operands" >::
       test_generator_lowers_tx_valid_endpoint_function_theorem_operands;
+    "generator_lowers_value_of_mint_asset_function_theorem_operand" >::
+      test_generator_lowers_value_of_mint_asset_function_theorem_operand;
     "generator_lowers_length_bytestring_function_theorem_operands" >::
       test_generator_lowers_length_bytestring_function_theorem_operands;
     "generator_lowers_index_bytestring_function_theorem_operands" >::
@@ -16637,6 +16768,10 @@ let suite =
       test_generator_rejects_data_constr_tag_arity_theorem_operand;
     "generator_rejects_tx_valid_endpoint_arity_theorem_operand" >::
       test_generator_rejects_tx_valid_endpoint_arity_theorem_operand;
+    "generator_rejects_value_of_mint_asset_arity_theorem_operand" >::
+      test_generator_rejects_value_of_mint_asset_arity_theorem_operand;
+    "generator_rejects_value_of_mint_asset_bad_name_theorem_operand" >::
+      test_generator_rejects_value_of_mint_asset_bad_name_theorem_operand;
     "generator_rejects_data_constr_field_int_arity_theorem_operand" >::
       test_generator_rejects_data_constr_field_int_arity_theorem_operand;
     "generator_rejects_data_constr_field_data_index_theorem_operand" >::
