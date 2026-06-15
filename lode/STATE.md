@@ -18,7 +18,7 @@
 > plus whole-current-object linkage equalities.)
 
 **Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 301 unit/regression test contracts in
+2 at top-level + 302 unit/regression test contracts in
 `test/contracts/` ; latest local `pluc` 0.2.0 integration probe
 on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
 (683 total), with failures concentrated in existing complex
@@ -550,7 +550,14 @@ Current 2026-06-05 syntax / maintenance round:
     integer theorem operand over outputs paid to the given public key
     hash, using Blaster's `hasPubKeyAddress` helper and validating
     pubkey-hash, policy-id, and token-name arguments before Lean
-    generation.
+    generation. `blaster_value_paid_to_pubkey_function_accepts_theorem_test`
+    adds the matching predicate-implies-accepts fixture so this operand
+    has a proof-friendly strict smoke target, not only generated-text
+    coverage. Verified 2026-06-15:
+    `BLASTER_SMOKE_CASES=value-paid-to-pubkey-function-accepts scripts/test_blaster_smoke_strict.sh`
+    built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+    `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+    build reported `✅ Valid`.
     `FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)`
     and `FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy,
     name)` lower as integer theorem operands through the existing
@@ -1533,7 +1540,10 @@ Current 2026-06-05 syntax / maintenance round:
     decoder-backed policy-id and asset-name argument support.
     `VALUE-PAID-TO-PUBKEY` now lowers as an integer theorem operand
     over outputs paid to a public key hash, with decoder-backed
-    pubkey-hash, policy-id, and asset-name argument support.
+    pubkey-hash, policy-id, and asset-name argument support. The
+    `value-paid-to-pubkey-function-accepts` strict smoke selector covers
+    the predicate-implies-accepts proof direction for that operand and
+    reaches Blaster `Valid` under Lake.
     `SUM-INPUT-VALUE-AT-SCRIPT` and
     `SUM-OUTPUT-VALUE-AT-SCRIPT` now lower as integer theorem operands
     over the generated script-hash asset-total helpers, with selected
@@ -1730,12 +1740,12 @@ Current 2026-06-05 syntax / maintenance round:
     requires Lake through the manifest runner,
     via the flake when needed, to build `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-    eighty-eight projects, which validates one proof-pipeline smoke theorem
-    plus one hundred twenty-eight predicate-bearing theorems while
+    ninety-three projects, which validates one proof-pipeline smoke theorem
+    plus the current predicate-bearing theorem suite while
     reporting whether a future failure is in UPLC preparation, source
     obligation lowering, theorem proving, or diagnostics. Set
     `BLASTER_SMOKE_CASES=deadline-accepts` (or a comma-separated subset
-    of the eighty-eight smoke labels) to run one focused strict project when
+    of the ninety-three smoke labels) to run one focused strict project when
     investigating Lake performance. Set `BLASTER_SMOKE_CASES=list` to
     print the generated strict-smoke label list without requiring a
     built `cabol` executable or invoking Lake. Verified 2026-06-14: a
@@ -3063,7 +3073,7 @@ mutation escape), GAP-N11 (ASSERT identifier wrapping), GAP-N12
 
 | Category | Count | Type |
 |----------|-------|------|
-| Contract samples | 144 | .cabol source files in test/contracts/ (all compile) |
+| Contract samples | 145 | .cabol source files in test/contracts/ (all compile) |
 | Golden UPLC | 54 | Reference output files in test/golden/ |
 | Golden source maps | 43 | Reference .uplc.map files in test/golden/sourcemaps/ |
 | Example contracts | 46 | examples/*/*.cabol — all compile after the 2026-05-19 sweep |

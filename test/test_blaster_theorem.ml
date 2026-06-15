@@ -968,6 +968,42 @@ END-THEOREM.
 END CONTRACT BLASTER-VALUE-PAID-TO-PUBKEY-FUNCTION-THEOREM-TEST.
 |}
 
+let value_paid_to_pubkey_function_accepts_theorem_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-VALUE-PAID-TO-PUBKEY-FUNCTION-ACCEPTS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 SELLER-PKH PIC X(56).
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM VALUE-PAID-TO-PUBKEY-IMPLIES-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF TRANSACTION FEE IS LESS THAN
+        FUNCTION VALUE-PAID-TO-PUBKEY(
+           SELLER-PKH OF SPEND-REDEEMER,
+           EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+           EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-VALUE-PAID-TO-PUBKEY-FUNCTION-ACCEPTS-THEOREM-TEST.
+|}
+
 let sum_value_at_script_function_theorem_operand_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SUM-VALUE-AT-SCRIPT-FUNCTION-THEOREM-TEST.
@@ -12282,6 +12318,15 @@ let test_generator_lowers_value_paid_to_pubkey_function_theorem_operand _ =
   assert_contains spec "match cabolRedeemerBytesPathField [2] ctx with";
   assert_contains spec
     "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtPubKeyAssetTotalQuantity (cabolPubKeyHash_seller_pkh_of_spend_redeemer ctx) (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_occurs_before spec
+    "def cabolOutputsAtPubKeyAssetTotalQuantity"
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_";
+  assert_occurs_before spec
+    "def cabolPubKeyHash_seller_pkh_of_spend_redeemer"
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_";
+  assert_occurs_before spec
+    "def cabolTokenName_expected_asset_name_of_spend_redeemer"
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_";
   assert_contains lean
     "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx";
   assert_not_contains spec
@@ -12290,6 +12335,45 @@ let test_generator_lowers_value_paid_to_pubkey_function_theorem_operand _ =
     "opaque cabolBytes_expected_policy_id_of_spend_redeemer";
   assert_not_contains spec
     "opaque cabolTokenName_expected_asset_name_of_spend_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
+
+let test_generator_lowers_value_paid_to_pubkey_function_accepts_theorem _ =
+  let program =
+    parse value_paid_to_pubkey_function_accepts_theorem_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_value_paid_to_pubkey_function_accepts_theorem_test.single-cbor.hex"
+  in
+  assert_contains rendered
+    "TRANSACTION FEE IS LESS THAN FUNCTION VALUE-PAID-TO-PUBKEY(SELLER-PKH OF SPEND-REDEEMER, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)";
+  assert_contains rendered "THEN SCRIPT ACCEPTS";
+  assert_contains spec
+    "def cabolOutputsAtPubKeyAssetTotalQuantity\n    (pkh : PubKeyHash)\n    (cs : CurrencySymbol)\n    (name : TokenName) : List TxOut -> Integer";
+  assert_contains spec
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtPubKeyAssetTotalQuantity (cabolPubKeyHash_seller_pkh_of_spend_redeemer ctx) (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_occurs_before spec
+    "def cabolOutputsAtPubKeyAssetTotalQuantity"
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_";
+  assert_occurs_before spec
+    "def cabolPubKeyHash_seller_pkh_of_spend_redeemer"
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_";
+  assert_occurs_before spec
+    "def cabolTokenName_expected_asset_name_of_spend_redeemer"
+    "def cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_";
+  assert_contains lean
+    "theorem value_paid_to_pubkey_implies_accepts";
+  assert_contains lean
+    "TRANSACTION FEE IS LESS THAN FUNCTION VALUE-PAID-TO-PUBKEY(SELLER-PKH OF SPEND-REDEEMER, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER) THEN SCRIPT ACCEPTS";
+  assert_contains lean
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx ->";
+  assert_contains lean
+    "isSuccessful (applied_blaster_value_paid_to_pubkey_function_accepts_theorem_test.prop ctx)";
   assert_not_contains spec
     "opaque cabolInteger_function_value_paid_to_pubkey_seller_pkh_of_spend_redeemer__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_"
 
@@ -17394,6 +17478,8 @@ let suite =
       test_generator_lowers_value_spent_of_asset_function_theorem_operand;
     "generator_lowers_value_paid_to_pubkey_function_theorem_operand" >::
       test_generator_lowers_value_paid_to_pubkey_function_theorem_operand;
+    "generator_lowers_value_paid_to_pubkey_function_accepts_theorem" >::
+      test_generator_lowers_value_paid_to_pubkey_function_accepts_theorem;
     "generator_lowers_sum_value_at_script_function_theorem_operands" >::
       test_generator_lowers_sum_value_at_script_function_theorem_operands;
     "generator_lowers_count_tx_at_script_function_theorem_operands" >::

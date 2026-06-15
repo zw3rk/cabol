@@ -7010,9 +7010,9 @@ let spec_source ~program =
   let generated_decls =
     [ external_parameter_decls; filter_data_decls; filter_bytes_decls;
       filter_token_name_decls; filter_int_decls; selected_reference_input_decls;
-      data_decls; bytes_decls; int_decls; integer_dependent_bytes_decls;
-      pkh_decls; token_name_decls; script_hash_decls; datum_hash_decls;
-      selected_utxo_decls; utxo_decls ]
+      data_decls; bytes_decls; pkh_decls; token_name_decls;
+      script_hash_decls; datum_hash_decls; selected_utxo_decls; utxo_decls;
+      int_decls; integer_dependent_bytes_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -7252,8 +7252,6 @@ def cabolDataConstrFieldBytes (data : Data) (index : Nat) : CurrencySymbol :=
   match cabolDataConstrFieldData data index with
   | Data.B value => value
   | _ => ""
-
-%s
 
 def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer
   | [] => 0
@@ -8226,6 +8224,8 @@ def cabolTransactionSignedByCount
   | signer :: rest =>
       (if txSignedBy signer txInfo then 1 else 0)
       + cabolTransactionSignedByCount rest txInfo
+
+%s
 |}
     generated_decls
 

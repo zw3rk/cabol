@@ -555,7 +555,9 @@ VALUE-PAID-TO-PUBKEY(pubkey-hash, policy, name)` lowers as an integer
 theorem operand over outputs paid to a public key hash, using
 Blaster's exported `hasPubKeyAddress` helper and validating
 pubkey-hash, policy-id, and token-name arguments before Lean
-generation. `FUNCTION
+generation. The `value-paid-to-pubkey-function-accepts` strict smoke
+selector covers the predicate-implies-accepts direction for this
+operand and reaches Blaster `Valid` under Lake. `FUNCTION
 SUM-INPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` and `FUNCTION
 SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` lower as
 integer theorem operands over the generated script-hash asset-total
@@ -1377,7 +1379,8 @@ constructor-tag acceptance, whole-current-proposal linkage equality,
 current-stake-cred key-hash acceptance, current-stake-cred script-hash
 acceptance, current-stake-cred tag acceptance, current-stake-cred
 data-field equality acceptance, current-stake-cred data-field
-constructor-tag acceptance, whole-current-stake-cred linkage equality, and current-voter
+constructor-tag acceptance, whole-current-stake-cred linkage equality,
+value-paid-to-pubkey function predicate acceptance, and current-voter
 committee script-hash, committee key-hash, DRep script-hash, DRep
 key-hash, stake-pool key-hash, and tag acceptance, plus current-voter
 data-field equality, constructor-tag acceptance, and whole-current-voter
@@ -1568,12 +1571,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-eighty-eight projects, thereby validating one proof-pipeline smoke theorem
-plus one hundred twenty-eight predicate-bearing theorems while reporting
+ninety-three projects, thereby validating one proof-pipeline smoke theorem
+plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the eighty-eight smoke labels for focused Lake runs during proof work.
+the ninety-three smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
