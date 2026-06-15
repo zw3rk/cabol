@@ -537,6 +537,11 @@ Current 2026-06-05 syntax / maintenance round:
     operand over `txInfoMint`, validating the policy through the
     byte/policy-id operand path and the asset name through the
     token-name operand path, including decoder-backed linkage fields.
+    `FUNCTION VALUE-OF-OUTPUT-ASSET(index, policy, name)` lowers as
+    an integer theorem operand over the indexed transaction output's
+    `txOutValue`, requiring a non-negative integer-literal output
+    index, validating policy and asset-name arguments through the same
+    operand paths, and totalizing missing output indices to `0`.
     `FUNCTION
     INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like
     theorem operand positions for `TRUE` / `FALSE` endian flags,
@@ -1500,6 +1505,10 @@ Current 2026-06-05 syntax / maintenance round:
     TxInfo validity-range endpoint decoders. `VALUE-OF-MINT-ASSET`
     now lowers as an integer theorem operand over `txInfoMint`, with
     decoder-backed policy-id and asset-name argument support.
+    `VALUE-OF-OUTPUT-ASSET` now lowers as an integer theorem operand
+    over an indexed output's `txOutValue`, with the same policy-id and
+    asset-name argument support and explicit non-negative literal
+    output-index validation.
     Byte-producing theorem operands now also include
     the byte-producing bitwise family (`AND-BYTESTRING`,
     `OR-BYTESTRING`, `XOR-BYTESTRING`, `COMPLEMENT-BYTESTRING`,

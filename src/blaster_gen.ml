@@ -1531,6 +1531,15 @@ let is_value_of_mint_asset_function_name name =
   | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" -> true
   | _ -> false
 
+let is_value_of_output_asset_function_name name =
+  match String.uppercase_ascii name with
+  | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" -> true
+  | _ -> false
+
+let is_value_asset_function_name name =
+  is_value_of_mint_asset_function_name name
+  || is_value_of_output_asset_function_name name
+
 let is_bytestring_to_integer_function_name name =
   match String.uppercase_ascii name with
   | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
@@ -1920,7 +1929,30 @@ let lean_data_constr_field_bytes_expr name args =
            name)
 
 let lean_integer_function_expr name args =
-  if is_value_of_mint_asset_function_name name then begin
+  if is_value_of_output_asset_function_name name then begin
+    match args with
+    | [OpInteger index; policy_id; asset_name] when index >= 0 ->
+        Printf.sprintf
+          "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some output => cabolAssetQuantityInValue (%s) (%s) output.txOutValue\n   | none => 0)"
+          index
+          (lean_bytes_operand policy_id)
+          (lean_token_name_operand asset_name)
+    | [OpInteger _; _; _] ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s output index must be non-negative when used as an integer theorem operand"
+             name)
+    | [_; _; _] ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s output index must be a non-negative integer literal when used as an integer theorem operand"
+             name)
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "Blaster theorem FUNCTION %s expects 3 arguments when used as an integer theorem operand"
+             name)
+  end else if is_value_of_mint_asset_function_name name then begin
     match args with
     | [policy_id; asset_name] ->
         Printf.sprintf
@@ -3759,12 +3791,17 @@ let rec function_argument_placeholders operands =
                | _ -> (nested_bytes @ bytes, nested_ints @ ints,
                        nested_datas @ datas))
           | OpFunctionCall (name, args)
-            when is_value_of_mint_asset_function_name name ->
+            when is_value_asset_function_name name ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
-              (match args with
-               | [policy_id; _asset_name] ->
+              (match is_value_of_output_asset_function_name name, args with
+               | false, [policy_id; _asset_name] ->
+                   (bytes_placeholders_of_operand policy_id
+                    @ nested_bytes @ bytes,
+                    nested_ints @ ints,
+                    nested_datas @ datas)
+               | true, [_index; policy_id; _asset_name] ->
                    (bytes_placeholders_of_operand policy_id
                     @ nested_bytes @ bytes,
                     nested_ints @ ints,
@@ -3943,9 +3980,14 @@ let rec function_argument_token_name_placeholders operands =
               let nested_token_names =
                 function_argument_token_name_placeholders args
               in
-              if is_value_of_mint_asset_function_name name then
-                match args with
-                | [_policy_id; asset_name] ->
+              if is_value_asset_function_name name then
+                match is_value_of_output_asset_function_name name, args with
+                | false, [_policy_id; asset_name] ->
+                    (match asset_name with
+                     | OpLiteral _ | OpInteger _ -> []
+                     | operand -> [operand])
+                    @ nested_token_names @ token_names
+                | true, [_index; _policy_id; asset_name] ->
                     (match asset_name with
                      | OpLiteral _ | OpInteger _ -> []
                      | operand -> [operand])
@@ -3960,17 +4002,20 @@ let safe_bytes_placeholders_of_function_argument = function
   | OpLiteral _ | OpInteger _ -> []
   | operand -> [operand]
 
-let rec value_of_mint_asset_function_bytes_placeholders operands =
+let rec value_asset_function_bytes_placeholders operands =
   operands
   |> List.fold_left
        (fun bytes -> function
           | OpFunctionCall (name, args) ->
               let nested_bytes =
-                value_of_mint_asset_function_bytes_placeholders args
+                value_asset_function_bytes_placeholders args
               in
-              if is_value_of_mint_asset_function_name name then
-                match args with
-                | [policy_id; _asset_name] ->
+              if is_value_asset_function_name name then
+                match is_value_of_output_asset_function_name name, args with
+                | false, [policy_id; _asset_name] ->
+                    safe_bytes_placeholders_of_function_argument policy_id
+                    @ nested_bytes @ bytes
+                | true, [_index; policy_id; _asset_name] ->
                     safe_bytes_placeholders_of_function_argument policy_id
                     @ nested_bytes @ bytes
                 | _ -> nested_bytes @ bytes
@@ -3988,11 +4033,11 @@ let add_function_argument_placeholders
   let function_token_names =
     function_argument_token_name_placeholders (operands @ ints)
   in
-  let value_of_mint_asset_function_bytes =
-    value_of_mint_asset_function_bytes_placeholders ints
+  let value_asset_function_bytes =
+    value_asset_function_bytes_placeholders ints
   in
   (pkhs,
-   bytes @ function_bytes @ value_of_mint_asset_function_bytes,
+   bytes @ function_bytes @ value_asset_function_bytes,
    token_names @ function_token_names,
    ints @ function_ints, utxos, scripts, datas @ function_datas)
 
@@ -5075,7 +5120,7 @@ and validate_integer_operand program theorem operand =
                  "operand %s is used as Integer, but FUNCTION %s expects 0 arguments when used as an integer theorem operand"
                  (show_operand operand)
                  name)
-      end else if is_value_of_mint_asset_function_name name then begin
+      end else if is_value_asset_function_name name then begin
         let validate_asset_name asset_name =
           match asset_name with
           | OpLiteral _ -> ()
@@ -5126,11 +5171,34 @@ and validate_integer_operand program theorem operand =
                                     program theorem ~operand:asset_name
                                     ~expected:"TokenName"))))
         in
-        match args with
-        | [policy_id; asset_name] ->
+        let validate_value_args policy_id asset_name =
             validate_bytes_operand program theorem policy_id;
             validate_asset_name asset_name
-        | _ ->
+        in
+        match is_value_of_output_asset_function_name name, args with
+        | true, [OpInteger index; policy_id; asset_name] when index >= 0 ->
+            validate_value_args policy_id asset_name
+        | true, [OpInteger _; _; _] ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s output index must be non-negative when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+        | true, [_; _; _] ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s output index must be a non-negative integer literal when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+        | true, _ ->
+            fail_theorem_operand_validation theorem
+              (Printf.sprintf
+                 "operand %s is used as Integer, but FUNCTION %s expects 3 arguments when used as an integer theorem operand"
+                 (show_operand operand)
+                 name)
+        | false, [policy_id; asset_name] ->
+            validate_value_args policy_id asset_name
+        | false, _ ->
             fail_theorem_operand_validation theorem
               (Printf.sprintf
                  "operand %s is used as Integer, but FUNCTION %s expects 2 arguments when used as an integer theorem operand"
