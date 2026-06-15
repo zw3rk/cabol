@@ -867,6 +867,21 @@ and transform_operand ctx = function
        | "LESS-THAN-EQUAL-INTEGER"
        | "LESS_THAN_EQUAL_INTEGER"
                               -> binary_fn PLte "le_integer"
+       | "EQ-DATA" | "EQ_DATA"
+       | "EQUALS-DATA" | "EQUALS_DATA"
+       | "DATA-EQUALS" | "DATA_EQUALS" ->
+           expect_args "EQUALS-DATA" 2 (fun () ->
+             match args with
+             | [left_op; right_op] ->
+                 let left = fresh_var "eq_data_left" in
+                 let right = fresh_var "eq_data_right" in
+                 let k = fresh_cont "eq_data" in
+                 let r = fresh_var "eq_data_result" in
+                 TLet (left, lift_data_arg left_op,
+                   TLet (right, lift_data_arg right_op,
+                     TLetCont (k, [r], TVar r,
+                       TPrimApp (PEqualsData, [TVar left; TVar right], k))))
+             | _ -> assert false)
        | "I-DATA" | "I_DATA"
                               -> unary_fn PIData "i_data"
        | "B-DATA" | "B_DATA"

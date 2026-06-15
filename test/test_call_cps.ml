@@ -26,6 +26,41 @@ let rec contains_primop primop = function
   | Cps_ast.THalt term -> contains_primop primop term
   | _ -> false
 
+let rec count_primop primop = function
+  | Cps_ast.TPrimApp (op, args, _) ->
+      (if op = primop then 1 else 0)
+      + List.fold_left
+          (fun acc arg -> acc + count_primop primop arg)
+          0 args
+  | Cps_ast.TLet (_, e1, e2) ->
+      count_primop primop e1 + count_primop primop e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      count_primop primop e1 + count_primop primop e2
+  | Cps_ast.TIf (c, t, f) ->
+      count_primop primop c + count_primop primop t + count_primop primop f
+  | Cps_ast.TApp (fn, args) ->
+      count_primop primop fn
+      + List.fold_left
+          (fun acc arg -> acc + count_primop primop arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_primop primop arg)
+        0 args
+  | Cps_ast.TRecord fields ->
+      List.fold_left
+        (fun acc (_, term) -> acc + count_primop primop term)
+        0 fields
+  | Cps_ast.TSelect (term, _) -> count_primop primop term
+  | Cps_ast.TCase (term, arms, default) ->
+      count_primop primop term
+      + List.fold_left
+          (fun acc (_, body) -> acc + count_primop primop body)
+          0 arms
+      + Option.fold ~none:0 ~some:(count_primop primop) default
+  | Cps_ast.THalt term -> count_primop primop term
+  | _ -> 0
+
 let test_call_sha256_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -667,6 +702,52 @@ END CONTRACT test-data-wrapper-functions.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_data_equality_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-data-equality-functions.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-N PIC S9(18) USAGE COMP-5 VALUE 17.
+77 WS-BYTES PIC X(8).
+77 WS-DATA USAGE DATA.
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION I-DATA(WS-N) TO WS-DATA.
+        COMPUTE WS-OK = FUNCTION EQUALS-DATA(WS-DATA, WS-DATA).
+        COMPUTE WS-OK = FUNCTION EQ-DATA(
+           FUNCTION B-DATA(WS-BYTES),
+           FUNCTION B-DATA(WS-BYTES)).
+        COMPUTE WS-OK = FUNCTION DATA-EQUALS(
+           FUNCTION I-DATA(WS-N),
+           FUNCTION I-DATA(WS-N)).
+        ACCEPT.
+
+END CONTRACT test-data-equality-functions.
+|} in
+  match Parse.parse_string ~filename:"test_data_equality_functions.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+        "FUNCTION EQ-DATA/EQUALS-DATA/DATA-EQUALS should lower to equalsData"
+        3
+        (count_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_function_constr_data_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -910,6 +991,8 @@ let suite =
       test_function_integer_comparison_cps;
     "test_function_data_wrappers_cps" >::
       test_function_data_wrappers_cps;
+    "test_function_data_equality_cps" >::
+      test_function_data_equality_cps;
     "test_function_constr_data_cps" >::
       test_function_constr_data_cps;
     "test_function_list_accessors_cps" >::

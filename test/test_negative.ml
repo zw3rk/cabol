@@ -770,6 +770,31 @@ MAIN.
 END CONTRACT BAD-DATA-WRAPPER-FUNCTION-ARITY.
 |}
 
+let test_data_equality_function_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected EQUALS-DATA arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-DATA-EQUALITY-FUNCTION-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-DATA USAGE DATA.
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    COMPUTE WS-OK = FUNCTION EQUALS-DATA(WS-DATA).
+    ACCEPT.
+END CONTRACT BAD-DATA-EQUALITY-FUNCTION-ARITY.
+|}
+
 let test_count_signatures_in_function_arity_rejected _ =
   assert_compile_fails
     ~msg:"Expected COUNT-SIGNATURES-IN arity failure"
@@ -1331,6 +1356,8 @@ let suite =
       test_integer_comparison_function_arity_rejected;
     "data wrapper FUNCTION arity rejected" >::
       test_data_wrapper_function_arity_rejected;
+    "data equality FUNCTION arity rejected" >::
+      test_data_equality_function_arity_rejected;
     "count signatures FUNCTION arity rejected" >::
       test_count_signatures_in_function_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;

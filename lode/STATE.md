@@ -1725,11 +1725,15 @@ Current 2026-06-05 syntax / maintenance round:
     `FUNCTION DATA-EQUALS` theorem predicates now lower over raw
     `Data` operands, including nested
     `FUNCTION DATA-CONSTR-FIELD-DATA(...)`, through the same explicit
-    `IS TRUE` / `IS FALSE` theorem shape. Raw `Data` operands for
-    these predicates also accept byte-producing theorem functions such
-    as `FUNCTION SHA-256(...)`, lowering them as `Data.B (...)`, and
-    integer-producing theorem functions such as
-    `FUNCTION DATA-CONSTR-TAG(...)`, lowering them as `Data.I (...)`.
+    `IS TRUE` / `IS FALSE` theorem shape. Procedure-side
+    `FUNCTION EQ-DATA(...)`, `FUNCTION EQUALS-DATA(...)`, and
+    `FUNCTION DATA-EQUALS(...)` now lower to the same UPLC
+    `equalsData` builtin, keeping executable CABOL and theorem
+    predicates aligned. Raw `Data` operands for these predicates also
+    accept byte-producing theorem functions such as `FUNCTION SHA-256(...)`,
+    lowering them as `Data.B (...)`, and integer-producing theorem
+    functions such as `FUNCTION DATA-CONSTR-TAG(...)`, lowering them as
+    `Data.I (...)`.
     Whole-current-redeemer predicates such as
     `CURRENT-REDEEMER IS ...` now carry regression coverage for those
     same byte- and integer-function raw `Data` operands, including
@@ -3054,7 +3058,10 @@ Latest compiler enhancements
   Phase 5 v5 execution-payload coupling.
 - `data-equals` (data, data) → int
   — compare two raw Plutus `Data` values via `equalsData`, returning
-  1 for equal and 0 otherwise.
+  1 for equal and 0 otherwise. The procedure-side `FUNCTION`
+  spellings `EQ-DATA`, `EQUALS-DATA`, and `DATA-EQUALS` expose the
+  same primitive directly and match the Blaster theorem predicate
+  spellings.
   **First-match semantics caveat (#156)**: when multiple inputs
   at the target script-hash are spent in the same tx, only the
   first in txInfo.inputs order is consulted. Safe for treasury_
