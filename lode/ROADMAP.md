@@ -748,7 +748,11 @@ Blaster `Valid` for
 The integer boolean predicate fixture is also in the strict smoke list
 and, with `USE_NIX_LAKE=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200`, reaches
 Blaster `Valid` for the same four generated modules against the pinned
-Blaster dependencies. The bytestring boolean predicate fixture is also
+Blaster dependencies. The bit boolean predicate fixture is also in the
+strict smoke list and reaches Blaster `Valid` for the same four
+generated modules, covering positive and negative `FUNCTION
+TEST-BIT-BYTESTRING` theorem predicates. The bytestring boolean
+predicate fixture is also
 in the strict smoke list and reaches Blaster `Valid` for the same four
 generated modules, covering `FUNCTION EQ-BYTESTRING`, `FUNCTION
 LESS-THAN-BYTESTRING`, and `FUNCTION
@@ -1705,12 +1709,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-105 projects, thereby validating one proof-pipeline smoke theorem
+106 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 105 smoke labels for focused Lake runs during proof work.
+the 106 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
@@ -2299,10 +2303,14 @@ dependencies.
   of representative production shapes, not as release blockers.
 - **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
-  for the CTF transcode track. Todo reaffirmed 2026-06-14 and
-  2026-06-15, including the explicit request to transcode the CTF
-  contracts from that upstream repository and prove each defect with
-  Blaster inside the relevant CABOL file, and kept
+  for the CTF transcode track. Source checked 2026-06-15: the upstream
+  repository currently lists the original challenge folders
+  `00_hello_world` through `10_king_of_cardano` plus the bank-series
+  folders `bank_00_core_invariant` through `bank_13_almost_there`.
+  Todo reaffirmed 2026-06-14 and 2026-06-15, including the explicit
+  request to transcode the CTF contracts from that upstream repository
+  and prove each of their defects with Blaster inside the relevant
+  CABOL file, and kept
   here as the authoritative todo-list item:
   transcode every relevant upstream Invariant-0 Cardano CTF challenge
   to CABOL,
