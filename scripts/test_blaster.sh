@@ -2372,6 +2372,54 @@ require_text "$value_spent_of_asset_function_manifest" "value-spent-of-asset-fun
 
 echo -e "${GREEN}✓ CABOL Blaster value-spent-of-asset-function theorem fixture generation${NC}"
 
+value_spent_of_asset_accepts_src="test/contracts/blaster_value_spent_of_asset_function_accepts_theorem_test.cabol"
+value_spent_of_asset_accepts_uplc="$TMPDIR/blaster_value_spent_of_asset_function_accepts_theorem_test.uplc"
+value_spent_of_asset_accepts_project="$TMPDIR/blaster-value-spent-of-asset-accepts"
+value_spent_of_asset_accepts_spec="$value_spent_of_asset_accepts_project/CabolBlaster/Spec.lean"
+value_spent_of_asset_accepts_theorems="$value_spent_of_asset_accepts_project/CabolBlaster/Theorems.lean"
+value_spent_of_asset_accepts_manifest="$value_spent_of_asset_accepts_project/manifest.json"
+
+"$CABOL" compile "$value_spent_of_asset_accepts_src" -o "$value_spent_of_asset_accepts_uplc" --blaster "$value_spent_of_asset_accepts_project" >/dev/null
+
+for path in \
+  "$value_spent_of_asset_accepts_project/lakefile.lean" \
+  "$value_spent_of_asset_accepts_project/lean-toolchain" \
+  "$value_spent_of_asset_accepts_project/CabolBlaster.lean" \
+  "$value_spent_of_asset_accepts_project/artifacts/blaster_value_spent_of_asset_function_accepts_theorem_test.uplc" \
+  "$value_spent_of_asset_accepts_project/artifacts/blaster_value_spent_of_asset_function_accepts_theorem_test.flat" \
+  "$value_spent_of_asset_accepts_project/artifacts/blaster_value_spent_of_asset_function_accepts_theorem_test.single-cbor.hex" \
+  "$value_spent_of_asset_accepts_spec" \
+  "$value_spent_of_asset_accepts_theorems" \
+  "$value_spent_of_asset_accepts_manifest"
+do
+  require_nonempty_file "$path" "Blaster value-spent-of-asset accepts"
+done
+
+require_text "$value_spent_of_asset_accepts_spec" "value-spent-of-asset accepts Spec.lean" \
+  'def cabolInputsAssetTotalQuantity' \
+  'def cabolInteger_function_value_spent_of_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolInputsAssetTotalQuantity (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs'
+
+reject_text "$value_spent_of_asset_accepts_spec" "value-spent-of-asset accepts Spec.lean" \
+  'opaque cabolBytes_expected_policy_id_of_spend_redeemer' \
+  'opaque cabolTokenName_expected_asset_name_of_spend_redeemer' \
+  'opaque cabolInteger_function_value_spent_of_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_'
+
+require_text "$value_spent_of_asset_accepts_theorems" "value-spent-of-asset accepts Theorems.lean" \
+  'theorem value_spent_of_asset_implies_accepts' \
+  'TRANSACTION FEE IS LESS THAN FUNCTION VALUE-SPENT-OF-ASSET(EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER) THEN SCRIPT ACCEPTS' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_spent_of_asset_expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx ->' \
+  'isSuccessful (applied_blaster_value_spent_of_asset_function_accepts_theorem_test.prop ctx)'
+
+require_text "$value_spent_of_asset_accepts_manifest" "value-spent-of-asset accepts manifest" \
+  '"contract": "BLASTER-VALUE-SPENT-OF-ASSET-FUNCTION-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_value_spent_of_asset_function_accepts_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_value_spent_of_asset_function_accepts_theorem_test.cabol"' \
+  '"theorems": ["VALUE-SPENT-OF-ASSET-IMPLIES-ACCEPTS"]' \
+  '"direction": "predicates-imply-accepts"'
+
+echo -e "${GREEN}✓ CABOL Blaster value-spent-of-asset accepts theorem fixture generation${NC}"
+
 value_paid_to_pubkey_function_src="test/contracts/blaster_value_paid_to_pubkey_function_theorem_test.cabol"
 value_paid_to_pubkey_function_uplc="$TMPDIR/blaster_value_paid_to_pubkey_function_theorem_test.uplc"
 value_paid_to_pubkey_function_project="$TMPDIR/blaster-value-paid-to-pubkey-function"
@@ -16356,6 +16404,10 @@ echo -e "${GREEN}✓ Blaster Lake value-of-output-asset-function spec/obligation
 run_lake_project_targets "$value_spent_of_asset_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake value-spent-of-asset-function spec/obligations build${NC}"
+
+run_lake_project_targets "$value_spent_of_asset_accepts_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake value-spent-of-asset accepts spec/obligations build${NC}"
 
 run_lake_project_targets "$value_paid_to_pubkey_function_project" CabolBlaster.Spec CabolBlaster.Obligations
 

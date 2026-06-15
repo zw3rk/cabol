@@ -227,6 +227,12 @@ build_smoke \
   "$TMPDIR/blaster-address-asset-total-predicate-accepts-smoke"
 
 build_smoke \
+  "value-spent-of-asset-function-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_value_spent_of_asset_function_accepts_theorem_test.cabol" \
+  "blaster_value_spent_of_asset_function_accepts_theorem_test" \
+  "$TMPDIR/blaster-value-spent-of-asset-function-accepts-smoke"
+
+build_smoke \
   "value-paid-to-pubkey-function-accepts" \
   "$REPO_ROOT/test/contracts/blaster_value_paid_to_pubkey_function_accepts_theorem_test.cabol" \
   "blaster_value_paid_to_pubkey_function_accepts_theorem_test" \
