@@ -209,6 +209,12 @@ build_smoke \
   "$TMPDIR/blaster-construct-bytes-function-smoke"
 
 build_smoke \
+  "length-bytestring-function" \
+  "$REPO_ROOT/test/contracts/blaster_length_bytestring_function_theorem_test.cabol" \
+  "blaster_length_bytestring_function_theorem_test" \
+  "$TMPDIR/blaster-length-bytestring-function-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \
