@@ -685,7 +685,16 @@ Current 2026-06-05 syntax / maintenance round:
     compare-filter accept and predicate-accepts fixtures at
     `CabolBlaster.Spec` / `CabolBlaster.Obligations`, so their
     decoder-backed reference-input selector filters are checked when
-    `lake` is available. It also includes the external-parameters
+    `lake` is available. It also includes the selected-reference
+    literal-filter and function-filter fixtures at
+    `CabolBlaster.Spec` / `CabolBlaster.Obligations`; update
+    2026-06-15: the function-filter fixture covers
+    integer-dependent byte operands in
+    `CONTAINING ASSET FUNCTION INTEGER-TO-BYTESTRING(...)` and the
+    same function as a raw `Data` datum-field filter, with selected
+    filter integer helpers generated before their dependent byte
+    helpers and selected-reference matcher. It also includes the
+    external-parameters
     fixture at `CabolBlaster.Spec` / `CabolBlaster.Obligations`, so
     explicit theorem `PARAMETER` opaques and their lowered predicate
     uses are checked when Lake is available, including an `ADDRESS`

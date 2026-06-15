@@ -6670,7 +6670,6 @@ let spec_source ~program =
                         ~expected:"bytes"))
     |> String.concat "\n"
   in
-  let filter_bytes_decls = bytes_decls_for filter_bytes in
   let is_integer_dependent_byte_operand = function
     | OpFunctionCall (name, _)
       when is_integer_to_bytestring_function_name name
@@ -6682,6 +6681,10 @@ let spec_source ~program =
         true
     | _ -> false
   in
+  let filter_integer_dependent_bytes, filter_bytes =
+    List.partition is_integer_dependent_byte_operand filter_bytes
+  in
+  let filter_bytes_decls = bytes_decls_for filter_bytes in
   let integer_dependent_bytes, bytes =
     List.partition is_integer_dependent_byte_operand bytes
   in
@@ -6757,8 +6760,17 @@ let spec_source ~program =
                         ~expected:"TokenName"))
     |> String.concat "\n"
   in
+  let filter_integer_dependent_token_names, filter_token_names =
+    List.partition is_integer_dependent_byte_operand filter_token_names
+  in
   let filter_token_name_decls =
     token_name_decls_for filter_token_names
+  in
+  let filter_integer_dependent_bytes_decls =
+    bytes_decls_for filter_integer_dependent_bytes
+  in
+  let filter_integer_dependent_token_name_decls =
+    token_name_decls_for filter_integer_dependent_token_names
   in
   let token_name_decls = token_name_decls_for token_names in
   let script_hash_decls =
@@ -7090,6 +7102,8 @@ let spec_source ~program =
   let generated_decls =
     [ external_parameter_decls; filter_data_decls; filter_bytes_decls;
       filter_token_name_decls; filter_int_decls;
+      filter_integer_dependent_bytes_decls;
+      filter_integer_dependent_token_name_decls;
       filter_raw_data_function_decls; selected_reference_input_decls;
       data_decls; bytes_decls; pkh_decls; token_name_decls;
       script_hash_decls; datum_hash_decls; selected_utxo_decls; utxo_decls;
