@@ -35,6 +35,8 @@ Environment:
                                   Do not print the nix fallback notice.
   BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
                                   by the manifest.
+  USE_NIX_LAKE=1                 Run Lake through the repository flake
+                                  even when ambient lake is on PATH.
   LAKE                           Lake executable override.
 EOF
 }
@@ -155,9 +157,23 @@ fi
 BLASTER_LAKE_TIMEOUT_SECONDS=${BLASTER_LAKE_TIMEOUT_SECONDS:-1200}
 LAKE=${LAKE:-$(command -v lake 2>/dev/null || true)}
 LAKE_CMD=()
+force_nix_lake=0
+if [ "${USE_NIX_LAKE:-0}" = "1" ] || [ "${USE_NIX_LAKE:-0}" = "true" ]; then
+  force_nix_lake=1
+fi
 
 if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
   LAKE_CMD=(lake)
+elif [ "$force_nix_lake" -eq 1 ]; then
+  if ! command -v nix >/dev/null 2>&1; then
+    echo -e "${RED}USE_NIX_LAKE requested but nix is not available${NC}" >&2
+    exit 1
+  fi
+  LAKE_CMD=(nix develop "$REPO_ROOT" --command lake)
+  if [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "1" ] && \
+     [ "${BLASTER_LAKE_QUIET_NIX_FALLBACK:-0}" != "true" ]; then
+    echo -e "${YELLOW}using flake dev shell for Blaster Lake via USE_NIX_LAKE${NC}" >&2
+  fi
 elif [ -n "$LAKE" ]; then
   if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
     echo -e "${RED}lake executable not found:${NC} $LAKE" >&2

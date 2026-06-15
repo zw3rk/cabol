@@ -40,7 +40,16 @@ PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
 BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
 BLASTER_MANIFEST_VALIDATOR="$REPO_ROOT/scripts/validate_blaster_manifest.py"
 LAKE_AVAILABLE=0
-if [ -n "$LAKE" ]; then
+if [ "$USE_NIX_LAKE" = "1" ] || [ "$USE_NIX_LAKE" = "true" ]; then
+  if command -v nix >/dev/null 2>&1; then
+    LAKE_AVAILABLE=1
+    export BLASTER_LAKE_QUIET_NIX_FALLBACK=1
+    echo -e "${YELLOW}using flake dev shell for Blaster Lake via USE_NIX_LAKE${NC}" >&2
+  else
+    echo -e "${RED}USE_NIX_LAKE requested but nix is not available${NC}" >&2
+    exit 1
+  fi
+elif [ -n "$LAKE" ]; then
   if [ ! -x "$LAKE" ] && ! command -v "$LAKE" >/dev/null 2>&1; then
     echo -e "${RED}lake executable not found:${NC} $LAKE" >&2
     exit 1

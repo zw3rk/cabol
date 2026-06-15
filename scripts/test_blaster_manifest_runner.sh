@@ -60,6 +60,33 @@ root_output=$("$RUNNER" --dry-run "$project" CabolBlaster)
 assert_contains "$root_output" "DRY-RUN update: lake update"
 assert_contains "$root_output" "DRY-RUN build CabolBlaster: lake build CabolBlaster"
 
+fakebin="$tmpdir/fakebin"
+mkdir -p "$fakebin"
+cat > "$fakebin/nix" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$NIX_LOG"
+SH
+cat > "$fakebin/lake" <<'SH'
+#!/usr/bin/env bash
+echo "ambient lake should not be used when USE_NIX_LAKE=1" >&2
+exit 42
+SH
+chmod +x "$fakebin/nix" "$fakebin/lake"
+
+nix_output=$(USE_NIX_LAKE=1 \
+  PATH="$fakebin:$PATH" \
+  NIX_LOG="$tmpdir/nix.log" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$nix_output" "using flake dev shell for Blaster Lake via USE_NIX_LAKE"
+assert_contains "$nix_output" "Blaster manifest Lake targets complete:"
+assert_contains "$nix_output" "CabolBlaster.Diagnostics"
+nix_log=$(cat "$tmpdir/nix.log")
+assert_contains "$nix_log" "develop $REPO_ROOT --command lake update"
+assert_contains "$nix_log" "develop $REPO_ROOT --command lake build CabolBlaster.Diagnostics"
+if [[ "$nix_output" == *"ambient lake should not be used"* ]]; then
+  fail "runner used ambient lake despite USE_NIX_LAKE=1"
+fi
+
 if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
   fail "runner accepted an undeclared target override"
 fi

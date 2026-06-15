@@ -388,7 +388,11 @@ has a `blaster-requirements` check for that tooling surface, including
 `lake` itself. The repository flake also carries those three exact
 Blaster source repositories as non-flake inputs, and
 `checks.blaster-source-pins` verifies their locked revisions against the
-generated Lake-project pins. Generated
+generated Lake-project pins. The manifest runner treats
+`USE_NIX_LAKE=1` as a force flag: proof builds go through
+`nix develop ... --command lake` even if an ambient `lake` executable is
+also on `PATH`, avoiding accidental proof runs against a stale or
+locally configured Lean/Lake install. Generated
 projects can tune the theorem-preparation fuel with
 `cabol compile --blaster-prep-fuel N`, recorded as `lean.prepFuel` in
 `manifest.json`, so proof-debugging runs can lower `#prep_uplc` fuel
@@ -1550,7 +1554,9 @@ coverage on `cabolMintCurrentPolicyAssetCount`,
 requires a Lake build and, when `lake` is not on PATH, uses the
 repository flake with `nix develop ... --command lake` if `nix` is
 available. Plain `make test-blaster` keeps the fast artifact-only
-default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set.
+default unless ambient `lake` exists or `USE_NIX_LAKE=1` is set; when
+that flag is set, the manifest runner deliberately ignores ambient
+`lake` and uses the flake command path.
 `make test-blaster-smoke-strict` is the narrower proof gate: it
 generates `blaster_true_theorem_test`,
 `blaster_deadline_accepts_theorem_test`,

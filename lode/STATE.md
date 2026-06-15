@@ -1742,7 +1742,9 @@ Current 2026-06-05 syntax / maintenance round:
     `nix develop ... --command lake` when `lake` is absent from the
     ambient PATH, while plain `make test-blaster` keeps the fast
     artifact-only default unless ambient `lake` exists or
-    `USE_NIX_LAKE=1` is set. The strict/full path uses the manifest
+    `USE_NIX_LAKE=1` is set. When that flag is set, the manifest runner
+    deliberately ignores ambient `lake` and uses the flake command path.
+    The strict/full path uses the manifest
     runner to build both
     `CabolBlaster.Spec` and `CabolBlaster.Obligations` for the rich
     generated theorem corpus before reserving actual theorem proof
@@ -2386,7 +2388,10 @@ Current 2026-06-05 syntax / maintenance round:
     verifies `lake` directly, not just `elan`; the repository flake also
     locks the exact `PlutusCoreBlaster`, `CardanoLedgerApiBlaster`, and
     `Lean-blaster` source revisions used by generated Lake projects, and
-    `checks.blaster-source-pins` verifies those lock entries.
+    `checks.blaster-source-pins` verifies those lock entries. The
+    manifest runner now treats `USE_NIX_LAKE=1` as a force flag, so
+    proof builds run through `nix develop ... --command lake` even when
+    an ambient `lake` executable is present.
     Explicit theorem `PARAMETER` validation has regression coverage for
     incompatible duplicate declarations, compatible duplicate
     declarations inside the same theorem block, and collisions with
