@@ -10150,12 +10150,17 @@ done
 for expected in \
   'def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=' \
   'cabolReferenceInput_price_feedAssetPresentInValue (cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ ctx) (cabolTokenName_asset_name_of_lock_redeemer ctx) output.txOutValue' \
+  '| some value => value == (cabolData_function_sha_256_payload_seed_of_lock_redeemer_ ctx)' \
   'def cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ (ctx : ScriptContext) : CurrencySymbol :=' \
   'blake2b_224 (cabolBytes_policy_seed_of_lock_redeemer ctx)' \
   'def cabolBytes_policy_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolTokenName_asset_name_of_lock_redeemer (ctx : ScriptContext) : TokenName :=' \
   'match cabolRedeemerBytesPathField [1] ctx with' \
+  'def cabolBytes_payload_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
+  'match cabolRedeemerBytesPathField [2] ctx with' \
+  'def cabolData_function_sha_256_payload_seed_of_lock_redeemer_ (ctx : ScriptContext) : Data :=' \
+  'Data.B (sha2_256 (cabolBytes_payload_seed_of_lock_redeemer ctx))' \
   'def cabolInteger_price_of_price_feed (ctx : ScriptContext) : Integer :=' \
   'match cabolReferenceInput_price_feedIntegerPathField [0] ctx with'
 do
@@ -10170,6 +10175,8 @@ for unexpected in \
   'opaque cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_' \
   'opaque cabolBytes_policy_seed_of_lock_redeemer' \
   'opaque cabolTokenName_asset_name_of_lock_redeemer' \
+  'opaque cabolBytes_payload_seed_of_lock_redeemer' \
+  'opaque cabolData_function_sha_256_payload_seed_of_lock_redeemer_' \
   'opaque cabolInteger_price_of_price_feed'
 do
   if grep -qF -- "$unexpected" "$selected_reference_function_spec"; then

@@ -2309,7 +2309,11 @@ dependencies.
   strict smoke coverage and reaches Blaster `Valid`. Whole
   current-redeemer predicates such as `CURRENT-REDEEMER IS ...` now carry
   regression coverage for the same byte- and integer-function raw
-  `Data` operands and unsupported-function diagnostics.
+  `Data` operands and unsupported-function diagnostics. Selected
+  reference-input datum-field equality filters also carry byte-function
+  raw `Data` regression coverage, so selector filters can use
+  `WITH DATUM-FIELD N EQUAL TO FUNCTION SHA-256(...)` without falling
+  back to opaque Lean placeholders.
   Selected address constants via
   `SELECT ... ASSIGN TO ADDRESS AT SCRIPT-HASH ...` and
   `SELECT ... ASSIGN TO ADDRESS AT KEY-HASH ...` lower as full Plutus

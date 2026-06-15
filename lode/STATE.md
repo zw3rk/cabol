@@ -1622,6 +1622,12 @@ Current 2026-06-05 syntax / maintenance round:
     `CURRENT-REDEEMER IS ...` now carry regression coverage for those
     same byte- and integer-function raw `Data` operands, including
     generated helper ordering and unsupported-function diagnostics.
+    Selected reference-input datum-field equality filters now carry
+    the same byte-function raw `Data` regression coverage, so
+    `WITH DATUM-FIELD N EQUAL TO FUNCTION SHA-256(...)` lowers through
+    a generated `Data.B (...)` helper instead of an opaque Lean
+    placeholder, with unsupported functions rejected before Lean
+    generation.
     The
     `blaster_data_bool_function_predicate_theorem_test` fixture is in
     the strict smoke list and reaches Blaster `Valid` for
