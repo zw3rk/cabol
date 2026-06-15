@@ -3969,7 +3969,9 @@ REFERENCE-INPUT-CONTROL.
         CONTAINING ASSET FUNCTION BLAKE2B-224(POLICY-SEED OF LOCK-REDEEMER)
                          ASSET-NAME OF LOCK-REDEEMER
         WITH DATUM-FIELD 0 EQUAL TO
-             FUNCTION SHA-256(PAYLOAD-SEED OF LOCK-REDEEMER).
+             FUNCTION SHA-256(PAYLOAD-SEED OF LOCK-REDEEMER)
+        WITH DATUM-FIELD 1 IS NOT LESS THAN
+             FUNCTION LENGTH-BYTESTRING(ASSET-NAME OF LOCK-REDEEMER).
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -3982,6 +3984,8 @@ LINKAGE SECTION.
 01 LOCK-CONTEXT.
    05 FILLER PIC X(1).
 01 PRICE-FEED.
+   05 PAYLOAD-HASH PIC X(32).
+   05 ASSET-NAME-LENGTH PIC S9(18) USAGE COMP-5.
    05 PRICE PIC S9(18) USAGE COMP-5.
 
 PROCEDURE DIVISION.
@@ -3997,6 +4001,49 @@ THEOREM SPEND-SUCCESS-USES-FUNCTION-FILTERED-REFERENCE-FEED.
 END-THEOREM.
 
 END CONTRACT BLASTER-FUNCTION-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+|}
+
+let selected_reference_input_bad_integer_function_filter_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BAD-INTEGER-FUNCTION-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH ORACLE-SCRIPT
+        WITH DATUM-FIELD 1 IS NOT LESS THAN
+             FUNCTION NOT-A-BUILTIN(PAYLOAD-SEED OF LOCK-REDEEMER).
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 LOCK-DATUM.
+   05 FILLER PIC X(1).
+01 LOCK-REDEEMER.
+   05 PAYLOAD-SEED PIC X(28).
+01 LOCK-CONTEXT.
+   05 FILLER PIC X(1).
+01 PRICE-FEED.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-INTEGER-FUNCTION-FILTERED-REFERENCE-FEED.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN VALIDITY-RANGE START IS AFTER PRICE OF PRICE-FEED.
+END-THEOREM.
+
+END CONTRACT BLASTER-BAD-INTEGER-FUNCTION-FILTERED-REFERENCE-INPUT-FIELDS-THEOREM-TEST.
 |}
 
 let selected_reference_input_bad_data_function_filter_contract = {|
@@ -14600,24 +14647,37 @@ let test_generated_function_filtered_selected_reference_input_fields _ =
         "artifacts/blaster_function_filtered_selected_reference_input_fields.single-cbor.hex"
   in
   assert_contains rendered
-    "SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH ORACLE-SCRIPT CONTAINING ASSET FUNCTION BLAKE2B-224(POLICY-SEED OF LOCK-REDEEMER) ASSET-NAME OF LOCK-REDEEMER WITH DATUM-FIELD 0 EQUAL TO FUNCTION SHA-256(PAYLOAD-SEED OF LOCK-REDEEMER)";
+    "SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH ORACLE-SCRIPT CONTAINING ASSET FUNCTION BLAKE2B-224(POLICY-SEED OF LOCK-REDEEMER) ASSET-NAME OF LOCK-REDEEMER WITH DATUM-FIELD 0 EQUAL TO FUNCTION SHA-256(PAYLOAD-SEED OF LOCK-REDEEMER) WITH DATUM-FIELD 1 IS NOT LESS THAN FUNCTION LENGTH-BYTESTRING(ASSET-NAME OF LOCK-REDEEMER)";
   assert_contains spec
     "cabolReferenceInput_price_feedAssetPresentInValue (cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ ctx) (cabolTokenName_asset_name_of_lock_redeemer ctx) output.txOutValue";
   assert_contains spec
     "| some value => value == (cabolData_function_sha_256_payload_seed_of_lock_redeemer_ ctx)";
   assert_contains spec
+    "let expected := cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_ ctx";
+  assert_contains spec
+    "if actual >= expected then true else false";
+  assert_contains spec
     "def cabolBytes_function_blake2b_224_policy_seed_of_lock_redeemer_ (ctx : ScriptContext) : CurrencySymbol :=\n  blake2b_224 (cabolBytes_policy_seed_of_lock_redeemer ctx)";
   assert_contains spec
     "def cabolBytes_policy_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=\n  match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec
+    "def cabolBytes_asset_name_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=\n  match cabolRedeemerBytesPathField [1] ctx with";
   assert_contains spec
     "def cabolTokenName_asset_name_of_lock_redeemer (ctx : ScriptContext) : TokenName :=\n  match cabolRedeemerBytesPathField [1] ctx with";
   assert_contains spec
     "def cabolBytes_payload_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=\n  match cabolRedeemerBytesPathField [2] ctx with";
   assert_contains spec
+    "def cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_asset_name_of_lock_redeemer ctx)";
+  assert_contains spec
     "def cabolData_function_sha_256_payload_seed_of_lock_redeemer_ (ctx : ScriptContext) : Data :=\n  Data.B (sha2_256 (cabolBytes_payload_seed_of_lock_redeemer ctx))";
+  assert_contains spec
+    "match cabolReferenceInput_price_feedIntegerPathField [2] ctx with";
   assert_occurs_before spec
     "def cabolBytes_payload_seed_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :="
     "def cabolData_function_sha_256_payload_seed_of_lock_redeemer_ (ctx : ScriptContext) : Data :=";
+  assert_occurs_before spec
+    "def cabolBytes_asset_name_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :="
+    "def cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_ (ctx : ScriptContext) : Integer :=";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_price_of_price_feed ctx) ctx";
   assert_not_contains spec
@@ -14625,11 +14685,15 @@ let test_generated_function_filtered_selected_reference_input_fields _ =
   assert_not_contains spec
     "opaque cabolBytes_policy_seed_of_lock_redeemer";
   assert_not_contains spec
+    "opaque cabolBytes_asset_name_of_lock_redeemer";
+  assert_not_contains spec
     "opaque cabolTokenName_asset_name_of_lock_redeemer";
   assert_not_contains spec
     "opaque cabolBytes_payload_seed_of_lock_redeemer";
   assert_not_contains spec
-    "opaque cabolData_function_sha_256_payload_seed_of_lock_redeemer_"
+    "opaque cabolData_function_sha_256_payload_seed_of_lock_redeemer_";
+  assert_not_contains spec
+    "opaque cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_"
 
 let test_generated_selected_reference_input_whole_datum _ =
   let program = parse selected_reference_input_whole_datum_contract in
@@ -14749,6 +14813,15 @@ let test_generator_rejects_selected_reference_input_bad_data_function_filter
   in
   assert_failure_contains
     "Blaster theorem SPEND-SUCCESS-USES-BAD-DATA-FUNCTION-FILTERED-REFERENCE-FEED: operand FUNCTION NOT-A-BUILTIN(PAYLOAD-SEED OF LOCK-REDEEMER) is used as Data, but FUNCTION NOT-A-BUILTIN is not yet supported by Blaster theorem lowering"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_selected_reference_input_bad_integer_function_filter
+    _ =
+  let program =
+    parse selected_reference_input_bad_integer_function_filter_contract
+  in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-BAD-INTEGER-FUNCTION-FILTERED-REFERENCE-FEED: operand FUNCTION NOT-A-BUILTIN(PAYLOAD-SEED OF LOCK-REDEEMER) is used as Integer, but FUNCTION operands are not yet supported by Blaster theorem lowering; bind the value in a theorem linkage field, selected binding, or PARAMETER"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_selected_reference_input_bad_literal_asset_filter
@@ -18002,6 +18075,8 @@ let suite =
       test_generator_rejects_selected_reference_input_bad_asset_filter;
     "generator_rejects_selected_reference_input_bad_data_function_filter" >::
       test_generator_rejects_selected_reference_input_bad_data_function_filter;
+    "generator_rejects_selected_reference_input_bad_integer_function_filter" >::
+      test_generator_rejects_selected_reference_input_bad_integer_function_filter;
     "generator_rejects_selected_reference_input_bad_literal_asset_filter" >::
       test_generator_rejects_selected_reference_input_bad_literal_asset_filter;
     "generator_rejects_selected_reference_input_bad_tag_filter" >::

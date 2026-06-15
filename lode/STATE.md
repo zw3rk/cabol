@@ -1628,6 +1628,13 @@ Current 2026-06-05 syntax / maintenance round:
     a generated `Data.B (...)` helper instead of an opaque Lean
     placeholder, with unsupported functions rejected before Lean
     generation.
+    Selected reference-input datum-field comparison filters now also
+    carry integer-function regression coverage, so
+    `WITH DATUM-FIELD N IS NOT LESS THAN FUNCTION LENGTH-BYTESTRING(...)`
+    collects the function's byte dependencies, emits the integer helper
+    after those dependencies, and preserves targeted diagnostics for
+    malformed integer functions such as bad `BYTESTRING-TO-INTEGER`
+    endianness arguments.
     The
     `blaster_data_bool_function_predicate_theorem_test` fixture is in
     the strict smoke list and reaches Blaster `Valid` for

@@ -2313,7 +2313,12 @@ dependencies.
   reference-input datum-field equality filters also carry byte-function
   raw `Data` regression coverage, so selector filters can use
   `WITH DATUM-FIELD N EQUAL TO FUNCTION SHA-256(...)` without falling
-  back to opaque Lean placeholders.
+  back to opaque Lean placeholders. Selected reference-input
+  datum-field comparison filters also carry integer-function
+  regression coverage via
+  `WITH DATUM-FIELD N IS NOT LESS THAN FUNCTION LENGTH-BYTESTRING(...)`,
+  including helper dependency ordering and malformed integer-function
+  diagnostics.
   Selected address constants via
   `SELECT ... ASSIGN TO ADDRESS AT SCRIPT-HASH ...` and
   `SELECT ... ASSIGN TO ADDRESS AT KEY-HASH ...` lower as full Plutus

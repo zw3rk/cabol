@@ -3991,11 +3991,10 @@ let rec function_argument_placeholders operands =
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
-              (List.concat_map
-                 (function
-                   | OpBool _ -> []
-                   | arg -> bytes_placeholders_of_operand arg)
-                 args
+              ((match args with
+                | [_endian; bytes_arg] ->
+                    bytes_placeholders_of_operand bytes_arg
+                | _ -> [])
                @ nested_bytes @ bytes,
                nested_ints @ ints,
                nested_datas @ datas)
@@ -4282,21 +4281,21 @@ let rec function_argument_script_hash_placeholders operands =
 
 let add_function_argument_placeholders
     (pkhs, bytes, token_names, ints, utxos, scripts, datas) =
-  let operands = pkhs @ bytes @ token_names @ scripts @ datas in
+  let operands = pkhs @ bytes @ token_names @ ints @ scripts @ datas in
   let function_bytes, function_ints, function_datas =
     function_argument_placeholders operands
   in
   let function_token_names =
-    function_argument_token_name_placeholders (operands @ ints)
+    function_argument_token_name_placeholders operands
   in
   let value_asset_function_bytes =
     value_asset_function_bytes_placeholders ints
   in
   let function_pkhs =
-    function_argument_pubkey_placeholders (operands @ ints)
+    function_argument_pubkey_placeholders operands
   in
   let function_script_hashes =
-    function_argument_script_hash_placeholders (operands @ ints)
+    function_argument_script_hash_placeholders operands
   in
   (pkhs @ function_pkhs,
    bytes @ function_bytes @ value_asset_function_bytes,
