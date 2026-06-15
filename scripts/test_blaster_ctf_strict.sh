@@ -5,6 +5,9 @@
 # focused run, or to "list" to print labels.
 # Set BLASTER_CTF_TARGETS to a comma-separated Lake target list for
 # focused triage; by default this remains the full strict proof set.
+# Set BLASTER_CTF_WORKDIR to keep generated projects in a stable
+# directory across runs; otherwise a temporary directory is removed on
+# success/failure unless BLASTER_CTF_KEEP_WORKDIR=1 is set.
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -24,6 +27,8 @@ BLASTER_CTF_CASES=${BLASTER_CTF_CASES:-all}
 BLASTER_CTF_PREP_FUEL=${BLASTER_CTF_PREP_FUEL:-10000}
 BLASTER_CTF_SOLVER_TIMEOUT=${BLASTER_CTF_SOLVER_TIMEOUT:-3}
 BLASTER_CTF_TARGETS=${BLASTER_CTF_TARGETS:-CabolBlaster.Prepared,CabolBlaster.Obligations,CabolBlaster.Theorems,CabolBlaster.Diagnostics}
+BLASTER_CTF_WORKDIR=${BLASTER_CTF_WORKDIR:-}
+BLASTER_CTF_KEEP_WORKDIR=${BLASTER_CTF_KEEP_WORKDIR:-0}
 
 fail() {
   echo -e "${RED}$*${NC}" >&2
@@ -41,6 +46,16 @@ fail() {
 LIST_CTF_CASES=0
 if [ "$BLASTER_CTF_CASES" = "list" ]; then
   LIST_CTF_CASES=1
+fi
+
+if [ "$LIST_CTF_CASES" -eq 1 ]; then
+  known_cases=()
+  while IFS='|' read -r label _upstream _file; do
+    known_cases+=("$label")
+  done < <(cardano_ctf_mappings)
+  IFS=,
+  echo "${known_cases[*]}"
+  exit 0
 fi
 
 if [ "$LIST_CTF_CASES" -eq 0 ]; then
@@ -98,18 +113,35 @@ for target in "${blaster_ctf_targets[@]}"; do
   [ -n "$target" ] || fail "BLASTER_CTF_TARGETS contains an empty Lake target"
 done
 
-TMPDIR=$(mktemp -d)
-trap 'rm -rf "$TMPDIR"' EXIT
+if [ -n "$BLASTER_CTF_WORKDIR" ]; then
+  TMPDIR=$BLASTER_CTF_WORKDIR
+  mkdir -p "$TMPDIR"
+  cleanup_workdir=0
+else
+  TMPDIR=$(mktemp -d)
+  if [ "$BLASTER_CTF_KEEP_WORKDIR" = "1" ] || \
+     [ "$BLASTER_CTF_KEEP_WORKDIR" = "true" ]; then
+    cleanup_workdir=0
+  else
+    cleanup_workdir=1
+  fi
+fi
+
+cleanup_ctf_workdir() {
+  if [ "$cleanup_workdir" -eq 1 ]; then
+    rm -rf "$TMPDIR"
+  else
+    echo "preserved Cardano CTF Blaster workdir: $TMPDIR" >&2
+  fi
+}
+
+trap cleanup_ctf_workdir EXIT
 
 ran_case=0
 known_cases=()
 
 while IFS='|' read -r label _upstream file; do
   known_cases+=("$label")
-
-  if [ "$LIST_CTF_CASES" -eq 1 ]; then
-    continue
-  fi
 
   if ! case_requested "$label"; then
     continue
@@ -131,12 +163,6 @@ while IFS='|' read -r label _upstream file; do
 
   "$BLASTER_MANIFEST_RUNNER" "$project" "${blaster_ctf_targets[@]}"
 done < <(cardano_ctf_mappings)
-
-if [ "$LIST_CTF_CASES" -eq 1 ]; then
-  IFS=,
-  echo "${known_cases[*]}"
-  exit 0
-fi
 
 if [ "$ran_case" -eq 0 ]; then
   echo -e "${RED}no Cardano CTF strict cases matched:${NC} $BLASTER_CTF_CASES" >&2

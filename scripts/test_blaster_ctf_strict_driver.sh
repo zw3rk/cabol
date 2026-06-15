@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Validate the Cardano CTF strict Blaster driver without requiring Lake.
+#
+# Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+# Licensed under Apache 2.0
+
+set -euo pipefail
+
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+DRIVER="$REPO_ROOT/scripts/test_blaster_ctf_strict.sh"
+
+fail() {
+  echo -e "${RED}✗ $*${NC}" >&2
+  exit 1
+}
+
+assert_contains() {
+  local haystack=$1
+  local needle=$2
+  if [[ "$haystack" != *"$needle"* ]]; then
+    fail "expected output to contain: $needle"
+  fi
+}
+
+assert_file() {
+  local path=$1
+  [ -s "$path" ] || fail "expected non-empty file: $path"
+}
+
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+fake_cabol="$tmpdir/cabol"
+cat > "$fake_cabol" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${1:-}" != "compile" ]; then
+  echo "expected compile command" >&2
+  exit 2
+fi
+shift
+
+src=
+uplc=
+project=
+prep_fuel=
+solver_timeout=
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o)
+      uplc=$2
+      shift 2
+      ;;
+    --blaster)
+      project=$2
+      shift 2
+      ;;
+    --blaster-prep-fuel)
+      prep_fuel=$2
+      shift 2
+      ;;
+    --blaster-solver-timeout)
+      solver_timeout=$2
+      shift 2
+      ;;
+    *)
+      if [ -z "$src" ]; then
+        src=$1
+        shift
+      else
+        echo "unexpected argument: $1" >&2
+        exit 2
+      fi
+      ;;
+  esac
+done
+
+[ -n "$src" ] || { echo "missing source" >&2; exit 2; }
+[ -n "$uplc" ] || { echo "missing -o" >&2; exit 2; }
+[ -n "$project" ] || { echo "missing --blaster" >&2; exit 2; }
+[ "$prep_fuel" = "77" ] || { echo "unexpected prep fuel: $prep_fuel" >&2; exit 2; }
+[ "$solver_timeout" = "5" ] || { echo "unexpected solver timeout: $solver_timeout" >&2; exit 2; }
+
+mkdir -p "$(dirname "$uplc")" "$project"
+printf 'fake uplc for %s\n' "$src" > "$uplc"
+cat > "$project/manifest.json" <<'JSON'
+{
+  "lean": {
+    "rootTarget": "CabolBlaster",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics"
+    ]
+  }
+}
+JSON
+SH
+chmod +x "$fake_cabol"
+
+workdir="$tmpdir/ctf-work"
+output=$(
+  CABOL="$fake_cabol" \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_CASES=ctf-01-sell-nft \
+  BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+  BLASTER_CTF_PREP_FUEL=77 \
+  BLASTER_CTF_SOLVER_TIMEOUT=5 \
+  BLASTER_CTF_WORKDIR="$workdir" \
+  "$DRIVER" 2>&1
+)
+
+assert_contains "$output" "Proving CTF defect with Blaster: ctf-01-sell-nft"
+assert_contains "$output" "DRY-RUN update: lake update"
+assert_contains "$output" "DRY-RUN build CabolBlaster.Spec: lake build CabolBlaster.Spec"
+assert_contains "$output" "strict Cardano CTF Blaster Lake targets complete:"
+assert_contains "$output" "preserved Cardano CTF Blaster workdir: $workdir"
+assert_file "$workdir/ctf_01_sell_nft_shared_payment_defect.uplc"
+assert_file "$workdir/ctf-01-sell-nft.blaster/manifest.json"
+
+list_output=$(BLASTER_CTF_CASES=list "$DRIVER")
+assert_contains "$list_output" "ctf-01-sell-nft"
+assert_contains "$list_output" "bank-13-almost-there"
+
+echo -e "${GREEN}✓ CABOL Blaster CTF strict driver${NC}"

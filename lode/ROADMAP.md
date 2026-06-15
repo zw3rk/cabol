@@ -463,7 +463,14 @@ without falling through to a misleading empty-target diagnostic.
 The optional Lake phase in `scripts/test_blaster.sh` and the required
 Lake phase in `scripts/test_blaster_smoke_strict.sh` both delegate to
 that runner, so test gates and external proof automation use the same
-manifest-backed target interface.
+manifest-backed target interface. The dedicated Cardano CTF strict
+driver also delegates to that same manifest runner, supports
+`BLASTER_CTF_WORKDIR=/path/to/workdir` for stable generated projects
+that can preserve Lake build state across focused reruns, and supports
+`BLASTER_CTF_KEEP_WORKDIR=1` to retain its otherwise-temporary workdir
+after a timeout or failure. `make test-blaster-ctf-driver` exercises
+those controls with a fake CABOL compiler and manifest-runner dry-run,
+so the workflow stays covered without requiring Lake.
 `manifest.json` also records a `proofPreparation` profile. When CABOL
 detects the inlined strict fix-combinator plus `nullList` /
 `headList` / `tailList` pattern used by recursive ledger scans, the

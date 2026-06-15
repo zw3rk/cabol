@@ -2360,6 +2360,18 @@ Current 2026-06-05 syntax / maintenance round:
     strict path exposes `BLASTER_CTF_PREP_FUEL` and
     `BLASTER_CTF_SOLVER_TIMEOUT`; the manifest runner's
     `BLASTER_LAKE_TIMEOUT_SECONDS` remains the outer Lake timeout.
+    Update 2026-06-15: `BLASTER_CTF_WORKDIR=/path/to/workdir` keeps
+    generated CTF Blaster projects and `.uplc` artifacts in a stable
+    directory so focused proof reruns can inspect failures and reuse
+    Lake build state, while `BLASTER_CTF_KEEP_WORKDIR=1` preserves the
+    automatically-created temporary workdir after a failing or timed
+    out proof probe. `make test-blaster-ctf-driver` covers these
+    driver controls without requiring Lake. Verified 2026-06-15:
+    `make audit-cardano-ctf-upstream` fetched
+    `https://github.com/Invariant-0/cardano-ctf`, skipped the
+    non-defect `00_hello_world` warmup, and audited all 24 mapped
+    local CTF/bank transcriptions and their Blaster manifests against
+    the current upstream checkout.
 
 Round 5 — quick wins (suite 631 → 668):
 
