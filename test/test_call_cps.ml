@@ -566,6 +566,57 @@ END CONTRACT test-integer-arithmetic-functions.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_integer_comparison_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-integer-comparison-functions.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-LEFT PIC S9(18) USAGE COMP-5 VALUE 17.
+77 WS-RIGHT PIC S9(18) USAGE COMP-5 VALUE 5.
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        COMPUTE WS-OK = FUNCTION EQ-INTEGER(WS-LEFT, WS-RIGHT).
+        COMPUTE WS-OK = FUNCTION LESS-THAN-INTEGER(WS-RIGHT, WS-LEFT).
+        COMPUTE WS-OK = FUNCTION LE-INTEGER(WS-RIGHT, WS-LEFT).
+        IF WS-OK = TRUE
+           ACCEPT
+        ELSE
+           REJECT
+        END-IF.
+
+END CONTRACT test-integer-comparison-functions.
+|} in
+  match Parse.parse_string ~filename:"test_integer_comparison_functions.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let expected =
+        [
+          (Cps_ast.PEq, "EQ-INTEGER");
+          (Cps_ast.PLt, "LESS-THAN-INTEGER");
+          (Cps_ast.PLte, "LE-INTEGER");
+        ]
+      in
+      List.iter
+        (fun (primop, label) ->
+          assert_bool
+            (Printf.sprintf "FUNCTION %s should lower to the integer comparison builtin" label)
+            (contains_primop primop cps.body))
+        expected
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_function_data_wrappers_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -629,6 +680,8 @@ let suite =
     "test_function_bytes_aliases_cps" >:: test_function_bytes_aliases_cps;
     "test_function_integer_arithmetic_cps" >::
       test_function_integer_arithmetic_cps;
+    "test_function_integer_comparison_cps" >::
+      test_function_integer_comparison_cps;
     "test_function_data_wrappers_cps" >::
       test_function_data_wrappers_cps;
   ]

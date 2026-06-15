@@ -18,6 +18,12 @@ This document describes all UPLC (Untyped Plutus Core) builtin functions availab
 - `lessThanInteger` - Less than: Integer → Integer → Bool
 - `lessThanEqualsInteger` - Less than or equal: Integer → Integer → Bool
 
+  CABOL exposes these as `FUNCTION EQ-INTEGER(x, y)` /
+  `FUNCTION EQUALS-INTEGER(x, y)`, `FUNCTION LT-INTEGER(x, y)` /
+  `FUNCTION LESS-THAN-INTEGER(x, y)`, and
+  `FUNCTION LE-INTEGER(x, y)` /
+  `FUNCTION LESS-THAN-EQUALS-INTEGER(x, y)`.
+
 ## ByteString Operations
 
 ### Basic Operations

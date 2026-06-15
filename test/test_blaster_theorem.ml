@@ -1469,6 +1469,23 @@ END-THEOREM.
 
 |}
 
+let integer_bool_function_predicate_theorem_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INTEGER-BOOLEAN-FUNCTION-PREDICATES-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQ-INTEGER(
+         FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH),
+         FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH)) IS TRUE
+      AND FUNCTION LESS-THAN-INTEGER(0, DEADLINE-TIMESTAMP) IS TRUE
+      AND FUNCTION LE-INTEGER(DEADLINE-TIMESTAMP, 1) IS FALSE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let bytes_alias_function_theorem_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -1756,6 +1773,32 @@ THEOREM BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE.
    FOR SPENDING.
    ASSUME VALID LEDGER CONTEXT.
    IF FUNCTION LESS-THAN-BYTESTRING(1, BENEFICIARY-PKH) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let integer_bool_function_predicate_arity_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INTEGER-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION EQ-INTEGER(DEADLINE-TIMESTAMP) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
+let integer_bool_function_predicate_bad_integer_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM INTEGER-BOOLEAN-FUNCTION-PREDICATE-INTEGER-IS-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF FUNCTION LESS-THAN-INTEGER("aa", DEADLINE-TIMESTAMP) IS TRUE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -13318,6 +13361,34 @@ let test_generator_lowers_bytestring_bool_function_theorem_predicates _ =
   assert_not_contains spec
     "opaque cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_"
 
+let test_generator_lowers_integer_bool_function_theorem_predicates _ =
+  let program =
+    parse integer_bool_function_predicate_theorem_contract
+  in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_integer_bool_function_predicate_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)";
+  assert_contains spec
+    "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)";
+  assert_contains lean
+    "cabolBoolHolds (PlutusCore.Integer.lessThanInteger (0) (cabolInteger_deadline_timestamp ctx))";
+  assert_contains lean
+    "if PlutusCore.Integer.lessThanEqualsInteger (cabolInteger_deadline_timestamp ctx) (1) then False else True";
+  assert_contains lean
+    "theorem integer_boolean_function_predicates_are_actionable";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolInteger_function_length_bytestring_beneficiary_pkh_"
+
 let test_generator_lowers_bytes_alias_function_theorem_predicates _ =
   let program = parse bytes_alias_function_theorem_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -13559,6 +13630,22 @@ let test_generator_rejects_bytestring_bool_function_predicate_bad_bytes _ =
   in
   assert_failure_contains
     "Blaster theorem BYTESTRING-BOOLEAN-FUNCTION-PREDICATE-BYTES-ARE-ACTIONABLE: operand 1 is used as bytes, but integer literals are not bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_integer_bool_function_predicate_arity _ =
+  let program =
+    parse integer_bool_function_predicate_arity_contract
+  in
+  assert_failure_contains
+    "Blaster theorem INTEGER-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE: operand FUNCTION EQ-INTEGER(DEADLINE-TIMESTAMP) is used as a boolean theorem predicate, but FUNCTION EQ-INTEGER expects 2 arguments"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_integer_bool_function_predicate_bad_integer _ =
+  let program =
+    parse integer_bool_function_predicate_bad_integer_contract
+  in
+  assert_failure_contains
+    "Blaster theorem INTEGER-BOOLEAN-FUNCTION-PREDICATE-INTEGER-IS-ACTIONABLE: operand \"aa\" is used as Integer, but it is not a supported theorem linkage field, selected binding, or literal"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_data_bool_function_predicate_arity _ =
@@ -18292,6 +18379,8 @@ let suite =
       test_generator_lowers_bool_function_theorem_predicates;
     "generator_lowers_bytestring_bool_function_theorem_predicates" >::
       test_generator_lowers_bytestring_bool_function_theorem_predicates;
+    "generator_lowers_integer_bool_function_theorem_predicates" >::
+      test_generator_lowers_integer_bool_function_theorem_predicates;
     "generator_lowers_bytes_alias_function_theorem_predicates" >::
       test_generator_lowers_bytes_alias_function_theorem_predicates;
     "generator_lowers_data_bool_function_theorem_predicates" >::
@@ -18352,6 +18441,10 @@ let suite =
       test_generator_rejects_bytestring_bool_function_predicate_arity;
     "generator_rejects_bytestring_bool_function_predicate_bad_bytes" >::
       test_generator_rejects_bytestring_bool_function_predicate_bad_bytes;
+    "generator_rejects_integer_bool_function_predicate_arity" >::
+      test_generator_rejects_integer_bool_function_predicate_arity;
+    "generator_rejects_integer_bool_function_predicate_bad_integer" >::
+      test_generator_rejects_integer_bool_function_predicate_bad_integer;
     "generator_rejects_data_bool_function_predicate_arity" >::
       test_generator_rejects_data_bool_function_predicate_arity;
     "generator_rejects_data_bool_function_predicate_bad_data" >::

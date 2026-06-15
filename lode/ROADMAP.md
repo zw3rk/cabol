@@ -592,7 +592,16 @@ ADD-INTEGER(left, right)`, `SUBTRACT-INTEGER`, `MULTIPLY-INTEGER`,
 matching integer helpers, validating both arguments through the
 integer operand path and keeping nested integer-producing dependencies
 ordered. Runtime `FUNCTION` lowering uses the matching UPLC integer
-builtins for those same spellings.
+builtins for those same spellings. `FUNCTION EQ-INTEGER` /
+`FUNCTION EQUALS-INTEGER`, `FUNCTION LT-INTEGER` /
+`FUNCTION LESS-THAN-INTEGER`, and `FUNCTION LE-INTEGER` /
+`FUNCTION LESS-THAN-EQUALS-INTEGER` now lower as boolean theorem
+predicates over Blaster's integer comparison helpers, validate both
+arguments through the integer operand path, and share the same runtime
+`FUNCTION` dispatch to UPLC integer comparison builtins. The
+checked-in `blaster_integer_bool_function_predicate_theorem_test.cabol`
+fixture covers the generated predicate lowering and dependency
+ordering for nested integer-producing operands.
 `FUNCTION I-DATA(integer)` and `FUNCTION B-DATA(bytes)` lower as raw
 `Data` theorem operands, while `FUNCTION UN-I-DATA(data)` and
 `FUNCTION UN-B-DATA(data)` lower as integer and byte-like theorem

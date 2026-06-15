@@ -599,6 +599,12 @@ Current 2026-06-05 syntax / maintenance round:
     arguments through the integer operand path and preserving nested
     integer-producing helper dependencies. Runtime `FUNCTION` lowering
     now maps the same spellings to the matching UPLC integer builtins.
+    `FUNCTION EQ-INTEGER` / `EQUALS-INTEGER`, `LT-INTEGER` /
+    `LESS-THAN-INTEGER`, and `LE-INTEGER` /
+    `LESS-THAN-EQUALS-INTEGER` lower as boolean theorem predicates
+    over Blaster's integer comparison helpers, validate both arguments
+    through the integer operand path, and share the same runtime
+    dispatch to UPLC integer comparison builtins.
     `FUNCTION I-DATA(integer)` and `FUNCTION
     B-DATA(bytes)` now lower as raw `Data` theorem operands, and
     `FUNCTION UN-I-DATA(data)` / `FUNCTION UN-B-DATA(data)` lower as

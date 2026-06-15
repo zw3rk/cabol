@@ -1699,6 +1699,24 @@ let lean_bool_bytestring_function_name name =
       Some "lessThanEqualsByteString"
   | _ -> None
 
+let lean_bool_integer_function_name name =
+  match String.uppercase_ascii name with
+  | "EQ-INTEGER" | "EQ_INTEGER"
+  | "EQUALS-INTEGER" | "EQUALS_INTEGER" ->
+      Some `Equals
+  | "LT-INTEGER" | "LT_INTEGER"
+  | "LESS-THAN-INTEGER" | "LESS_THAN_INTEGER" ->
+      Some `LessThan
+  | "LE-INTEGER" | "LE_INTEGER"
+  | "LESS-THAN-EQUALS-INTEGER"
+  | "LESS_THAN_EQUALS_INTEGER"
+  | "LESS-THAN-OR-EQUAL-INTEGER"
+  | "LESS_THAN_OR_EQUAL_INTEGER"
+  | "LESS-THAN-EQUAL-INTEGER"
+  | "LESS_THAN_EQUAL_INTEGER" ->
+      Some `LessThanEquals
+  | _ -> None
+
 let lean_bool_data_function_name name =
   match String.uppercase_ascii name with
   | "EQ-DATA" | "EQ_DATA"
@@ -2347,11 +2365,12 @@ let lean_bls_bool_except_expr name args =
 let lean_bool_function_prop_expr name args expected =
   match (is_test_bit_bytestring_function_name name,
          lean_bool_bytestring_function_name name,
+         lean_bool_integer_function_name name,
          lean_bool_data_function_name name,
          lean_signature_bool_function_name name,
          is_bls_bool_function_name name,
          args) with
-  | true, _, _, _, _, [bytes_arg; index] ->
+  | true, _, _, _, _, _, [bytes_arg; index] ->
       let bit_expr =
         Printf.sprintf "PlutusCore.Bitwise.readBit (%s) (%s)"
         (lean_raw_bytes_operand bytes_arg)
@@ -2365,12 +2384,12 @@ let lean_bool_function_prop_expr name args expected =
         Printf.sprintf
           "(match %s with\n   | .ok value => if value then False else True\n   | .error _ => False)"
           bit_expr
-  | true, _, _, _, _, _ ->
+  | true, _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
            name)
-  | false, Some lean_name, _, _, _, [left; right] ->
+  | false, Some lean_name, _, _, _, _, [left; right] ->
       let bool_expr =
         Printf.sprintf "%s (%s) (%s)"
           lean_name
@@ -2379,12 +2398,40 @@ let lean_bool_function_prop_expr name args expected =
       in
       if expected then Printf.sprintf "cabolBoolHolds (%s)" bool_expr
       else Printf.sprintf "if %s then False else True" bool_expr
-  | false, Some _, _, _, _, _ ->
+  | false, Some _, _, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
            name)
-  | false, None, Some lean_name, _, _, [left; right] ->
+  | false, None, Some `Equals, _, _, _, [left; right] ->
+      let bool_expr =
+        Printf.sprintf "cabolIntegerEquals (%s) (%s)"
+          (lean_integer_operand left)
+          (lean_integer_operand right)
+      in
+      if expected then bool_expr else Printf.sprintf "Not (%s)" bool_expr
+  | false, None, Some `LessThan, _, _, _, [left; right] ->
+      let bool_expr =
+        Printf.sprintf "PlutusCore.Integer.lessThanInteger (%s) (%s)"
+          (lean_integer_operand left)
+          (lean_integer_operand right)
+      in
+      if expected then Printf.sprintf "cabolBoolHolds (%s)" bool_expr
+      else Printf.sprintf "if %s then False else True" bool_expr
+  | false, None, Some `LessThanEquals, _, _, _, [left; right] ->
+      let bool_expr =
+        Printf.sprintf "PlutusCore.Integer.lessThanEqualsInteger (%s) (%s)"
+          (lean_integer_operand left)
+          (lean_integer_operand right)
+      in
+      if expected then Printf.sprintf "cabolBoolHolds (%s)" bool_expr
+      else Printf.sprintf "if %s then False else True" bool_expr
+  | false, None, Some _, _, _, _, _ ->
+      failwith
+        (Printf.sprintf
+           "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
+           name)
+  | false, None, None, Some lean_name, _, _, [left; right] ->
       let bool_expr =
         Printf.sprintf "%s (%s) (%s)"
           lean_name
@@ -2393,12 +2440,12 @@ let lean_bool_function_prop_expr name args expected =
       in
       if expected then Printf.sprintf "cabolBoolHolds (%s)" bool_expr
       else Printf.sprintf "if %s then False else True" bool_expr
-  | false, None, Some _, _, _, _ ->
+  | false, None, None, Some _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 2 arguments when used as a boolean theorem predicate"
            name)
-  | false, None, None, Some lean_name, _, [public_key; message; signature] ->
+  | false, None, None, None, Some lean_name, _, [public_key; message; signature] ->
       let signature_expr =
         Printf.sprintf "%s (%s) (%s) (%s)"
           lean_name
@@ -2414,12 +2461,12 @@ let lean_bool_function_prop_expr name args expected =
         Printf.sprintf
           "(match %s with\n   | .ok value => if value then False else True\n   | .error _ => False)"
           signature_expr
-  | false, None, None, Some _, _, _ ->
+  | false, None, None, None, Some _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 3 arguments when used as a boolean theorem predicate"
            name)
-  | false, None, None, None, true, _ ->
+  | false, None, None, None, None, true, _ ->
       let bls_expr = lean_bls_bool_except_expr name args in
       if expected then
         Printf.sprintf
@@ -2429,7 +2476,7 @@ let lean_bool_function_prop_expr name args expected =
         Printf.sprintf
           "(match %s with\n   | Except.ok value => if value then False else True\n   | Except.error _ => False)"
           bls_expr
-  | false, None, None, None, false, _ ->
+  | false, None, None, None, None, false, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s is not yet supported as a boolean theorem predicate"
@@ -3588,6 +3635,12 @@ let placeholders_for_predicate ~program = function
                 @ bytes_placeholders_of_operand right,
             [], [], [], [], [])
        | OpFunctionCall (name, [left; right])
+         when Option.is_some (lean_bool_integer_function_name name) ->
+           ([], [], [],
+            integer_placeholders_of_operand left
+            @ integer_placeholders_of_operand right,
+            [], [], [])
+       | OpFunctionCall (name, [left; right])
          when Option.is_some (lean_bool_data_function_name name) ->
            ([], [], [], [], [], [],
             data_placeholders_of_operand left
@@ -4129,6 +4182,15 @@ let rec function_argument_placeholders operands =
                @ nested_datas @ datas)
           | OpFunctionCall (name, args)
             when Option.is_some (lean_binary_integer_function_name name) ->
+              let nested_bytes, nested_ints, nested_datas =
+                function_argument_placeholders args
+              in
+              (nested_bytes @ bytes,
+               List.concat_map integer_placeholders_of_operand args
+               @ nested_ints @ ints,
+               nested_datas @ datas)
+          | OpFunctionCall (name, args)
+            when Option.is_some (lean_bool_integer_function_name name) ->
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
@@ -6092,6 +6154,18 @@ let validate_bool_function_operand program theorem operand =
                "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
                (show_operand operand)
                name))
+  | OpFunctionCall (name, args)
+    when Option.is_some (lean_bool_integer_function_name name) ->
+      (match args with
+       | [left; right] ->
+           validate_integer_operand program theorem left;
+           validate_integer_operand program theorem right
+       | _ ->
+           fail_theorem_operand_validation theorem
+             (Printf.sprintf
+                "operand %s is used as a boolean theorem predicate, but FUNCTION %s expects 2 arguments"
+                (show_operand operand)
+                name))
   | OpFunctionCall (name, args)
     when Option.is_some (lean_bool_data_function_name name) ->
       (match args with

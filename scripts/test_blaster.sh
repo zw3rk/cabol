@@ -3494,6 +3494,57 @@ done
 
 echo -e "${GREEN}✓ CABOL Blaster bytestring-bool-function-predicate theorem fixture generation${NC}"
 
+integer_bool_function_predicate_src="test/contracts/blaster_integer_bool_function_predicate_theorem_test.cabol"
+integer_bool_function_predicate_uplc="$TMPDIR/blaster_integer_bool_function_predicate_theorem_test.uplc"
+integer_bool_function_predicate_project="$TMPDIR/blaster-integer-bool-function-predicate"
+integer_bool_function_predicate_spec="$integer_bool_function_predicate_project/CabolBlaster/Spec.lean"
+integer_bool_function_predicate_theorems="$integer_bool_function_predicate_project/CabolBlaster/Theorems.lean"
+integer_bool_function_predicate_manifest="$integer_bool_function_predicate_project/manifest.json"
+
+"$CABOL" compile "$integer_bool_function_predicate_src" -o "$integer_bool_function_predicate_uplc" --blaster "$integer_bool_function_predicate_project" >/dev/null
+
+for path in \
+  "$integer_bool_function_predicate_project/lakefile.lean" \
+  "$integer_bool_function_predicate_project/lean-toolchain" \
+  "$integer_bool_function_predicate_project/CabolBlaster.lean" \
+  "$integer_bool_function_predicate_project/artifacts/blaster_integer_bool_function_predicate_theorem_test.uplc" \
+  "$integer_bool_function_predicate_project/artifacts/blaster_integer_bool_function_predicate_theorem_test.flat" \
+  "$integer_bool_function_predicate_project/artifacts/blaster_integer_bool_function_predicate_theorem_test.single-cbor.hex" \
+  "$integer_bool_function_predicate_spec" \
+  "$integer_bool_function_predicate_theorems" \
+  "$integer_bool_function_predicate_manifest"
+do
+  require_nonempty_file "$path" "Blaster integer-bool-function-predicate"
+done
+
+require_text "$integer_bool_function_predicate_spec" "integer-bool-function-predicate Spec.lean" \
+  'open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)' \
+  'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
+  'lengthOfByteString (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolInteger_lower_bound_of_spend_redeemer (ctx : ScriptContext) : Integer :=' \
+  'def cabolInteger_upper_bound_of_spend_redeemer (ctx : ScriptContext) : Integer :='
+
+reject_text "$integer_bool_function_predicate_spec" "integer-bool-function-predicate Spec.lean" \
+  'opaque cabolInteger_function_length_bytestring_beneficiary_pkh_'
+
+require_text "$integer_bool_function_predicate_theorems" "integer-bool-function-predicate Theorems.lean" \
+  'theorem integer_predicates_imply_accepts' \
+  'FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH)) IS TRUE AND FUNCTION LESS-THAN-INTEGER(LOWER-BOUND OF SPEND-REDEEMER, DEADLINE-TIMESTAMP) IS TRUE AND FUNCTION LE-INTEGER(DEADLINE-TIMESTAMP, UPPER-BOUND OF SPEND-REDEEMER) IS FALSE THEN SCRIPT ACCEPTS' \
+  'cabolIntegerEquals (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)' \
+  'cabolBoolHolds (PlutusCore.Integer.lessThanInteger (cabolInteger_lower_bound_of_spend_redeemer ctx) (cabolInteger_deadline_timestamp ctx))' \
+  'if PlutusCore.Integer.lessThanEqualsInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_upper_bound_of_spend_redeemer ctx) then False else True' \
+  'isSuccessful (applied_blaster_integer_bool_function_predicate_theorem_test.prop ctx)'
+
+require_text "$integer_bool_function_predicate_manifest" "integer-bool-function-predicate manifest" \
+  '"contract": "BLASTER-INTEGER-BOOL-FUNCTION-PREDICATE-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_integer_bool_function_predicate_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_integer_bool_function_predicate_theorem_test.cabol"' \
+  '"direction": "predicates-imply-accepts"' \
+  '"conclusion": "FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH), FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH)) IS TRUE AND FUNCTION LESS-THAN-INTEGER(LOWER-BOUND OF SPEND-REDEEMER, DEADLINE-TIMESTAMP) IS TRUE AND FUNCTION LE-INTEGER(DEADLINE-TIMESTAMP, UPPER-BOUND OF SPEND-REDEEMER) IS FALSE THEN SCRIPT ACCEPTS"' \
+  '"leanName": "integer_predicates_imply_accepts"'
+
+echo -e "${GREEN}✓ CABOL Blaster integer-bool-function-predicate theorem fixture generation${NC}"
+
 data_bool_function_predicate_src="test/contracts/blaster_data_bool_function_predicate_theorem_test.cabol"
 data_bool_function_predicate_uplc="$TMPDIR/blaster_data_bool_function_predicate_theorem_test.uplc"
 data_bool_function_predicate_project="$TMPDIR/blaster-data-bool-function-predicate"
@@ -16707,6 +16758,10 @@ echo -e "${GREEN}✓ Blaster Lake bool-function-predicate spec/obligations build
 run_lake_project_targets "$bytestring_bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake bytestring-bool-function-predicate spec/obligations build${NC}"
+
+run_lake_project_targets "$integer_bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
+
+echo -e "${GREEN}✓ Blaster Lake integer-bool-function-predicate spec/obligations build${NC}"
 
 run_lake_project_targets "$signature_bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 

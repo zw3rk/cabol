@@ -720,6 +720,31 @@ MAIN.
 END CONTRACT BAD-INTEGER-FUNCTION-ARITY.
 |}
 
+let test_integer_comparison_function_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected EQ-INTEGER arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-INTEGER-COMPARISON-FUNCTION-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-N PIC S9(18) USAGE COMP-5 VALUE 17.
+77 WS-OK PIC 9(1) VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    COMPUTE WS-OK = FUNCTION EQ-INTEGER(WS-N).
+    ACCEPT.
+END CONTRACT BAD-INTEGER-COMPARISON-FUNCTION-ARITY.
+|}
+
 let test_data_wrapper_function_arity_rejected _ =
   assert_compile_fails
     ~msg:"Expected I-DATA arity failure"
@@ -1273,6 +1298,8 @@ let suite =
       test_append_bytes_function_alias_arity_rejected;
     "integer arithmetic FUNCTION arity rejected" >::
       test_integer_arithmetic_function_arity_rejected;
+    "integer comparison FUNCTION arity rejected" >::
+      test_integer_comparison_function_arity_rejected;
     "data wrapper FUNCTION arity rejected" >::
       test_data_wrapper_function_arity_rejected;
     "threshold WHERE length rejected"       >:: test_threshold_where_length_rejected;
