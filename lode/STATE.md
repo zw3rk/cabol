@@ -1700,6 +1700,13 @@ Current 2026-06-05 syntax / maintenance round:
     the strict smoke list and reaches Blaster `Valid` for
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
     `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`. The
+    `blaster_integer_bool_function_predicate_theorem_test` fixture is
+    now also in the strict smoke list and reaches Blaster `Valid` for
+    the same four modules under
+    `USE_NIX_LAKE=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200`, covering
+    `FUNCTION EQ-INTEGER`, `FUNCTION LESS-THAN-INTEGER`, and
+    `FUNCTION LE-INTEGER` boolean theorem predicates against the pinned
+    Blaster dependencies. The
     `blaster_signature_bool_function_predicate_theorem_test` fixture is
     promoted to strict smoke coverage and reaches Blaster `Valid` for
     `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,

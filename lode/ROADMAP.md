@@ -697,6 +697,7 @@ It emits shared
 `blaster_bitwise_bytestring_function_theorem_test`, plus
 `blaster_bool_function_predicate_theorem_test` and
 `blaster_bytestring_bool_function_predicate_theorem_test`, plus
+`blaster_integer_bool_function_predicate_theorem_test`, plus
 `blaster_signature_bool_function_predicate_theorem_test`, plus
 `blaster_bls_bool_function_predicate_theorem_test`, cover
 generated Lean, manifest metadata, and focused Lake Spec/Obligations
@@ -710,6 +711,10 @@ boolean predicate fixture are also in the strict smoke list and reach
 Blaster `Valid` for
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`.
+The integer boolean predicate fixture is also in the strict smoke list
+and, with `USE_NIX_LAKE=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200`, reaches
+Blaster `Valid` for the same four generated modules against the pinned
+Blaster dependencies.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
