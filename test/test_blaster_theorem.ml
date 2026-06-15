@@ -1406,6 +1406,34 @@ END-THEOREM.
 
 |}
 
+let bytes_alias_function_theorem_contract =
+  base_contract {|
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BYTES-ALIAS-FUNCTIONS-ARE-ACTIONABLE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF VALIDITY-RANGE START IS AFTER
+         FUNCTION BYTES-TO-INTEGER(
+            TRUE,
+            FUNCTION APPEND-BYTES("aa", BENEFICIARY-PKH))
+      AND FUNCTION TEST-BIT-BYTES(
+         FUNCTION APPEND-BYTES("aa", BENEFICIARY-PKH),
+         FUNCTION LENGTH-BYTES(BENEFICIARY-PKH)) IS TRUE
+      AND FUNCTION EQ-BYTES(
+         FUNCTION SLICE-BYTES(0, 1, BENEFICIARY-PKH),
+         FUNCTION CONS-BYTES(1, BENEFICIARY-PKH)) IS FALSE
+      AND FUNCTION LE-BYTES(
+         BENEFICIARY-PKH,
+         FUNCTION INTEGER-TO-BYTES(
+            FALSE,
+            FUNCTION LENGTH-BYTES(BENEFICIARY-PKH),
+            7)) IS TRUE
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+|}
+
 let data_bool_function_predicate_theorem_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -13036,6 +13064,48 @@ let test_generator_lowers_bytestring_bool_function_theorem_predicates _ =
   assert_not_contains spec
     "opaque cabolBytes_function_data_constr_field_bytes_vesting_redeemer__0_"
 
+let test_generator_lowers_bytes_alias_function_theorem_predicates _ =
+  let program = parse bytes_alias_function_theorem_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bytes_alias_function_theorem_test.single-cbor.hex"
+  in
+  assert_contains spec
+    "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+  assert_contains spec
+    "open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)";
+  assert_contains spec
+    "def cabolBytes_function_append_bytes__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolInteger_function_bytes_to_integer_true__function_append_bytes__aa___beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  byteStringToInteger true ((cabolBytes_function_append_bytes__aa___beneficiary_pkh_ ctx).data)";
+  assert_contains spec
+    "def cabolInteger_function_length_bytes_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_slice_bytes_0__1__beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  sliceByteString (0) (1) (cabolBytes_beneficiary_pkh ctx)";
+  assert_contains spec
+    "def cabolBytes_function_cons_bytes_1__beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match consByteStringV2 (1) (cabolBytes_beneficiary_pkh ctx) with\n   | .ok value => value\n   | .error _ => \"\")";
+  assert_contains spec
+    "def cabolBytes_function_integer_to_bytes_false__function_length_bytes_beneficiary_pkh___7_ (ctx : ScriptContext) : CurrencySymbol :=\n  (match integerToByteString false (cabolInteger_function_length_bytes_beneficiary_pkh_ ctx) (7) with";
+  assert_contains lean
+    "cabolValidityRangeStartAfter (cabolInteger_function_bytes_to_integer_true__function_append_bytes__aa___beneficiary_pkh__ ctx) ctx";
+  assert_contains lean
+    "match PlutusCore.Bitwise.readBit ((cabolBytes_function_append_bytes__aa___beneficiary_pkh_ ctx).data) (cabolInteger_function_length_bytes_beneficiary_pkh_ ctx) with";
+  assert_contains lean
+    "if equalsByteString (cabolBytes_function_slice_bytes_0__1__beneficiary_pkh_ ctx) (cabolBytes_function_cons_bytes_1__beneficiary_pkh_ ctx) then False else True";
+  assert_contains lean
+    "cabolBoolHolds (lessThanEqualsByteString (cabolBytes_beneficiary_pkh ctx) (cabolBytes_function_integer_to_bytes_false__function_length_bytes_beneficiary_pkh___7_ ctx))";
+  assert_contains lean
+    "theorem bytes_alias_functions_are_actionable";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains spec
+    "opaque cabolBytes_function_append_bytes__aa___beneficiary_pkh_";
+  assert_not_contains spec
+    "opaque cabolBytes_function_integer_to_bytes_false__function_length_bytes_beneficiary_pkh___7_"
+
 let test_generator_lowers_data_bool_function_theorem_predicates _ =
   let program =
     parse data_bool_function_predicate_theorem_contract
@@ -17892,6 +17962,8 @@ let suite =
       test_generator_lowers_bool_function_theorem_predicates;
     "generator_lowers_bytestring_bool_function_theorem_predicates" >::
       test_generator_lowers_bytestring_bool_function_theorem_predicates;
+    "generator_lowers_bytes_alias_function_theorem_predicates" >::
+      test_generator_lowers_bytes_alias_function_theorem_predicates;
     "generator_lowers_data_bool_function_theorem_predicates" >::
       test_generator_lowers_data_bool_function_theorem_predicates;
     "generator_lowers_signature_bool_function_theorem_predicates" >::

@@ -589,7 +589,9 @@ accepts the same shorter `*-BYTES` aliases already accepted in theorem
 lowering for byte builtins, including append/slice/length/compare,
 construct, bitwise, bit-test/write, and integer/bytes conversion
 families, with the aliases lowering to the same UPLC primitives as the
-`*-BYTESTRING` spellings. Byte-producing bitwise functions now
+`*-BYTESTRING` spellings; generator regression coverage now exercises
+those aliases in byte, integer, and boolean theorem predicate
+positions. Byte-producing bitwise functions now
 also lower in byte-like theorem operand positions:
 `FUNCTION AND-BYTESTRING(extend, left, right)`,
 `OR-BYTESTRING`, and `XOR-BYTESTRING` validate a `TRUE` / `FALSE`

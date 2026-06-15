@@ -1554,7 +1554,11 @@ Current 2026-06-05 syntax / maintenance round:
     `LT-BYTES`, `LE-BYTES`, `CONS-BYTES`, the bitwise `*-BYTES`
     family, `TEST-BIT-BYTES`, `WRITE-BIT-BYTES`,
     `INTEGER-TO-BYTES`, and `BYTES-TO-INTEGER`) and maps them to the
-    same UPLC bytes builtins as the `*-BYTESTRING` spellings.
+    same UPLC bytes builtins as the `*-BYTESTRING` spellings. Blaster
+    theorem regression coverage now exercises those aliases directly in
+    byte, integer, and boolean predicate positions, including
+    `BYTES-TO-INTEGER`, `TEST-BIT-BYTES`, `EQ-BYTES`, `LE-BYTES`, and
+    `INTEGER-TO-BYTES`.
     `INDEX-BYTESTRING` now lowers as an integer theorem operand over a
     byte operand and integer index, totalizing Blaster's
     `indexByteString` `.error` result to `0` for theorem helper
