@@ -592,14 +592,14 @@ Current 2026-06-05 syntax / maintenance round:
     operands through the existing script-hash input/output count
     helpers, with selected script-hash constants and decoder-backed
     script-hash operands validated before Lean generation.
-    `FUNCTION QUOTIENT-INTEGER(left, right)`, `FUNCTION
-    REMAINDER-INTEGER(left, right)`, and `FUNCTION MOD-INTEGER(left,
-    right)` lower as integer theorem operands over Blaster's
-    `quotientInteger`, `remainderInteger`, and `modInteger` helpers,
-    validating both arguments through the integer operand path and
-    preserving nested integer-producing helper dependencies. Runtime
-    `FUNCTION` lowering now maps the same spellings to the matching
-    UPLC integer builtins. `FUNCTION I-DATA(integer)` and `FUNCTION
+    `FUNCTION ADD-INTEGER(left, right)`, `SUBTRACT-INTEGER`,
+    `MULTIPLY-INTEGER`, `DIVIDE-INTEGER`, `QUOTIENT-INTEGER`,
+    `REMAINDER-INTEGER`, and `MOD-INTEGER` lower as integer theorem
+    operands over Blaster's matching integer helpers, validating both
+    arguments through the integer operand path and preserving nested
+    integer-producing helper dependencies. Runtime `FUNCTION` lowering
+    now maps the same spellings to the matching UPLC integer builtins.
+    `FUNCTION I-DATA(integer)` and `FUNCTION
     B-DATA(bytes)` now lower as raw `Data` theorem operands, and
     `FUNCTION UN-I-DATA(data)` / `FUNCTION UN-B-DATA(data)` lower as
     integer and byte-like theorem operands via totalized generated

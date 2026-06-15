@@ -824,14 +824,18 @@ THEOREM INTEGER-ARITHMETIC-FUNCTION-OPERANDS-ARE-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN TRANSACTION FEE IS LESS THAN
-           FUNCTION QUOTIENT-INTEGER(
-              DEADLINE-TIMESTAMP,
-              FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH))
+           FUNCTION ADD-INTEGER(
+              FUNCTION DIVIDE-INTEGER(DEADLINE-TIMESTAMP, 2),
+              FUNCTION QUOTIENT-INTEGER(
+                 DEADLINE-TIMESTAMP,
+                 FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH)))
        AND VALIDITY-RANGE START IS AFTER
-           FUNCTION REMAINDER-INTEGER(DEADLINE-TIMESTAMP, 97)
+           FUNCTION SUBTRACT-INTEGER(
+              FUNCTION REMAINDER-INTEGER(DEADLINE-TIMESTAMP, 97), 1)
        AND VALIDITY-RANGE END IS BEFORE
-           FUNCTION MOD-INTEGER(
-              FUNCTION DATA-CONSTR-TAG(VESTING-REDEEMER), 2).
+           FUNCTION MULTIPLY-INTEGER(
+              FUNCTION MOD-INTEGER(
+                 FUNCTION DATA-CONSTR-TAG(VESTING-REDEEMER), 2), 2).
 END-THEOREM.
 
 |}
@@ -2340,7 +2344,7 @@ THEOREM INTEGER-ARITHMETIC-ARITY-IS-ACTIONABLE.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN TRANSACTION FEE IS LESS THAN
-           FUNCTION MOD-INTEGER(DEADLINE-TIMESTAMP).
+           FUNCTION ADD-INTEGER(DEADLINE-TIMESTAMP).
 END-THEOREM.
 
 |}
@@ -12577,23 +12581,31 @@ let test_generator_lowers_integer_arithmetic_function_theorem_operands _ =
         "artifacts/blaster_integer_arithmetic_function_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "open PlutusCore.Integer (Integer quotientInteger remainderInteger modInteger)";
+    "open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)";
   assert_contains spec
     "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
+    "def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=\n  divideInteger (cabolInteger_deadline_timestamp ctx) (2)";
+  assert_contains spec
     "def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)";
   assert_contains spec
+    "addInteger (cabolInteger_function_divide_integer_deadline_timestamp__2_ ctx) (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx)";
+  assert_contains spec
     "def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=\n  remainderInteger (cabolInteger_deadline_timestamp ctx) (97)";
+  assert_contains spec
+    "subtractInteger (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) (1)";
   assert_contains spec
     "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_vesting_redeemer ctx)";
   assert_contains spec
     "def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=\n  modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2)";
+  assert_contains spec
+    "multiplyInteger (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) (2)";
   assert_contains lean
-    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx) ctx";
+    "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_add_integer_function_divide_integer_deadline_timestamp__2___function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh___ ctx) ctx";
   assert_contains lean
-    "cabolValidityRangeStartAfter (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) ctx";
+    "cabolValidityRangeStartAfter (cabolInteger_function_subtract_integer_function_remainder_integer_deadline_timestamp__97___1_ ctx) ctx";
   assert_contains lean
-    "cabolValidityRangeEndBefore (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) ctx";
+    "cabolValidityRangeEndBefore (cabolInteger_function_multiply_integer_function_mod_integer_function_data_constr_tag_vesting_redeemer___2___2_ ctx) ctx";
   assert_not_contains spec
     "opaque cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__";
   assert_not_contains spec
@@ -13965,7 +13977,7 @@ let test_generator_rejects_integer_arithmetic_arity_theorem_operand _ =
     parse integer_arithmetic_arity_theorem_operand_contract
   in
   assert_failure_contains
-    "Blaster theorem INTEGER-ARITHMETIC-ARITY-IS-ACTIONABLE: operand FUNCTION MOD-INTEGER(DEADLINE-TIMESTAMP) is used as Integer, but FUNCTION MOD-INTEGER expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
+    "Blaster theorem INTEGER-ARITHMETIC-ARITY-IS-ACTIONABLE: operand FUNCTION ADD-INTEGER(DEADLINE-TIMESTAMP) is used as Integer, but FUNCTION ADD-INTEGER expects 2 arguments when used as an integer theorem operand (at blaster_test.cabol:"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_integer_arithmetic_bad_arg_theorem_operand _ =

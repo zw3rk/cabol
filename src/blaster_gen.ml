@@ -1528,6 +1528,10 @@ let is_tx_valid_to_function_name name =
 
 let lean_binary_integer_function_name name =
   match String.uppercase_ascii name with
+  | "ADD-INTEGER" | "ADD_INTEGER" -> Some "addInteger"
+  | "SUBTRACT-INTEGER" | "SUBTRACT_INTEGER" -> Some "subtractInteger"
+  | "MULTIPLY-INTEGER" | "MULTIPLY_INTEGER" -> Some "multiplyInteger"
+  | "DIVIDE-INTEGER" | "DIVIDE_INTEGER" -> Some "divideInteger"
   | "QUOTIENT-INTEGER" | "QUOTIENT_INTEGER" -> Some "quotientInteger"
   | "REMAINDER-INTEGER" | "REMAINDER_INTEGER" -> Some "remainderInteger"
   | "MOD-INTEGER" | "MOD_INTEGER" -> Some "modInteger"
@@ -7358,7 +7362,7 @@ open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.Crypto.Hash
-open PlutusCore.Integer (Integer quotientInteger remainderInteger modInteger)
+open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)
 open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)
 open PlutusCore.Bitwise (byteStringToInteger integerToByteString replicateByte andByteString orByteString xorByteString complementByteString shiftByteString rotateByteString readBit writeBits)
 

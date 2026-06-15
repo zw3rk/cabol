@@ -532,6 +532,10 @@ LINKAGE SECTION.
 
 PROCEDURE DIVISION.
     MAIN.
+        COMPUTE WS-RESULT = FUNCTION ADD-INTEGER(WS-LEFT, WS-RIGHT).
+        COMPUTE WS-RESULT = FUNCTION SUBTRACT-INTEGER(WS-LEFT, WS-RIGHT).
+        COMPUTE WS-RESULT = FUNCTION MULTIPLY-INTEGER(WS-LEFT, WS-RIGHT).
+        COMPUTE WS-RESULT = FUNCTION DIVIDE-INTEGER(WS-LEFT, WS-RIGHT).
         COMPUTE WS-RESULT = FUNCTION QUOTIENT-INTEGER(WS-LEFT, WS-RIGHT).
         COMPUTE WS-RESULT = FUNCTION REMAINDER-INTEGER(WS-LEFT, WS-RIGHT).
         COMPUTE WS-RESULT = FUNCTION MOD-INTEGER(WS-LEFT, WS-RIGHT).
@@ -544,6 +548,10 @@ END CONTRACT test-integer-arithmetic-functions.
       let cps = Transform.transform_program prog in
       let expected =
         [
+          (Cps_ast.PAdd, "ADD-INTEGER");
+          (Cps_ast.PSub, "SUBTRACT-INTEGER");
+          (Cps_ast.PMul, "MULTIPLY-INTEGER");
+          (Cps_ast.PDiv, "DIVIDE-INTEGER");
           (Cps_ast.PQuotient, "QUOTIENT-INTEGER");
           (Cps_ast.PRemainder, "REMAINDER-INTEGER");
           (Cps_ast.PMod, "MOD-INTEGER");

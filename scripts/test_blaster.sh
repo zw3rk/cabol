@@ -2938,28 +2938,38 @@ do
 done
 
 require_text "$integer_arithmetic_function_spec" "integer-arithmetic-function Spec.lean" \
-  'open PlutusCore.Integer (Integer quotientInteger remainderInteger modInteger)' \
+  'open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)' \
   'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
   'lengthOfByteString (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=' \
+  'divideInteger (cabolInteger_deadline_timestamp ctx) (2)' \
   'def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
   'quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)' \
+  'def cabolInteger_function_add_integer_function_divide_integer_deadline_timestamp__2___function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh___ (ctx : ScriptContext) : Integer :=' \
+  'addInteger (cabolInteger_function_divide_integer_deadline_timestamp__2_ ctx) (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx)' \
   'def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=' \
   'remainderInteger (cabolInteger_deadline_timestamp ctx) (97)' \
+  'def cabolInteger_function_subtract_integer_function_remainder_integer_deadline_timestamp__97___1_ (ctx : ScriptContext) : Integer :=' \
+  'subtractInteger (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) (1)' \
   'def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=' \
   'cabolDataConstrTag (cabolData_vesting_redeemer ctx)' \
   'def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=' \
-  'modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2)'
+  'modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2)' \
+  'def cabolInteger_function_multiply_integer_function_mod_integer_function_data_constr_tag_vesting_redeemer___2___2_ (ctx : ScriptContext) : Integer :=' \
+  'multiplyInteger (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) (2)'
 
 reject_text "$integer_arithmetic_function_spec" "integer-arithmetic-function Spec.lean" \
+  'opaque cabolInteger_function_add_integer_function_divide_integer_deadline_timestamp__2___function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh___' \
   'opaque cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__' \
-  'opaque cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_'
+  'opaque cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_' \
+  'opaque cabolInteger_function_multiply_integer_function_mod_integer_function_data_constr_tag_vesting_redeemer___2___2_'
 
 require_text "$integer_arithmetic_function_theorems" "integer-arithmetic-function Theorems.lean" \
   'theorem integer_arithmetic_function_operands_are_actionable' \
-  'SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION QUOTIENT-INTEGER(DEADLINE-TIMESTAMP, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH))' \
-  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx) ctx' \
-  'cabolValidityRangeStartAfter (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) ctx' \
-  'cabolValidityRangeEndBefore (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) ctx'
+  'SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION ADD-INTEGER(FUNCTION DIVIDE-INTEGER(DEADLINE-TIMESTAMP, 2), FUNCTION QUOTIENT-INTEGER(DEADLINE-TIMESTAMP, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH)))' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_add_integer_function_divide_integer_deadline_timestamp__2___function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh___ ctx) ctx' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_subtract_integer_function_remainder_integer_deadline_timestamp__97___1_ ctx) ctx' \
+  'cabolValidityRangeEndBefore (cabolInteger_function_multiply_integer_function_mod_integer_function_data_constr_tag_vesting_redeemer___2___2_ ctx) ctx'
 
 require_text "$integer_arithmetic_function_manifest" "integer-arithmetic-function manifest" \
   '"contract": "BLASTER-INTEGER-ARITHMETIC-FUNCTION-THEOREM-TEST"' \
