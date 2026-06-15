@@ -1992,7 +1992,7 @@ BLASTER SECTION.
 THEOREM SIGNATURE-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE.
    FOR SPENDING.
    ASSUME VALID LEDGER CONTEXT.
-   IF FUNCTION VERIFY-ED25519-SIGNATURE(BENEFICIARY-PKH) IS TRUE
+   IF FUNCTION VERIFY-ED25519(BENEFICIARY-PKH) IS TRUE
       THEN SCRIPT ACCEPTS.
 END-THEOREM.
 
@@ -14268,7 +14268,7 @@ let test_generator_rejects_signature_bool_function_predicate_arity _ =
     parse signature_bool_function_predicate_arity_contract
   in
   assert_failure_contains
-    "Blaster theorem SIGNATURE-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE: operand FUNCTION VERIFY-ED25519-SIGNATURE(BENEFICIARY-PKH) is used as a boolean theorem predicate, but FUNCTION VERIFY-ED25519-SIGNATURE expects 3 arguments"
+    "Blaster theorem SIGNATURE-BOOLEAN-FUNCTION-PREDICATE-ARITY-IS-ACTIONABLE: operand FUNCTION VERIFY-ED25519(BENEFICIARY-PKH) is used as a boolean theorem predicate, but FUNCTION VERIFY-ED25519 expects 3 arguments"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generator_rejects_signature_bool_function_predicate_bad_bytes _ =

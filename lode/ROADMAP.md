@@ -678,14 +678,16 @@ LESS-THAN-EQUALS-BYTESTRING(left, right) IS TRUE` / `IS FALSE`,
 validating both byte operands and lowering through Blaster's
 `equalsByteString`, `lessThanByteString`, and
 `lessThanEqualsByteString`. Signature verification Bool-returning
-builtins now support `FUNCTION VERIFY-ED25519-SIGNATURE(pk, msg, sig)
-IS TRUE` / `IS FALSE`, `FUNCTION
+builtins now support both Ed25519 spellings, `FUNCTION
+VERIFY-ED25519(pk, msg, sig) IS TRUE` / `IS FALSE` and `FUNCTION
+VERIFY-ED25519-SIGNATURE(pk, msg, sig) IS TRUE` / `IS FALSE`, plus `FUNCTION
 VERIFY-ECDSA-SECP256K1-SIGNATURE(pk, msg, sig) IS TRUE` / `IS FALSE`,
 and `FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(pk, msg, sig) IS
 TRUE` / `IS FALSE`, validating all three byte operands and lowering to
 Prop-level matches over Blaster's Ed25519 / secp256k1 verification
 functions; malformed-input `.error` results satisfy neither truth
-value.
+value. The checked-in strict smoke fixture uses the short
+`VERIFY-ED25519` spelling so alias support stays covered.
 BLS12-381 Bool-returning theorem predicates now support
 `FUNCTION BLS12-381-G1-EQUAL(left, right) IS TRUE` / `IS FALSE`,
 `FUNCTION BLS12-381-G2-EQUAL(left, right) IS TRUE` / `IS FALSE`, and

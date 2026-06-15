@@ -1694,12 +1694,14 @@ Current 2026-06-05 syntax / maintenance round:
     normal procedure code and theorem predicates share the same
     byte-string comparison surface. Signature-verification
     boolean predicates now lower through the same explicit theorem
-    shape: `VERIFY-ED25519-SIGNATURE`,
+    shape: `VERIFY-ED25519` / `VERIFY-ED25519-SIGNATURE`,
     `VERIFY-ECDSA-SECP256K1-SIGNATURE`, and
     `VERIFY-SCHNORR-SECP256K1-SIGNATURE` validate their public-key,
     message, and signature byte operands and emit Prop-level matches
     over Blaster's Ed25519 / secp256k1 verification functions; `.error`
-    results satisfy neither `IS TRUE` nor `IS FALSE`. BLS12-381
+    results satisfy neither `IS TRUE` nor `IS FALSE`. The checked-in
+    strict fixture uses the short `VERIFY-ED25519` spelling so the
+    runtime alias cannot drift away from theorem lowering. BLS12-381
     boolean theorem predicates now support `BLS12-381-G1-EQUAL`,
     `BLS12-381-G2-EQUAL`, and `BLS12-381-FINALVERIFY` through the same
     `FUNCTION ... IS TRUE` / `IS FALSE` theorem shape, including nested
