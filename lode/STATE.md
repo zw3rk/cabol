@@ -537,7 +537,10 @@ Current 2026-06-05 syntax / maintenance round:
     operands, reading the same serialized validity-range field and
     finite endpoint decoder as the `VALIDITY-RANGE START/END ...`
     theorem predicates; missing or non-finite endpoints totalize to
-    `0` in generated helpers. `FUNCTION
+    `0` in generated helpers. The same endpoint `FUNCTION` spellings
+    are covered in procedure-side CPS tests, and the theorem fixture is
+    now selectable in strict Blaster smoke as
+    `tx-valid-endpoint-function`. `FUNCTION
     VALUE-OF-MINT-ASSET(policy, name)` lowers as an integer theorem
     operand over `txInfoMint`, validating the policy through the
     byte/policy-id operand path and the asset name through the
@@ -1638,7 +1641,9 @@ Current 2026-06-05 syntax / maintenance round:
     `indexByteString` `.error` result to `0` for theorem helper
     generation. `TX-VALID-FROM()` and `TX-VALID-TO()` now lower as
     zero-argument integer theorem operands over the serialized
-    TxInfo validity-range endpoint decoders. `VALUE-OF-MINT-ASSET`
+    TxInfo validity-range endpoint decoders; the strict smoke selector
+    `tx-valid-endpoint-function` keeps that generated theorem path
+    proof-checked. `VALUE-OF-MINT-ASSET`
     now lowers as an integer theorem operand over `txInfoMint`, with
     decoder-backed policy-id and asset-name argument support.
     `VALUE-OF-OUTPUT-ASSET` now lowers as an integer theorem operand

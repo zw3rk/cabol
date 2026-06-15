@@ -745,6 +745,30 @@ MAIN.
 END CONTRACT BAD-INTEGER-COMPARISON-FUNCTION-ARITY.
 |}
 
+let test_tx_valid_endpoint_function_arity_rejected _ =
+  assert_compile_fails
+    ~msg:"Expected TX-VALID-FROM arity failure"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-TX-VALID-ENDPOINT-FUNCTION-ARITY.
+SCRIPT-PURPOSE. SPENDING.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE FUNCTION TX-VALID-FROM(1) TO WS-FROM.
+    ACCEPT.
+END CONTRACT BAD-TX-VALID-ENDPOINT-FUNCTION-ARITY.
+|}
+
 let test_data_wrapper_function_arity_rejected _ =
   assert_compile_fails
     ~msg:"Expected I-DATA arity failure"
@@ -1354,6 +1378,8 @@ let suite =
       test_integer_arithmetic_function_arity_rejected;
     "integer comparison FUNCTION arity rejected" >::
       test_integer_comparison_function_arity_rejected;
+    "tx-valid endpoint FUNCTION arity rejected" >::
+      test_tx_valid_endpoint_function_arity_rejected;
     "data wrapper FUNCTION arity rejected" >::
       test_data_wrapper_function_arity_rejected;
     "data equality FUNCTION arity rejected" >::

@@ -653,6 +653,44 @@ END CONTRACT test-integer-comparison-functions.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_function_tx_valid_endpoints_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-tx-valid-endpoint-functions.
+SCRIPT-PURPOSE. SPENDING.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-TO PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 D.
+   05 FILLER PIC X(1).
+01 R.
+   05 FILLER PIC X(1).
+01 C.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION TX-VALID-FROM() TO WS-FROM.
+        MOVE FUNCTION TX-VALID-TO() TO WS-TO.
+        ACCEPT.
+
+END CONTRACT test-tx-valid-endpoint-functions.
+|} in
+  match Parse.parse_string ~filename:"test_tx_valid_endpoint_functions.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "FUNCTION TX-VALID-FROM/TO should decode validity range constructor data"
+        (count_primop Cps_ast.PUnConstrData cps.body >= 4);
+      assert_bool
+        "FUNCTION TX-VALID-FROM/TO should unwrap finite bounds as integers"
+        (count_primop Cps_ast.PUnIData cps.body >= 2)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_function_data_wrappers_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -989,6 +1027,8 @@ let suite =
       test_function_integer_arithmetic_cps;
     "test_function_integer_comparison_cps" >::
       test_function_integer_comparison_cps;
+    "test_function_tx_valid_endpoints_cps" >::
+      test_function_tx_valid_endpoints_cps;
     "test_function_data_wrappers_cps" >::
       test_function_data_wrappers_cps;
     "test_function_data_equality_cps" >::

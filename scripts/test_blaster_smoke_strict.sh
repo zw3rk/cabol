@@ -119,6 +119,12 @@ build_smoke \
   "$TMPDIR/blaster-range-accepts-smoke"
 
 build_smoke \
+  "tx-valid-endpoint-function" \
+  "$REPO_ROOT/test/contracts/blaster_tx_valid_endpoint_function_theorem_test.cabol" \
+  "blaster_tx_valid_endpoint_function_theorem_test" \
+  "$TMPDIR/blaster-tx-valid-endpoint-function-smoke"
+
+build_smoke \
   "signature-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_signature_predicate_accepts_theorem_test.cabol" \
   "blaster_signature_predicate_accepts_theorem_test" \

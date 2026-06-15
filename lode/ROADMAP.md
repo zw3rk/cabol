@@ -548,7 +548,10 @@ validating the byte operand and integer index and totalizing Blaster's
 zero-argument integer theorem operands, reading the same serialized
 validity-range field and finite endpoint decoder used by the
 `VALIDITY-RANGE START/END ...` theorem predicates, with missing or
-non-finite endpoints totalized to `0` in generated helpers. `FUNCTION
+non-finite endpoints totalized to `0` in generated helpers. The
+`tx-valid-endpoint-function` strict smoke selector proof-checks this
+generated theorem path, and procedure-side CPS tests cover the matching
+runtime `FUNCTION` spellings. `FUNCTION
 VALUE-OF-MINT-ASSET(policy, name)` lowers as an integer theorem
 operand over `txInfoMint`, validating policy-id arguments through the
 byte operand path and asset-name arguments through the token-name
