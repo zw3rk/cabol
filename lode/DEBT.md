@@ -85,12 +85,14 @@ single module. Errors *are* caught cleanly at the CLI boundary
 Recommend splitting (operand lowering / predicate lowering /
 project-scaffold emission / manifest) behind an interface.
 
-### AUDIT-M2 (docs) — `lode/STATE.md` has degenerated (3,341 lines)
+### AUDIT-M2 (docs) — `lode/STATE.md` had degenerated (3,341 lines) — **RESOLVED**
 
-Nominally "always authoritative," but it is now an append-only
-Blaster changelog (one ~800-line paragraph) with the status
-snapshot buried at the top. Trim to a real status matrix; move the
-narrative into the `SESSION-*` handoff docs.
+It had become an append-only Blaster changelog (~3,100 lines) with the
+status snapshot and feature matrix buried. **Trimmed 2026-06-17** to 218
+lines: the snapshot and the structured Feature Status matrix are kept; the
+per-operand changelog narrative was removed with a pointer to `git log`,
+the `SESSION-*` handoff docs, `ROADMAP.md`, `GAPS.md`, and `DEBT.md` for
+detail/open-items. STATE.md is once again a readable status doc.
 
 ### AUDIT-M3 (testing) — aggressive optimizer passes lacked a semantic safety net — **RESOLVED**
 
@@ -149,7 +151,7 @@ Previously identified dead code has been cleaned up:
 
 ## Global Mutable State
 
-### Counter State (CPS/UPLC Name Generation)
+### Counter State (CPS/UPLC Name Generation) — accepted by design
 
 Currently LIVE in the compiled library set (per `src/cps/dune` and `src/uplc/dune`):
 
@@ -158,26 +160,31 @@ Currently LIVE in the compiled library set (per `src/cps/dune` and `src/uplc/dun
 | `transform_utils.ml` | `var_counter` | `ref int` | Source of every fresh CPS variable / continuation name; consumed by `fresh_var` and `fresh_cont` |
 | `transform_utils.ml` | `current_stmt_loc` | `loc option ref` | Holds the loc of the statement currently being transformed so freshly-minted names can be associated with it in `fresh_var_locs` |
 | `transform_utils.ml` | `fresh_var_locs` | `(string, loc) Hashtbl.t` | Per-name table of synthesized-name → use-site loc, consumed by the source-map layer |
-| `codegen_textual.ml` | `codegen_counter` | `ref int` | UPLC codegen unique-name source |
+| `transform_utils.ml` | `data_bound_names` | `(string, unit) Hashtbl.t` | Names bound to raw Data by data-constr CALLs; consulted by the operand lifter |
 | `span_tree_enhanced.ml` | `span_counter` | `ref int` | Span ID generation for the source-map layer |
 | `uplc_ast.ml` | (name counter via `reset_names`) | internal | UPLC name interning |
 
-**Reset surface:** `Cabol.reset_all_counters` (CLI compile / LSP-server initialize)
-and `Compile_helper.compile_to_uplc` (LSP `cabol.compileToUplc`) both call into
-`Transform_utils.reset_var_counter` (clears `var_counter`, `current_stmt_loc`,
-`fresh_var_locs`), `Codegen_textual.reset_codegen_counter`,
-`Span_tree_enhanced.reset_span_counter`, and `Uplc_ast.reset_names`. Two reset call
-sites must stay in sync — adding a new compile entry point needs the same reset
-sequence.
+**Reset surface (shrank 2026-06-17):** `Cabol.reset_all_counters` (CLI compile /
+LSP-server initialize) and `Compile_helper.compile_to_uplc` (LSP
+`cabol.compileToUplc`) both call `Transform_utils.reset_var_counter` (clears
+`var_counter`, `current_stmt_loc`, `fresh_var_locs`, `data_bound_names`),
+`Span_tree_enhanced.reset_span_counter`, and `Uplc_ast.reset_names`. The
+`codegen_textual.ml` `codegen_counter` and its `reset_codegen_counter` were
+**removed** in the AUDIT-D1 cleanup (their sole consumer, the `TCase` codegen,
+is gone), so the reset surface is now three calls instead of four.
 
 Historic counters in `cps_ast.ml` (`fresh_var_counter`, `loop_counter`,
 `fresh_cont_counter`) and `statement_locations.ml` were removed when those modules
-were retired during the 2026-05-17/18 dead-code sweep — see the
-"Location Tracking (Resolved)" and DEBT-D3 sections below.
+were retired during the 2026-05-17/18 dead-code sweep.
 
-**Ideal fix:** Thread a counter through function parameters or use a state monad.
-Current reset approach is acceptable for correctness but fragile if new compilation
-entry points are added without remembering to call reset.
+**Decision: keep the reset approach (WONTFIX the state-monad refactor).** Threading
+a counter through every CPS/codegen function (or a state monad) would touch the
+entire pipeline for marginal benefit. Correctness is already guaranteed by the
+`determinism` property test (`test/property/`), which compiles each corpus contract
+twice in one process and asserts byte-identical output — any missed reset or
+iteration-order leak fails it immediately. The residual risk ("a new compile entry
+point forgets to reset") is mitigated by there being exactly two entry points, both
+documented here, and by that same property test. Not worth a pipeline-wide refactor.
 
 ### Acceptable Mutable State
 
