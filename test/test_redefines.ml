@@ -61,14 +61,10 @@ END CONTRACT test-direct-redefines.
         | Cps_ast.TLet (_, e1, e2) -> contains_div e1 || contains_div e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_div e1 || contains_div e2
         | Cps_ast.TIf (_, t, f) -> contains_div t || contains_div f
-        | Cps_ast.TRecord fields -> List.exists (fun (_, t) -> contains_div t) fields
         | Cps_ast.TSelect (e, _) -> contains_div e
         | Cps_ast.TApp (f, args) -> contains_div f || List.exists contains_div args
         | Cps_ast.TContApp (_, args) -> List.exists contains_div args
         | Cps_ast.TPrimApp (_, args, _) -> List.exists contains_div args
-        | Cps_ast.TCase (e, cases, default) ->
-            contains_div e || List.exists (fun (_, t) -> contains_div t) cases ||
-            (match default with Some t -> contains_div t | None -> false)
         | Cps_ast.THalt e -> contains_div e
         | _ -> false
       in

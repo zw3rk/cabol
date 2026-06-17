@@ -11,9 +11,6 @@ val pp_value : formatter -> value -> unit
 val pp_primop : formatter -> primop -> unit
 (** Print a primitive operation *)
 
-val pp_pattern : formatter -> pattern -> unit
-(** Print a pattern *)
-
 val pp_term : formatter -> term -> unit
 (** Print a term *)
 

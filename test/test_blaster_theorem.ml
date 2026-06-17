@@ -11339,7 +11339,6 @@ let assert_failure_contains needle f =
 
 let compile_to_uplc program =
   Cabol_cps.Transform_utils.reset_var_counter ();
-  Cabol_uplc.Codegen_textual.reset_codegen_counter ();
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ();
   let cps = Cabol_cps.Transform.transform_program program in

@@ -54,29 +54,7 @@ let rec free_vars bound = function
   | TIf (c, t, e) ->
       S.union (free_vars bound c)
         (S.union (free_vars bound t) (free_vars bound e))
-  | TRecord fields ->
-      List.fold_left
-        (fun acc (_, t) -> S.union acc (free_vars bound t))
-        S.empty fields
   | TSelect (e, _) -> free_vars bound e
-  | TCase (e, cases, default) ->
-      let case_fvs =
-        List.fold_left
-          (fun acc (p, t) ->
-            let inner =
-              match p with
-              | PVar x -> S.add x bound
-              | _ -> bound
-            in
-            S.union acc (free_vars inner t))
-          S.empty cases
-      in
-      let default_fvs =
-        match default with
-        | Some t -> free_vars bound t
-        | None -> S.empty
-      in
-      S.union (free_vars bound e) (S.union case_fvs default_fvs)
   | THalt t -> free_vars bound t
   | TError _ -> S.empty
 
@@ -106,23 +84,7 @@ let rec free_conts bound = function
   | TIf (c, t, e) ->
       S.union (free_conts bound c)
         (S.union (free_conts bound t) (free_conts bound e))
-  | TRecord fields ->
-      List.fold_left
-        (fun acc (_, t) -> S.union acc (free_conts bound t))
-        S.empty fields
   | TSelect (e, _) -> free_conts bound e
-  | TCase (e, cases, default) ->
-      let case_fcs =
-        List.fold_left
-          (fun acc (_, t) -> S.union acc (free_conts bound t))
-          S.empty cases
-      in
-      let default_fcs =
-        match default with
-        | Some t -> free_conts bound t
-        | None -> S.empty
-      in
-      S.union (free_conts bound e) (S.union case_fcs default_fcs)
   | THalt t -> free_conts bound t
 
 (** Top-level entry point. Treats [prog.params] as bound at the

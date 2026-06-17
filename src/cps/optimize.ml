@@ -59,20 +59,7 @@ let rec free_vars_cps term =
       List.fold_left (fun acc a -> SSet.union acc (free_vars_cps a)) SSet.empty args
   | TIf (c, t, e) ->
       SSet.union (free_vars_cps c) (SSet.union (free_vars_cps t) (free_vars_cps e))
-  | TRecord fields ->
-      List.fold_left (fun acc (_, t) -> SSet.union acc (free_vars_cps t)) SSet.empty fields
   | TSelect (record, _) -> free_vars_cps record
-  | TCase (scrutinee, cases, default) ->
-      let acc = free_vars_cps scrutinee in
-      let acc =
-        List.fold_left
-          (fun acc (pat, t) ->
-            let ft = free_vars_cps t in
-            let ft = match pat with PVar y -> SSet.remove y ft | _ -> ft in
-            SSet.union acc ft)
-          acc cases
-      in
-      (match default with Some d -> SSet.union acc (free_vars_cps d) | None -> acc)
   | THalt t -> free_vars_cps t
   | TError _ -> SSet.empty
 
@@ -106,17 +93,7 @@ let would_capture x replacement term =
       | TContApp (_, args) -> List.exists (walk under_fv) args
       | TPrimApp (_, args, _) -> List.exists (walk under_fv) args
       | TIf (c, t, e) -> walk under_fv c || walk under_fv t || walk under_fv e
-      | TRecord fields -> List.exists (fun (_, t) -> walk under_fv t) fields
       | TSelect (record, _) -> walk under_fv record
-      | TCase (scrutinee, cases, default) ->
-          walk under_fv scrutinee
-          || List.exists
-               (fun (pat, t) ->
-                 match pat with
-                 | PVar y -> y <> x && walk (under_fv || SSet.mem y fv) t
-                 | _ -> walk under_fv t)
-               cases
-          || (match default with Some d -> walk under_fv d | None -> false)
       | THalt t -> walk under_fv t
     in
     walk false term
@@ -163,22 +140,7 @@ let rec substitute x replacement term =
         ( substitute x replacement cond,
           substitute x replacement t,
           substitute x replacement e )
-  | TRecord fields ->
-      TRecord
-        (List.map (fun (name, t) -> (name, substitute x replacement t)) fields)
   | TSelect (record, field) -> TSelect (substitute x replacement record, field)
-  | TCase (scrutinee, cases, default) ->
-      let scrutinee' = substitute x replacement scrutinee in
-      let cases' =
-        List.map
-          (fun (pat, t) ->
-            (* Check if pattern binds x *)
-            let binds_x = match pat with PVar y -> y = x | _ -> false in
-            if binds_x then (pat, t) else (pat, substitute x replacement t))
-          cases
-      in
-      let default' = Option.map (substitute x replacement) default in
-      TCase (scrutinee', cases', default')
   | THalt t -> THalt (substitute x replacement t)
   | TError msg -> TError msg
 
@@ -217,14 +179,8 @@ let rec optimize_field_accesses term =
       TPrimApp (op, List.map optimize_field_accesses args, k)
   | TIf (cond, t, e) ->
       TIf (optimize_field_accesses cond, optimize_field_accesses t, optimize_field_accesses e)
-  | TRecord fields ->
-      TRecord (List.map (fun (name, t) -> (name, optimize_field_accesses t)) fields)
-  | TSelect (record, field) -> 
+  | TSelect (record, field) ->
       TSelect (optimize_field_accesses record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase (optimize_field_accesses scrutinee,
-             List.map (fun (pat, t) -> (pat, optimize_field_accesses t)) cases,
-             Option.map optimize_field_accesses default)
   | THalt t -> THalt (optimize_field_accesses t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -258,14 +214,8 @@ let rec optimize_array_accesses term =
       TPrimApp (op, List.map optimize_array_accesses args, k)
   | TIf (cond, t, e) ->
       TIf (optimize_array_accesses cond, optimize_array_accesses t, optimize_array_accesses e)
-  | TRecord fields ->
-      TRecord (List.map (fun (name, t) -> (name, optimize_array_accesses t)) fields)
-  | TSelect (record, field) -> 
+  | TSelect (record, field) ->
       TSelect (optimize_array_accesses record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase (optimize_array_accesses scrutinee,
-             List.map (fun (pat, t) -> (pat, optimize_array_accesses t)) cases,
-             Option.map optimize_array_accesses default)
   | THalt t -> THalt (optimize_array_accesses t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -336,14 +286,8 @@ let rec fold_constants term =
        | TValue (VBool true) -> fold_constants t
        | TValue (VBool false) -> fold_constants e
        | _ -> TIf (cond', fold_constants t, fold_constants e))
-  | TRecord fields ->
-      TRecord (List.map (fun (name, t) -> (name, fold_constants t)) fields)
-  | TSelect (record, field) -> 
+  | TSelect (record, field) ->
       TSelect (fold_constants record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase (fold_constants scrutinee,
-             List.map (fun (pat, t) -> (pat, fold_constants t)) cases,
-             Option.map fold_constants default)
   | THalt t -> THalt (fold_constants t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -368,14 +312,7 @@ let rec optimize_term term =
   | TPrimApp (op, args, k) -> TPrimApp (op, List.map optimize_term args, k)
   | TIf (cond, t, e) ->
       TIf (optimize_term cond, optimize_term t, optimize_term e)
-  | TRecord fields ->
-      TRecord (List.map (fun (name, t) -> (name, optimize_term t)) fields)
   | TSelect (record, field) -> TSelect (optimize_term record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase
-        ( optimize_term scrutinee,
-          List.map (fun (pat, t) -> (pat, optimize_term t)) cases,
-          Option.map optimize_term default )
   | THalt t -> THalt (optimize_term t)
 
 (** Optimize a complete program *)
@@ -424,13 +361,7 @@ let rec count_occurrences x = function
       List.fold_left (fun acc a -> acc + count_occurrences x a) 0 args
   | TIf (cond, t, e) ->
       count_occurrences x cond + count_occurrences x t + count_occurrences x e
-  | TRecord fields ->
-      List.fold_left (fun acc (_, t) -> acc + count_occurrences x t) 0 fields
   | TSelect (record, _) -> count_occurrences x record
-  | TCase (scrutinee, cases, default) ->
-      count_occurrences x scrutinee +
-      List.fold_left (fun acc (_, t) -> acc + count_occurrences x t) 0 cases +
-      (match default with Some t -> count_occurrences x t | None -> 0)
   | THalt t -> count_occurrences x t
   | TError _ -> 0
 
@@ -444,12 +375,7 @@ let rec cps_contains_error = function
   | TContApp (_, args) -> List.exists cps_contains_error args
   | TPrimApp (_, args, _) -> List.exists cps_contains_error args
   | TIf (cond, t, e) -> cps_contains_error cond || cps_contains_error t || cps_contains_error e
-  | TRecord fields -> List.exists (fun (_, t) -> cps_contains_error t) fields
   | TSelect (record, _) -> cps_contains_error record
-  | TCase (scrutinee, cases, default) ->
-      cps_contains_error scrutinee ||
-      List.exists (fun (_, t) -> cps_contains_error t) cases ||
-      (match default with Some t -> cps_contains_error t | None -> false)
   | THalt t -> cps_contains_error t
 
 (** Count occurrences of a continuation in TContApp position (directly applied) *)
@@ -466,13 +392,7 @@ let rec count_contapp_uses k = function
       List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
   | TIf (cond, t, e) ->
       count_contapp_uses k cond + count_contapp_uses k t + count_contapp_uses k e
-  | TRecord fields ->
-      List.fold_left (fun acc (_, t) -> acc + count_contapp_uses k t) 0 fields
   | TSelect (record, _) -> count_contapp_uses k record
-  | TCase (scrutinee, cases, default) ->
-      count_contapp_uses k scrutinee +
-      List.fold_left (fun acc (_, t) -> acc + count_contapp_uses k t) 0 cases +
-      (match default with Some t -> count_contapp_uses k t | None -> 0)
   | THalt t -> count_contapp_uses k t
 
 (** Count occurrences of a continuation in TPrimApp position (as result cont) *)
@@ -489,13 +409,7 @@ let rec count_primapp_uses k = function
       List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
   | TIf (cond, t, e) ->
       count_primapp_uses k cond + count_primapp_uses k t + count_primapp_uses k e
-  | TRecord fields ->
-      List.fold_left (fun acc (_, t) -> acc + count_primapp_uses k t) 0 fields
   | TSelect (record, _) -> count_primapp_uses k record
-  | TCase (scrutinee, cases, default) ->
-      count_primapp_uses k scrutinee +
-      List.fold_left (fun acc (_, t) -> acc + count_primapp_uses k t) 0 cases +
-      (match default with Some t -> count_primapp_uses k t | None -> 0)
   | THalt t -> count_primapp_uses k t
 
 (** NOT elimination peephole.
@@ -536,12 +450,7 @@ let rec eliminate_not term =
   | TContApp (k, args) -> TContApp (k, List.map eliminate_not args)
   | TPrimApp (op, args, k) -> TPrimApp (op, List.map eliminate_not args, k)
   | TIf (cond, t, e) -> TIf (eliminate_not cond, eliminate_not t, eliminate_not e)
-  | TRecord fields -> TRecord (List.map (fun (name, t) -> (name, eliminate_not t)) fields)
   | TSelect (record, field) -> TSelect (eliminate_not record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase (eliminate_not scrutinee,
-             List.map (fun (pat, t) -> (pat, eliminate_not t)) cases,
-             Option.map eliminate_not default)
   | THalt t -> THalt (eliminate_not t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -567,20 +476,7 @@ let rec find_contapp_args k = function
       (match find_contapp_args k c with
        | Some a -> Some a
        | None -> (match find_contapp_args k t with Some a -> Some a | None -> find_contapp_args k e))
-  | TRecord fields ->
-      List.fold_left
-        (fun acc (_, t) -> match acc with Some _ -> acc | None -> find_contapp_args k t)
-        None fields
   | TSelect (record, _) -> find_contapp_args k record
-  | TCase (scrutinee, cases, default) ->
-      let from_cases =
-        List.fold_left
-          (fun acc (_, t) -> match acc with Some _ -> acc | None -> find_contapp_args k t)
-          (find_contapp_args k scrutinee) cases
-      in
-      (match from_cases with
-       | Some a -> Some a
-       | None -> (match default with Some d -> find_contapp_args k d | None -> None))
   | THalt t -> find_contapp_args k t
 
 (** Capture-safe iff inlining the continuation [k]'s body (binding
@@ -651,12 +547,7 @@ let rec shrink_term term =
   | TContApp (k, args) -> TContApp (k, List.map shrink_term args)
   | TPrimApp (op, args, k) -> TPrimApp (op, List.map shrink_term args, k)
   | TIf (cond, t, e) -> TIf (shrink_term cond, shrink_term t, shrink_term e)
-  | TRecord fields -> TRecord (List.map (fun (name, t) -> (name, shrink_term t)) fields)
   | TSelect (record, field) -> TSelect (shrink_term record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase (shrink_term scrutinee,
-             List.map (fun (pat, t) -> (pat, shrink_term t)) cases,
-             Option.map shrink_term default)
   | THalt t -> THalt (shrink_term t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -674,12 +565,7 @@ and substitute_cont_app k term =
   | TContApp (k', args) -> TContApp (k', List.map (substitute_cont_app k) args)
   | TPrimApp (op, args, k') -> TPrimApp (op, List.map (substitute_cont_app k) args, k')
   | TIf (cond, t, e) -> TIf (substitute_cont_app k cond, substitute_cont_app k t, substitute_cont_app k e)
-  | TRecord fields -> TRecord (List.map (fun (name, t) -> (name, substitute_cont_app k t)) fields)
   | TSelect (record, field) -> TSelect (substitute_cont_app k record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase (substitute_cont_app k scrutinee,
-             List.map (fun (pat, t) -> (pat, substitute_cont_app k t)) cases,
-             Option.map (substitute_cont_app k) default)
   | THalt t -> THalt (substitute_cont_app k t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -699,12 +585,7 @@ and inline_cont k params cont_body term =
       (* k should never appear here (guarded by primapp_uses = 0 check) *)
       TPrimApp (op, List.map (inline_cont k params cont_body) args, k')
   | TIf (cond, t, e) -> TIf (inline_cont k params cont_body cond, inline_cont k params cont_body t, inline_cont k params cont_body e)
-  | TRecord fields -> TRecord (List.map (fun (name, t) -> (name, inline_cont k params cont_body t)) fields)
   | TSelect (record, field) -> TSelect (inline_cont k params cont_body record, field)
-  | TCase (scrutinee, cases, default) ->
-      TCase (inline_cont k params cont_body scrutinee,
-             List.map (fun (pat, t) -> (pat, inline_cont k params cont_body t)) cases,
-             Option.map (inline_cont k params cont_body) default)
   | THalt t -> THalt (inline_cont k params cont_body t)
   | (TValue _ | TVar _ | TError _) as t -> t
 

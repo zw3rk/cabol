@@ -137,17 +137,9 @@ type term =
   | TPrimApp of primop * term list * cont
       (** Primitive operation with explicit continuation *)
   | TIf of term * term * term  (** Conditional: if test then term1 else term2 *)
-  | TRecord of (string * term) list  (** Record construction *)
   | TSelect of term * string  (** Record field selection *)
-  | TCase of term * (pattern * term) list * term option
-      (** Pattern matching with optional default *)
   | THalt of term  (** Terminate with a value (success) *)
   | TError of string  (** Error with message (failure) *)
-
-and pattern =
-  | PVar of var  (** Variable pattern - binds the value *)
-  | PValue of value  (** Literal pattern - matches exact value *)
-  | PWildcard  (** Wildcard pattern - matches anything *)
 
 type program = {
   name : string;  (** Contract name *)

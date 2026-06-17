@@ -27,30 +27,37 @@ if it reports errors. (The `run`/`batch`/LSP paths still validate only
 pre-optimization; the deploy-artifact `compile` path is the one that
 matters and is now covered.)
 
-### AUDIT-D1 (dead code) — unreachable paths in `codegen_textual.ml`
+### AUDIT-D1 (dead code) — unreachable paths in the CPS/codegen layer — **RESOLVED**
 
-- `Env.lookup_var` (`:62`) is defined but never called; the textual
-  path emits names directly (`:234`), so `Env.vars`/`bind_var` are
-  functionally inert.
-- `fresh_var` magic prefixes `"x_0"/"y_1"/"z_2"` (`:31-33`) are never
-  hit — the sole caller passes `"case_scrut"` (`:474`).
-- `TRecord` codegen (`:322-340`) and the `ChurchEncoded` `TSelect`
-  branch (`:391-397`) are unreachable: nothing constructs `TRecord`
-  from source (only `transform_perform.ml:147` rebuilds an existing
-  one during substitution), and the church path would apply Plutus
-  `FstPair`/`SndPair` builtins to church-encoded lambda pairs — a
-  type mismatch if ever reached. Prune; fix the misleading PVar
-  "binds the value" comment while there.
-- **Update (2026-06-17):** the whole `TCase` family is now vestigial.
-  After the AUDIT-C1 rewrite, value-`EVALUATE` desugars to `if`-chains
-  and nothing constructs `TCase` from source any more (only
-  `transform_perform.ml` rebuilds an existing one during
-  substitution). The `TCase` codegen — including the `PVar`
-  always-true arm and the `VBool → EqualsByteString` placeholder
-  (was GAPS AUDIT-C5) — is therefore dead. Removing the `TCase` AST
-  node and its handlers is a clean follow-up (touches `ast`, codegen,
-  optimize, validator, field_analysis); left in place for now to keep
-  the C1 fix contained.
+After the AUDIT-C1 rewrite, value-`EVALUATE` desugars to `if`-chains and
+nothing constructs `TCase` or `TRecord` from source any more, so the whole
+pattern-matching/record family was dead. **Removed 2026-06-17:**
+
+- The `TCase` AST node, the `pattern` type (`PVar`/`PValue`/`PWildcard`),
+  and the `TRecord` node — dropped from `cps_ast.ml`/`.mli` and from every
+  handler across `cps_pp`, `cps_validator`, `field_analysis`,
+  `transform_perform`, `transform_utils`, `optimize`, and
+  `codegen_textual` (plus the test-side term walkers). This also removed
+  the `PVar` always-true arm and the `VBool → EqualsByteString`
+  placeholder (was GAPS AUDIT-C5).
+- `codegen_textual`'s `fresh_var` (with the never-hit `"x_0"/"y_1"/"z_2"`
+  magic prefixes), `codegen_counter`, and `reset_codegen_counter` — the
+  sole caller was the now-removed `TCase` codegen; the counter-reset call
+  sites in `cabol.ml`, `compile_helper.ml`, and two tests were dropped.
+- `Env.lookup_var` (never called) plus the now-inert `Env.vars` field and
+  `Env.bind_var` — the textual codegen reads names directly, so the
+  five `bind_var` call sites collapsed to plain `env` threading.
+
+Verified output-neutral: the `evaluate_range_test` golden UPLC and source
+map are byte-identical before/after (only the map's `file` field varies
+with the `-o` path); build + `@runtest` green.
+
+Not removed (separate concern): the `ChurchEncoded` branch of the live
+`TSelect` codegen and its `value_encoding`/`var_encodings` plumbing. It is
+a dead *branch* within live field-access code (WS field access uses
+qualified flat bindings, not `TSelect` on church pairs), but removing it
+means collapsing the two-variant `value_encoding` type — tracked as a
+smaller follow-up.
 
 ### AUDIT-D2 (quality) — `failwith` for user-reachable errors drops location — **RESOLVED**
 

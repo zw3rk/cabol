@@ -19,17 +19,7 @@ let rec count_primop target = function
       count_primop target cond
       + count_primop target then_term
       + count_primop target else_term
-  | TRecord fields ->
-      List.fold_left
-        (fun acc (_, term) -> acc + count_primop target term)
-        0 fields
   | TSelect (term, _) -> count_primop target term
-  | TCase (scrutinee, cases, default) ->
-      count_primop target scrutinee
-      + List.fold_left
-          (fun acc (_, term) -> acc + count_primop target term)
-          0 cases
-      + Option.fold ~none:0 ~some:(count_primop target) default
   | THalt term -> count_primop target term
   | TValue _ | TVar _ | TError _ -> 0
 

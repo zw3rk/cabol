@@ -143,12 +143,6 @@ let rec analyze_field_access (term : term) : (string * field_path) list =
       analyze_field_access cond
       @ analyze_field_access then_term
       @ analyze_field_access else_term
-  | TRecord fields ->
-      List.concat_map (fun (_, t) -> analyze_field_access t) fields
-  | TCase (scrutinee, cases, default) -> (
-      analyze_field_access scrutinee
-      @ List.concat_map (fun (_, t) -> analyze_field_access t) cases
-      @ match default with None -> [] | Some t -> analyze_field_access t)
   | THalt t -> analyze_field_access t
   | TValue _ | TVar _ | TError _ -> []
 

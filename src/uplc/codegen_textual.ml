@@ -17,21 +17,7 @@ let sanitize_name name =
   if List.mem name uplc_reserved then name ^ "_v"
   else name
 
-(** Generate fresh variable names for UPLC *)
-let codegen_counter = ref 0
-
-let reset_codegen_counter () = codegen_counter := 0
-
 let plutus_v3_uplc_version = (1, 1, 0)
-
-let fresh_var prefix =
-  incr codegen_counter;
-  (* Use single letters for internal variables to keep output clean *)
-  match prefix with
-  | "x_0" -> "x"
-  | "y_1" -> "y"
-  | "z_2" -> "z"
-  | _ -> Printf.sprintf "%s%d" prefix !codegen_counter
 
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =
@@ -46,27 +32,16 @@ let rec extract_field_path term =
 (** Environment for tracking variable bindings during code generation *)
 module Env = struct
   type t = {
-    vars : string list; (* Stack of variable names *)
     conts : (string * term) list; (* Maps continuation names to UPLC terms *)
     field_info : field_info; (* Field position information from field_analysis *)
   }
 
-  let empty = { vars = []; conts = []; field_info = empty_field_info }
-  let bind_var var env = { env with vars = var :: env.vars }
+  let empty = { conts = []; field_info = empty_field_info }
 
   let bind_cont k cont_term env =
     { env with conts = (k, cont_term) :: env.conts }
 
   let with_field_info fi env = { env with field_info = fi }
-
-  let lookup_var var env =
-    (* Find position in the stack *)
-    let rec find_pos n = function
-      | [] -> failwith (Printf.sprintf "Unbound variable: %s" var)
-      | v :: _ when v = var -> n
-      | _ :: rest -> find_pos (n + 1) rest
-    in
-    find_pos 0 env.vars
 
   let lookup_cont k env =
     match List.assoc_opt k env.conts with
@@ -237,7 +212,7 @@ let rec generate_term env = function
   | TLet (x, t1, t2) ->
       (* Let binding becomes lambda application: (λx. t2) t1 *)
       let t1_term = generate_term env t1 in
-      let t2_term = generate_term (Env.bind_var x env) t2 in
+      let t2_term = generate_term env t2 in
       Apply (Lambda (Name (sanitize_name x, 0), t2_term), t1_term)
   | TLetCont (k, params, cont_body, body) ->
       (* Continuation binding - create a lambda for the continuation *)
@@ -245,9 +220,7 @@ let rec generate_term env = function
         List.fold_right
           (fun param acc -> Lambda (Name (sanitize_name param, 0), acc))
           params
-          (generate_term
-             (List.fold_left (fun e p -> Env.bind_var p e) env params)
-             cont_body)
+          (generate_term env cont_body)
       in
       let env' = Env.bind_cont k cont_lambda env in
       generate_term env' body
@@ -258,7 +231,7 @@ let rec generate_term env = function
           (* Transform (builtin:lambda param body) into Lambda.
              Sanitize the parameter name consistently with TVar references
              so the binder and uses agree (e.g., "I" → "I_v" everywhere). *)
-          Lambda (Name (sanitize_name param, 0), generate_term (Env.bind_var param env) body)
+          Lambda (Name (sanitize_name param, 0), generate_term env body)
       | _ ->
           (* Normal function application *)
           let f_term = generate_term env f in
@@ -319,26 +292,6 @@ let rec generate_term env = function
         (Apply
            (Apply (Apply (force_builtin IfThenElse, cond_term),
               then_term), else_term))
-  | TRecord fields ->
-      (* Records are encoded as nested pairs (right-associated) *)
-      let field_terms = List.map (fun (_, t) -> generate_term env t) fields in
-      List.fold_right
-        (fun field acc ->
-          (* Pair constructor: \x.\y.\f.f x y *)
-          let pair =
-            Lambda
-              ( Name ("x", 0),
-                Lambda
-                  ( Name ("y", 0),
-                    Lambda
-                      ( Name ("f", 0),
-                        Apply
-                          ( Apply (Var (Name ("f", 0)), Var (Name ("x", 0))),
-                            Var (Name ("y", 0)) ) ) ) )
-          in
-          Apply (Apply (pair, field), acc))
-        field_terms (Constant Unit)
-      (* Empty record is unit *)
   | TSelect (record, field) -> (
       (* Field selection with proper offset-based extraction.
          Tries get_field_position_chain first for multi-level hierarchical access
@@ -399,84 +352,6 @@ let rec generate_term env = function
           failwith (Printf.sprintf
             "Cannot resolve field '%s' — \
              check LINKAGE SECTION declaration" field))
-  | TCase (scrutinee, cases, default) ->
-      (* Pattern matching implemented as nested if-then-else *)
-      let scrutinee_term = generate_term env scrutinee in
-
-      (* Helper to generate pattern matching for a single case *)
-      let generate_case_match pattern scrutinee_var body_env =
-        match pattern with
-        | PVar x ->
-            (* Variable pattern always matches, binds the value *)
-            let new_env = Env.bind_var x body_env in
-            (Constant (Bool true), new_env)
-        | PValue v ->
-            (* Value pattern — compare with a native primop that
-               matches the value's type. Scrutinees that arrive as
-               Data (LINKAGE fields) are unwrapped by
-               Transform_evaluate before TCase, so by this point
-               both sides are native. *)
-            let value_term = generate_value env v in
-            let eq_check =
-              match v with
-              | VInt _ ->
-                  Apply
-                    (Apply (Builtin EqualsInteger, scrutinee_var), value_term)
-              | VByteString _ ->
-                  Apply (Apply (Builtin EqualsByteString, scrutinee_var), value_term)
-              | VString _ ->
-                  Apply (Apply (Builtin EqualsString, scrutinee_var), value_term)
-              | VBool _ ->
-                  (* Bool compared via IfThenElse — but pluc 0.2 has
-                     no equalsBool builtin; the dispatch table marks
-                     this with EqualsByteString as a placeholder
-                     (works iff scrutinee is also Bool-as-bytestring,
-                     which is the historical CABOL encoding). *)
-                  Apply
-                    (Apply (Builtin EqualsByteString, scrutinee_var), value_term)
-              | _ ->
-                  Apply (Apply (Builtin EqualsData, scrutinee_var), value_term)
-            in
-            (eq_check, body_env)
-        | PWildcard ->
-            (* Wildcard always matches *)
-            (Constant (Bool true), body_env)
-      in
-
-      (* Build nested if-then-else chain for cases *)
-      let rec build_cases scrutinee_var = function
-        | [] -> (
-            (* No more cases - use default or error *)
-            match default with
-            | Some def -> generate_term env def
-            | None -> Error)
-        | (pattern, body) :: rest ->
-            let match_test, body_env =
-              generate_case_match pattern scrutinee_var env
-            in
-            let body_term = generate_term body_env body in
-            let rest_term = build_cases scrutinee_var rest in
-            Force
-              (Apply
-                 ( Apply
-                     (Apply (force_builtin IfThenElse, match_test),
-                        Delay body_term),
-                   Delay rest_term ))
-      in
-
-      (* Bind scrutinee to a variable to avoid re-evaluation.
-         Both the Lambda BINDER and the inner Var REFERENCE must
-         share the same fresh name — calling [fresh_var] twice
-         produced [case_scrut2_0] for the binder and
-         [case_scrut1_0] for the use, leaving the latter
-         unbound (caught downstream as a free-variable structural
-         error). *)
-      let scrutinee_name = fresh_var "case_scrut" in
-      let scrutinee_var = Var (Name (scrutinee_name, 0)) in
-      Apply
-        ( Lambda
-            (Name (scrutinee_name, 0), build_cases scrutinee_var cases),
-          scrutinee_term )
   | THalt t ->
       (* Halt just returns the value *)
       generate_term env t
@@ -503,15 +378,9 @@ let generate_validator_program params body =
   (* Plutus V3 validators use UPLC version 1.1.0. *)
   (* Use the actual parameters as provided *)
   let validator_params = params in
-  (* Build initial environment with parameter bindings *)
-  let init_env =
-    List.fold_left
-      (fun env p -> Env.bind_var p env)
-      Env.empty
-      (List.rev validator_params)
-  in
-  (* Generate the body with proper environment *)
-  let body_term = generate_term init_env body in
+  (* Generate the body. Codegen reads names directly (no de Bruijn env),
+     so no per-parameter environment binding is needed. *)
+  let body_term = generate_term Env.empty body in
   (* Wrap body in lambdas for each parameter *)
   let rec wrap_params params body_term =
     match params with
@@ -526,14 +395,9 @@ let generate_validator_program_with_field_info field_info params body =
   (* Plutus V3 validators use UPLC version 1.1.0. *)
   (* Use the actual parameters as provided *)
   let validator_params = params in
-  (* Build initial environment with parameter bindings and field info *)
-  let init_env =
-    let env = Env.with_field_info field_info Env.empty in
-    List.fold_left
-      (fun env p -> Env.bind_var p env)
-      env
-      (List.rev validator_params)
-  in
+  (* Initial environment carries the field info; parameters need no
+     per-name binding (codegen reads names directly). *)
+  let init_env = Env.with_field_info field_info Env.empty in
   (* Generate the body with proper environment *)
   let body_term = generate_term init_env body in
   (* Wrap body in lambdas for each parameter *)

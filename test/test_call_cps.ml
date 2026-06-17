@@ -16,13 +16,7 @@ let rec contains_primop primop = function
       contains_primop primop fn || List.exists (contains_primop primop) args
   | Cps_ast.TContApp (_, args) ->
       List.exists (contains_primop primop) args
-  | Cps_ast.TRecord fields ->
-      List.exists (fun (_, term) -> contains_primop primop term) fields
   | Cps_ast.TSelect (term, _) -> contains_primop primop term
-  | Cps_ast.TCase (term, arms, default) ->
-      contains_primop primop term
-      || List.exists (fun (_, body) -> contains_primop primop body) arms
-      || Option.fold ~none:false ~some:(contains_primop primop) default
   | Cps_ast.THalt term -> contains_primop primop term
   | _ -> false
 
@@ -47,17 +41,7 @@ let rec count_primop primop = function
       List.fold_left
         (fun acc arg -> acc + count_primop primop arg)
         0 args
-  | Cps_ast.TRecord fields ->
-      List.fold_left
-        (fun acc (_, term) -> acc + count_primop primop term)
-        0 fields
   | Cps_ast.TSelect (term, _) -> count_primop primop term
-  | Cps_ast.TCase (term, arms, default) ->
-      count_primop primop term
-      + List.fold_left
-          (fun acc (_, body) -> acc + count_primop primop body)
-          0 arms
-      + Option.fold ~none:0 ~some:(count_primop primop) default
   | Cps_ast.THalt term -> count_primop primop term
   | _ -> 0
 
@@ -256,13 +240,7 @@ END CONTRACT test-assert-because.
             contains_reason fn || List.exists contains_reason args
         | Cps_ast.TPrimApp (_, args, _) -> List.exists contains_reason args
         | Cps_ast.TContApp (_, args) -> List.exists contains_reason args
-        | Cps_ast.TRecord fields ->
-            List.exists (fun (_, term) -> contains_reason term) fields
         | Cps_ast.TSelect (term, _) -> contains_reason term
-        | Cps_ast.TCase (term, arms, default) ->
-            contains_reason term
-            || List.exists (fun (_, body) -> contains_reason body) arms
-            || Option.fold ~none:false ~some:contains_reason default
         | Cps_ast.THalt term -> contains_reason term
         | _ -> false
       in
@@ -314,13 +292,7 @@ END CONTRACT test-serialise-data.
             List.exists contains_serialise_data args
         | Cps_ast.TContApp (_, args) ->
             List.exists contains_serialise_data args
-        | Cps_ast.TRecord fields ->
-            List.exists (fun (_, term) -> contains_serialise_data term) fields
         | Cps_ast.TSelect (term, _) -> contains_serialise_data term
-        | Cps_ast.TCase (term, arms, default) ->
-            contains_serialise_data term
-            || List.exists (fun (_, body) -> contains_serialise_data body) arms
-            || Option.fold ~none:false ~some:contains_serialise_data default
         | Cps_ast.THalt term -> contains_serialise_data term
         | _ -> false
       in
@@ -373,13 +345,7 @@ END CONTRACT test-index-bytestring.
             List.exists contains_index_bytestring args
         | Cps_ast.TContApp (_, args) ->
             List.exists contains_index_bytestring args
-        | Cps_ast.TRecord fields ->
-            List.exists (fun (_, term) -> contains_index_bytestring term) fields
         | Cps_ast.TSelect (term, _) -> contains_index_bytestring term
-        | Cps_ast.TCase (term, arms, default) ->
-            contains_index_bytestring term
-            || List.exists (fun (_, body) -> contains_index_bytestring body) arms
-            || Option.fold ~none:false ~some:contains_index_bytestring default
         | Cps_ast.THalt term -> contains_index_bytestring term
         | _ -> false
       in
@@ -442,19 +408,8 @@ END CONTRACT test-less-than-equals-bytestring.
             List.exists contains_less_than_equals_bytestring args
         | Cps_ast.TContApp (_, args) ->
             List.exists contains_less_than_equals_bytestring args
-        | Cps_ast.TRecord fields ->
-            List.exists
-              (fun (_, term) -> contains_less_than_equals_bytestring term)
-              fields
         | Cps_ast.TSelect (term, _) ->
             contains_less_than_equals_bytestring term
-        | Cps_ast.TCase (term, arms, default) ->
-            contains_less_than_equals_bytestring term
-            || List.exists
-                 (fun (_, body) -> contains_less_than_equals_bytestring body)
-                 arms
-            || Option.fold ~none:false
-                 ~some:contains_less_than_equals_bytestring default
         | Cps_ast.THalt term -> contains_less_than_equals_bytestring term
         | _ -> false
       in

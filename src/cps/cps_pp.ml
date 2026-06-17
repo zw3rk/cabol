@@ -114,12 +114,6 @@ let pp_primop fmt = function
   | PError -> fprintf fmt "error"
   | PTrace -> fprintf fmt "trace"
 
-(** Print a pattern *)
-let pp_pattern fmt = function
-  | PVar x -> fprintf fmt "%s" x
-  | PValue v -> pp_value fmt v
-  | PWildcard -> fprintf fmt "_"
-
 (** Print a term *)
 let rec pp_term fmt = function
   | TValue v -> pp_value fmt v
@@ -145,21 +139,7 @@ let rec pp_term fmt = function
   | TIf (test, t, f) ->
       fprintf fmt "@[<v>if %a then@ %a@ else@ %a@]" pp_term test pp_term t
         pp_term f
-  | TRecord fields ->
-      fprintf fmt "{@[<hv>";
-      pp_print_list
-        ~pp_sep:(fun fmt () -> fprintf fmt ",@ ")
-        (fun fmt (l, t) -> fprintf fmt "%s =@ %a" l pp_term t)
-        fmt fields;
-      fprintf fmt "@]}"
   | TSelect (e, l) -> fprintf fmt "%a.%s" pp_term e l
-  | TCase (e, cases, default) ->
-      fprintf fmt "@[<v>case %a of" pp_term e;
-      List.iter
-        (fun (p, t) -> fprintf fmt "@ | %a ->@ %a" pp_pattern p pp_term t)
-        cases;
-      Option.iter (fun t -> fprintf fmt "@ | _ ->@ %a" pp_term t) default;
-      fprintf fmt "@]"
   | THalt e -> fprintf fmt "halt(%a)" pp_term e
   | TError msg -> fprintf fmt "error(%S)" msg
 

@@ -40,7 +40,6 @@ let corpus_files =
 (* ── Reset all global counters before each property iteration. ────── *)
 let reset_counters () =
   Cabol_cps.Transform_utils.reset_var_counter ();
-  Cabol_uplc.Codegen_textual.reset_codegen_counter ();
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ()
 

@@ -144,11 +144,7 @@ let substitute_paragraph_markers bodies term =
     | TContApp (k, args) -> TContApp (k, List.map sub args)
     | TPrimApp (op, args, k) -> TPrimApp (op, List.map sub args, k)
     | TIf (c, th, el) -> TIf (sub c, sub th, sub el)
-    | TRecord fields -> TRecord (List.map (fun (n, x) -> (n, sub x)) fields)
     | TSelect (rec_, f) -> TSelect (sub rec_, f)
-    | TCase (s, cases, dflt) ->
-        TCase (sub s, List.map (fun (p, x) -> (p, sub x)) cases,
-          Option.map sub dflt)
     | THalt x -> THalt (sub x)
     | TError _ -> t
   in
