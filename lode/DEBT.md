@@ -77,13 +77,33 @@ is the ENVIRONMENT DIVISION; the offending hex string in the message
 pins the exact clause. Per-clause column precision would need
 node-wrapping `select_stmt` in the parser — a future refinement.)
 
-### AUDIT-M1 (maintainability) — `blaster_gen.ml` is a 10,985-line monolith
+### AUDIT-M1 (maintainability) — `blaster_gen.ml` is a 10,985-line monolith — accepted (dedicated split deferred)
 
-11× the 1000-line guideline, no `.mli`, 121 raise/failwith sites,
-single module. Errors *are* caught cleanly at the CLI boundary
-(`cabol.ml:97-127`), so this is maintainability, not correctness.
-Recommend splitting (operand lowering / predicate lowering /
-project-scaffold emission / manifest) behind an interface.
+11× the 1000-line guideline, no `.mli`, single module. **Decision:
+accept for now; a split is a dedicated, separately-verified refactor.**
+Rationale and risk assessment (2026-06-17):
+
+- **Isolated blast radius.** `blaster_gen` is reached only by
+  `cabol compile --blaster` (proof-scaffold generation). It does NOT
+  touch the compile → UPLC → deploy path, and its failures are caught
+  cleanly at the CLI boundary (`cabol.ml:97-127`) as
+  `Blaster generation error: …`. So this is purely maintainability, not
+  on-chain correctness.
+- **The public surface is wide, not narrow.** Besides the CLI entry
+  `generate_with_prep_fuel`, the unit tests exercise ~17 per-artifact
+  generators (`lean_source`, `spec_source`, `manifest_json`,
+  `prepared_source`, `obligations_source`, `readme_source`, …). A clean
+  `.mli` would have to spell out all ~18 signatures (complex types) and
+  hide ~340 internal helpers — which would surface any dead internal as
+  a warning-32 error, i.e. its own dead-code audit.
+- **Slow verification.** Generator output is only fully checked by
+  `make test-blaster` (Lean/Lake elaboration + SMT), which is minutes per
+  case. A split or `.mli` must be re-verified there, so it is not safe to
+  bundle into an unrelated session.
+
+Recommended split when undertaken as its own change: operand lowering /
+predicate lowering / project-scaffold emission / manifest, behind an
+interface — with a full `make test-blaster` gate.
 
 ### AUDIT-M2 (docs) — `lode/STATE.md` had degenerated (3,341 lines) — **RESOLVED**
 
@@ -198,24 +218,37 @@ documented here, and by that same property test. Not worth a pipeline-wide refac
 
 ## Design Issues
 
-### DEBT-D1: Monolithic CPS Transform (Mostly Addressed)
+### DEBT-D1: Monolithic CPS Transform (decomposed; core still large — accepted)
 
-`transform.ml` was 1,492 lines; trimmed in steps to:
-- `transform_expr.ml` (698 lines) — expression/condition transformations
-- `transform_validate.ml` (787 lines) — VALIDATE/ASSERT/INSPECT transformations
-- `transform_context.ml` (112 lines) — V3 ScriptContext role assignment
-- `transform_perform.ml` (333 lines, 2026-05-15) — PERFORM stmt + paragraph
-  markers + loop accumulator helpers. Takes `transform_stmts` as a callback so
-  it lives outside the main mutual recursion group.
-- `transform_evaluate.ml` (120 lines, 2026-05-15) — EVALUATE / WHEN dispatch.
-  Same callback approach.
+The original ~1,492-line `transform.ml` has been decomposed into seven
+focused sub-modules, each well under the guideline:
+- `transform_expr.ml` — expression/condition transformations
+- `transform_validate.ml` — VALIDATE/ASSERT/INSPECT transformations
+- `transform_context.ml` — V3 ScriptContext role assignment
+- `transform_perform.ml` — PERFORM stmt + paragraph markers + loop helpers
+- `transform_evaluate.ml` — EVALUATE / WHEN dispatch
+- `transform_v3_helpers.ml` — V3 field/destructuring primitives (`bind_primop`, …)
+- `transform_utils.ml` — fresh names, sequencing, list-update helpers
+- `desugar.ml` (2026-06-17) — pre-CPS AST normalization (NNF)
 
-`transform.ml` itself is now 1,025 lines — at the boundary of the
-1,000-line guideline. Remaining responsibilities: STRING / UNSTRING,
-SET, SEARCH, CALL, MOVE CORRESPONDING, ON SIZE ERROR wrapping,
-DATA / PROCEDURE / V3 preamble assembly. Further extraction
-(SEARCH, V3 preamble) is feasible but each carries its own callback
-plumbing.
+**Status (corrected 2026-06-17 — the prior "1,025 lines" figure was
+stale):** `transform.ml` itself is **~2,705 lines** and remains over the
+1,000-line soft guideline. Its remaining responsibilities are the core
+mutually-recursive statement/expression transform plus DATA-division
+processing, the V3 preamble assembly, SELECT / reference-input lowering,
+CALL dispatch, and STRING/UNSTRING/SET/SEARCH/MOVE-CORRESPONDING.
+
+**Decision: accept the current decomposition; treat a further split as an
+opportunistic, dedicated refactor (not rushed).** The natural next chunk —
+SELECT / reference-input lowering (`hex_to_bytes`,
+`bind_reference_input_lookup`, `wrap_select_stmts`, ~580 lines) — is
+cohesive but back-references transform-core helpers (`assign_linkage_roles`,
+`apply_filters`, `bind_byte_string`), so a clean extraction needs the same
+callback plumbing the existing sub-modules use and full pluc/Blaster
+re-verification. That is correctness-critical, slow-to-verify work best
+done as its own reviewed change rather than bundled into an unrelated
+session. The file is large but organized (every top-level `let` is a single
+focused transform), so the maintainability cost is bounded.
 
 ### DEBT-D2: Missing Desugaring Stage (Resolved 2026-06-17)
 
