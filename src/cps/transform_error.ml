@@ -9,6 +9,13 @@ type t =
   | FieldNotFound of string
   | UndefinedCondition of string * string
   | InvalidCallUsage of string
+  | Located of Cabol_common.Ast.loc option * string
+    (** A free-form message tagged with the source location of the
+        statement being transformed (when known). Used for errors that
+        arise deep in lowering helpers — invalid SELECT hex / UTXO
+        references, unsupported selected-reference comparisons — so the
+        diagnostic points at the offending CABOL line/column instead of
+        surfacing as a bare [Failure] with no location. *)
 
 exception Error of t
 
@@ -29,5 +36,12 @@ let to_string = function
       Printf.sprintf "Undefined condition name '%s' for variable '%s'" cond var
   | InvalidCallUsage msg ->
       Printf.sprintf "Invalid CALL usage: %s" msg
+  | Located (Some loc, msg) ->
+      Printf.sprintf "%s:%d:%d: %s"
+        loc.Cabol_common.Ast.filename loc.Cabol_common.Ast.line_start
+        loc.Cabol_common.Ast.col_start msg
+  | Located (None, msg) -> msg
 
 let raise err = raise (Error err)
+
+let raise_located loc msg = raise (Located (loc, msg))

@@ -1961,7 +1961,8 @@ let transform_procedure ctx proc_div =
 let hex_to_bytes hex_str =
   let len = String.length hex_str in
   if len mod 2 <> 0 then
-    failwith (Printf.sprintf "Invalid hex string (odd length): %s" hex_str);
+    Error.raise_located !Utils.current_stmt_loc
+      (Printf.sprintf "Invalid hex string (odd length): %s" hex_str);
   let result = Bytes.create (len / 2) in
   for i = 0 to (len / 2) - 1 do
     let hi = Char.code hex_str.[i * 2] and lo = Char.code hex_str.[i * 2 + 1] in
@@ -1969,7 +1970,8 @@ let hex_to_bytes hex_str =
       if c >= Char.code '0' && c <= Char.code '9' then c - Char.code '0'
       else if c >= Char.code 'a' && c <= Char.code 'f' then c - Char.code 'a' + 10
       else if c >= Char.code 'A' && c <= Char.code 'F' then c - Char.code 'A' + 10
-      else failwith (Printf.sprintf "Invalid hex character: %c" (Char.chr c))
+      else Error.raise_located !Utils.current_stmt_loc
+             (Printf.sprintf "Invalid hex character: %c" (Char.chr c))
     in
     Bytes.set result i (Char.chr ((hex_val hi lsl 4) lor hex_val lo))
   done;
@@ -2000,8 +2002,9 @@ let bind_utxo_reference var_name utxo_ref_str body =
                 bind_primop PConstrData [mk_value (VInt 0); TVar list2] var_name
                   body)))))
   | _ ->
-      failwith (Printf.sprintf
-        "Invalid UTXO reference format (expected hash#index): %s" utxo_ref_str)
+      Error.raise_located !Utils.current_stmt_loc
+        (Printf.sprintf
+           "Invalid UTXO reference format (expected hash#index): %s" utxo_ref_str)
 
 (** Bind a script hash as a Data ByteString constant.
 
@@ -2191,8 +2194,9 @@ let bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters body =
               | NotLessThan ->
                   TPrimApp (PLte, [TVar expected_int; TVar actual_int], k_match)
               | Equal | NotEqual ->
-                  failwith
-                    "selected reference input datum-field comparisons support LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
+                  Error.raise_located !Utils.current_stmt_loc
+                    "selected reference input datum-field comparisons support \
+                     LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
             in
             bind_primop PUnConstrData [TVar inline_d] inline_pair
               (bind_primop PSndPair [TVar inline_pair] inline_fields
@@ -2653,7 +2657,14 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       prog.environment.node.reference_inputs @
       prog.environment.node.reference_scripts
     in
-    wrap_select_stmts selects v3_body
+    (* Tag SELECT-clause lowering with the ENVIRONMENT DIVISION location
+       so errors from invalid SELECT hex / UTXO references
+       ([hex_to_bytes]) carry a source location instead of surfacing as
+       a bare [Failure]. select_stmt carries no per-clause loc, so the
+       division is the most precise anchor available; the offending hex
+       string is included in the message to disambiguate the clause. *)
+    Utils.with_stmt_loc prog.environment.loc (fun () ->
+      wrap_select_stmts selects v3_body)
   in
   let v3_body =
     List.fold_left

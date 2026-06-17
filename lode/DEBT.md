@@ -52,14 +52,23 @@ matters and is now covered.)
   optimize, validator, field_analysis); left in place for now to keep
   the C1 fix contained.
 
-### AUDIT-D2 (quality) — `failwith` for user-reachable errors drops location
+### AUDIT-D2 (quality) — `failwith` for user-reachable errors drops location — **RESOLVED**
 
-`transform.ml:1964/1972/2003` (odd / invalid hex in
-`SELECT … SCRIPT-HASH`) and `:2194` (unsupported selected-reference
-comparison) raise plain `Failure`, caught at top level
-(`cabol.ml:714`) as `"Error: <msg>"` with no line/col — contrary to
-the project's "point to the exact location" requirement. Route
-through `Transform_error` with a `loc`.
+`transform.ml` hex/UTXO helpers and the unsupported selected-reference
+comparison raised plain `Failure`, surfacing as `"Error: <msg>"` with
+no line/col. **Fixed:** added a `Located of loc option * string`
+variant to `Transform_error` (+ `raise_located`) that formats as
+`file:line:col: msg`, and routed the four sites through it using
+`!Transform_utils.current_stmt_loc`. The selected-reference comparison
+already ran under the preamble's `with_stmt_loc`; SELECT-clause lowering
+(`wrap_select_stmts`) is now wrapped in `with_stmt_loc
+prog.environment.loc` so SELECT hex/UTXO errors carry a location too.
+Verified: an odd-length `SELECT … UTXO-REFERENCE` now reports
+`<file>:<line>:<col>: Invalid hex string (odd length): …` instead of a
+bare `Failure`. (`select_stmt` carries no per-clause loc, so the anchor
+is the ENVIRONMENT DIVISION; the offending hex string in the message
+pins the exact clause. Per-clause column precision would need
+node-wrapping `select_stmt` in the parser — a future refinement.)
 
 ### AUDIT-M1 (maintainability) — `blaster_gen.ml` is a 10,985-line monolith
 
