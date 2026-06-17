@@ -2531,6 +2531,12 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
      removed alongside its reset hooks. *)
   Utils.reset_var_counter ();
 
+  (* Desugaring stage (DEBT-D2): normalize the AST before CPS. Currently
+     rewrites conditions to negation-normal form. Loc-preserving, so the
+     name-keyed source-map loc map built from the original program in
+     cabol.ml stays valid. *)
+  let prog = Desugar.desugar_program prog in
+
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars = transform_data_division prog.data in
 

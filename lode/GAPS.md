@@ -2,9 +2,9 @@
 
 > Last updated: 2026-06-17 (deep code audit + remediation. All audit
 > correctness findings AUDIT-C1/C2/C3/C5 are now **RESOLVED** — see
-> "## Code Audit (2026-06-17)". The two pre-audit LOW items
-> (GAP-L10B, DEBT-D2) remain deferred by explicit decision; rationale
-> recorded under "Snapshot".)
+> "## Code Audit (2026-06-17)". The two pre-audit LOW items are also
+> closed: GAP-L10B verified already-resolved, DEBT-D2 implemented as an
+> explicit desugaring stage. GAPS.md now has no open items.)
 
 ## Severity Levels
 
@@ -23,24 +23,34 @@ COMPUTE direct-assignment unwrap bug surfaced in QW3 was
 on investigation (commit `42103e4`) and was a memory artifact.
 
 The 2026-06-17 audit's correctness findings (AUDIT-C1/C2/C3/C5) are
-**RESOLVED** (see the audit section below). No CRITICAL/HIGH/MEDIUM
-items remain open.
+**RESOLVED** (see the audit section below). The two pre-audit LOW items
+are also closed:
 
-Deferred by explicit decision (LOW, no current consumer — left open
-intentionally, not by oversight):
+  - **LOW — GAP-L10B — RESOLVED (verified already-handled).** The
+    residual was stated as "multiple uses of the same identifier inside
+    one statement still collapse to the statement loc." On
+    investigation this no longer holds: intra-statement multiplicity
+    only arises in arithmetic and conditions, and `collect_arith_locs`
+    already attaches each operand its own `arith_expr` node loc, which
+    the source-map use-site queues dequeue per-occurrence. Verified by
+    compiling `COMPUTE X = A + A` with `--source-map`: the two `A`
+    operands map to distinct columns (14:23 and 14:27), not a single
+    collapsed loc. The only unhandled positions are bare-operand
+    statements (e.g. single-operand DISPLAY) where the AST carries no
+    per-operand loc — but those have no multiplicity, so there is
+    nothing to distinguish. No code change required.
+  - **LOW — DEBT-D2 — RESOLVED (desugaring stage implemented).** Added
+    `src/cps/desugar.ml`, an explicit AST→AST stage wired into
+    `transform_program` (the single chokepoint all compile paths
+    share), closing the "no desugaring stage exists" gap. It rewrites
+    conditions to negation-normal form (push `NOT` to atoms via De
+    Morgan + comparison-operator negation; fold double negations and
+    negated boolean literals). Behavior- and loc-preserving; verified
+    by the property suite and by pluc accept/reject on the only two
+    contracts it rewrites (`hello_validator`, `hello_pluts`). Further
+    lowerings can migrate into this stage incrementally.
 
-  - **LOW — GAP-L10B** — optional intra-statement/token-level
-    source-map precision. The repeated-identifier-across-statements
-    case is resolved by use-site queues; this remaining refinement
-    would distinguish multiple uses of the same identifier inside
-    one statement. **Deferred:** requires threading a loc onto every
-    CPS `TVar` at construction (high-volume, churns every golden map)
-    for zero current benefit — no editor "go to references" workflow
-    consumes it yet. Revisit when one does.
-  - **LOW — DEBT-D2** — desugaring pass refactor. **Deferred:** a
-    major architectural change (a new stage between parse and CPS)
-    with low value; the CPS transform already handles the lowering it
-    would centralize. Tracked in `DEBT.md`.
+No CRITICAL/HIGH/MEDIUM items remain open.
 
 Recently shipped (was MEDIUM):
 

@@ -190,14 +190,26 @@ DATA / PROCEDURE / V3 preamble assembly. Further extraction
 (SEARCH, V3 preamble) is feasible but each carries its own callback
 plumbing.
 
-### DEBT-D2: Missing Desugaring Stage
+### DEBT-D2: Missing Desugaring Stage (Resolved 2026-06-17)
 
-No explicit desugaring pass between parsing and CPS transformation. The CPS
-transform directly handles comparison operator normalization, VALIDATE SIGNATURE
-loop expansion, SEARCH expansion, and complex statement lowering.
+The pipeline previously had no explicit desugaring pass between parsing and CPS
+transformation — the CPS transform handled every lowering directly.
 
-A separate desugaring pass would simplify the CPS transform and allow inter-stage
-validation, but is a major refactor with low immediate value.
+**Resolved:** added `src/cps/desugar.ml`, an explicit AST→AST stage, and wired
+`Desugar.desugar_program` into `Transform.transform_program` (the single
+chokepoint every compile path shares, so CLI / batch / LSP all get it). The
+stage currently rewrites conditions to negation-normal form (push `NOT` to the
+atoms via De Morgan + comparison-operator negation; fold double negations and
+negated boolean literals). It is behavior-preserving (CABOL conditions are total
+booleans) and loc-preserving (rewritten nodes keep their source locs and leaf
+operands are untouched), so source maps are unaffected. Verified by the property
+suite and pluc accept/reject on the two contracts it actually rewrites
+(`hello_validator`, `hello_pluts`).
+
+The broader migrations the original entry imagined (VALIDATE SIGNATURE loop
+expansion, SEARCH expansion, complex statement lowering) can now move into this
+stage incrementally; the architectural gap — "no desugaring stage exists" — is
+closed.
 
 ### DEBT-D3: cps_ast.ml Mixed Concerns (Resolved 2026-05-18)
 
