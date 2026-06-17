@@ -1988,7 +1988,15 @@ let bind_utxo_reference var_name utxo_ref_str body =
   match parts with
   | [hash_hex; idx_str] ->
       let hash_bytes = hex_to_bytes hash_hex in
-      let output_idx = int_of_string idx_str in
+      let output_idx =
+        match int_of_string_opt idx_str with
+        | Some n -> n
+        | None ->
+            Error.raise_located !Utils.current_stmt_loc
+              (Printf.sprintf
+                 "Invalid UTXO reference output index (expected integer): %s"
+                 idx_str)
+      in
       let nil_var = fresh_var "nil" in
       let idx_data = fresh_var "idx_d" in
       let list1 = fresh_var "ref_list" in

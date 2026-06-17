@@ -194,6 +194,12 @@ let spine_norms term =
   let rec walk t =
     acc := TermSet.add (normalize_term t) !acc;
     match t with
+    | Apply (Lambda (_, body), x) ->
+        (* A let-binding `(\x. body) arg`: in strict UPLC the argument and
+           the let-body are both always evaluated, so both stay on the
+           spine. (A bare, unapplied Lambda body is NOT — that is the
+           [Lambda _ -> ()] case below.) *)
+        walk body; walk x
     | Apply (f, x) -> walk f; walk x
     | Force t -> walk t
     | Delay _ | Lambda _ | Var _ | Constant _ | Error | Builtin _ -> ()
