@@ -1,6 +1,9 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-04
+> Last updated: 2026-06-17 (deep code audit added a new findings
+> section — see "## Code Audit (2026-06-17)" below. The pre-audit
+> snapshot claim of "no open CRITICAL/HIGH items" no longer holds:
+> AUDIT-C1 is a HIGH wrong-code bug.)
 
 ## Severity Levels
 
@@ -42,6 +45,75 @@ Recently shipped (was MEDIUM):
   - **Parser conflict audit.** Current Menhir output has 3
     shift/reduce states and 6 reduce/reduce states (162 total
     reduce/reduce conflicts), documented in `docs/PARSER-CONFLICTS.md`.
+
+---
+
+## Code Audit (2026-06-17)
+
+Whole-codebase audit. Build clean, all dune tests green, no
+`Obj.magic`, counter-reset complete across CLI+LSP. Correctness
+findings below (structural / dead-code / maintainability findings
+are in `DEBT.md`: AUDIT-C4, AUDIT-D1, AUDIT-D2, AUDIT-M1/M2/M3).
+
+### AUDIT-C1 (HIGH) — `EVALUATE <expr> WHEN <identifier>` compiles to an unconditional match
+
+Reachable wrong-code bug. `transform_evaluate.ml:65` lowers an
+identifier WHEN-object to `PVar (fresh_var id)`; codegen
+(`codegen_textual.ml:409-412`) compiles `PVar` to
+`(Constant (Bool true))` — an always-true match — and never
+compares the subject to the identifier's value (the binder is also
+never bound; the "binds the value" comment is false). In a value
+`EVALUATE`, the first identifier WHEN branch therefore wins
+regardless of the subject. Reachable because `parser.mly:1419-1423`
+declares `operand` before `condition` in `value_or_condition`, so a
+bare identifier resolves to `ValueCond(OpIdentifier)` → `PVar`.
+Not currently triggered by the corpus (everything uses
+`EVALUATE TRUE` + level-88 names, or literal/integer WHEN values).
+**Fix:** lower identifier WHEN-objects to an equality test against
+the identifier's value, or reject with a located diagnostic.
+
+### AUDIT-C2 (MEDIUM, latent; security-relevant if triggered) — strictness-changing optimizations on partial builtins
+
+The optimizer moves partial builtins (`UnIData`, `UnConstrData`,
+`headList`/`tailList`, `divideInteger`, …) across thunk boundaries
+with no totality guard:
+- `uplc/optimize.ml:352-375` (`float_lets_inward`) *deliberately*
+  floats a let-bound `arg'` into a `Delay`'d if-branch with no
+  purity check → an always-failing (reject) computation becomes
+  conditionally-evaluated → can flip to **accept invalid**.
+- `uplc/optimize.ml:84-104` (`beta_reduce`) inlines into `Delay`
+  subterms with no purity guard (same risk).
+- `uplc/cse.ml:91-97` (`is_pure`) only excludes `Error` nodes, so
+  partial builtins are hoisted to the unconditional outermost scope
+  → over-strict → can **reject valid**.
+
+Mechanism observed: `arithmetic_proper` on `(con data (Constr 0 []))`
+rejects at both O0 and O3 but via different failing builtins
+(`headList` vs `tailList`). Accept/reject preserved on the tested
+corpus; untested code shapes carry the risk. **Fix:** add an
+`is_total` predicate (excludes partial builtins) and gate CSE
+hoisting / float-inward / beta-into-`Delay` on it.
+
+### AUDIT-C3 (MEDIUM, latent) — capture-unsafe substitution in both optimizer stages
+
+`cps/optimize.ml:substitute` (O1 `:267`, O3 `:495`) and
+`uplc/optimize.ml:uplc_subst` (used by `beta_reduce`) are naive
+substitutions: they handle shadowing of the substituted name but
+never alpha-rename to avoid capturing free variables of the
+replacement. Correctness rests entirely on global name-freshness,
+which holds for synthesized names but not for user/LINKAGE names —
+those can appear bound in nested scopes after paragraph inlining
+(GAP-N4) or loop-accumulator threading. No safety net catches an
+introduced capture (see DEBT AUDIT-C4). **Fix:** capture-avoiding
+substitution, or assert binder/replacement-FV disjointness.
+
+### AUDIT-C5 (LOW) — `EVALUATE x WHEN TRUE/FALSE` Bool-comparison placeholder
+
+`transform_evaluate.ml:74` emits `PValue (VBool b)`;
+`codegen_textual.ml:429-436` compares booleans with
+`EqualsByteString` (documented placeholder). A real Bool scrutinee
+yields a runtime type mismatch / wrong result. **Fix:** lower Bool
+equality via `IfThenElse`, or reject.
 
 ---
 

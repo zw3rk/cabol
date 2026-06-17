@@ -1,11 +1,78 @@
 # CABOL Technical Debt
 
-> Last updated: 2026-05-13
+> Last updated: 2026-06-17 (deep code audit appended a "## Code
+> Audit (2026-06-17)" section below; correctness findings are in
+> GAPS.md as AUDIT-C1/C2/C3/C5).
 
 **2026-05 cleanup:** `src/lsp/analysis_engine.ml` and four stale test
 files (`debug_parse.ml`, `trace_parser.ml`, `test_paren_lexer.ml`,
 `test_parser_fix.ml`) were deleted. The dead-code section below
 reflects the pre-cleanup state for historical context.
+
+## Code Audit (2026-06-17)
+
+Structural / dead-code / maintainability findings from the
+whole-codebase audit. Correctness findings live in
+`GAPS.md` ("## Code Audit (2026-06-17)").
+
+### AUDIT-C4 (structural) — optimized UPLC is never re-validated
+
+`cabol.ml:438-480` runs `cps_validator` (pre-codegen) and
+`structural_validator` on the **pre-optimization** UPLC, then
+optimizes and writes output with no further validation. Any free
+variable / capture introduced by the aggressive passes (see
+GAPS AUDIT-C2/C3) ships silently. **Fix:** re-run
+`Structural_validator.validate_program_structure` on the
+post-optimization term before emitting. Cheap, high-value safety net.
+
+### AUDIT-D1 (dead code) — unreachable paths in `codegen_textual.ml`
+
+- `Env.lookup_var` (`:62`) is defined but never called; the textual
+  path emits names directly (`:234`), so `Env.vars`/`bind_var` are
+  functionally inert.
+- `fresh_var` magic prefixes `"x_0"/"y_1"/"z_2"` (`:31-33`) are never
+  hit — the sole caller passes `"case_scrut"` (`:474`).
+- `TRecord` codegen (`:322-340`) and the `ChurchEncoded` `TSelect`
+  branch (`:391-397`) are unreachable: nothing constructs `TRecord`
+  from source (only `transform_perform.ml:147` rebuilds an existing
+  one during substitution), and the church path would apply Plutus
+  `FstPair`/`SndPair` builtins to church-encoded lambda pairs — a
+  type mismatch if ever reached. Prune; fix the misleading PVar
+  "binds the value" comment while there.
+
+### AUDIT-D2 (quality) — `failwith` for user-reachable errors drops location
+
+`transform.ml:1964/1972/2003` (odd / invalid hex in
+`SELECT … SCRIPT-HASH`) and `:2194` (unsupported selected-reference
+comparison) raise plain `Failure`, caught at top level
+(`cabol.ml:714`) as `"Error: <msg>"` with no line/col — contrary to
+the project's "point to the exact location" requirement. Route
+through `Transform_error` with a `loc`.
+
+### AUDIT-M1 (maintainability) — `blaster_gen.ml` is a 10,985-line monolith
+
+11× the 1000-line guideline, no `.mli`, 121 raise/failwith sites,
+single module. Errors *are* caught cleanly at the CLI boundary
+(`cabol.ml:97-127`), so this is maintainability, not correctness.
+Recommend splitting (operand lowering / predicate lowering /
+project-scaffold emission / manifest) behind an interface.
+
+### AUDIT-M2 (docs) — `lode/STATE.md` has degenerated (3,341 lines)
+
+Nominally "always authoritative," but it is now an append-only
+Blaster changelog (one ~800-line paragraph) with the status
+snapshot buried at the top. Trim to a real status matrix; move the
+narrative into the `SESSION-*` handoff docs.
+
+### AUDIT-M3 (testing) — aggressive optimizer passes lack a semantic safety net
+
+Golden source-map tests run at O1 only; pluc accept/reject covers
+O1/O3 over ~50 corpus contracts; `bench-opt-levels` covers O0/O1/O3
+for cost only. The riskiest passes (GAPS AUDIT-C2/C3 — beta, CSE,
+float-inward, forced-builtin hoist) thus have no golden coverage and
+only contract-specific semantic coverage. Add a property-based
+O0-vs-O3 semantic differential (compile the corpus at both levels,
+compare pluc accept/reject on shared fixtures).
 
 ## Dead Code
 
