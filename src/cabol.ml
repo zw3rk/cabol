@@ -237,6 +237,19 @@ let compile_command (opts : Cli_args.compile_options) =
       in
       let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
 
+      (* Re-validate AFTER optimization: the O2/O3 passes rewrite the
+         term, so a structural defect from an optimizer bug would
+         otherwise ship silently past the pre-optimization check above. *)
+      let post_opt_result =
+        Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
+      if post_opt_result.errors <> [] then begin
+        Printf.eprintf "UPLC structural errors after optimization (compiler bug):\n";
+        List.iter (fun err ->
+          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
+        ) post_opt_result.errors;
+        exit 1
+      end;
+
       (* Additional semantic validation if requested via --validate *)
       if opts.validate then begin
         let validation_result = Cabol_uplc.Validator.validate_program uplc_prog in
@@ -470,6 +483,22 @@ let run_command (opts : Cli_args.run_options) =
           uplc_prog.Cabol_uplc.Uplc_ast.term
       in
       let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
+
+      (* Re-validate AFTER optimization: the aggressive O2/O3 passes
+         (beta reduction, CSE, let-floating) rewrite the term, so a
+         structural defect introduced by an optimizer bug would
+         otherwise ship silently. The pre-optimization check above
+         cannot see post-optimization output. *)
+      let post_opt_result =
+        Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
+      if post_opt_result.errors <> [] then begin
+        Printf.eprintf "UPLC structural errors after optimization (compiler bug):\n";
+        List.iter (fun err ->
+          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
+        ) post_opt_result.errors;
+        exit 1
+      end;
+
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
 
       (* Write to temp file *)

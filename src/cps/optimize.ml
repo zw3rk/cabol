@@ -33,6 +33,99 @@ let is_simple_value = function
   | TSelect _ -> true (* Field selection is also a simple value *)
   | _ -> false
 
+module SSet = Set.Make (String)
+
+(** Free term variables of a CPS term. Continuation names live in a
+    separate namespace and are not tracked here — [substitute] only
+    moves term variables. The lambda-builtin pattern
+    [TApp (VBuiltin "lambda", [TVar p; body])] treats [p] as a binder. *)
+let rec free_vars_cps term =
+  match term with
+  | TValue _ -> SSet.empty
+  | TVar x -> SSet.singleton x
+  | TLet (y, t1, t2) ->
+      SSet.union (free_vars_cps t1) (SSet.remove y (free_vars_cps t2))
+  | TLetCont (_, _params, cont_body, body) ->
+      SSet.union (free_vars_cps cont_body) (free_vars_cps body)
+  | TApp (TValue (VBuiltin "lambda"), [ TVar p; body ]) ->
+      SSet.remove p (free_vars_cps body)
+  | TApp (f, args) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_vars_cps a))
+        (free_vars_cps f) args
+  | TContApp (_, args) ->
+      List.fold_left (fun acc a -> SSet.union acc (free_vars_cps a)) SSet.empty args
+  | TPrimApp (_, args, _) ->
+      List.fold_left (fun acc a -> SSet.union acc (free_vars_cps a)) SSet.empty args
+  | TIf (c, t, e) ->
+      SSet.union (free_vars_cps c) (SSet.union (free_vars_cps t) (free_vars_cps e))
+  | TRecord fields ->
+      List.fold_left (fun acc (_, t) -> SSet.union acc (free_vars_cps t)) SSet.empty fields
+  | TSelect (record, _) -> free_vars_cps record
+  | TCase (scrutinee, cases, default) ->
+      let acc = free_vars_cps scrutinee in
+      let acc =
+        List.fold_left
+          (fun acc (pat, t) ->
+            let ft = free_vars_cps t in
+            let ft = match pat with PVar y -> SSet.remove y ft | _ -> ft in
+            SSet.union acc ft)
+          acc cases
+      in
+      (match default with Some d -> SSet.union acc (free_vars_cps d) | None -> acc)
+  | THalt t -> free_vars_cps t
+  | TError _ -> SSet.empty
+
+(** Would substituting [replacement] for [x] in [term] capture a free
+    variable of [replacement]? A capture happens only at a *free*
+    occurrence of [x] that sits in the scope of a binder whose name is a
+    free variable of [replacement]. This is scope-precise (not a blanket
+    "any colliding binder anywhere"): occurrences of [x] where [x] is
+    shadowed don't count, and colliding binders that don't enclose any
+    [x] occurrence don't count — so it only declines genuine captures.
+    [substitute] does not alpha-rename, so callers gate on this. *)
+let would_capture x replacement term =
+  let fv = free_vars_cps replacement in
+  if SSet.is_empty fv then false
+  else
+    (* [under_fv] is true once we are inside the scope of some binder
+       whose name is in [fv]; a free [x] reached there would be captured. *)
+    let rec walk under_fv = function
+      | TVar y -> y = x && under_fv
+      | TValue _ | TError _ -> false
+      | TLet (b, t1, t2) ->
+          walk under_fv t1
+          || (b <> x && walk (under_fv || SSet.mem b fv) t2)
+      | TLetCont (_, params, cont_body, body) ->
+          let under_fv' = under_fv || List.exists (fun p -> SSet.mem p fv) params in
+          ((not (List.mem x params)) && walk under_fv' cont_body)
+          || walk under_fv body
+      | TApp (TValue (VBuiltin "lambda"), [ TVar p; body ]) ->
+          p <> x && walk (under_fv || SSet.mem p fv) body
+      | TApp (f, args) -> walk under_fv f || List.exists (walk under_fv) args
+      | TContApp (_, args) -> List.exists (walk under_fv) args
+      | TPrimApp (_, args, _) -> List.exists (walk under_fv) args
+      | TIf (c, t, e) -> walk under_fv c || walk under_fv t || walk under_fv e
+      | TRecord fields -> List.exists (fun (_, t) -> walk under_fv t) fields
+      | TSelect (record, _) -> walk under_fv record
+      | TCase (scrutinee, cases, default) ->
+          walk under_fv scrutinee
+          || List.exists
+               (fun (pat, t) ->
+                 match pat with
+                 | PVar y -> y <> x && walk (under_fv || SSet.mem y fv) t
+                 | _ -> walk under_fv t)
+               cases
+          || (match default with Some d -> walk under_fv d | None -> false)
+      | THalt t -> walk under_fv t
+    in
+    walk false term
+
+(** Capture-safe iff substituting [replacement] for [x] in [body] cannot
+    capture a free variable of [replacement] under a binder in [body]. *)
+let substitution_is_safe x replacement body =
+  not (would_capture x replacement body)
+
 (** Beta reduction: eliminate immediately-applied lambdas Transform: TLet(x, v,
     body) where v is a value Into: body[x := v] *)
 let rec substitute x replacement term =
@@ -261,8 +354,10 @@ let rec optimize_term term =
   | TLet (x, t1, t2) ->
       let t1' = optimize_term t1 in
       let t2' = optimize_term t2 in
-      (* If t1 is a simple value, substitute it directly *)
-      if is_simple_value t1' then (
+      (* If t1 is a simple value, substitute it directly — but only when
+         that cannot capture a free variable of t1' under a binder in
+         t2' (substitute does not alpha-rename). *)
+      if is_simple_value t1' && substitution_is_safe x t1' t2' then (
         stats.substitutions <- stats.substitutions + 1;
         optimize_term (substitute x t1' t2')
       ) else TLet (x, t1', t2')
@@ -450,6 +545,56 @@ let rec eliminate_not term =
   | THalt t -> THalt (eliminate_not t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
+(** Arguments at the first [TContApp k] occurrence, if any. Used to
+    check the capture-safety of continuation inlining before dropping
+    the binding. *)
+let rec find_contapp_args k = function
+  | TContApp (k', args) when k' = k -> Some args
+  | TContApp (_, _) | TValue _ | TVar _ | TError _ -> None
+  | TLet (_, t1, t2) ->
+      (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
+  | TLetCont (_, _, t1, t2) ->
+      (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
+  | TApp (f, args) ->
+      List.fold_left
+        (fun acc t -> match acc with Some _ -> acc | None -> find_contapp_args k t)
+        (find_contapp_args k f) args
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc t -> match acc with Some _ -> acc | None -> find_contapp_args k t)
+        None args
+  | TIf (c, t, e) ->
+      (match find_contapp_args k c with
+       | Some a -> Some a
+       | None -> (match find_contapp_args k t with Some a -> Some a | None -> find_contapp_args k e))
+  | TRecord fields ->
+      List.fold_left
+        (fun acc (_, t) -> match acc with Some _ -> acc | None -> find_contapp_args k t)
+        None fields
+  | TSelect (record, _) -> find_contapp_args k record
+  | TCase (scrutinee, cases, default) ->
+      let from_cases =
+        List.fold_left
+          (fun acc (_, t) -> match acc with Some _ -> acc | None -> find_contapp_args k t)
+          (find_contapp_args k scrutinee) cases
+      in
+      (match from_cases with
+       | Some a -> Some a
+       | None -> (match default with Some d -> find_contapp_args k d | None -> None))
+  | THalt t -> find_contapp_args k t
+
+(** Capture-safe iff inlining the continuation [k]'s body (binding
+    [params]) at its call site cannot capture a free variable of any
+    call-site argument under a binder in [cont_body]. *)
+let cont_inline_is_safe k params cont_body body =
+  match find_contapp_args k body with
+  | Some args when List.length args = List.length params ->
+      List.for_all2
+        (fun param arg -> substitution_is_safe param arg cont_body)
+        params args
+  | Some _ -> false  (* arity mismatch — leave the binding intact *)
+  | None -> true
+
 (** O3 CPS shrinking reductions.
     These target administrative overhead from the CPS transform itself.
 
@@ -472,8 +617,11 @@ let rec shrink_term term =
   | TLetCont (k, params, cont_body, body) ->
       let contapp_uses = count_contapp_uses k body in
       let primapp_uses = count_primapp_uses k body in
-      if contapp_uses = 1 && primapp_uses = 0 then
-        (* Inline: replace TContApp(k, args) with cont_body[params:=args] *)
+      if contapp_uses = 1 && primapp_uses = 0
+         && cont_inline_is_safe k params cont_body body then
+        (* Inline: replace TContApp(k, args) with cont_body[params:=args].
+           Guarded by cont_inline_is_safe so inlining cannot capture a
+           call-site argument's free variable under a cont_body binder. *)
         let inlined = inline_cont k params cont_body body in
         shrink_term inlined
       else
@@ -490,7 +638,10 @@ let rec shrink_term term =
       let uses = count_occurrences x t2' in
       if uses = 0 && not (cps_contains_error t1') then
         t2'  (* Dead binding, no error — safe to drop *)
-      else if uses = 1 && not (cps_contains_error t1') then (
+      else if uses = 1 && not (cps_contains_error t1')
+              && substitution_is_safe x t1' t2' then (
+        (* Single-use inline, but only when capture-free (substitute does
+           not alpha-rename — see substitution_is_safe). *)
         stats.substitutions <- stats.substitutions + 1;
         shrink_term (substitute x t1' t2')
       ) else

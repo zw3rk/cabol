@@ -57,6 +57,97 @@ let rec count_name_uses name = function
   | Force t -> count_name_uses name t
   | _ -> 0
 
+module SSet = Set.Make (String)
+
+(** Free (term) variable names of a UPLC term, by string. Substitution
+    and capture analysis below key on the string name (DeBruijn binders
+    never occur in the textual codegen path). *)
+let rec free_var_names = function
+  | Var (Name (s, _)) -> SSet.singleton s
+  | Var (DeBruijn _) -> SSet.empty
+  | Lambda (Name (s, _), body) -> SSet.remove s (free_var_names body)
+  | Lambda (DeBruijn _, body) -> free_var_names body
+  | Apply (f, x) -> SSet.union (free_var_names f) (free_var_names x)
+  | Delay t -> free_var_names t
+  | Force t -> free_var_names t
+  | Constant _ | Error | Builtin _ -> SSet.empty
+
+(** Would substituting [replacement] for [name] in [term] capture a free
+    variable of [replacement]? Capture guard for the non-alpha-renaming
+    [uplc_subst]. Scope-precise: only a *free* occurrence of [name]
+    sitting inside the scope of a binder whose name is a free variable of
+    [replacement] is a capture, so binder/free-var coincidences that
+    don't actually enclose a [name] occurrence don't decline the
+    substitution. *)
+let uplc_would_capture name replacement term =
+  let fv = free_var_names replacement in
+  if SSet.is_empty fv then false
+  else
+    let rec walk under_fv = function
+      | Var (Name (s, _)) -> s = name && under_fv
+      | Var (DeBruijn _) -> false
+      | Lambda (Name (b, _), body) ->
+          b <> name && walk (under_fv || SSet.mem b fv) body
+      | Lambda (DeBruijn _, body) -> walk under_fv body
+      | Apply (f, x) -> walk under_fv f || walk under_fv x
+      | Delay t -> walk under_fv t
+      | Force t -> walk under_fv t
+      | Constant _ | Error | Builtin _ -> false
+    in
+    walk false term
+
+(** Capture-safe iff substituting [replacement] for [name] in [body]
+    cannot capture a free variable of [replacement] under a binder. *)
+let subst_is_safe name replacement body =
+  not (uplc_would_capture name replacement body)
+
+(** Builtins that abort the script when applied to out-of-domain
+    arguments (empty list, wrong Data tag, division by zero, malformed
+    key/point/length, out-of-range index, …). Moving an application of
+    one of these from an always-evaluated position to a conditionally-
+    evaluated one (under a Delay) — or vice versa — changes whether the
+    script aborts, so such terms are treated as non-total below. *)
+let builtin_may_fail = function
+  | DivideInteger | QuotientInteger | RemainderInteger | ModInteger
+  | ConsByteString | IndexByteString | IntegerToByteString
+  | TestBitByteString | WriteBitByteString | ReplicateByte
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
+  | VerifySchnorrSecp256k1Signature
+  | Bls12_381_G1_uncompress | Bls12_381_G2_uncompress
+  | Bls12_381_G1_hashToGroup | Bls12_381_G2_hashToGroup
+  | DecodeUtf8
+  | HeadList | TailList
+  | UnConstrData | UnMapData | UnListData | UnIData | UnBData -> true
+  | _ -> false
+
+(** Conservatively total: no [Error] and no possibly-failing builtin
+    anywhere in the term. A total term yields the same result whether
+    evaluated eagerly or lazily, so it is safe for an optimization to
+    move it across a Delay boundary. Over-approximates (an unapplied
+    failing builtin is itself a harmless value) — safe, since a false
+    "non-total" only declines a rewrite. *)
+let rec is_total = function
+  | Error -> false
+  | Builtin b -> not (builtin_may_fail b)
+  | Apply (f, x) -> is_total f && is_total x
+  | Lambda (_, body) -> is_total body
+  | Delay t -> is_total t
+  | Force t -> is_total t
+  | Var _ | Constant _ -> true
+
+(** Does [name] occur in a position that is always evaluated when the
+    enclosing term is evaluated? UPLC application is call-by-value, so
+    both sides of [Apply] and the body of [Force] are strict; [Delay]
+    and [Lambda] bodies are deferred and so are NOT strict. A strict
+    occurrence guarantees the bound value is evaluated, which makes it
+    sound to inline even a non-total value (its evaluation — and any
+    failure — happens regardless). *)
+let rec occurs_strict name = function
+  | Var (Name (s, _)) -> s = name
+  | Apply (f, x) -> occurs_strict name f || occurs_strict name x
+  | Force t -> occurs_strict name t
+  | Delay _ | Lambda _ | Var (DeBruijn _) | Constant _ | Error | Builtin _ -> false
+
 (** Compute the weight (node count) of a UPLC term.
     Used by beta_reduce to decide whether inlining multi-use arguments
     is profitable. *)
@@ -86,13 +177,24 @@ let rec beta_reduce = function
       let body' = beta_reduce body in
       let arg' = beta_reduce arg in
       let uses = count_name_uses name body' in
-      if uses >= 1 then
+      let var_name = match name with
+        | Name (n, _) -> n
+        | DeBruijn _ -> failwith "Beta reduction not supported for De Bruijn indices"
+      in
+      (* Soundness gates (in addition to the size-profitability check):
+         - Strictness: in strict UPLC the argument is evaluated eagerly
+           before the body runs. Inlining can move it under a Delay
+           (an if-branch), turning an unconditional evaluation into a
+           conditional one. For a non-total arg that changes whether the
+           script aborts, so only inline a non-total arg when at least
+           one use is strict (always evaluated), which keeps the
+           evaluation unconditional.
+         - Capture: uplc_subst does not alpha-rename, so refuse to
+           substitute when it would capture a free variable of arg'. *)
+      let strictness_ok = is_total arg' || occurs_strict var_name body' in
+      if uses >= 1 && strictness_ok && subst_is_safe var_name arg' body' then
         let w = term_weight arg' in
         if uses = 1 || is_inline_profitable ~weight:w ~uses then
-          let var_name = match name with
-            | Name (n, _) -> n
-            | DeBruijn _ -> failwith "Beta reduction not supported for De Bruijn indices"
-          in
           (* Inline: either single use or small enough arg that
              duplication is cheaper than the let-binding overhead.
              Don't recurse into the result — the fixpoint loop handles it. *)
@@ -100,7 +202,8 @@ let rec beta_reduce = function
         else
           Apply (Lambda (name, body'), arg')
       else
-        (* 0 uses — let dead binding elimination handle it *)
+        (* 0 uses, or inlining would be unsound (strictness/capture) —
+           leave the binding for dead-binding elimination to handle. *)
         Apply (Lambda (name, body'), arg')
   | Apply (f, arg) ->
       Apply (beta_reduce f, beta_reduce arg)
@@ -360,7 +463,15 @@ let rec float_lets_inward = function
            let then_uses = count_name_uses name then_br in
            let else_uses = count_name_uses name else_br in
            let cond_uses = count_name_uses name cond in
-           if cond_uses = 0 && then_uses > 0 && else_uses = 0 then
+           (* Floating the binding into a Delay'd branch defers the
+              argument's evaluation to when (and if) that branch is
+              forced. For a non-total argument that converts an
+              unconditional evaluation (and possible abort) into a
+              conditional one, changing semantics — so only float total
+              arguments. *)
+           if not (is_total arg') then
+             Apply (Lambda (name, body'), arg')
+           else if cond_uses = 0 && then_uses > 0 && else_uses = 0 then
              (* Used only in then-branch: float binding into Delay *)
              Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
                                   Delay (Apply (Lambda (name, then_br), arg'))),

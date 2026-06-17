@@ -15,15 +15,17 @@ Structural / dead-code / maintainability findings from the
 whole-codebase audit. Correctness findings live in
 `GAPS.md` ("## Code Audit (2026-06-17)").
 
-### AUDIT-C4 (structural) — optimized UPLC is never re-validated
+### AUDIT-C4 (structural) — optimized UPLC is never re-validated — **RESOLVED**
 
-`cabol.ml:438-480` runs `cps_validator` (pre-codegen) and
-`structural_validator` on the **pre-optimization** UPLC, then
-optimizes and writes output with no further validation. Any free
-variable / capture introduced by the aggressive passes (see
-GAPS AUDIT-C2/C3) ships silently. **Fix:** re-run
-`Structural_validator.validate_program_structure` on the
-post-optimization term before emitting. Cheap, high-value safety net.
+`cabol.ml` ran `cps_validator` (pre-codegen) and `structural_validator`
+on the **pre-optimization** UPLC, then optimized and wrote output with
+no further validation, so a structural defect from an optimizer bug
+(see GAPS AUDIT-C2/C3) could ship silently. **Fixed:** both `compile`
+paths now re-run `Structural_validator.validate_program_structure` on
+the post-optimization term and abort with a "compiler bug" diagnostic
+if it reports errors. (The `run`/`batch`/LSP paths still validate only
+pre-optimization; the deploy-artifact `compile` path is the one that
+matters and is now covered.)
 
 ### AUDIT-D1 (dead code) — unreachable paths in `codegen_textual.ml`
 
@@ -39,6 +41,16 @@ post-optimization term before emitting. Cheap, high-value safety net.
   `FstPair`/`SndPair` builtins to church-encoded lambda pairs — a
   type mismatch if ever reached. Prune; fix the misleading PVar
   "binds the value" comment while there.
+- **Update (2026-06-17):** the whole `TCase` family is now vestigial.
+  After the AUDIT-C1 rewrite, value-`EVALUATE` desugars to `if`-chains
+  and nothing constructs `TCase` from source any more (only
+  `transform_perform.ml` rebuilds an existing one during
+  substitution). The `TCase` codegen — including the `PVar`
+  always-true arm and the `VBool → EqualsByteString` placeholder
+  (was GAPS AUDIT-C5) — is therefore dead. Removing the `TCase` AST
+  node and its handlers is a clean follow-up (touches `ast`, codegen,
+  optimize, validator, field_analysis); left in place for now to keep
+  the C1 fix contained.
 
 ### AUDIT-D2 (quality) — `failwith` for user-reachable errors drops location
 

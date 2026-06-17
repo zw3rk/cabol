@@ -96,6 +96,42 @@ let rec is_pure = function
   | Force t -> is_pure t
   | Var _ | Constant _ | Builtin _ -> true
 
+(** Builtins that abort when applied to out-of-domain arguments. A
+    subterm applying one of these is not total: hoisting it to the
+    always-evaluated outermost scope could turn a conditional abort into
+    an unconditional one (a valid transaction wrongly rejected). Kept in
+    sync with [Optimize.builtin_may_fail]. *)
+let builtin_may_fail = function
+  | DivideInteger | QuotientInteger | RemainderInteger | ModInteger
+  | ConsByteString | IndexByteString | IntegerToByteString
+  | TestBitByteString | WriteBitByteString | ReplicateByte
+  | VerifyEd25519Signature | VerifyEcdsaSecp256k1Signature
+  | VerifySchnorrSecp256k1Signature
+  | Bls12_381_G1_uncompress | Bls12_381_G2_uncompress
+  | Bls12_381_G1_hashToGroup | Bls12_381_G2_hashToGroup
+  | DecodeUtf8
+  | HeadList | TailList
+  | UnConstrData | UnMapData | UnListData | UnIData | UnBData -> true
+  | _ -> false
+
+(** Conservatively total: no possibly-failing builtin anywhere. A total
+    term aborts on no input, so hoisting it to an always-evaluated scope
+    never adds an abort. Non-total terms are only hoisted when they
+    already occur on the program spine (see [apply_cse]). *)
+let rec is_total = function
+  | Error -> false
+  | Builtin b -> not (builtin_may_fail b)
+  | Apply (f, x) -> is_total f && is_total x
+  | Lambda (_, body) -> is_total body
+  | Delay t -> is_total t
+  | Force t -> is_total t
+  | Var _ | Constant _ -> true
+
+module TermSet = Set.Make (struct
+  type t = term
+  let compare = compare_term
+end)
+
 (** Estimate the "weight" of a term (rough node count).
     Only share terms above a minimum weight threshold to avoid overhead
     from sharing tiny expressions where the let-binding costs more than
@@ -144,6 +180,26 @@ let normalize_term term =
     | t -> t
   in
   go [] term
+
+(** Normalized forms of subterms that lie on the program "spine": the
+    positions reached from the validator body through strict
+    constructors only (Apply operands/functions and Force bodies), after
+    stripping the leading parameter lambdas — i.e. positions evaluated
+    in every execution. Delay and (inner) Lambda bodies are deferred and
+    so are excluded. A non-total candidate is safe to hoist only if it
+    occurs here, because then it is already evaluated unconditionally. *)
+let spine_norms term =
+  let rec strip = function Lambda (_, b) -> strip b | t -> t in
+  let acc = ref TermSet.empty in
+  let rec walk t =
+    acc := TermSet.add (normalize_term t) !acc;
+    match t with
+    | Apply (f, x) -> walk f; walk x
+    | Force t -> walk t
+    | Delay _ | Lambda _ | Var _ | Constant _ | Error | Builtin _ -> ()
+  in
+  walk (strip term);
+  !acc
 
 (** Replace shared subterms with variable references and wrap in let-bindings.
 
@@ -195,6 +251,19 @@ let apply_cse term =
   let candidates =
     TermMap.filter (fun _norm (_count, orig) ->
       NameSet.subset (free_vars orig) program_fvs
+    ) candidates
+  in
+  (* Strictness-safety: a candidate is hoisted to the always-evaluated
+     outermost scope. For a non-total candidate (one that can abort,
+     e.g. a UnConstrData/headList ScriptContext-access chain) that is
+     only sound if it is already evaluated on every execution — i.e. it
+     occurs on the program spine. Otherwise hoisting could turn a
+     conditional abort into an unconditional one and reject a valid
+     transaction. Total candidates are always safe. *)
+  let spine = spine_norms term in
+  let candidates =
+    TermMap.filter (fun norm (_count, orig) ->
+      is_total orig || TermSet.mem norm spine
     ) candidates
   in
   if TermMap.is_empty candidates then

@@ -1,9 +1,10 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-17 (deep code audit added a new findings
-> section — see "## Code Audit (2026-06-17)" below. The pre-audit
-> snapshot claim of "no open CRITICAL/HIGH items" no longer holds:
-> AUDIT-C1 is a HIGH wrong-code bug.)
+> Last updated: 2026-06-17 (deep code audit + remediation. All audit
+> correctness findings AUDIT-C1/C2/C3/C5 are now **RESOLVED** — see
+> "## Code Audit (2026-06-17)". The two pre-audit LOW items
+> (GAP-L10B, DEBT-D2) remain deferred by explicit decision; rationale
+> recorded under "Snapshot".)
 
 ## Severity Levels
 
@@ -21,14 +22,25 @@ COMPUTE direct-assignment unwrap bug surfaced in QW3 was
 "nested arithmetic parser limit" turned out **not to exist**
 on investigation (commit `42103e4`) and was a memory artifact.
 
-Active open items (none currently CRITICAL or HIGH):
+The 2026-06-17 audit's correctness findings (AUDIT-C1/C2/C3/C5) are
+**RESOLVED** (see the audit section below). No CRITICAL/HIGH/MEDIUM
+items remain open.
+
+Deferred by explicit decision (LOW, no current consumer — left open
+intentionally, not by oversight):
 
   - **LOW — GAP-L10B** — optional intra-statement/token-level
     source-map precision. The repeated-identifier-across-statements
     case is resolved by use-site queues; this remaining refinement
     would distinguish multiple uses of the same identifier inside
-    one statement if an editor workflow needs it.
-  - **LOW — DEBT-D2** — desugaring pass refactor.
+    one statement. **Deferred:** requires threading a loc onto every
+    CPS `TVar` at construction (high-volume, churns every golden map)
+    for zero current benefit — no editor "go to references" workflow
+    consumes it yet. Revisit when one does.
+  - **LOW — DEBT-D2** — desugaring pass refactor. **Deferred:** a
+    major architectural change (a new stage between parse and CPS)
+    with low value; the CPS transform already handles the lowering it
+    would centralize. Tracked in `DEBT.md`.
 
 Recently shipped (was MEDIUM):
 
@@ -50,70 +62,87 @@ Recently shipped (was MEDIUM):
 
 ## Code Audit (2026-06-17)
 
-Whole-codebase audit. Build clean, all dune tests green, no
-`Obj.magic`, counter-reset complete across CLI+LSP. Correctness
-findings below (structural / dead-code / maintainability findings
-are in `DEBT.md`: AUDIT-C4, AUDIT-D1, AUDIT-D2, AUDIT-M1/M2/M3).
+Whole-codebase audit + remediation. Build clean, all dune tests
+green, no `Obj.magic`, counter-reset complete across CLI+LSP.
+Correctness findings below are **RESOLVED**; structural / dead-code /
+maintainability findings are in `DEBT.md` (AUDIT-C4 resolved;
+AUDIT-D1/D2/M1/M2/M3 open).
 
-### AUDIT-C1 (HIGH) — `EVALUATE <expr> WHEN <identifier>` compiles to an unconditional match
+Validation after remediation: `dune build @runtest` green
+(determinism / O1–O3 idempotence / totality), and the pluc
+accept/reject integration went 621→**622** passed with the same 62
+pre-existing "Expected bytestring constant" failures (a separate
+pluc-side issue, unaffected) — i.e. no regressions, +1 for the new
+`evaluate_fallthrough_test`.
 
-Reachable wrong-code bug. `transform_evaluate.ml:65` lowers an
-identifier WHEN-object to `PVar (fresh_var id)`; codegen
-(`codegen_textual.ml:409-412`) compiles `PVar` to
-`(Constant (Bool true))` — an always-true match — and never
-compares the subject to the identifier's value (the binder is also
-never bound; the "binds the value" comment is false). In a value
-`EVALUATE`, the first identifier WHEN branch therefore wins
-regardless of the subject. Reachable because `parser.mly:1419-1423`
-declares `operand` before `condition` in `value_or_condition`, so a
-bare identifier resolves to `ValueCond(OpIdentifier)` → `PVar`.
-Not currently triggered by the corpus (everything uses
-`EVALUATE TRUE` + level-88 names, or literal/integer WHEN values).
-**Fix:** lower identifier WHEN-objects to an equality test against
-the identifier's value, or reject with a located diagnostic.
+### AUDIT-C1 (HIGH) — non-`TRUE` `EVALUATE` only honoured its first Condition/Range clause — **RESOLVED**
 
-### AUDIT-C2 (MEDIUM, latent; security-relevant if triggered) — strictness-changing optimizations on partial builtins
+The value-`EVALUATE` lowering encoded each WHEN clause as a `TCase`
+arm. Condition and RangeCond arms were `PWildcard` arms guarded by an
+inner `IF` — but a `PWildcard` arm always "matches" in the `TCase`
+codegen, so the **first** such arm was terminal and every later WHEN
+clause (and WHEN OTHER) was dead. Confirmed empirically:
+`evaluate_range_test` kept only the first of three ranges at O3 (the
+others were folded away as dead `IfThenElse true` else-branches).
+The separately-flagged `ValueCond(OpIdentifier)` → always-true `PVar`
+path turned out to be **unreachable** — the parser routes a bare
+identifier WHEN to `Condition(CondIdentifier)`, not
+`ValueCond(OpIdentifier)` — so that branch was dead code.
 
-The optimizer moves partial builtins (`UnIData`, `UnConstrData`,
+**Fix:** `transform_evaluate.ml` now desugars the whole non-`TRUE`
+`EVALUATE` into a fall-through `if`-chain, synthesizing
+`<subject> <cmp> <object>` conditions and delegating to
+`transform_condition` (reusing its integer/bytestring/TxOutRef
+dispatch, LINKAGE unwrap, Bool short-circuit, and `CondAnd` for
+ranges). Every clause now falls through to the next on no-match.
+`TCase` is no longer produced from any source construct.
+Regression: `test/contracts/evaluate_fallthrough_test.cabol` +
+pluc case 26b (SUBJECT=15 must hit the second range and reject).
+
+### AUDIT-C2 (MEDIUM) — strictness-changing optimizations on partial builtins — **RESOLVED**
+
+The O2/O3 passes moved partial builtins (`UnIData`, `UnConstrData`,
 `headList`/`tailList`, `divideInteger`, …) across thunk boundaries
-with no totality guard:
-- `uplc/optimize.ml:352-375` (`float_lets_inward`) *deliberately*
-  floats a let-bound `arg'` into a `Delay`'d if-branch with no
-  purity check → an always-failing (reject) computation becomes
-  conditionally-evaluated → can flip to **accept invalid**.
-- `uplc/optimize.ml:84-104` (`beta_reduce`) inlines into `Delay`
-  subterms with no purity guard (same risk).
-- `uplc/cse.ml:91-97` (`is_pure`) only excludes `Error` nodes, so
-  partial builtins are hoisted to the unconditional outermost scope
-  → over-strict → can **reject valid**.
+with no totality guard, which could convert an unconditional abort
+into a conditional one (or vice versa).
 
-Mechanism observed: `arithmetic_proper` on `(con data (Constr 0 []))`
-rejects at both O0 and O3 but via different failing builtins
-(`headList` vs `tailList`). Accept/reject preserved on the tested
-corpus; untested code shapes carry the risk. **Fix:** add an
-`is_total` predicate (excludes partial builtins) and gate CSE
-hoisting / float-inward / beta-into-`Delay` on it.
+**Fix:** added a conservative `is_total` predicate (no `Error`, no
+possibly-failing builtin — `builtin_may_fail`) in both
+`uplc/optimize.ml` and `uplc/cse.ml`, and gated:
+- `float_lets_inward` — only floats a binding into a `Delay`'d branch
+  when the argument `is_total`.
+- `beta_reduce` — only inlines a non-total argument when at least one
+  use is strict (`occurs_strict`, i.e. always evaluated), so the
+  evaluation stays unconditional.
+- `apply_cse` — a non-total candidate is only hoisted to the
+  outermost scope when it already occurs on the program **spine**
+  (`spine_norms`: positions reached through strict constructors after
+  stripping the leading parameter lambdas), so hoisting never adds an
+  abort. This preserves the primary CSE benefit (ScriptContext access
+  chains, which sit on the spine). O3 size cost is small (e.g.
+  `arithmetic_proper` 1879→2061 bytes).
 
-### AUDIT-C3 (MEDIUM, latent) — capture-unsafe substitution in both optimizer stages
+### AUDIT-C3 (MEDIUM) — capture-unsafe substitution in both optimizer stages — **RESOLVED**
 
-`cps/optimize.ml:substitute` (O1 `:267`, O3 `:495`) and
-`uplc/optimize.ml:uplc_subst` (used by `beta_reduce`) are naive
-substitutions: they handle shadowing of the substituted name but
-never alpha-rename to avoid capturing free variables of the
-replacement. Correctness rests entirely on global name-freshness,
-which holds for synthesized names but not for user/LINKAGE names —
-those can appear bound in nested scopes after paragraph inlining
-(GAP-N4) or loop-accumulator threading. No safety net catches an
-introduced capture (see DEBT AUDIT-C4). **Fix:** capture-avoiding
-substitution, or assert binder/replacement-FV disjointness.
+`cps/optimize.ml:substitute` and `uplc/optimize.ml:uplc_subst` are
+naive (non-alpha-renaming) substitutions.
 
-### AUDIT-C5 (LOW) — `EVALUATE x WHEN TRUE/FALSE` Bool-comparison placeholder
+**Fix:** added free-variable + binder analysis and a capture guard to
+both stages (`substitution_is_safe` / `subst_is_safe`,
+`cont_inline_is_safe`). Every value-substitution, single-use inline,
+and continuation-inline site is now gated: substitution proceeds only
+when no binder in the target scope collides with a free variable of
+the replacement; otherwise the binding is kept intact. No new
+counters → determinism preserved (verified by the property suite).
 
-`transform_evaluate.ml:74` emits `PValue (VBool b)`;
-`codegen_textual.ml:429-436` compares booleans with
-`EqualsByteString` (documented placeholder). A real Bool scrutinee
-yields a runtime type mismatch / wrong result. **Fix:** lower Bool
-equality via `IfThenElse`, or reject.
+### AUDIT-C5 (LOW) — `EVALUATE x WHEN TRUE/FALSE` Bool-comparison placeholder — **RESOLVED**
+
+The buggy path was the `TCase` codegen's `VBool → EqualsByteString`
+placeholder. With AUDIT-C1's rewrite, value-`EVALUATE` no longer
+emits `TCase`; Bool-literal WHEN objects now route through
+`transform_condition`'s Bool-literal short-circuit (`X iff true`),
+which is correct. The `TCase` Bool placeholder is now unreachable
+(`TCase` is vestigial — see DEBT AUDIT-D1).
 
 ---
 

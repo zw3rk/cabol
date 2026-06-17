@@ -401,6 +401,16 @@ echo "26. wide_integer_test (S9(36) round-trip)"
 DUMMY_CTX_WI=$(build_spending_ctx "Constr 0 [I 0]" "$(build_txinfo "List []" "" "List []" "Map []")")
 run_test "valid: (10^18-1)^2 / (10^18-1) = 10^18-1" "$GOLDEN_DIR/wide_integer_test.uplc" "$DUMMY_CTX_WI" true
 
+# --- Test 26b: evaluate_fallthrough_test (non-TRUE EVALUATE fall-through) ---
+# Regression for the value-EVALUATE clause-terminality bug: every
+# Condition/RangeCond WHEN arm used to be terminal, so only the first
+# was honoured. SUBJECT = 15 (WS const) must hit the SECOND range
+# (10 THRU 19) and REJECT; pre-fix it fell through to ACCEPT.
+echo ""
+echo "26b. evaluate_fallthrough_test (EVALUATE range fall-through)"
+DUMMY_CTX_EF=$(build_spending_ctx "Constr 0 [I 0]" "$(build_txinfo "List []" "" "List []" "Map []")")
+run_test "invalid: SUBJECT=15 hits second range (10 THRU 19) -> reject" "$GOLDEN_DIR/evaluate_fallthrough_test.uplc" "$DUMMY_CTX_EF" false
+
 # --- Test 27: amm_demo (constant-product AMM swap math) ---
 # Stage-1 datum-only AMM. Datum is (reserve_A, reserve_B). Redeemer
 # is (direction, input, min_output, proposed_new_A, proposed_new_B).

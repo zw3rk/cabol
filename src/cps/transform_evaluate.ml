@@ -51,106 +51,51 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
     in
     build_chain when_clauses
   else
-    (* Resolve expr through transform_identifier so LINKAGE subordinate
-       fields (e.g. SCORE OF TEST-DATUM) produce proper TSelect chains
-       instead of unbound bare TVar references. *)
-    let expr_term = Transform_expr.transform_identifier ctx expr in
-    let cases =
-      List.map
-        (fun (value_or_cond, stmts) ->
-          match value_or_cond.node with
-          | ValueCond op ->
-              let pattern =
-                match op with
-                | OpIdentifier id -> PVar (fresh_var id)
-                | OpLiteral s ->
-                    (* EVALUATE <id> WHEN "STR" compares against
-                       a bytestring field (PIC X). Emit VByteString
-                       so the constant type matches what the
-                       scrutinee field carries, mirroring the
-                       CondIdentifier 88-level VALUE fix. *)
-                    PValue (VByteString (Bytes.of_string s))
-                | OpInteger n -> PValue (VInt n)
-                | OpBool b -> PValue (VBool b)
-                | OpArrayAccess _ ->
-                    Error.raise (UnsupportedPattern "Array access")
-                | OpQualified _ ->
-                    Error.raise (UnsupportedPattern "Qualified references")
-                | OpQualifiedMulti _ ->
-                    Error.raise (UnsupportedPattern "Multi-level qualified references")
-                | OpQualifiedArray _ ->
-                    Error.raise (UnsupportedPattern "Qualified array access")
-                | OpFunctionCall _ ->
-                    Error.raise (UnsupportedPattern "Function calls")
-              in
-              (pattern, transform_stmts ctx stmts)
-          | Condition cond ->
-              ( PWildcard,
-                TIf
-                  ( Transform_expr.transform_condition ctx cond,
-                    transform_stmts ctx stmts,
-                    mk_value VUnit ) )
-          | RangeCond (low, high) ->
-              let low_term = Transform_expr.transform_operand ctx low in
-              let high_term = Transform_expr.transform_operand ctx high in
-              let low_var = fresh_var "range_lo" in
-              let high_var = fresh_var "range_hi" in
-              let ge_var = fresh_var "ge_lo" in
-              let le_var = fresh_var "le_hi" in
-              let k_ge = fresh_cont "range_ge" in
-              let k_le = fresh_cont "range_le" in
-              (* Check if EVALUATE subject is a LINKAGE field needing UnIData.
-                 LINKAGE fields are Data values; PLte requires native integers. *)
-              let expr_needs_unwrap =
-                Field_resolver.find_field_hierarchical
-                  ctx.linkage_records ctx.linkage_param_names expr <> None
-              in
-              let subj_var = fresh_var "eval_subj" in
-              ( PWildcard,
-                TLet (subj_var, expr_term,
-                  Transform_expr.maybe_unwrap_int expr_needs_unwrap subj_var
-                    (fun subj_ref ->
-                      TLet (low_var, low_term,
-                        TLet (high_var, high_term,
-                          TLetCont (k_ge, [ge_var],
-                            TLetCont (k_le, [le_var],
-                              TIf (TVar ge_var,
-                                TIf (TVar le_var,
-                                  transform_stmts ctx stmts,
-                                  mk_value VUnit),
-                                mk_value VUnit),
-                              TPrimApp (PLte, [TVar subj_ref; TVar high_var], k_le)),
-                            TPrimApp (PLte, [TVar low_var; TVar subj_ref], k_ge)))))) ))
-        when_clauses
+    (* EVALUATE <expr> WHEN <value | low THRU high | condition> ...
+       Desugared into a fall-through if-chain. Each WHEN selection
+       object becomes a `<expr> <cmp> <object>` condition handed to
+       [transform_condition], which already performs the full type
+       dispatch (integer vs bytestring vs TxOutRef equality, LINKAGE
+       Data unwrapping, and the Bool-literal short-circuit) and reuses
+       it for range bounds via CondAnd.
+
+       This replaces the earlier TCase encoding. That encoding had two
+       defects: an identifier selection object compiled to an
+       unconditional PVar match (it was never compared against the
+       subject), and every PWildcard-guarded clause (Condition /
+       RangeCond) was terminal — once reached it always "matched", so
+       only the first such clause was ever honoured and the remaining
+       WHEN clauses (and WHEN OTHER) were dead. The if-chain makes
+       every clause fall through to the next on no-match. *)
+    let ae op = { node = AEOperand op; loc = dummy_loc } in
+    let subject = OpIdentifier expr in
+    let compare cmp value_op =
+      { node = CondCompare (ae subject, cmp, ae value_op); loc = dummy_loc }
     in
-    let default = Option.map (transform_stmts ctx) when_other in
-    (* When the scrutinee is a LINKAGE field, transform_identifier
-       returns the Data field-access chain — but the PValue
-       patterns produced above are native (VInt / VByteString /
-       VBool) and the TCase codegen compares with native primops
-       (EqualsInteger / EqualsByteString). Unwrap the scrutinee
-       with PUnIData / PUnBData based on its PIC so the native
-       equality applies. Non-LINKAGE scrutinees (WS variables)
-       are already native and pass through unchanged. *)
-    let scrutinee_is_linkage =
-      Field_resolver.find_field_hierarchical
-        ctx.linkage_records ctx.linkage_param_names expr <> None
+    (* Turn a WHEN selection object into the condition under which the
+       clause body runs. A literal/identifier value compares for
+       equality; a range desugars to `subject >= low AND
+       subject <= high`; an explicit condition passes through. *)
+    let clause_condition (value_or_cond : value_or_condition node) =
+      match value_or_cond.node with
+      | ValueCond op -> compare Equal op
+      | Condition cond -> cond
+      | RangeCond (low, high) ->
+          { node = CondAnd (compare NotLessThan low, compare NotGreaterThan high);
+            loc = dummy_loc }
     in
-    let final_scrutinee =
-      if not scrutinee_is_linkage then expr_term
-      else
-        let pic = Transform_expr.find_pic ctx expr in
-        let is_bs =
-          match pic with
-          | Some p ->
-              let has c = String.contains p c in
-              has 'X' || has 'x' || has 'A' || has 'a'
-          | None -> false
-        in
-        let primop = if is_bs then PUnBData else PUnIData in
-        let unwrap_var = fresh_var "eval_unwrap" in
-        let k = fresh_cont "eval_uw" in
-        TLetCont (k, [unwrap_var], TVar unwrap_var,
-          TPrimApp (primop, [expr_term], k))
+    let default =
+      match when_other with
+      | Some stmts -> transform_stmts ctx stmts
+      | None -> mk_value VUnit
     in
-    TCase (final_scrutinee, cases, default)
+    let rec build_chain = function
+      | [] -> default
+      | (value_or_cond, stmts) :: rest ->
+          TIf (
+            Transform_expr.transform_condition ctx (clause_condition value_or_cond),
+            transform_stmts ctx stmts,
+            build_chain rest
+          )
+    in
+    build_chain when_clauses
