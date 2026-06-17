@@ -85,15 +85,25 @@ Blaster changelog (one ~800-line paragraph) with the status
 snapshot buried at the top. Trim to a real status matrix; move the
 narrative into the `SESSION-*` handoff docs.
 
-### AUDIT-M3 (testing) — aggressive optimizer passes lack a semantic safety net
+### AUDIT-M3 (testing) — aggressive optimizer passes lacked a semantic safety net — **RESOLVED**
 
-Golden source-map tests run at O1 only; pluc accept/reject covers
-O1/O3 over ~50 corpus contracts; `bench-opt-levels` covers O0/O1/O3
-for cost only. The riskiest passes (GAPS AUDIT-C2/C3 — beta, CSE,
-float-inward, forced-builtin hoist) thus have no golden coverage and
-only contract-specific semantic coverage. Add a property-based
-O0-vs-O3 semantic differential (compile the corpus at both levels,
-compare pluc accept/reject on shared fixtures).
+The pluc accept/reject suite ran only at O1 (`test_o3_correctness.sh`
+smoke-compiled at O3 but then ran the O1 suite, so it never actually
+exercised O3 accept/reject). **Fixed:** the pluc integration's compile
+opt level is now parameterized via `OPT_LEVEL` (default 1), and
+`scripts/test_opt_differential.sh` (`make test-opt-differential`) reruns
+the SAME labelled valid/invalid ScriptContext fixtures at two opt levels
+and asserts the per-test accept/reject outcome is identical between them.
+Default is **O1-vs-O3**: O1 runs none of the aggressive passes, so the
+O1↔O3 delta is exactly those passes (GAPS AUDIT-C2/C3 — beta, CSE,
+float-inward, forced-builtin hoist), and O1 UPLC stays small enough to
+evaluate quickly; `LO=0` selects a full (much slower) O0-vs-O3 run. The
+script reverts the golden/example artifacts the suite regenerates at each
+level. A pure generic-input differential was tried first and rejected: on
+inputs that are not valid ScriptContexts, O0 eagerly destructures and
+faults while O3 dead-code-eliminates the unused destructuring, producing
+benign `O0=err / O3=ok` divergences — so a sound differential must use the
+shared fixtures, as M3 specified.
 
 ## Dead Code
 

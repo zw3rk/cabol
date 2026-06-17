@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Opt-level accept/reject differential (AUDIT-M3).
+#
+# The pluc accept/reject integration suite (test_pluc_integration.sh) runs
+# its labelled valid/invalid ScriptContext fixtures at -O1 by default. The
+# aggressive optimizer passes (beta reduction, CSE, let-floating,
+# forced-builtin hoisting) run only at O2/O3 and previously had no semantic
+# safety net at those levels. This differential reruns the SAME shared
+# fixtures at two opt levels (default LO=1 vs HI=3) and asserts the per-test
+# accept/reject outcome is identical between them.
+#
+# Default is O1-vs-O3: O1 runs none of the aggressive passes, so the O1↔O3
+# delta IS exactly those passes — the class of bug AUDIT-C2/C3 guard against —
+# and O1 UPLC is small enough to evaluate quickly. Set LO=0 for a full
+# O0-vs-O3 differential (much slower: O0 UPLC is unoptimized and large).
+#
+# Because the fixtures are real ScriptContexts labelled with their expected
+# outcome, agreement across levels proves the optimizer preserves intended
+# accept/reject semantics.
+#
+# The suite recompiles its golden .uplc artifacts at the chosen opt level, so
+# this script reverts those regenerated artifacts after each run to leave the
+# working tree as it found it.
+
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+LO="${LO:-1}"
+HI="${HI:-3}"
+
+# Per-test outcome lines (normalized "PASS <name>" / "FAIL <name>") for one
+# opt level. ANSI colours stripped; the expected-failure suffix dropped so
+# only the name + outcome remain.
+outcomes_at() {
+  local lvl="$1"
+  # Run the suite directly — this script is expected to be invoked inside
+  # `nix develop` (the make target ensures it). The suite still wraps each
+  # compile in its own `nix develop -c`, which dominates runtime.
+  OPT_LEVEL="$lvl" bash scripts/test_pluc_integration.sh 2>/dev/null \
+    | sed 's/\x1b\[[0-9;]*m//g' \
+    | grep -oE '^[[:space:]]*(PASS|FAIL) .*' \
+    | sed 's/^[[:space:]]*//; s/ (expected failure)//'
+  # Revert artifacts the suite regenerated at this opt level.
+  git checkout -- test/golden examples >/dev/null 2>&1 || true
+}
+
+echo "Differential: running the pluc accept/reject suite at -O$LO and -O$HI..."
+lo=$(outcomes_at "$LO")
+hi=$(outcomes_at "$HI")
+
+echo "  -O$LO: $(printf '%s\n' "$lo" | grep -c '^PASS') pass / $(printf '%s\n' "$lo" | grep -c '^FAIL') fail"
+echo "  -O$HI: $(printf '%s\n' "$hi" | grep -c '^PASS') pass / $(printf '%s\n' "$hi" | grep -c '^FAIL') fail"
+
+diff_out=$(diff <(printf '%s\n' "$lo") <(printf '%s\n' "$hi") || true)
+if [ -z "$diff_out" ]; then
+  echo "✅ -O$LO and -O$HI agree on accept/reject for every fixture."
+  exit 0
+else
+  echo "❌ Accept/reject diverges between -O$LO and -O$HI:"
+  printf '%s\n' "$diff_out"
+  exit 1
+fi

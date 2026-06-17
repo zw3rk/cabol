@@ -208,6 +208,10 @@ test-o3-correctness: ## Verify O3 optimizations preserve accept/reject behavior
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_o3_correctness.sh
 
+test-opt-differential: ## O1-vs-O3 accept/reject differential over the shared pluc fixtures (LO=0 for O0); AUDIT-M3
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@./scripts/test_opt_differential.sh
+
 test-blueprints: ## Generate + parse-validate CIP-57 blueprints for every contract
 	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
 	@./scripts/test_blueprints.sh
