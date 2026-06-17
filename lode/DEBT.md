@@ -107,30 +107,24 @@ shared fixtures, as M3 specified.
 
 ## Dead Code
 
-### Stale Test Files
+### Stale Test Files (Resolved)
 
-4 `.ml` files in `test/` are not referenced by any `dune` file:
+The 4 unreferenced `.ml` files (`debug_parse.ml`, `test_paren_lexer.ml`,
+`test_parser_fix.ml`, `trace_parser.ml`) were deleted in the 2026-05 cleanup.
 
-| File | Lines | Notes |
-|------|-------|-------|
-| `test/debug_parse.ml` | ~50 | Ad-hoc parse debugging script |
-| `test/test_paren_lexer.ml` | ~30 | Parenthesization lexer experiment |
-| `test/test_parser_fix.ml` | ~40 | Parser fix verification |
-| `test/trace_parser.ml` | ~60 | Parser trace output |
+The 6 manual-only `(executable)` debug targets in `test/dune`
+(`debug_lexer`, `test_lexer_debug`, `test_parser_debug`,
+`test_parser_raw`, `test_with_all_divisions`, `test_level88_debug`) —
+which compiled but never ran in any `(test)` stanza — were **deleted
+2026-06-17** along with their `.ml` files. `test/dune` now contains only
+`(test)` stanzas; the parser/lexer behavior those tools spot-checked is
+covered by the real `(test)` suite (`test_pic_parsing`, `test_parser`,
+`test_features`, …). Build + `@runtest` green afterwards.
 
-Additionally, 6 compiled `(executable)` targets in `test/dune` exist as debug tools
-that never run automatically (`debug_lexer`, `test_lexer_debug`, `test_parser_debug`,
-`test_parser_raw`, `test_with_all_divisions`, `test_level88_debug`). These compile
-but are not `(test)` stanzas — they require manual invocation.
+### LSP Analysis Engine Dead Code (Resolved)
 
-**Recommendation:** Delete the 4 stale files. Convert useful debug executables to
-proper `(test)` stanzas or delete if superseded.
-
-### LSP Analysis Engine Dead Code
-
-`src/lsp/analysis_engine.ml` (279 lines) references non-existent type constructors
-(TInt, TBool, EVar, EInt, SLet, etc.) — remnants of a failed refactoring. The module
-compiles but these code paths are unreachable. Should be rewritten or deleted.
+`src/lsp/analysis_engine.ml` was deleted in the 2026-05 cleanup
+(confirmed absent 2026-06-17).
 
 ---
 

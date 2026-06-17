@@ -20,40 +20,10 @@
  (libraries cabol_parser cabol_common cabol_uplc ounit2)
  (modules test_phase6))
 
-(executable
- (name test_lexer_debug)
- (libraries cabol_parser)
- (modules test_lexer_debug))
-
-(executable
- (name test_parser_debug)
- (libraries cabol_parser cabol_common)
- (modules test_parser_debug))
-
-(executable
- (name test_parser_raw)
- (libraries cabol_parser cabol_common)
- (modules test_parser_raw))
-
-(executable
- (name test_with_all_divisions)
- (libraries cabol_parser cabol_common)
- (modules test_with_all_divisions))
-
 (test
  (name test_search)
  (libraries cabol_parser cabol_common cabol_cps ounit2)
  (modules test_search))
-
-(executable
- (name debug_lexer)
- (libraries cabol_parser)
- (modules debug_lexer))
-
-(executable
- (name test_level88_debug)
- (libraries cabol_parser)
- (modules test_level88_debug))
 
 (test
  (name test_call_statement)
