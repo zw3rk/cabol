@@ -1480,7 +1480,7 @@ let search_table_value_diagnostic loc table_name reason =
 let static_occurs_array_diagnostic loc table_name reason =
   diagnostic Error loc "MIDNIGHT-ARRAY-001"
     (Printf.sprintf
-       "OCCURS table access %s(...) under MIDNIGHT-ZKIR-V1 currently lowers only local static element values: %s."
+       "OCCURS table access %s(...) under MIDNIGHT-ZKIR-V1 requires finite materialized local element values: %s."
        table_name reason)
 
 let inspect_static_diagnostic loc message =
@@ -2962,6 +2962,82 @@ let mutable_local_snapshot_source env declarations loc target_decl index source
             ] )
   | _ -> None
 
+type occurs_assignment_index =
+  | StaticIndex of int
+  | DynamicIndex of operand
+  | InvalidIndex of string
+
+type occurs_assignment_value =
+  | AssignmentValue of operand * statement list
+  | AssignmentValueSkipped
+  | AssignmentValueError of string
+
+let occurs_assignment_value env declarations loc decl snapshot_index source
+    source_expr source_private =
+  if source_private then
+    AssignmentValueError "the source is witness-tainted or otherwise private"
+  else
+    match materialized_operand_for_decl env declarations decl source with
+    | Some value -> AssignmentValue (value, [])
+    | None -> (
+        match
+          mutable_local_snapshot_source env declarations loc decl snapshot_index
+            source source_expr
+        with
+        | Some (value, stmts) -> AssignmentValue (value, stmts)
+        | None ->
+            AssignmentValueError
+              "the assigned value is not a static/default, stable public runtime value, or snapshot-compatible local value compatible with the table element type")
+
+let dynamic_occurs_assignment_for_decl env declarations loc display_name
+    (decl : declaration) binding index source_value source_stmts =
+  let value_result =
+    match static_occurs_values_for_decl env declarations decl binding with
+    | Some values -> `Values values
+    | None ->
+        `Diagnostics
+          [
+            static_occurs_array_diagnostic loc display_name
+              "not every occurrence has a materialized value for dynamic assignment";
+          ]
+  in
+  match value_result with
+  | `Diagnostics diags -> ([], diags)
+  | `Values values ->
+      let index_expr = expression_of_operand declarations index in
+      let guard =
+        dynamic_occurs_range_guard loc display_name index_expr
+          binding.occurs_count
+      in
+      let source_expr =
+        expression_of_operand_with_type declarations decl.value_type.compact_type
+          source_value
+      in
+      let slot_assignment (slot, old_value) =
+        let old_expr =
+          expression_of_operand_with_type declarations decl.value_type.compact_type
+            old_value
+        in
+        let snapshot_name = fresh_occurs_snapshot_name env decl slot in
+        let snapshot_expr = expression snapshot_name snapshot_name in
+        let selected =
+          expression
+            (Printf.sprintf "%s(%s) dynamic assignment slot %d" display_name
+               index_expr.source slot)
+            (Printf.sprintf "(%s == %d ? %s : %s)" index_expr.compact slot
+               source_expr.compact old_expr.compact)
+        in
+        install_static_array_value env decl slot (OpIdentifier snapshot_name);
+        Assign
+          {
+            target = snapshot_expr;
+            source = selected;
+            disclosure = false;
+            loc;
+          }
+      in
+      (source_stmts @ [ guard ] @ List.map slot_assignment values, [])
+
 let lower_static_occurs_assignment_for_decl env declarations loc display_name
     (decl : declaration) binding indices source source_expr source_private
     existing_diagnostics =
@@ -2969,14 +3045,14 @@ let lower_static_occurs_assignment_for_decl env declarations loc display_name
         match indices with
         | [ index ] -> (
             match static_integer_of_operand_now env declarations index with
-            | Some n when n >= 1 && n <= binding.occurs_count -> `Index n
+            | Some n when n >= 1 && n <= binding.occurs_count -> StaticIndex n
             | Some n ->
-                `Reason
+                InvalidIndex
                   (Printf.sprintf
                      "index %d is outside the declared 1..%d range" n
                      binding.occurs_count)
-            | None -> `Reason "the index is not a static integer")
-        | _ -> `Reason "exactly one static index is required"
+            | None -> DynamicIndex index)
+        | _ -> InvalidIndex "exactly one static index is required"
       in
       let storage_diags =
         match decl.storage with
@@ -2989,56 +3065,48 @@ let lower_static_occurs_assignment_for_decl env declarations loc display_name
             ]
       in
       let value_result =
-        if source_private then
-          `Value_error "the source is witness-tainted or otherwise private"
-        else
-          match index_result with
-          | `Reason _ -> `Value_skipped
-          | `Index index -> (
-              match materialized_operand_for_decl env declarations decl source with
-              | Some value -> `Value (value, [])
-              | None -> (
-                  match
-                    mutable_local_snapshot_source env declarations loc decl index
-                      source source_expr
-                  with
-                  | Some (value, stmts) -> `Value (value, stmts)
-                  | None ->
-                      `Value_error
-                        "the assigned value is not a static/default, stable public runtime value, or snapshot-compatible local value compatible with the table element type"))
+        match index_result with
+        | InvalidIndex _ -> AssignmentValueSkipped
+        | StaticIndex index ->
+            occurs_assignment_value env declarations loc decl index source
+              source_expr source_private
+        | DynamicIndex _ ->
+            occurs_assignment_value env declarations loc decl 0 source
+              source_expr source_private
       in
       if existing_diagnostics = [] && storage_diags = [] then
         match (index_result, value_result) with
-        | `Index index, `Value (value, stmts) ->
+        | StaticIndex index, AssignmentValue (value, stmts) ->
             install_static_array_value env decl index value;
             (stmts, [])
+        | DynamicIndex index, AssignmentValue (value, stmts) ->
+            dynamic_occurs_assignment_for_decl env declarations loc display_name
+              decl binding index value stmts
         | _ ->
             let index_diags =
               match index_result with
-              | `Index _ -> []
-              | `Reason reason ->
+              | StaticIndex _ | DynamicIndex _ -> []
+              | InvalidIndex reason ->
                   [ static_occurs_array_diagnostic loc display_name reason ]
             in
             let value_diags =
               match value_result with
-              | `Value _ -> []
-              | `Value_skipped -> []
-              | `Value_error reason ->
+              | AssignmentValue _ | AssignmentValueSkipped -> []
+              | AssignmentValueError reason ->
                   [ static_occurs_array_diagnostic loc display_name reason ]
             in
             ([], index_diags @ value_diags)
       else
         let index_diags =
           match index_result with
-          | `Index _ -> []
-          | `Reason reason ->
+          | StaticIndex _ | DynamicIndex _ -> []
+          | InvalidIndex reason ->
               [ static_occurs_array_diagnostic loc display_name reason ]
         in
         let value_diags =
           match value_result with
-          | `Value _ -> []
-          | `Value_skipped -> []
-          | `Value_error reason ->
+          | AssignmentValue _ | AssignmentValueSkipped -> []
+          | AssignmentValueError reason ->
               [ static_occurs_array_diagnostic loc display_name reason ]
         in
         ([], existing_diagnostics @ storage_diags @ index_diags @ value_diags)

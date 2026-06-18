@@ -905,10 +905,11 @@ Required IR concepts:
   such as `PERSISTENT-HASH` when every function argument is
   static/default, stable public runtime materializable, or a captured
   local snapshot; witness-tainted values and non-capturable local values
-  remain diagnostics; those materialized literal-index values are also
-  available to ordinary `MOVE` sources, arithmetic `COMPUTE`
-  expressions, arithmetic source operands, and `IF` / `EVALUATE`
-  conditions;
+  remain diagnostics; dynamic-index `MOVE` into local `OCCURS` tables
+  updates every materialized slot with a finite conditional snapshot
+  expression; those materialized literal-index values are also available
+  to ordinary `MOVE` sources, arithmetic `COMPUTE` expressions,
+  arithmetic source operands, and `IF` / `EVALUATE` conditions;
 - `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
   through the `data_constr_*` helper expression family;
 - disclosure assignments;
@@ -1273,8 +1274,10 @@ Backend tests:
   literal-index table-to-table moves and deterministic function-call
   assignments, capture direct `WORKING-STORAGE` local source moves into
   literal-index table slots with synthetic Compact snapshot bindings,
-  lower dynamic-index table-value reads inside `SEARCH` branches
-  through the same bounded finite-expression model when every
+  lower dynamic-index `MOVE` writes into local materialized
+  `WORKING-STORAGE` tables as range-checked per-slot conditional
+  snapshots, lower dynamic-index table-value reads inside `SEARCH`
+  branches through the same bounded finite-expression model when every
   occurrence is materialized, reject tables without a known `OCCURS`
   count, and reject dynamic table-value array access when the table
   values are not static/default materializable, stable public runtime

@@ -167,6 +167,9 @@ The first generated subset should be deliberately small:
   table names disambiguated by `FIELD OF GROUP(index)` qualification
   and may also reuse those literal-index static/runtime materialized
   values in `MOVE` sources, literal-index table-to-table moves,
+  dynamic-index `MOVE source TO TABLE(IDX)` writes when every old slot
+  is materialized and the source is static/default, stable public
+  runtime, or a captured local snapshot,
   deterministic function-call assignments such as
   `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, TABLE(2))`, `COMPUTE`
   expressions, arithmetic source operands, `IF` / `EVALUATE`

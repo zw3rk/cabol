@@ -236,8 +236,13 @@ positions are also lowered, including
 `FUNCTION PERSISTENT-HASH(..., TABLE(runtime-index))`. Witness
 `CALL ... USING`, `DISPLAY`, and `GOBACK RETURNING` operands are routed
 through the same guarded lowering, with witness callback argument types
-preserved from the original CABOL operands. Dynamic writes remain
-diagnostics, and dynamic-index table values inside `SEARCH` report
+preserved from the original CABOL operands. Dynamic-index
+`MOVE source TO TABLE(IDX)` now lowers for local `WORKING-STORAGE`
+tables when every occurrence has a materialized old value and `source`
+is static/default, stable public runtime, or a captured local snapshot:
+the lowerer emits a range assertion and per-slot finite conditional
+snapshot bindings. Dynamic-index arithmetic writes remain diagnostics,
+and dynamic-index table values inside `SEARCH` report
 `MIDNIGHT-SEARCH-002` when the table cannot be represented as a finite
 materialized value set.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with

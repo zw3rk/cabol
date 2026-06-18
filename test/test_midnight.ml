@@ -5726,7 +5726,7 @@ END CONTRACT OCCURS-MUTABLE-LOCAL-SNAPSHOT-REASSIGNMENT.
   assert_not_contains "snapshot reassignment avoids array access" "nums["
     compact
 
-let test_midnight_dynamic_array_element_assignment_is_diagnostic _ =
+let test_midnight_dynamic_array_element_assignment_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -5740,6 +5740,9 @@ DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 NUMS PIC 9 OCCURS 3 TIMES.
 
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
 LINKAGE SECTION.
 01 INPUTS.
    05 INPUT-IDX PIC 9.
@@ -5747,6 +5750,7 @@ LINKAGE SECTION.
 PROCEDURE DIVISION.
 ENTRY-POINT RUN USING INPUT-IDX.
     MOVE 7 TO NUMS(INPUT-IDX).
+    MOVE NUMS(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE.
     EXIT-CIRCUIT.
 
 END CONTRACT DYNAMIC-ARRAY-ELEMENT-ASSIGNMENT.
@@ -5756,7 +5760,25 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-ASSIGNMENT.
     parse_source ~filename:"dynamic_array_element_assignment.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+  assert_bool "dynamic OCCURS assignment should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS assignment has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS assignment updates first slot"
+    "const nums__occurs_1_snapshot_1 = (input_idx == 1 ? 7 : 0);"
+    compact;
+  assert_contains "dynamic OCCURS assignment updates second slot"
+    "const nums__occurs_2_snapshot_2 = (input_idx == 2 ? 7 : 0);"
+    compact;
+  assert_contains "dynamic OCCURS assignment updates third slot"
+    "const nums__occurs_3_snapshot_3 = (input_idx == 3 ? 7 : 0);"
+    compact;
+  assert_contains "dynamic OCCURS assignment read discloses snapshots"
+    "out_value = disclose((input_idx == 1 ? nums__occurs_1_snapshot_1 : (input_idx == 2 ? nums__occurs_2_snapshot_2 : nums__occurs_3_snapshot_3)));"
+    compact;
+  assert_not_contains "dynamic OCCURS assignment avoids array access" "nums["
+    compact
 
 let test_midnight_dynamic_array_element_read_default_initializer_lowers _ =
   let source =
@@ -7143,8 +7165,8 @@ let suite =
          >:: test_midnight_occurs_mutable_local_materialization_lowers;
          "occurs mutable local snapshot survives reassignment"
          >:: test_midnight_occurs_mutable_local_snapshot_survives_reassignment_lowers;
-         "dynamic array element assignment is diagnostic"
-         >:: test_midnight_dynamic_array_element_assignment_is_diagnostic;
+         "dynamic array element assignment lowers"
+         >:: test_midnight_dynamic_array_element_assignment_lowers;
          "dynamic array element read default initializer lowers"
          >:: test_midnight_dynamic_array_element_read_default_initializer_lowers;
          "static array element read runtime materialized lowers"
