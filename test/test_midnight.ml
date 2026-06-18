@@ -5482,12 +5482,11 @@ END CONTRACT SEARCH-DYNAMIC-TABLE-VALUE-MATERIALIZED.
   assert_not_contains "dynamic SEARCH table value avoids array access" "nums["
     compact
 
-let test_midnight_search_dynamic_table_value_without_materialization_is_diagnostic
-    _ =
+let test_midnight_search_dynamic_field_table_materialization_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. SEARCH-DYNAMIC-TABLE-VALUE-NON-MATERIALIZED.
+CONTRACT-ID. SEARCH-DYNAMIC-FIELD-TABLE-MATERIALIZED.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -5506,22 +5505,30 @@ LINKAGE SECTION.
 
 PROCEDURE DIVISION.
 ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 7 TO FIELD-VALUES(2).
     SEARCH FIELD-VALUES VARYING IDX
         WHEN IDX = 1
             MOVE FIELD-VALUES(INPUT-IDX) TO OUT-FIELD WITH DISCLOSURE
     END-SEARCH.
     EXIT-CIRCUIT.
 
-END CONTRACT SEARCH-DYNAMIC-TABLE-VALUE-NON-MATERIALIZED.
+END CONTRACT SEARCH-DYNAMIC-FIELD-TABLE-MATERIALIZED.
 |}
   in
   let program =
-    parse_source
-      ~filename:"search_dynamic_table_value_non_materialized.cabol"
-      source
+    parse_source ~filename:"search_dynamic_field_table_materialized.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-SEARCH-002" ir.diagnostics
+  assert_bool "field-element OCCURS values should feed SEARCH"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic field SEARCH read has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic field SEARCH read uses materialized values"
+    "out_field = disclose((input_idx == 1 ? 0 : (input_idx == 2 ? 7 : 0)));"
+    compact;
+  assert_not_contains "dynamic field SEARCH read avoids array access"
+    "field_values[" compact
 
 let test_midnight_occurs_transitive_runtime_materialization_lowers _ =
   let source =
@@ -7178,8 +7185,8 @@ let suite =
          >:: test_midnight_search_table_value_ledger_materialized_lowers;
          "search dynamic table value lowers when materialized"
          >:: test_midnight_search_dynamic_table_value_lowers_when_materialized;
-         "search dynamic table value without materialization is diagnostic"
-         >:: test_midnight_search_dynamic_table_value_without_materialization_is_diagnostic;
+         "search dynamic field table materialization lowers"
+         >:: test_midnight_search_dynamic_field_table_materialization_lowers;
          "occurs transitive runtime materialization lowers"
          >:: test_midnight_occurs_transitive_runtime_materialization_lowers;
          "occurs function arg runtime materialization lowers"

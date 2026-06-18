@@ -942,11 +942,11 @@ let validate_assignment_kind loc target_decl source_kind =
       | _, KindUnknown -> []
       | KindBytes _, KindBytes _ -> []
       | KindUint, KindUint -> []
-      | KindField, KindField -> []
+      | KindField, (KindField | KindUint) -> []
       | KindBool, KindBool -> []
       | KindBytes _, (KindUint | KindField | KindBool)
       | KindUint, (KindBytes _ | KindField | KindBool)
-      | KindField, (KindBytes _ | KindUint | KindBool)
+      | KindField, (KindBytes _ | KindBool)
       | KindBool, (KindBytes _ | KindUint | KindField) ->
           [ assignment_type_diagnostic loc decl source_kind ]
       | KindUnknown, _ -> [])
@@ -2199,7 +2199,8 @@ let static_repeated_value_of_decl (decl : declaration) =
       | KindUint -> Some (OpInteger 0)
       | KindBytes _ -> Some (OpLiteral "")
       | KindBool -> Some (OpBool false)
-      | KindField | KindUnknown -> None)
+      | KindField -> Some (OpInteger 0)
+      | KindUnknown -> None)
 
 let static_array_override env (decl : declaration) index =
   match Hashtbl.find_opt env.static_array_values decl.compact_name with
@@ -2358,7 +2359,7 @@ let assignable_materialized_kind target_kind source_kind =
   match (target_kind, source_kind) with
   | KindBytes _, KindBytes _ -> true
   | KindUint, KindUint -> true
-  | KindField, KindField -> true
+  | KindField, (KindField | KindUint) -> true
   | KindBool, KindBool -> true
   | _ -> false
 

@@ -199,11 +199,11 @@ an exact repeated static initializer such as `VALUE 7`, or when every
 searched occurrence has a prior local static element value, including
 `MOVE 13 TO TABLE(3)` and static `ADD` / `SUBTRACT` updates to literal
 indexes, including qualified duplicate table names such as
-`NUMS OF GROUP-A(1)`. No-`VALUE` local `OCCURS` declarations use the
-same scalar defaults as the Cardano pipeline for static element
-modeling (`0` for numeric tables, empty bytes for byte tables, and
-`false` for boolean tables), so default-initialized table values can be
-searched and read without diagnostics. Literal-index assignments from
+`NUMS OF GROUP-A(1)`. No-`VALUE` local `OCCURS` declarations use
+materialized defaults for static element modeling (`0` for numeric and
+field-element tables, empty bytes for byte tables, and `false` for
+boolean tables), so default-initialized table values can be searched and
+read without diagnostics. Literal-index assignments from
 stable public runtime operands, such as `MOVE LINKAGE-VALUE TO
 TABLE(2)` or `MOVE LEDGER-VALUE TO TABLE(2)`, are also materialized for
 later `SEARCH` predicates and reads; those materialized values can flow
@@ -320,8 +320,9 @@ materialization model), external list/asset `INSPECT`, unknown-width
 `STRING` delimiter scans, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
 modeling for `SEARCH` when table values are not materializable as
-static/default or stable public runtime expressions, and nested or
-dynamic-loop `EXIT PERFORM` with non-static exit control.
+static/default, stable public runtime, or captured local snapshot
+expressions, and nested or dynamic-loop `EXIT PERFORM` with non-static
+exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

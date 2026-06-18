@@ -154,9 +154,10 @@ The first generated subset should be deliberately small:
   replacement widths match;
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
   tables, with index-only predicates and repeated static initializer
-  table-value predicates such as `TABLE(IDX) = 7`, scalar defaults for
-  no-`VALUE` local `OCCURS` declarations (`0`, empty bytes, or
-  `false`), plus per-element local static updates such as
+  table-value predicates such as `TABLE(IDX) = 7`, materialized defaults
+  for no-`VALUE` local `OCCURS` declarations (`0` for numeric and
+  field-element tables, empty bytes for byte tables, or `false` for
+  boolean tables), plus per-element local static updates such as
   `MOVE 13 TO TABLE(3)` and `ADD 2 TO TABLE(3)` where every searched
   occurrence has a materialized value before the `SEARCH`; generators
   may also use literal-index `MOVE` from stable public runtime operands
@@ -357,10 +358,10 @@ Invalid generators should deliberately produce:
   arithmetic map updates without disclosure, and arithmetic map updates
   over non-INTEGER map values under `MIDNIGHT-ZKIR-V1`;
 - `SEARCH` over tables without a known `OCCURS` count, table-value
-  predicates without exact repeated, default, per-element static, or
-  stable public runtime materialized values, and dynamic table-value
-  array predicates/source reads/conditions when the table cannot be
-  represented as a finite materialized value set;
+  predicates without exact repeated, default, per-element static, stable
+  public runtime, or captured local snapshot materialized values, and
+  dynamic table-value array predicates/source reads/conditions when the
+  table cannot be represented as a finite materialized value set;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
   including missing `RETURNING`, wrong arity, dynamic field indexes, and
   negative field indexes;
