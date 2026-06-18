@@ -566,6 +566,8 @@ Required IR concepts:
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
+- exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
+  into local fixed-width byte fields;
 - disclosure assignments;
 - empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
 - assertions and rejection codes;
@@ -585,6 +587,10 @@ The IR validation pass must reject:
 - Cardano-only builtins;
 - unsupported cryptographic operations;
 - overwide compile-time literals.
+- `STRING` forms whose source widths do not add exactly to the target
+  width, whose sources are not fixed-width bytes, or that use
+  `DELIMITED BY operand` / pointer semantics before those circuit
+  semantics are specified.
 
 ## Artifacts
 
@@ -774,6 +780,10 @@ Backend tests:
   targets without explicit disclosure semantics;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
+- exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
+  byte-vector construction, rejects width mismatch, rejects delimiter
+  operands, rejects non-byte sources, and rejects direct ledger targets
+  without disclosure semantics;
 - unauthorized clear rejects with `BB-AUTH-001`;
 - Compact/ZKIR artifact generation runs when tooling is installed and
   skips explicitly when it is not.

@@ -81,6 +81,8 @@ The first generated subset should be deliberately small:
 - fixed-width alphanumeric fields;
 - `OCTET-VECTOR LENGTH N` fields;
 - `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`;
+- exact-width `STRING ... DELIMITED BY SIZE` where source byte widths
+  add up to the target width;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - statically bounded `PERFORM`;
@@ -180,6 +182,8 @@ Invalid generators should deliberately produce:
   `DISCLOSE target FROM source`;
 - byte-vector and field-element sugar conflated in the same
   declaration;
+- `STRING` width mismatches, non-byte sources, direct ledger targets, or
+  `DELIMITED BY operand` forms under `MIDNIGHT-ZKIR-V1`;
 - witness-tainted values moved to ledger state without disclosure;
 - witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
 - `DISPLAY` of witness-tainted values;

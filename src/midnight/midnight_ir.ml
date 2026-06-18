@@ -716,6 +716,19 @@ let assignment_type_diagnostic loc (decl : declaration) source_kind =
        "Cannot assign %s source to %s, which has Compact type %s."
        (string_of_kind source_kind) decl.source_name decl.value_type.compact_type)
 
+let string_source_type_diagnostic loc op source_kind =
+  diagnostic Error loc "MIDNIGHT-TYPE-002"
+    (Printf.sprintf
+       "STRING source %s must be fixed-width bytes under MIDNIGHT-ZKIR-V1, but found %s."
+       (Cabol_common.Ast_pp.show_operand op)
+       (string_of_kind source_kind))
+
+let string_target_type_diagnostic loc target_name target_type =
+  diagnostic Error loc "MIDNIGHT-TYPE-002"
+    (Printf.sprintf
+       "STRING target %s must be fixed-width bytes under MIDNIGHT-ZKIR-V1, but has Compact type %s."
+       target_name target_type)
+
 let validate_assignment_kind loc target_decl source_kind =
   match target_decl with
   | None -> []
@@ -948,6 +961,30 @@ let move_corresponding_group_diagnostic loc name =
     (Printf.sprintf
        "MOVE CORRESPONDING group %s was not found in DATA DIVISION."
        name)
+
+let string_delimiter_diagnostic loc delimiter =
+  diagnostic Error loc "MIDNIGHT-STRING-001"
+    (Printf.sprintf
+       "STRING DELIMITED BY %s is not supported under MIDNIGHT-ZKIR-V1 yet; use DELIMITED BY SIZE or omit the delimiter for exact fixed-width concatenation."
+       (Cabol_common.Ast_pp.show_operand delimiter))
+
+let string_unknown_width_diagnostic loc op =
+  diagnostic Error loc "MIDNIGHT-STRING-002"
+    (Printf.sprintf
+       "STRING source %s must have a statically known byte width under MIDNIGHT-ZKIR-V1."
+       (Cabol_common.Ast_pp.show_operand op))
+
+let string_pointer_diagnostic loc pointer =
+  diagnostic Error loc "MIDNIGHT-STRING-003"
+    (Printf.sprintf
+       "STRING POINTER %s is not supported under MIDNIGHT-ZKIR-V1 yet."
+       pointer)
+
+let string_width_diagnostic loc target_name expected actual =
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "STRING result for %s requires exactly %d bytes, but the source widths add up to %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       target_name expected actual)
 
 let collect_paragraph_bodies paragraphs =
   List.map
@@ -1183,6 +1220,149 @@ let lower_move_corresponding env declarations loc src_record dest_record =
   in
   (List.concat stmts, group_diags @ List.concat diags)
 
+type string_piece = {
+  piece_expr : expression;
+  piece_width : int;
+  piece_private : bool;
+}
+
+let compact_of_string_piece declarations op width =
+  match op with
+  | OpLiteral lit ->
+      literal_to_compact ~expected_type:(Printf.sprintf "Bytes<%d>" width) lit
+  | _ -> compact_of_operand declarations op
+
+let collect_options options =
+  let rec loop acc = function
+    | [] -> Some (List.rev acc)
+    | None :: _ -> None
+    | Some value :: rest -> loop (value :: acc) rest
+  in
+  loop [] options
+
+let show_string_source (op, delimiter) =
+  let source = Cabol_common.Ast_pp.show_operand op in
+  match delimiter with
+  | None -> source
+  | Some DelimitedSize -> source ^ " DELIMITED BY SIZE"
+  | Some (DelimitedBy delimiter) ->
+      Printf.sprintf "%s DELIMITED BY %s" source
+        (Cabol_common.Ast_pp.show_operand delimiter)
+
+let show_string_statement sources target =
+  Printf.sprintf "STRING %s INTO %s END-STRING"
+    (String.concat " " (List.map show_string_source sources))
+    target
+
+let lower_string_piece env declarations loc (op, delimiter) =
+  let delimiter_diags =
+    match delimiter with
+    | None | Some DelimitedSize -> []
+    | Some (DelimitedBy delimiter) -> [ string_delimiter_diagnostic loc delimiter ]
+  in
+  let delimiter_intrinsics =
+    match delimiter with
+    | Some (DelimitedBy delimiter) -> validate_operand_intrinsics loc delimiter
+    | None | Some DelimitedSize -> []
+  in
+  let intrinsic_diags = validate_operand_intrinsics loc op @ delimiter_intrinsics in
+  let source_kind = kind_of_operand declarations op in
+  let width =
+    match (source_kind, op) with
+    | KindBytes (Some n), _ -> Some n
+    | KindBytes None, OpLiteral lit -> Some (String.length lit)
+    | KindBytes None, _ -> None
+    | KindUint, _ | KindField, _ | KindBool, _ | KindUnknown, _ -> None
+  in
+  let width_diags =
+    match (source_kind, width) with
+    | KindBytes _, Some _ -> []
+    | KindBytes _, None -> [ string_unknown_width_diagnostic loc op ]
+    | KindUint, _ | KindField, _ | KindBool, _ ->
+        [ string_source_type_diagnostic loc op source_kind ]
+    | KindUnknown, _ -> [ string_unknown_width_diagnostic loc op ]
+  in
+  let piece =
+    Option.map
+      (fun width ->
+        {
+          piece_expr =
+            expression
+              (Cabol_common.Ast_pp.show_operand op)
+              (compact_of_string_piece declarations op width);
+          piece_width = width;
+          piece_private = operand_is_private env declarations op;
+        })
+      width
+  in
+  (piece, intrinsic_diags @ delimiter_diags @ width_diags)
+
+let lower_string_statement env declarations loc { sources; target; string_pointer } =
+  let target_operand = OpIdentifier target in
+  let target_decl = decl_of_operand declarations target_operand in
+  let target_width =
+    match target_decl with
+    | Some decl -> bytes_width decl.value_type.compact_type
+    | None -> None
+  in
+  let target_type_diags =
+    match (target_decl, target_width) with
+    | Some _, Some _ -> []
+    | Some decl, None ->
+        [ string_target_type_diagnostic loc target decl.value_type.compact_type ]
+    | None, _ -> []
+  in
+  let pointer_diags =
+    match string_pointer with
+    | None -> []
+    | Some pointer -> [ string_pointer_diagnostic loc pointer ]
+  in
+  let pieces, piece_diags =
+    sources
+    |> List.map (lower_string_piece env declarations loc)
+    |> List.split
+  in
+  let diagnostics =
+    pointer_diags @ target_type_diags @ List.concat piece_diags
+  in
+  let disclosure_diags = disclosure_diagnostics loc target_decl false in
+  match (target_width, collect_options pieces) with
+  | Some expected, Some pieces ->
+      let actual =
+        pieces |> List.fold_left (fun acc piece -> acc + piece.piece_width) 0
+      in
+      let width_diags =
+        if actual = expected then [] else [ string_width_diagnostic loc target expected actual ]
+      in
+      let source_private = List.exists (fun piece -> piece.piece_private) pieces in
+      if diagnostics = [] && width_diags = [] then (
+        mark_assignment_privacy env source_private target_decl;
+        let source =
+          match pieces with
+          | [ piece ] -> piece.piece_expr
+          | _ ->
+              let compact =
+                pieces
+                |> List.map (fun piece -> "..." ^ piece.piece_expr.compact)
+                |> String.concat ", "
+              in
+              expression
+                (show_string_statement sources target)
+                (Printf.sprintf "Bytes[%s]" compact)
+        in
+        ( [
+            Assign
+              {
+                target = expression_of_operand declarations target_operand;
+                source;
+                disclosure = false;
+                loc;
+              };
+          ],
+          disclosure_diags ))
+      else ([], diagnostics @ width_diags @ disclosure_diags)
+  | _ -> ([], diagnostics @ disclosure_diags)
+
 let handler_diagnostics loc construct on_size_error not_on_size_error =
   match (on_size_error, not_on_size_error) with
   | None, None -> []
@@ -1363,7 +1543,8 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | AssertStmt _ -> ([], [ unsupported stmt.loc "ASSERT" ])
   | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])
   | GobackStmt (Some _value) -> ([], [ goback_returning_diagnostic stmt.loc ])
-  | StringStmt _ -> ([], [ unsupported stmt.loc "STRING" ])
+  | StringStmt string_stmt ->
+      lower_string_statement env declarations stmt.loc string_stmt
   | UnstringStmt _ -> ([], [ unsupported stmt.loc "UNSTRING" ])
   | SearchStmt _ -> ([], [ unsupported stmt.loc "SEARCH" ])
   | ExitPerformStmt -> ([], [ unsupported stmt.loc "EXIT PERFORM" ])

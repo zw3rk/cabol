@@ -1262,6 +1262,191 @@ END CONTRACT HASH-NO-ARGS-CONDITION.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
 
+let test_midnight_string_exact_width_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-EXACT-WIDTH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 PART-B PIC X(3) VALUE "CDE".
+01 JOINED PIC X(5).
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    MOVE JOINED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-EXACT-WIDTH.
+|}
+  in
+  let program = parse_source ~filename:"string_exact_width.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "exact-width STRING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "string bytes concat"
+    "const joined: Bytes<5> = Bytes[...part_a, ...part_b];" compact;
+  assert_contains "string result disclosure"
+    "out_value = disclose(joined);" compact
+
+let test_midnight_string_width_mismatch_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-WIDTH-MISMATCH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 PART-B PIC X(3) VALUE "CDE".
+01 JOINED PIC X(6).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-WIDTH-MISMATCH.
+|}
+  in
+  let program = parse_source ~filename:"string_width_mismatch.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
+
+let test_midnight_string_delimiter_operand_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-DELIMITER-OPERAND.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY "-" INTO JOINED END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-DELIMITER-OPERAND.
+|}
+  in
+  let program = parse_source ~filename:"string_delimiter_operand.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-STRING-001" ir.diagnostics
+
+let test_midnight_string_non_bytes_source_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-NON-BYTES-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNT-VALUE PIC 9 VALUE 1.
+01 JOINED PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING COUNT-VALUE DELIMITED BY SIZE INTO JOINED END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-NON-BYTES-SOURCE.
+|}
+  in
+  let program = parse_source ~filename:"string_non_bytes_source.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
+
+let test_midnight_string_to_ledger_requires_disclosure _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-LEDGER-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE INTO OUT-VALUE END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-LEDGER-DISCLOSURE.
+|}
+  in
+  let program = parse_source ~filename:"string_ledger_disclosure.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
+let test_midnight_string_propagates_witness_taint _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-WITNESS-TAINT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 JOINED OCTET-VECTOR LENGTH 2.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-PART OCTET-VECTOR LENGTH 2.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING SECRET-PART DELIMITED BY SIZE INTO JOINED END-STRING.
+    DISPLAY JOINED.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-WITNESS-TAINT.
+|}
+  in
+  let program = parse_source ~filename:"string_witness_taint.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-001" ir.diagnostics
+
 let suite =
   "Midnight backend"
   >::: [
@@ -1334,6 +1519,17 @@ let suite =
          >:: test_midnight_persistent_hash_requires_arguments;
          "persistent hash requires arguments in condition"
          >:: test_midnight_persistent_hash_requires_arguments_in_condition;
+         "string exact width lowers" >:: test_midnight_string_exact_width_lowers;
+         "string width mismatch is diagnostic"
+         >:: test_midnight_string_width_mismatch_is_diagnostic;
+         "string delimiter operand is diagnostic"
+         >:: test_midnight_string_delimiter_operand_is_diagnostic;
+         "string non-bytes source is diagnostic"
+         >:: test_midnight_string_non_bytes_source_is_diagnostic;
+         "string to ledger requires disclosure"
+         >:: test_midnight_string_to_ledger_requires_disclosure;
+         "string propagates witness taint"
+         >:: test_midnight_string_propagates_witness_taint;
        ]
 
 let () = run_test_tt_main suite

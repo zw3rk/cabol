@@ -73,7 +73,10 @@ the `DISCLOSE source TO target` alias, fixed byte-vector and field
 element sugar kept as distinct type families, `LOW-VALUES` byte
 initialization, local `COMPUTE`, `ADD`,
 `SUBTRACT`, `SET` assignment, and ordinary `EVALUATE` / `WHEN` control
-flow followed by explicit disclosure. `MOVE CORRESPONDING` expands
+flow followed by explicit disclosure. Exact-width
+`STRING ... DELIMITED BY SIZE ... INTO local-field` lowers fixed byte
+concatenation to Compact `Bytes[...]`, with source widths required to
+sum exactly to the target width. `MOVE CORRESPONDING` expands
 matching grouped leaf fields into ordinary checked assignments, with
 qualified Compact names when duplicate leaf names would collide. Simple
 paragraph `PERFORM` and `PERFORM A THRU B` inline named paragraphs into
@@ -98,9 +101,10 @@ reserved until explicit bytes-to-field conversion semantics exist.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: loop-style `PERFORM VARYING`, `PERFORM UNTIL`,
 and map `PERFORM VARYING ... IN`, `EVALUATE MATCHING`, `INSPECT`,
-Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, `STRING`,
-`UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct raw-ZKIR emission
-remains deferred behind Compact-generated reference artifacts.
+Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, `STRING` delimiter
+operands and pointer forms, `UNSTRING`, `SEARCH`, and `EXIT PERFORM`.
+Direct raw-ZKIR emission remains deferred behind Compact-generated
+reference artifacts.
 
 
 ## Feature Status Legend
