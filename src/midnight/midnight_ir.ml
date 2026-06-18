@@ -1410,7 +1410,7 @@ let string_unknown_width_diagnostic loc op =
 let string_pointer_diagnostic loc pointer reason =
   diagnostic Error loc "MIDNIGHT-STRING-003"
     (Printf.sprintf
-       "STRING POINTER %s under MIDNIGHT-ZKIR-V1 requires static fixed-width pointer semantics: %s."
+       "STRING POINTER %s under MIDNIGHT-ZKIR-V1 requires bounded fixed-width pointer semantics: %s."
        pointer reason)
 
 let string_width_diagnostic loc target_name expected actual =
@@ -2869,9 +2869,11 @@ type string_piece = {
 
 type string_pointer_plan = {
   pointer_name : identifier;
-  pointer_next : int;
+  pointer_next : expression;
+  pointer_next_static : int option;
   target_prefix : string option;
   target_suffix : string option;
+  runtime_guard : statement list;
 }
 
 type unstring_static_plan = {
@@ -3520,11 +3522,57 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
           else
             match static_integer_value_of_decl env pointer_decl with
             | None ->
-                ( None,
-                  [
-                    string_pointer_diagnostic loc pointer_name
-                      "the pointer must have a static integer value";
-                  ] )
+                if actual_width = target_width then
+                  let pointer_expr =
+                    expression_of_operand declarations (OpIdentifier pointer_name)
+                  in
+                  ( Some
+                      {
+                        pointer_name;
+                        pointer_next =
+                          expression
+                            (Printf.sprintf "%s + %d" pointer_name actual_width)
+                            (Printf.sprintf "(%s + %d)" pointer_expr.compact
+                               actual_width);
+                        pointer_next_static = None;
+                        target_prefix = None;
+                        target_suffix = None;
+                        runtime_guard =
+                          [
+                            If
+                              {
+                                condition =
+                                  expression
+                                    (Printf.sprintf
+                                       "STRING POINTER %s must equal 1"
+                                       pointer_name)
+                                    (Printf.sprintf "%s != 1"
+                                       pointer_expr.compact);
+                                then_body =
+                                  [
+                                    Reject
+                                      {
+                                        code = "STRING-POINTER-RANGE";
+                                        reason =
+                                          Some
+                                            (Printf.sprintf
+                                               "STRING POINTER %s must be 1 for a full-width write"
+                                               pointer_name);
+                                        loc;
+                                      };
+                                  ];
+                                else_body = [];
+                                loc;
+                              };
+                          ];
+                      },
+                    [] )
+                else
+                  ( None,
+                    [
+                      string_pointer_diagnostic loc pointer_name
+                        "non-static pointer values are supported only for full-width writes; partial pointer writes require a static pointer and an exact static target byte value";
+                    ] )
             | Some pointer_start ->
                 if pointer_start < 1 then
                   ( None,
@@ -3549,9 +3597,14 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
                     ( Some
                         {
                           pointer_name;
-                          pointer_next = pointer_start + actual_width;
+                          pointer_next =
+                            expression
+                              (string_of_int (pointer_start + actual_width))
+                              (string_of_int (pointer_start + actual_width));
+                          pointer_next_static = Some (pointer_start + actual_width);
                           target_prefix = None;
                           target_suffix = None;
+                          runtime_guard = [];
                         },
                       [] )
                   else
@@ -3579,9 +3632,17 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
                             ( Some
                                 {
                                   pointer_name;
-                                  pointer_next = pointer_start + actual_width;
+                                  pointer_next =
+                                    expression
+                                      (string_of_int
+                                         (pointer_start + actual_width))
+                                      (string_of_int
+                                         (pointer_start + actual_width));
+                                  pointer_next_static =
+                                    Some (pointer_start + actual_width);
                                   target_prefix = prefix;
                                   target_suffix = suffix;
+                                  runtime_guard = [];
                                 },
                               [] )
                         | _ ->
@@ -3675,11 +3736,33 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
           match pointer_plan with
           | None -> ([], [])
           | Some plan ->
-              lower_assignment env declarations loc (OpInteger plan.pointer_next)
-                (OpIdentifier plan.pointer_name) false
+              let pointer_operand = OpIdentifier plan.pointer_name in
+              let pointer_decl = decl_of_operand declarations pointer_operand in
+              let pointer_private =
+                operand_is_private env declarations pointer_operand
+              in
+              mark_assignment_privacy env pointer_private pointer_decl;
+              Option.iter
+                (fun value ->
+                  install_static_integer_assignment_now env pointer_decl
+                    (Some value))
+                plan.pointer_next_static;
+              ( [
+                  Assign
+                    {
+                      target = expression_of_operand declarations pointer_operand;
+                      source = plan.pointer_next;
+                      disclosure = false;
+                      loc;
+                    };
+                ],
+                [] )
         in
         if pointer_update_diags = [] then
-          ( target_stmt :: pointer_stmts,
+          ( (match pointer_plan with
+            | None -> []
+            | Some plan -> plan.runtime_guard)
+            @ (target_stmt :: pointer_stmts),
             disclosure_diags )
         else ([], pointer_update_diags @ disclosure_diags))
       else ([], diagnostics @ pointer_diags @ width_diags @ disclosure_diags)

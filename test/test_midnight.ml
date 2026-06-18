@@ -2842,7 +2842,7 @@ END CONTRACT STRING-POINTER-DYNAMIC-TARGET.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
 
-let test_midnight_string_pointer_after_runtime_move_is_diagnostic _ =
+let test_midnight_string_pointer_after_runtime_move_lowers_full_width _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -2878,9 +2878,22 @@ END CONTRACT STRING-POINTER-AFTER-RUNTIME-MOVE.
     parse_source ~filename:"string_pointer_after_runtime_move.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
+  assert_bool "full-width runtime STRING POINTER should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime pointer assignment lowers"
+    "const ptr__1: Uint<64> = input_ptr;" compact;
+  assert_contains "runtime pointer is guarded"
+    "if (ptr__1 != 1) {" compact;
+  assert_contains "runtime pointer guard rejects"
+    "assert(false, \"STRING-POINTER-RANGE: STRING POINTER PTR must be 1 for a full-width write\");"
+    compact;
+  assert_contains "runtime pointer full write assigns target"
+    "const joined: Bytes<2> = pad(2, \"AB\");" compact;
+  assert_contains "runtime pointer advances from latest value"
+    "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
 
-let test_midnight_string_pointer_after_runtime_add_is_diagnostic _ =
+let test_midnight_string_pointer_after_runtime_add_lowers_full_width _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -2914,6 +2927,52 @@ END CONTRACT STRING-POINTER-AFTER-RUNTIME-ADD.
   in
   let program =
     parse_source ~filename:"string_pointer_after_runtime_add.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "full-width runtime STRING POINTER after ADD should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime pointer add lowers"
+    "const ptr__1: Uint<64> = (ptr + input_ptr);" compact;
+  assert_contains "runtime added pointer is guarded"
+    "if (ptr__1 != 1) {" compact;
+  assert_contains "runtime added pointer advances from latest value"
+    "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
+
+let test_midnight_string_pointer_runtime_partial_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-RUNTIME-PARTIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(4) VALUE "WXYZ".
+01 PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-PTR.
+    MOVE INPUT-PTR TO PTR.
+    STRING PART-A DELIMITED BY SIZE
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-POINTER-RUNTIME-PARTIAL.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_pointer_runtime_partial.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
@@ -5109,10 +5168,12 @@ let suite =
          >:: test_midnight_string_pointer_after_static_add_lowers;
          "string pointer partial dynamic target is diagnostic"
          >:: test_midnight_string_pointer_partial_dynamic_target_is_diagnostic;
-         "string pointer after runtime move is diagnostic"
-         >:: test_midnight_string_pointer_after_runtime_move_is_diagnostic;
-         "string pointer after runtime add is diagnostic"
-         >:: test_midnight_string_pointer_after_runtime_add_is_diagnostic;
+         "string pointer after runtime move lowers full width"
+         >:: test_midnight_string_pointer_after_runtime_move_lowers_full_width;
+         "string pointer after runtime add lowers full width"
+         >:: test_midnight_string_pointer_after_runtime_add_lowers_full_width;
+         "string pointer runtime partial is diagnostic"
+         >:: test_midnight_string_pointer_runtime_partial_is_diagnostic;
          "string non-bytes source is diagnostic"
          >:: test_midnight_string_non_bytes_source_is_diagnostic;
          "string to ledger requires disclosure"

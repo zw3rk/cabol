@@ -1097,13 +1097,15 @@ Backend tests:
   diagnostic;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, exact static byte source / delimiter forms
-  lower after compile-time prefix extraction, static `STRING POINTER`
-  clauses lower when the pointer has a static positive numeric value
-  from declaration or prior local integer assignment from `MOVE`,
-  `COMPUTE`, `ADD`, or `SUBTRACT` and partial writes can preserve a
-  static target prefix/suffix, successful exact static assignments are
-  recorded for later static byte consumers, and dynamic delimiter
-  operands, runtime/non-static pointer values, width
+  lower after compile-time prefix extraction, `STRING POINTER` clauses
+  lower when the pointer is a positive numeric `WORKING-STORAGE` item,
+  static pointer values from declaration or prior local integer
+  assignment from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT` may perform
+  full or static-prefix/suffix partial writes, runtime/non-static
+  pointer values lower only for full-width writes guarded by a local
+  assertion that the pointer equals `1`, successful exact static
+  assignments are recorded for later static byte consumers, and dynamic
+  delimiter operands, partial runtime/non-static pointer writes, width
   mismatches, non-byte sources, and direct ledger targets are rejected
   without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static

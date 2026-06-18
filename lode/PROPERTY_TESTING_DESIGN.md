@@ -93,6 +93,10 @@ The first generated subset should be deliberately small:
   prior static local integer assignment from `MOVE`, `COMPUTE`, `ADD`,
   or `SUBTRACT`, and partial writes preserve a static target
   prefix/suffix;
+- full-width runtime `STRING POINTER` forms where the concatenated
+  source width equals the target width and the generated contract emits
+  a local assertion that the pointer equals `1` before writing and
+  advancing it;
 - exact-width `UNSTRING` static byte source / one static byte delimiter
   forms where split pieces exactly fit their targets, including static
   `WITH POINTER` and `TALLYING` clauses over local numeric
@@ -253,8 +257,8 @@ Invalid generators should deliberately produce:
 - byte-vector and field-element sugar conflated in the same
   declaration;
 - `STRING` width mismatches, non-byte sources, direct ledger targets,
-  dynamic `DELIMITED BY operand`, and runtime/non-static pointer values
-  under `MIDNIGHT-ZKIR-V1`;
+  dynamic `DELIMITED BY operand`, and partial runtime/non-static pointer
+  writes under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` runtime scans, target-count mismatches, width mismatches,
   non-byte targets, runtime/nonlocal pointer or tallying fields, or
   direct ledger targets under `MIDNIGHT-ZKIR-V1`;
