@@ -133,10 +133,12 @@ The first generated subset should be deliberately small:
   binders plus optional `WHEN OTHER`;
 - statically bounded integer `PERFORM VARYING`, including `FROM` /
   `BY` / `UNTIL` operands fed by prior local static integer assignments;
-- bounded dynamic integer `PERFORM VARYING` when `FROM` and `BY` are
-  static, `UNTIL` is public runtime data, and body effects are local
-  statically simulatable integer updates or ledger
-  `MOVE ... WITH DISCLOSURE` writes lowered behind active guards;
+- bounded dynamic integer `PERFORM VARYING` when `FROM`, `BY`, or
+  `UNTIL` use public runtime integer data, runtime `FROM` / `BY` are
+  snapshot before the loop, runtime `BY = 0` is expected to produce a
+  local `PERFORM-ZERO-STEP` rejection, and body effects are local
+  integer updates or ledger `MOVE ... WITH DISCLOSURE` writes lowered
+  behind active guards;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
@@ -356,9 +358,9 @@ Invalid generators should deliberately produce:
   `INSPECT REPLACING` forms that would change target width under
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger
   initializers or linkage inputs as compile-time constants;
-- `PERFORM VARYING` forms with dynamic/non-static `FROM` or `BY`,
-  private runtime `UNTIL`, unsupported dynamic-loop body effects beyond
-  guarded ledger disclosure and local integer updates,
+- `PERFORM VARYING` forms with private or non-integer runtime `FROM` /
+  `BY`, private runtime `UNTIL`, unsupported dynamic-loop body effects
+  beyond guarded ledger disclosure and local integer updates,
   runtime-controlled exit branches, or static non-termination under
   `MIDNIGHT-ZKIR-V1`;
 - `PERFORM UNTIL` forms with private runtime conditions, unsupported

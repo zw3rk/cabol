@@ -2196,6 +2196,10 @@ let dynamic_loop_set_varying env declarations loc active varying current =
     (OpIdentifier varying)
     (expression (string_of_int current) (string_of_int current))
 
+let dynamic_loop_set_varying_expr env declarations loc active varying value_expr =
+  dynamic_loop_conditional_assign perform_static_varying_diagnostic env
+    declarations loc active (OpIdentifier varying) value_expr
+
 let dynamic_loop_active_assign env loc previous_active until_expr =
   let active_name = fresh_loop_temp env "perform_active" in
   let active_expr = expression active_name active_name in
@@ -2206,6 +2210,41 @@ let dynamic_loop_active_assign env loc previous_active until_expr =
          until_expr.compact)
   in
   ([ Assign { target = active_expr; source; disclosure = false; loc } ], active_expr)
+
+let dynamic_loop_temp_assign env loc prefix source =
+  let temp_name = fresh_loop_temp env prefix in
+  let temp_expr = expression temp_name temp_name in
+  ([ Assign { target = temp_expr; source; disclosure = false; loc } ], temp_expr)
+
+let dynamic_loop_next_index env loc active current step =
+  let source =
+    expression
+      (Printf.sprintf "%s + %s" current.source step.source)
+      (Printf.sprintf "(%s ? (%s + %s) : %s)" active.compact
+         current.compact step.compact current.compact)
+  in
+  dynamic_loop_temp_assign env loc "perform_index" source
+
+let dynamic_loop_zero_step_check loc step =
+  [
+    If
+      {
+        condition =
+          expression "PERFORM VARYING runtime BY zero check"
+            (Printf.sprintf "%s == 0" step.compact);
+        then_body =
+          [
+            Reject
+              {
+                code = "PERFORM-ZERO-STEP";
+                reason = Some "PERFORM VARYING BY value must not be zero";
+                loc;
+              };
+          ];
+        else_body = [];
+        loc;
+      };
+  ]
 
 let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations loc
     active source target =
@@ -2354,26 +2393,172 @@ let lower_dynamic_loop_body loop_diagnostic loop_name env declarations active
          (acc_stmts @ stmts, acc_diags @ diags))
        ([], [])
 
+type runtime_dynamic_loop_body =
+  | RuntimeLoopContinues of statement list * diagnostic list
+  | RuntimeLoopExits of statement list * diagnostic list
+  | RuntimeLoopDiagnostics of statement list * diagnostic list
+
+let lower_runtime_dynamic_loop_body loop_diagnostic loop_name env declarations
+    active body =
+  let rec loop acc_stmts acc_diags = function
+    | [] -> RuntimeLoopContinues (acc_stmts, acc_diags)
+    | stmt :: rest -> (
+        match stmt.node with
+        | ExitPerformStmt -> RuntimeLoopExits (acc_stmts, acc_diags)
+        | _ when statement_has_loop_scoped_exit_perform stmt ->
+            RuntimeLoopDiagnostics
+              (acc_stmts, acc_diags @ [ nested_exit_perform_diagnostic stmt.loc ])
+        | _ ->
+            let stmts, diags =
+              lower_dynamic_loop_statement loop_diagnostic loop_name env
+                declarations active stmt
+            in
+            if diags <> [] then RuntimeLoopDiagnostics (acc_stmts @ stmts, acc_diags @ diags)
+            else loop (acc_stmts @ stmts) acc_diags rest)
+  in
+  loop [] [] body
+
+let runtime_varying_operand_diagnostics env declarations loc label target_kind
+    operand =
+  let kind = kind_of_operand declarations operand in
+  let type_diags =
+    match (target_kind, kind) with
+    | KindUint, KindUint -> []
+    | KindUint, KindUnknown ->
+        [
+          perform_static_varying_diagnostic loc
+            (Printf.sprintf "%s value has unknown integer type" label);
+        ]
+    | KindUint, _ ->
+        [
+          perform_static_varying_diagnostic loc
+            (Printf.sprintf "%s value must be an unsigned integer, but found %s"
+               label (string_of_kind kind));
+        ]
+    | KindUnknown, _ ->
+        [
+          perform_static_varying_diagnostic loc
+            "varying target has unknown integer type";
+        ]
+    | (KindBytes _ | KindField | KindBool), _ ->
+        [
+          perform_static_varying_diagnostic loc
+            "varying target must be a WORKING-STORAGE unsigned integer item";
+        ]
+  in
+  let privacy_diags =
+    if operand_is_private env declarations operand then
+      [
+        perform_static_varying_diagnostic loc
+          (Printf.sprintf "%s value must be public for bounded dynamic unrolling" label);
+      ]
+    else []
+  in
+  type_diags @ privacy_diags
+
+let lower_runtime_perform_varying env declarations conditions loc varying
+    (from_op : operand node) (by_op : operand node) until body static_diags =
+  if condition_is_private env declarations conditions until then
+    ( [],
+      static_diags
+      @ [
+          perform_static_varying_diagnostic loc
+            "UNTIL condition must be public for bounded dynamic unrolling";
+        ] )
+  else
+    match
+      dynamic_loop_target_decl perform_static_varying_diagnostic declarations loc
+        (OpIdentifier varying)
+    with
+    | None, diags -> ([], static_diags @ diags)
+    | Some varying_decl, _ ->
+        let varying_kind =
+          kind_of_compact_type varying_decl.value_type.compact_type
+        in
+        let bound_diags =
+          runtime_varying_operand_diagnostics env declarations from_op.loc
+            "FROM" varying_kind from_op.node
+          @ runtime_varying_operand_diagnostics env declarations by_op.loc "BY"
+              varying_kind by_op.node
+        in
+        if bound_diags <> [] then ([], static_diags @ bound_diags)
+        else (
+          mark_dynamic_loop_assignment env varying_decl;
+          let from_setup, from_expr =
+            dynamic_loop_temp_assign env loc "perform_from"
+              (expression_of_operand declarations from_op.node)
+          in
+          let step_setup, step_expr =
+            dynamic_loop_temp_assign env loc "perform_step"
+              (expression_of_operand declarations by_op.node)
+          in
+          let rec build acc_stmts acc_diags previous_active current_expr
+              remaining =
+            if remaining = 0 then
+              let set_stmts, set_diags =
+                dynamic_loop_set_varying_expr env declarations loc previous_active
+                  varying current_expr
+              in
+              let until_expr =
+                expression_of_condition declarations conditions until.node
+              in
+              ( acc_stmts @ set_stmts
+                @ dynamic_loop_overflow_check "PERFORM VARYING"
+                    "PERFORM-UNROLL-LIMIT" loc previous_active until_expr,
+                acc_diags @ set_diags )
+            else
+              let set_stmts, set_diags =
+                dynamic_loop_set_varying_expr env declarations loc previous_active
+                  varying current_expr
+              in
+              let until_expr =
+                expression_of_condition declarations conditions until.node
+              in
+              let active_stmts, active_expr =
+                dynamic_loop_active_assign env loc previous_active until_expr
+              in
+              match
+                lower_runtime_dynamic_loop_body
+                  perform_static_varying_diagnostic "PERFORM VARYING" env
+                  declarations active_expr body
+              with
+              | RuntimeLoopDiagnostics (body_stmts, body_diags) ->
+                  ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
+                    acc_diags @ set_diags @ body_diags )
+              | RuntimeLoopExits (body_stmts, body_diags) ->
+                  ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
+                    acc_diags @ set_diags @ body_diags )
+              | RuntimeLoopContinues (body_stmts, body_diags) ->
+                  let next_stmts, next_expr =
+                    dynamic_loop_next_index env loc active_expr current_expr
+                      step_expr
+                  in
+                  build
+                    (acc_stmts @ set_stmts @ active_stmts @ body_stmts
+                   @ next_stmts)
+                    (acc_diags @ set_diags @ body_diags)
+                    active_expr next_expr (remaining - 1)
+          in
+          let initial_active = expression "PERFORM active" "true" in
+          let stmts, diags =
+            build
+              (from_setup @ step_setup @ dynamic_loop_zero_step_check loc step_expr)
+              static_diags initial_active from_expr max_perform_unroll
+          in
+          (stmts, diags))
+
 let lower_dynamic_perform_varying env declarations conditions loc varying from by
     until body initial_bindings static_diags =
-  match
-    ( int_of_operand declarations initial_bindings from.node,
-      int_of_operand declarations initial_bindings by.node )
-  with
-  | None, _ ->
-      ( [],
-        static_diags
-        @ [ perform_static_varying_diagnostic loc "FROM value is not a static integer" ]
-      )
-  | _, None ->
-      ( [],
-        static_diags
-        @ [ perform_static_varying_diagnostic loc "BY value is not a static integer" ]
-      )
+  let static_from = int_of_operand declarations initial_bindings from.node in
+  let static_by = int_of_operand declarations initial_bindings by.node in
+  match (static_from, static_by) with
   | Some _, Some 0 ->
       ( [],
         static_diags
         @ [ perform_static_varying_diagnostic loc "BY value must not be zero" ] )
+  | None, _ | _, None ->
+      lower_runtime_perform_varying env declarations conditions loc varying from
+        by until body static_diags
   | Some start, Some step ->
       if condition_is_private env declarations conditions until then
         ( [],
