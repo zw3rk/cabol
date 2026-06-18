@@ -26,6 +26,9 @@ inconsistencies:
   to `PIC 9(78)` or otherwise become a field element by accident.
 - The preferred disclosure spelling is `MOVE source TO target WITH
   DISCLOSURE`; `DISCLOSE source TO target` is an alias.
+- The old sketch spelling `DISCLOSE target FROM source` is rejected.
+  CABOL should keep the ordinary COBOL source-before-target movement
+  order everywhere.
 - Classic COBOL silent truncation is not used at the ZK boundary.
   Oversized literals, entry-point arguments, and witness values fail
   with diagnostics before proof construction.
@@ -148,6 +151,16 @@ syntactic sugar only where the expansion is exact and unsurprising. The
 parser should desugar the convenient forms before type checking so the
 rest of the compiler sees one representation.
 
+V1 type policy:
+
+- `PIC X(N) USAGE IS OCTET-VECTOR` is the canonical byte-vector form.
+- `OCTET-VECTOR LENGTH N` is sugar for that byte-vector form.
+- `PIC 9(78) USAGE IS COMPUTATIONAL-X` is the canonical field-element
+  form.
+- `ZK-FIELD-ELEMENT` is sugar for that field-element form.
+- A byte vector is transport data. A field element is arithmetic data.
+  The compiler must not silently reinterpret either one as the other.
+
 Canonical byte-vector form:
 
 ```cobol
@@ -198,8 +211,25 @@ field arithmetic. It would also make length checks and field-modulus
 checks ambiguous. The only shorthand that expands to
 `PIC 9(78) USAGE IS COMPUTATIONAL-X` is `ZK-FIELD-ELEMENT`.
 
-If a future source form needs to express a 32-byte transport encoding
-that must also be a field element, it should be explicit, for example:
+The bulletin-board `SECRET-KEY` is a hash preimage carried as bytes, so
+it should be declared as an octet vector:
+
+```cobol
+05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.
+```
+
+or with the exact sugar:
+
+```cobol
+05 SECRET-KEY OCTET-VECTOR LENGTH 32.
+```
+
+It should not be declared as `PIC 9(78) USAGE IS COMPUTATIONAL-X`
+unless the contract is doing scalar-field arithmetic with the secret.
+
+If a future source form needs to express a byte transport encoding that
+must also be interpreted as a field element, that should be a separate
+feature with explicit conversion semantics, for example:
 
 ```cobol
 05 SECRET-SCALAR OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
@@ -207,7 +237,8 @@ that must also be a field element, it should be explicit, for example:
 
 That form would mean "read or write 32 bytes, then range-check and
 interpret them as a backend field element." It is not the same type as
-an uninterpreted byte vector.
+an uninterpreted byte vector, and it is not part of the v1 accepted
+sugar until those conversion semantics are specified.
 
 `COMPUTATIONAL-X` is the planned CABOL usage class for backend-native
 ZK field arithmetic. It should be target-specific and rejected under
@@ -248,6 +279,17 @@ must not be modeled as `CALL "PERSISTENT-HASH"` because it has no host
 side effect, should be available to the property-test oracle, and should
 lower to deterministic circuit operations.
 
+The same expression form is used in contracts and properties:
+
+```cobol
+EXPECT LEDGER AUTHOR-PUBLIC-KEY
+    EQUAL TO FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK).
+```
+
+There should not be one spelling for executable CABOL and a different
+spelling for property expectations. Pure circuit computation is always a
+`FUNCTION` expression.
+
 This form is therefore invalid under `MIDNIGHT-ZKIR-V1`:
 
 ```cobol
@@ -260,6 +302,13 @@ The compiler should reject it with a target diagnostic and suggest:
 ```cobol
 MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
     TO DERIVED-KEY.
+```
+
+Recommended diagnostic code:
+
+```text
+MIDNIGHT-INTRINSIC-001: PERSISTENT-HASH is a deterministic intrinsic;
+use FUNCTION PERSISTENT-HASH(...) instead of CALL "PERSISTENT-HASH".
 ```
 
 Use `CALL` for effectful host or local-context operations:
@@ -291,6 +340,19 @@ It is deliberately rejected because it reverses the order used by both
 ordinary `MOVE source TO target` and the accepted `DISCLOSE source TO
 target` alias.
 
+Rejected example:
+
+```cobol
+DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
+```
+
+Accepted rewrites:
+
+```cobol
+MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.
+```
+
 Rationale:
 
 - `MOVE ... TO ...` matches COBOL data movement.
@@ -301,6 +363,11 @@ Rationale:
 The alias is only syntactic sugar. After parsing, both forms should
 produce the same disclosure-move node, with the source and target order
 matching ordinary COBOL `MOVE source TO target`.
+
+Ledger writes from `PROCEDURE DIVISION` must be explicit disclosures.
+A plain `MOVE source TO ledger-storage-field` is a target error under
+`MIDNIGHT-ZKIR-V1`, because it hides a public-state transition behind
+ordinary local assignment syntax.
 
 Disclosure does not itself make arbitrary values public. It is an
 author assertion that a private-tainted value is intentionally crossing
@@ -343,6 +410,17 @@ Failure classes:
    Public proof or input verification failure. Public artifacts should
    rely on stable codes and source-map metadata, not private text.
 
+Logging policy:
+
+- local compile/proof/input failures may show `BECAUSE`, `DISPLAY`, and
+  source-level names when they are not witness-tainted;
+- local failures must not include private witness values, raw secrets,
+  or hashes that were not intentionally disclosed;
+- a local failure must stop proof construction and transaction
+  submission;
+- on-chain artifacts should carry stable codes and source-map references
+  only. Human-readable private diagnostic text stays local.
+
 ## Fixed-Width and Truncation Policy
 
 `MIDNIGHT-ZKIR-V1` must not silently truncate. Classic COBOL truncation
@@ -358,6 +436,9 @@ is intentionally not preserved at a blockchain or ZK circuit boundary.
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, emits a size/range check before assignment rather than
   compiling to a truncating move.
+- there is no compatibility mode that turns this back into classic
+  COBOL truncation. If truncation is ever wanted, it must be an
+  explicitly named intrinsic whose result size is visible in the source.
 
 The phase matters:
 

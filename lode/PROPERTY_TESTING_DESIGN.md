@@ -247,6 +247,10 @@ CALL "GET-LOCAL-WITNESS"
 
 This distinction matters for properties. Intrinsic `FUNCTION` calls can
 be evaluated by the oracle. Host `CALL`s require a scenario binding.
+There should be no separate property-only spelling for deterministic
+intrinsics; `EXPECT ... EQUAL TO FUNCTION PERSISTENT-HASH(...)` and
+procedure `MOVE FUNCTION PERSISTENT-HASH(...) TO ...` are the same
+expression grammar.
 
 ## Type Sugar in Generated Sources
 
@@ -264,6 +268,18 @@ element. A byte vector and a field scalar have different shrinking,
 range-checking, and equality semantics even when both are commonly
 serialized as 32 bytes.
 
+For the bulletin-board examples, generated secrets are byte-vector hash
+preimages:
+
+```cobol
+GENERATE SK AS OCTET-VECTOR LENGTH 32.
+```
+
+The generator should use `ZK-FIELD-ELEMENT` only for values that are
+semantically scalar field elements. It should not "upgrade" a byte-vector
+secret to `PIC 9(78) USAGE IS COMPUTATIONAL-X` just because both can be
+represented in roughly 32 bytes.
+
 Rejected generator assumption:
 
 ```text
@@ -273,6 +289,44 @@ OCTET-VECTOR LENGTH 32  ==  ZK-FIELD-ELEMENT
 That equivalence is false. `OCTET-VECTOR LENGTH 32` shrinks as bytes and
 is checked for exact length. `ZK-FIELD-ELEMENT` shrinks as a scalar and
 is checked against the backend field modulus.
+
+Generator conformance tests should guard against both accidental
+conflations:
+
+```cobol
+05 SECRET-KEY PIC 9(78) USAGE IS COMPUTATIONAL-X.
+05 SECRET-KEY OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
+```
+
+The first form is legal for scalar-field values, but wrong for the
+bulletin-board `SECRET-KEY` because that value is a byte preimage. The
+second form is deferred until CABOL specifies explicit bytes-to-field
+conversion semantics.
+
+## Disclosure Forms in Generated Sources
+
+Generated positive examples should prefer:
+
+```cobol
+MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+```
+
+The accepted alias is:
+
+```cobol
+DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.
+```
+
+Generated positive examples must not use the older draft ordering:
+
+```cobol
+DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
+```
+
+Invalid-profile properties may generate that form only when the expected
+result is a parser or target diagnostic. The property shrinker should
+preserve the source-before-target order for valid disclosure moves so a
+shrunk counterexample does not become invalid syntax by accident.
 
 ## Fixed-Width and Truncation Policy
 
@@ -308,6 +362,16 @@ In property terms, a 100-byte value passed to a `PIC X(64)` entry-point
 argument is an input-generation failure before proof construction. The
 harness should assert a local diagnostic such as `MIDNIGHT-SIZE-001`,
 not an on-chain rejection.
+
+That means the oversized-message bulletin-board property should use:
+
+```cobol
+EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001".
+```
+
+It should not use `EXPECT REJECTS`, because the entry-point adapter never
+successfully constructs the circuit inputs and no proof reaches the
+verifier.
 
 The property harness should classify size failures by phase:
 
