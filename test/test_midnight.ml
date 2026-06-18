@@ -2215,6 +2215,99 @@ END CONTRACT STRING-LITERAL-DELIMITER.
   assert_contains "literal-delimited string result disclosure"
     "out_value = disclose(joined);" compact
 
+let test_midnight_string_result_feeds_static_inspect_tallying _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-FEEDS-INSPECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 PART-B PIC X(3) VALUE "ABA".
+01 JOINED PIC X(5).
+01 NEEDLE PIC X VALUE "A".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    INSPECT JOINED TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-FEEDS-INSPECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_feeds_inspect.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "STRING output should feed static INSPECT"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "string-fed tally count"
+    "const char_count__1: Uint<64> = 3;" compact;
+  assert_contains "string-fed tally disclosure"
+    "out_count = disclose(char_count__1);" compact
+
+let test_midnight_string_result_feeds_static_unstring _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-FEEDS-UNSTRING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 SEP PIC X VALUE "|".
+01 PART-B PIC X(2) VALUE "CD".
+01 JOINED PIC X(5).
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE
+           SEP DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    UNSTRING JOINED
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-FEEDS-UNSTRING.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_feeds_unstring.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "STRING output should feed static UNSTRING"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "string-fed unstring left target"
+    "const left_part: Bytes<2> = pad(2, \"AB\");" compact;
+  assert_contains "string-fed unstring right target"
+    "const right_part: Bytes<2> = pad(2, \"CD\");" compact
+
 let test_midnight_string_width_mismatch_is_diagnostic _ =
   let source =
     {|
@@ -3783,6 +3876,10 @@ let suite =
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;
          "string literal delimiter lowers"
          >:: test_midnight_string_literal_delimiter_lowers;
+         "string result feeds static inspect tallying"
+         >:: test_midnight_string_result_feeds_static_inspect_tallying;
+         "string result feeds static unstring"
+         >:: test_midnight_string_result_feeds_static_unstring;
          "string width mismatch is diagnostic"
          >:: test_midnight_string_width_mismatch_is_diagnostic;
          "string static delimiter operand lowers"

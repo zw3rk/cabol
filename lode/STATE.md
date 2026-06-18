@@ -111,9 +111,11 @@ for fixed-width strings when the pointer is a positive numeric
 `WORKING-STORAGE` item with a declaration-time value or a prior static
 local integer assignment; full overwrites do not need the target's prior
 value, while partial pointer writes require an exact static target byte
-value so the compiler can preserve prefix/suffix bytes. Dynamic
-delimiter scans and runtime/non-static pointer values remain
-diagnostics.
+value so the compiler can preserve prefix/suffix bytes. Successful
+exact static `STRING` assignments feed their resulting byte value back
+into static analysis, so later static `INSPECT` and `UNSTRING` lowering
+can consume the generated local value. Dynamic delimiter scans and
+runtime/non-static pointer values remain diagnostics.
 `UNSTRING` lowers the same conservative static subset: exact static
 byte source / one non-empty static byte delimiter, exact target count,
 and exact fixed-byte target widths. Static `UNSTRING POINTER` now
@@ -128,9 +130,10 @@ known exact-width bytes, and `INSPECT target REPLACING
 ALL/FIRST/LEADING search BY replacement` rewrites the target when all
 byte values are statically known and the search/replacement widths
 match. Static byte knowledge is limited to local `WORKING-STORAGE`
-exact-width byte literals and exact-width local literal moves; ledger
-initializers, linkage inputs, and witness values are not treated as
-compile-time constants.
+exact-width byte literals, exact-width local literal moves, and exact
+static byte outputs from `STRING`, `UNSTRING`, and `INSPECT REPLACING`;
+ledger initializers, linkage inputs, and witness values are not treated
+as compile-time constants.
 `SEARCH` and `SEARCH ALL` lower to nested Compact `if` chains when the
 searched table has a statically known `OCCURS` count; the generated
 control flow binds the explicit `VARYING` index or the table's

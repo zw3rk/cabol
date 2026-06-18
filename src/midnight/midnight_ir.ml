@@ -2199,6 +2199,7 @@ type string_piece = {
   piece_expr : expression;
   piece_width : int;
   piece_private : bool;
+  piece_literal : string option;
 }
 
 type string_pointer_plan = {
@@ -2258,6 +2259,7 @@ let string_piece_of_literal lit width =
         (literal_to_compact ~expected_type:(Printf.sprintf "Bytes<%d>" width) lit);
     piece_width = width;
     piece_private = false;
+    piece_literal = Some lit;
   }
 
 let string_concat_expression source pieces =
@@ -2593,6 +2595,7 @@ let lower_string_piece env declarations loc (op, delimiter) =
               (compact_of_string_piece declarations op width literal_piece);
           piece_width = width;
           piece_private = operand_is_private env declarations op;
+          piece_literal = literal_piece;
         })
       width
   in
@@ -2776,6 +2779,15 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
           string_concat_expression (show_string_statement sources target)
             source_pieces
         in
+        let source_static =
+          source_pieces
+          |> List.map (fun piece -> piece.piece_literal)
+          |> collect_options |> Option.map (String.concat "")
+        in
+        if not source_private then
+          Option.iter
+            (install_static_bytes_for_decl env target_decl)
+            source_static;
         let target_stmt =
           Assign
             {

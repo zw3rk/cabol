@@ -764,7 +764,9 @@ Required IR concepts:
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - exact-width `STRING` static byte source / static byte delimiter forms
-  where the resulting prefix width is known at compile time;
+  where the resulting prefix width is known at compile time, with exact
+  static results fed back into static byte analysis for later `INSPECT`
+  and `UNSTRING` statements;
 - exact-width `UNSTRING` static byte source / one static byte delimiter
   forms where all split pieces and target widths are known at compile
   time, with static `UNSTRING POINTER` and `TALLYING` updates when the
@@ -773,8 +775,8 @@ Required IR concepts:
   integer assignments;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` forms
   where target, needle/search, and replacement values are known at
-  compile time from local working storage or exact literal moves, and
-  replacement preserves width;
+  compile time from local working storage, exact literal moves, or prior
+  exact static byte outputs, and replacement preserves width;
 - statically counted `SEARCH` / `SEARCH ALL` control-flow unrolling
   for `OCCURS` tables, including repeated static `VALUE` initializers
   referenced as `TABLE(IDX)` in matching branches;
@@ -1036,9 +1038,10 @@ Backend tests:
   lower after compile-time prefix extraction, static `STRING POINTER`
   clauses lower when the pointer has a static positive numeric value
   from declaration or prior local integer assignment and partial writes
-  can preserve a static target prefix/suffix, and dynamic delimiter
-  operands, runtime/non-static pointer values, width mismatches,
-  non-byte sources, and direct ledger targets are rejected
+  can preserve a static target prefix/suffix, successful exact static
+  assignments are recorded for later static byte consumers, and dynamic
+  delimiter operands, runtime/non-static pointer values, width
+  mismatches, non-byte sources, and direct ledger targets are rejected
   without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments, supports static
@@ -1050,9 +1053,9 @@ Backend tests:
   targets without disclosure semantics;
 - static fixed-byte `INSPECT TALLYING` lowers to a checked counter
   assignment, static fixed-byte `INSPECT REPLACING` lowers to a checked
-  byte assignment, ledger initializers and external inputs are not
-  treated as constants, and runtime/list/asset INSPECT forms remain
-  diagnostics;
+  byte assignment whose exact output remains available to later static
+  byte consumers, ledger initializers and external inputs are not treated
+  as constants, and runtime/list/asset INSPECT forms remain diagnostics;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
   chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
   name at each one-based position, run `AT END` only after all positions

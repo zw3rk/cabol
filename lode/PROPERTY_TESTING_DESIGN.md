@@ -85,7 +85,9 @@ The first generated subset should be deliberately small:
 - exact-width `STRING ... DELIMITED BY SIZE` where source byte widths
   add up to the target width;
 - exact-width `STRING` static byte source / static byte delimiter forms
-  where the prefix width can be computed before lowering;
+  where the prefix width can be computed before lowering, including
+  chains where the generated `STRING` output feeds a later static
+  `INSPECT` or `UNSTRING`;
 - static `STRING POINTER` forms where the pointer is a positive numeric
   `WORKING-STORAGE` item whose value is known from declaration or a
   prior static local integer assignment, and partial writes preserve a
@@ -105,7 +107,8 @@ The first generated subset should be deliberately small:
 - nested `EXIT PERFORM` in statically decidable `IF` branches inside
   statically bounded loop bodies;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` over
-  local exact-width literals or exact literal moves;
+  local exact-width literals, exact literal moves, or prior exact static
+  byte outputs;
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
   tables, with index-only predicates and repeated static initializer
   table-value predicates such as `TABLE(IDX) = 7`;
