@@ -1952,14 +1952,23 @@ type planned_loop_body =
   | LoopExits of Cabol_common.Ast.statement node list * (string * int) list
   | LoopBodyDiagnostics of diagnostic list
 
-let rec plan_static_loop_body ~require_static_effects declarations bindings body =
+let dynamic_loop_statement_effect declarations bindings stmt =
+  match stmt.node with
+  | MoveDisclosureStmt (_source, target) -> (
+      match decl_of_operand declarations target with
+      | Some decl when decl.storage = Ledger -> StaticBindings bindings
+      | _ -> static_statement_effect declarations bindings stmt)
+  | _ -> static_statement_effect declarations bindings stmt
+
+let rec plan_loop_body ~statement_effect ~require_static_effects declarations
+    bindings body =
   let rec loop acc current_bindings = function
     | [] -> LoopContinues (acc, current_bindings)
     | stmt :: rest -> (
         let later_nested_exit = body_has_nested_loop_scoped_exit_perform rest in
         match
-          plan_static_loop_statement ~require_static_effects declarations
-            current_bindings stmt ~later_nested_exit
+          plan_loop_statement ~statement_effect ~require_static_effects
+            declarations current_bindings stmt ~later_nested_exit
         with
         | LoopBodyDiagnostics diags -> LoopBodyDiagnostics diags
         | LoopExits (planned, next_bindings) ->
@@ -1969,8 +1978,8 @@ let rec plan_static_loop_body ~require_static_effects declarations bindings body
   in
   loop [] bindings body
 
-and plan_static_loop_statement ~require_static_effects declarations bindings stmt
-    ~later_nested_exit =
+and plan_loop_statement ~statement_effect ~require_static_effects declarations
+    bindings stmt ~later_nested_exit =
   match stmt.node with
   | ExitPerformStmt -> LoopExits ([], bindings)
   | IfStmt { condition; then_stmts; else_stmts } ->
@@ -1987,15 +1996,15 @@ and plan_static_loop_statement ~require_static_effects declarations bindings stm
             let require_static_effects =
               require_static_effects || later_nested_exit
             in
-            plan_static_loop_body ~require_static_effects declarations bindings
-              then_stmts
+            plan_loop_body ~statement_effect ~require_static_effects
+              declarations bindings then_stmts
         | Some false ->
             let require_static_effects =
               require_static_effects || later_nested_exit
             in
             let branch = Option.value else_stmts ~default:[] in
-            plan_static_loop_body ~require_static_effects declarations bindings
-              branch
+            plan_loop_body ~statement_effect ~require_static_effects
+              declarations bindings branch
         | None ->
             let diagnostic =
               if branch_has_exit || later_nested_exit then
@@ -2025,8 +2034,8 @@ and plan_static_loop_statement ~require_static_effects declarations bindings stm
             let require_static_effects =
               require_static_effects || later_nested_exit
             in
-            plan_static_loop_body ~require_static_effects declarations bindings
-              branch
+            plan_loop_body ~statement_effect ~require_static_effects
+              declarations bindings branch
         | StaticEvaluateUndecidable ->
             let diagnostic =
               if branch_has_exit || later_nested_exit then
@@ -2040,7 +2049,7 @@ and plan_static_loop_statement ~require_static_effects declarations bindings stm
   | _ when statement_has_loop_scoped_exit_perform stmt ->
       LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
   | _ -> (
-      match static_statement_effect declarations bindings stmt with
+      match statement_effect declarations bindings stmt with
       | StaticBindings next_bindings ->
           LoopContinues ([ stmt ], next_bindings)
       | StaticDiagnostics diags ->
@@ -2048,6 +2057,14 @@ and plan_static_loop_statement ~require_static_effects declarations bindings stm
           else if later_nested_exit then
             LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
           else LoopContinues ([ stmt ], bindings))
+
+let plan_static_loop_body ~require_static_effects declarations bindings body =
+  plan_loop_body ~statement_effect:static_statement_effect
+    ~require_static_effects declarations bindings body
+
+let plan_dynamic_loop_body declarations bindings body =
+  plan_loop_body ~statement_effect:dynamic_loop_statement_effect
+    ~require_static_effects:true declarations bindings body
 
 let perform_varying_values declarations initial_bindings loc varying from by
     until =
@@ -2150,6 +2167,15 @@ let mark_dynamic_loop_assignment env (decl : declaration) =
   Hashtbl.remove env.static_int_values decl.compact_name;
   clear_static_array_values env decl.compact_name
 
+let mark_dynamic_disclosure_assignment env target_decl =
+  Option.iter
+    (fun (decl : declaration) ->
+      Hashtbl.replace env.assigned_values decl.compact_name ();
+      Hashtbl.remove env.static_values decl.compact_name;
+      Hashtbl.remove env.static_int_values decl.compact_name;
+      clear_static_array_values env decl.compact_name)
+    target_decl
+
 let dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
     target rhs =
   match dynamic_loop_target_decl loop_diagnostic declarations loc target with
@@ -2181,6 +2207,56 @@ let dynamic_loop_active_assign env loc previous_active until_expr =
   in
   ([ Assign { target = active_expr; source; disclosure = false; loc } ], active_expr)
 
+let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations loc
+    active source target =
+  let target_decl = decl_of_operand declarations target in
+  let target_storage_diags =
+    match target_decl with
+    | Some decl when decl.storage = Ledger -> []
+    | Some decl ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "MOVE ... WITH DISCLOSURE in a bounded dynamic loop may only write to LEDGER-STORAGE, but %s is %s storage"
+               decl.source_name (storage_to_string decl.storage));
+        ]
+    | None ->
+        [
+          loop_diagnostic loc
+            "MOVE ... WITH DISCLOSURE target is not a declared LEDGER-STORAGE item";
+        ]
+  in
+  let source_expr = expression_of_operand declarations source in
+  let diagnostics =
+    target_storage_diags
+    @ validate_operand_intrinsics loc source
+    @ validate_assignment_source declarations loc target_decl source
+    @ map_assignment_diagnostics declarations loc target source
+    @ disclosure_diagnostics loc target_decl true
+  in
+  if diagnostics <> [] then ([], diagnostics)
+  else (
+    mark_dynamic_disclosure_assignment env target_decl;
+    ( [
+        If
+          {
+            condition = active;
+            then_body =
+              [
+                Assign
+                  {
+                    target = expression_of_operand declarations target;
+                    source = source_expr;
+                    disclosure = true;
+                    loc;
+                  };
+              ];
+            else_body = [];
+            loc;
+          };
+      ],
+      [] ))
+
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
@@ -2210,6 +2286,9 @@ let lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
     active stmt =
   match stmt.node with
   | ContinueStmt -> ([], [])
+  | MoveDisclosureStmt (source, target) ->
+      lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
+        stmt.loc active source.node target
   | MoveStmt (source, target) ->
       let rhs = expression_of_operand declarations source.node in
       dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
@@ -2342,8 +2421,7 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                   set_int_binding bindings varying current
                 in
                 match
-                  plan_static_loop_body ~require_static_effects:true
-                    declarations iteration_bindings body
+                  plan_dynamic_loop_body declarations iteration_bindings body
                 with
                 | LoopBodyDiagnostics diags ->
                     (acc_stmts @ set_stmts @ active_stmts, acc_diags @ set_diags @ diags)
@@ -2396,8 +2474,7 @@ let lower_dynamic_perform_until env declarations conditions loc until body
           dynamic_loop_active_assign env loc previous_active until_expr
         in
         match
-          plan_static_loop_body ~require_static_effects:true declarations bindings
-            body
+          plan_dynamic_loop_body declarations bindings body
         with
         | LoopBodyDiagnostics diags -> (acc_stmts @ active_stmts, acc_diags @ diags)
         | LoopExits _ ->

@@ -867,16 +867,17 @@ Required IR concepts:
 - bounded dynamic integer `PERFORM VARYING` lowering when `FROM` and
   `BY` are static and `UNTIL` is public runtime data, using active
   guards for the varying field and local statically simulatable integer
-  body effects plus a final `PERFORM-UNROLL-LIMIT` rejection if the
+  body effects, active-guarded ledger `MOVE ... WITH DISCLOSURE`
+  writes, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
   configured unroll limit is exhausted;
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
   is public runtime data and the body has local statically simulatable
-  integer effects, using active guards plus a final
-  `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll limit
-  is exhausted;
+  integer effects or ledger `MOVE ... WITH DISCLOSURE` writes, using
+  active guards plus a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection if
+  the configured unroll limit is exhausted;
 - top-level `EXIT PERFORM` in those statically unrolled loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements in statically
   unrolled loop bodies when the source/target can be simulated by the
@@ -952,8 +953,9 @@ The IR validation pass must reject:
 - unbounded loops;
 - loop-style `PERFORM` forms outside the supported bounded subsets:
   dynamic/non-static `PERFORM VARYING FROM` or `BY`, private runtime
-  `UNTIL`, unsupported dynamic-loop body effects, dynamic exit control,
-  and static non-termination;
+  `UNTIL`, unsupported dynamic-loop body effects beyond guarded ledger
+  disclosure and local integer updates, dynamic exit control, and
+  static non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
   until CABOL specifies a bounded, deterministic map-entry
   materialization model for Midnight;
@@ -1220,7 +1222,8 @@ Backend tests:
   reject zero steps, and stop at an explicit unroll limit;
 - bounded dynamic integer `PERFORM VARYING` loops accept static
   `FROM` / `BY` plus public runtime `UNTIL`, lower local statically
-  simulatable integer body effects through active-guarded assignments,
+  simulatable integer body effects and ledger
+  `MOVE ... WITH DISCLOSURE` writes through active-guarded assignments,
   and emit a final `PERFORM-UNROLL-LIMIT` rejection when the public
   runtime condition is still false after the configured unroll limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
@@ -1229,16 +1232,19 @@ Backend tests:
   unroll limit;
 - bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
   conditions, lower local statically simulatable integer body effects
-  through active-guarded assignments, and emit a final
-  `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public runtime
-  condition is still false after the configured unroll limit;
+  and ledger `MOVE ... WITH DISCLOSURE` writes through active-guarded
+  assignments, and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection
+  when the public runtime condition is still false after the configured
+  unroll limit;
 - top-level `EXIT PERFORM` inside static loop bodies stops unrolling
   after the current iteration and drops following statements in the same
   loop body;
 - simple integer `MOVE ... WITH DISCLOSURE` statements may appear inside
-  static loop bodies when they are statically interpretable; non-static
-  disclosure moves remain diagnostics in `PERFORM UNTIL` bodies that
-  require body simulation;
+  static loop bodies when they are statically interpretable; ledger
+  disclosure moves may also appear inside bounded dynamic loop bodies,
+  where they lower behind the public active guard. Disclosure to
+  non-ledger targets and other unsupported body effects remain
+  diagnostics;
 - nested `EXIT PERFORM` inside a statically selected `IF` or ordinary
   `EVALUATE` branch stops the current static loop and drops subsequent
   statements / iterations, while dynamic nested exit control remains a

@@ -103,21 +103,26 @@ declaration values or prior local static integer assignments from
 When `FROM` and `BY` are static and `UNTIL` is public runtime data, the
 Midnight IR emits a bounded dynamic unroll: each iteration updates the
 varying field and statically simulatable local integer body effects
-behind an active guard, then emits a final `PERFORM-UNROLL-LIMIT`
-rejection if the public runtime condition still has not been reached
-within the configured unroll limit. Non-static `FROM` / `BY`, private
-runtime `UNTIL`, non-terminating static loops, unsupported body effects,
-and dynamic exit control remain diagnostics rather than emitting an
+behind an active guard. Guarded `MOVE ... WITH DISCLOSURE` writes to
+`LEDGER-STORAGE` may also appear in those bodies; the lowerer emits a
+public active-guarded ledger assignment and does not feed the ledger
+target back into static loop analysis. The loop then emits a final
+`PERFORM-UNROLL-LIMIT` rejection if the public runtime condition still
+has not been reached within the configured unroll limit. Non-static
+`FROM` / `BY`, private runtime `UNTIL`, non-terminating static loops,
+other unsupported body effects, and dynamic exit control remain
+diagnostics rather than emitting an
 underspecified Compact loop. Integer `PERFORM UNTIL` loops lower in
 the same two checked forms. Static loops are fully unrolled when the
 compiler can simulate the loop condition and integer state updates
 through the body, starting from declaration values or prior local
 static integer assignments. Public runtime `UNTIL` conditions lower as
 bounded dynamic unrolls when the body effects are statically
-simulatable local integer updates; each candidate iteration computes an
-active guard from the current public condition, updates locals only
-while active, and emits `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is
-still false after the configured unroll limit. A top-level
+simulatable local integer updates or guarded ledger disclosure moves;
+each candidate iteration computes an active guard from the current
+public condition, updates locals and disclosed ledger targets only while
+active, and emits `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still
+false after the configured unroll limit. A top-level
 `EXIT PERFORM` in statically unrolled loop bodies stops after the
 current iteration and drops subsequent statements in the same loop
 body. The static loop simulator accepts local integer `MOVE`,
@@ -327,9 +332,11 @@ still skips invocation before command discovery.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with dynamic/non-static
 `FROM` or `BY`, private runtime `UNTIL`, unsupported dynamic-loop body
-effects, or dynamic exit control; `PERFORM UNTIL` with private runtime
-conditions, unsupported dynamic-loop body effects, static
-non-termination, or dynamic exit control; map `PERFORM VARYING ... IN`
+effects beyond guarded ledger disclosure and local integer updates, or
+dynamic exit control; `PERFORM UNTIL` with private runtime conditions,
+unsupported dynamic-loop body effects beyond guarded ledger disclosure
+and local integer updates, static non-termination, or dynamic exit
+control; map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
 materialization model), external list/asset `INSPECT`, unknown-width

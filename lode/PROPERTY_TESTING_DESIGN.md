@@ -133,12 +133,14 @@ The first generated subset should be deliberately small:
   `BY` / `UNTIL` operands fed by prior local static integer assignments;
 - bounded dynamic integer `PERFORM VARYING` when `FROM` and `BY` are
   static, `UNTIL` is public runtime data, and body effects are local
-  statically simulatable integer updates lowered behind active guards;
+  statically simulatable integer updates or ledger
+  `MOVE ... WITH DISCLOSURE` writes lowered behind active guards;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
   runtime data and body effects are local statically simulatable
-  integer updates lowered behind active guards;
+  integer updates or ledger `MOVE ... WITH DISCLOSURE` writes lowered
+  behind active guards;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements inside
   statically bounded loop bodies when the source/target are
@@ -350,12 +352,13 @@ Invalid generators should deliberately produce:
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger
   initializers or linkage inputs as compile-time constants;
 - `PERFORM VARYING` forms with dynamic/non-static `FROM` or `BY`,
-  private runtime `UNTIL`, unsupported dynamic-loop body effects,
-  dynamic exit control, or static non-termination under
-  `MIDNIGHT-ZKIR-V1`;
+  private runtime `UNTIL`, unsupported dynamic-loop body effects beyond
+  guarded ledger disclosure and local integer updates, dynamic exit
+  control, or static non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM UNTIL` forms with private runtime conditions, unsupported
-  dynamic-loop body effects, dynamic exit control, or static
-  non-termination under `MIDNIGHT-ZKIR-V1`;
+  dynamic-loop body effects beyond guarded ledger disclosure and local
+  integer updates, dynamic exit control, or static non-termination under
+  `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is
   specified;

@@ -6217,6 +6217,89 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-UNTIL.
   assert_contains "dynamic varying result disclosure uses guarded final total"
     "out_value = disclose(total__512);" compact
 
+let test_midnight_perform_varying_dynamic_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        MOVE I TO OUT-VALUE WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING disclosure move should lower with a public guard"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic varying disclosure guard"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic varying guarded disclosure"
+    "out_value = disclose(i__1);" compact;
+  assert_contains "dynamic varying disclosure preserves unroll guard"
+    "PERFORM-UNROLL-LIMIT: PERFORM VARYING did not reach its UNTIL condition within 512 unrolled iterations"
+    compact
+
+let test_midnight_perform_varying_dynamic_disclosure_to_local_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-DISCLOSURE-LOCAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 LOCAL-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        MOVE I TO LOCAL-VALUE WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-DISCLOSURE-LOCAL.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_disclosure_local.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics
+
 let test_midnight_perform_varying_zero_step_is_diagnostic _ =
   let source =
     {|
@@ -6534,6 +6617,59 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-CONDITION.
     compact;
   assert_contains "dynamic until result disclosure uses guarded final total"
     "out_value = disclose(total__512);" compact
+
+let test_midnight_perform_until_dynamic_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        MOVE I TO OUT-VALUE WITH DISCLOSURE
+        ADD 1 TO I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM UNTIL disclosure move should lower with a public guard"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic until active guard"
+    "const __perform_active_1 = (true && !(i > limit));" compact;
+  assert_contains "dynamic until disclosure guard"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic until guarded disclosure"
+    "out_value = disclose(i);" compact;
+  assert_contains "dynamic until keeps guarded index update"
+    "const i__1: Uint<64> = (__perform_active_1 ? (i + 1) : i);"
+    compact;
+  assert_contains "dynamic until disclosure preserves unroll guard"
+    "PERFORM-UNTIL-UNROLL-LIMIT: PERFORM UNTIL did not reach its UNTIL condition within 512 unrolled iterations"
+    compact
 
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
@@ -7259,6 +7395,10 @@ let suite =
          >:: test_midnight_perform_varying_uses_prior_static_assignments;
          "perform varying dynamic until lowers"
          >:: test_midnight_perform_varying_dynamic_until_lowers;
+         "perform varying dynamic disclosure lowers"
+         >:: test_midnight_perform_varying_dynamic_disclosure_lowers;
+         "perform varying dynamic disclosure to local is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_disclosure_to_local_is_diagnostic;
          "perform varying zero step is diagnostic"
          >:: test_midnight_perform_varying_zero_step_is_diagnostic;
          "perform varying unroll limit is diagnostic"
@@ -7273,6 +7413,8 @@ let suite =
          >:: test_midnight_perform_until_uses_prior_static_assignments;
          "perform until dynamic condition lowers"
          >:: test_midnight_perform_until_dynamic_condition_lowers;
+         "perform until dynamic disclosure lowers"
+         >:: test_midnight_perform_until_dynamic_disclosure_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"
