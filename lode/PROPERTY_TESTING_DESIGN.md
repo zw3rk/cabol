@@ -108,6 +108,9 @@ The first generated subset should be deliberately small:
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
+- simple integer `MOVE ... WITH DISCLOSURE` statements inside
+  statically bounded loop bodies when the source/target are
+  statically interpretable;
 - statically decidable `IF` and ordinary `EVALUATE` branches inside
   statically bounded loop bodies, including branch-local integer state
   updates;

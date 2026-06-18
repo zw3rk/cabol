@@ -1812,6 +1812,8 @@ let static_statement_effect declarations bindings stmt =
   | ContinueStmt | DisplayStmt _ -> StaticBindings bindings
   | MoveStmt (source, target) ->
       static_assignment_effect declarations stmt.loc bindings source.node target
+  | MoveDisclosureStmt (source, target) ->
+      static_assignment_effect declarations stmt.loc bindings source.node target
   | SetStmt (SetIndex (id, value)) ->
       static_assignment_effect declarations stmt.loc bindings value (OpIdentifier id)
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } -> (

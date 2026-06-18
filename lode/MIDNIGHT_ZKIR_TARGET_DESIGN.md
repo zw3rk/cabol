@@ -761,6 +761,9 @@ Required IR concepts:
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
 - top-level `EXIT PERFORM` in those statically unrolled loop bodies;
+- simple integer `MOVE ... WITH DISCLOSURE` statements in statically
+  unrolled loop bodies when the source/target can be simulated by the
+  same static assignment rules as ordinary `MOVE`;
 - statically decidable `IF` and ordinary `EVALUATE` branches inside
   those loop bodies, including branch-local integer state updates;
 - nested `EXIT PERFORM` inside statically selected `IF` or ordinary
@@ -1041,6 +1044,10 @@ Backend tests:
 - top-level `EXIT PERFORM` inside static loop bodies stops unrolling
   after the current iteration and drops following statements in the same
   loop body;
+- simple integer `MOVE ... WITH DISCLOSURE` statements may appear inside
+  static loop bodies when they are statically interpretable; non-static
+  disclosure moves remain diagnostics in `PERFORM UNTIL` bodies that
+  require body simulation;
 - nested `EXIT PERFORM` inside a statically selected `IF` or ordinary
   `EVALUATE` branch stops the current static loop and drops subsequent
   statements / iterations, while dynamic nested exit control remains a
