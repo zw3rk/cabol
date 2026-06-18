@@ -2686,6 +2686,154 @@ let dynamic_occurs_read_plan env declarations loc = function
     ->
       Not_dynamic_occurs_read
 
+type guarded_expression = {
+  expr : expression;
+  guards : statement list;
+  diagnostics : diagnostic list;
+}
+
+let guarded expr = { expr; guards = []; diagnostics = [] }
+
+let guarded_operand_expression ?(allow_dynamic = true) env declarations loc op =
+  let dynamic_read =
+    if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
+    else Not_dynamic_occurs_read
+  in
+  match dynamic_read with
+  | Dynamic_occurs_read { guards; source = Some source; diagnostics = []; _ } ->
+      { expr = source; guards; diagnostics = [] }
+  | Dynamic_occurs_read { diagnostics; _ } ->
+      {
+        expr = expression_of_operand_static env declarations op;
+        guards = [];
+        diagnostics;
+      }
+  | Not_dynamic_occurs_read ->
+      {
+        expr = expression_of_operand_static env declarations op;
+        guards = [];
+        diagnostics = validate_operand_static_occurs_access env declarations loc op;
+      }
+
+let combine_guarded expr parts =
+  {
+    expr;
+    guards = List.concat_map (fun part -> part.guards) parts;
+    diagnostics = List.concat_map (fun part -> part.diagnostics) parts;
+  }
+
+let rec guarded_arithmetic_expression env declarations arith =
+  match static_integer_of_arithmetic_now env declarations arith with
+  | Some n -> guarded (expression (Cabol_common.Ast_pp.show_arithmetic_expr arith.node) (string_of_int n))
+  | None -> (
+      match arith.node with
+      | AEOperand op -> guarded_operand_expression env declarations arith.loc op
+      | AEBinary (left, op, right) ->
+          let left = guarded_arithmetic_expression env declarations left in
+          let right = guarded_arithmetic_expression env declarations right in
+          let expr =
+            expression
+              (Cabol_common.Ast_pp.show_arithmetic_expr arith.node)
+              (Printf.sprintf "(%s %s %s)" left.expr.compact
+                 (arithmetic_op_to_compact op)
+                 right.expr.compact)
+          in
+          combine_guarded expr [ left; right ]
+      | AELengthOf id ->
+          guarded
+            (expression (Cabol_common.Ast_pp.show_arithmetic_expr arith.node)
+               (Printf.sprintf "%s.length" (compact_name_of_identifier id))))
+
+let rec guarded_condition_expression env declarations conditions
+    (condition : condition node) =
+  let condition_source = Cabol_common.Ast_pp.show_condition condition.node in
+  match condition.node with
+  | CondCompare (left, op, right) ->
+      let left = guarded_arithmetic_expression env declarations left in
+      let right = guarded_arithmetic_expression env declarations right in
+      let expr =
+        expression condition_source
+          (Printf.sprintf "%s %s %s" left.expr.compact
+             (comparison_to_compact op)
+             right.expr.compact)
+      in
+      combine_guarded expr [ left; right ]
+  | CondContainsOp (list, op) ->
+      let op_expr = guarded_operand_expression env declarations condition.loc op in
+      let expr =
+        expression condition_source
+          (Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
+             op_expr.expr.compact)
+      in
+      combine_guarded expr [ op_expr ]
+  | CondIn (op, arr) ->
+      let op_expr = guarded_operand_expression env declarations condition.loc op in
+      let expr =
+        expression condition_source
+          (Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier arr)
+             op_expr.expr.compact)
+      in
+      combine_guarded expr [ op_expr ]
+  | CondNot c ->
+      let inner = guarded_condition_expression env declarations conditions c in
+      let expr =
+        expression condition_source (Printf.sprintf "!(%s)" inner.expr.compact)
+      in
+      combine_guarded expr [ inner ]
+  | CondAnd (a, b) ->
+      let left = guarded_condition_expression env declarations conditions a in
+      let right = guarded_condition_expression env declarations conditions b in
+      let expr =
+        expression condition_source
+          (Printf.sprintf "(%s && %s)" left.expr.compact right.expr.compact)
+      in
+      combine_guarded expr [ left; right ]
+  | CondOr (a, b) ->
+      let left = guarded_condition_expression env declarations conditions a in
+      let right = guarded_condition_expression env declarations conditions b in
+      let expr =
+        expression condition_source
+          (Printf.sprintf "(%s || %s)" left.expr.compact right.expr.compact)
+      in
+      combine_guarded expr [ left; right ]
+  | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse
+    ->
+      guarded
+        (expression condition_source
+           (compact_of_condition_static env declarations conditions
+              condition.node))
+
+let guarded_evaluate_value_expression env declarations conditions subject
+    (value : value_or_condition node) =
+  let subject_expr =
+    guarded_operand_expression env declarations value.loc
+      (evaluate_subject_operand subject)
+  in
+  match value.node with
+  | ValueCond op ->
+      let value_expr = guarded_operand_expression env declarations value.loc op in
+      let expr =
+        expression
+          (Printf.sprintf "%s IS EQUAL TO %s" subject_expr.expr.source
+             value_expr.expr.source)
+          (Printf.sprintf "%s == %s" subject_expr.expr.compact
+             value_expr.expr.compact)
+      in
+      combine_guarded expr [ subject_expr; value_expr ]
+  | RangeCond (low, high) ->
+      let low_expr = guarded_operand_expression env declarations value.loc low in
+      let high_expr = guarded_operand_expression env declarations value.loc high in
+      let expr =
+        expression
+          (Printf.sprintf "%s THRU %s" low_expr.expr.source
+             high_expr.expr.source)
+          (Printf.sprintf "(%s >= %s && %s <= %s)" subject_expr.expr.compact
+             low_expr.expr.compact subject_expr.expr.compact
+             high_expr.expr.compact)
+      in
+      combine_guarded expr [ subject_expr; low_expr; high_expr ]
+  | Condition cond -> guarded_condition_expression env declarations conditions cond
+
 let lower_static_occurs_assignment_for_decl env declarations loc display_name
     (decl : declaration) binding indices source source_private
     existing_diagnostics =
@@ -5535,23 +5683,20 @@ let handler_diagnostics loc construct on_size_error not_on_size_error =
           (construct ^ " SIZE ERROR / NOT ON SIZE ERROR handlers");
       ]
 
-let lower_compute_assignment env declarations loc expr target_name =
+let lower_compute_assignment env declarations loc
+    (expr : arithmetic_expr node) target_name =
   let target = OpIdentifier target_name in
   let target_decl = decl_of_operand declarations target in
   let source_private = arithmetic_is_private env declarations expr in
+  let source = guarded_arithmetic_expression env declarations expr in
   let source_static_int =
     if source_private then None
     else static_integer_of_arithmetic_now env declarations expr
   in
-  let source =
-    expression
-      (Cabol_common.Ast_pp.show_arithmetic_expr expr.node)
-      (compact_of_arithmetic_expr_static env declarations expr)
-  in
   let diagnostics =
     validate_arithmetic_intrinsics expr
     @ validate_arithmetic_maps declarations expr
-    @ validate_arithmetic_static_occurs_access env declarations expr
+    @ source.diagnostics
     @ validate_arithmetic_kinds declarations loc expr
     @ validate_assignment_kind loc target_decl
         (kind_of_arithmetic_expr declarations expr)
@@ -5560,21 +5705,28 @@ let lower_compute_assignment env declarations loc expr target_name =
   mark_assignment_privacy env source_private target_decl;
   if diagnostics = [] then
     install_static_integer_assignment_now env target_decl source_static_int;
-  ( Assign
-      {
-        target = expression_of_operand declarations target;
-        source;
-        disclosure = false;
-        loc;
-      },
+  ( source.guards
+    @ [
+        Assign
+          {
+            target = expression_of_operand declarations target;
+            source = source.expr;
+            disclosure = false;
+            loc;
+          };
+      ],
     diagnostics )
 
-let lower_arithmetic_update env declarations loc operator source_operand target
-    disclosure =
+let lower_arithmetic_update env declarations loc operator
+    (source_operand : operand node) target disclosure =
   let target_decl = decl_of_operand declarations target in
   let target_expr = expression_of_operand declarations target in
+  let allow_dynamic_source =
+    match target with OpArrayAccess _ | OpQualifiedArray _ -> false | _ -> true
+  in
   let source_expr =
-    expression_of_operand_static env declarations source_operand.node
+    guarded_operand_expression ~allow_dynamic:allow_dynamic_source env
+      declarations source_operand.loc source_operand.node
   in
   let target_kind = kind_of_operand declarations target in
   let source_kind = kind_of_operand declarations source_operand.node in
@@ -5599,14 +5751,15 @@ let lower_arithmetic_update env declarations loc operator source_operand target
   in
   let assignment_source =
     expression
-      (Printf.sprintf "%s %s %s" target_expr.source operator source_expr.source)
-      (Printf.sprintf "(%s %s %s)" target_expr.compact operator source_expr.compact)
+      (Printf.sprintf "%s %s %s" target_expr.source operator
+         source_expr.expr.source)
+      (Printf.sprintf "(%s %s %s)" target_expr.compact operator
+         source_expr.expr.compact)
   in
   let diagnostics =
     validate_operand_intrinsics source_operand.loc source_operand.node
     @ validate_operand_maps declarations source_operand.loc source_operand.node
-    @ validate_operand_static_occurs_access env declarations source_operand.loc
-        source_operand.node
+    @ source_expr.diagnostics
     @ validate_operand_maps declarations loc target
     @ map_arithmetic_target_diagnostics declarations loc disclosure target
     @ validate_arithmetic_operand_kind loc target_kind
@@ -5665,15 +5818,16 @@ let lower_arithmetic_update env declarations loc operator source_operand target
       mark_assignment_privacy env source_private target_decl;
       if diagnostics = [] then
         install_static_integer_assignment_now env target_decl source_static_int;
-      ( [
-          Assign
-            {
-              target = target_expr;
-              source = assignment_source;
-              disclosure;
-              loc;
-            };
-        ],
+      ( source_expr.guards
+        @ [
+            Assign
+              {
+                target = target_expr;
+                source = assignment_source;
+                disclosure;
+                loc;
+              };
+          ],
         diagnostics )
 
 let data_constr_call_diagnostics loc target using_params returning =
@@ -5745,10 +5899,13 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | MoveDisclosureStmt (src, target) ->
       lower_assignment env declarations stmt.loc src.node target true
   | IfStmt { condition; then_stmts; else_stmts } ->
+      let condition_expr =
+        guarded_condition_expression env declarations conditions condition
+      in
       let condition_diags =
         validate_condition_intrinsics condition
         @ validate_condition_maps declarations condition
-        @ validate_condition_static_occurs_access env declarations condition
+        @ condition_expr.diagnostics
       in
       let condition_private =
         condition_is_private env declarations conditions condition
@@ -5766,16 +5923,14 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         [
           If
             {
-              condition =
-                expression_of_condition_static env declarations conditions
-                  condition.node;
+              condition = condition_expr.expr;
               then_body;
               else_body;
               loc = stmt.loc;
             };
         ]
       in
-      ( lowered,
+      ( condition_expr.guards @ lowered,
         condition_diags @ then_diags @ else_diags
         @ private_control_diagnostics declarations stmt.loc condition_private
             (then_body @ else_body) )
@@ -5841,7 +5996,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         |> List.map (lower_compute_assignment env declarations stmt.loc expr)
         |> List.split
       in
-      ( assignments,
+      ( List.concat assignments,
         List.concat assignment_diags
         @ handler_diagnostics stmt.loc "COMPUTE" on_size_error
             not_on_size_error )
@@ -6030,10 +6185,13 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
       let condition_private =
         evaluate_value_is_private env declarations conditions subject value
       in
+      let condition_expr =
+        guarded_evaluate_value_expression env declarations conditions subject
+          value
+      in
       let condition_diags = evaluate_value_diagnostics declarations value in
       let condition_diags =
-        condition_diags
-        @ validate_evaluate_value_static_occurs_access env declarations value
+        condition_diags @ condition_expr.diagnostics
       in
       let then_body, then_diags =
         lower_statements env declarations conditions paragraphs active body
@@ -6046,16 +6204,14 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
         [
           If
             {
-              condition =
-                expression_of_evaluate_value_static env declarations conditions
-                  subject value;
+              condition = condition_expr.expr;
               then_body;
               else_body;
               loc;
             };
         ]
       in
-      ( lowered,
+      ( condition_expr.guards @ lowered,
         condition_diags @ then_diags @ else_diags
         @ private_control_diagnostics declarations loc condition_private
             (then_body @ else_body) )
@@ -6654,10 +6810,13 @@ and lower_search_when_clauses env declarations conditions paragraphs active loc
   match when_clauses with
   | [] -> continuation
   | (condition, body) :: rest ->
+      let condition_expr =
+        guarded_condition_expression env declarations conditions condition
+      in
       let condition_diags =
         validate_condition_intrinsics condition
         @ validate_condition_maps declarations condition
-        @ validate_condition_static_occurs_access env declarations condition
+        @ condition_expr.diagnostics
       in
       let condition_private =
         condition_is_private env declarations conditions condition
@@ -6673,16 +6832,14 @@ and lower_search_when_clauses env declarations conditions paragraphs active loc
         [
           If
             {
-              condition =
-                expression_of_condition_static env declarations conditions
-                  condition.node;
+              condition = condition_expr.expr;
               then_body;
               else_body;
               loc;
             };
         ]
       in
-      ( lowered,
+      ( condition_expr.guards @ lowered,
         condition_diags @ then_diags @ else_diags
         @ private_control_diagnostics declarations loc condition_private
             (then_body @ else_body) )

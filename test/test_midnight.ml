@@ -4373,6 +4373,222 @@ END CONTRACT QUALIFIED-DYNAMIC-ARRAY-ELEMENT-READ-STATIC-VALUES.
   assert_not_contains "qualified dynamic OCCURS read does not render array access"
     "group_a_nums[" compact
 
+let test_midnight_compute_from_dynamic_array_element_lowers_when_values_static _
+    =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. COMPUTE-FROM-DYNAMIC-ARRAY-ELEMENT-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 TOTAL PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    COMPUTE TOTAL = NUMS(INPUT-IDX) + 2.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT COMPUTE-FROM-DYNAMIC-ARRAY-ELEMENT-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"compute_from_dynamic_array_element_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS compute source should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS compute has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS compute uses conditional value"
+    "const total: Uint<64> = ((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) + 2);"
+    compact;
+  assert_contains "dynamic OCCURS compute disclosure uses total"
+    "out_value = disclose(total);" compact;
+  assert_not_contains "dynamic OCCURS compute does not render array access"
+    "nums[" compact
+
+let test_midnight_arithmetic_source_from_dynamic_array_element_lowers_when_values_static
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ARITHMETIC-SOURCE-FROM-DYNAMIC-ARRAY-ELEMENT-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 TOTAL PIC 9 VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    ADD NUMS(INPUT-IDX) TO TOTAL.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT ARITHMETIC-SOURCE-FROM-DYNAMIC-ARRAY-ELEMENT-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:
+        "arithmetic_source_from_dynamic_array_element_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS arithmetic source should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS arithmetic source has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS arithmetic source uses conditional value"
+    "const total__1: Uint<64> = (total + (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)));"
+    compact;
+  assert_contains "dynamic OCCURS arithmetic disclosure uses updated total"
+    "out_value = disclose(total__1);" compact;
+  assert_not_contains "dynamic OCCURS arithmetic source does not render array access"
+    "nums[" compact
+
+let test_midnight_if_dynamic_array_condition_lowers_when_values_static _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. IF-DYNAMIC-ARRAY-CONDITION-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    IF NUMS(INPUT-IDX) = 8
+        MOVE 1 TO OUT-VALUE WITH DISCLOSURE
+    ELSE
+        MOVE 0 TO OUT-VALUE WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT IF-DYNAMIC-ARRAY-CONDITION-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"if_dynamic_array_condition_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS IF condition should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS IF has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS IF uses conditional value"
+    "if ((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) == 8) {"
+    compact;
+  assert_not_contains "dynamic OCCURS IF does not render array access" "nums["
+    compact
+
+let test_midnight_evaluate_dynamic_array_condition_lowers_when_values_static _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-DYNAMIC-ARRAY-CONDITION-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    EVALUATE TRUE
+        WHEN NUMS(INPUT-IDX) = 13
+            MOVE 1 TO OUT-VALUE WITH DISCLOSURE
+        WHEN OTHER
+            MOVE 0 TO OUT-VALUE WITH DISCLOSURE
+    END-EVALUATE.
+    EXIT-CIRCUIT.
+
+END CONTRACT EVALUATE-DYNAMIC-ARRAY-CONDITION-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"evaluate_dynamic_array_condition_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS EVALUATE condition should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS EVALUATE has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS EVALUATE uses conditional value"
+    "if ((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) == 13) {"
+    compact;
+  assert_not_contains "dynamic OCCURS EVALUATE does not render array access"
+    "nums[" compact
+
 let test_midnight_static_array_element_arithmetic_lowers _ =
   let source =
     {|
@@ -5982,6 +6198,14 @@ let suite =
          >:: test_midnight_dynamic_array_element_read_lowers_when_values_static;
          "qualified dynamic array element read lowers when values static"
          >:: test_midnight_qualified_dynamic_array_element_read_lowers_when_values_static;
+         "compute from dynamic array element lowers when values static"
+         >:: test_midnight_compute_from_dynamic_array_element_lowers_when_values_static;
+         "arithmetic source from dynamic array element lowers when values static"
+         >:: test_midnight_arithmetic_source_from_dynamic_array_element_lowers_when_values_static;
+         "if dynamic array condition lowers when values static"
+         >:: test_midnight_if_dynamic_array_condition_lowers_when_values_static;
+         "evaluate dynamic array condition lowers when values static"
+         >:: test_midnight_evaluate_dynamic_array_condition_lowers_when_values_static;
          "static array element arithmetic lowers"
          >:: test_midnight_static_array_element_arithmetic_lowers;
          "compute from static array element lowers"
