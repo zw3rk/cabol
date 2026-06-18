@@ -33,6 +33,13 @@ type occurs_binding = {
   occurs_indexed_by : identifier option;
 }
 
+type search_value_context = {
+  search_table_name : identifier;
+  search_index_name : identifier;
+  search_occurs_count : int;
+  search_value : operand option;
+}
+
 type condition_binding = {
   condition_name : identifier;
   condition_compact_name : string;
@@ -1117,6 +1124,12 @@ let search_occurs_diagnostic loc table_name =
     (Printf.sprintf
        "SEARCH %s under MIDNIGHT-ZKIR-V1 requires a statically known OCCURS count."
        table_name)
+
+let search_table_value_diagnostic loc table_name reason =
+  diagnostic Error loc "MIDNIGHT-SEARCH-002"
+    (Printf.sprintf
+       "SEARCH table value access %s(...) under MIDNIGHT-ZKIR-V1 requires a repeated static OCCURS initializer: %s."
+       table_name reason)
 
 let inspect_static_diagnostic loc message =
   diagnostic Error loc "MIDNIGHT-INSPECT-001"
@@ -2772,6 +2785,469 @@ and find_occurs_binding env table_name =
   |> List.find_opt (fun binding ->
        String.equal (normalized_name binding.occurs_name) key)
 
+and same_identifier a b = String.equal (normalized_name a) (normalized_name b)
+
+and static_repeated_occurs_value declarations table_name =
+  match find_decl declarations table_name with
+  | None -> None
+  | Some decl -> (
+      match decl.value with
+      | Some (OpInteger _ as op) -> Some op
+      | Some (OpBool _ as op) -> Some op
+      | Some (OpLiteral lit as op) -> (
+          match bytes_width decl.value_type.compact_type with
+          | Some width when String.length lit = width -> Some op
+          | None -> Some op
+          | _ -> None)
+      | Some _ | None -> None)
+
+and search_index_supported ctx allow_current_index = function
+  | [ OpIdentifier id ]
+    when allow_current_index && same_identifier id ctx.search_index_name ->
+      true
+  | [ OpInteger n ] when n >= 1 && n <= ctx.search_occurs_count -> true
+  | _ -> false
+
+and search_operand_value_diagnostics loc ctx allow_current_index = function
+  | OpArrayAccess (name, indices) when same_identifier name ctx.search_table_name
+    -> (
+      match ctx.search_value with
+      | None ->
+          [
+            search_table_value_diagnostic loc ctx.search_table_name
+              "the table has no exact static VALUE initializer that can be repeated for every occurrence";
+          ]
+      | Some _ when search_index_supported ctx allow_current_index indices -> []
+      | Some _ ->
+          [
+            search_table_value_diagnostic loc ctx.search_table_name
+              (Printf.sprintf
+                 "only %s(%s) in a matching WHEN branch or an in-range literal index is supported"
+                 ctx.search_table_name ctx.search_index_name);
+          ])
+  | OpArrayAccess (_name, indices) ->
+      List.concat_map
+        (search_operand_value_diagnostics loc ctx allow_current_index)
+        indices
+  | OpQualifiedArray (_name, _record, indices) ->
+      List.concat_map
+        (search_operand_value_diagnostics loc ctx allow_current_index)
+        indices
+  | OpFunctionCall (_fname, args) ->
+      List.concat_map
+        (search_operand_value_diagnostics loc ctx allow_current_index)
+        args
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+  | OpInteger _ | OpBool _ ->
+      []
+
+and search_arithmetic_value_diagnostics loc ctx allow_current_index expr =
+  match expr.node with
+  | AEOperand op -> search_operand_value_diagnostics loc ctx allow_current_index op
+  | AEBinary (left, _op, right) ->
+      search_arithmetic_value_diagnostics loc ctx allow_current_index left
+      @ search_arithmetic_value_diagnostics loc ctx allow_current_index right
+  | AELengthOf _ -> []
+
+and search_condition_value_diagnostics ctx allow_current_index condition =
+  match condition.node with
+  | CondCompare (left, _op, right) ->
+      search_arithmetic_value_diagnostics condition.loc ctx allow_current_index
+        left
+      @ search_arithmetic_value_diagnostics condition.loc ctx allow_current_index
+          right
+  | CondContainsOp (_, op) | CondIn (op, _) ->
+      search_operand_value_diagnostics condition.loc ctx allow_current_index op
+  | CondNot c -> search_condition_value_diagnostics ctx allow_current_index c
+  | CondAnd (a, b) | CondOr (a, b) ->
+      search_condition_value_diagnostics ctx allow_current_index a
+      @ search_condition_value_diagnostics ctx allow_current_index b
+  | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse ->
+      []
+
+and search_value_or_condition_value_diagnostics ctx allow_current_index value =
+  match value.node with
+  | ValueCond op ->
+      search_operand_value_diagnostics value.loc ctx allow_current_index op
+  | RangeCond (low, high) ->
+      search_operand_value_diagnostics value.loc ctx allow_current_index low
+      @ search_operand_value_diagnostics value.loc ctx allow_current_index high
+  | Condition condition ->
+      search_condition_value_diagnostics ctx allow_current_index condition
+
+and search_statement_value_diagnostics ctx allow_current_index stmt =
+  let recurse = search_statements_value_diagnostics ctx allow_current_index in
+  match stmt.node with
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      search_condition_value_diagnostics ctx allow_current_index condition
+      @ recurse then_stmts
+      @ Option.value
+          (Option.map recurse else_stmts)
+          ~default:[]
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.concat_map
+        (fun (value, body) ->
+          search_value_or_condition_value_diagnostics ctx allow_current_index
+            value
+          @ recurse body)
+        when_clauses
+      @ Option.value (Option.map recurse when_other) ~default:[]
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.concat_map
+        (fun arm -> recurse arm.arm_stmts)
+        arms
+      @ Option.value (Option.map recurse when_other) ~default:[]
+  | PerformStmt perform ->
+      search_perform_value_diagnostics ctx allow_current_index perform
+  | MoveStmt (source, target) | MoveDisclosureStmt (source, target) ->
+      search_operand_value_diagnostics source.loc ctx allow_current_index
+        source.node
+      @ search_operand_value_diagnostics stmt.loc ctx allow_current_index target
+  | AddStmt { source; dest; on_size_error; not_on_size_error }
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+      search_operand_value_diagnostics source.loc ctx allow_current_index
+        source.node
+      @ search_operand_value_diagnostics stmt.loc ctx allow_current_index dest
+      @ Option.value (Option.map recurse on_size_error) ~default:[]
+      @ Option.value (Option.map recurse not_on_size_error) ~default:[]
+  | ComputeStmt { expr; on_size_error; not_on_size_error; _ } ->
+      search_arithmetic_value_diagnostics expr.loc ctx allow_current_index expr
+      @ Option.value (Option.map recurse on_size_error) ~default:[]
+      @ Option.value (Option.map recurse not_on_size_error) ~default:[]
+  | InspectReplacingStmt { search; replacement; _ } ->
+      search_operand_value_diagnostics stmt.loc ctx allow_current_index search
+      @ search_operand_value_diagnostics stmt.loc ctx allow_current_index
+          replacement
+  | DisplayStmt op | GobackStmt (Some op) ->
+      search_operand_value_diagnostics stmt.loc ctx allow_current_index op
+  | StringStmt { sources; _ } ->
+      sources
+      |> List.concat_map (fun (source, delimiter) ->
+             search_operand_value_diagnostics stmt.loc ctx allow_current_index
+               source
+             @
+             match delimiter with
+             | None | Some DelimitedSize -> []
+             | Some (DelimitedBy op) ->
+                 search_operand_value_diagnostics stmt.loc ctx
+                   allow_current_index op)
+  | UnstringStmt { source; delimiters; _ } ->
+      search_operand_value_diagnostics stmt.loc ctx allow_current_index source
+      @ List.concat_map
+          (search_operand_value_diagnostics stmt.loc ctx allow_current_index)
+          delimiters
+  | SetStmt (SetIndex (_id, value)) ->
+      search_operand_value_diagnostics stmt.loc ctx allow_current_index value
+  | SearchStmt search_stmt ->
+      search_nested_search_value_diagnostics ctx allow_current_index search_stmt
+  | CallStmt { using_params; _ } ->
+      List.concat_map
+        (search_operand_value_diagnostics stmt.loc ctx allow_current_index)
+        using_params
+  | MoveCorresponding _ | InspectStmt _ | ValidateStmt _ | AssertStmt _
+  | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | GobackStmt None
+  | SetStmt (SetCondition _) | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+      []
+
+and search_statements_value_diagnostics ctx allow_current_index stmts =
+  List.concat_map
+    (search_statement_value_diagnostics ctx allow_current_index)
+    stmts
+
+and search_perform_value_diagnostics ctx allow_current_index = function
+  | PerformParagraph _ | PerformThru _ -> []
+  | PerformVarying { from; by; until; body; _ } ->
+      search_operand_value_diagnostics from.loc ctx allow_current_index from.node
+      @ search_operand_value_diagnostics by.loc ctx allow_current_index by.node
+      @ search_condition_value_diagnostics ctx allow_current_index until
+      @ search_statements_value_diagnostics ctx allow_current_index body
+  | PerformUntil { until; body } ->
+      search_condition_value_diagnostics ctx allow_current_index until
+      @ search_statements_value_diagnostics ctx allow_current_index body
+  | PerformVaryingMap { body; _ } ->
+      search_statements_value_diagnostics ctx allow_current_index body
+
+and search_nested_search_value_diagnostics ctx allow_current_index = function
+  | SearchBasic { at_end; when_clauses; _ } ->
+      search_statements_value_diagnostics ctx false at_end
+      @ List.concat_map
+          (fun (condition, body) ->
+            search_condition_value_diagnostics ctx allow_current_index
+              condition
+            @ search_statements_value_diagnostics ctx allow_current_index body)
+          when_clauses
+  | SearchAll { at_end; when_clause = condition, body; _ } ->
+      search_statements_value_diagnostics ctx false at_end
+      @ search_condition_value_diagnostics ctx allow_current_index condition
+      @ search_statements_value_diagnostics ctx allow_current_index body
+
+and replace_search_operand ctx allow_current_index op =
+  match op with
+  | OpArrayAccess (name, indices)
+    when same_identifier name ctx.search_table_name
+         && search_index_supported ctx allow_current_index indices -> (
+      match ctx.search_value with
+      | Some value -> value
+      | None -> op)
+  | OpArrayAccess (name, indices) ->
+      OpArrayAccess
+        ( name,
+          List.map (replace_search_operand ctx allow_current_index) indices )
+  | OpQualifiedArray (field, record, indices) ->
+      OpQualifiedArray
+        ( field,
+          record,
+          List.map (replace_search_operand ctx allow_current_index) indices )
+  | OpFunctionCall (fname, args) ->
+      OpFunctionCall
+        (fname, List.map (replace_search_operand ctx allow_current_index) args)
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+  | OpInteger _ | OpBool _ ->
+      op
+
+and replace_search_operand_node ctx allow_current_index operand =
+  { operand with node = replace_search_operand ctx allow_current_index operand.node }
+
+and replace_search_arithmetic ctx allow_current_index expr =
+  let node =
+    match expr.node with
+    | AEOperand op -> AEOperand (replace_search_operand ctx allow_current_index op)
+    | AEBinary (left, op, right) ->
+        AEBinary
+          ( replace_search_arithmetic ctx allow_current_index left,
+            op,
+            replace_search_arithmetic ctx allow_current_index right )
+    | AELengthOf _ as length -> length
+  in
+  { expr with node }
+
+and replace_search_condition ctx allow_current_index condition =
+  let node =
+    match condition.node with
+    | CondCompare (left, op, right) ->
+        CondCompare
+          ( replace_search_arithmetic ctx allow_current_index left,
+            op,
+            replace_search_arithmetic ctx allow_current_index right )
+    | CondContainsOp (list, op) ->
+        CondContainsOp (list, replace_search_operand ctx allow_current_index op)
+    | CondIn (op, arr) ->
+        CondIn (replace_search_operand ctx allow_current_index op, arr)
+    | CondNot c -> CondNot (replace_search_condition ctx allow_current_index c)
+    | CondAnd (a, b) ->
+        CondAnd
+          ( replace_search_condition ctx allow_current_index a,
+            replace_search_condition ctx allow_current_index b )
+    | CondOr (a, b) ->
+        CondOr
+          ( replace_search_condition ctx allow_current_index a,
+            replace_search_condition ctx allow_current_index b )
+    | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse
+      as cond ->
+        cond
+  in
+  { condition with node }
+
+and replace_search_value_or_condition ctx allow_current_index value =
+  let node =
+    match value.node with
+    | ValueCond op -> ValueCond (replace_search_operand ctx allow_current_index op)
+    | RangeCond (low, high) ->
+        RangeCond
+          ( replace_search_operand ctx allow_current_index low,
+            replace_search_operand ctx allow_current_index high )
+    | Condition condition ->
+        Condition (replace_search_condition ctx allow_current_index condition)
+  in
+  { value with node }
+
+and replace_search_statement ctx allow_current_index stmt =
+  let recurse = replace_search_statements ctx allow_current_index in
+  let node =
+    match stmt.node with
+    | IfStmt { condition; then_stmts; else_stmts } ->
+        IfStmt
+          {
+            condition = replace_search_condition ctx allow_current_index condition;
+            then_stmts = recurse then_stmts;
+            else_stmts = Option.map recurse else_stmts;
+          }
+    | EvaluateStmt { expr; when_clauses; when_other } ->
+        EvaluateStmt
+          {
+            expr;
+            when_clauses =
+              List.map
+                (fun (value, body) ->
+                  ( replace_search_value_or_condition ctx allow_current_index
+                      value,
+                    recurse body ))
+                when_clauses;
+            when_other = Option.map recurse when_other;
+          }
+    | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+        EvaluateMatchingStmt
+          {
+            scrutinee;
+            arms =
+              List.map
+                (fun arm -> { arm with arm_stmts = recurse arm.arm_stmts })
+                arms;
+            when_other = Option.map recurse when_other;
+          }
+    | PerformStmt perform ->
+        PerformStmt (replace_search_perform ctx allow_current_index perform)
+    | MoveStmt (source, target) ->
+        MoveStmt
+          ( replace_search_operand_node ctx allow_current_index source,
+            replace_search_operand ctx allow_current_index target )
+    | MoveDisclosureStmt (source, target) ->
+        MoveDisclosureStmt
+          ( replace_search_operand_node ctx allow_current_index source,
+            replace_search_operand ctx allow_current_index target )
+    | AddStmt { source; dest; on_size_error; not_on_size_error } ->
+        AddStmt
+          {
+            source = replace_search_operand_node ctx allow_current_index source;
+            dest = replace_search_operand ctx allow_current_index dest;
+            on_size_error = Option.map recurse on_size_error;
+            not_on_size_error = Option.map recurse not_on_size_error;
+          }
+    | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+        SubtractStmt
+          {
+            source = replace_search_operand_node ctx allow_current_index source;
+            dest = replace_search_operand ctx allow_current_index dest;
+            on_size_error = Option.map recurse on_size_error;
+            not_on_size_error = Option.map recurse not_on_size_error;
+          }
+    | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+        ComputeStmt
+          {
+            dest;
+            extra_dests;
+            expr = replace_search_arithmetic ctx allow_current_index expr;
+            on_size_error = Option.map recurse on_size_error;
+            not_on_size_error = Option.map recurse not_on_size_error;
+          }
+    | InspectReplacingStmt { target; replacing; search; replacement } ->
+        InspectReplacingStmt
+          {
+            target;
+            replacing;
+            search = replace_search_operand ctx allow_current_index search;
+            replacement =
+              replace_search_operand ctx allow_current_index replacement;
+          }
+    | DisplayStmt op ->
+        DisplayStmt (replace_search_operand ctx allow_current_index op)
+    | GobackStmt (Some op) ->
+        GobackStmt (Some (replace_search_operand ctx allow_current_index op))
+    | StringStmt string_stmt ->
+        StringStmt
+          {
+            string_stmt with
+            sources =
+              List.map
+                (fun (source, delimiter) ->
+                  ( replace_search_operand ctx allow_current_index source,
+                    match delimiter with
+                    | None -> None
+                    | Some DelimitedSize -> Some DelimitedSize
+                    | Some (DelimitedBy op) ->
+                        Some
+                          (DelimitedBy
+                             (replace_search_operand ctx allow_current_index op))
+                    ))
+                string_stmt.sources;
+          }
+    | UnstringStmt unstring_stmt ->
+        UnstringStmt
+          {
+            unstring_stmt with
+            source =
+              replace_search_operand ctx allow_current_index unstring_stmt.source;
+            delimiters =
+              List.map
+                (replace_search_operand ctx allow_current_index)
+                unstring_stmt.delimiters;
+          }
+    | SetStmt (SetIndex (id, value)) ->
+        SetStmt
+          (SetIndex (id, replace_search_operand ctx allow_current_index value))
+    | SearchStmt search_stmt ->
+        SearchStmt (replace_nested_search ctx allow_current_index search_stmt)
+    | CallStmt call_stmt ->
+        CallStmt
+          {
+            call_stmt with
+            using_params =
+              List.map
+                (replace_search_operand ctx allow_current_index)
+                call_stmt.using_params;
+          }
+    | MoveCorresponding _ | InspectStmt _ | ValidateStmt _ | AssertStmt _
+    | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | GobackStmt None
+    | SetStmt (SetCondition _) | ExitCircuitStmt | ExitPerformStmt | ContinueStmt
+      as unchanged ->
+        unchanged
+  in
+  { stmt with node }
+
+and replace_search_statements ctx allow_current_index stmts =
+  List.map (replace_search_statement ctx allow_current_index) stmts
+
+and replace_search_perform ctx allow_current_index = function
+  | PerformParagraph _ as perform -> perform
+  | PerformThru _ as perform -> perform
+  | PerformVarying { varying; from; by; until; body } ->
+      PerformVarying
+        {
+          varying;
+          from = replace_search_operand_node ctx allow_current_index from;
+          by = replace_search_operand_node ctx allow_current_index by;
+          until = replace_search_condition ctx allow_current_index until;
+          body = replace_search_statements ctx allow_current_index body;
+        }
+  | PerformUntil { until; body } ->
+      PerformUntil
+        {
+          until = replace_search_condition ctx allow_current_index until;
+          body = replace_search_statements ctx allow_current_index body;
+        }
+  | PerformVaryingMap { key_var; value_var; map_name; body } ->
+      PerformVaryingMap
+        {
+          key_var;
+          value_var;
+          map_name;
+          body = replace_search_statements ctx allow_current_index body;
+        }
+
+and replace_nested_search ctx allow_current_index = function
+  | SearchBasic { table_name; varying; at_end; when_clauses } ->
+      SearchBasic
+        {
+          table_name;
+          varying;
+          at_end = replace_search_statements ctx false at_end;
+          when_clauses =
+            List.map
+              (fun (condition, body) ->
+                ( replace_search_condition ctx allow_current_index condition,
+                  replace_search_statements ctx allow_current_index body ))
+              when_clauses;
+        }
+  | SearchAll { table_name; at_end; when_clause = condition, body } ->
+      SearchAll
+        {
+          table_name;
+          at_end = replace_search_statements ctx false at_end;
+          when_clause =
+            ( replace_search_condition ctx allow_current_index condition,
+              replace_search_statements ctx allow_current_index body );
+        }
+
 and lower_search_when_clauses env declarations conditions paragraphs active loc
     when_clauses continuation =
   match when_clauses with
@@ -2819,6 +3295,31 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
             | Some name -> name
             | None -> table_name ^ "-IDX")
       in
+      let ctx =
+        {
+          search_table_name = table_name;
+          search_index_name = index_name;
+          search_occurs_count = binding.occurs_count;
+          search_value = static_repeated_occurs_value declarations table_name;
+        }
+      in
+      let table_value_diags =
+        search_statements_value_diagnostics ctx false at_end
+        @ List.concat_map
+            (fun (condition, body) ->
+              search_condition_value_diagnostics ctx true condition
+              @ search_statements_value_diagnostics ctx true body)
+            when_clauses
+      in
+      if table_value_diags <> [] then ([], table_value_diags)
+      else
+        let at_end = replace_search_statements ctx false at_end in
+        let when_clauses =
+          when_clauses
+          |> List.map (fun (condition, body) ->
+                 ( replace_search_condition ctx true condition,
+                   replace_search_statements ctx true body ))
+        in
       let rec build index =
         if index > binding.occurs_count then
           lower_statements env declarations conditions paragraphs active at_end

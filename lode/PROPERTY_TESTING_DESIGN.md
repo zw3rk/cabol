@@ -100,7 +100,8 @@ The first generated subset should be deliberately small:
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` over
   local exact-width literals or exact literal moves;
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
-  tables, with index-only predicates in the first generator profile;
+  tables, with index-only predicates and repeated static initializer
+  table-value predicates such as `TABLE(IDX) = 7`;
 - explicit success or rejection.
 
 Excluded from the first generated subset:
@@ -217,9 +218,10 @@ Invalid generators should deliberately produce:
 - standalone `EXIT PERFORM`, dynamic-loop `EXIT PERFORM`, and nested
   `EXIT PERFORM` forms whose controlling branch is not statically
   decidable under `MIDNIGHT-ZKIR-V1`;
-- `SEARCH` over tables without a known `OCCURS` count, plus table-value
-  array predicates until the Midnight target has first-class array
-  modeling;
+- `SEARCH` over tables without a known `OCCURS` count, table-value
+  predicates without an exact repeated static initializer, and
+  per-element or dynamic table-value array predicates until the Midnight
+  target has first-class array modeling;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
   including missing `RETURNING`, wrong arity, dynamic field indexes, and
   negative field indexes;

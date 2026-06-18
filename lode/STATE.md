@@ -112,7 +112,11 @@ compile-time constants.
 `SEARCH` and `SEARCH ALL` lower to nested Compact `if` chains when the
 searched table has a statically known `OCCURS` count; the generated
 control flow binds the explicit `VARYING` index or the table's
-`INDEXED BY` name for each one-based position.
+`INDEXED BY` name for each one-based position. `TABLE(IDX)` references
+inside matching `WHEN` branches are lowered when the `OCCURS` table has
+an exact repeated static initializer such as `VALUE 7`; unsupported
+table-value accesses are rejected with `MIDNIGHT-SEARCH-002` instead of
+emitting unresolved Compact array access.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with
 `data_constr_tag(...)` and arm binders lower through
 `data_constr_field_int`, `data_constr_field_bytes`, or
@@ -147,9 +151,9 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 runtime/list/asset `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
 `GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
-forms, runtime or non-exact `UNSTRING`, full table-value array modeling
-for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with non-static
-exit control.
+forms, runtime or non-exact `UNSTRING`, per-element or dynamic
+table-value array modeling for `SEARCH`, and nested or dynamic-loop
+`EXIT PERFORM` with non-static exit control.
 `STRING` pointer clauses are accepted by the frontend and reported by
 the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
 are implemented.

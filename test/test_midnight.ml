@@ -2222,6 +2222,50 @@ END CONTRACT SEARCH-STATIC-OCCURS.
   assert_contains "search match disclosure" "out_value = disclose(7);" compact;
   assert_contains "search at end disclosure" "out_value = disclose(99);" compact
 
+let test_midnight_search_static_table_value_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-STATIC-TABLE-VALUE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX VALUE 7.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NUMS VARYING IDX
+        AT END
+            MOVE 99 TO OUT-VALUE WITH DISCLOSURE
+        WHEN NUMS(IDX) = 7
+            MOVE NUMS(IDX) TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-STATIC-TABLE-VALUE.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_static_table_value.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static SEARCH table value should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "search table value condition is static" "if (7 == 7) {"
+    compact;
+  assert_contains "search table value disclosure is static"
+    "out_value = disclose(7);" compact;
+  assert_not_contains "search table value does not render array access" "nums["
+    compact
+
 let test_midnight_search_all_uses_indexed_by_name _ =
   let source =
     {|
@@ -2293,6 +2337,40 @@ END CONTRACT SEARCH-MISSING-OCCURS.
   let program = parse_source ~filename:"search_missing_occurs.cabol" source in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-SEARCH-001" ir.diagnostics
+
+let test_midnight_search_table_value_without_static_initializer_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-TABLE-VALUE-DYNAMIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = 7
+            MOVE 1 TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-TABLE-VALUE-DYNAMIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_table_value_dynamic.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SEARCH-002" ir.diagnostics
 
 let test_midnight_perform_varying_static_lowers _ =
   let source =
@@ -2954,10 +3032,14 @@ let suite =
          >:: test_midnight_unstring_dynamic_source_is_diagnostic;
          "search static occurs lowers"
          >:: test_midnight_search_static_occurs_lowers;
+         "search static table value lowers"
+         >:: test_midnight_search_static_table_value_lowers;
          "search all uses indexed by name"
          >:: test_midnight_search_all_uses_indexed_by_name;
          "search missing occurs is diagnostic"
          >:: test_midnight_search_missing_occurs_is_diagnostic;
+         "search table value without static initializer is diagnostic"
+         >:: test_midnight_search_table_value_without_static_initializer_is_diagnostic;
          "perform varying static lowers"
          >:: test_midnight_perform_varying_static_lowers;
          "perform varying dynamic until is diagnostic"
