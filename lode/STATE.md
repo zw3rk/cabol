@@ -286,7 +286,11 @@ and shrinkers must preserve failure phase, for example shrinking a
 artifact filenames, expected Compact-managed `compiler/`, `contract/`,
 `keys/`, and `zkir/` directories, diagnostic counts, and whether the
 Compact toolchain was not requested, skipped, missing, successful, or
-failed.
+failed. Toolchain invocation can now use explicit backend parameters
+for tests/embedding, `CABOL_MIDNIGHT_COMPACT` for a `compact compile`
+style command, `CABOL_MIDNIGHT_COMPACTC` for a `compactc` style
+command, or automatic `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT`
+still skips invocation before command discovery.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,

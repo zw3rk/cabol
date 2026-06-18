@@ -236,6 +236,12 @@ Environment controls:
 - `CABOL_PROP_LONG=1` enables slow tests;
 - `CABOL_PROP_TOOLING=1` requires optional external tools instead of
   skipping their checks.
+- `CABOL_MIDNIGHT_COMPACT=<path>` pins a `compact`-style command for
+  Midnight property runs that should produce ZKIR/key artifacts;
+- `CABOL_MIDNIGHT_COMPACTC=<path>` pins a `compactc`-style command;
+- `CABOL_MIDNIGHT_SKIP_COMPACT=1` forces Compact/ZKIR generation to be
+  skipped while still keeping generated CABOL, Midnight IR, Compact
+  source, diagnostics, and the artifact manifest.
 
 Shrinkers should preserve well-typedness:
 

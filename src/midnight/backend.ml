@@ -37,6 +37,14 @@ let command_exists exe =
     (Printf.sprintf "command -v %s >/dev/null 2>&1" (Filename.quote exe))
   = 0
 
+let normalized_command_opt = function
+  | Some value ->
+      let value = String.trim value in
+      if value = "" then None else Some value
+  | _ -> None
+
+let configured_command name = normalized_command_opt (Sys.getenv_opt name)
+
 let env_is_set name =
   match Sys.getenv_opt name with
   | Some "" | None -> false
@@ -61,7 +69,70 @@ let toolchain_manifest ?tool ?command ?exit_code ~status message =
 let toolchain_report ?tool ?command ?exit_code ?diagnostic ~status message =
   { diagnostic; manifest = toolchain_manifest ?tool ?command ?exit_code ~status message }
 
-let run_toolchain ~compact_file ~output_dir =
+let compact_success_diagnostic message =
+  Midnight_ir.diagnostic Midnight_ir.Info dummy_loc "MIDNIGHT-TOOLCHAIN-COMPACT"
+    message
+
+let compactc_success_diagnostic message =
+  Midnight_ir.diagnostic Midnight_ir.Info dummy_loc "MIDNIGHT-TOOLCHAIN-COMPACTC"
+    message
+
+let toolchain_failure_diagnostic message =
+  Midnight_ir.diagnostic Midnight_ir.Error dummy_loc "MIDNIGHT-TOOLCHAIN-FAILED"
+    message
+
+let run_compact_command ~exe ~compact_file ~output_dir =
+  let cmd =
+    Printf.sprintf "%s compile %s %s" (Filename.quote exe)
+      (Filename.quote compact_file) (Filename.quote output_dir)
+  in
+  let rc = Sys.command cmd in
+  if rc = 0 then
+    let message =
+      "Generated Compact-managed contract, ZKIR, and key artifacts with compact compile."
+    in
+    toolchain_report ~status:"success" ~tool:"compact" ~command:cmd
+      ~exit_code:rc message ~diagnostic:(compact_success_diagnostic message)
+  else
+    let message = Printf.sprintf "compact compile failed with exit code %d." rc in
+    toolchain_report ~status:"failed" ~tool:"compact" ~command:cmd
+      ~exit_code:rc message ~diagnostic:(toolchain_failure_diagnostic message)
+
+let run_compactc_command ~exe ~compact_file ~output_dir =
+  let cmd =
+    Printf.sprintf "%s %s %s" (Filename.quote exe)
+      (Filename.quote compact_file) (Filename.quote output_dir)
+  in
+  let rc = Sys.command cmd in
+  if rc = 0 then
+    let message =
+      "Generated Compact-managed contract, ZKIR, and key artifacts with compactc."
+    in
+    toolchain_report ~status:"success" ~tool:"compactc" ~command:cmd
+      ~exit_code:rc message ~diagnostic:(compactc_success_diagnostic message)
+  else
+    let message = Printf.sprintf "compactc failed with exit code %d." rc in
+    toolchain_report ~status:"failed" ~tool:"compactc" ~command:cmd
+      ~exit_code:rc message ~diagnostic:(toolchain_failure_diagnostic message)
+
+let selected_toolchain_command ~compact_tool ~compactc_tool =
+  match normalized_command_opt compact_tool with
+  | Some exe -> Some (`Compact exe)
+  | None -> (
+      match normalized_command_opt compactc_tool with
+      | Some exe -> Some (`Compactc exe)
+      | None -> (
+          match configured_command "CABOL_MIDNIGHT_COMPACT" with
+          | Some exe -> Some (`Compact exe)
+          | None -> (
+              match configured_command "CABOL_MIDNIGHT_COMPACTC" with
+              | Some exe -> Some (`Compactc exe)
+              | None ->
+                  if command_exists "compact" then Some (`Compact "compact")
+                  else if command_exists "compactc" then Some (`Compactc "compactc")
+                  else None)))
+
+let run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir =
   if env_is_set "CABOL_MIDNIGHT_SKIP_COMPACT" then
     let message =
       "Skipped Compact toolchain because CABOL_MIDNIGHT_SKIP_COMPACT is set."
@@ -70,58 +141,18 @@ let run_toolchain ~compact_file ~output_dir =
       ~diagnostic:
         (Midnight_ir.diagnostic Midnight_ir.Info dummy_loc
            "MIDNIGHT-TOOLCHAIN-SKIPPED" message)
-  else if command_exists "compact" then
-    let cmd =
-      Printf.sprintf "compact compile %s %s"
-        (Filename.quote compact_file) (Filename.quote output_dir)
-    in
-    let rc = Sys.command cmd in
-    if rc = 0 then
-      let message =
-        "Generated Compact-managed contract, ZKIR, and key artifacts with compact compile."
-      in
-      toolchain_report ~status:"success" ~tool:"compact" ~command:cmd
-        ~exit_code:rc message
-        ~diagnostic:
-          (Midnight_ir.diagnostic Midnight_ir.Info dummy_loc
-             "MIDNIGHT-TOOLCHAIN-COMPACT" message)
-    else
-      let message = Printf.sprintf "compact compile failed with exit code %d." rc in
-      toolchain_report ~status:"failed" ~tool:"compact" ~command:cmd
-        ~exit_code:rc message
-        ~diagnostic:
-          (Midnight_ir.diagnostic Midnight_ir.Error dummy_loc
-             "MIDNIGHT-TOOLCHAIN-FAILED" message)
-  else if command_exists "compactc" then
-    let cmd =
-      Printf.sprintf "compactc %s %s"
-        (Filename.quote compact_file) (Filename.quote output_dir)
-    in
-    let rc = Sys.command cmd in
-    if rc = 0 then
-      let message =
-        "Generated Compact-managed contract, ZKIR, and key artifacts with compactc."
-      in
-      toolchain_report ~status:"success" ~tool:"compactc" ~command:cmd
-        ~exit_code:rc message
-        ~diagnostic:
-          (Midnight_ir.diagnostic Midnight_ir.Info dummy_loc
-             "MIDNIGHT-TOOLCHAIN-COMPACTC" message)
-    else
-      let message = Printf.sprintf "compactc failed with exit code %d." rc in
-      toolchain_report ~status:"failed" ~tool:"compactc" ~command:cmd
-        ~exit_code:rc message
-        ~diagnostic:
-          (Midnight_ir.diagnostic Midnight_ir.Error dummy_loc
-             "MIDNIGHT-TOOLCHAIN-FAILED" message)
   else
-    let message =
-      "Compact toolchain not found on PATH; emitted Midnight IR and Compact source only."
-    in
-    toolchain_report ~status:"missing" message
-      ~diagnostic:
-        (Midnight_ir.diagnostic Midnight_ir.Warning dummy_loc
-           "MIDNIGHT-TOOLCHAIN-MISSING" message)
+    match selected_toolchain_command ~compact_tool ~compactc_tool with
+    | Some (`Compact exe) -> run_compact_command ~exe ~compact_file ~output_dir
+    | Some (`Compactc exe) -> run_compactc_command ~exe ~compact_file ~output_dir
+    | None ->
+        let message =
+          "Compact toolchain not found on PATH; emitted Midnight IR and Compact source only."
+        in
+        toolchain_report ~status:"missing" message
+          ~diagnostic:
+            (Midnight_ir.diagnostic Midnight_ir.Warning dummy_loc
+               "MIDNIGHT-TOOLCHAIN-MISSING" message)
 
 let diagnostics_json diagnostics =
   `Assoc [ ("diagnostics", `List (List.map Midnight_ir.diagnostic_to_yojson diagnostics)) ]
@@ -199,7 +230,8 @@ let artifact_manifest ~ir ~output_dir ~toolchain diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics
   |> Midnight_ir.pp_json
 
-let compile_to_directory ?(invoke_toolchain = true) ~output_dir program =
+let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
+    ?compactc_tool ~output_dir program =
   ensure_dir output_dir;
   let frontend_diagnostics = frontend_validation_diagnostics program in
   let lowered_ir = Midnight_ir.lower_program program in
@@ -219,7 +251,7 @@ let compile_to_directory ?(invoke_toolchain = true) ~output_dir program =
   let toolchain =
     if not invoke_toolchain then not_requested_report
     else if diagnostics_have_errors ir.diagnostics then skipped_for_ir_errors_report
-    else run_toolchain ~compact_file ~output_dir
+    else run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
   in
   let diagnostics =
     ir.diagnostics

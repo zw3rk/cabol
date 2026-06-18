@@ -969,6 +969,21 @@ toolchain state must distinguish `not-requested`, `skipped-env`,
 tools can tell the difference between a source/lowering problem, an
 optional-tooling skip, and a real Compact compiler failure.
 
+CABOL locates the Compact toolchain in this order:
+
+1. explicit backend parameters, used by tests and embedding callers;
+2. `CABOL_MIDNIGHT_COMPACT`, interpreted as a `compact`-style command
+   that accepts `compile <compact-file> <output-dir>`;
+3. `CABOL_MIDNIGHT_COMPACTC`, interpreted as a `compactc`-style command
+   that accepts `<compact-file> <output-dir>`;
+4. `compact` on `PATH`;
+5. `compactc` on `PATH`.
+
+`CABOL_MIDNIGHT_SKIP_COMPACT=1` skips toolchain invocation before any
+configured command is considered. Default tests may use explicit fake
+tool paths to exercise the success manifest without requiring the real
+Midnight toolchain on the developer machine.
+
 ## First Golden Contract
 
 The first Midnight golden should be a privacy-preserving bulletin board.
@@ -1103,8 +1118,10 @@ privacy product.
 
 6. **Toolchain integration**
 
-   Invoke `compactc` or `compact compile` when available. Emit ZKIR and
-   keys. Skip gracefully in default tests when tooling is missing.
+   Invoke a configured `compact` / `compactc` command or discover
+   `compact` / `compactc` on `PATH` when available. Emit ZKIR and keys.
+   Skip gracefully in default tests when tooling is missing, and use
+   fake explicit tools in tests to verify the success manifest shape.
 
 7. **Direct ZKIR research**
 

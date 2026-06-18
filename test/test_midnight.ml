@@ -95,6 +95,13 @@ let read_file path =
     ~finally:(fun () -> close_in_noerr ic)
     (fun () -> really_input_string ic (in_channel_length ic))
 
+let write_executable path content =
+  let oc = open_out path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc content);
+  Unix.chmod path 0o755
+
 let assert_contains label needle haystack =
   assert_bool label
     (try
@@ -215,6 +222,49 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest not-requested toolchain status"
     {|"status": "not-requested"|} manifest;
   assert_contains "manifest has no errors" {|"errors": 0|} manifest
+
+let test_midnight_configured_compact_toolchain_success_manifest _ =
+  let program = parse_bulletin_board () in
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_toolchain_test_" ^ string_of_int (Random.bits ()))
+  in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+printf 'fake-zkir\n' > "$out/zkir/contract.zkir"
+printf 'fake-key\n' > "$out/keys/proving.key"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "configured Compact toolchain should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-COMPACT" result.diagnostics;
+  assert_bool "fake ZKIR artifact exists"
+    (Sys.file_exists (Filename.concat out_dir "zkir/contract.zkir"));
+  assert_bool "fake key artifact exists"
+    (Sys.file_exists (Filename.concat out_dir "keys/proving.key"));
+  let manifest = read_file (Filename.concat out_dir "contract.midnight-artifacts.json") in
+  assert_contains "manifest records configured success" {|"status": "success"|}
+    manifest;
+  assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
+  assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
+    manifest;
+  assert_contains "manifest records zero exit code" {|"exitCode": 0|} manifest;
+  assert_contains "manifest records configured command" tool manifest
 
 let test_midnight_low_values_initializer_lowers _ =
   let source =
@@ -6661,6 +6711,8 @@ let suite =
   >::: [
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
+         "configured compact toolchain success manifest"
+         >:: test_midnight_configured_compact_toolchain_success_manifest;
          "missing disclosure is diagnostic"
          >:: test_midnight_missing_disclosure_is_diagnostic;
          "IR errors skip toolchain" >:: test_midnight_ir_errors_skip_toolchain;
