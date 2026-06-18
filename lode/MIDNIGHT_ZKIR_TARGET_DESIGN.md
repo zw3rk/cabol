@@ -874,17 +874,19 @@ Required IR concepts:
   `FROM` / `BY` operands before the loop, rejecting runtime `BY = 0`
   locally with `PERFORM-ZERO-STEP`, using active guards for the varying
   field and supported local integer body effects, supporting
-  active-guarded ledger `MOVE ... WITH DISCLOSURE` writes, plus a final
-  `PERFORM-UNROLL-LIMIT` rejection if the configured unroll limit is
-  exhausted;
+  active-guarded ledger `MOVE ... WITH DISCLOSURE` writes, supporting
+  public runtime `IF` branches over those same effects with snapshotted
+  branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if
+  the configured unroll limit is exhausted;
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
-  is public runtime data and the body has local statically simulatable
-  integer effects or ledger `MOVE ... WITH DISCLOSURE` writes, using
-  active guards plus a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection if
-  the configured unroll limit is exhausted;
+  is public runtime data and the body has local integer effects or
+  ledger `MOVE ... WITH DISCLOSURE` writes, including public runtime
+  `IF` branches over those same effects, using active guards plus a
+  final `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll
+  limit is exhausted;
 - top-level `EXIT PERFORM` in statically unrolled and bounded dynamic
   loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements in statically
@@ -962,9 +964,10 @@ The IR validation pass must reject:
 - unbounded loops;
 - loop-style `PERFORM` forms outside the supported bounded subsets:
   private or non-integer runtime `PERFORM VARYING FROM` / `BY`, private
-  runtime `UNTIL`, unsupported dynamic-loop body effects beyond guarded
-  ledger disclosure and local integer updates, runtime-controlled exit
-  branches, and static non-termination;
+  runtime `UNTIL`, unsupported dynamic-loop body effects beyond public
+  runtime `IF` branches containing guarded ledger disclosure and local
+  integer updates, runtime-controlled exit branches, and static
+  non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
   until CABOL specifies a bounded, deterministic map-entry
   materialization model for Midnight;
@@ -1235,20 +1238,21 @@ Backend tests:
   `FROM` / `BY` once before the loop, emit a local `PERFORM-ZERO-STEP`
   rejection for runtime `BY = 0`, lower supported local integer body
   effects and ledger `MOVE ... WITH DISCLOSURE` writes through
-  active-guarded assignments, reject private or non-integer runtime
-  bounds, and emit a final `PERFORM-UNROLL-LIMIT` rejection when the
-  public runtime condition is still false after the configured unroll
-  limit;
+  active-guarded assignments, lower public runtime `IF` branches by
+  snapshotting the condition and guarding each branch's supported body
+  effects, reject private or non-integer runtime bounds, and emit a
+  final `PERFORM-UNROLL-LIMIT` rejection when the public runtime
+  condition is still false after the configured unroll limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
   body statements, seed loop state from prior local static integer
   assignments, reject unsupported body effects, and stop at an explicit
   unroll limit;
 - bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
-  conditions, lower local statically simulatable integer body effects
-  and ledger `MOVE ... WITH DISCLOSURE` writes through active-guarded
-  assignments, and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection
-  when the public runtime condition is still false after the configured
-  unroll limit;
+  conditions, lower local integer body effects and ledger
+  `MOVE ... WITH DISCLOSURE` writes through active-guarded assignments,
+  lower public runtime `IF` branches over those same effects, and emit a
+  final `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public runtime
+  condition is still false after the configured unroll limit;
 - top-level `EXIT PERFORM` inside static or bounded dynamic loop bodies
   stops unrolling after the current iteration and drops following
   statements in the same loop body;

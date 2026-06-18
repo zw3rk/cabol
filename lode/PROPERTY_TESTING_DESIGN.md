@@ -138,13 +138,13 @@ The first generated subset should be deliberately small:
   snapshot before the loop, runtime `BY = 0` is expected to produce a
   local `PERFORM-ZERO-STEP` rejection, and body effects are local
   integer updates or ledger `MOVE ... WITH DISCLOSURE` writes lowered
-  behind active guards;
+  behind active guards, optionally under public runtime `IF` branches;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
-  runtime data and body effects are local statically simulatable
-  integer updates or ledger `MOVE ... WITH DISCLOSURE` writes lowered
-  behind active guards;
+  runtime data and body effects are local integer updates or ledger
+  `MOVE ... WITH DISCLOSURE` writes lowered behind active guards,
+  optionally under public runtime `IF` branches;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - top-level `EXIT PERFORM` in bounded dynamic loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements inside
@@ -360,13 +360,14 @@ Invalid generators should deliberately produce:
   initializers or linkage inputs as compile-time constants;
 - `PERFORM VARYING` forms with private or non-integer runtime `FROM` /
   `BY`, private runtime `UNTIL`, unsupported dynamic-loop body effects
-  beyond guarded ledger disclosure and local integer updates,
+  beyond public runtime `IF` branches containing guarded ledger
+  disclosure and local integer updates, runtime-controlled exit
+  branches, or static non-termination under `MIDNIGHT-ZKIR-V1`;
+- `PERFORM UNTIL` forms with private runtime conditions, unsupported
+  dynamic-loop body effects beyond public runtime `IF` branches
+  containing guarded ledger disclosure and local integer updates,
   runtime-controlled exit branches, or static non-termination under
   `MIDNIGHT-ZKIR-V1`;
-- `PERFORM UNTIL` forms with private runtime conditions, unsupported
-  dynamic-loop body effects beyond guarded ledger disclosure and local
-  integer updates, runtime-controlled exit branches, or static
-  non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is
   specified;

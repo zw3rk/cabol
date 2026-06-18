@@ -1622,6 +1622,12 @@ let set_int_binding bindings name value =
   let key = normalized_name name in
   (key, value) :: List.remove_assoc key bindings
 
+let remove_int_binding bindings name =
+  List.remove_assoc (normalized_name name) bindings
+
+let remove_int_bindings bindings names =
+  List.fold_left remove_int_binding bindings names
+
 let static_int_bindings_now env declarations =
   declarations
   |> List.filter_map (fun (decl : declaration) ->
@@ -1762,6 +1768,56 @@ type perform_until_plan =
   | PerformUntilDiagnostics of diagnostic list
 
 let target_identifier = function OpIdentifier id -> Some id | _ -> None
+
+let target_identifiers target =
+  match target_identifier target with Some id -> [ id ] | None -> []
+
+let rec statement_assigned_identifiers stmt =
+  match stmt.node with
+  | MoveStmt (_source, target) | MoveDisclosureStmt (_source, target) ->
+      target_identifiers target
+  | AddStmt { dest; _ } | SubtractStmt { dest; _ } -> target_identifiers dest
+  | ComputeStmt { dest; extra_dests; _ } -> dest :: extra_dests
+  | SetStmt (SetIndex (id, _value)) -> [ id ]
+  | StringStmt { target; string_pointer; _ } ->
+      target :: Option.to_list string_pointer
+  | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
+      targets @ Option.to_list unstring_pointer @ Option.to_list tallying
+  | InspectStmt { tallying; _ } -> [ tallying ]
+  | InspectReplacingStmt { target; _ } -> [ target ]
+  | CallStmt { returning = Some id; _ } -> [ id ]
+  | CallStmt { returning = None; _ } -> []
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      List.concat_map statement_assigned_identifiers then_stmts
+      @ List.concat_map statement_assigned_identifiers
+          (Option.value else_stmts ~default:[])
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.concat_map
+        (fun (_value, stmts) -> List.concat_map statement_assigned_identifiers stmts)
+        when_clauses
+      @ List.concat_map statement_assigned_identifiers
+          (Option.value when_other ~default:[])
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.concat_map
+        (fun arm -> List.concat_map statement_assigned_identifiers arm.arm_stmts)
+        arms
+      @ List.concat_map statement_assigned_identifiers
+          (Option.value when_other ~default:[])
+  | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+      Option.to_list varying
+      @ List.concat_map statement_assigned_identifiers at_end
+      @ List.concat_map
+          (fun (_condition, stmts) ->
+            List.concat_map statement_assigned_identifiers stmts)
+          when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause = _condition, stmts; _ }) ->
+      List.concat_map statement_assigned_identifiers at_end
+      @ List.concat_map statement_assigned_identifiers stmts
+  | MoveCorresponding _ | SetStmt (SetCondition _) | ValidateStmt _
+  | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _ | GobackStmt _
+  | AcceptStmt | DisplayStmt _ | PerformStmt _ | ExitCircuitStmt
+  | ExitPerformStmt | ContinueStmt ->
+      []
 
 let static_assignment_effect declarations loc bindings source target =
   match (target_identifier target, int_of_operand declarations bindings source) with
@@ -2014,7 +2070,10 @@ and plan_loop_statement ~statement_effect ~require_static_effects declarations
                   "IF condition is not a static integer comparison"
             in
             LoopBodyDiagnostics [ diagnostic ]
-      else LoopContinues ([ stmt ], bindings)
+      else
+        LoopContinues
+          ( [ stmt ],
+            remove_int_bindings bindings (statement_assigned_identifiers stmt) )
   | EvaluateStmt { expr; when_clauses; when_other } ->
       let branch_has_exit =
         List.exists
@@ -2045,7 +2104,10 @@ and plan_loop_statement ~statement_effect ~require_static_effects declarations
                   "EVALUATE branch is not statically decidable"
             in
             LoopBodyDiagnostics [ diagnostic ]
-      else LoopContinues ([ stmt ], bindings)
+      else
+        LoopContinues
+          ( [ stmt ],
+            remove_int_bindings bindings (statement_assigned_identifiers stmt) )
   | _ when statement_has_loop_scoped_exit_perform stmt ->
       LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
   | _ -> (
@@ -2064,7 +2126,7 @@ let plan_static_loop_body ~require_static_effects declarations bindings body =
 
 let plan_dynamic_loop_body declarations bindings body =
   plan_loop_body ~statement_effect:dynamic_loop_statement_effect
-    ~require_static_effects:true declarations bindings body
+    ~require_static_effects:false declarations bindings body
 
 let perform_varying_values declarations initial_bindings loc varying from by
     until =
@@ -2211,6 +2273,16 @@ let dynamic_loop_active_assign env loc previous_active until_expr =
   in
   ([ Assign { target = active_expr; source; disclosure = false; loc } ], active_expr)
 
+let dynamic_loop_and left right =
+  expression
+    (Printf.sprintf "%s AND %s" left.source right.source)
+    (Printf.sprintf "(%s && (%s))" left.compact right.compact)
+
+let dynamic_loop_and_not left right =
+  expression
+    (Printf.sprintf "%s AND NOT %s" left.source right.source)
+    (Printf.sprintf "(%s && !(%s))" left.compact right.compact)
+
 let dynamic_loop_temp_assign env loc prefix source =
   let temp_name = fresh_loop_temp env prefix in
   let temp_expr = expression temp_name temp_name in
@@ -2321,10 +2393,46 @@ let dynamic_loop_overflow_check loop_name code loc active until_expr =
       };
   ]
 
-let lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
-    active stmt =
+let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
+    conditions active stmt =
   match stmt.node with
   | ContinueStmt -> ([], [])
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      let condition_expr = expression_of_condition declarations conditions condition.node in
+      let condition_diags =
+        validate_condition_intrinsics condition
+        @ validate_condition_maps declarations condition
+      in
+      let condition_private =
+        condition_is_private env declarations conditions condition
+      in
+      let active_guarded_condition =
+        expression condition_expr.source
+          (Printf.sprintf "(%s ? (%s) : false)" active.compact
+             condition_expr.compact)
+      in
+      let condition_setup, condition_snapshot =
+        dynamic_loop_temp_assign env stmt.loc "dynamic_if_condition"
+          active_guarded_condition
+      in
+      let then_active = dynamic_loop_and active condition_snapshot in
+      let else_active = dynamic_loop_and_not active condition_snapshot in
+      let then_body, then_diags =
+        lower_dynamic_loop_body loop_diagnostic loop_name env declarations
+          conditions then_active then_stmts
+      in
+      let else_body, else_diags =
+        match else_stmts with
+        | None -> ([], [])
+        | Some stmts ->
+            lower_dynamic_loop_body loop_diagnostic loop_name env declarations
+              conditions else_active stmts
+      in
+      let lowered = condition_setup @ then_body @ else_body in
+      ( lowered,
+        condition_diags @ then_diags @ else_diags
+        @ private_control_diagnostics declarations stmt.loc condition_private
+            (then_body @ else_body) )
   | MoveDisclosureStmt (source, target) ->
       lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
         stmt.loc active source.node target
@@ -2379,15 +2487,15 @@ let lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
             (Printf.sprintf
                "%s is not supported in a bounded dynamic %s body"
                (Cabol_common.Ast_pp.show_statement stmt.node)
-               loop_name);
+          loop_name);
         ] )
 
-let lower_dynamic_loop_body loop_diagnostic loop_name env declarations active
+and lower_dynamic_loop_body loop_diagnostic loop_name env declarations conditions active
     body =
   body
   |> List.map
        (lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
-          active)
+          conditions active)
   |> List.fold_left
        (fun (acc_stmts, acc_diags) (stmts, diags) ->
          (acc_stmts @ stmts, acc_diags @ diags))
@@ -2399,7 +2507,7 @@ type runtime_dynamic_loop_body =
   | RuntimeLoopDiagnostics of statement list * diagnostic list
 
 let lower_runtime_dynamic_loop_body loop_diagnostic loop_name env declarations
-    active body =
+    conditions active body =
   let rec loop acc_stmts acc_diags = function
     | [] -> RuntimeLoopContinues (acc_stmts, acc_diags)
     | stmt :: rest -> (
@@ -2411,7 +2519,7 @@ let lower_runtime_dynamic_loop_body loop_diagnostic loop_name env declarations
         | _ ->
             let stmts, diags =
               lower_dynamic_loop_statement loop_diagnostic loop_name env
-                declarations active stmt
+                declarations conditions active stmt
             in
             if diags <> [] then RuntimeLoopDiagnostics (acc_stmts @ stmts, acc_diags @ diags)
             else loop (acc_stmts @ stmts) acc_diags rest)
@@ -2520,7 +2628,7 @@ let lower_runtime_perform_varying env declarations conditions loc varying
               match
                 lower_runtime_dynamic_loop_body
                   perform_static_varying_diagnostic "PERFORM VARYING" env
-                  declarations active_expr body
+                  declarations conditions active_expr body
               with
               | RuntimeLoopDiagnostics (body_stmts, body_diags) ->
                   ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
@@ -2611,14 +2719,16 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                 | LoopExits (planned_body, _next_bindings) ->
                     let body_stmts, body_diags =
                       lower_dynamic_loop_body perform_static_varying_diagnostic
-                        "PERFORM VARYING" env declarations active_expr planned_body
+                        "PERFORM VARYING" env declarations conditions active_expr
+                        planned_body
                     in
                     ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
                       acc_diags @ set_diags @ body_diags )
                 | LoopContinues (planned_body, next_bindings) ->
                     let body_stmts, body_diags =
                       lower_dynamic_loop_body perform_static_varying_diagnostic
-                        "PERFORM VARYING" env declarations active_expr planned_body
+                        "PERFORM VARYING" env declarations conditions active_expr
+                        planned_body
                     in
                     build
                       (acc_stmts @ set_stmts @ active_stmts @ body_stmts)
@@ -2665,13 +2775,13 @@ let lower_dynamic_perform_until env declarations conditions loc until body
         | LoopExits (planned_body, _next_bindings) ->
             let body_stmts, body_diags =
               lower_dynamic_loop_body perform_static_until_diagnostic
-                "PERFORM UNTIL" env declarations active_expr planned_body
+                "PERFORM UNTIL" env declarations conditions active_expr planned_body
             in
             (acc_stmts @ active_stmts @ body_stmts, acc_diags @ body_diags)
         | LoopContinues (planned_body, next_bindings) ->
             let body_stmts, body_diags =
               lower_dynamic_loop_body perform_static_until_diagnostic
-                "PERFORM UNTIL" env declarations active_expr planned_body
+                "PERFORM UNTIL" env declarations conditions active_expr planned_body
             in
             build
               (acc_stmts @ active_stmts @ body_stmts)

@@ -6409,6 +6409,109 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-DISCLOSURE.
     "PERFORM-UNROLL-LIMIT: PERFORM VARYING did not reach its UNTIL condition within 512 unrolled iterations"
     compact
 
+let test_midnight_perform_varying_dynamic_if_body_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-IF-BODY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 BONUS-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT BONUS-FLAG.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        ADD I TO TOTAL
+        IF BONUS-FLAG = 1
+            ADD 10 TO TOTAL
+        ELSE
+            ADD 2 TO TOTAL
+        END-IF
+        ADD 1 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-IF-BODY.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_if_body.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING should lower runtime IF body"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic IF condition is snapshotted"
+    "const __dynamic_if_condition_2 = (__perform_active_1 ? (bonus_flag == 1) : false);"
+    compact;
+  assert_contains "dynamic IF then branch is guarded"
+    "const total__2: Uint<64> = ((__perform_active_1 && (__dynamic_if_condition_2)) ? (total__1 + 10) : total__1);"
+    compact;
+  assert_contains "dynamic IF else branch is guarded"
+    "const total__3: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? (total__2 + 2) : total__2);"
+    compact;
+  assert_contains "dynamic IF merges before following statement"
+    "const total__4: Uint<64> = (__perform_active_1 ? (total__3 + 1) : total__3);"
+    compact
+
+let test_midnight_perform_varying_private_if_disclosure_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-PRIVATE-IF-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        IF SECRET-FLAG = 1
+            MOVE I TO OUT-VALUE WITH DISCLOSURE
+        END-IF
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-PRIVATE-IF-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_private_if_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
 let test_midnight_perform_varying_dynamic_disclosure_to_local_is_diagnostic _ =
   let source =
     {|
@@ -6857,6 +6960,63 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-CONDITION.
     compact;
   assert_contains "dynamic until result disclosure uses guarded final total"
     "out_value = disclose(total__512);" compact
+
+let test_midnight_perform_until_dynamic_if_body_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-IF-BODY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 STEP-TWO PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT STEP-TWO.
+    PERFORM UNTIL I > LIMIT
+        IF STEP-TWO = 1
+            ADD 2 TO I
+        ELSE
+            ADD 1 TO I
+        END-IF
+    END-PERFORM.
+    MOVE I TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-IF-BODY.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_if_body.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL should lower runtime IF body"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL IF condition is snapshotted"
+    "const __dynamic_if_condition_2 = (__perform_active_1 ? (step_two == 1) : false);"
+    compact;
+  assert_contains "dynamic UNTIL IF then branch is guarded"
+    "const i__1: Uint<64> = ((__perform_active_1 && (__dynamic_if_condition_2)) ? (i + 2) : i);"
+    compact;
+  assert_contains "dynamic UNTIL IF else branch is guarded"
+    "const i__2: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? (i__1 + 1) : i__1);"
+    compact;
+  assert_contains "dynamic UNTIL carries merged value"
+    "const __perform_active_3 = (__perform_active_1 && !(i__2 > limit));"
+    compact
 
 let test_midnight_perform_until_dynamic_disclosure_lowers _ =
   let source =
@@ -7700,6 +7860,10 @@ let suite =
          >:: test_midnight_perform_varying_private_runtime_bound_is_diagnostic;
          "perform varying dynamic disclosure lowers"
          >:: test_midnight_perform_varying_dynamic_disclosure_lowers;
+         "perform varying dynamic if body lowers"
+         >:: test_midnight_perform_varying_dynamic_if_body_lowers;
+         "perform varying private if disclosure is diagnostic"
+         >:: test_midnight_perform_varying_private_if_disclosure_is_diagnostic;
          "perform varying dynamic disclosure to local is diagnostic"
          >:: test_midnight_perform_varying_dynamic_disclosure_to_local_is_diagnostic;
          "perform varying dynamic static exit lowers"
@@ -7720,6 +7884,8 @@ let suite =
          >:: test_midnight_perform_until_uses_prior_static_assignments;
          "perform until dynamic condition lowers"
          >:: test_midnight_perform_until_dynamic_condition_lowers;
+         "perform until dynamic if body lowers"
+         >:: test_midnight_perform_until_dynamic_if_body_lowers;
          "perform until dynamic disclosure lowers"
          >:: test_midnight_perform_until_dynamic_disclosure_lowers;
          "perform until dynamic static exit lowers"
