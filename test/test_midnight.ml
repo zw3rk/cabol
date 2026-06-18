@@ -2172,7 +2172,7 @@ END CONTRACT INSPECT-AFTER-LITERAL-MOVE.
   assert_contains "literal move replacement disclosure"
     "out_text = disclose(text_data__2);" compact
 
-let test_midnight_inspect_after_dynamic_move_is_diagnostic _ =
+let test_midnight_inspect_after_dynamic_move_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -2186,6 +2186,9 @@ DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 TEXT-DATA PIC X(5) VALUE "ABABA".
 
+LEDGER-STORAGE SECTION.
+01 OUT-TEXT PIC X(5) VALUE SPACES.
+
 LINKAGE SECTION.
 01 RUN-INPUTS.
     05 PASSING-TEXT PIC X(5).
@@ -2194,6 +2197,7 @@ PROCEDURE DIVISION.
 ENTRY-POINT RUN USING PASSING-TEXT.
     MOVE PASSING-TEXT TO TEXT-DATA.
     INSPECT TEXT-DATA REPLACING ALL "B" BY "C".
+    MOVE TEXT-DATA TO OUT-TEXT WITH DISCLOSURE.
     EXIT-CIRCUIT.
 
 END CONTRACT INSPECT-AFTER-DYNAMIC-MOVE.
@@ -2203,7 +2207,60 @@ END CONTRACT INSPECT-AFTER-DYNAMIC-MOVE.
     parse_source ~filename:"inspect_after_dynamic_move.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-INSPECT-001" ir.diagnostics
+  assert_bool "runtime INSPECT REPLACING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime replacing checks bounded slices"
+    "slice<1>(text_data__1, 0) == pad(1, \"B\")" compact;
+  assert_contains "runtime replacing discloses rewritten text"
+    "out_text = disclose(text_data__2);" compact
+
+let test_midnight_inspect_runtime_replacing_leading_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-RUNTIME-REPLACING-LEADING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE "AAAAA".
+01 SEARCH-BYTE PIC X VALUE "A".
+01 REPLACEMENT-BYTE PIC X VALUE "Z".
+
+LEDGER-STORAGE SECTION.
+01 OUT-TEXT PIC X(5) VALUE SPACES.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT.
+    MOVE PASSING-TEXT TO TEXT-DATA.
+    INSPECT TEXT-DATA REPLACING LEADING SEARCH-BYTE BY REPLACEMENT-BYTE.
+    MOVE TEXT-DATA TO OUT-TEXT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-RUNTIME-REPLACING-LEADING.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_runtime_replacing_leading.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime INSPECT REPLACING LEADING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime leading replacing checks first slice"
+    "slice<1>(text_data__1, 0) == search_byte" compact;
+  assert_contains "runtime leading replacing can keep suffix"
+    "slice<5>(text_data__1, 0)" compact;
+  assert_contains "runtime leading replacing discloses rewritten text"
+    "out_text = disclose(text_data__2);" compact
 
 let test_midnight_inspect_ledger_bytes_tallying_lowers _ =
   let source =
@@ -5019,8 +5076,10 @@ let suite =
          >:: test_midnight_static_inspect_replacing_lowers;
          "inspect after exact literal move lowers"
          >:: test_midnight_inspect_after_exact_literal_move_lowers;
-         "inspect after dynamic move is diagnostic"
-         >:: test_midnight_inspect_after_dynamic_move_is_diagnostic;
+         "inspect after dynamic move lowers"
+         >:: test_midnight_inspect_after_dynamic_move_lowers;
+         "inspect runtime replacing leading lowers"
+         >:: test_midnight_inspect_runtime_replacing_leading_lowers;
          "inspect ledger bytes tallying lowers"
          >:: test_midnight_inspect_ledger_bytes_tallying_lowers;
          "inspect linkage bytes tallying lowers"

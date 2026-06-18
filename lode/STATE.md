@@ -144,13 +144,16 @@ literal; otherwise the lowerer emits a bounded Compact expression using
 compile-time `slice<N>(target, index)` checks, so linkage and ledger
 byte fields with known widths are supported at runtime.
 `INSPECT target REPLACING
-ALL/FIRST/LEADING search BY replacement` rewrites the target when all
-byte values are statically known and the search/replacement widths
-match. Static byte knowledge is limited to local `WORKING-STORAGE`
-exact-width byte literals, exact-width local literal moves, and exact
-static byte outputs from `STRING`, `UNSTRING`, and `INSPECT REPLACING`;
-ledger initializers, linkage inputs, and witness values are not treated
-as compile-time constants.
+ALL/FIRST/LEADING search BY replacement` rewrites the target when
+target, search, and replacement are fixed-width bytes and
+search/replacement widths match. If all byte values are statically known
+the rewritten bytes are folded to a literal; otherwise the lowerer emits
+a bounded Compact expression using `slice<N>(target, index)` checks and
+typed `Bytes[...]` reconstruction. Static byte knowledge is limited to
+local `WORKING-STORAGE` exact-width byte literals, exact-width local
+literal moves, and exact static byte outputs from `STRING`, `UNSTRING`,
+and `INSPECT REPLACING`; ledger initializers, linkage inputs, and
+witness values are not treated as compile-time constants.
 `SEARCH` and `SEARCH ALL` lower to nested Compact `if` chains when the
 searched table has a statically known `OCCURS` count; the generated
 control flow binds the explicit `VARYING` index or the table's
@@ -212,10 +215,10 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), runtime `INSPECT REPLACING`, list/asset
-`INSPECT`, dynamic `STRING` delimiter operands and runtime/non-static
-pointer values, runtime or non-exact `UNSTRING` sources/delimiters and
-runtime/non-static `UNSTRING POINTER` values, dynamic table-value array
+materialization model), list/asset `INSPECT`, dynamic `STRING`
+delimiter operands and runtime/non-static pointer values, runtime or
+non-exact `UNSTRING` sources/delimiters and runtime/non-static
+`UNSTRING POINTER` values, dynamic table-value array
 modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
 non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
