@@ -91,7 +91,7 @@ let rec witness_calls_of_statement = function
   | If { then_body; else_body; _ } ->
       List.concat_map witness_calls_of_statement then_body
       @ List.concat_map witness_calls_of_statement else_body
-  | Assign _ | Reject _ | Display _ | Return _ | ExitCircuit _ -> []
+  | Assign _ | MapInsert _ | Reject _ | Display _ | Return _ | ExitCircuit _ -> []
 
 let type_of_expression ir expr =
   match find_decl_by_compact ir expr.compact with
@@ -277,6 +277,16 @@ and render_statement ir env depth stmt =
         if is_ledger_target ir target then
           line depth (Printf.sprintf "%s = %s;" target.compact rhs)
         else render_local_binding ir env depth target.compact rhs
+    | MapInsert { map_name; key; value; disclosure; _ } ->
+        let key_compact = rewrite_aliases env key.compact in
+        let value_compact = rewrite_aliases env value.compact in
+        let key_rhs = Printf.sprintf "disclose(%s)" key_compact in
+        let value_rhs =
+          if disclosure then Printf.sprintf "disclose(%s)" value_compact
+          else value_compact
+        in
+        line depth
+          (Printf.sprintf "%s.insert(%s, %s);" map_name key_rhs value_rhs)
     | If { condition; then_body; else_body; _ } ->
         let condition =
           { condition with compact = rewrite_aliases env condition.compact }

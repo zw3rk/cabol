@@ -77,10 +77,13 @@ flow followed by explicit disclosure. Ledger `MAP-OF` declarations now
 lower to Compact `Map<K,V>` types for the conservative BYTESTRING
 (`Bytes<32>`), INTEGER (`Uint<64>`), and DATA (`Field`) mapping, and
 `MAP-NAME(KEY)` source operands lower to `map.lookup(key)` with key
-arity/type diagnostics. Assignment to `MAP-NAME(KEY)` remains rejected
-until CABOL specifies explicit Midnight map update semantics, and
-non-ledger `MAP-OF` declarations are diagnostics until local/default map
-values and map-typed entry-point or witness ABI semantics are specified.
+arity/type diagnostics. `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE`
+now lowers to Compact `map.insert(disclose(KEY), disclose(source))`
+when the key and value types match. Arithmetic updates such as
+`ADD ... TO MAP-NAME(KEY)` remain rejected until CABOL specifies
+read-modify-write semantics for Midnight maps, and non-ledger `MAP-OF`
+declarations are diagnostics until local/default map values and
+map-typed entry-point or witness ABI semantics are specified.
 Exact-width
 `STRING ... DELIMITED BY SIZE ... INTO local-field` lowers fixed byte
 concatenation to Compact `Bytes[...]`, with source widths required to

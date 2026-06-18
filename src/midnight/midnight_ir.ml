@@ -62,6 +62,13 @@ type statement =
       disclosure : bool;
       loc : loc;
     }
+  | MapInsert of {
+      map_name : string;
+      key : expression;
+      value : expression;
+      disclosure : bool;
+      loc : loc;
+    }
   | If of {
       condition : expression;
       then_body : statement list;
@@ -189,6 +196,16 @@ let rec statement_to_yojson = function
           ("kind", `String "assign");
           ("target", expression_to_yojson target);
           ("source", expression_to_yojson source);
+          ("disclosure", `Bool disclosure);
+          ("location", loc_to_yojson loc);
+        ]
+  | MapInsert { map_name; key; value; disclosure; loc } ->
+      `Assoc
+        [
+          ("kind", `String "map_insert");
+          ("map", `String map_name);
+          ("key", expression_to_yojson key);
+          ("value", expression_to_yojson value);
           ("disclosure", `Bool disclosure);
           ("location", loc_to_yojson loc);
         ]
@@ -694,6 +711,14 @@ let expression_of_operand declarations op =
     (Cabol_common.Ast_pp.show_operand op)
     (compact_of_operand declarations op)
 
+let expression_of_operand_with_type declarations expected_type op =
+  match op with
+  | OpLiteral lit ->
+      expression
+        (Cabol_common.Ast_pp.show_operand op)
+        (literal_to_compact ~expected_type lit)
+  | _ -> expression_of_operand declarations op
+
 let rec compact_of_arithmetic_expr declarations = function
   | AEOperand op -> compact_of_operand declarations op
   | AEBinary (left, op, right) ->
@@ -968,21 +993,20 @@ let map_lookup_diagnostic loc map_name message =
 let map_assignment_diagnostic loc map_name =
   diagnostic Error loc "MIDNIGHT-MAP-002"
     (Printf.sprintf
-       "Assignment to %s(KEY) is not supported under MIDNIGHT-ZKIR-V1 yet; map update semantics must be explicit."
+       "Assignment to %s(KEY) under MIDNIGHT-ZKIR-V1 requires a ledger MAP-OF target, exactly one key operand, a compatible value type, and WITH DISCLOSURE."
        map_name)
+
+let map_assignment_value_diagnostic loc map_name expected actual =
+  diagnostic Error loc "MIDNIGHT-TYPE-002"
+    (Printf.sprintf
+       "Assignment to %s(KEY) requires a %s value, but found %s."
+       map_name (string_of_kind expected) (string_of_kind actual))
 
 let map_storage_diagnostic loc map_name storage =
   diagnostic Error loc "MIDNIGHT-MAP-003"
     (Printf.sprintf
        "MAP-OF %s is currently supported only in LEDGER-STORAGE under MIDNIGHT-ZKIR-V1, but %s is %s storage."
        map_name map_name (storage_to_string storage))
-
-let map_assignment_target_diagnostics declarations loc = function
-  | OpArrayAccess (id, _) -> (
-      match find_decl declarations id with
-      | Some { map_of = Some _; _ } -> [ map_assignment_diagnostic loc id ]
-      | _ -> [])
-  | _ -> []
 
 let map_type_name = function
   | MapBytestring -> "BYTESTRING"
@@ -1018,6 +1042,32 @@ let map_lookup_diagnostics declarations loc map_name indices =
         | _ -> []
       in
       arity_diags @ key_diags
+  | _ -> []
+
+let map_value_assignment_diagnostics declarations loc map_name
+    (map_decl : map_decl) source =
+  let expected = kind_of_map_type map_decl.value_type in
+  let actual = kind_of_operand declarations source in
+  if actual = KindUnknown || actual = expected then []
+  else [ map_assignment_value_diagnostic loc map_name expected actual ]
+
+let map_assignment_diagnostics declarations loc target source =
+  match target with
+  | OpArrayAccess (map_name, indices) -> (
+      match find_decl declarations map_name with
+      | Some { map_of = Some map_decl; storage = Ledger; _ } ->
+          map_lookup_diagnostics declarations loc map_name indices
+          @ map_value_assignment_diagnostics declarations loc map_name map_decl
+              source
+      | Some { map_of = Some _; _ } -> [ map_assignment_diagnostic loc map_name ]
+      | _ -> [])
+  | _ -> []
+
+let map_arithmetic_target_diagnostics declarations loc = function
+  | OpArrayAccess (map_name, _) -> (
+      match find_decl declarations map_name with
+      | Some { map_of = Some _; _ } -> [ map_assignment_diagnostic loc map_name ]
+      | _ -> [])
   | _ -> []
 
 let rec validate_operand_intrinsics loc = function
@@ -1474,6 +1524,7 @@ let rec statement_writes_ledger declarations = function
       match find_decl_by_compact declarations target.compact with
       | Some d -> d.storage = Ledger
       | None -> false)
+  | MapInsert _ -> true
   | If { then_body; else_body; _ } ->
       List.exists (statement_writes_ledger declarations) then_body
       || List.exists (statement_writes_ledger declarations) else_body
@@ -1997,21 +2048,60 @@ let lower_assignment env declarations loc source target disclosure =
     validate_operand_intrinsics loc source
     @ validate_assignment_source declarations loc target_decl source
   in
-  let target_diags = map_assignment_target_diagnostics declarations loc target in
+  let map_diags = map_assignment_diagnostics declarations loc target source in
   let disclosure_diags = disclosure_diagnostics loc target_decl disclosure in
-  let diagnostics = source_diags @ target_diags @ disclosure_diags in
-  mark_assignment_privacy env source_private target_decl;
-  if diagnostics = [] then
-    install_static_assignment_now env target_decl source_static;
-  ( [ Assign
-        {
-          target = expression_of_operand declarations target;
-          source = expression_of_operand declarations source;
-          disclosure;
-          loc;
-        };
-    ],
-    diagnostics )
+  let diagnostics = source_diags @ map_diags @ disclosure_diags in
+  match target with
+  | OpArrayAccess (map_name, [ key ]) -> (
+      match find_decl declarations map_name with
+      | Some { map_of = Some map_decl; compact_name; _ } ->
+          if diagnostics <> [] then ([], diagnostics)
+          else
+            ( [
+                MapInsert
+                  {
+                    map_name = compact_name;
+                    key =
+                      expression_of_operand_with_type declarations
+                        (compact_type_of_map_type map_decl.key_type)
+                        key;
+                    value =
+                      expression_of_operand_with_type declarations
+                        (compact_type_of_map_type map_decl.value_type)
+                        source;
+                    disclosure;
+                    loc;
+                  };
+              ],
+              [] )
+      | _ ->
+          mark_assignment_privacy env source_private target_decl;
+          if diagnostics = [] then
+            install_static_assignment_now env target_decl source_static;
+          ( [
+              Assign
+                {
+                  target = expression_of_operand declarations target;
+                  source = expression_of_operand declarations source;
+                  disclosure;
+                  loc;
+                };
+            ],
+            diagnostics ))
+  | _ ->
+      mark_assignment_privacy env source_private target_decl;
+      if diagnostics = [] then
+        install_static_assignment_now env target_decl source_static;
+      ( [
+          Assign
+            {
+              target = expression_of_operand declarations target;
+              source = expression_of_operand declarations source;
+              disclosure;
+              loc;
+            };
+        ],
+        diagnostics )
 
 let lower_set_condition env declarations conditions loc condition_name bool_val =
   match find_condition conditions condition_name with
@@ -2940,7 +3030,7 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
     validate_operand_intrinsics source_operand.loc source_operand.node
     @ validate_operand_maps declarations source_operand.loc source_operand.node
     @ validate_operand_maps declarations loc target
-    @ map_assignment_target_diagnostics declarations loc target
+    @ map_arithmetic_target_diagnostics declarations loc target
     @ validate_arithmetic_operand_kind loc target_kind
     @ validate_arithmetic_operand_kind loc source_kind
     @ validate_assignment_kind loc target_decl result_kind
@@ -4012,7 +4102,7 @@ let rec summarize_statement_returns = function
       merge_return_summaries [ then_summary; else_summary ]
         (then_summary.guaranteed_terminal && else_summary.guaranteed_terminal)
   | Reject _ -> { empty_return_summary with guaranteed_terminal = true }
-  | Assign _ | HostCall _ | Display _ ->
+  | Assign _ | MapInsert _ | HostCall _ | Display _ ->
       empty_return_summary
 
 and summarize_body_returns body =
@@ -4099,7 +4189,7 @@ let rec host_calls_of_statement = function
   | If { then_body; else_body; _ } ->
       List.concat_map host_calls_of_statement then_body
       @ List.concat_map host_calls_of_statement else_body
-  | Assign _ | Reject _ | Display _ | Return _ | ExitCircuit _ -> []
+  | Assign _ | MapInsert _ | Reject _ | Display _ | Return _ | ExitCircuit _ -> []
 
 let validate_witness_signatures declarations circuits =
   let seen = Hashtbl.create 16 in

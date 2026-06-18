@@ -678,8 +678,10 @@ Required IR concepts:
   initial BYTESTRING / INTEGER / DATA subset, with BYTESTRING fixed at
   `Bytes<32>` until CABOL has length-parameterized map declarations;
 - `MAP-NAME(KEY)` source operands as Compact `map.lookup(key)` ledger
-  operations, with diagnostics for key arity/type mismatches and
-  rejected map-element assignment;
+  operations, with diagnostics for key arity/type mismatches;
+- explicit `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE` map writes as
+  Compact `map.insert(disclose(KEY), disclose(source))`, with
+  diagnostics for missing disclosure and key/value type mismatches;
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
@@ -932,7 +934,12 @@ Backend tests:
 - `MAP-OF BYTESTRING TO INTEGER` ledger declarations render as
   `Map<Bytes<32>, Uint<64>>`, `MAP-NAME(KEY)` source operands render as
   `.lookup(KEY)`, bad key types report `MIDNIGHT-MAP-001`, and
-  `MAP-NAME(KEY)` assignment reports `MIDNIGHT-MAP-002`;
+  `MOVE VALUE TO MAP-NAME(KEY) WITH DISCLOSURE` renders as
+  `.insert(disclose(KEY), disclose(VALUE))`;
+- map writes without disclosure report `MIDNIGHT-DISCLOSURE-001`,
+  value type mismatches report `MIDNIGHT-TYPE-002`, and arithmetic map
+  updates report `MIDNIGHT-MAP-002` until read-modify-write semantics
+  are specified;
 - `MAP-OF` outside `LEDGER-STORAGE` reports `MIDNIGHT-MAP-003` until
   CABOL specifies local/default map values and map-typed entry-point or
   witness ABI semantics for Midnight;

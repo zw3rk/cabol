@@ -414,7 +414,7 @@ END CONTRACT MAP-LOOKUP-BAD-KEY.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-MAP-001" ir.diagnostics
 
-let test_midnight_map_element_assignment_is_diagnostic _ =
+let test_midnight_map_element_assignment_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -441,6 +441,107 @@ END CONTRACT MAP-ASSIGNMENT.
 |}
   in
   let program = parse_source ~filename:"map_assignment.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "MAP-OF assignment should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map insert uses explicit disclosure"
+    "balances.insert(disclose(account_key), disclose(1));" compact
+
+let test_midnight_map_assignment_requires_disclosure _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ASSIGNMENT-NO-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    MOVE 1 TO BALANCES(ACCOUNT-KEY).
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ASSIGNMENT-NO-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source ~filename:"map_assignment_no_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
+let test_midnight_map_assignment_value_type_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ASSIGNMENT-BAD-VALUE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+   05 BAD-VALUE   OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY BAD-VALUE.
+    MOVE BAD-VALUE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ASSIGNMENT-BAD-VALUE.
+|}
+  in
+  let program =
+    parse_source ~filename:"map_assignment_bad_value.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
+
+let test_midnight_map_arithmetic_update_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ARITHMETIC-UPDATE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    ADD 1 TO BALANCES(ACCOUNT-KEY).
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ARITHMETIC-UPDATE.
+|}
+  in
+  let program =
+    parse_source ~filename:"map_arithmetic_update.cabol" source
+  in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-MAP-002" ir.diagnostics
 
@@ -3455,8 +3556,14 @@ let suite =
          "map lookup lowers" >:: test_midnight_map_lookup_lowers;
          "map lookup key type is diagnostic"
          >:: test_midnight_map_lookup_key_type_is_diagnostic;
-         "map element assignment is diagnostic"
-         >:: test_midnight_map_element_assignment_is_diagnostic;
+         "map element assignment lowers"
+         >:: test_midnight_map_element_assignment_lowers;
+         "map assignment requires disclosure"
+         >:: test_midnight_map_assignment_requires_disclosure;
+         "map assignment value type is diagnostic"
+         >:: test_midnight_map_assignment_value_type_is_diagnostic;
+         "map arithmetic update is diagnostic"
+         >:: test_midnight_map_arithmetic_update_is_diagnostic;
          "non-ledger map is diagnostic"
          >:: test_midnight_non_ledger_map_is_diagnostic;
          "perform paragraph lowers"

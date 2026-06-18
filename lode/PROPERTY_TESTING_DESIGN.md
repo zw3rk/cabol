@@ -107,12 +107,16 @@ The first generated subset should be deliberately small:
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
   tables, with index-only predicates and repeated static initializer
   table-value predicates such as `TABLE(IDX) = 7`;
+- ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
+  DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
+  key and value generators match the declared map types;
 - explicit success or rejection.
 
 Excluded from the first generated subset:
 
 - Cardano V3 `ScriptContext` destructuring;
-- unbounded maps and lists;
+- unbounded map/list iteration, non-ledger map values, and map-typed
+  entry-point or witness ABI values;
 - cryptographic signature builtins;
 - COPY/REPLACE;
 - source maps;
@@ -226,6 +230,9 @@ Invalid generators should deliberately produce:
 - standalone `EXIT PERFORM`, dynamic-loop `EXIT PERFORM`, and nested
   `EXIT PERFORM` forms whose controlling branch is not statically
   decidable under `MIDNIGHT-ZKIR-V1`;
+- malformed `MAP-OF` declarations, bad lookup/write key types,
+  map-write value type mismatches, map writes without disclosure, and
+  arithmetic map updates under `MIDNIGHT-ZKIR-V1`;
 - `SEARCH` over tables without a known `OCCURS` count, table-value
   predicates without an exact repeated static initializer, and
   per-element or dynamic table-value array predicates until the Midnight
