@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-15
+> Last updated: 2026-06-18
 
 ## Status
 
@@ -16,6 +16,21 @@ This document is now primarily a forward-looking record of
 **deferred items** and **future contract categories** —
 real work that's still on the table but not blocking anything
 shipped.
+
+## Future target design notes
+
+The planned target-aware language work is tracked in
+`MIDNIGHT_ZKIR_TARGET_DESIGN.md` and `PROPERTY_TESTING_DESIGN.md`.
+Those documents record the breaking decision to require
+`COMPILER-TARGET`, use `CARDANO-UPLC-V3` for the current Cardano backend
+and `MIDNIGHT-ZKIR-V1` for the planned Midnight path, treat
+`PERSISTENT-HASH` as a COBOL-85 style intrinsic `FUNCTION` rather than
+`CALL "PERSISTENT-HASH"`, prefer `MOVE source TO target WITH
+DISCLOSURE` for ledger disclosure writes with `DISCLOSE source TO
+target` as an alias, keep `OCTET-VECTOR` distinct from
+`ZK-FIELD-ELEMENT`, and reject overwide fixed-width inputs with local
+diagnostics before proof construction instead of preserving classic
+COBOL truncation.
 
 ## Near-term product direction
 

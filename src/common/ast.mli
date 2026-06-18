@@ -64,6 +64,8 @@ type usage =
   | Comp5 
   | Binary
   | Data
+  | OctetVector
+  | ComputationalX
   | Blockchain of blockchain_usage  (** New blockchain-specific types *)
 
 (** {1 Expressions and Conditions} *)
@@ -194,6 +196,7 @@ type statement =
         [data-constr-tag] + [data-constr-field-*] CALL family. *)
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
+  | MoveDisclosureStmt of operand node * operand
   | MoveCorresponding of identifier * identifier
   | AddStmt of {
       source : operand node;
@@ -228,6 +231,10 @@ type statement =
   | ValidateStmt of validate_type
   | AssertStmt of assert_type
   | RejectStmt of literal option
+  | RejectTransactionStmt of {
+      reject_reason : literal option;
+      reject_code : literal;
+    }
   | GobackStmt of operand option (* GOBACK RETURNING value *)
   | AcceptStmt (* ACCEPT TRANSACTION *)
   | DisplayStmt of operand (* DISPLAY for debugging *)
@@ -236,6 +243,7 @@ type statement =
   | SetStmt of set_stmt
   | SearchStmt of search_stmt
   | CallStmt of call_stmt
+  | ExitCircuitStmt
   | ExitPerformStmt
   | ContinueStmt
 
@@ -376,6 +384,13 @@ type sentence = statement node list
 type paragraph = { name : identifier; sentences : sentence list }
 (** Paragraph in PROCEDURE DIVISION *)
 
+type entry_point = {
+  entry_name : identifier;
+  entry_using : identifier list;
+  entry_sentences : sentence list;
+}
+(** Midnight exported circuit entry point. *)
+
 (** {1 Environment Configuration} *)
 
 (** Named byte constant kinds. *)
@@ -425,6 +440,11 @@ type script_purpose =
   | Voting     (** ScriptInfo Constr 4: Conway voting validator *)
   | Proposing  (** ScriptInfo Constr 5: Conway proposing validator *)
 
+(** Compiler target determines the host ledger / artifact backend. *)
+type compiler_target =
+  | CardanoUplcV3
+  | MidnightZkirV1
+
 type identification_division = {
   contract_id : identifier;
   author : identifier option;
@@ -433,10 +453,13 @@ type identification_division = {
   contract_hash : literal option;
   minting_policy : literal option;
   script_purpose : script_purpose;  (** Plutus V3 script purpose *)
+  script_purpose_declared : bool;
+      (** True when SCRIPT-PURPOSE appeared explicitly in source. *)
 }
 (** IDENTIFICATION DIVISION *)
 
 type environment_division = {
+  compiler_target : compiler_target;
   decimal_point_is_comma : bool;
   reference_scripts : select_stmt list;
   reference_inputs : select_stmt list;
@@ -445,12 +468,17 @@ type environment_division = {
 
 type data_division = {
   working_storage : data_entry node list;
+  ledger_storage : data_entry node list;
+  witness_storage : data_entry node list;
   (* Store linkage records as a list of (name, location, entries) *)
   linkage_records : (string * loc * data_entry node list) list;
 }
 (** DATA DIVISION *)
 
-type procedure_division = { paragraphs : paragraph node list }
+type procedure_division = {
+  paragraphs : paragraph node list;
+  entry_points : entry_point node list;
+}
 (** PROCEDURE DIVISION *)
 
 type blaster_theorem = {
@@ -691,5 +719,6 @@ val get_loc : 'a node -> loc
 val string_of_level : level_number -> string
 val string_of_blockchain_usage : blockchain_usage -> string
 val string_of_usage : usage -> string
+val string_of_compiler_target : compiler_target -> string
 val string_of_arithmetic_op : arithmetic_op -> string
 val string_of_comparison_op : comparison_op -> string

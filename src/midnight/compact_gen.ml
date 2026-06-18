@@ -1,0 +1,360 @@
+open Cabol_common.Ast
+open Midnight_ir
+
+let indent n = String.make (n * 2) ' '
+
+let line n s = indent n ^ s ^ "\n"
+
+let find_decl_by_compact (ir : t) name : declaration option =
+  List.find_opt
+    (fun (d : declaration) -> String.equal d.compact_name name)
+    ir.declarations
+
+let is_ledger_target (ir : t) expr =
+  match find_decl_by_compact ir expr.compact with
+  | Some d -> d.storage = Ledger
+  | None -> false
+
+let bytes_width compact_type =
+  if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
+    try
+      let close_idx = String.index compact_type '>' in
+      Some (String.sub compact_type 6 (close_idx - 6))
+    with _ -> None
+  else
+    None
+
+let quoted_string_payload s =
+  let len = String.length s in
+  if len >= 2 && s.[0] = '"' && s.[len - 1] = '"' then
+    Some (String.sub s 1 (len - 2))
+  else
+    None
+
+let figurative_low_values_identifier id =
+  match String.uppercase_ascii id with
+  | "LOW-VALUE" | "LOW-VALUES" -> true
+  | _ -> false
+
+let zero_bytes_for_type compact_type =
+  match bytes_width compact_type with
+  | Some width -> Some (Printf.sprintf "pad(%s, \"\")" width)
+  | None -> None
+
+let rhs_for_target (ir : t) target source =
+  match find_decl_by_compact ir target.compact with
+  | Some d -> (
+      match bytes_width d.value_type.compact_type with
+      | None -> source.compact
+      | Some width -> (
+          match (String.uppercase_ascii source.source, source.compact) with
+          | source_name, _ when figurative_low_values_identifier source_name ->
+              Printf.sprintf "pad(%s, \"\")" width
+          | _, compact -> (
+              match quoted_string_payload compact with
+              | Some payload -> Printf.sprintf "pad(%s, \"%s\")" width payload
+              | None -> source.compact)))
+  | None -> source.compact
+
+let compact_value_for_decl (ir : t) (decl : declaration) =
+  match decl.value with
+  | None -> None
+  | Some (OpLiteral lit) ->
+      Some (literal_to_compact ~expected_type:decl.value_type.compact_type lit)
+  | Some (OpInteger n) -> Some (string_of_int n)
+  | Some (OpBool b) -> Some (if b then "true" else "false")
+  | Some (OpIdentifier id) when figurative_low_values_identifier id ->
+      zero_bytes_for_type decl.value_type.compact_type
+  | Some op -> Some (compact_of_operand ir.declarations op)
+
+let working_constants (ir : t) =
+  ir.declarations
+  |> List.filter (fun d -> d.storage = Working && d.value <> None)
+
+let ledger_declarations (ir : t) =
+  ir.declarations |> List.filter (fun d -> d.storage = Ledger)
+
+let unique_by key xs =
+  let seen = Hashtbl.create 16 in
+  List.filter
+    (fun x ->
+      let k = key x in
+      if Hashtbl.mem seen k then false
+      else (
+        Hashtbl.add seen k ();
+        true))
+    xs
+
+let rec witness_calls_of_statement = function
+  | HostCall { compact_target; args; returning; _ } ->
+      [ (compact_target, args, returning) ]
+  | If { then_body; else_body; _ } ->
+      List.concat_map witness_calls_of_statement then_body
+      @ List.concat_map witness_calls_of_statement else_body
+  | Assign _ | Reject _ | Display _ | ExitCircuit _ -> []
+
+let type_of_expression ir expr =
+  match find_decl_by_compact ir expr.compact with
+  | Some d -> d.value_type.compact_type
+  | None -> (
+      match expr.compact with
+      | "true" | "false" -> "Boolean"
+      | compact when String.length compact > 0 && compact.[0] = '"' -> "Bytes<32>"
+      | compact -> (
+          match int_of_string_opt compact with
+          | Some _ -> "Uint<64>"
+          | None -> "Field"))
+
+let witness_declarations ir =
+  ir.circuits
+  |> List.concat_map (fun c -> List.concat_map witness_calls_of_statement c.body)
+  |> unique_by (fun (compact_target, _, _) -> compact_target)
+  |> List.map (fun (compact_target, args, returning) ->
+       let arg_types = List.map (type_of_expression ir) args in
+       let return_type =
+         match returning with
+         | Some r -> (
+             match find_decl_by_compact ir r.compact with
+             | Some d -> d.value_type.compact_type
+             | None -> "Field")
+         | None -> "[]"
+       in
+       (compact_target, arg_types, return_type))
+
+let render_ledger_declaration (decl : declaration) =
+  line 0
+    (Printf.sprintf "export ledger %s: %s;" decl.compact_name
+       decl.value_type.compact_type)
+
+let render_witness_declaration (name, arg_types, return_type) =
+  let args =
+    arg_types
+    |> List.mapi (fun i typ -> Printf.sprintf "arg%d: %s" i typ)
+    |> String.concat ", "
+  in
+  line 0 (Printf.sprintf "witness %s(%s): %s;" name args return_type)
+
+let render_constructor (ir : t) =
+  let assignments =
+    ledger_declarations ir
+    |> List.filter_map (fun d ->
+         match compact_value_for_decl ir d with
+         | None -> None
+         | Some value -> Some (line 1 (Printf.sprintf "%s = %s;" d.compact_name value)))
+  in
+  match assignments with
+  | [] -> ""
+  | _ ->
+      line 0 "constructor() {"
+      ^ String.concat "" assignments
+      ^ line 0 "}"
+
+let render_local_constants (ir : t) =
+  working_constants ir
+  |> List.filter_map (fun d ->
+       match compact_value_for_decl ir d with
+       | None -> None
+       | Some value ->
+           Some
+             (line 1
+                (Printf.sprintf "const %s: %s = %s;" d.compact_name
+                   d.value_type.compact_type value)))
+  |> String.concat ""
+
+let render_reject_message code reason =
+  match reason with
+  | None -> code
+  | Some r -> code ^ ": " ^ r
+
+type render_env = {
+  assigned : (string, unit) Hashtbl.t;
+  aliases : (string, string) Hashtbl.t;
+  counters : (string, int) Hashtbl.t;
+}
+
+let create_render_env () =
+  {
+    assigned = Hashtbl.create 16;
+    aliases = Hashtbl.create 16;
+    counters = Hashtbl.create 16;
+  }
+
+let copy_render_env env =
+  {
+    assigned = Hashtbl.copy env.assigned;
+    aliases = Hashtbl.copy env.aliases;
+    counters = env.counters;
+  }
+
+let bind_existing env name =
+  Hashtbl.replace env.assigned name ();
+  Hashtbl.replace env.aliases name name
+
+let fresh_binding env base =
+  let next =
+    match Hashtbl.find_opt env.counters base with
+    | None -> 1
+    | Some n -> n + 1
+  in
+  Hashtbl.replace env.counters base next;
+  Printf.sprintf "%s__%d" base next
+
+let rewrite_aliases env compact =
+  let len = String.length compact in
+  let is_ident_start = function
+    | 'A' .. 'Z' | 'a' .. 'z' | '_' | '$' -> true
+    | _ -> false
+  in
+  let is_ident_char = function
+    | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '$' -> true
+    | _ -> false
+  in
+  let buf = Buffer.create len in
+  let rec copy_string i =
+    if i >= len then i
+    else
+      let ch = compact.[i] in
+      Buffer.add_char buf ch;
+      if ch = '\\' && i + 1 < len then (
+        Buffer.add_char buf compact.[i + 1];
+        copy_string (i + 2))
+      else if ch = '"' then i + 1
+      else copy_string (i + 1)
+  in
+  let rec loop i =
+    if i >= len then ()
+    else
+      let ch = compact.[i] in
+      if ch = '"' then loop (copy_string i)
+      else if is_ident_start ch then
+        let j = ref (i + 1) in
+        while !j < len && is_ident_char compact.[!j] do
+          incr j
+        done;
+        let name = String.sub compact i (!j - i) in
+        Buffer.add_string buf
+          (Option.value (Hashtbl.find_opt env.aliases name) ~default:name);
+        loop !j
+      else (
+        Buffer.add_char buf ch;
+        loop (i + 1))
+  in
+  loop 0;
+  Buffer.contents buf
+
+let type_annotation ir target =
+  match find_decl_by_compact ir target with
+  | Some d -> ": " ^ d.value_type.compact_type
+  | None -> ""
+
+let render_local_binding ir env depth logical_name rhs =
+  let binding_name =
+    if Hashtbl.mem env.assigned logical_name then fresh_binding env logical_name
+    else (
+      Hashtbl.add env.assigned logical_name ();
+      logical_name)
+  in
+  Hashtbl.replace env.aliases logical_name binding_name;
+  line depth
+    (Printf.sprintf "const %s%s = %s;" binding_name
+       (type_annotation ir logical_name) rhs)
+
+let rec render_statements ir env depth stmts =
+  stmts |> List.map (render_statement ir env depth) |> String.concat ""
+
+and render_statement ir env depth stmt =
+  let render depth stmt =
+    match stmt with
+    | Assign { target; source; disclosure; _ } ->
+        let source = { source with compact = rewrite_aliases env source.compact } in
+        let source_compact = rhs_for_target ir target source in
+        let rhs =
+          if disclosure || is_ledger_target ir target then
+            if disclosure then Printf.sprintf "disclose(%s)" source_compact
+            else source_compact
+          else source_compact
+        in
+        if is_ledger_target ir target then
+          line depth (Printf.sprintf "%s = %s;" target.compact rhs)
+        else render_local_binding ir env depth target.compact rhs
+    | If { condition; then_body; else_body; _ } ->
+        let condition =
+          { condition with compact = rewrite_aliases env condition.compact }
+        in
+        let then_text =
+          render_statements ir (copy_render_env env) (depth + 1) then_body
+        in
+        let else_text =
+          match else_body with
+          | [] -> ""
+          | body ->
+              line depth "} else {"
+              ^ render_statements ir (copy_render_env env) (depth + 1) body
+        in
+        line depth (Printf.sprintf "if (%s) {" condition.compact)
+        ^ then_text ^ else_text ^ line depth "}"
+    | Reject { code; reason; _ } ->
+        let msg = render_reject_message code reason |> String.escaped in
+        line depth (Printf.sprintf "assert(false, \"%s\");" msg)
+    | HostCall { compact_target; args; returning; _ } ->
+        let args =
+          args
+          |> List.map (fun a -> rewrite_aliases env a.compact)
+          |> String.concat ", "
+        in
+        let call = Printf.sprintf "%s(%s)" compact_target args in
+        (match returning with
+        | None -> line depth (call ^ ";")
+        | Some r ->
+            render_local_binding ir env depth r.compact call)
+    | Display { message; _ } ->
+        line depth (Printf.sprintf "// DISPLAY %s" message.source)
+    | ExitCircuit _ -> line depth "return [];"
+  in
+  render depth stmt
+
+let render_circuit (ir : t) (circuit : circuit) =
+  let env = create_render_env () in
+  List.iter
+    (fun (d : declaration) -> bind_existing env d.compact_name)
+    (working_constants ir);
+  List.iter
+    (fun (d : declaration) -> bind_existing env d.compact_name)
+    circuit.public_args;
+  let args =
+    circuit.public_args
+    |> List.map (fun (d : declaration) ->
+         Printf.sprintf "%s: %s" d.compact_name d.value_type.compact_type)
+    |> String.concat ", "
+  in
+  let body = render_statements ir env 1 circuit.body in
+  let has_exit =
+    List.exists
+      (function ExitCircuit _ -> true | _ -> false)
+      circuit.body
+  in
+  line 0 (Printf.sprintf "export circuit %s(%s): [] {" circuit.compact_name args)
+  ^ render_local_constants ir
+  ^ body
+  ^ (if has_exit then "" else line 1 "return [];")
+  ^ line 0 "}"
+
+let render (ir : t) =
+  let buf = Buffer.create 4096 in
+  Buffer.add_string buf "pragma language_version >= 0.23;\n\n";
+  Buffer.add_string buf "import CompactStandardLibrary;\n\n";
+  ledger_declarations ir
+  |> List.iter (fun d -> Buffer.add_string buf (render_ledger_declaration d));
+  Buffer.add_char buf '\n';
+  witness_declarations ir
+  |> List.iter (fun d -> Buffer.add_string buf (render_witness_declaration d));
+  Buffer.add_char buf '\n';
+  let constructor = render_constructor ir in
+  if constructor <> "" then (
+    Buffer.add_string buf constructor;
+    Buffer.add_char buf '\n');
+  ir.circuits
+  |> List.iter (fun c ->
+       Buffer.add_string buf (render_circuit ir c);
+       Buffer.add_char buf '\n');
+  Buffer.contents buf

@@ -39,6 +39,10 @@ let test_basic_parse _ =
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestBasic.
 
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
 DATA DIVISION.
 LINKAGE SECTION.
 01 CONTRACT-DATUM.
@@ -64,6 +68,10 @@ let test_cps_transform _ =
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestCPS.
 
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
 DATA DIVISION.
 LINKAGE SECTION.
 01 CONTRACT-DATUM.
@@ -82,6 +90,193 @@ END CONTRACT TestCPS.
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
 
+let test_compiler_target_cardano_parse _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TargetCardano.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT TargetCardano.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      assert_equal Cabol_common.Ast.CardanoUplcV3
+        ast.environment.node.compiler_target
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+let test_compiler_target_midnight_parse _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TargetMidnight.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT TargetMidnight.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      assert_equal Cabol_common.Ast.MidnightZkirV1
+        ast.environment.node.compiler_target
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+let test_compiler_target_required _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MissingTarget.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT MissingTarget.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok _ -> assert_failure "parse unexpectedly accepted missing COMPILER-TARGET"
+  | Error err ->
+      assert_bool "diagnostic should mention COMPILER-TARGET"
+        (try
+           ignore (Str.search_forward
+         (Str.regexp_string "COMPILER-TARGET") err.message 0);
+           true
+         with Not_found -> false)
+
+let test_midnight_disclose_alias_parse _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DisclosureAlias.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATE.
+   05 CURRENT-MESSAGE PIC X(64).
+LINKAGE SECTION.
+01 POST-INPUTS.
+   05 PASSING-MESSAGE PIC X(64).
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+    DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DisclosureAlias.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast -> (
+      match ast.procedure.node.entry_points with
+      | [ entry ] -> (
+          match entry.node.entry_sentences with
+          | [ [ stmt ]; _ ] -> (
+              match stmt.node with
+              | Cabol_common.Ast.MoveDisclosureStmt (src, dest) ->
+                  assert_equal
+                    (Cabol_common.Ast.OpIdentifier "PASSING-MESSAGE")
+                    src.node;
+                  assert_equal
+                    (Cabol_common.Ast.OpIdentifier "CURRENT-MESSAGE")
+                    dest
+              | _ ->
+                  assert_failure
+                    "DISCLOSE source TO target should parse as MoveDisclosureStmt")
+          | _ -> assert_failure "unexpected entry-point sentence shape")
+      | _ -> assert_failure "expected one entry point")
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
+let test_midnight_disclose_from_rejected _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DisclosureFrom.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST-MESSAGE.
+    DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DisclosureFrom.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok _ ->
+      assert_failure "parse unexpectedly accepted DISCLOSE target FROM source"
+  | Error _ -> ()
+
+let test_midnight_reject_transaction_requires_code _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. RejectWithoutCode.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    REJECT-TRANSACTION BECAUSE "NO STRUCTURED CODE".
+
+END CONTRACT RejectWithoutCode.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok _ ->
+      assert_failure "parse unexpectedly accepted REJECT-TRANSACTION without CODE"
+  | Error _ -> ()
+
+let test_cardano_low_values_initializer_compiles _ =
+  assert_compiles {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CARDANO-LOW-VALUES.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ZERO-BYTES PIC X(4) VALUE LOW-VALUES.
+LINKAGE SECTION.
+01 CONTRACT-DATUM.
+   05 FILLER PIC X(1).
+01 CONTRACT-REDEEMER.
+   05 FILLER PIC X(1).
+01 CONTRACT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT CARDANO-LOW-VALUES.
+|}
+
 let test_reference_input_script_hash_binding _ =
   assert_compiles {|
 IDENTIFICATION DIVISION.
@@ -89,6 +284,7 @@ CONTRACT-ID. REF-INPUT-BINDING.
 SCRIPT-PURPOSE. SPENDING.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 ON-CHAIN-IO SECTION.
 REFERENCE-SCRIPT-CONTROL.
     SELECT ORACLE-SCRIPT ASSIGN TO
@@ -128,6 +324,7 @@ CONTRACT-ID. REF-INPUT-LITERAL.
 SCRIPT-PURPOSE. SPENDING.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 ON-CHAIN-IO SECTION.
 REFERENCE-INPUT-CONTROL.
     SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
@@ -159,6 +356,10 @@ let test_current_policy_id_byte_compare_unwraps_both_operands _ =
 IDENTIFICATION DIVISION.
 CONTRACT-ID. POLICY-ID-BYTE-COMPARE.
 SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -203,6 +404,7 @@ SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 ON-CHAIN-IO SECTION.
 REFERENCE-INPUT-CONTROL.
     SELECT EXPECTED-UTXO ASSIGN TO
@@ -244,6 +446,15 @@ let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
     "CPS transform" >:: test_cps_transform;
+    "compiler target cardano parse" >:: test_compiler_target_cardano_parse;
+    "compiler target midnight parse" >:: test_compiler_target_midnight_parse;
+    "compiler target required" >:: test_compiler_target_required;
+    "midnight disclose alias parse" >:: test_midnight_disclose_alias_parse;
+    "midnight disclose from rejected" >:: test_midnight_disclose_from_rejected;
+    "midnight reject transaction requires code"
+    >:: test_midnight_reject_transaction_requires_code;
+    "cardano low-values initializer compiles"
+    >:: test_cardano_low_values_initializer_compiles;
     "reference input script hash binding" >:: test_reference_input_script_hash_binding;
     "reference input script hash literal regression" >:: test_reference_input_script_hash_literal_regression;
     "current policy id byte compare unwraps both operands"

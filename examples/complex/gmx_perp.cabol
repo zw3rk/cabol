@@ -74,6 +74,7 @@
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
        ON-CHAIN-IO SECTION.
        REFERENCE-SCRIPT-CONTROL.
       *    Oracle script — the validator reads the first reference

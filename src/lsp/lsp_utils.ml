@@ -199,7 +199,8 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | MoveCorresponding (src, dest) ->
         check_identifier src stmt.loc;
         check_identifier dest stmt.loc
-    | MoveStmt (src, dst) ->
+    | MoveStmt (src, dst)
+    | MoveDisclosureStmt (src, dst) ->
         check_operand src.node;
         check_operand dst
     | AddStmt { source; dest; on_size_error; not_on_size_error } ->
@@ -308,7 +309,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | CallLiteral _ -> ());
         List.iter check_operand c.using_params;
         Option.iter (fun id -> check_identifier id stmt.loc) c.returning
-    | ExitPerformStmt | ContinueStmt -> ()
+    | RejectTransactionStmt _ | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> ()
   in
 
   (* Check all paragraphs *)
@@ -473,13 +474,7 @@ let build_document_symbols (prog : program) =
              | None -> parts := "Group item" :: !parts);
             (match desc.usage with
              | Some usage ->
-                 let usage_str = match usage with
-                   | Display -> "DISPLAY"
-                   | Comp5 -> "COMP-5"
-                   | Binary -> "BINARY"
-                   | Data -> "DATA"
-                   | Blockchain bu -> Cabol_common.Ast.string_of_blockchain_usage bu
-                 in
+                 let usage_str = Cabol_common.Ast.string_of_usage usage in
                  parts := usage_str :: !parts
              | None -> ());
             (match desc.value with

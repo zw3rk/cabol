@@ -58,6 +58,8 @@ let expand_program program =
   let data_div = program.data.node in
   let expanded_data = {
     working_storage = expand_working_storage data_div.working_storage;
+    ledger_storage = expand_working_storage data_div.ledger_storage;
+    witness_storage = expand_working_storage data_div.witness_storage;
     linkage_records = expand_linkage_records data_div.linkage_records;
   } in
   { program with data = { program.data with node = expanded_data } }

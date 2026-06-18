@@ -24,6 +24,8 @@ let make_source para_name =
     "       IDENTIFICATION DIVISION.\n\
     \       CONTRACT-ID. CACHE-TEST.\n\
     \       ENVIRONMENT DIVISION.\n\
+    \       CONFIGURATION SECTION.\n\
+    \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
     \       DATA DIVISION.\n\
     \       WORKING-STORAGE SECTION.\n\
     \       LINKAGE SECTION.\n\

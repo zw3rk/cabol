@@ -34,6 +34,7 @@
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
        ON-CHAIN-IO SECTION.
        REFERENCE-SCRIPT-CONTROL.
       *    Companion nullifier minting policy — used to assert

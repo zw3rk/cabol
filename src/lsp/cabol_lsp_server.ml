@@ -599,13 +599,7 @@ class cabol_lsp_server =
                                    in
                                    let usage = match desc.usage with
                                      | Some u -> 
-                                         let usage_str = match u with
-                                           | Ast.Display -> "DISPLAY"
-                                           | Ast.Comp5 -> "COMP-5"
-                                           | Ast.Binary -> "BINARY"
-                                           | Ast.Data -> "DATA"
-                                           | Ast.Blockchain bu -> Ast.string_of_blockchain_usage bu
-                                         in
+                                         let usage_str = Ast.string_of_usage u in
                                          Printf.sprintf "\nUsage: %s" usage_str
                                      | None -> ""
                                    in

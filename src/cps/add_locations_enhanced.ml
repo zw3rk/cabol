@@ -73,7 +73,8 @@ let rec collect_stmt_locs value_map acc stmt =
   | MoveCorresponding (src, dest) ->
       (* Track both group identifiers *)
       (src, stmt.loc) :: (dest, stmt.loc) :: acc
-  | MoveStmt (src, dst) ->
+  | MoveStmt (src, dst)
+  | MoveDisclosureStmt (src, dst) ->
       (* Track the destination if it's a simple identifier *)
       let acc' = match dst with
         | OpIdentifier id -> (id, stmt.loc) :: acc
@@ -294,8 +295,10 @@ let rec collect_stmt_locs value_map acc stmt =
         | _ -> a
       ) acc' using_params
   | RejectStmt _
+  | RejectTransactionStmt _
   | AcceptStmt
   | GobackStmt _   (* The Some-case is handled separately above. *)
+  | ExitCircuitStmt
   | ExitPerformStmt
   | ContinueStmt -> acc
 

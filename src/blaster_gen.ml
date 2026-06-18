@@ -3294,6 +3294,8 @@ let usage_field_kind = function
   | Display -> None
   | Comp5 | Binary -> Some LeanInteger
   | Data -> None
+  | OctetVector -> Some LeanBytes
+  | ComputationalX -> Some LeanInteger
   | Blockchain (PKH | PolicyId | TxHash | ScriptHash | AssetName
                | DatumHash | StakeCredential | RewardAddress) ->
       Some LeanBytes

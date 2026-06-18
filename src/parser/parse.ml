@@ -172,7 +172,9 @@ let pp_program fmt program =
   Format.fprintf fmt "Contract: %s@."
     program.Ast.identification.node.contract_id;
   Format.fprintf fmt "Paragraphs: %d@."
-    (List.length program.Ast.procedure.node.paragraphs)
+    (List.length program.Ast.procedure.node.paragraphs);
+  Format.fprintf fmt "Entry points: %d@."
+    (List.length program.Ast.procedure.node.entry_points)
 
 (** Get all identifiers used in a program *)
 let collect_identifiers program =
@@ -187,6 +189,8 @@ let collect_identifiers program =
   in
 
   List.iter collect_from_data_entry program.data.node.working_storage;
+  List.iter collect_from_data_entry program.data.node.ledger_storage;
+  List.iter collect_from_data_entry program.data.node.witness_storage;
   List.iter (fun (_, _, entries) ->
     List.iter collect_from_data_entry entries
   ) program.data.node.linkage_records;
@@ -211,10 +215,11 @@ let validate_program_all program =
       :: !errors;
 
   (* Check for at least one paragraph *)
-  if List.length program.procedure.node.paragraphs = 0 then
+  if List.length program.procedure.node.paragraphs = 0
+     && List.length program.procedure.node.entry_points = 0 then
     errors :=
       make_error program.procedure.loc.filename Lexing.dummy_pos
-        "PROCEDURE DIVISION must contain at least one paragraph"
+        "PROCEDURE DIVISION must contain at least one paragraph or entry point"
       :: !errors;
 
   List.rev !errors

@@ -7,6 +7,10 @@
       * Redeemer supplies (expected_index, expected_cert_constr_tag);
       * validator asserts they match what ScriptInfo exposes.
       *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS.

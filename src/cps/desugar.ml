@@ -137,4 +137,18 @@ let desugar_program (prog : program) : program =
         })
       pd.paragraphs
   in
-  { prog with procedure = { prog.procedure with node = { paragraphs } } }
+  let entry_points =
+    List.map
+      (fun (e : entry_point node) ->
+        {
+          e with
+          node =
+            {
+              e.node with
+              entry_sentences =
+                List.map (List.map desugar_stmt) e.node.entry_sentences;
+            };
+        })
+      pd.entry_points
+  in
+  { prog with procedure = { prog.procedure with node = { paragraphs; entry_points } } }

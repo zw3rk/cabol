@@ -5,6 +5,10 @@
       * Exercises FUNCTION SERIALISE-DATA over both native working
       * storage integers and linkage Data-backed integer fields.
       *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        77 WS-AMOUNT      PIC S9(18) USAGE COMP-5 VALUE 42.

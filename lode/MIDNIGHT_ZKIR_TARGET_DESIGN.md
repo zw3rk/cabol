@@ -1,0 +1,662 @@
+# CABOL Midnight ZKIR Target Design
+
+> Last updated: 2026-06-18
+
+This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
+for CABOL. It also records the required target directive for the
+existing Cardano backend.
+
+The source-level syntax in this document is a design target. It is not
+implemented by the parser at the time this document is written.
+
+## Design Decisions From Review
+
+The current direction intentionally resolves several early sketch
+inconsistencies:
+
+- `COMPILER-TARGET` is required. There is no default target.
+- The canonical target names are `CARDANO-UPLC-V3` and
+  `MIDNIGHT-ZKIR-V1`.
+- Deterministic circuit operations such as `PERSISTENT-HASH` are
+  COBOL-85 style intrinsic `FUNCTION`s, not string-named `CALL`s.
+- PIC/USAGE remains the canonical type layer. Convenience forms such as
+  `OCTET-VECTOR LENGTH 32` and `ZK-FIELD-ELEMENT` are syntax sugar that
+  expands before type checking.
+- `OCTET-VECTOR LENGTH 32` is a fixed byte vector. It must not desugar
+  to `PIC 9(78)` or otherwise become a field element by accident.
+- The preferred disclosure spelling is `MOVE source TO target WITH
+  DISCLOSURE`; `DISCLOSE source TO target` is an alias.
+- Classic COBOL silent truncation is not used at the ZK boundary.
+  Oversized literals, entry-point arguments, and witness values fail
+  with diagnostics before proof construction.
+
+## Target Names
+
+Every CABOL source file must declare its compiler target in the
+`ENVIRONMENT DIVISION` / `CONFIGURATION SECTION`:
+
+```cobol
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET.       CARDANO-UPLC-V3.
+```
+
+or:
+
+```cobol
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET.       MIDNIGHT-ZKIR-V1.
+```
+
+There is no implicit default in the planned target-aware language. CABOL
+is not released yet, so the project can make this breaking change before
+external users depend on legacy behavior.
+
+### Naming Rationale
+
+Use the pattern `PLATFORM-ARTIFACT-VERSION`:
+
+- `CARDANO-UPLC-V3`
+- `MIDNIGHT-ZKIR-V1`
+
+`CARDANO-UPLC-V3` is preferred over `PLUTUS-UPLC-V3` because UPLC
+already means Untyped Plutus Core. `CARDANO` names the host ledger and
+script-context semantics, while `V3` names the current Plutus/Cardano
+script context family.
+
+## Source Authority and CLI
+
+The source directive is authoritative.
+
+- `cabol compile` reads the target from the source and dispatches to the
+  corresponding backend.
+- v1 should not include a CLI target override. A source/CLI conflict
+  class can be added later only if there is a concrete build-system need.
+- Cardano-only commands require `CARDANO-UPLC-V3`: `run`, `blueprint`,
+  `cip171`, and `--blaster`.
+- Missing or unknown targets are parser or validation errors with the
+  two canonical target spellings in the diagnostic.
+
+## Target Compatibility
+
+`CARDANO-UPLC-V3` owns the existing backend:
+
+- Plutus V3 script purposes;
+- UPLC output;
+- source maps;
+- CIP-57 blueprint generation;
+- CIP-0171 source manifests;
+- Blaster theorem artifact generation;
+- `pluc` execution.
+
+`MIDNIGHT-ZKIR-V1` owns a new backend:
+
+- Midnight-style public ledger state;
+- private witness values;
+- exported entry-point circuits;
+- explicit disclosure;
+- Compact-compatible output;
+- ZKIR and keys through the Compact toolchain when available.
+
+The compiler must reject target-incompatible source:
+
+- `SCRIPT-PURPOSE`, Cardano linkage context records, `SELECT
+  UTXO-REFERENCE`, Cardano `ASSERT` forms, and Blaster annotations are
+  Cardano-only in v1.
+- `LEDGER-STORAGE`, `WITNESS-STORAGE`, `ENTRY-POINT`,
+  `WITH DISCLOSURE`, `DISCLOSE`, `EXIT-CIRCUIT`, and
+  `REJECT-TRANSACTION` are Midnight-only in v1.
+
+## Midnight Source Model
+
+### Storage Sections
+
+`WORKING-STORAGE SECTION` remains local scratch and constant storage.
+
+`LEDGER-STORAGE SECTION` declares public contract state. Writes to this
+section cross a visibility boundary.
+
+`WITNESS-STORAGE SECTION` declares private local values. Values read
+from witness callbacks and values derived from witness fields are
+private-tainted unless explicitly disclosed at a boundary.
+
+Example:
+
+```cobol
+       DATA DIVISION.
+
+       WORKING-STORAGE SECTION.
+       01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                                  VALUE "bboard:pk:".
+
+       LEDGER-STORAGE SECTION.
+       01  BOARD-PUBLIC-STATE.
+           05  BOARD-STATUS        PIC 9 VALUE 0.
+           05  CURRENT-MESSAGE     PIC X(64) VALUE SPACES.
+           05  AUTHOR-PUBLIC-KEY   OCTET-VECTOR LENGTH 32.
+
+       WITNESS-STORAGE SECTION.
+       01  LOCAL-USER-SECRETS.
+           05  SECRET-KEY          OCTET-VECTOR LENGTH 32.
+```
+
+### Types
+
+CABOL should keep PIC/USAGE as the canonical source type layer and add
+syntactic sugar only where the expansion is exact and unsurprising. The
+parser should desugar the convenient forms before type checking so the
+rest of the compiler sees one representation.
+
+Canonical byte-vector form:
+
+```cobol
+05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.
+```
+
+Sugar:
+
+```cobol
+05 SECRET-KEY OCTET-VECTOR LENGTH 32.
+```
+
+Canonical field-element form:
+
+```cobol
+05 SOME-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.
+```
+
+Sugar:
+
+```cobol
+05 SOME-FIELD ZK-FIELD-ELEMENT.
+```
+
+Expansion table:
+
+| Source spelling | Canonical form | Meaning |
+| --- | --- | --- |
+| `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | exactly `N` uninterpreted bytes |
+| `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | backend-native scalar field element |
+
+Important distinction:
+
+- `OCTET-VECTOR LENGTH 32` is a fixed 32-byte vector.
+- `ZK-FIELD-ELEMENT` is a scalar in the backend field and must be
+  range-checked against that field's modulus.
+- A 32-byte vector is not automatically a valid field element, so bare
+  `OCTET-VECTOR LENGTH 32` must not desugar to `PIC 9(78)`.
+
+Rejected desugaring:
+
+```text
+OCTET-VECTOR LENGTH 32  ->  PIC 9(78) USAGE IS COMPUTATIONAL-X
+```
+
+That expansion would erase the difference between byte transport and
+field arithmetic. It would also make length checks and field-modulus
+checks ambiguous. The only shorthand that expands to
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` is `ZK-FIELD-ELEMENT`.
+
+If a future source form needs to express a 32-byte transport encoding
+that must also be a field element, it should be explicit, for example:
+
+```cobol
+05 SECRET-SCALAR OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
+```
+
+That form would mean "read or write 32 bytes, then range-check and
+interpret them as a backend field element." It is not the same type as
+an uninterpreted byte vector.
+
+`COMPUTATIONAL-X` is the planned CABOL usage class for backend-native
+ZK field arithmetic. It should be target-specific and rejected under
+`CARDANO-UPLC-V3` until a Cardano meaning is specified.
+
+### Entry Points
+
+Midnight contracts use entry points instead of the current single
+Cardano validator entry shape:
+
+```cobol
+       PROCEDURE DIVISION.
+
+       ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+           ...
+           EXIT-CIRCUIT.
+```
+
+Rules:
+
+- an entry point exports one circuit;
+- `USING` identifiers must be declared in `LINKAGE SECTION`;
+- entry-point arguments are public unless a future syntax explicitly
+  marks them private;
+- `EXIT-CIRCUIT` is successful completion.
+
+### Intrinsics and Witness Calls
+
+Use `FUNCTION` for deterministic, side-effect-free intrinsics:
+
+```cobol
+MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+    TO DERIVED-KEY.
+```
+
+`PERSISTENT-HASH` is an intrinsic function in the COBOL-85 sense. It
+must not be modeled as `CALL "PERSISTENT-HASH"` because it has no host
+side effect, should be available to the property-test oracle, and should
+lower to deterministic circuit operations.
+
+This form is therefore invalid under `MIDNIGHT-ZKIR-V1`:
+
+```cobol
+CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
+    RETURNING DERIVED-KEY.
+```
+
+The compiler should reject it with a target diagnostic and suggest:
+
+```cobol
+MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+    TO DERIVED-KEY.
+```
+
+Use `CALL` for effectful host or local-context operations:
+
+```cobol
+CALL "GET-LOCAL-WITNESS"
+    RETURNING SECRET-KEY.
+```
+
+Witness `CALL`s must be declared or inferred as witness callbacks in
+the Midnight IR. Their results are private-tainted.
+
+## Disclosure Syntax
+
+Canonical disclosure syntax:
+
+```cobol
+MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+```
+
+Accepted alias:
+
+```cobol
+DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.
+```
+
+The older `DISCLOSE destination FROM source` draft form is not used.
+It is deliberately rejected because it reverses the order used by both
+ordinary `MOVE source TO target` and the accepted `DISCLOSE source TO
+target` alias.
+
+Rationale:
+
+- `MOVE ... TO ...` matches COBOL data movement.
+- `WITH DISCLOSURE` marks the privacy boundary explicitly.
+- `DISCLOSE source TO target` is readable as an alias but less
+  COBOL-native.
+
+The alias is only syntactic sugar. After parsing, both forms should
+produce the same disclosure-move node, with the source and target order
+matching ordinary COBOL `MOVE source TO target`.
+
+Disclosure does not itself make arbitrary values public. It is an
+author assertion that a private-tainted value is intentionally crossing
+a public boundary. The compiler still decides whether the boundary is
+valid and emits diagnostics when the flow is unsafe.
+
+## Rejection and Diagnostics
+
+Midnight rejection should use structured codes:
+
+```cobol
+REJECT-TRANSACTION
+    BECAUSE "NOT THE AUTHOR"
+    CODE "BB-AUTH-001"
+```
+
+Rules:
+
+- `CODE` is required for explicit rejection under `MIDNIGHT-ZKIR-V1`;
+- `BECAUSE` is local diagnostic metadata;
+- rejection text does not enter ledger state or the proof transcript;
+- `DISPLAY` is local-only diagnostic metadata and may not reference
+  witness-tainted values;
+- generated artifacts carry source spans and stable codes so local
+  tooling can map proof-generation failures back to CABOL source.
+
+Failure classes:
+
+1. **Compile-time target errors**
+
+   Unsupported constructs, unknown targets, or unsafe privacy flows.
+
+2. **Local proving/input-generation errors**
+
+   Failed assertions, bad witness shape, or oversized inputs before a
+   transaction is submitted.
+
+3. **On-chain verifier rejections**
+
+   Public proof or input verification failure. Public artifacts should
+   rely on stable codes and source-map metadata, not private text.
+
+## Fixed-Width and Truncation Policy
+
+`MIDNIGHT-ZKIR-V1` must not silently truncate. Classic COBOL truncation
+is intentionally not preserved at a blockchain or ZK circuit boundary.
+
+- overwide compile-time literals fail compilation;
+- overwide entry-point arguments fail local circuit-input generation;
+- overwide witness values fail local proof setup;
+- `OCTET-VECTOR LENGTH N` requires exact length unless an explicit
+  padding or truncation intrinsic is used;
+- shorter `PIC X(N)` values may be padded only where the type defines
+  that behavior;
+- `MOVE source TO fixed-width-target`, including `MOVE ... WITH
+  DISCLOSURE`, emits a size/range check before assignment rather than
+  compiling to a truncating move.
+
+The phase matters:
+
+| Case | Failure phase | Example code |
+| --- | --- | --- |
+| Literal wider than declared storage | compile-time validation | `05 M PIC X(64) VALUE "...100 bytes..."` |
+| Statically known overwide source moved into fixed storage | compile-time validation when provable, otherwise local adapter/proof setup | `MOVE TOO-LONG TO CURRENT-MESSAGE WITH DISCLOSURE` |
+| External entry-point argument wider than its declared linkage field | local circuit-input generation | caller supplies 100 bytes for `PIC X(64)` |
+| Witness callback returns an overwide value | local proof setup | witness server returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
+| Public proof or public input fails verifier checks | on-chain rejection | malformed public transaction/proof artifact |
+
+Only the last case is an on-chain rejection. The first four are local
+errors and must not produce a proof or submitted transaction.
+
+Example:
+
+```text
+privacy_bulletin_board.cabol:42:16:
+  error [MIDNIGHT-SIZE-001]:
+  PASSING-MESSAGE is PIC X(64), but caller supplied 100 bytes.
+  MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values.
+```
+
+Classic COBOL truncation is not appropriate for a ZK circuit boundary:
+it can make the proven statement differ from the author's intended
+statement while still producing apparently valid artifacts.
+
+For example, if `PASSING-MESSAGE` is `PIC X(64)` and the caller supplies
+100 bytes to `POST-MESSAGE`, the generated local input adapter must
+raise `MIDNIGHT-SIZE-001` before proof construction. No proof should be
+created, no transaction should be submitted, and this should not be
+reported as an on-chain rejection.
+
+## Backend Architecture
+
+The planned v1 path is:
+
+```text
+CABOL source
+  -> parser / validation
+  -> CABOL Midnight IR
+  -> privacy-flow analysis
+  -> generated Compact source
+  -> compactc
+  -> zkir / keys / managed contract artifacts
+```
+
+The direct ZKIR backend is intentionally deferred. Emitting raw ZKIR in
+v1 would require CABOL to own the full Midnight contract ABI, exported
+circuit layout, ledger state encoding, witness callback interface,
+disclosure analysis, proving-key generation, verifier-key generation,
+and DApp runtime conventions immediately. The Compact route lets CABOL
+stabilize source syntax and IR semantics while using the official
+artifact generator as an executable reference.
+
+Direct ZKIR should be revisited after:
+
+- the Midnight IR has golden tests;
+- privacy-flow analysis has negative tests;
+- Compact-generated `.zkir` artifacts exist as reference outputs;
+- pure-circuit CABOL fragments can be compared against Compact output.
+
+## Midnight IR
+
+The IR should be CABOL-owned and independent of both parser internals
+and Compact syntax.
+
+Required IR concepts:
+
+- contract name and target;
+- ledger declarations;
+- witness declarations;
+- working variables and constants;
+- exported circuits;
+- public arguments;
+- private witness inputs;
+- deterministic intrinsics;
+- host witness calls;
+- assignments;
+- local arithmetic assignments;
+- `SET` assignments;
+- disclosure assignments;
+- assertions and rejection codes;
+- source spans for diagnostics.
+
+The IR validation pass must reject:
+
+- ledger write from private-tainted source without disclosure;
+- witness-tainted control flow that guards public ledger writes;
+- `DISPLAY` or reject reason built from private-tainted data;
+- unbounded loops;
+- dynamic ledger field selection;
+- Cardano-only builtins;
+- unsupported cryptographic operations;
+- overwide compile-time literals.
+
+## Artifacts
+
+`cabol compile` for `MIDNIGHT-ZKIR-V1` should write an output directory:
+
+```text
+out/
+  contract.midnight-ir.json
+  contract.compact
+  diagnostics.json
+  compiler/
+  contract/
+  keys/
+  zkir/
+```
+
+The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
+created by the Compact toolchain when available. If the Compact
+toolchain is unavailable, CABOL should still be able to emit the
+Midnight IR, generated Compact source, and diagnostics, then report that
+ZKIR/key generation was skipped.
+
+## First Golden Contract
+
+The first Midnight golden should be a privacy-preserving bulletin board.
+It should include:
+
+- public board status;
+- public current message;
+- public author key commitment;
+- private local secret key witness;
+- `POST-MESSAGE` entry point;
+- `CLEAR-MESSAGE` entry point;
+- `PERSISTENT-HASH` intrinsic;
+- `MOVE ... WITH DISCLOSURE` ledger writes;
+- structured rejection codes.
+
+Sketch:
+
+```cobol
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID.            PRIVACY-BULLETIN-BOARD.
+
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET.       MIDNIGHT-ZKIR-V1.
+
+       DATA DIVISION.
+
+       WORKING-STORAGE SECTION.
+       01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                                  VALUE "bboard:pk:".
+
+       LEDGER-STORAGE SECTION.
+       01  BOARD-PUBLIC-STATE.
+           05  BOARD-STATUS        PIC 9 VALUE 0.
+               88  STATUS-VACANT   VALUE 0.
+               88  STATUS-OCCUPIED VALUE 1.
+           05  CURRENT-MESSAGE     PIC X(64) VALUE SPACES.
+           05  AUTHOR-PUBLIC-KEY   OCTET-VECTOR LENGTH 32.
+
+       WITNESS-STORAGE SECTION.
+       01  LOCAL-USER-SECRETS.
+           05  SECRET-KEY          OCTET-VECTOR LENGTH 32.
+           05  DERIVED-KEY         OCTET-VECTOR LENGTH 32.
+
+       LINKAGE SECTION.
+       01  POST-INPUTS.
+           05  PASSING-MESSAGE     PIC X(64).
+
+       PROCEDURE DIVISION.
+
+       ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+           IF NOT STATUS-VACANT
+               REJECT-TRANSACTION
+                   BECAUSE "BOARD IS OCCUPIED"
+                   CODE "BB-POST-001"
+           END-IF.
+
+           CALL "GET-LOCAL-WITNESS"
+               RETURNING SECRET-KEY.
+
+           MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+               TO DERIVED-KEY.
+
+           MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+           MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+           MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+           EXIT-CIRCUIT.
+
+       ENTRY-POINT CLEAR-MESSAGE.
+           IF NOT STATUS-OCCUPIED
+               REJECT-TRANSACTION
+                   BECAUSE "BOARD IS VACANT"
+                   CODE "BB-CLEAR-001"
+           END-IF.
+
+           CALL "GET-LOCAL-WITNESS"
+               RETURNING SECRET-KEY.
+
+           MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+               TO DERIVED-KEY.
+
+           IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY
+               REJECT-TRANSACTION
+                   BECAUSE "NOT THE AUTHOR"
+                   CODE "BB-AUTH-001"
+           END-IF.
+
+           MOVE 0 TO BOARD-STATUS WITH DISCLOSURE.
+           MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE.
+           MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+           EXIT-CIRCUIT.
+
+       END CONTRACT PRIVACY-BULLETIN-BOARD.
+```
+
+Open follow-up for a production bulletin board: add a nonce or
+domain-separated user salt if unlinkability between boards or epochs is
+required. The minimal golden above proves target mechanics, not a full
+privacy product.
+
+## Implementation Stages
+
+1. **Target directive**
+
+   Add `COMPILER-TARGET` parsing, AST storage, pretty-printing, and
+   required-target validation. Migrate the full corpus to
+   `CARDANO-UPLC-V3`.
+
+2. **Midnight syntax**
+
+   Add parser and AST support for ledger/witness sections, entry points,
+   disclosure movement, `DISCLOSE` alias, `EXIT-CIRCUIT`, structured
+   reject codes, `OCTET-VECTOR`, `ZK-FIELD-ELEMENT`, and
+   `COMPUTATIONAL-X`.
+
+3. **Midnight IR**
+
+   Lower valid Midnight programs into the CABOL-owned IR and emit JSON.
+
+4. **Privacy-flow validation**
+
+   Implement private-taint tracking, disclosure checking, local-only
+   diagnostic restrictions, private-control-flow checks for public
+   ledger writes, and fixed-width size errors.
+
+5. **Compact generation**
+
+   Generate readable Compact-compatible source from the IR and compare
+   small examples against hand-written Compact shapes.
+
+6. **Toolchain integration**
+
+   Invoke `compactc` or `compact compile` when available. Emit ZKIR and
+   keys. Skip gracefully in default tests when tooling is missing.
+
+7. **Direct ZKIR research**
+
+   Add a later direct-ZKIR spike only after Compact-backed tests define
+   the expected artifact and circuit behavior.
+
+## Test Plan
+
+Parser and validation tests:
+
+- missing `COMPILER-TARGET` fails;
+- unknown target fails with canonical spelling suggestions;
+- all existing corpus files declare `CARDANO-UPLC-V3`;
+- Midnight-only constructs fail under `CARDANO-UPLC-V3`;
+- Cardano-only constructs fail under `MIDNIGHT-ZKIR-V1`;
+- `OCTET-VECTOR` and `ZK-FIELD-ELEMENT` desugar correctly;
+- overwide literals fail with size diagnostics.
+
+Backend tests:
+
+- minimal Midnight contract lowers to Midnight IR;
+- bulletin board lowers to Midnight IR and generated Compact;
+- missing disclosure is rejected;
+- `DISPLAY SECRET-KEY` is rejected;
+- witness-tainted `IF` guarding a ledger write is rejected;
+- local `SET` followed by explicit disclosure lowers to Compact;
+- unauthorized clear rejects with `BB-AUTH-001`;
+- Compact/ZKIR artifact generation runs when tooling is installed and
+  skips explicitly when it is not.
+
+Property tests:
+
+- target-aware generators produce valid Cardano and Midnight profiles;
+- invalid privacy-flow generators produce expected diagnostics;
+- pure shared subset agrees across Cardano and Midnight backends where
+  execution tooling exists.
+
+## References
+
+- Compact compiler usage and artifact model:
+  <https://docs.midnight.network/compact/compilation-and-tooling/compiler-usage>
+- Compact generated artifacts overview:
+  <https://docs.midnight.network/compact/reference/compact-reference>
+- Explicit disclosure:
+  <https://docs.midnight.network/compact/reference/explicit-disclosure>
+- Writing Compact contracts and witnesses:
+  <https://docs.midnight.network/compact/reference/writing>
+- Midnight privacy-first Compact overview:
+  <https://docs.midnight.network/concepts/how-midnight-works/compact-privacy-first-language>

@@ -107,13 +107,28 @@ let validate_data_entry collector entry =
         ErrorCollector.add_error collector entry.loc "DATA007"
           "Condition name must have a non-empty value"
 
+let rec iter_data_entry f entry =
+  f entry;
+  match entry.node with
+  | DataDescription desc -> List.iter (iter_data_entry f) desc.subordinates
+  | ConditionName _ -> ()
+
+let iter_data_division_entries data f =
+  List.iter (iter_data_entry f) data.working_storage;
+  List.iter (iter_data_entry f) data.ledger_storage;
+  List.iter (iter_data_entry f) data.witness_storage;
+  List.iter
+    (fun (_name, _loc, entries) -> List.iter (iter_data_entry f) entries)
+    data.linkage_records
+
 (** Validate statement *)
 let rec validate_statement collector stmt =
   match stmt.node with
   | MoveCorresponding _ ->
       (* MOVE CORRESPONDING is validated during CPS transform *)
       ()
-  | MoveStmt (_src, dest) ->
+  | MoveStmt (_src, dest)
+  | MoveDisclosureStmt (_src, dest) ->
       (* Check that we're not moving to a literal *)
       (match dest with
        | OpLiteral _ ->
@@ -163,14 +178,53 @@ let rec validate_statement collector stmt =
       
   | _ -> ()
 
+let rec iter_statement f stmt =
+  f stmt;
+  match stmt.node with
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      List.iter (iter_statement f) then_stmts;
+      Option.iter (List.iter (iter_statement f)) else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.iter
+        (fun (_cond, stmts) -> List.iter (iter_statement f) stmts)
+        when_clauses;
+      Option.iter (List.iter (iter_statement f)) when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.iter
+        (fun arm -> List.iter (iter_statement f) arm.arm_stmts)
+        arms;
+      Option.iter (List.iter (iter_statement f)) when_other
+  | PerformStmt (PerformVarying { body; _ })
+  | PerformStmt (PerformUntil { body; _ })
+  | PerformStmt (PerformVaryingMap { body; _ }) ->
+      List.iter (iter_statement f) body
+  | ComputeStmt { on_size_error; not_on_size_error; _ }
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      Option.iter (List.iter (iter_statement f)) on_size_error;
+      Option.iter (List.iter (iter_statement f)) not_on_size_error
+  | _ -> ()
+
+let iter_procedure_statements proc f =
+  List.iter
+    (fun para ->
+      List.iter (fun sentence -> List.iter (iter_statement f) sentence)
+        para.node.sentences)
+    proc.paragraphs;
+  List.iter
+    (fun entry ->
+      List.iter (fun sentence -> List.iter (iter_statement f) sentence)
+        entry.node.entry_sentences)
+    proc.entry_points
+
 (** Validate procedure division *)
 let validate_procedure collector proc_div =
   let proc = proc_div.node in
   
   (* Must have at least one paragraph *)
-  if List.length proc.paragraphs = 0 then
+  if List.length proc.paragraphs = 0 && List.length proc.entry_points = 0 then
     ErrorCollector.add_error collector proc_div.loc "PROC001"
-      "PROCEDURE DIVISION must contain at least one paragraph";
+      "PROCEDURE DIVISION must contain at least one paragraph or entry point";
   
   (* Check each paragraph *)
   List.iter (fun para ->
@@ -184,7 +238,177 @@ let validate_procedure collector proc_div =
     
     (* Validate statements *)
     List.iter (List.iter (validate_statement collector)) p.sentences
-  ) proc.paragraphs
+  ) proc.paragraphs;
+
+  List.iter (fun entry ->
+    let e = entry.node in
+    check_identifier_naming e.entry_name entry.loc collector;
+    if List.length e.entry_sentences = 0 then
+      ErrorCollector.add_warning collector entry.loc "PROC003"
+        (Printf.sprintf "Entry point '%s' is empty" e.entry_name);
+    List.iter (List.iter (validate_statement collector)) e.entry_sentences
+  ) proc.entry_points
+
+let rec statement_has_midnight_only stmt =
+  match stmt.node with
+  | MoveDisclosureStmt _ | RejectTransactionStmt _ | ExitCircuitStmt -> true
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      List.exists statement_has_midnight_only then_stmts
+      || Option.value
+           (Option.map (List.exists statement_has_midnight_only) else_stmts)
+           ~default:false
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_, stmts) -> List.exists statement_has_midnight_only stmts)
+        when_clauses
+      || Option.value
+           (Option.map (List.exists statement_has_midnight_only) when_other)
+           ~default:false
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm -> List.exists statement_has_midnight_only arm.arm_stmts)
+        arms
+      || Option.value
+           (Option.map (List.exists statement_has_midnight_only) when_other)
+           ~default:false
+  | PerformStmt (PerformVarying { body; _ })
+  | PerformStmt (PerformUntil { body; _ })
+  | PerformStmt (PerformVaryingMap { body; _ }) ->
+      List.exists statement_has_midnight_only body
+  | _ -> false
+
+let cardano_only_statement_message stmt =
+  match stmt.node with
+  | ValidateStmt _ ->
+      Some "VALIDATE is only supported for COMPILER-TARGET. CARDANO-UPLC-V3."
+  | AssertStmt _ ->
+      Some "ASSERT is only supported for COMPILER-TARGET. CARDANO-UPLC-V3."
+  | RejectStmt _ ->
+      Some
+        "REJECT is only supported for COMPILER-TARGET. CARDANO-UPLC-V3; use REJECT-TRANSACTION CODE under MIDNIGHT-ZKIR-V1."
+  | _ -> None
+
+let call_target_name = function
+  | CallLiteral s | CallIdentifier s -> s
+
+let is_persistent_hash_call c =
+  String.equal
+    (String.uppercase_ascii (call_target_name c.call_target))
+    "PERSISTENT-HASH"
+
+let linkage_identifiers data =
+  let names = Hashtbl.create 32 in
+  let add name = Hashtbl.replace names (String.uppercase_ascii name) () in
+  List.iter
+    (fun (record_name, _loc, entries) ->
+      add record_name;
+      List.iter
+        (iter_data_entry (fun entry ->
+             match entry.node with
+             | DataDescription desc -> add desc.name
+             | ConditionName _ -> ()))
+        entries)
+    data.linkage_records;
+  names
+
+let validate_midnight_entry_points collector data proc =
+  let linkage_names = linkage_identifiers data in
+  let entry_names = Hashtbl.create 16 in
+  List.iter
+    (fun entry ->
+      let entry_name = String.uppercase_ascii entry.node.entry_name in
+      if Hashtbl.mem entry_names entry_name then
+        ErrorCollector.add_error collector entry.loc "TARGET015"
+          (Printf.sprintf
+             "Duplicate ENTRY-POINT %s under MIDNIGHT-ZKIR-V1."
+             entry.node.entry_name)
+      else Hashtbl.add entry_names entry_name ();
+      let using_names = Hashtbl.create 8 in
+      List.iter
+        (fun arg ->
+          let key = String.uppercase_ascii arg in
+          if Hashtbl.mem using_names key then
+            ErrorCollector.add_error collector entry.loc "TARGET017"
+              (Printf.sprintf
+                 "ENTRY-POINT %s lists USING argument %s more than once."
+                 entry.node.entry_name arg)
+          else Hashtbl.add using_names key ();
+          if not (Hashtbl.mem linkage_names key) then
+            ErrorCollector.add_error collector entry.loc "TARGET014"
+              (Printf.sprintf
+                 "ENTRY-POINT %s USING argument %s must be declared in LINKAGE SECTION."
+                 entry.node.entry_name arg))
+        entry.node.entry_using)
+    proc.entry_points
+
+let validate_target_compatibility collector program =
+  let target = program.environment.node.compiler_target in
+  let data = program.data.node in
+  let proc = program.procedure.node in
+  match target with
+  | CardanoUplcV3 ->
+      iter_data_division_entries data (fun entry ->
+        match entry.node with
+        | DataDescription { usage = Some OctetVector; _ } ->
+            ErrorCollector.add_error collector entry.loc "TARGET007"
+              "OCTET-VECTOR usage requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+        | DataDescription { usage = Some ComputationalX; _ } ->
+            ErrorCollector.add_error collector entry.loc "TARGET008"
+              "COMPUTATIONAL-X / ZK-FIELD-ELEMENT usage requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+        | _ -> ());
+      if data.ledger_storage <> [] then
+        ErrorCollector.add_error collector program.data.loc "TARGET001"
+          "LEDGER-STORAGE SECTION requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+      if data.witness_storage <> [] then
+        ErrorCollector.add_error collector program.data.loc "TARGET002"
+          "WITNESS-STORAGE SECTION requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+      if proc.entry_points <> [] then
+        ErrorCollector.add_error collector program.procedure.loc "TARGET003"
+          "ENTRY-POINT requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+      List.iter (fun para ->
+        List.iter (fun sentence ->
+          if List.exists statement_has_midnight_only sentence then
+            ErrorCollector.add_error collector para.loc "TARGET004"
+              "Midnight-only statements require COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+        ) para.node.sentences
+      ) proc.paragraphs
+  | MidnightZkirV1 ->
+      if proc.entry_points = [] then
+        ErrorCollector.add_error collector program.procedure.loc "TARGET005"
+          "MIDNIGHT-ZKIR-V1 requires at least one ENTRY-POINT.";
+      if program.verification.node.blaster_theorems <> [] then
+        ErrorCollector.add_error collector program.verification.loc "TARGET006"
+          "BLASTER SECTION is only supported for CARDANO-UPLC-V3."
+      ;
+      if program.identification.node.script_purpose_declared then
+        ErrorCollector.add_error collector program.identification.loc "TARGET009"
+          "SCRIPT-PURPOSE is only supported for COMPILER-TARGET. CARDANO-UPLC-V3.";
+      if program.environment.node.reference_scripts <> []
+         || program.environment.node.reference_inputs <> [] then
+        ErrorCollector.add_error collector program.environment.loc "TARGET010"
+          "ON-CHAIN-IO SELECT declarations are only supported for COMPILER-TARGET. CARDANO-UPLC-V3.";
+      if proc.paragraphs <> [] then
+        ErrorCollector.add_error collector program.procedure.loc "TARGET011"
+          "Cardano validator paragraphs are not supported under MIDNIGHT-ZKIR-V1; use ENTRY-POINT definitions.";
+      validate_midnight_entry_points collector data proc;
+      iter_data_division_entries data (fun entry ->
+        match entry.node with
+        | DataDescription { usage = Some (Blockchain usage); _ } ->
+            ErrorCollector.add_error collector entry.loc "TARGET012"
+              (Printf.sprintf
+                 "%s usage is only supported for COMPILER-TARGET. CARDANO-UPLC-V3; use PIC/OCTET-VECTOR/ZK-FIELD-ELEMENT types under MIDNIGHT-ZKIR-V1."
+                 (string_of_usage (Blockchain usage)))
+        | _ -> ());
+      iter_procedure_statements proc (fun stmt ->
+        match cardano_only_statement_message stmt with
+        | Some message ->
+            ErrorCollector.add_error collector stmt.loc "TARGET013" message
+        | None -> (
+            match stmt.node with
+            | CallStmt c when is_persistent_hash_call c ->
+                ErrorCollector.add_error collector stmt.loc "TARGET016"
+                  "PERSISTENT-HASH is a deterministic intrinsic under MIDNIGHT-ZKIR-V1; use FUNCTION PERSISTENT-HASH(...) instead of CALL."
+            | _ -> ()))
 
 (** Validate linkage section *)
 let validate_linkage collector linkage_records =
@@ -221,10 +445,14 @@ let validate_program program =
   (* Validate data division *)
   let data_div = program.data.node in
   List.iter (validate_data_entry collector) data_div.working_storage;
+  List.iter (validate_data_entry collector) data_div.ledger_storage;
+  List.iter (validate_data_entry collector) data_div.witness_storage;
   validate_linkage collector data_div.linkage_records;
   
   (* Validate procedure division *)
   validate_procedure collector program.procedure;
+
+  validate_target_compatibility collector program;
   
   (* Return result *)
   (* Only consider actual errors, not warnings or info *)

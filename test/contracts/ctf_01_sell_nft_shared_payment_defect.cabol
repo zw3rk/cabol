@@ -10,6 +10,10 @@
       * sale UTxOs with the same seller, the same seller payment output
       * can satisfy both validators independently.
       *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        77 WS-SELLER-PAYMENTS PIC S9(18) USAGE COMP-5.

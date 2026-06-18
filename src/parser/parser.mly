@@ -23,25 +23,28 @@ let expect_keyword expected actual =
     failwith (Printf.sprintf "Expected %s, got %s" expected actual)
 %}
 
-(* Parser conflicts documentation (audited 2026-06-04):
-   Menhir currently reports 3 shift/reduce conflict states and
-   6 reduce/reduce conflict states (162 reduce/reduce conflicts
-   total). --explain emits 8 representative conflict blocks.
+(* Parser conflicts documentation (audited 2026-06-18):
+   Menhir currently reports 5 shift/reduce conflict states and
+   6 reduce/reduce conflict states (7 shift/reduce conflicts and
+   180 reduce/reduce conflicts total). --explain emits representative
+   conflict blocks for these known ambiguity classes.
 
-   - 3 shift/reduce states on NOT inside nested ON SIZE ERROR clauses.
+   - Shift/reduce states on NOT inside nested ON SIZE ERROR clauses.
      Shift is correct: NOT binds to the innermost open NOT ON SIZE
      ERROR handler.
-   - Reduce/reduce states around TRUE/FALSE/IDENTIFIER as either
-     condition_term atoms or operands, plus SET id TO TRUE/FALSE as
-     either the boolean SET form or the operand SET form. Menhir's
-     first-production choice preserves the intended COBOL condition
-     and boolean SET spelling. *)
+   - Reduce/reduce states around TRUE/FALSE/IDENTIFIER/FUNCTION calls
+     as either condition_term atoms or operands, plus SET id TO
+     TRUE/FALSE as either the boolean SET form or the operand SET form.
+     Menhir's first-production choice preserves the intended COBOL
+     condition and boolean SET spelling.
+   - Blaster theorem operand ambiguities remain localized to theorem
+     parsing and do not affect ordinary CABOL procedure parsing. *)
 
 /* Token declarations */
 %token IDENTIFICATION DIVISION CONTRACT_ID AUTHOR VERSION DATE_WRITTEN CONTRACT_HASH MINTING_POLICY_OF SCRIPT_PURPOSE SPENDING MINTING CERTIFYING REWARDING VOTING PROPOSING
-%token ENVIRONMENT CONFIGURATION SECTION SPECIAL_NAMES DECIMAL_POINT IS COMMA
+%token ENVIRONMENT CONFIGURATION SECTION COMPILER_TARGET SPECIAL_NAMES DECIMAL_POINT IS COMMA
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH KEY_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
-%token DATA WORKING_STORAGE LINKAGE
+%token DATA WORKING_STORAGE LEDGER_STORAGE WITNESS_STORAGE LINKAGE
 %token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME PARAMETER SCRIPT ACCEPTS THEN TRANSACTION
 /* Blaster theorem metric keywords. The lexer emits these only inside a
    theorem body (see [blaster_mode] in lexer.mll); elsewhere the same words
@@ -49,15 +52,15 @@ let expect_keyword expected actual =
    apart from a CABOL array-access operand, which admits ( ) grouping in
    theorem integer expressions. */
 %token TOTAL_QUANTITY ASSET_COUNT
-%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
+%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCTET_VECTOR COMPUTATIONAL_X ZK_FIELD_ELEMENT OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES LOW_VALUES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
-%token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
+%token PROCEDURE ENTRY_POINT IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT EXIT_CIRCUIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE SET
 %token VALIDATE SIGNATURE SIGNATURES TIME_RANGE AFTER BEFORE ASSERT CONTINUING OUTPUT COUNT HAS_VALUE HAS_DATUM MATCHES MINTED_VALUE DATUM_FIELD DATA_FIELD
 %token WITH_KW
-%token REJECT GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS CONTAINING IN AND OR TRUE FALSE FUNCTION ALL
+%token REJECT REJECT_TRANSACTION CODE GOBACK ACCEPT CALL USING RETURNING BECAUSE END CONTRACT NOT CONTAINS CONTAINING IN AND OR TRUE FALSE FUNCTION ALL DISCLOSE DISCLOSURE
 %token SEARCH END_SEARCH AT THRU WHERE LEAST
 %token ON ERROR END_ADD END_SUBTRACT END_COMPUTE
 %token DOT PLUS MINUS MULTIPLY DIVIDE EQUAL LESS_THAN GREATER_THAN LESS_EQUAL GREATER_EQUAL LESS GREATER THAN LPAREN RPAREN COMMA_DELIM
@@ -83,7 +86,7 @@ let expect_keyword expected actual =
 /* Top-level program structure */
 program:
   | id_div = identification_division
-    env_div = option(environment_division)
+    env_div = environment_division
     data_div = option(data_division)
     verify_before = option(verification_division)
     proc_div = procedure_division
@@ -104,14 +107,13 @@ program:
               } }
       in
       { identification = id_div;
-        environment = (match env_div with 
-                       | Some e -> e 
-                       | None -> mk_node { decimal_point_is_comma = false;
-                                           reference_scripts = [];
-                                           reference_inputs = [] } Lexing.dummy_pos Lexing.dummy_pos);
+        environment = env_div;
         data = (match data_div with 
                 | Some d -> { d with node = Hierarchy_builder.process_data_division d.node }
-                | None -> mk_node { working_storage = []; linkage_records = [] } Lexing.dummy_pos Lexing.dummy_pos);
+                | None -> mk_node { working_storage = [];
+                                    ledger_storage = [];
+                                    witness_storage = [];
+                                    linkage_records = [] } Lexing.dummy_pos Lexing.dummy_pos);
         verification;
         procedure = proc_div;
         end_contract_name = end_name } }
@@ -132,7 +134,9 @@ identification_division:
       in
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
-                script_purpose = purpose } $startpos $endpos }
+                script_purpose = purpose;
+                script_purpose_declared = Option.is_some script_purpose }
+              $startpos $endpos }
 
 contract_id_paragraph:
   | CONTRACT_ID DOT id = IDENTIFIER DOT { id }
@@ -167,24 +171,38 @@ script_purpose_paragraph:
 /* ENVIRONMENT DIVISION */
 environment_division:
   | ENVIRONMENT DIVISION DOT
-    config_sec = option(configuration_section)
+    config_sec = configuration_section
     onchain_io = option(on_chain_io_section)
-    { let decimal_comma = match config_sec with
-        | Some true -> true
-        | _ -> false in
+    { let (compiler_target, decimal_comma) = config_sec in
       let (scripts, inputs) = match onchain_io with
         | Some (s, i) -> (s, i)
         | None -> ([], []) in
-      mk_node { decimal_point_is_comma = decimal_comma;
+      mk_node { compiler_target;
+                decimal_point_is_comma = decimal_comma;
                 reference_scripts = scripts;
                 reference_inputs = inputs } $startpos $endpos }
 
 configuration_section:
   | CONFIGURATION SECTION DOT
+    target = compiler_target_paragraph
     special = option(special_names_paragraph)
-    { match special with
-      | Some b -> b
-      | None -> false }
+    { (target, match special with Some b -> b | None -> false) }
+  | CONFIGURATION SECTION DOT
+    _special = option(special_names_paragraph)
+    { failwith
+        "CONFIGURATION SECTION requires COMPILER-TARGET. Expected COMPILER-TARGET. CARDANO-UPLC-V3. or COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+    }
+
+compiler_target_paragraph:
+  | COMPILER_TARGET DOT target = IDENTIFIER DOT
+    { match String.uppercase_ascii target with
+      | "CARDANO-UPLC-V3" -> CardanoUplcV3
+      | "MIDNIGHT-ZKIR-V1" -> MidnightZkirV1
+      | other ->
+          failwith (Printf.sprintf
+            "Unknown COMPILER-TARGET %s. Expected CARDANO-UPLC-V3 or MIDNIGHT-ZKIR-V1"
+            other)
+    }
 
 special_names_paragraph:
   | SPECIAL_NAMES DOT
@@ -283,12 +301,26 @@ reference_input_filter:
 data_division:
   | DATA DIVISION DOT
     ws = option(working_storage_section)
+    ledger = option(ledger_storage_section)
+    witness = option(witness_storage_section)
     link = option(linkage_section)
     { mk_node { working_storage = opt_value ws;
+                ledger_storage = opt_value ledger;
+                witness_storage = opt_value witness;
                 linkage_records = opt_value link } $startpos $endpos }
 
 working_storage_section:
   | WORKING_STORAGE SECTION DOT
+    entries = list(data_entry)
+    { entries }
+
+ledger_storage_section:
+  | LEDGER_STORAGE SECTION DOT
+    entries = list(data_entry)
+    { entries }
+
+witness_storage_section:
+  | WITNESS_STORAGE SECTION DOT
     entries = list(data_entry)
     { entries }
 
@@ -335,6 +367,16 @@ data_entry_non_01:
 data_description_entry_non_01:
   | level = level_number_non_01
     name = IDENTIFIER
+    zk = zk_storage_clause
+    value = option(value_clause)
+    DOT
+    { let (pic, usage) = zk in
+      mk_node (DataDescription { level; name; picture = Some pic; usage = Some usage;
+                                 occurs = None; value; redefines = None;
+                                 field_index = None; map_of = None; subordinates = [] })
+              $startpos(name) $endpos }
+  | level = level_number_non_01
+    name = IDENTIFIER
     redefines = option(redefines_clause)
     field_index = option(field_index_clause)
     pic = option(pic_clause)
@@ -361,6 +403,16 @@ data_entry:
 data_description_entry:
   | level = level_number
     name = IDENTIFIER
+    zk = zk_storage_clause
+    value = option(value_clause)
+    DOT
+    { let (pic, usage) = zk in
+      mk_node (DataDescription { level; name; picture = Some pic; usage = Some usage;
+                                 occurs = None; value; redefines = None;
+                                 field_index = None; map_of = None; subordinates = [] })
+              $startpos(name) $endpos }
+  | level = level_number
+    name = IDENTIFIER
     redefines = option(redefines_clause)
     field_index = option(field_index_clause)
     pic = option(pic_clause)
@@ -380,6 +432,12 @@ map_type:
   | BYTESTRING { MapBytestring }
   | INTEGER    { MapInteger }
   | DATA       { MapData }
+
+zk_storage_clause:
+  | OCTET_VECTOR LENGTH n = INTEGER_LITERAL
+    { ("X(" ^ string_of_int n ^ ")", OctetVector) }
+  | ZK_FIELD_ELEMENT
+    { ("9(78)", ComputationalX) }
 
 condition_name_entry:
   | LEVEL88 name = condition_name VALUE IS lit = STRING_LITERAL DOT
@@ -437,6 +495,9 @@ usage_type:
   | COMP_5 { Comp5 }
   | BINARY { Binary }
   | DATA { Data }
+  | OCTET_VECTOR { OctetVector }
+  | COMPUTATIONAL_X { ComputationalX }
+  | ZK_FIELD_ELEMENT { ComputationalX }
   | STAKE_CREDENTIAL { Blockchain StakeCredential }
   | REWARD_ADDRESS { Blockchain RewardAddress }
   | SCRIPT_HASH { Blockchain ScriptHash }
@@ -479,6 +540,7 @@ value_item:
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }
   | SPACES { OpLiteral "" }
+  | LOW_VALUES { OpIdentifier "LOW-VALUES" }
 
 field_index_clause:
   | FIELD_INDEX n = INTEGER_LITERAL { n }
@@ -1318,13 +1380,36 @@ contain_kw:
 /* PROCEDURE DIVISION */
 procedure_division:
   | PROCEDURE DIVISION DOT
-    paras = list(paragraph)
-    { mk_node { paragraphs = paras } $startpos $endpos }
+    items = list(procedure_item)
+    { let paragraphs, entry_points =
+        List.fold_right
+          (fun item (ps, es) ->
+             match item with
+             | `Paragraph p -> (p :: ps, es)
+             | `EntryPoint e -> (ps, e :: es))
+          items ([], [])
+      in
+      mk_node { paragraphs; entry_points } $startpos $endpos }
+
+procedure_item:
+  | p = paragraph { `Paragraph p }
+  | e = entry_point { `EntryPoint e }
 
 paragraph:
   | name = IDENTIFIER DOT
     sents = list(sentence)
     { mk_node { name; sentences = sents } $startpos $endpos }
+
+entry_point:
+  | ENTRY_POINT name = IDENTIFIER using_args = option(entry_point_using) DOT
+    sents = list(sentence)
+    { mk_node { entry_name = name;
+                entry_using = opt_value using_args;
+                entry_sentences = sents } $startpos $endpos }
+
+entry_point_using:
+  | USING args = nonempty_list(IDENTIFIER)
+    { args }
 
 sentence:
   | stmts = nonempty_list(statement) DOT
@@ -1351,6 +1436,7 @@ statement:
   | s = set_statement { s }
   | s = search_statement { s }
   | s = call_statement { s }
+  | s = exit_circuit_statement { s }
   | s = exit_perform_statement { s }
   | s = continue_statement { s }
 
@@ -1501,6 +1587,12 @@ continue_statement:
 move_statement:
   | MOVE CORRESPONDING src = IDENTIFIER TO dest = IDENTIFIER
     { mk_node (MoveCorresponding (src, dest)) $startpos $endpos }
+  | MOVE src = operand TO dest = operand WITH_KW DISCLOSURE
+    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
+              $startpos $endpos }
+  | DISCLOSE src = operand TO dest = operand
+    { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
+              $startpos $endpos }
   | MOVE src = operand TO dest = operand
     { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }
@@ -1684,6 +1776,12 @@ datum_replacement:
 reject_statement:
   | REJECT reason = option(because_clause)
     { mk_node (RejectStmt reason) $startpos $endpos }
+  | REJECT_TRANSACTION reason = option(because_clause) code = reject_code_clause
+    { mk_node (RejectTransactionStmt { reject_reason = reason; reject_code = code })
+              $startpos $endpos }
+
+reject_code_clause:
+  | CODE code = STRING_LITERAL { code }
 
 goback_statement:
   | GOBACK RETURNING value = operand
@@ -1694,6 +1792,10 @@ goback_statement:
 accept_statement:
   | ACCEPT
     { mk_node AcceptStmt $startpos $endpos }
+
+exit_circuit_statement:
+  | EXIT_CIRCUIT
+    { mk_node ExitCircuitStmt $startpos $endpos }
 
 display_statement:
   | DISPLAY value = operand
@@ -1843,6 +1945,9 @@ condition_term:
 comparison_op:
   | IS EQUAL TO { Equal }
   | IS NOT EQUAL TO { NotEqual }
+  | IS NOT EQUAL { NotEqual }
+  | NOT EQUAL TO { NotEqual }
+  | NOT EQUAL { NotEqual }
   | EQUAL { Equal }
   | IS LESS_THAN { LessThan }
   | IS LESS THAN { LessThan }
@@ -1910,6 +2015,7 @@ operand:
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }
   | SPACES { OpLiteral "" }
+  | LOW_VALUES { OpIdentifier "LOW-VALUES" }
 
 /* Helper for nested OF chains */
 qualified_chain:

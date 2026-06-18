@@ -40,6 +40,8 @@ let test_field_paths filename =
       { program with 
         data = { data_div with node = { 
           working_storage = processed_working_storage;
+          ledger_storage = data_div.node.ledger_storage;
+          witness_storage = data_div.node.witness_storage;
           linkage_records = processed_linkage_records;
         } } 
       }

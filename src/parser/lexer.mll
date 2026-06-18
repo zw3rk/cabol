@@ -247,6 +247,7 @@ rule token = parse
       | "ENVIRONMENT" -> ENVIRONMENT
       | "CONFIGURATION" -> CONFIGURATION
       | "SECTION" -> SECTION
+      | "COMPILER-TARGET" -> COMPILER_TARGET
       | "SPECIAL-NAMES" -> SPECIAL_NAMES
       | "DECIMAL-POINT" -> DECIMAL_POINT
       | "IS" -> IS
@@ -267,6 +268,8 @@ rule token = parse
       | "DATA" -> DATA
       | "DATA-FIELD" -> DATA_FIELD
       | "WORKING-STORAGE" -> WORKING_STORAGE
+      | "LEDGER-STORAGE" -> LEDGER_STORAGE
+      | "WITNESS-STORAGE" -> WITNESS_STORAGE
       | "LINKAGE" -> LINKAGE
       | "PICTURE" -> PICTURE
       | "PIC" -> PIC
@@ -274,6 +277,9 @@ rule token = parse
       | "DISPLAY" -> DISPLAY
       | "COMP-5" -> COMP_5
       | "BINARY" -> BINARY
+      | "OCTET-VECTOR" -> OCTET_VECTOR
+      | "COMPUTATIONAL-X" -> COMPUTATIONAL_X
+      | "ZK-FIELD-ELEMENT" -> ZK_FIELD_ELEMENT
       | "STAKE-CREDENTIAL" -> STAKE_CREDENTIAL
       | "REWARD-ADDRESS" -> REWARD_ADDRESS
       | "OCCURS" -> OCCURS
@@ -286,6 +292,7 @@ rule token = parse
       | "ZEROES" -> ZEROES
       | "SPACE" -> SPACES
       | "SPACES" -> SPACES
+      | "LOW-VALUE" | "LOW-VALUES" -> LOW_VALUES
       | "REDEFINES" -> REDEFINES
       | "FIELD-INDEX" -> FIELD_INDEX
 
@@ -303,6 +310,7 @@ rule token = parse
       
       (* PROCEDURE DIVISION keywords *)
       | "PROCEDURE" -> PROCEDURE
+      | "ENTRY-POINT" -> ENTRY_POINT
       | "IF" -> IF
       | "ELSE" -> ELSE
       | "ELSIF" -> ELSIF
@@ -325,6 +333,7 @@ rule token = parse
       | "EACH" -> EACH
       | "END-FOR" -> END_FOR
       | "EXIT" -> EXIT
+      | "EXIT-CIRCUIT" -> EXIT_CIRCUIT
       | "CONTINUE" -> CONTINUE
       | "MOVE" -> MOVE
       | "CORRESPONDING" | "CORR" -> CORRESPONDING
@@ -366,6 +375,8 @@ rule token = parse
       | "MATCHES" -> MATCHES
       | "MINTED-VALUE" -> MINTED_VALUE
       | "REJECT" -> REJECT
+      | "REJECT-TRANSACTION" -> REJECT_TRANSACTION
+      | "CODE" -> CODE
       | "GO-BACK" -> GOBACK
       | "ACCEPT" -> ACCEPT
       | "CALL" -> CALL
@@ -388,6 +399,8 @@ rule token = parse
       | "FALSE" -> FALSE
       | "FUNCTION" -> FUNCTION
       | "ALL" -> ALL
+      | "DISCLOSE" -> DISCLOSE
+      | "DISCLOSURE" -> DISCLOSURE
       | "THRU" | "THROUGH" -> THRU
       | "WHERE" -> WHERE
       | "ON" -> ON
@@ -599,6 +612,7 @@ let string_of_token = function
   | Parser.ENVIRONMENT -> "ENVIRONMENT"
   | Parser.CONFIGURATION -> "CONFIGURATION"
   | Parser.SECTION -> "SECTION"
+  | Parser.COMPILER_TARGET -> "COMPILER-TARGET"
   | Parser.SPECIAL_NAMES -> "SPECIAL-NAMES"
   | Parser.DECIMAL_POINT -> "DECIMAL-POINT"
   | Parser.IS -> "IS"
@@ -616,6 +630,8 @@ let string_of_token = function
   | Parser.TX_INPUT -> "TX-INPUT"
   | Parser.DATA -> "DATA"
   | Parser.WORKING_STORAGE -> "WORKING-STORAGE"
+  | Parser.LEDGER_STORAGE -> "LEDGER-STORAGE"
+  | Parser.WITNESS_STORAGE -> "WITNESS-STORAGE"
   | Parser.LINKAGE -> "LINKAGE"
   | Parser.VERIFICATION -> "VERIFICATION"
   | Parser.BLASTER -> "BLASTER"
@@ -632,6 +648,9 @@ let string_of_token = function
   | Parser.USAGE -> "USAGE"
   | Parser.DISPLAY -> "DISPLAY"
   | Parser.COMP_5 -> "COMP-5"
+  | Parser.OCTET_VECTOR -> "OCTET-VECTOR"
+  | Parser.COMPUTATIONAL_X -> "COMPUTATIONAL-X"
+  | Parser.ZK_FIELD_ELEMENT -> "ZK-FIELD-ELEMENT"
   | Parser.STAKE_CREDENTIAL -> "STAKE-CREDENTIAL"
   | Parser.REWARD_ADDRESS -> "REWARD-ADDRESS"
   | Parser.OCCURS -> "OCCURS"
@@ -643,9 +662,11 @@ let string_of_token = function
   | Parser.ZEROS -> "ZEROS"
   | Parser.ZEROES -> "ZEROES"
   | Parser.SPACES -> "SPACES"
+  | Parser.LOW_VALUES -> "LOW-VALUES"
   | Parser.REDEFINES -> "REDEFINES"
   | Parser.FIELD_INDEX -> "FIELD-INDEX"
   | Parser.PROCEDURE -> "PROCEDURE"
+  | Parser.ENTRY_POINT -> "ENTRY-POINT"
   | Parser.IF -> "IF"
   | Parser.ELSE -> "ELSE"
   | Parser.ELSIF -> "ELSIF"
@@ -668,6 +689,7 @@ let string_of_token = function
   | Parser.EACH -> "EACH"
   | Parser.END_FOR -> "END-FOR"
   | Parser.EXIT -> "EXIT"
+  | Parser.EXIT_CIRCUIT -> "EXIT-CIRCUIT"
   | Parser.CONTINUE -> "CONTINUE"
   | Parser.MOVE -> "MOVE"
   | Parser.CORRESPONDING -> "CORRESPONDING"
@@ -709,6 +731,8 @@ let string_of_token = function
   | Parser.MATCHES -> "MATCHES"
   | Parser.MINTED_VALUE -> "MINTED-VALUE"
   | Parser.REJECT -> "REJECT"
+  | Parser.REJECT_TRANSACTION -> "REJECT-TRANSACTION"
+  | Parser.CODE -> "CODE"
   | Parser.GOBACK -> "GO-BACK"
   | Parser.ACCEPT -> "ACCEPT"
   | Parser.RETURNING -> "RETURNING"
@@ -749,6 +773,8 @@ let string_of_token = function
   | Parser.FALSE -> "FALSE"
   | Parser.FUNCTION -> "FUNCTION"
   | Parser.ALL -> "ALL"
+  | Parser.DISCLOSE -> "DISCLOSE"
+  | Parser.DISCLOSURE -> "DISCLOSURE"
   | Parser.SEARCH -> "SEARCH"
   | Parser.END_SEARCH -> "END-SEARCH"
   | Parser.AT -> "AT"

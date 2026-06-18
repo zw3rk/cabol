@@ -8,6 +8,10 @@
       *   - numeric separators in integer literals.
       *   - omitted dummy CONTEXT linkage record.
       *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS.

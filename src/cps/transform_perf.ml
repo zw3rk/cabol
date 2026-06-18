@@ -65,6 +65,13 @@ let scalar_default (desc : Cabol_common.Ast.data_description) =
   let bs_of_string s =
     Transform_utils.mk_value (Cps_ast.VByteString (Bytes.of_string s))
   in
+  let is_low_values = function
+    | Cabol_common.Ast.OpIdentifier id -> (
+        match String.uppercase_ascii id with
+        | "LOW-VALUE" | "LOW-VALUES" -> true
+        | _ -> false)
+    | _ -> false
+  in
   match desc.usage with
   | Some Cabol_common.Ast.Binary -> empty_bs ()
   | Some Cabol_common.Ast.Data -> empty_bs ()
@@ -72,6 +79,7 @@ let scalar_default (desc : Cabol_common.Ast.data_description) =
       match desc.value with
       | Some (Cabol_common.Ast.OpInteger n) -> Transform_utils.mk_value (Cps_ast.VInt n)
       | Some (Cabol_common.Ast.OpLiteral s) -> bs_of_string s
+      | Some value when is_low_values value -> empty_bs ()
       | Some _ -> Transform_utils.mk_value (Cps_ast.VInt 0)
       | None -> (
           match desc.picture with

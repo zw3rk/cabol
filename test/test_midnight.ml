@@ -1,0 +1,954 @@
+open OUnit2
+
+let bulletin_board_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVACY-BULLETIN-BOARD.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+WORKING-STORAGE SECTION.
+01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                           VALUE "bboard:pk:".
+
+LEDGER-STORAGE SECTION.
+01  BOARD-PUBLIC-STATE.
+    05  BOARD-STATUS        PIC 9 VALUE 0.
+        88  STATUS-VACANT   VALUE 0.
+        88  STATUS-OCCUPIED VALUE 1.
+    05  CURRENT-MESSAGE     PIC X(64) VALUE SPACES.
+    05  AUTHOR-PUBLIC-KEY   OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+WITNESS-STORAGE SECTION.
+01  LOCAL-USER-SECRETS.
+    05  SECRET-KEY          OCTET-VECTOR LENGTH 32.
+    05  DERIVED-KEY         OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01  POST-INPUTS.
+    05  PASSING-MESSAGE     PIC X(64).
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+    IF NOT STATUS-VACANT
+        REJECT-TRANSACTION
+            BECAUSE "BOARD IS OCCUPIED"
+            CODE "BB-POST-001"
+    END-IF.
+
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO DERIVED-KEY.
+
+    MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+    MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+    MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+    EXIT-CIRCUIT.
+
+ENTRY-POINT CLEAR-MESSAGE.
+    IF NOT STATUS-OCCUPIED
+        REJECT-TRANSACTION
+            BECAUSE "BOARD IS VACANT"
+            CODE "BB-CLEAR-001"
+    END-IF.
+
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO DERIVED-KEY.
+
+    IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY
+        REJECT-TRANSACTION
+            BECAUSE "NOT THE AUTHOR"
+            CODE "BB-AUTH-001"
+    END-IF.
+
+    MOVE 0 TO BOARD-STATUS WITH DISCLOSURE.
+    MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE.
+    MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVACY-BULLETIN-BOARD.
+|}
+
+let parse_source ~filename source =
+  match Cabol_parser.Parse.parse_string ~filename source with
+  | Ok program -> program
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+
+let parse_bulletin_board () =
+  parse_source ~filename:"privacy_bulletin_board.cabol" bulletin_board_source
+
+let assert_contains label needle haystack =
+  assert_bool label
+    (try
+       ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+       true
+     with Not_found -> false)
+
+let assert_has_diagnostic code diagnostics =
+  assert_bool
+    ("expected diagnostic " ^ code)
+    (List.exists
+       (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
+         diag.code = code)
+       diagnostics)
+
+let missing_disclosure_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MISSING-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BOARD-STATE.
+    05 CURRENT-MESSAGE PIC X(64).
+
+LINKAGE SECTION.
+01  POST-INPUTS.
+    05 PASSING-MESSAGE PIC X(64).
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+    MOVE PASSING-MESSAGE TO CURRENT-MESSAGE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MISSING-DISCLOSURE.
+|}
+
+let undeclared_entry_arg_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNDECLARED-ENTRY-ARG.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNDECLARED-ENTRY-ARG.
+|}
+
+let test_midnight_bulletin_board_lowers _ =
+  let program = parse_bulletin_board () in
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      let rendered =
+        errors
+        |> List.map Cabol_validation.Validator.format_validation_error
+        |> String.concat "\n"
+      in
+      assert_failure ("unexpected validation errors:\n" ^ rendered));
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal "PRIVACY-BULLETIN-BOARD" ir.contract_name;
+  assert_equal 2 (List.length ir.circuits);
+  assert_bool "lowering should not produce diagnostics" (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "ledger status" "export ledger board_status" compact;
+  assert_contains "witness function" "witness get_local_witness(): Bytes<32>;" compact;
+  assert_contains "persistent hash" "persistentHash<[Bytes<10>, Bytes<32>]>" compact;
+  assert_contains "message disclosure" "current_message = disclose(passing_message);" compact;
+  assert_contains "auth reject" "BB-AUTH-001" compact
+
+let test_midnight_artifacts_are_written _ =
+  let program = parse_bulletin_board () in
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_test_" ^ string_of_int (Random.bits ()))
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  assert_bool "IR artifact exists"
+    (Sys.file_exists (Filename.concat dir "contract.midnight-ir.json"));
+  assert_bool "Compact artifact exists"
+    (Sys.file_exists (Filename.concat dir "contract.compact"));
+  assert_bool "diagnostics artifact exists"
+    (Sys.file_exists (Filename.concat dir "diagnostics.json"))
+
+let test_midnight_low_values_initializer_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LOW-VALUES-INIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BOARD-STATE.
+    05 AUTHOR-PUBLIC-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT LOW-VALUES-INIT.
+|}
+  in
+  let program = parse_source ~filename:"low_values_init.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "low-values initializer should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "low-values initializer"
+    "author_public_key = pad(32, \"\");" compact
+
+let test_midnight_compute_then_disclose_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. COMPUTE-THEN-DISCLOSE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEXT-COUNT PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 COUNTER-INPUTS.
+    05 DELTA PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP USING DELTA.
+    COMPUTE NEXT-COUNT = CURRENT-COUNT + DELTA.
+    MOVE NEXT-COUNT TO CURRENT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT COMPUTE-THEN-DISCLOSE.
+|}
+  in
+  let program = parse_source ~filename:"compute_then_disclose.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "compute should not produce diagnostics" (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "compute assignment"
+    "const next_count: Uint<64> = (current_count + delta);" compact;
+  assert_contains "computed disclosure"
+    "current_count = disclose(next_count);" compact
+
+let test_midnight_repeated_local_assignment_uses_ssa_bindings _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. REPEATED-LOCAL-ASSIGNMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEXT-COUNT PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 COUNTER-INPUTS.
+    05 DELTA PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP USING DELTA.
+    COMPUTE NEXT-COUNT = CURRENT-COUNT + DELTA.
+    COMPUTE NEXT-COUNT = NEXT-COUNT + 1.
+    MOVE NEXT-COUNT TO CURRENT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT REPEATED-LOCAL-ASSIGNMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"repeated_local_assignment.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "repeated local assignment should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first local binding"
+    "const next_count: Uint<64> = (current_count + delta);" compact;
+  assert_contains "second local binding is SSA renamed"
+    "const next_count__1: Uint<64> = (next_count + 1);" compact;
+  assert_contains "disclosure uses latest binding"
+    "current_count = disclose(next_count__1);" compact;
+  assert_bool "renderer should not emit local reassignment"
+    (not
+       (try
+          ignore
+            (Str.search_forward (Str.regexp_string "next_count =") compact 0);
+          true
+       with Not_found -> false))
+
+let test_midnight_add_subtract_then_disclose_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ADD-SUBTRACT-THEN-DISCLOSE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEXT-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 COUNTER-INPUTS.
+    05 DELTA PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP USING DELTA.
+    ADD DELTA TO NEXT-COUNT.
+    SUBTRACT 1 FROM NEXT-COUNT.
+    MOVE NEXT-COUNT TO CURRENT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT ADD-SUBTRACT-THEN-DISCLOSE.
+|}
+  in
+  let program =
+    parse_source ~filename:"add_subtract_then_disclose.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "add/subtract should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "initial local binding"
+    "const next_count: Uint<64> = 0;" compact;
+  assert_contains "add binding"
+    "const next_count__1: Uint<64> = (next_count + delta);" compact;
+  assert_contains "subtract binding"
+    "const next_count__2: Uint<64> = (next_count__1 - 1);" compact;
+  assert_contains "disclosure uses subtract result"
+    "current_count = disclose(next_count__2);" compact
+
+let test_midnight_add_to_ledger_requires_disclosure _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ADD-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP.
+    ADD 1 TO CURRENT-COUNT.
+    EXIT-CIRCUIT.
+
+END CONTRACT ADD-LEDGER.
+|}
+  in
+  let program = parse_source ~filename:"add_ledger.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
+let test_midnight_set_then_disclose_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SET-THEN-DISCLOSE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEXT-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP.
+    SET NEXT-COUNT TO 2.
+    MOVE NEXT-COUNT TO CURRENT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT SET-THEN-DISCLOSE.
+|}
+  in
+  let program = parse_source ~filename:"set_then_disclose.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "set should not produce diagnostics" (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "initial local binding"
+    "const next_count: Uint<64> = 0;" compact;
+  assert_contains "set binding is SSA renamed"
+    "const next_count__1: Uint<64> = 2;" compact;
+  assert_contains "set disclosure uses latest binding"
+    "current_count = disclose(next_count__1);" compact
+
+let test_midnight_set_condition_then_disclose_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SET-CONDITION-THEN-DISCLOSE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOCAL-STATUS PIC 9 VALUE 0.
+   88 STATUS-READY VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 BOARD-STATE.
+    05 BOARD-STATUS PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT MARK-READY.
+    SET STATUS-READY TO TRUE.
+    MOVE LOCAL-STATUS TO BOARD-STATUS WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT SET-CONDITION-THEN-DISCLOSE.
+|}
+  in
+  let program =
+    parse_source ~filename:"set_condition_then_disclose.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "condition-name set should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "condition-name set writes associated field"
+    "const local_status__1: Uint<64> = 1;" compact;
+  assert_contains "condition-name disclosure uses latest binding"
+    "board_status = disclose(local_status__1);" compact
+
+let test_midnight_set_to_ledger_requires_disclosure _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SET-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP.
+    SET CURRENT-COUNT TO 2.
+    EXIT-CIRCUIT.
+
+END CONTRACT SET-LEDGER.
+|}
+  in
+  let program = parse_source ~filename:"set_ledger.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
+let test_midnight_rejects_bytes_arithmetic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BYTES-ARITHMETIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BYTE-BUFFER PIC X(4) VALUE "abcd".
+01 NEXT-COUNT  PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    COMPUTE NEXT-COUNT = BYTE-BUFFER + 1.
+    EXIT-CIRCUIT.
+
+END CONTRACT BYTES-ARITHMETIC.
+|}
+  in
+  let program = parse_source ~filename:"bytes_arithmetic.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-003" ir.diagnostics
+
+let test_midnight_compute_to_ledger_requires_disclosure _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. COMPUTE-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP.
+    COMPUTE CURRENT-COUNT = CURRENT-COUNT + 1.
+    EXIT-CIRCUIT.
+
+END CONTRACT COMPUTE-LEDGER.
+|}
+  in
+  let program = parse_source ~filename:"compute_ledger.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
+let test_midnight_missing_disclosure_is_diagnostic _ =
+  let program =
+    parse_source ~filename:"missing_disclosure.cabol" missing_disclosure_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
+let test_midnight_ir_errors_skip_toolchain _ =
+  let program =
+    parse_source ~filename:"missing_disclosure.cabol" missing_disclosure_source
+  in
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_invalid_test_" ^ string_of_int (Random.bits ()))
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should have errors"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" result.diagnostics;
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-SKIPPED" result.diagnostics;
+  assert_bool "IR artifact exists for invalid source"
+    (Sys.file_exists (Filename.concat dir "contract.midnight-ir.json"));
+  assert_bool "diagnostics artifact exists for invalid source"
+    (Sys.file_exists (Filename.concat dir "diagnostics.json"))
+
+let test_midnight_lowering_reports_missing_entry_arg _ =
+  let program =
+    parse_source ~filename:"undeclared_entry_arg.cabol"
+      undeclared_entry_arg_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ENTRY-ARG-001" ir.diagnostics
+
+let test_midnight_backend_includes_frontend_validation_errors _ =
+  let program =
+    parse_source ~filename:"undeclared_entry_arg.cabol"
+      undeclared_entry_arg_source
+  in
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_frontend_invalid_test_" ^ string_of_int (Random.bits ()))
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should have errors"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "TARGET014" result.diagnostics;
+  assert_has_diagnostic "MIDNIGHT-ENTRY-ARG-001" result.diagnostics;
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-SKIPPED" result.diagnostics;
+  assert_bool "diagnostics artifact exists for frontend-invalid source"
+    (Sys.file_exists (Filename.concat dir "diagnostics.json"))
+
+let test_midnight_witness_arguments_are_typed_in_compact _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TYPED-WITNESS-ARGS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE "bboard:pk:".
+01 REQUEST-COUNT    PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 DERIVED-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "DERIVE-WITNESS" USING DOMAIN-SEPARATOR REQUEST-COUNT
+        RETURNING DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT TYPED-WITNESS-ARGS.
+|}
+  in
+  let program = parse_source ~filename:"typed_witness_args.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "lowering should not produce diagnostics" (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "typed witness args"
+    "witness derive_witness(arg0: Bytes<10>, arg1: Uint<64>): Bytes<32>;"
+    compact
+
+let test_midnight_inconsistent_witness_signature_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INCONSISTENT-WITNESS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BYTES-ARG  OCTET-VECTOR LENGTH 4 VALUE "abcd".
+01 NUMBER-ARG PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 DERIVED-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-BYTES.
+    CALL "READ-WITNESS" USING BYTES-ARG RETURNING DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+ENTRY-POINT READ-NUMBER.
+    CALL "READ-WITNESS" USING NUMBER-ARG RETURNING DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT INCONSISTENT-WITNESS.
+|}
+  in
+  let program = parse_source ~filename:"inconsistent_witness.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-WITNESS-001" ir.diagnostics
+
+let test_midnight_display_witness_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISPLAY-WITNESS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01  LOCAL-SECRETS.
+    05 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT LEAK-SECRET.
+    DISPLAY SECRET-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISPLAY-WITNESS.
+|}
+  in
+  let program = parse_source ~filename:"display_witness.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-001" ir.diagnostics
+
+let test_midnight_private_condition_ledger_write_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATE.
+    05 BOARD-STATUS PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        MOVE 1 TO BOARD-STATUS WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-CONDITION-LEDGER-WRITE.
+|}
+  in
+  let program =
+    parse_source ~filename:"private_condition_ledger_write.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_overwide_literal_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OVERWIDE-LITERAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BOARD-STATE.
+    05 CURRENT-MESSAGE PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST-MESSAGE.
+    MOVE "abcdef" TO CURRENT-MESSAGE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT OVERWIDE-LITERAL.
+|}
+  in
+  let program = parse_source ~filename:"overwide_literal.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
+
+let test_midnight_rejects_integer_to_bytes_move _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INTEGER-TO-BYTES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BOARD-STATE.
+    05 CURRENT-MESSAGE PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST-MESSAGE.
+    MOVE 0 TO CURRENT-MESSAGE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT INTEGER-TO-BYTES.
+|}
+  in
+  let program = parse_source ~filename:"integer_to_bytes.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
+
+let test_midnight_rejects_bytes_to_integer_move _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BYTES-TO-INTEGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BOARD-STATE.
+    05 BOARD-STATUS PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST-MESSAGE.
+    MOVE "abc" TO BOARD-STATUS WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT BYTES-TO-INTEGER.
+|}
+  in
+  let program = parse_source ~filename:"bytes_to_integer.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
+
+let test_midnight_persistent_hash_requires_bytes32_target _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. HASH-WRONG-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE "bboard:pk:".
+01 HASH-AS-NUMBER   PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO HASH-AS-NUMBER.
+    EXIT-CIRCUIT.
+
+END CONTRACT HASH-WRONG-TARGET.
+|}
+  in
+  let program = parse_source ~filename:"hash_wrong_target.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-001" ir.diagnostics
+
+let test_midnight_persistent_hash_requires_arguments _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. HASH-NO-ARGS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DERIVED-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE FUNCTION PERSISTENT-HASH() TO DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT HASH-NO-ARGS.
+|}
+  in
+  let program = parse_source ~filename:"hash_no_args.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
+
+let test_midnight_persistent_hash_requires_arguments_in_condition _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. HASH-NO-ARGS-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF FUNCTION PERSISTENT-HASH()
+        EXIT-CIRCUIT
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT HASH-NO-ARGS-CONDITION.
+|}
+  in
+  let program = parse_source ~filename:"hash_no_args_condition.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
+
+let suite =
+  "Midnight backend"
+  >::: [
+         "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
+         "artifacts are written" >:: test_midnight_artifacts_are_written;
+         "missing disclosure is diagnostic"
+         >:: test_midnight_missing_disclosure_is_diagnostic;
+         "IR errors skip toolchain" >:: test_midnight_ir_errors_skip_toolchain;
+         "lowering reports missing entry arg"
+         >:: test_midnight_lowering_reports_missing_entry_arg;
+         "backend includes frontend validation errors"
+         >:: test_midnight_backend_includes_frontend_validation_errors;
+         "low-values initializer lowers"
+         >:: test_midnight_low_values_initializer_lowers;
+         "compute then disclose lowers"
+         >:: test_midnight_compute_then_disclose_lowers;
+         "repeated local assignment uses SSA bindings"
+         >:: test_midnight_repeated_local_assignment_uses_ssa_bindings;
+         "add subtract then disclose lowers"
+         >:: test_midnight_add_subtract_then_disclose_lowers;
+         "add to ledger requires disclosure"
+         >:: test_midnight_add_to_ledger_requires_disclosure;
+         "set then disclose lowers"
+         >:: test_midnight_set_then_disclose_lowers;
+         "set condition then disclose lowers"
+         >:: test_midnight_set_condition_then_disclose_lowers;
+         "set to ledger requires disclosure"
+         >:: test_midnight_set_to_ledger_requires_disclosure;
+         "bytes arithmetic is diagnostic"
+         >:: test_midnight_rejects_bytes_arithmetic;
+         "compute to ledger requires disclosure"
+         >:: test_midnight_compute_to_ledger_requires_disclosure;
+         "witness arguments are typed in compact"
+         >:: test_midnight_witness_arguments_are_typed_in_compact;
+         "inconsistent witness signature is diagnostic"
+         >:: test_midnight_inconsistent_witness_signature_is_diagnostic;
+         "display witness is diagnostic"
+         >:: test_midnight_display_witness_is_diagnostic;
+         "private condition ledger write is diagnostic"
+         >:: test_midnight_private_condition_ledger_write_is_diagnostic;
+         "overwide literal is diagnostic"
+         >:: test_midnight_overwide_literal_is_diagnostic;
+         "integer to bytes move is diagnostic"
+         >:: test_midnight_rejects_integer_to_bytes_move;
+         "bytes to integer move is diagnostic"
+         >:: test_midnight_rejects_bytes_to_integer_move;
+         "persistent hash requires bytes32 target"
+         >:: test_midnight_persistent_hash_requires_bytes32_target;
+         "persistent hash requires arguments"
+         >:: test_midnight_persistent_hash_requires_arguments;
+         "persistent hash requires arguments in condition"
+         >:: test_midnight_persistent_hash_requires_arguments_in_condition;
+       ]
+
+let () = run_test_tt_main suite

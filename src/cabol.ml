@@ -55,6 +55,17 @@ let write_output output_dest content =
       close_out oc;
       Printf.eprintf "Wrote %s\n" filename
 
+let require_cardano_target command program =
+  match program.Cabol_common.Ast.environment.node.compiler_target with
+  | Cabol_common.Ast.CardanoUplcV3 -> ()
+  | Cabol_common.Ast.MidnightZkirV1 ->
+      Printf.eprintf
+        "error: [TARGET-COMMAND] %s requires COMPILER-TARGET. CARDANO-UPLC-V3. Found MIDNIGHT-ZKIR-V1.\n"
+        command;
+      Printf.eprintf
+        "Use `cabol compile` or `cabol batch` for Midnight artifact generation.\n";
+      exit 1
+
 (** Run [pluc --echo --output-format flat] on the given textual UPLC
     string and return the resulting flat-encoded bytes. We use a
     temporary file rather than a pipe because pluc reads its input
@@ -128,6 +139,43 @@ let maybe_generate_blaster opts program uplc_text =
              exit 1)
       end
 
+let chop_extension_or_identity path =
+  try Filename.chop_extension path with Invalid_argument _ -> path
+
+let midnight_output_dir (opts : Cli_args.compile_options) =
+  match opts.output with
+  | Stdout ->
+      failwith
+        "MIDNIGHT-ZKIR-V1 compile writes multiple artifacts; use -o DIR or omit --stdout."
+  | File f ->
+      let input_base = chop_extension_or_identity opts.input_file in
+      let default_uplc = input_base ^ ".uplc" in
+      if f = default_uplc then input_base ^ ".midnight" else f
+
+let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
+  let severity = Cabol_midnight.Midnight_ir.severity_to_string diag.severity in
+  let loc = diag.loc in
+  if loc.line_start > 0 then
+    Printf.eprintf "%s:%d:%d: %s: [%s] %s\n" loc.filename loc.line_start
+      loc.col_start severity diag.code diag.message
+  else
+    Printf.eprintf "%s: [%s] %s\n" severity diag.code diag.message
+
+let compile_midnight_command (opts : Cli_args.compile_options) program =
+  (match opts.blaster_dir with
+  | None -> ()
+  | Some _ -> require_cardano_target "cabol compile --blaster" program);
+  if opts.source_map then
+    Printf.eprintf
+      "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
+  let output_dir = midnight_output_dir opts in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~output_dir program
+  in
+  List.iter print_midnight_diagnostic result.diagnostics;
+  Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
+  if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
+
 (** Reset all global counters to ensure deterministic output.
     Without this, running multiple compilations in the same process
     (e.g. batch mode) would produce divergent variable names. *)
@@ -163,6 +211,10 @@ let compile_command (opts : Cli_args.compile_options) =
             w.w_loc.filename w.w_loc.line_start w.w_loc.col_start
             w.w_code w.w_message
         ) type_warnings;
+
+      if program.Cabol_common.Ast.environment.node.compiler_target
+         = Cabol_common.Ast.MidnightZkirV1
+      then compile_midnight_command opts program;
 
       (* Generate UPLC using regular pipeline *)
       let cps_prog =
@@ -433,6 +485,7 @@ let run_command (opts : Cli_args.run_options) =
       exit 1
   | Ok program ->
       (* Semantic validation *)
+      require_cardano_target "cabol run" program;
       (match Cabol_validation.Validator.validate_program program with
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
@@ -534,6 +587,7 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Error err -> Parse.print_error err; exit 1
   | Ok program ->
+      require_cardano_target "cabol blueprint" program;
       (* Reuse the compile pipeline at the requested optimisation
          level. Errors abort with a clear message; warnings only
          when --verbose since the blueprint usually runs from CI. *)
@@ -676,7 +730,8 @@ let cip171_command (opts : Cli_args.cip171_options) =
   reset_all_counters ();
   match Parse.parse_and_validate_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Error err -> Parse.print_error err; exit 1
-  | Ok _program ->
+  | Ok program ->
+      require_cardano_target "cabol cip171" program;
       let source_url =
         match opts.source_url with
         | Some url -> normalize_source_url url

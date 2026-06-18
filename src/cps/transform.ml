@@ -82,6 +82,9 @@ and transform_stmt_body ctx stmt =
         | None -> mk_value VUnit
       in
       TIf (test, then_branch, else_branch)
+  | MoveDisclosureStmt _ ->
+      Error.raise (UnsupportedPattern
+        "MOVE ... WITH DISCLOSURE is only supported by MIDNIGHT-ZKIR-V1")
   | MoveStmt (src, dest) ->
       let src_term = Transform_expr.transform_operand ctx src.node in
       (* If the source is a Plutus Data integer / bytestring (array
@@ -277,6 +280,8 @@ and transform_stmt_body ctx stmt =
         match reason with Some r -> r | None -> "Transaction rejected"
       in
       TError msg
+  | RejectTransactionStmt { reject_code; _ } ->
+      TError ("Transaction rejected: " ^ reject_code)
   | EvaluateStmt { expr; when_clauses; when_other } ->
       transform_evaluate ctx expr when_clauses when_other
   | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
@@ -292,6 +297,8 @@ and transform_stmt_body ctx stmt =
       | Some op -> THalt (Transform_expr.transform_operand ctx op)
       | None -> THalt (mk_value VUnit))
   | AcceptStmt ->
+      THalt (mk_value VUnit)
+  | ExitCircuitStmt ->
       THalt (mk_value VUnit)
   | DisplayStmt op ->
       let value = Transform_expr.transform_operand ctx op in

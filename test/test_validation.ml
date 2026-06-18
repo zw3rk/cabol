@@ -8,6 +8,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. valid-contract.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -39,6 +41,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. test-contract.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -66,6 +70,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. test-reserved.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -91,6 +97,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. test-underscore.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -118,6 +126,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. test-level77.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -146,6 +156,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. test-empty.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -172,6 +184,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. test-literal.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -201,6 +215,8 @@ IDENTIFICATION DIVISION.
 CONTRACT-ID. test-redefines.
 
 ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -224,6 +240,210 @@ END CONTRACT test-redefines.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let validation_error_codes code =
+  match Parse.parse_string ~filename:"target.cabol" code with
+  | Ok prog ->
+      (match Validator.validate_program prog with
+       | Validator.Valid -> []
+       | Validator.Invalid errors -> List.map (fun e -> e.Validator.code) errors)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let assert_has_error code errors =
+  assert_bool ("Expected validation error " ^ code) (List.mem code errors)
+
+let test_cardano_rejects_midnight_usages _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. cardano-midnight-usages.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SECRET-SEED OCTET-VECTOR LENGTH 32.
+01 SECRET-SCALAR ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+    MAIN.
+        ACCEPT.
+
+END CONTRACT cardano-midnight-usages.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET007" errors;
+  assert_has_error "TARGET008" errors
+
+let test_midnight_rejects_script_purpose_and_select _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-cardano-env.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH
+        "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-cardano-env.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET009" errors;
+  assert_has_error "TARGET010" errors
+
+let test_midnight_rejects_validator_paragraphs _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-paragraph.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-paragraph.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET011" errors
+
+let test_midnight_rejects_cardano_statements _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-cardano-statements.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SIGNER PIC X(56).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    VALIDATE SIGNATURE OF SIGNER.
+    ASSERT OUTPUT 0 HAS-VALUE SIGNER.
+    REJECT BECAUSE "cardano reject".
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-cardano-statements.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET013" errors
+
+let test_midnight_rejects_cardano_blockchain_usage _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-pkh.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SIGNER PIC X(56) USAGE PKH.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-pkh.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET012" errors
+
+let test_midnight_rejects_undeclared_entry_argument _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-missing-arg.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST USING PASSING-MESSAGE.
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-missing-arg.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET014" errors
+
+let test_midnight_rejects_duplicate_entry_point _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-duplicate-entry.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-duplicate-entry.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET015" errors
+
+let test_midnight_rejects_persistent_hash_call _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-persistent-hash-call.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE "bboard:pk:".
+
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY  OCTET-VECTOR LENGTH 32.
+01 DERIVED-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
+        RETURNING DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-persistent-hash-call.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET016" errors
+
 let suite =
   "Validation Tests" >::: [
     "test_valid_contract" >:: test_valid_contract;
@@ -234,6 +454,21 @@ let suite =
     "test_empty_paragraph_warning" >:: test_empty_paragraph_warning;
     "test_move_to_literal" >:: test_move_to_literal;
     "test_self_redefines" >:: test_self_redefines;
+    "cardano rejects midnight usages" >:: test_cardano_rejects_midnight_usages;
+    "midnight rejects script purpose and select"
+    >:: test_midnight_rejects_script_purpose_and_select;
+    "midnight rejects validator paragraphs"
+    >:: test_midnight_rejects_validator_paragraphs;
+    "midnight rejects cardano statements"
+    >:: test_midnight_rejects_cardano_statements;
+    "midnight rejects cardano blockchain usage"
+    >:: test_midnight_rejects_cardano_blockchain_usage;
+    "midnight rejects undeclared entry argument"
+    >:: test_midnight_rejects_undeclared_entry_argument;
+    "midnight rejects duplicate entry point"
+    >:: test_midnight_rejects_duplicate_entry_point;
+    "midnight rejects persistent hash call"
+    >:: test_midnight_rejects_persistent_hash_call;
   ]
 
 let () =

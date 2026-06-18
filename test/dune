@@ -6,7 +6,7 @@
 
 (test
  (name test_features)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2 str)
  (modules test_features)
  (package cabol))
 
@@ -59,6 +59,11 @@
  (name test_blaster_theorem)
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol.blaster ounit2 yojson)
  (modules test_blaster_theorem))
+
+(test
+ (name test_midnight)
+ (libraries cabol_parser cabol_common cabol_validation cabol.midnight ounit2 str)
+ (modules test_midnight))
 
 (test
  (name test_roundtrip)

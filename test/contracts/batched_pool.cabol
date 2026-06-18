@@ -44,6 +44,7 @@
       *
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
        ON-CHAIN-IO SECTION.
        REFERENCE-SCRIPT-CONTROL.
       *    This pool's own hash — used to assert the continuation

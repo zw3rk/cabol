@@ -1,0 +1,1212 @@
+open Cabol_common.Ast
+
+type storage_class = Working | Ledger | Witness | Linkage
+
+type severity = Info | Warning | Error
+
+type diagnostic = {
+  severity : severity;
+  code : string;
+  message : string;
+  loc : loc;
+}
+
+type value_type = {
+  picture : string option;
+  usage : usage option;
+  compact_type : string;
+}
+
+type declaration = {
+  source_name : identifier;
+  compact_name : string;
+  storage : storage_class;
+  value_type : value_type;
+  value : operand option;
+  loc : loc;
+}
+
+type condition_binding = {
+  condition_name : identifier;
+  condition_compact_name : string;
+  field_name : identifier;
+  field_compact_name : string;
+  condition_value : literal;
+}
+
+type expression = {
+  source : string;
+  compact : string;
+}
+
+type statement =
+  | Assign of {
+      target : expression;
+      source : expression;
+      disclosure : bool;
+      loc : loc;
+    }
+  | If of {
+      condition : expression;
+      then_body : statement list;
+      else_body : statement list;
+      loc : loc;
+    }
+  | Reject of {
+      code : string;
+      reason : string option;
+      loc : loc;
+    }
+  | HostCall of {
+      target : string;
+      compact_target : string;
+      args : expression list;
+      returning : expression option;
+      loc : loc;
+    }
+  | Display of {
+      message : expression;
+      loc : loc;
+    }
+  | ExitCircuit of loc
+
+type circuit = {
+  source_name : identifier;
+  compact_name : string;
+  public_args : declaration list;
+  body : statement list;
+  loc : loc;
+}
+
+type t = {
+  contract_name : identifier;
+  compact_name : string;
+  declarations : declaration list;
+  conditions : condition_binding list;
+  circuits : circuit list;
+  diagnostics : diagnostic list;
+}
+
+let severity_to_string = function
+  | Info -> "info"
+  | Warning -> "warning"
+  | Error -> "error"
+
+let storage_to_string = function
+  | Working -> "working"
+  | Ledger -> "ledger"
+  | Witness -> "witness"
+  | Linkage -> "linkage"
+
+let loc_to_yojson loc =
+  `Assoc
+    [
+      ("filename", `String loc.filename);
+      ("line_start", `Int loc.line_start);
+      ("line_end", `Int loc.line_end);
+      ("col_start", `Int loc.col_start);
+      ("col_end", `Int loc.col_end);
+    ]
+
+let diagnostic_to_yojson (d : diagnostic) =
+  `Assoc
+    [
+      ("severity", `String (severity_to_string d.severity));
+      ("code", `String d.code);
+      ("message", `String d.message);
+      ("location", loc_to_yojson d.loc);
+    ]
+
+let value_type_to_yojson vt =
+  `Assoc
+    [
+      ("picture", (match vt.picture with None -> `Null | Some p -> `String p));
+      ( "usage",
+        match vt.usage with
+        | None -> `Null
+        | Some u -> `String (string_of_usage u) );
+      ("compact_type", `String vt.compact_type);
+    ]
+
+let declaration_to_yojson (d : declaration) =
+  `Assoc
+    [
+      ("source_name", `String d.source_name);
+      ("compact_name", `String d.compact_name);
+      ("storage", `String (storage_to_string d.storage));
+      ("type", value_type_to_yojson d.value_type);
+      ( "value",
+        match d.value with
+        | None -> `Null
+        | Some op -> `String (Cabol_common.Ast_pp.show_operand op) );
+      ("location", loc_to_yojson d.loc);
+    ]
+
+let expression_to_yojson e =
+  `Assoc [ ("source", `String e.source); ("compact", `String e.compact) ]
+
+let rec statement_to_yojson = function
+  | Assign { target; source; disclosure; loc } ->
+      `Assoc
+        [
+          ("kind", `String "assign");
+          ("target", expression_to_yojson target);
+          ("source", expression_to_yojson source);
+          ("disclosure", `Bool disclosure);
+          ("location", loc_to_yojson loc);
+        ]
+  | If { condition; then_body; else_body; loc } ->
+      `Assoc
+        [
+          ("kind", `String "if");
+          ("condition", expression_to_yojson condition);
+          ("then", `List (List.map statement_to_yojson then_body));
+          ("else", `List (List.map statement_to_yojson else_body));
+          ("location", loc_to_yojson loc);
+        ]
+  | Reject { code; reason; loc } ->
+      `Assoc
+        [
+          ("kind", `String "reject");
+          ("code", `String code);
+          ("reason", (match reason with None -> `Null | Some r -> `String r));
+          ("location", loc_to_yojson loc);
+        ]
+  | HostCall { target; compact_target; args; returning; loc } ->
+      `Assoc
+        [
+          ("kind", `String "host_call");
+          ("target", `String target);
+          ("compact_target", `String compact_target);
+          ("args", `List (List.map expression_to_yojson args));
+          ( "returning",
+            match returning with None -> `Null | Some e -> expression_to_yojson e );
+          ("location", loc_to_yojson loc);
+        ]
+  | Display { message; loc } ->
+      `Assoc
+        [
+          ("kind", `String "display");
+          ("message", expression_to_yojson message);
+          ("location", loc_to_yojson loc);
+        ]
+  | ExitCircuit loc ->
+      `Assoc [ ("kind", `String "exit_circuit"); ("location", loc_to_yojson loc) ]
+
+let condition_binding_to_yojson (c : condition_binding) =
+  `Assoc
+    [
+      ("condition_name", `String c.condition_name);
+      ("condition_compact_name", `String c.condition_compact_name);
+      ("field_name", `String c.field_name);
+      ("field_compact_name", `String c.field_compact_name);
+      ("value", `String c.condition_value);
+    ]
+
+let circuit_to_yojson (c : circuit) =
+  `Assoc
+    [
+      ("source_name", `String c.source_name);
+      ("compact_name", `String c.compact_name);
+      ("public_args", `List (List.map declaration_to_yojson c.public_args));
+      ("body", `List (List.map statement_to_yojson c.body));
+      ("location", loc_to_yojson c.loc);
+    ]
+
+let to_yojson ir =
+  `Assoc
+    [
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contract_name", `String ir.contract_name);
+      ("compact_name", `String ir.compact_name);
+      ("declarations", `List (List.map declaration_to_yojson ir.declarations));
+      ("conditions", `List (List.map condition_binding_to_yojson ir.conditions));
+      ("circuits", `List (List.map circuit_to_yojson ir.circuits));
+      ("diagnostics", `List (List.map diagnostic_to_yojson ir.diagnostics));
+    ]
+
+let pp_json json = Yojson.Safe.pretty_to_string json ^ "\n"
+
+let compact_keywords =
+  [
+    "assert";
+    "circuit";
+    "const";
+    "constructor";
+    "disclose";
+    "else";
+    "export";
+    "false";
+    "for";
+    "if";
+    "import";
+    "ledger";
+    "return";
+    "true";
+    "witness";
+  ]
+
+let compact_name_of_identifier id =
+  let buf = Buffer.create (String.length id) in
+  String.iter
+    (fun ch ->
+      match ch with
+      | 'A' .. 'Z' -> Buffer.add_char buf (Char.lowercase_ascii ch)
+      | 'a' .. 'z' | '0' .. '9' | '_' -> Buffer.add_char buf ch
+      | '-' | ' ' -> Buffer.add_char buf '_'
+      | _ -> ())
+    id;
+  let raw = Buffer.contents buf in
+  let raw = if raw = "" then "unnamed" else raw in
+  let raw =
+    match raw.[0] with
+    | 'a' .. 'z' | '_' -> raw
+    | _ -> "x_" ^ raw
+  in
+  if List.mem raw compact_keywords then raw ^ "_" else raw
+
+let pic_width pic =
+  let len = String.length pic in
+  let find_paren start =
+    try Some (String.index_from pic start '(') with Not_found -> None
+  in
+  match find_paren 0 with
+  | Some open_idx -> (
+      try
+        let close_idx = String.index_from pic open_idx ')' in
+        let n =
+          String.sub pic (open_idx + 1) (close_idx - open_idx - 1)
+          |> int_of_string
+        in
+        Some n
+      with _ -> None)
+  | None ->
+      if len > 0 && (pic.[0] = 'X' || pic.[0] = '9') then Some 1 else None
+
+let compact_type_of_description (desc : data_description) =
+  match (desc.picture, desc.usage) with
+  | Some pic, Some OctetVector ->
+      let n = Option.value (pic_width pic) ~default:32 in
+      { picture = desc.picture; usage = desc.usage; compact_type = Printf.sprintf "Bytes<%d>" n }
+  | _, Some ComputationalX ->
+      { picture = desc.picture; usage = desc.usage; compact_type = "Field" }
+  | Some pic, _ when String.length pic > 0 && pic.[0] = 'X' ->
+      let n = Option.value (pic_width pic) ~default:1 in
+      { picture = desc.picture; usage = desc.usage; compact_type = Printf.sprintf "Bytes<%d>" n }
+  | Some _, _ ->
+      { picture = desc.picture; usage = desc.usage; compact_type = "Uint<64>" }
+  | None, Some Data ->
+      { picture = None; usage = desc.usage; compact_type = "Field" }
+  | None, Some OctetVector ->
+      { picture = None; usage = desc.usage; compact_type = "Bytes<32>" }
+  | None, _ ->
+      { picture = None; usage = desc.usage; compact_type = "Field" }
+
+let has_elementary_shape (desc : data_description) =
+  desc.picture <> None || desc.usage <> None || desc.map_of <> None || desc.value <> None
+
+let collect_declarations storage entries =
+  let declarations = ref [] in
+  let conditions = ref [] in
+  let add_decl (desc : data_description) loc =
+    let decl =
+      {
+        source_name = desc.name;
+        compact_name = compact_name_of_identifier desc.name;
+        storage;
+        value_type = compact_type_of_description desc;
+        value = desc.value;
+        loc;
+      }
+    in
+    declarations := decl :: !declarations;
+    Some decl
+  in
+  let rec walk current = function
+    | [] -> current
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription desc ->
+            let current =
+              if has_elementary_shape desc then add_decl desc entry.loc else current
+            in
+            let current =
+              match desc.subordinates with
+              | [] -> current
+              | subs -> walk current subs
+            in
+            walk current rest
+        | ConditionName cn ->
+            (match current with
+            | Some field ->
+                conditions :=
+                  {
+                    condition_name = cn.cn_name;
+                    condition_compact_name = compact_name_of_identifier cn.cn_name;
+                    field_name = field.source_name;
+                    field_compact_name = field.compact_name;
+                    condition_value = cn.cn_value;
+                  }
+                  :: !conditions
+            | None -> ());
+            walk current rest)
+  in
+  ignore (walk None entries);
+  (List.rev !declarations, List.rev !conditions)
+
+let collect_program_declarations program =
+  let data = program.data.node in
+  let ws, ws_conditions = collect_declarations Working data.working_storage in
+  let ledger, ledger_conditions = collect_declarations Ledger data.ledger_storage in
+  let witness, witness_conditions = collect_declarations Witness data.witness_storage in
+  let linkage_decls, linkage_conditions =
+    data.linkage_records
+    |> List.map (fun (_, _, entries) -> collect_declarations Linkage entries)
+    |> List.split
+  in
+  ( ws @ ledger @ witness @ List.concat linkage_decls,
+    ws_conditions @ ledger_conditions @ witness_conditions @ List.concat linkage_conditions
+  )
+
+let find_decl (declarations : declaration list) name : declaration option =
+  let key = String.uppercase_ascii name in
+  List.find_opt
+    (fun (d : declaration) ->
+      String.equal (String.uppercase_ascii d.source_name) key)
+    declarations
+
+let find_decl_by_compact declarations name =
+  List.find_opt
+    (fun (d : declaration) -> String.equal d.compact_name name)
+    declarations
+
+let bytes_width compact_type =
+  if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
+    try
+      let close_idx = String.index compact_type '>' in
+      Some (int_of_string (String.sub compact_type 6 (close_idx - 6)))
+    with _ -> None
+  else
+    None
+
+let decl_of_operand declarations = function
+  | OpIdentifier id -> find_decl declarations id
+  | OpQualified (field, _record) -> find_decl declarations field
+  | OpQualifiedMulti (field, _records) -> find_decl declarations field
+  | OpArrayAccess (id, _indices) -> find_decl declarations id
+  | OpQualifiedArray (field, _record, _indices) -> find_decl declarations field
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
+
+let find_condition conditions name =
+  List.find_opt (fun c -> String.equal c.condition_name name) conditions
+
+let expression source compact = { source; compact }
+
+let literal_to_compact ?expected_type lit =
+  match expected_type with
+  | Some typ when String.length typ >= 5 && String.sub typ 0 5 = "Bytes" ->
+      Printf.sprintf "pad(%s, \"%s\")"
+        (try
+           let open_idx = String.index typ '<' in
+           let close_idx = String.index typ '>' in
+           String.sub typ (open_idx + 1) (close_idx - open_idx - 1)
+         with _ -> "32")
+        (String.escaped lit)
+  | _ -> Printf.sprintf "\"%s\"" (String.escaped lit)
+
+let integer_literal_from_string s =
+  try Some (int_of_string s) with _ -> None
+
+let rec compact_of_operand declarations = function
+  | OpIdentifier id -> (
+      match find_decl declarations id with
+      | Some d -> d.compact_name
+      | None -> compact_name_of_identifier id)
+  | OpQualified (field, _record) -> compact_name_of_identifier field
+  | OpQualifiedMulti (field, _records) -> compact_name_of_identifier field
+  | OpLiteral lit -> literal_to_compact lit
+  | OpInteger n -> string_of_int n
+  | OpBool b -> if b then "true" else "false"
+  | OpArrayAccess (arr, indices) ->
+      Printf.sprintf "%s[%s]" (compact_name_of_identifier arr)
+        (String.concat "][" (List.map (compact_of_operand declarations) indices))
+  | OpQualifiedArray (field, _record, indices) ->
+      Printf.sprintf "%s[%s]" (compact_name_of_identifier field)
+        (String.concat "][" (List.map (compact_of_operand declarations) indices))
+  | OpFunctionCall (fname, args) ->
+      let compact_args = List.map (compact_of_operand declarations) args in
+      let type_args =
+        args
+        |> List.map (function
+             | OpIdentifier id -> (
+                 match find_decl declarations id with
+                 | Some d -> d.value_type.compact_type
+                 | None -> "Field")
+             | OpLiteral _ -> "Bytes<32>"
+             | OpInteger _ -> "Uint<64>"
+             | OpBool _ -> "Boolean"
+             | _ -> "Field")
+      in
+      let fname_upper = String.uppercase_ascii fname in
+      if fname_upper = "PERSISTENT-HASH" then
+        match (compact_args, type_args) with
+        | [ arg ], [ typ ] -> Printf.sprintf "persistentHash<%s>(%s)" typ arg
+        | _ ->
+            Printf.sprintf "persistentHash<[%s]>([%s])"
+              (String.concat ", " type_args)
+              (String.concat ", " compact_args)
+      else
+        Printf.sprintf "%s(%s)" (compact_name_of_identifier fname)
+          (String.concat ", " compact_args)
+
+let expression_of_operand declarations op =
+  expression
+    (Cabol_common.Ast_pp.show_operand op)
+    (compact_of_operand declarations op)
+
+let rec compact_of_arithmetic_expr declarations = function
+  | AEOperand op -> compact_of_operand declarations op
+  | AEBinary (left, op, right) ->
+      let op =
+        match op with Add -> "+" | Subtract -> "-" | Multiply -> "*" | Divide -> "/"
+      in
+      Printf.sprintf "(%s %s %s)"
+        (compact_of_arithmetic_expr declarations left.node)
+        op
+        (compact_of_arithmetic_expr declarations right.node)
+  | AELengthOf id -> Printf.sprintf "%s.length" (compact_name_of_identifier id)
+
+let comparison_to_compact = function
+  | Equal -> "=="
+  | NotEqual -> "!="
+  | LessThan -> "<"
+  | NotLessThan -> ">="
+  | GreaterThan -> ">"
+  | NotGreaterThan -> "<="
+
+let rec compact_of_condition declarations conditions = function
+  | CondCompare (left, op, right) ->
+      Printf.sprintf "%s %s %s"
+        (compact_of_arithmetic_expr declarations left.node)
+        (comparison_to_compact op)
+        (compact_of_arithmetic_expr declarations right.node)
+  | CondIdentifier (id, _qualifier) -> (
+      match find_condition conditions id with
+      | Some c -> (
+          match integer_literal_from_string c.condition_value with
+          | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
+          | None ->
+              Printf.sprintf "%s == %s" c.field_compact_name
+                (literal_to_compact c.condition_value))
+      | None -> compact_name_of_identifier id)
+  | CondQualified (cond_name, _field, _record) -> (
+      match find_condition conditions cond_name with
+      | Some c -> (
+          match integer_literal_from_string c.condition_value with
+          | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
+          | None ->
+              Printf.sprintf "%s == %s" c.field_compact_name
+                (literal_to_compact c.condition_value))
+      | None -> compact_name_of_identifier cond_name)
+  | CondContains (list, item) ->
+      Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
+        (compact_name_of_identifier item)
+  | CondContainsOp (list, op) ->
+      Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
+        (compact_of_operand declarations op)
+  | CondIn (op, arr) ->
+      Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier arr)
+        (compact_of_operand declarations op)
+  | CondNot c -> Printf.sprintf "!(%s)" (compact_of_condition declarations conditions c.node)
+  | CondAnd (a, b) ->
+      Printf.sprintf "(%s && %s)"
+        (compact_of_condition declarations conditions a.node)
+        (compact_of_condition declarations conditions b.node)
+  | CondOr (a, b) ->
+      Printf.sprintf "(%s || %s)"
+        (compact_of_condition declarations conditions a.node)
+        (compact_of_condition declarations conditions b.node)
+  | CondTrue -> "true"
+  | CondFalse -> "false"
+
+let expression_of_condition declarations conditions cond =
+  expression
+    (Cabol_common.Ast_pp.show_condition cond)
+    (compact_of_condition declarations conditions cond)
+
+let diagnostic severity loc code message = { severity; code; message; loc }
+
+let unsupported loc construct =
+  diagnostic Error loc "MIDNIGHT-LOWER-UNSUPPORTED"
+    (Printf.sprintf "MIDNIGHT-ZKIR-V1 backend does not yet lower %s." construct)
+
+let midnight_size_error loc name width actual exact =
+  let shape =
+    if exact then
+      Printf.sprintf "requires exactly %d bytes" width
+    else Printf.sprintf "is fixed at %d bytes" width
+  in
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "%s %s, but the supplied literal has %d bytes. MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values."
+       name shape actual)
+
+let validate_literal_width loc (decl : declaration) lit =
+  match bytes_width decl.value_type.compact_type with
+  | None -> []
+  | Some width ->
+      let actual = String.length lit in
+      let exact = decl.value_type.usage = Some OctetVector in
+      if actual > width || (exact && actual <> width) then
+        [ midnight_size_error loc decl.source_name width actual exact ]
+      else []
+
+let is_persistent_hash_name name =
+  String.equal (String.uppercase_ascii name) "PERSISTENT-HASH"
+
+type value_kind =
+  | KindBytes of int option
+  | KindUint
+  | KindField
+  | KindBool
+  | KindUnknown
+
+let kind_of_compact_type compact_type =
+  if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
+    KindBytes (bytes_width compact_type)
+  else if String.length compact_type >= 5 && String.sub compact_type 0 5 = "Uint<" then
+    KindUint
+  else if compact_type = "Field" then KindField
+  else if compact_type = "Boolean" then KindBool
+  else KindUnknown
+
+let figurative_low_values_identifier id =
+  match String.uppercase_ascii id with
+  | "LOW-VALUE" | "LOW-VALUES" -> true
+  | _ -> false
+
+let kind_of_operand declarations = function
+  | OpIdentifier id -> (
+      match find_decl declarations id with
+      | Some decl -> kind_of_compact_type decl.value_type.compact_type
+      | None when figurative_low_values_identifier id -> KindBytes None
+      | None -> KindUnknown)
+  | OpQualified (field, _)
+  | OpQualifiedMulti (field, _) -> (
+      match find_decl declarations field with
+      | Some decl -> kind_of_compact_type decl.value_type.compact_type
+      | None -> KindUnknown)
+  | OpArrayAccess (id, _)
+  | OpQualifiedArray (id, _, _) -> (
+      match find_decl declarations id with
+      | Some decl -> kind_of_compact_type decl.value_type.compact_type
+      | None -> KindUnknown)
+  | OpLiteral _ -> KindBytes None
+  | OpInteger _ -> KindUint
+  | OpBool _ -> KindBool
+  | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
+      KindBytes (Some 32)
+  | OpFunctionCall _ -> KindUnknown
+
+let string_of_kind = function
+  | KindBytes None -> "Bytes"
+  | KindBytes (Some n) -> Printf.sprintf "Bytes<%d>" n
+  | KindUint -> "Uint"
+  | KindField -> "Field"
+  | KindBool -> "Boolean"
+  | KindUnknown -> "unknown"
+
+let assignment_type_diagnostic loc (decl : declaration) source_kind =
+  diagnostic Error loc "MIDNIGHT-TYPE-002"
+    (Printf.sprintf
+       "Cannot assign %s source to %s, which has Compact type %s."
+       (string_of_kind source_kind) decl.source_name decl.value_type.compact_type)
+
+let validate_assignment_kind loc target_decl source_kind =
+  match target_decl with
+  | None -> []
+  | Some decl -> (
+      let target_kind = kind_of_compact_type decl.value_type.compact_type in
+      match (target_kind, source_kind) with
+      | _, KindUnknown -> []
+      | KindBytes _, KindBytes _ -> []
+      | KindUint, KindUint -> []
+      | KindField, KindField -> []
+      | KindBool, KindBool -> []
+      | KindBytes _, (KindUint | KindField | KindBool)
+      | KindUint, (KindBytes _ | KindField | KindBool)
+      | KindField, (KindBytes _ | KindUint | KindBool)
+      | KindBool, (KindBytes _ | KindUint | KindField) ->
+          [ assignment_type_diagnostic loc decl source_kind ]
+      | KindUnknown, _ -> [])
+
+let validate_assignment_type declarations loc target_decl source =
+  validate_assignment_kind loc target_decl (kind_of_operand declarations source)
+
+let arithmetic_result_kind left right =
+  match (left, right) with
+  | KindUnknown, _ | _, KindUnknown -> KindUnknown
+  | KindBool, _ | _, KindBool -> KindUnknown
+  | KindBytes _, _ | _, KindBytes _ -> KindUnknown
+  | KindField, KindField -> KindField
+  | KindUint, KindUint -> KindUint
+  | KindField, KindUint | KindUint, KindField -> KindField
+
+let rec kind_of_arithmetic_expr declarations expr =
+  match expr.node with
+  | AEOperand op -> kind_of_operand declarations op
+  | AEBinary (left, _op, right) ->
+      arithmetic_result_kind
+        (kind_of_arithmetic_expr declarations left)
+        (kind_of_arithmetic_expr declarations right)
+  | AELengthOf _ -> KindUint
+
+let arithmetic_operand_type_diagnostic loc kind =
+  diagnostic Error loc "MIDNIGHT-TYPE-003"
+    (Printf.sprintf
+       "Arithmetic expressions under MIDNIGHT-ZKIR-V1 require numeric operands, but found %s."
+       (string_of_kind kind))
+
+let validate_arithmetic_operand_kind loc kind =
+  match kind with
+  | KindBytes _ | KindBool -> [ arithmetic_operand_type_diagnostic loc kind ]
+  | KindUint | KindField | KindUnknown -> []
+
+let rec validate_arithmetic_kinds declarations loc expr =
+  match expr.node with
+  | AEOperand op ->
+      validate_arithmetic_operand_kind loc (kind_of_operand declarations op)
+  | AEBinary (left, _op, right) ->
+      validate_arithmetic_kinds declarations loc left
+      @ validate_arithmetic_kinds declarations loc right
+  | AELengthOf _ -> []
+
+let persistent_hash_arity_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-INTRINSIC-001"
+    "FUNCTION PERSISTENT-HASH requires at least one argument under MIDNIGHT-ZKIR-V1."
+
+let rec validate_operand_intrinsics loc = function
+  | OpFunctionCall (fname, args) ->
+      let current =
+        if is_persistent_hash_name fname && args = [] then
+          [ persistent_hash_arity_diagnostic loc ]
+        else []
+      in
+      current @ List.concat_map (validate_operand_intrinsics loc) args
+  | OpArrayAccess (_id, indices) ->
+      List.concat_map (validate_operand_intrinsics loc) indices
+  | OpQualifiedArray (_id, _record, indices) ->
+      List.concat_map (validate_operand_intrinsics loc) indices
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+  | OpInteger _ | OpBool _ ->
+      []
+
+let rec validate_arithmetic_intrinsics expr =
+  match expr.node with
+  | AEOperand op -> validate_operand_intrinsics expr.loc op
+  | AEBinary (left, _op, right) ->
+      validate_arithmetic_intrinsics left @ validate_arithmetic_intrinsics right
+  | AELengthOf _ -> []
+
+let rec validate_condition_intrinsics condition =
+  match condition.node with
+  | CondCompare (left, _op, right) ->
+      validate_arithmetic_intrinsics left @ validate_arithmetic_intrinsics right
+  | CondContainsOp (_list, op) ->
+      validate_operand_intrinsics condition.loc op
+  | CondIn (op, _arr) ->
+      validate_operand_intrinsics condition.loc op
+  | CondNot c -> validate_condition_intrinsics c
+  | CondAnd (a, b) | CondOr (a, b) ->
+      validate_condition_intrinsics a @ validate_condition_intrinsics b
+  | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse ->
+      []
+
+let validate_assignment_source declarations loc target_decl source =
+  match source with
+  | OpLiteral lit -> (
+      let type_diags = validate_assignment_type declarations loc target_decl source in
+      match target_decl with
+      | Some decl -> type_diags @ validate_literal_width loc decl lit
+      | None -> type_diags)
+  | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
+      (match target_decl with
+      | Some decl when decl.value_type.compact_type <> "Bytes<32>" ->
+          [
+            diagnostic Error loc "MIDNIGHT-TYPE-001"
+              (Printf.sprintf
+                 "FUNCTION PERSISTENT-HASH returns Bytes<32>, but %s has Compact type %s."
+                 decl.source_name decl.value_type.compact_type);
+          ]
+      | _ -> [])
+  | _ -> validate_assignment_type declarations loc target_decl source
+
+let validate_declaration_initializers declarations =
+  declarations
+  |> List.filter_map (fun (decl : declaration) ->
+       match decl.value with
+       | Some (OpLiteral lit) -> Some (validate_literal_width decl.loc decl lit)
+       | _ -> None)
+  |> List.concat
+
+type privacy_env = { private_values : (string, unit) Hashtbl.t }
+
+let create_privacy_env declarations =
+  let private_values = Hashtbl.create 32 in
+  declarations
+  |> List.iter (fun (decl : declaration) ->
+       if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ());
+  { private_values }
+
+let mark_private env declarations name =
+  match find_decl declarations name with
+  | Some d -> Hashtbl.replace env.private_values d.compact_name ()
+  | None -> Hashtbl.replace env.private_values (compact_name_of_identifier name) ()
+
+let operand_decl_is_private env (decl : declaration) =
+  decl.storage = Witness || Hashtbl.mem env.private_values decl.compact_name
+
+let rec operand_is_private env declarations = function
+  | OpIdentifier id -> (
+      match find_decl declarations id with
+      | Some d -> operand_decl_is_private env d
+      | None -> Hashtbl.mem env.private_values (compact_name_of_identifier id))
+  | OpQualified (field, _record) -> (
+      match find_decl declarations field with
+      | Some d -> operand_decl_is_private env d
+      | None -> Hashtbl.mem env.private_values (compact_name_of_identifier field))
+  | OpQualifiedMulti (field, _records) -> (
+      match find_decl declarations field with
+      | Some d -> operand_decl_is_private env d
+      | None -> Hashtbl.mem env.private_values (compact_name_of_identifier field))
+  | OpArrayAccess (id, indices) -> (
+      let array_private =
+        match find_decl declarations id with
+        | Some d -> operand_decl_is_private env d
+        | None -> Hashtbl.mem env.private_values (compact_name_of_identifier id)
+      in
+      array_private || List.exists (operand_is_private env declarations) indices)
+  | OpQualifiedArray (field, _record, indices) -> (
+      let array_private =
+        match find_decl declarations field with
+        | Some d -> operand_decl_is_private env d
+        | None -> Hashtbl.mem env.private_values (compact_name_of_identifier field)
+      in
+      array_private || List.exists (operand_is_private env declarations) indices)
+  | OpFunctionCall (_fname, args) ->
+      List.exists (operand_is_private env declarations) args
+  | OpLiteral _ | OpInteger _ | OpBool _ -> false
+
+let disclosure_diagnostics loc target_decl disclosure =
+  match target_decl with
+  | Some d when d.storage = Ledger && not disclosure ->
+      [
+        diagnostic Error loc "MIDNIGHT-DISCLOSURE-001"
+          (Printf.sprintf
+             "MOVE to LEDGER-STORAGE item %s must use WITH DISCLOSURE or DISCLOSE source TO target."
+             d.source_name);
+      ]
+  | Some d when d.storage <> Ledger && disclosure ->
+      [
+        diagnostic Error loc "MIDNIGHT-DISCLOSURE-002"
+          (Printf.sprintf
+             "WITH DISCLOSURE may only write to LEDGER-STORAGE; %s is %s storage."
+             d.source_name (storage_to_string d.storage));
+      ]
+  | _ -> []
+
+let display_privacy_diagnostic loc op =
+  diagnostic Error loc "MIDNIGHT-PRIVACY-001"
+    (Printf.sprintf
+       "DISPLAY may not reference witness-tainted value %s under MIDNIGHT-ZKIR-V1."
+       (Cabol_common.Ast_pp.show_operand op))
+
+let rec arithmetic_is_private env declarations expr =
+  match expr.node with
+  | AEOperand op -> operand_is_private env declarations op
+  | AEBinary (left, _op, right) ->
+      arithmetic_is_private env declarations left
+      || arithmetic_is_private env declarations right
+  | AELengthOf id -> operand_is_private env declarations (OpIdentifier id)
+
+let rec condition_is_private env declarations conditions condition =
+  match condition.node with
+  | CondCompare (left, _op, right) ->
+      arithmetic_is_private env declarations left
+      || arithmetic_is_private env declarations right
+  | CondIdentifier (id, _qualifier) | CondQualified (id, _qualifier, _) -> (
+      match find_condition conditions id with
+      | Some c -> operand_is_private env declarations (OpIdentifier c.field_name)
+      | None -> operand_is_private env declarations (OpIdentifier id))
+  | CondContains (list, item) ->
+      operand_is_private env declarations (OpIdentifier list)
+      || operand_is_private env declarations (OpIdentifier item)
+  | CondContainsOp (list, op) ->
+      operand_is_private env declarations (OpIdentifier list)
+      || operand_is_private env declarations op
+  | CondIn (op, arr) ->
+      operand_is_private env declarations op
+      || operand_is_private env declarations (OpIdentifier arr)
+  | CondNot c -> condition_is_private env declarations conditions c
+  | CondAnd (a, b) | CondOr (a, b) ->
+      condition_is_private env declarations conditions a
+      || condition_is_private env declarations conditions b
+  | CondTrue | CondFalse -> false
+
+let private_control_ledger_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-PRIVACY-002"
+    "Witness-tainted IF condition controls a LEDGER-STORAGE write. Move the public write outside private control flow or disclose an explicit public value."
+
+let rec statement_writes_ledger declarations = function
+  | Assign { target; _ } -> (
+      match find_decl_by_compact declarations target.compact with
+      | Some d -> d.storage = Ledger
+      | None -> false)
+  | If { then_body; else_body; _ } ->
+      List.exists (statement_writes_ledger declarations) then_body
+      || List.exists (statement_writes_ledger declarations) else_body
+  | Reject _ | HostCall _ | Display _ | ExitCircuit _ -> false
+
+let private_control_diagnostics declarations loc condition_private lowered =
+  if condition_private && List.exists (statement_writes_ledger declarations) lowered
+  then [ private_control_ledger_diagnostic loc ]
+  else []
+
+let mark_assignment_privacy env source_is_private target_decl =
+  if source_is_private then
+    match target_decl with
+    | Some d when d.storage = Ledger -> ()
+    | Some d -> Hashtbl.replace env.private_values d.compact_name ()
+    | None -> ()
+
+let condition_value_operand value =
+  match integer_literal_from_string value with
+  | Some n -> OpInteger n
+  | None -> OpLiteral value
+
+let lower_assignment env declarations loc source target disclosure =
+  let target_decl = decl_of_operand declarations target in
+  let source_diags =
+    validate_operand_intrinsics loc source
+    @ validate_assignment_source declarations loc target_decl source
+  in
+  let disclosure_diags = disclosure_diagnostics loc target_decl disclosure in
+  mark_assignment_privacy env (operand_is_private env declarations source) target_decl;
+  ( [ Assign
+        {
+          target = expression_of_operand declarations target;
+          source = expression_of_operand declarations source;
+          disclosure;
+          loc;
+        };
+    ],
+    source_diags @ disclosure_diags )
+
+let lower_set_condition env declarations conditions loc condition_name bool_val =
+  match find_condition conditions condition_name with
+  | Some condition ->
+      let source =
+        if bool_val then condition_value_operand condition.condition_value
+        else OpLiteral ""
+      in
+      lower_assignment env declarations loc source
+        (OpIdentifier condition.field_name) false
+  | None ->
+      lower_assignment env declarations loc (OpBool bool_val)
+        (OpIdentifier condition_name) false
+
+let handler_diagnostics loc construct on_size_error not_on_size_error =
+  match (on_size_error, not_on_size_error) with
+  | None, None -> []
+  | _ ->
+      [
+        unsupported loc
+          (construct ^ " SIZE ERROR / NOT ON SIZE ERROR handlers");
+      ]
+
+let lower_compute_assignment env declarations loc expr target_name =
+  let target = OpIdentifier target_name in
+  let target_decl = decl_of_operand declarations target in
+  let source =
+    expression
+      (Cabol_common.Ast_pp.show_arithmetic_expr expr.node)
+      (compact_of_arithmetic_expr declarations expr.node)
+  in
+  let diagnostics =
+    validate_arithmetic_intrinsics expr
+    @ validate_arithmetic_kinds declarations loc expr
+    @ validate_assignment_kind loc target_decl
+        (kind_of_arithmetic_expr declarations expr)
+    @ disclosure_diagnostics loc target_decl false
+  in
+  mark_assignment_privacy env
+    (arithmetic_is_private env declarations expr)
+    target_decl;
+  ( Assign
+      {
+        target = expression_of_operand declarations target;
+        source;
+        disclosure = false;
+        loc;
+      },
+    diagnostics )
+
+let lower_arithmetic_update env declarations loc operator source_operand target =
+  let target_decl = decl_of_operand declarations target in
+  let target_expr = expression_of_operand declarations target in
+  let source_expr = expression_of_operand declarations source_operand.node in
+  let target_kind = kind_of_operand declarations target in
+  let source_kind = kind_of_operand declarations source_operand.node in
+  let result_kind = arithmetic_result_kind target_kind source_kind in
+  let assignment_source =
+    expression
+      (Printf.sprintf "%s %s %s" target_expr.source operator source_expr.source)
+      (Printf.sprintf "(%s %s %s)" target_expr.compact operator source_expr.compact)
+  in
+  let diagnostics =
+    validate_operand_intrinsics source_operand.loc source_operand.node
+    @ validate_arithmetic_operand_kind loc target_kind
+    @ validate_arithmetic_operand_kind loc source_kind
+    @ validate_assignment_kind loc target_decl result_kind
+    @ disclosure_diagnostics loc target_decl false
+  in
+  mark_assignment_privacy env
+    (operand_is_private env declarations source_operand.node
+    || operand_is_private env declarations target)
+    target_decl;
+  ( [ Assign { target = target_expr; source = assignment_source; disclosure = false; loc } ],
+    diagnostics )
+
+let rec lower_statement env declarations conditions stmt =
+  match stmt.node with
+  | MoveStmt (src, target) ->
+      lower_assignment env declarations stmt.loc src.node target false
+  | MoveDisclosureStmt (src, target) ->
+      lower_assignment env declarations stmt.loc src.node target true
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      let condition_diags = validate_condition_intrinsics condition in
+      let condition_private =
+        condition_is_private env declarations conditions condition
+      in
+      let then_body, then_diags =
+        lower_statements env declarations conditions then_stmts
+      in
+      let else_body, else_diags =
+        match else_stmts with
+        | None -> ([], [])
+        | Some stmts -> lower_statements env declarations conditions stmts
+      in
+      let lowered =
+        [
+          If
+            {
+              condition = expression_of_condition declarations conditions condition.node;
+              then_body;
+              else_body;
+              loc = stmt.loc;
+            };
+        ]
+      in
+      ( lowered,
+        condition_diags @ then_diags @ else_diags
+        @ private_control_diagnostics declarations stmt.loc condition_private
+            (then_body @ else_body) )
+  | RejectTransactionStmt { reject_reason; reject_code } ->
+      ([ Reject { code = reject_code; reason = reject_reason; loc = stmt.loc } ], [])
+  | CallStmt c ->
+      let compact_target =
+        match c.call_target with
+        | CallLiteral s -> compact_name_of_identifier s
+        | CallIdentifier s -> compact_name_of_identifier s
+      in
+      let target =
+        match c.call_target with CallLiteral s | CallIdentifier s -> s
+      in
+      let returning =
+        Option.map
+          (fun id -> expression id (compact_name_of_identifier id))
+          c.returning
+      in
+      Option.iter (mark_private env declarations) c.returning;
+      let arg_diagnostics =
+        List.concat_map (validate_operand_intrinsics stmt.loc) c.using_params
+      in
+      ( [ HostCall { target;
+                     compact_target;
+                     args = List.map (expression_of_operand declarations) c.using_params;
+                     returning;
+                     loc = stmt.loc } ],
+        arg_diagnostics )
+  | DisplayStmt op ->
+      let diagnostics =
+        if operand_is_private env declarations op then
+          [ display_privacy_diagnostic stmt.loc op ]
+        else []
+      in
+      ([ Display { message = expression_of_operand declarations op; loc = stmt.loc } ], [])
+      |> fun (stmts, diags) ->
+      (stmts, validate_operand_intrinsics stmt.loc op @ diagnostics @ diags)
+  | ExitCircuitStmt -> ([ ExitCircuit stmt.loc ], [])
+  | AcceptStmt -> ([ ExitCircuit stmt.loc ], [])
+  | ContinueStmt -> ([], [])
+  | RejectStmt _ ->
+      ([], [ unsupported stmt.loc "Cardano REJECT; use REJECT-TRANSACTION CODE under MIDNIGHT-ZKIR-V1" ])
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+      let assignments, assignment_diags =
+        dest :: extra_dests
+        |> List.map (lower_compute_assignment env declarations stmt.loc expr)
+        |> List.split
+      in
+      ( assignments,
+        List.concat assignment_diags
+        @ handler_diagnostics stmt.loc "COMPUTE" on_size_error
+            not_on_size_error )
+  | AddStmt { source; dest; on_size_error; not_on_size_error } ->
+      let stmts, diags =
+        lower_arithmetic_update env declarations stmt.loc "+" source dest
+      in
+      ( stmts,
+        diags
+        @ handler_diagnostics stmt.loc "ADD" on_size_error not_on_size_error )
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+      let stmts, diags =
+        lower_arithmetic_update env declarations stmt.loc "-" source dest
+      in
+      ( stmts,
+        diags
+        @ handler_diagnostics stmt.loc "SUBTRACT" on_size_error
+            not_on_size_error )
+  | SetStmt (SetIndex (id, value)) ->
+      lower_assignment env declarations stmt.loc value (OpIdentifier id) false
+  | SetStmt (SetCondition (id, bool_val)) ->
+      lower_set_condition env declarations conditions stmt.loc id bool_val
+  | PerformStmt _ -> ([], [ unsupported stmt.loc "PERFORM" ])
+  | EvaluateStmt _ -> ([], [ unsupported stmt.loc "EVALUATE" ])
+  | EvaluateMatchingStmt _ -> ([], [ unsupported stmt.loc "EVALUATE MATCHING" ])
+  | MoveCorresponding _ -> ([], [ unsupported stmt.loc "MOVE CORRESPONDING" ])
+  | InspectStmt _ -> ([], [ unsupported stmt.loc "INSPECT" ])
+  | InspectReplacingStmt _ -> ([], [ unsupported stmt.loc "INSPECT REPLACING" ])
+  | ValidateStmt _ -> ([], [ unsupported stmt.loc "VALIDATE" ])
+  | AssertStmt _ -> ([], [ unsupported stmt.loc "ASSERT" ])
+  | GobackStmt _ -> ([], [ unsupported stmt.loc "GOBACK" ])
+  | StringStmt _ -> ([], [ unsupported stmt.loc "STRING" ])
+  | UnstringStmt _ -> ([], [ unsupported stmt.loc "UNSTRING" ])
+  | SearchStmt _ -> ([], [ unsupported stmt.loc "SEARCH" ])
+  | ExitPerformStmt -> ([], [ unsupported stmt.loc "EXIT PERFORM" ])
+
+and lower_statements env declarations conditions stmts =
+  List.fold_left
+    (fun (acc_stmts, acc_diags) stmt ->
+      let stmts, diags = lower_statement env declarations conditions stmt in
+      (acc_stmts @ stmts, acc_diags @ diags))
+    ([], []) stmts
+
+let missing_entry_argument_diagnostic loc entry_name name =
+  diagnostic Error loc "MIDNIGHT-ENTRY-ARG-001"
+    (Printf.sprintf
+       "ENTRY-POINT %s USING argument %s was not found in LINKAGE SECTION."
+       entry_name name)
+
+let lookup_entry_argument declarations loc entry_name name =
+  match find_decl declarations name with
+  | Some d -> (d, [])
+  | None ->
+      ( {
+          source_name = name;
+          compact_name = compact_name_of_identifier name;
+          storage = Linkage;
+          value_type = { picture = None; usage = None; compact_type = "Field" };
+          value = None;
+          loc;
+        },
+        [ missing_entry_argument_diagnostic loc entry_name name ] )
+
+let lower_entry declarations conditions entry =
+  let env = create_privacy_env declarations in
+  let body, diagnostics =
+    lower_statements env declarations conditions
+      (List.concat entry.node.entry_sentences)
+  in
+  let public_args, arg_diagnostics =
+    entry.node.entry_using
+    |> List.map (lookup_entry_argument declarations entry.loc entry.node.entry_name)
+    |> List.split
+  in
+  ( {
+      source_name = entry.node.entry_name;
+      compact_name = compact_name_of_identifier entry.node.entry_name;
+      public_args;
+      body;
+      loc = entry.loc;
+    },
+    List.concat arg_diagnostics @ diagnostics )
+
+let type_of_expression declarations expr =
+  match find_decl_by_compact declarations expr.compact with
+  | Some d -> d.value_type.compact_type
+  | None -> (
+      match expr.compact with
+      | "true" | "false" -> "Boolean"
+      | compact when String.length compact > 0 && compact.[0] = '"' -> "Bytes<32>"
+      | compact -> (
+          match int_of_string_opt compact with
+          | Some _ -> "Uint<64>"
+          | None -> "Field"))
+
+let rec host_calls_of_statement = function
+  | HostCall { target; compact_target; args; returning; loc } ->
+      [ (target, compact_target, args, returning, loc) ]
+  | If { then_body; else_body; _ } ->
+      List.concat_map host_calls_of_statement then_body
+      @ List.concat_map host_calls_of_statement else_body
+  | Assign _ | Reject _ | Display _ | ExitCircuit _ -> []
+
+let validate_witness_signatures declarations circuits =
+  let seen = Hashtbl.create 16 in
+  circuits
+  |> List.concat_map (fun c -> List.concat_map host_calls_of_statement c.body)
+  |> List.filter_map
+       (fun (target, compact_target, args, returning, loc) ->
+         let arg_types = List.map (type_of_expression declarations) args in
+         let return_type =
+           match returning with
+           | Some r -> type_of_expression declarations r
+           | None -> "[]"
+         in
+         let signature = (arg_types, return_type) in
+         match Hashtbl.find_opt seen compact_target with
+         | None ->
+             Hashtbl.add seen compact_target signature;
+             None
+         | Some previous when previous = signature -> None
+         | Some (previous_args, previous_return) ->
+             Some
+               (diagnostic Error loc "MIDNIGHT-WITNESS-001"
+                  (Printf.sprintf
+                     "Witness callback %s is called with incompatible signatures: previously (%s): %s, now (%s): %s."
+                     target
+                     (String.concat ", " previous_args)
+                     previous_return
+                     (String.concat ", " arg_types)
+                     return_type)))
+
+let lower_program program =
+  let declarations, conditions = collect_program_declarations program in
+  let circuits, diagnostics =
+    program.procedure.node.entry_points
+    |> List.map (lower_entry declarations conditions)
+    |> List.split
+  in
+  let diagnostics =
+    validate_declaration_initializers declarations
+    @ validate_witness_signatures declarations circuits
+    @ List.concat diagnostics
+  in
+  {
+    contract_name = program.identification.node.contract_id;
+    compact_name = compact_name_of_identifier program.identification.node.contract_id;
+    declarations;
+    conditions;
+    circuits;
+    diagnostics;
+  }

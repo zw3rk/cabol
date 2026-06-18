@@ -41,6 +41,8 @@ let show_usage = function
   | Comp5 -> "COMP-5"
   | Binary -> "BINARY"
   | Data -> "DATA"
+  | OctetVector -> "OCTET-VECTOR"
+  | ComputationalX -> "COMPUTATIONAL-X"
   | Blockchain bu -> show_blockchain_usage bu
 
 (** Show arithmetic operator *)
@@ -307,6 +309,9 @@ let rec show_statement = function
   | PerformStmt perform -> show_perform_stmt perform
   | MoveStmt (from, to_var) ->
       Printf.sprintf "MOVE %s TO %s" (show_operand from.node) (show_operand to_var)
+  | MoveDisclosureStmt (from, to_var) ->
+      Printf.sprintf "MOVE %s TO %s WITH DISCLOSURE"
+        (show_operand from.node) (show_operand to_var)
   | MoveCorresponding (src, dest) ->
       Printf.sprintf "MOVE CORRESPONDING %s TO %s" src dest
   | AddStmt { source; dest; _ } ->
@@ -341,6 +346,14 @@ let rec show_statement = function
         | Some m -> Printf.sprintf " BECAUSE \"%s\"" m
       in
       Printf.sprintf "REJECT%s" msg_part
+  | RejectTransactionStmt { reject_reason; reject_code } ->
+      let reason_part =
+        match reject_reason with
+        | None -> ""
+        | Some m -> Printf.sprintf "\n    BECAUSE \"%s\"" m
+      in
+      Printf.sprintf "REJECT-TRANSACTION%s\n    CODE \"%s\""
+        reason_part reject_code
   | GobackStmt ret ->
       let ret_part =
         match ret with
@@ -355,6 +368,7 @@ let rec show_statement = function
   | SetStmt s -> show_set_stmt s
   | SearchStmt s -> show_search_stmt s
   | CallStmt c -> show_call_stmt c
+  | ExitCircuitStmt -> "EXIT-CIRCUIT"
   | ExitPerformStmt -> "EXIT PERFORM"
   | ContinueStmt -> "CONTINUE"
 
@@ -601,6 +615,9 @@ let show_select_stmt = function
 let show_environment_division ed =
   let buf = Buffer.create 128 in
   Buffer.add_string buf "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n";
+  Buffer.add_string buf
+    (Printf.sprintf "COMPILER-TARGET. %s.\n"
+       (string_of_compiler_target ed.compiler_target));
   (match (ed.reference_scripts, ed.reference_inputs) with
    | [], [] -> ()
    | scripts, utxos ->
@@ -638,15 +655,20 @@ let show_linkage_record (name, _loc, entries) =
 let show_data_division dd =
   let buf = Buffer.create 256 in
   Buffer.add_string buf "DATA DIVISION.\n";
-  (* Working storage *)
-  (match dd.working_storage with
-   | [] -> ()
-   | entries ->
-       Buffer.add_string buf "WORKING-STORAGE SECTION.\n";
-       List.iter (fun e ->
-         Buffer.add_string buf (show_data_entry e.node);
-         Buffer.add_char buf '\n'
-       ) entries);
+  let show_storage_section heading entries =
+    match entries with
+    | [] -> ()
+    | entries ->
+        Buffer.add_string buf heading;
+        Buffer.add_string buf " SECTION.\n";
+        List.iter (fun e ->
+          Buffer.add_string buf (show_data_entry e.node);
+          Buffer.add_char buf '\n'
+        ) entries
+  in
+  show_storage_section "WORKING-STORAGE" dd.working_storage;
+  show_storage_section "LEDGER-STORAGE" dd.ledger_storage;
+  show_storage_section "WITNESS-STORAGE" dd.witness_storage;
   (* Linkage section *)
   (match dd.linkage_records with
    | [] -> ()
@@ -1430,10 +1452,24 @@ let show_verification_division vd =
            (List.map (fun t -> show_blaster_theorem t.node) theorems))
 
 (** Show procedure division *)
+let show_entry_point ep =
+  let using_part =
+    match ep.entry_using with
+    | [] -> ""
+    | args -> " USING " ^ String.concat " " args
+  in
+  match ep.entry_sentences with
+  | [] -> Printf.sprintf "ENTRY-POINT %s%s." ep.entry_name using_part
+  | sents ->
+      Printf.sprintf "ENTRY-POINT %s%s.\n    %s"
+        ep.entry_name using_part
+        (String.concat "\n    " (List.map show_sentence sents))
+
 let show_procedure_division pd =
+  let paragraphs = List.map (fun p -> show_paragraph p.node) pd.paragraphs in
+  let entry_points = List.map (fun e -> show_entry_point e.node) pd.entry_points in
   Printf.sprintf "PROCEDURE DIVISION.\n%s"
-    (String.concat "\n\n"
-       (List.map (fun p -> show_paragraph p.node) pd.paragraphs))
+    (String.concat "\n\n" (paragraphs @ entry_points))
 
 (** Show identification division.
     Values that the parser expects as STRING_LITERAL are quoted. *)
@@ -1464,15 +1500,21 @@ let show_identification_division id =
     | None -> sections
     | Some p -> Printf.sprintf "MINTING-POLICY-OF \"%s\"." p :: sections
   in
-  (* Add SCRIPT-PURPOSE if non-default (Minting) *)
+  (* Preserve explicit SCRIPT-PURPOSE, but keep the legacy SPENDING
+     default omitted when it was not written in source. *)
   let sections =
-    match id.script_purpose with
-    | Minting    -> Printf.sprintf "SCRIPT-PURPOSE. MINTING."    :: sections
-    | Certifying -> Printf.sprintf "SCRIPT-PURPOSE. CERTIFYING." :: sections
-    | Rewarding  -> Printf.sprintf "SCRIPT-PURPOSE. REWARDING."  :: sections
-    | Voting     -> Printf.sprintf "SCRIPT-PURPOSE. VOTING."     :: sections
-    | Proposing  -> Printf.sprintf "SCRIPT-PURPOSE. PROPOSING."  :: sections
-    | Spending -> sections  (* Default — parser assumes Spending if omitted *)
+    if id.script_purpose_declared || id.script_purpose <> Spending then
+      let purpose =
+        match id.script_purpose with
+        | Spending -> "SPENDING"
+        | Minting -> "MINTING"
+        | Certifying -> "CERTIFYING"
+        | Rewarding -> "REWARDING"
+        | Voting -> "VOTING"
+        | Proposing -> "PROPOSING"
+      in
+      Printf.sprintf "SCRIPT-PURPOSE. %s." purpose :: sections
+    else sections
   in
   Printf.sprintf "IDENTIFICATION DIVISION.\n%s"
     (String.concat "\n" (List.rev sections))

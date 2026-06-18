@@ -1,0 +1,518 @@
+# CABOL Property-Based Testing Design
+
+> Last updated: 2026-06-18
+
+This document specifies the intended property-based testing framework
+for CABOL. It extends the existing QCheck corpus properties into a
+target-aware system that can test generated CABOL source, generated
+ledger/witness scenarios, shrinking, replay, and future backend parity.
+
+The source-level syntax in this document is a design target. It is not
+implemented by the parser at the time this document is written.
+
+## Current State
+
+CABOL already has a small property suite in
+`test/property/test_compiler_properties.ml`. It samples existing
+`test/contracts/*.cabol` files and checks:
+
+- compile determinism;
+- optimizer idempotence at O1, O2, and O3;
+- corpus totality through the compile pipeline.
+
+That suite is useful and should stay. It is not a complete property
+testing framework because it does not generate new programs, shrink
+failures, replay minimized sources, or test source-level semantic
+properties against independent oracles.
+
+## Goals
+
+The framework should catch bugs that fixed examples and golden tests
+miss:
+
+- parser and validation edge cases across generated source shapes;
+- mutable-state leaks in fresh-name counters and source-map state;
+- non-fixpoint optimizer rewrites;
+- arithmetic, branch, and loop semantic mismatches;
+- Cardano UPLC accept/reject regressions under `pluc`;
+- Midnight privacy-flow regressions around witnesses and disclosure;
+- cross-target drift for the pure source subset shared by Cardano and
+  Midnight.
+
+Property tests are off-chain verification metadata. They must never
+change generated UPLC, Compact, ZKIR, keys, or on-chain semantics.
+
+## Architecture
+
+The framework has four layers.
+
+1. **Corpus properties**
+
+   Keep the existing QCheck corpus sampler as the smoke layer. It is
+   cheap, exercises real contracts, and guards deterministic codegen.
+
+2. **Generated typed model**
+
+   Generate an internal, typed CABOL model rather than raw strings.
+   The model is pretty-printed to CABOL source and then passed through
+   the real parser. This prevents the generator from spending most of
+   its time producing syntax that cannot possibly validate.
+
+3. **Semantic oracles**
+
+   For a pure deterministic subset, evaluate the generated model with a
+   small interpreter and compare that result against compiled execution.
+   For `CARDANO-UPLC-V3`, execution uses `pluc` when available. For
+   `MIDNIGHT-ZKIR-V1`, execution uses generated Compact/managed
+   contract artifacts when the Midnight toolchain is available.
+
+4. **Source-level properties**
+
+   Contracts may carry property declarations in a
+   `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION`. The compiler
+   ignores this section for normal artifact generation. Property
+   commands consume it to generate tests.
+
+## Generated Program Model
+
+The first generated subset should be deliberately small:
+
+- scalar numeric fields;
+- fixed-width alphanumeric fields;
+- `OCTET-VECTOR LENGTH N` fields;
+- `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`;
+- `IF` / `ELSE`;
+- simple `EVALUATE`;
+- statically bounded `PERFORM`;
+- explicit success or rejection.
+
+Excluded from the first generated subset:
+
+- Cardano V3 `ScriptContext` destructuring;
+- unbounded maps and lists;
+- cryptographic signature builtins;
+- COPY/REPLACE;
+- source maps;
+- paragraph control flow beyond simple bounded loops.
+
+The generator must preserve these invariants:
+
+- every generated identifier is declared exactly once;
+- every operand is type-compatible with its destination;
+- every loop has a static bound;
+- every generated program has an observable result;
+- every generated Midnight ledger write either uses disclosure or is
+  generated as an intentionally invalid privacy-flow case.
+
+## Shrinking and Replay
+
+Every failing property should print enough information to reproduce it:
+
+- property name;
+- random seed;
+- compiler target;
+- optimization level;
+- minimized CABOL source;
+- entry point and generated inputs;
+- source span of the failing assertion or diagnostic;
+- generated artifact path when artifacts were kept.
+
+Environment controls:
+
+- `CABOL_PROP_SEED=<seed>` replays one seed;
+- `CABOL_PROP_KEEP=1` keeps generated sources and artifacts;
+- `CABOL_PROP_LONG=1` enables slow tests;
+- `CABOL_PROP_TOOLING=1` requires optional external tools instead of
+  skipping their checks.
+
+Shrinkers should preserve well-typedness:
+
+- delete statements when their outputs are unused;
+- replace binary expressions by operands;
+- shrink numeric literals toward `0`, `1`, and `-1`;
+- shrink byte vectors by reducing changed bytes toward zero;
+- remove unused declarations after statement shrinking;
+- shrink property scenarios before shrinking the contract body.
+
+## Target-Aware Profiles
+
+### Shared Pure Profile
+
+This profile contains source constructs with the same meaning under
+Cardano and Midnight:
+
+- fixed-width scalar data;
+- deterministic intrinsic functions;
+- arithmetic and comparison;
+- bounded control flow;
+- explicit failure codes.
+
+The shared pure profile supports cross-target equivalence testing.
+
+### Cardano Profile
+
+This profile uses `COMPILER-TARGET. CARDANO-UPLC-V3.` and may generate:
+
+- Plutus V3 script purposes;
+- Cardano linkage records;
+- `VALIDATE`, `ASSERT`, `SELECT`, and UPLC-backed `FUNCTION` calls;
+- `pluc` input scenarios.
+
+### Midnight Profile
+
+This profile uses `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` and may generate:
+
+- `LEDGER-STORAGE SECTION`;
+- `WITNESS-STORAGE SECTION`;
+- `ENTRY-POINT` definitions;
+- witness callback scenarios;
+- `MOVE ... WITH DISCLOSURE`;
+- rejected privacy-flow programs for negative testing.
+
+### Invalid Profiles
+
+Invalid generators should deliberately produce:
+
+- missing or unknown `COMPILER-TARGET`;
+- Cardano-only constructs under `MIDNIGHT-ZKIR-V1`;
+- Midnight-only constructs under `CARDANO-UPLC-V3`;
+- witness-tainted values moved to ledger state without disclosure;
+- witness-tainted `IF` conditions that guard ledger writes;
+- `DISPLAY` of witness-tainted values;
+- oversized literals and runtime inputs for fixed-width fields.
+
+## Source-Level Property Syntax
+
+Property declarations live under `VERIFICATION DIVISION`:
+
+```cobol
+       VERIFICATION DIVISION.
+       PROPERTY-TESTING SECTION.
+
+       PROPERTY NAME.
+           GENERATE X AS PIC 9(4).
+           INITIAL LEDGER SOME-FIELD FROM VALUE 0.
+           WITNESS SECRET-KEY FROM X.
+           RUN ENTRY-POINT SOME-CIRCUIT USING X.
+           EXPECT ACCEPTS.
+       END-PROPERTY.
+```
+
+Design rules:
+
+- property declarations are ignored by normal `compile`;
+- property declarations are consumed by property-test commands;
+- property names must be stable and unique per contract;
+- generators must be typed;
+- `EXPECT REJECTS CODE "..."` matches structured reject codes, not
+  free-form reason strings;
+- `EXPECT INPUT-ERROR CODE "..."` matches local scenario, witness, or
+  circuit-input generation diagnostics before contract execution;
+- `FUNCTION` calls in `EXPECT` clauses must be deterministic and
+  side-effect free.
+
+## Intrinsics and Calls
+
+Use COBOL-85 style intrinsic functions for deterministic computation:
+
+```cobol
+MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+    TO DERIVED-KEY.
+```
+
+`PERSISTENT-HASH` is intentionally an intrinsic `FUNCTION`, not
+`CALL "PERSISTENT-HASH"`. The property oracle can evaluate deterministic
+functions directly, shrink them as pure expressions, and compare their
+results across targets. Modeling the hash as a host call would obscure
+that purity and force every property scenario to bind a fake callback.
+
+Generated properties must not produce this older sketch form:
+
+```cobol
+CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
+    RETURNING DERIVED-KEY.
+```
+
+For `MIDNIGHT-ZKIR-V1`, that is a target error. The generator should
+emit the `FUNCTION` spelling, and invalid-profile tests may deliberately
+emit the `CALL` spelling only when expecting the corresponding
+diagnostic.
+
+Use `CALL` for effectful or host-provided operations:
+
+```cobol
+CALL "GET-LOCAL-WITNESS"
+    RETURNING SECRET-KEY.
+```
+
+This distinction matters for properties. Intrinsic `FUNCTION` calls can
+be evaluated by the oracle. Host `CALL`s require a scenario binding.
+
+## Type Sugar in Generated Sources
+
+Generated CABOL should prefer canonical PIC/USAGE forms when a test is
+about type checking, and may use sugar when the test is about ordinary
+contract behavior. The sugar must expand exactly:
+
+| Generated spelling | Canonical form | Generator invariant |
+| --- | --- | --- |
+| `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | generated value has exactly `N` bytes |
+| `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated value is below the backend field modulus |
+
+The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
+element. A byte vector and a field scalar have different shrinking,
+range-checking, and equality semantics even when both are commonly
+serialized as 32 bytes.
+
+Rejected generator assumption:
+
+```text
+OCTET-VECTOR LENGTH 32  ==  ZK-FIELD-ELEMENT
+```
+
+That equivalence is false. `OCTET-VECTOR LENGTH 32` shrinks as bytes and
+is checked for exact length. `ZK-FIELD-ELEMENT` shrinks as a scalar and
+is checked against the backend field modulus.
+
+## Fixed-Width and Truncation Policy
+
+Blockchain targets must not silently truncate values.
+
+For generated properties:
+
+- a compile-time literal wider than its declared field is a compile
+  error;
+- a generated runtime input wider than its declared field is a scenario
+  generation error;
+- for `MIDNIGHT-ZKIR-V1`, an external entry-point argument or witness
+  wider than the declared field is a local circuit-input generation
+  error before proof construction;
+- `OCTET-VECTOR LENGTH N` requires exact length unless an explicit
+  padding or truncation intrinsic is used;
+- `PIC X(N)` may define padding for shorter values, but never silent
+  truncation for longer values;
+- `MOVE source TO fixed-width-target`, including `MOVE ... WITH
+  DISCLOSURE`, is modeled as a checked assignment, not a truncating
+  COBOL move.
+
+Example diagnostic:
+
+```text
+privacy_bulletin_board.cabol:42:16:
+  error [MIDNIGHT-SIZE-001]:
+  PASSING-MESSAGE is PIC X(64), but caller supplied 100 bytes.
+  MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values.
+```
+
+In property terms, a 100-byte value passed to a `PIC X(64)` entry-point
+argument is an input-generation failure before proof construction. The
+harness should assert a local diagnostic such as `MIDNIGHT-SIZE-001`,
+not an on-chain rejection.
+
+The property harness should classify size failures by phase:
+
+| Generated case | Expected property result |
+| --- | --- |
+| overwide source literal in the generated contract | compile diagnostic |
+| overwide scenario input for a linkage field | input-generation diagnostic |
+| overwide witness value returned by a witness binding | local proof-setup diagnostic |
+| explicit public verifier failure after proof generation | rejection diagnostic |
+
+The first three cases must not be modeled as `EXPECT REJECTS`, because
+no on-chain verifier has run.
+
+## Illustrative Contract Property Example
+
+This example shows the intended source-level test surface for a
+Midnight privacy-preserving bulletin board. It is intentionally verbose:
+the goal is to make generated properties inspectable by a CABOL author.
+
+```cobol
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID.            PRIVACY-BULLETIN-BOARD.
+
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET.       MIDNIGHT-ZKIR-V1.
+
+       DATA DIVISION.
+
+       WORKING-STORAGE SECTION.
+       01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                                  VALUE "bboard:pk:".
+
+       LEDGER-STORAGE SECTION.
+       01  BOARD-PUBLIC-STATE.
+           05  BOARD-STATUS        PIC 9 VALUE 0.
+               88  STATUS-VACANT   VALUE 0.
+               88  STATUS-OCCUPIED VALUE 1.
+           05  CURRENT-MESSAGE     PIC X(64) VALUE SPACES.
+           05  AUTHOR-PUBLIC-KEY   OCTET-VECTOR LENGTH 32.
+
+       WITNESS-STORAGE SECTION.
+       01  LOCAL-USER-SECRETS.
+           05  SECRET-KEY          OCTET-VECTOR LENGTH 32.
+           05  DERIVED-KEY         OCTET-VECTOR LENGTH 32.
+
+       LINKAGE SECTION.
+       01  POST-INPUTS.
+           05  PASSING-MESSAGE     PIC X(64).
+
+       PROCEDURE DIVISION.
+
+       ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+           IF NOT STATUS-VACANT
+               REJECT-TRANSACTION
+                   BECAUSE "BOARD IS OCCUPIED"
+                   CODE "BB-POST-001"
+           END-IF.
+
+           CALL "GET-LOCAL-WITNESS"
+               RETURNING SECRET-KEY.
+
+           MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+               TO DERIVED-KEY.
+
+           MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+           MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+           MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+           EXIT-CIRCUIT.
+
+       ENTRY-POINT CLEAR-MESSAGE.
+           IF NOT STATUS-OCCUPIED
+               REJECT-TRANSACTION
+                   BECAUSE "BOARD IS VACANT"
+                   CODE "BB-CLEAR-001"
+           END-IF.
+
+           CALL "GET-LOCAL-WITNESS"
+               RETURNING SECRET-KEY.
+
+           MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+               TO DERIVED-KEY.
+
+           IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY
+               REJECT-TRANSACTION
+                   BECAUSE "NOT THE AUTHOR"
+                   CODE "BB-AUTH-001"
+           END-IF.
+
+           MOVE 0 TO BOARD-STATUS WITH DISCLOSURE.
+           MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE.
+           MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+           EXIT-CIRCUIT.
+
+       VERIFICATION DIVISION.
+       PROPERTY-TESTING SECTION.
+
+       PROPERTY POST-ON-VACANT-BOARD-OCCUPIES-BOARD.
+           GENERATE MSG AS PIC X(64).
+           GENERATE SK  AS OCTET-VECTOR LENGTH 32.
+
+           INITIAL LEDGER BOARD-STATUS FROM VALUE 0.
+           INITIAL LEDGER CURRENT-MESSAGE FROM SPACES.
+           INITIAL LEDGER AUTHOR-PUBLIC-KEY FROM LOW-VALUES.
+
+           WITNESS SECRET-KEY FROM SK.
+
+           RUN ENTRY-POINT POST-MESSAGE USING MSG.
+
+           EXPECT ACCEPTS.
+           EXPECT LEDGER BOARD-STATUS EQUAL TO 1.
+           EXPECT LEDGER CURRENT-MESSAGE EQUAL TO MSG.
+           EXPECT LEDGER AUTHOR-PUBLIC-KEY
+               EQUAL TO FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK).
+       END-PROPERTY.
+
+       PROPERTY POST-ON-OCCUPIED-BOARD-REJECTS.
+           GENERATE MSG AS PIC X(64).
+           GENERATE SK  AS OCTET-VECTOR LENGTH 32.
+           GENERATE PK  AS OCTET-VECTOR LENGTH 32.
+
+           INITIAL LEDGER BOARD-STATUS FROM VALUE 1.
+           INITIAL LEDGER CURRENT-MESSAGE FROM SPACES.
+           INITIAL LEDGER AUTHOR-PUBLIC-KEY FROM PK.
+
+           WITNESS SECRET-KEY FROM SK.
+
+           RUN ENTRY-POINT POST-MESSAGE USING MSG.
+
+           EXPECT REJECTS CODE "BB-POST-001".
+       END-PROPERTY.
+
+      * This property tests the entry-point input adapter. The 100-byte
+      * value is not silently moved into PIC X(64); local circuit-input
+      * generation fails before proof construction.
+       PROPERTY OVERSIZED-POST-INPUT-FAILS-LOCALLY.
+           GENERATE TOO-LONG-MESSAGE AS PIC X(100).
+           GENERATE SK               AS OCTET-VECTOR LENGTH 32.
+
+           INITIAL LEDGER BOARD-STATUS FROM VALUE 0.
+           WITNESS SECRET-KEY FROM SK.
+
+           RUN ENTRY-POINT POST-MESSAGE USING TOO-LONG-MESSAGE.
+
+           EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001".
+       END-PROPERTY.
+
+       PROPERTY CLEAR-REQUIRES-AUTHOR-SECRET.
+           GENERATE OWNER-SK    AS OCTET-VECTOR LENGTH 32.
+           GENERATE ATTACKER-SK AS OCTET-VECTOR LENGTH 32
+               WHERE ATTACKER-SK NOT EQUAL OWNER-SK.
+
+           INITIAL LEDGER BOARD-STATUS FROM VALUE 1.
+           INITIAL LEDGER CURRENT-MESSAGE FROM SPACES.
+           INITIAL LEDGER AUTHOR-PUBLIC-KEY
+               FROM FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, OWNER-SK).
+
+           WITNESS SECRET-KEY FROM ATTACKER-SK.
+
+           RUN ENTRY-POINT CLEAR-MESSAGE.
+
+           EXPECT REJECTS CODE "BB-AUTH-001".
+       END-PROPERTY.
+
+       END CONTRACT PRIVACY-BULLETIN-BOARD.
+```
+
+## Test Commands
+
+The future Makefile surface should be:
+
+- `make test-property` - fast generator, parser, validation, and corpus
+  properties;
+- `make test-property-pluc` - Cardano execution properties requiring
+  `pluc`;
+- `make test-property-midnight` - Midnight artifact and managed-contract
+  properties requiring the Compact toolchain;
+- `make test-property-long` - high-count local or nightly run.
+
+Optional tools should skip gracefully in the default test suite and fail
+strictly only in explicit tool-required targets.
+
+## Acceptance Criteria
+
+The framework is complete enough for v1 when:
+
+- existing corpus properties still pass;
+- generated valid programs parse, validate, compile, and shrink;
+- invalid generated programs fail with precise source spans;
+- replay by seed reproduces a minimized failure;
+- the pure subset has an interpreter oracle;
+- Cardano properties can compare against `pluc`;
+- Midnight properties can check privacy-flow success and failure;
+- source-level property declarations can be ignored by normal compile
+  and consumed by the property harness.
+
+## References
+
+- Current in-tree property suite:
+  `test/property/test_compiler_properties.ml`
+- Cross-language QCheck suite:
+  `test/equivalence/test_equivalence.ml`
+- Midnight Compact explicit disclosure:
+  <https://docs.midnight.network/compact/reference/explicit-disclosure>
+- Midnight Compact contract/witness model:
+  <https://docs.midnight.network/compact/reference/writing>

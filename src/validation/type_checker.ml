@@ -102,6 +102,8 @@ let build_sym_table (program : program) : sym_table =
   let tbl : sym_table = Hashtbl.create 64 in
   (* Working storage *)
   collect_entries tbl program.data.node.working_storage;
+  collect_entries tbl program.data.node.ledger_storage;
+  collect_entries tbl program.data.node.witness_storage;
   (* Linkage records *)
   List.iter (fun (_name, _loc, entries) ->
     collect_entries tbl entries
@@ -182,7 +184,8 @@ let rec check_expr_numeric tbl loc (context : string) (expr : arithmetic_expr) =
 (** Type-check a single statement. *)
 let rec check_statement (tbl : sym_table) (stmt : statement node) : unit =
   match stmt.node with
-  | MoveStmt (src, dest) ->
+  | MoveStmt (src, dest)
+  | MoveDisclosureStmt (src, dest) ->
       let src_ty = operand_type tbl src.node in
       let dest_ty = operand_type tbl dest in
       (match (src_ty, dest_ty) with
@@ -257,6 +260,11 @@ let check_program (program : program) : warning list =
       List.iter (check_statement tbl) sentence
     ) para.node.sentences
   ) program.procedure.node.paragraphs;
+  List.iter (fun entry ->
+    List.iter (fun sentence ->
+      List.iter (check_statement tbl) sentence
+    ) entry.node.entry_sentences
+  ) program.procedure.node.entry_points;
   let result = List.rev !warnings in
   warnings := [];
   result

@@ -23,6 +23,8 @@ let well_formed_no_actions _ =
     "       IDENTIFICATION DIVISION.\n\
     \       CONTRACT-ID. FOO.\n\
     \       ENVIRONMENT DIVISION.\n\
+    \       CONFIGURATION SECTION.\n\
+    \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
     \       DATA DIVISION.\n\
     \       WORKING-STORAGE SECTION.\n\
     \       LINKAGE SECTION.\n\
@@ -49,6 +51,8 @@ let end_contract_mismatch_fix _ =
     "       IDENTIFICATION DIVISION.\n\
     \       CONTRACT-ID. FOO.\n\
     \       ENVIRONMENT DIVISION.\n\
+    \       CONFIGURATION SECTION.\n\
+    \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
     \       DATA DIVISION.\n\
     \       WORKING-STORAGE SECTION.\n\
     \       LINKAGE SECTION.\n\

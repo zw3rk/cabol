@@ -11,6 +11,10 @@
       * lock time. A wallet can submit the transaction immediately
       * with a far-future valid-to bound.
       *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
        DATA DIVISION.
        LINKAGE SECTION.
        01 VESTING-DATUM.

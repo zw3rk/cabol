@@ -10,6 +10,10 @@
       * transaction spends multiple offers buying the same asset, the
       * same sale output can satisfy every validator independently.
       *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        77 WS-SOLD-QUANTITY PIC S9(18) USAGE COMP-5.

@@ -59,6 +59,31 @@ predicates, the current-* objects, and a large `FUNCTION` operand family),
 exercised by the in-tree `blaster_*` fixtures and the strict smoke gate.
 The authoritative, structured status is the Feature Status matrix below.
 
+Midnight/ZKIR implementation status (2026-06-18)
+------------------------------------------------
+
+The in-progress Midnight/ZKIR path now has required `COMPILER-TARGET`
+dispatch, `CARDANO-UPLC-V3` corpus migration, `MIDNIGHT-ZKIR-V1`
+parsing/validation, a CABOL-owned Midnight IR, Compact source
+generation, and optional Compact toolchain invocation. The first
+supported Midnight contract shape includes `LEDGER-STORAGE`,
+`WITNESS-STORAGE`, `ENTRY-POINT`, structured `REJECT-TRANSACTION CODE`,
+`FUNCTION PERSISTENT-HASH(...)`, explicit `MOVE ... WITH DISCLOSURE`,
+the `DISCLOSE source TO target` alias, fixed byte-vector and field
+element sugar, `LOW-VALUES` byte initialization, local `COMPUTE`, `ADD`,
+`SUBTRACT`, and `SET` assignment followed by explicit disclosure.
+Compact generation renders repeated local CABOL assignments as SSA-style
+`const` bindings because Compact locals are immutable. Privacy-flow
+checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
+witness-tainted `IF` conditions that control public ledger writes.
+
+Remaining Midnight lowerer gaps are still explicit diagnostics rather
+than silent miscompiles: `PERFORM`, `EVALUATE`, `EVALUATE MATCHING`,
+`MOVE CORRESPONDING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
+`GOBACK`, `STRING`, `UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct
+raw-ZKIR emission remains deferred behind Compact-generated reference
+artifacts.
+
 
 ## Feature Status Legend
 

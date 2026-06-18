@@ -16,6 +16,10 @@ SCRIPT-PURPOSE. SPENDING.
 * ASSET-COUNT are real tokens inside theorem bodies, so the grouping `(`
 * can no longer be confused with a CABOL array-access operand).
 
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+
 DATA DIVISION.
 LINKAGE SECTION.
 01 VESTING-DATUM.

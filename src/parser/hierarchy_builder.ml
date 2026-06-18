@@ -66,4 +66,6 @@ let process_linkage_record (name, loc, entries) =
 let process_data_division data_div =
   { linkage_records = List.map process_linkage_record data_div.linkage_records;
     working_storage = build_hierarchy data_div.working_storage;
+    ledger_storage = build_hierarchy data_div.ledger_storage;
+    witness_storage = build_hierarchy data_div.witness_storage;
   }

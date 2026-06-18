@@ -69,6 +69,8 @@ type usage =
   | Comp5 
   | Binary
   | Data
+  | OctetVector
+  | ComputationalX
   | Blockchain of blockchain_usage  (** New blockchain-specific types *)
 
 (** Arithmetic operators *)
@@ -196,6 +198,7 @@ type statement =
         for PIC S9/COMP-5, no-op for MAP-OF / data-bound names). *)
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
+  | MoveDisclosureStmt of operand node * operand
   | MoveCorresponding of identifier * identifier (* src_record, dest_record *)
   | AddStmt of {
       source : operand node;
@@ -236,6 +239,10 @@ type statement =
   | ValidateStmt of validate_type
   | AssertStmt of assert_type
   | RejectStmt of literal option
+  | RejectTransactionStmt of {
+      reject_reason : literal option;
+      reject_code : literal;
+    }
   | GobackStmt of operand option (* GOBACK RETURNING value *)
   | AcceptStmt (* ACCEPT TRANSACTION *)
   | DisplayStmt of operand (* DISPLAY for debugging *)
@@ -244,6 +251,7 @@ type statement =
   | SetStmt of set_stmt
   | SearchStmt of search_stmt
   | CallStmt of call_stmt
+  | ExitCircuitStmt
   | ExitPerformStmt
     (** EXIT PERFORM — terminate the innermost enclosing PERFORM
         loop. Currently lowered to a no-op at CPS level; see
@@ -401,6 +409,13 @@ type sentence = statement node list
 type paragraph = { name : identifier; sentences : sentence list }
 (** Paragraph *)
 
+type entry_point = {
+  entry_name : identifier;
+  entry_using : identifier list;
+  entry_sentences : sentence list;
+}
+(** Midnight exported circuit entry point. *)
+
 (** Named byte constant kinds. *)
 type select_bytes_kind =
   | SelectPolicyId
@@ -448,6 +463,11 @@ type script_purpose =
   | Voting     (* ScriptInfo Constr 4: Conway voting validator *)
   | Proposing  (* ScriptInfo Constr 5: Conway proposing validator *)
 
+(** Compiler target determines the host ledger / artifact backend. *)
+type compiler_target =
+  | CardanoUplcV3
+  | MidnightZkirV1
+
 type identification_division = {
   contract_id : identifier;
   author : identifier option;
@@ -456,10 +476,15 @@ type identification_division = {
   contract_hash : literal option;
   minting_policy : literal option;
   script_purpose : script_purpose;  (* Plutus V3 script purpose *)
+  script_purpose_declared : bool;
+      (* True when SCRIPT-PURPOSE appeared explicitly in source. Midnight
+         validation uses this to reject Cardano-only source without losing
+         the existing Cardano default of SPENDING. *)
 }
 (** IDENTIFICATION DIVISION *)
 
 type environment_division = {
+  compiler_target : compiler_target;
   decimal_point_is_comma : bool;
   reference_scripts : select_stmt list;
   reference_inputs : select_stmt list;
@@ -468,12 +493,17 @@ type environment_division = {
 
 type data_division = {
   working_storage : data_entry node list;
+  ledger_storage : data_entry node list;
+  witness_storage : data_entry node list;
   (* Store linkage records as a list of (name, location, entries) *)
   linkage_records : (string * loc * data_entry node list) list;
 }
 (** DATA DIVISION *)
 
-type procedure_division = { paragraphs : paragraph node list }
+type procedure_division = {
+  paragraphs : paragraph node list;
+  entry_points : entry_point node list;
+}
 (** PROCEDURE DIVISION *)
 
 type blaster_theorem = {
@@ -736,7 +766,13 @@ let string_of_usage = function
   | Comp5 -> "COMP-5"
   | Binary -> "BINARY"
   | Data -> "DATA"
+  | OctetVector -> "OCTET-VECTOR"
+  | ComputationalX -> "COMPUTATIONAL-X"
   | Blockchain bu -> string_of_blockchain_usage bu
+
+let string_of_compiler_target = function
+  | CardanoUplcV3 -> "CARDANO-UPLC-V3"
+  | MidnightZkirV1 -> "MIDNIGHT-ZKIR-V1"
 
 let string_of_arithmetic_op = function
   | Add -> "+"
