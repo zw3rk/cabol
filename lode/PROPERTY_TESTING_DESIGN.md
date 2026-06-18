@@ -129,10 +129,16 @@ The generator must preserve these invariants:
 - every generated identifier is declared exactly once;
 - every operand is type-compatible with its destination;
 - byte-vector and scalar-field values keep distinct generated types;
+- syntactic sugar is expanded to the same canonical type the compiler
+  sees, while the generator still remembers the source intent for
+  diagnostics and shrinking;
 - every loop has a static bound;
 - every generated program has an observable result;
 - every generated Midnight ledger write either uses disclosure or is
-  generated as an intentionally invalid privacy-flow case.
+  generated as an intentionally invalid privacy-flow case;
+- overwide invalid-profile inputs are kept overwide until the target
+  input adapter or proof setup classifies them; they must not be
+  pre-truncated by the generator.
 
 ## Shrinking and Replay
 
@@ -347,6 +353,18 @@ procedure `MOVE`. It must not synthesize a host callback for that hash
 or rewrite property expectations into `CALL "PERSISTENT-HASH"` fixtures
 except in an explicit invalid-profile case.
 
+Initial property-oracle signature:
+
+| Intrinsic | Oracle treatment | Generated type |
+| --- | --- | --- |
+| `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` | pure deterministic expression, evaluated without witness callback plumbing | `OCTET-VECTOR LENGTH 32` |
+
+This is also the shrinker rule: a failing property may simplify the
+arguments to the intrinsic, but it must keep the source as a
+`FUNCTION PERSISTENT-HASH(...)` expression. Rewriting it to a `CALL`
+would change the source category from pure expression to host operation
+and produce the wrong diagnostic.
+
 ## Type Sugar in Generated Sources
 
 Generated CABOL should prefer canonical PIC/USAGE forms when a test is
@@ -427,6 +445,16 @@ artifacts, but they do not share generators, range checks, or shrinkers.
 Shrinking a 32-byte preimage by interpreting it as a scalar field element
 is a property-test bug, not an optimization.
 
+Canonicalization rule for generated models:
+
+```text
+OCTET-VECTOR LENGTH N  =>  PIC X(N) USAGE IS OCTET-VECTOR
+ZK-FIELD-ELEMENT       =>  PIC 9(78) USAGE IS COMPUTATIONAL-X
+```
+
+The first rule is byte storage. The second rule is scalar-field storage.
+They are not two spellings for the same generated domain.
+
 ## Disclosure Forms in Generated Sources
 
 Generated positive examples should prefer:
@@ -456,6 +484,17 @@ The disclosure alias is source sugar only. After parsing, both valid
 forms should test the same checked disclosure assignment; no property
 should expect different behavior from `MOVE source TO target WITH
 DISCLOSURE` and `DISCLOSE source TO target`.
+
+For valid generated sources, both disclosure spellings normalize to the
+same model node:
+
+```text
+DisclosureMove(source, target)
+```
+
+The invalid `DISCLOSE target FROM source` form must remain an invalid
+profile case. The shrinker must not "repair" it by swapping operands,
+because that loses the diagnostic being tested.
 
 ## Fixed-Width and Truncation Policy
 

@@ -95,6 +95,17 @@ Conformance checks from this review:
   It must not be represented as a truncating move and must not be
   reported as an on-chain rejection.
 
+Implementation consequence: examples, generators, and diagnostics should
+not carry both draft spellings forward as if they were alternatives.
+The compiler may accept multiple positive surface forms only when they
+normalize to the same unambiguous AST node. For v1, that means
+`MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target`
+normalize to a checked disclosure move. It does not mean
+`CALL "PERSISTENT-HASH"` normalizes to `FUNCTION PERSISTENT-HASH(...)`,
+and it does not mean `DISCLOSE target FROM source` is a tolerated
+legacy spelling. Those older forms are negative-test inputs with
+actionable fix-it diagnostics.
+
 ## Target Names
 
 Every CABOL source file must declare its compiler target in the
@@ -234,6 +245,26 @@ type must be visible to later compiler phases, the property-test
 generator, and shrinkers. That prevents the testing infrastructure from
 shrinking a byte preimage as a field scalar or accepting a field element
 without a modulus check.
+
+The desugaring is source sugar over CABOL storage declarations, not a
+backend coercion. In particular, `OCTET-VECTOR LENGTH N` is equivalent
+to a fixed byte field with byte-vector usage:
+
+```text
+OCTET-VECTOR LENGTH N  =>  PIC X(N) USAGE IS OCTET-VECTOR
+```
+
+Only field-element sugar expands to the backend scalar representation:
+
+```text
+ZK-FIELD-ELEMENT       =>  PIC 9(78) USAGE IS COMPUTATIONAL-X
+```
+
+The compiler should keep the post-desugaring canonical type and enough
+source-intent metadata to produce good diagnostics. For example, a
+generator bug that shrinks a byte-vector secret as a scalar should be
+reported as a byte/scalar conflation, not as a mysterious modulus or
+length failure.
 
 Canonical byte-vector form:
 
@@ -406,6 +437,24 @@ spelling for property expectations. Pure circuit computation is always a
 property-only invention; it is ordinary CABOL expression syntax using
 COBOL-85 style intrinsic functions.
 
+Initial intrinsic signature:
+
+| Intrinsic | Kind | Input policy | Result |
+| --- | --- | --- | --- |
+| `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` | pure deterministic expression | byte-vector domain separator plus byte-vector preimage; exact widths are checked before proof construction when inputs come from linkage or witnesses | `OCTET-VECTOR LENGTH 32` |
+
+The exact hash algorithm and Compact lowering are backend concerns, but
+the source contract sees an ordinary expression. That is what makes both
+of these forms valid without a property-only special case:
+
+```cobol
+MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+    TO DERIVED-KEY.
+
+EXPECT LEDGER AUTHOR-PUBLIC-KEY
+    EQUAL TO FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK).
+```
+
 This form is therefore invalid under `MIDNIGHT-ZKIR-V1`:
 
 ```cobol
@@ -508,6 +557,20 @@ The alias is only syntactic sugar. After parsing, both forms should
 produce the same disclosure-move node, with the source and target order
 matching ordinary COBOL `MOVE source TO target`.
 
+Suggested normalized IR shape:
+
+```text
+DisclosureMove {
+  source = PASSING-MESSAGE;
+  target = CURRENT-MESSAGE;
+}
+```
+
+Both accepted source spellings above produce that shape. The rejected
+`DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` form must not be
+normalized by guessing the author's intended direction, because a wrong
+guess at a privacy boundary can disclose the wrong value.
+
 Ledger writes from `PROCEDURE DIVISION` must be explicit disclosures.
 A plain `MOVE source TO ledger-storage-field` is a target error under
 `MIDNIGHT-ZKIR-V1`, because it hides a public-state transition behind
@@ -596,6 +659,12 @@ The phase matters:
 
 Only the last case is an on-chain rejection. The first four are local
 errors and must not produce a proof or submitted transaction.
+
+The input adapter must validate the original supplied value, not the
+value after a COBOL-style move. If a caller supplies 100 bytes for a
+`PIC X(64)` argument, the adapter sees 100 bytes and raises a local
+error. It must not first truncate to 64 bytes and then present the
+truncated value to the circuit.
 
 Example:
 
