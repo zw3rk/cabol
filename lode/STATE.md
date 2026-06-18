@@ -94,10 +94,13 @@ paragraph `PERFORM` and `PERFORM A THRU B` inline named paragraphs into
 the entry circuit, with diagnostics for missing paragraphs and cycles.
 Statically bounded integer `PERFORM VARYING` loops are unrolled in the
 Midnight IR when `FROM`, `BY`, and `UNTIL` can be evaluated at compile
-time; non-static or non-terminating forms remain diagnostics rather than
-emitting an underspecified Compact loop. Statically bounded integer
+time from declaration values or prior local static integer assignments
+from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`; non-static or
+non-terminating forms remain diagnostics rather than emitting an
+underspecified Compact loop. Statically bounded integer
 `PERFORM UNTIL` loops are also unrolled when the compiler can simulate
-the loop condition and integer state updates through the body. A
+the loop condition and integer state updates through the body, starting
+from declaration values or prior local static integer assignments. A
 top-level `EXIT PERFORM` in those statically unrolled loop bodies stops
 after the current iteration and drops subsequent statements in the same
 loop body. Nested `EXIT PERFORM` inside an `IF` is also supported when

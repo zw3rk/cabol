@@ -1587,6 +1587,13 @@ let set_int_binding bindings name value =
   let key = normalized_name name in
   (key, value) :: List.remove_assoc key bindings
 
+let static_int_bindings_now env declarations =
+  declarations
+  |> List.filter_map (fun (decl : declaration) ->
+       match Hashtbl.find_opt env.static_int_values decl.compact_name with
+       | Some value -> Some (normalized_name decl.source_name, value)
+       | None -> None)
+
 let int_of_operand declarations bindings = function
   | OpInteger n -> Some n
   | OpLiteral lit -> int_of_string_opt lit
@@ -1926,10 +1933,11 @@ and plan_static_loop_statement ~require_static_effects declarations bindings stm
             LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
           else LoopContinues ([ stmt ], bindings))
 
-let perform_varying_values declarations loc varying from by until =
+let perform_varying_values declarations initial_bindings loc varying from by
+    until =
   match
-    ( int_of_operand declarations [] from.node,
-      int_of_operand declarations [] by.node )
+    ( int_of_operand declarations initial_bindings from.node,
+      int_of_operand declarations initial_bindings by.node )
   with
   | None, _ ->
       PerformDiagnostics
@@ -1942,7 +1950,7 @@ let perform_varying_values declarations loc varying from by until =
         [ perform_static_varying_diagnostic loc "BY value must not be zero" ]
   | Some start, Some step ->
       let rec loop acc current remaining =
-        let bindings = [ (normalized_name varying, current) ] in
+        let bindings = set_int_binding initial_bindings varying current in
         match bool_of_condition declarations bindings until with
         | None ->
             PerformDiagnostics
@@ -1958,7 +1966,7 @@ let perform_varying_values declarations loc varying from by until =
       in
       loop [] start max_perform_unroll
 
-let perform_until_bodies declarations loc until body =
+let perform_until_bodies declarations initial_bindings loc until body =
   let rec loop bindings acc remaining =
     match bool_of_condition declarations bindings until with
     | None ->
@@ -1982,7 +1990,7 @@ let perform_until_bodies declarations loc until body =
         | LoopContinues (planned_body, next_bindings) ->
             loop next_bindings (planned_body :: acc) (remaining - 1))
   in
-  loop [] [] max_perform_unroll
+  loop initial_bindings [] max_perform_unroll
 
 let evaluate_subject_operand expr =
   match String.uppercase_ascii expr with
@@ -3856,6 +3864,7 @@ and lower_perform env declarations conditions paragraphs active loc = function
   | PerformVaryingMap _ -> ([], [ unsupported loc "PERFORM VARYING IN MAP" ])
 
 and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
+  let initial_bindings = static_int_bindings_now env declarations in
   let static_diags =
     validate_operand_intrinsics from.loc from.node
     @ validate_operand_maps declarations from.loc from.node
@@ -3864,7 +3873,10 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
     @ validate_condition_intrinsics until
     @ validate_condition_maps declarations until
   in
-  match perform_varying_values declarations loc varying from by until with
+  match
+    perform_varying_values declarations initial_bindings loc varying from by
+      until
+  with
   | PerformDiagnostics diags -> ([], static_diags @ diags)
   | PerformValues values ->
       let rec lower_values acc_stmts acc_diags bindings = function
@@ -3902,14 +3914,15 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
                 ( acc_stmts @ set_stmts @ body_stmts,
                   acc_diags @ set_diags @ body_diags ))
       in
-      lower_values [] static_diags [] values
+      lower_values [] static_diags initial_bindings values
 
 and lower_perform_until env declarations conditions paragraphs active loc until body =
+  let initial_bindings = static_int_bindings_now env declarations in
   let static_diags =
     validate_condition_intrinsics until
     @ validate_condition_maps declarations until
   in
-  match perform_until_bodies declarations loc until body with
+  match perform_until_bodies declarations initial_bindings loc until body with
   | PerformUntilDiagnostics diags -> ([], static_diags @ diags)
   | PerformUntilBodies bodies ->
       bodies

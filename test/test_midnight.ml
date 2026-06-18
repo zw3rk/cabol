@@ -3826,6 +3826,58 @@ END CONTRACT PERFORM-VARYING-STATIC.
   assert_contains "loop result disclosure"
     "out_value = disclose(total__3);" compact
 
+let test_midnight_perform_varying_uses_prior_static_assignments _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-PRIOR-STATIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 START-VALUE PIC 9 VALUE 0.
+01 STEP-VALUE PIC 9 VALUE 0.
+01 LIMIT-VALUE PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 1 TO START-VALUE.
+    COMPUTE STEP-VALUE = START-VALUE + 1.
+    MOVE 5 TO LIMIT-VALUE.
+    PERFORM VARYING I FROM START-VALUE BY STEP-VALUE
+        UNTIL I > LIMIT-VALUE
+        ADD I TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-PRIOR-STATIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_prior_static.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static PERFORM VARYING should use prior local assignments"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "prior static start value" "const i__1: Uint<64> = 1;"
+    compact;
+  assert_contains "prior static step value" "const i__2: Uint<64> = 3;"
+    compact;
+  assert_contains "prior static limit includes third iteration"
+    "const i__3: Uint<64> = 5;" compact;
+  assert_contains "loop result disclosure"
+    "out_value = disclose(total__3);" compact
+
 let test_midnight_perform_varying_dynamic_until_is_diagnostic _ =
   let source =
     {|
@@ -3962,6 +4014,55 @@ END CONTRACT PERFORM-UNTIL-STATIC.
   assert_contains "third index update"
     "const i__3: Uint<64> = (i__2 + 1);" compact;
   assert_contains "perform until result disclosure"
+    "out_value = disclose(total__3);" compact
+
+let test_midnight_perform_until_uses_prior_static_assignments _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-PRIOR-STATIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 LIMIT-VALUE PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 1 TO I.
+    MOVE 3 TO LIMIT-VALUE.
+    PERFORM UNTIL I > LIMIT-VALUE
+        ADD I TO TOTAL
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-PRIOR-STATIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_prior_static.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static PERFORM UNTIL should use prior local assignments"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "prior static initial index" "const i__1: Uint<64> = 1;"
+    compact;
+  assert_contains "first until total update"
+    "const total__1: Uint<64> = (total + i__1);" compact;
+  assert_contains "third until total update"
+    "const total__3: Uint<64> = (total__2 + i__3);" compact;
+  assert_contains "until loop result disclosure"
     "out_value = disclose(total__3);" compact
 
 let test_midnight_perform_until_dynamic_condition_is_diagnostic _ =
@@ -4522,6 +4623,8 @@ let suite =
          >:: test_midnight_compute_from_dynamic_array_element_is_diagnostic;
          "perform varying static lowers"
          >:: test_midnight_perform_varying_static_lowers;
+         "perform varying uses prior static assignments"
+         >:: test_midnight_perform_varying_uses_prior_static_assignments;
          "perform varying dynamic until is diagnostic"
          >:: test_midnight_perform_varying_dynamic_until_is_diagnostic;
          "perform varying zero step is diagnostic"
@@ -4530,6 +4633,8 @@ let suite =
          >:: test_midnight_perform_varying_unroll_limit_is_diagnostic;
          "perform until static lowers"
          >:: test_midnight_perform_until_static_lowers;
+         "perform until uses prior static assignments"
+         >:: test_midnight_perform_until_uses_prior_static_assignments;
          "perform until dynamic condition is diagnostic"
          >:: test_midnight_perform_until_dynamic_condition_is_diagnostic;
          "perform until unsupported body is diagnostic"

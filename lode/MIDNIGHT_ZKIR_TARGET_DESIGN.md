@@ -755,9 +755,11 @@ Required IR concepts:
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
 - statically bounded integer `PERFORM VARYING` unrolling when `FROM`,
-  `BY`, and `UNTIL` are compile-time evaluable;
+  `BY`, and `UNTIL` are compile-time evaluable from declaration values
+  or prior local static integer assignments;
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
-  has compile-time-simulatable integer state updates;
+  has compile-time-simulatable integer state updates, seeded by
+  declaration values or prior local static integer assignments;
 - top-level `EXIT PERFORM` in those statically unrolled loop bodies;
 - nested `EXIT PERFORM` inside `IF` branches when the branch condition
   is statically decidable during loop unrolling;
@@ -1026,10 +1028,12 @@ Backend tests:
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
 - statically bounded integer `PERFORM VARYING` loops unroll to checked
-  assignments and body statements, reject non-static bounds, reject zero
-  steps, and stop at an explicit unroll limit;
+  assignments and body statements, use prior local static integer
+  assignments for `FROM` / `BY` / `UNTIL`, reject non-static bounds,
+  reject zero steps, and stop at an explicit unroll limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
-  body statements, reject dynamic conditions, reject unsupported body
+  body statements, seed loop state from prior local static integer
+  assignments, reject dynamic conditions, reject unsupported body
   effects, and stop at an explicit unroll limit;
 - top-level `EXIT PERFORM` inside static loop bodies stops unrolling
   after the current iteration and drops following statements in the same

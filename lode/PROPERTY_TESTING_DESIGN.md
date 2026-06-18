@@ -103,8 +103,10 @@ The first generated subset should be deliberately small:
 - simple `EVALUATE`;
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data
   binders plus optional `WHEN OTHER`;
-- statically bounded integer `PERFORM VARYING`;
-- statically bounded integer `PERFORM UNTIL`;
+- statically bounded integer `PERFORM VARYING`, including `FROM` /
+  `BY` / `UNTIL` operands fed by prior local static integer assignments;
+- statically bounded integer `PERFORM UNTIL`, including loop conditions
+  seeded by prior local static integer assignments;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - nested `EXIT PERFORM` in statically decidable `IF` branches inside
   statically bounded loop bodies;
