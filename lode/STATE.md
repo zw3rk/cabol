@@ -152,11 +152,15 @@ entry inserts and disclosed arithmetic updates, only while active, and emits
 false after the configured unroll limit. A top-level
 `EXIT PERFORM` in statically unrolled or bounded dynamic loop bodies
 stops after the current iteration and drops subsequent statements in
-the same loop body. The static loop simulator accepts local integer `MOVE`,
-`COMPUTE`, `ADD`, `SUBTRACT`, `SET`, and simple integer
-`MOVE ... WITH DISCLOSURE` effects. Statically decidable `IF` and
-ordinary `EVALUATE` branches inside those loop bodies are simulated
-during unrolling, including their integer state updates. Nested
+the same loop body. The static loop simulator accepts local integer
+`MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`, `SET`, valid local
+`SET condition-name TO TRUE`, and simple integer `MOVE ... WITH
+DISCLOSURE` effects. Integer 88-level condition names are resolved
+through their owning fields for static `PERFORM UNTIL`, `IF`, and
+ordinary `EVALUATE` planning when that field has a static binding.
+Statically decidable `IF` and ordinary `EVALUATE` branches inside those
+loop bodies are simulated during unrolling, including their integer
+state updates. Nested
 `EXIT PERFORM` inside such a statically selected `IF` or `EVALUATE`
 branch stops the current static or bounded dynamic loop and drops
 subsequent statements / iterations. Public runtime `IF`, ordinary

@@ -132,7 +132,9 @@ The first generated subset should be deliberately small:
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data
   binders plus optional `WHEN OTHER`;
 - statically bounded integer `PERFORM VARYING`, including `FROM` /
-  `BY` / `UNTIL` operands fed by prior local static integer assignments;
+  `BY` / `UNTIL` operands fed by prior local static integer assignments,
+  integer condition-name predicates over statically bound owning fields,
+  and valid local `SET condition-name TO TRUE` body effects;
 - bounded dynamic integer `PERFORM VARYING` when `FROM`, `BY`, or
   `UNTIL` use public runtime integer data, runtime `FROM` / `BY` are
   snapshot before the loop, runtime `BY = 0` is expected to produce a
@@ -147,7 +149,9 @@ The first generated subset should be deliberately small:
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
-  seeded by prior local static integer assignments;
+  seeded by prior local static integer assignments or integer
+  condition-name predicates over statically bound owning fields, plus
+  valid local `SET condition-name TO TRUE` body effects;
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
   runtime data and body effects are local integer updates, valid local
   `SET condition-name TO TRUE` assignments, ledger

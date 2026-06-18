@@ -6210,6 +6210,50 @@ END CONTRACT PERFORM-VARYING-PRIOR-STATIC.
   assert_contains "loop result disclosure"
     "out_value = disclose(total__3);" compact
 
+let test_midnight_perform_varying_static_set_condition_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-STATIC-SET-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 LOCAL-STATUS PIC 9 VALUE 0.
+   88 STATUS-READY VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1
+        SET STATUS-READY TO TRUE
+    END-PERFORM.
+    MOVE LOCAL-STATUS TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-STATIC-SET-CONDITION.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_static_set_condition.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static PERFORM VARYING should lower condition-name SET"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static condition-name SET writes associated field"
+    "const local_status__1: Uint<64> = 1;" compact;
+  assert_contains "static condition-name SET disclosure uses latest binding"
+    "out_value = disclose(local_status__1);" compact;
+  assert_not_contains "static condition-name SET should not use dynamic unroll"
+    "PERFORM-UNROLL-LIMIT" compact
+
 let test_midnight_perform_varying_dynamic_until_lowers _ =
   let source =
     {|
@@ -7443,6 +7487,50 @@ END CONTRACT PERFORM-UNTIL-PRIOR-STATIC.
     "const total__3: Uint<64> = (total__2 + i__3);" compact;
   assert_contains "until loop result disclosure"
     "out_value = disclose(total__3);" compact
+
+let test_midnight_perform_until_static_condition_name_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-STATIC-CONDITION-NAME.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOCAL-STATUS PIC 9 VALUE 0.
+   88 STATUS-READY VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM UNTIL STATUS-READY
+        SET STATUS-READY TO TRUE
+    END-PERFORM.
+    MOVE LOCAL-STATUS TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-STATIC-CONDITION-NAME.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_static_condition_name.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "static PERFORM UNTIL should evaluate condition-name termination"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "condition-name SET terminates static UNTIL"
+    "const local_status__1: Uint<64> = 1;" compact;
+  assert_contains "condition-name UNTIL disclosure uses final binding"
+    "out_value = disclose(local_status__1);" compact;
+  assert_not_contains "condition-name UNTIL should not use dynamic unroll"
+    "PERFORM-UNTIL-UNROLL-LIMIT" compact
 
 let test_midnight_perform_until_dynamic_condition_lowers _ =
   let source =
@@ -8793,6 +8881,8 @@ let suite =
          >:: test_midnight_perform_varying_static_lowers;
          "perform varying uses prior static assignments"
          >:: test_midnight_perform_varying_uses_prior_static_assignments;
+         "perform varying static set condition lowers"
+         >:: test_midnight_perform_varying_static_set_condition_lowers;
          "perform varying dynamic until lowers"
          >:: test_midnight_perform_varying_dynamic_until_lowers;
          "perform varying dynamic runtime bounds lower"
@@ -8843,6 +8933,8 @@ let suite =
          >:: test_midnight_perform_until_static_disclosure_lowers;
          "perform until uses prior static assignments"
          >:: test_midnight_perform_until_uses_prior_static_assignments;
+         "perform until static condition-name lowers"
+         >:: test_midnight_perform_until_static_condition_name_lowers;
          "perform until dynamic condition lowers"
          >:: test_midnight_perform_until_dynamic_condition_lowers;
          "perform until dynamic if body lowers"

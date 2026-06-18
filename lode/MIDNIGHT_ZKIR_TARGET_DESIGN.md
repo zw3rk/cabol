@@ -907,8 +907,10 @@ Required IR concepts:
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
 - statically bounded integer `PERFORM VARYING` unrolling when `FROM`,
-  `BY`, and `UNTIL` are compile-time evaluable from declaration values
-  or prior local static integer assignments;
+  `BY`, and `UNTIL` are compile-time evaluable from declaration values,
+  prior local static integer assignments, or integer condition-name
+  predicates whose owning fields have static bindings; loop bodies may
+  include valid local `SET condition-name TO TRUE` assignments;
 - bounded dynamic integer `PERFORM VARYING` lowering when `FROM`, `BY`,
   or `UNTIL` use public runtime integer data, snapshotting runtime
   `FROM` / `BY` operands before the loop, rejecting runtime `BY = 0`
@@ -926,9 +928,11 @@ Required IR concepts:
   `EVALUATE MATCHING` branches over those same effects with snapshotted
   branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
   configured unroll limit is exhausted;
-- statically bounded integer `PERFORM UNTIL` unrolling when the body
-  has compile-time-simulatable integer state updates, seeded by
-  declaration values or prior local static integer assignments;
+- statically bounded integer `PERFORM UNTIL` unrolling when the
+  condition and body have compile-time-simulatable integer state,
+  including integer condition-name predicates and valid local
+  `SET condition-name TO TRUE` assignments, seeded by declaration values
+  or prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
   is public runtime data and the body has local integer effects, valid
   local `SET condition-name TO TRUE` assignments, or ledger

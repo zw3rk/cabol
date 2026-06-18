@@ -1645,8 +1645,14 @@ let int_of_operand declarations bindings = function
           match find_decl declarations id with
           | Some decl -> integer_value_of_decl decl
           | None -> None))
-  | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
-  | OpQualifiedArray _ | OpBool _ | OpFunctionCall _ ->
+  | (OpQualified _ | OpQualifiedMulti _) as op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> (
+          match int_binding bindings decl.source_name with
+          | Some n -> Some n
+          | None -> integer_value_of_decl decl)
+      | None -> None)
+  | OpArrayAccess _ | OpQualifiedArray _ | OpBool _ | OpFunctionCall _ ->
       None
 
 let rec int_of_arithmetic declarations bindings = function
@@ -1675,7 +1681,12 @@ let compare_int op left right =
   | GreaterThan -> left > right
   | NotGreaterThan -> left <= right
 
-let rec bool_of_condition declarations bindings condition =
+let condition_value_operand value =
+  match integer_literal_from_string value with
+  | Some n -> OpInteger n
+  | None -> OpLiteral value
+
+let rec bool_of_condition declarations conditions bindings condition =
   match condition.node with
   | CondCompare (left, op, right) -> (
       match
@@ -1684,26 +1695,37 @@ let rec bool_of_condition declarations bindings condition =
       with
       | Some l, Some r -> Some (compare_int op l r)
       | _ -> None)
-  | CondNot c -> Option.map not (bool_of_condition declarations bindings c)
+  | CondNot c ->
+      Option.map not (bool_of_condition declarations conditions bindings c)
   | CondAnd (a, b) -> (
       match
-        ( bool_of_condition declarations bindings a,
-          bool_of_condition declarations bindings b )
+        ( bool_of_condition declarations conditions bindings a,
+          bool_of_condition declarations conditions bindings b )
       with
       | Some l, Some r -> Some (l && r)
       | _ -> None)
   | CondOr (a, b) -> (
       match
-        ( bool_of_condition declarations bindings a,
-          bool_of_condition declarations bindings b )
+        ( bool_of_condition declarations conditions bindings a,
+          bool_of_condition declarations conditions bindings b )
       with
       | Some l, Some r -> Some (l || r)
       | _ -> None)
   | CondTrue -> Some true
   | CondFalse -> Some false
-  | CondIdentifier _ | CondQualified _ | CondContains _ | CondContainsOp _
-  | CondIn _ ->
-      None
+  | CondIdentifier (id, _qualifier) | CondQualified (id, _qualifier, _) -> (
+      match find_condition conditions id with
+      | Some condition -> (
+          match
+            ( int_binding bindings condition.field_name,
+              int_of_operand declarations bindings
+                (condition_value_operand condition.condition_value) )
+          with
+          | Some field_value, Some condition_value ->
+              Some (field_value = condition_value)
+          | _ -> None)
+      | None -> None)
+  | CondContains _ | CondContainsOp _ | CondIn _ -> None
 
 let evaluate_subject_operand expr =
   match String.uppercase_ascii expr with
@@ -1722,7 +1744,7 @@ let bool_of_operand_equality declarations bindings left right =
       | Some l, Some r -> Some (l = r)
       | _ -> None)
 
-let bool_of_evaluate_value declarations bindings subject value =
+let bool_of_evaluate_value declarations conditions bindings subject value =
   let subject_op = evaluate_subject_operand subject in
   match value.node with
   | ValueCond op -> bool_of_operand_equality declarations bindings subject_op op
@@ -1735,18 +1757,18 @@ let bool_of_evaluate_value declarations bindings subject value =
       | Some subject_value, Some low_value, Some high_value ->
           Some (subject_value >= low_value && subject_value <= high_value)
       | _ -> None)
-  | Condition cond -> bool_of_condition declarations bindings cond
+  | Condition cond -> bool_of_condition declarations conditions bindings cond
 
 type static_evaluate_plan =
   | StaticEvaluateBody of Cabol_common.Ast.statement node list
   | StaticEvaluateUndecidable
 
-let select_static_evaluate_body declarations bindings subject when_clauses
+let select_static_evaluate_body declarations conditions bindings subject when_clauses
     when_other =
   let rec loop = function
     | [] -> StaticEvaluateBody (Option.value when_other ~default:[])
     | (value, body) :: rest -> (
-        match bool_of_evaluate_value declarations bindings subject value with
+        match bool_of_evaluate_value declarations conditions bindings subject value with
         | Some true -> StaticEvaluateBody body
         | Some false -> loop rest
         | None -> StaticEvaluateUndecidable)
@@ -1772,13 +1794,29 @@ let target_identifier = function OpIdentifier id -> Some id | _ -> None
 let target_identifiers target =
   match target_identifier target with Some id -> [ id ] | None -> []
 
-let rec statement_assigned_identifiers stmt =
+let static_target_identifier declarations = function
+  | OpIdentifier id -> Some id
+  | (OpQualified _ | OpQualifiedMulti _) as op ->
+      Option.map (fun (decl : declaration) -> decl.source_name)
+        (decl_of_operand declarations op)
+  | OpArrayAccess _ | OpQualifiedArray _ | OpLiteral _ | OpInteger _ | OpBool _
+  | OpFunctionCall _ ->
+      None
+
+let set_condition_assigned_identifiers conditions id =
+  match find_condition conditions id with
+  | Some condition -> [ condition.field_name ]
+  | None -> [ id ]
+
+let rec statement_assigned_identifiers conditions stmt =
   match stmt.node with
   | MoveStmt (_source, target) | MoveDisclosureStmt (_source, target) ->
       target_identifiers target
   | AddStmt { dest; _ } | SubtractStmt { dest; _ } -> target_identifiers dest
   | ComputeStmt { dest; extra_dests; _ } -> dest :: extra_dests
   | SetStmt (SetIndex (id, _value)) -> [ id ]
+  | SetStmt (SetCondition (id, _value)) ->
+      set_condition_assigned_identifiers conditions id
   | StringStmt { target; string_pointer; _ } ->
       target :: Option.to_list string_pointer
   | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
@@ -1788,47 +1826,53 @@ let rec statement_assigned_identifiers stmt =
   | CallStmt { returning = Some id; _ } -> [ id ]
   | CallStmt { returning = None; _ } -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
-      List.concat_map statement_assigned_identifiers then_stmts
-      @ List.concat_map statement_assigned_identifiers
+      List.concat_map (statement_assigned_identifiers conditions) then_stmts
+      @ List.concat_map (statement_assigned_identifiers conditions)
           (Option.value else_stmts ~default:[])
   | EvaluateStmt { when_clauses; when_other; _ } ->
       List.concat_map
-        (fun (_value, stmts) -> List.concat_map statement_assigned_identifiers stmts)
+        (fun (_value, stmts) ->
+          List.concat_map (statement_assigned_identifiers conditions) stmts)
         when_clauses
-      @ List.concat_map statement_assigned_identifiers
+      @ List.concat_map (statement_assigned_identifiers conditions)
           (Option.value when_other ~default:[])
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       List.concat_map
         (fun arm ->
           List.filter (fun bind -> not (String.equal bind "_")) arm.arm_binds
-          @ List.concat_map statement_assigned_identifiers arm.arm_stmts)
+          @ List.concat_map
+              (statement_assigned_identifiers conditions)
+              arm.arm_stmts)
         arms
-      @ List.concat_map statement_assigned_identifiers
+      @ List.concat_map (statement_assigned_identifiers conditions)
           (Option.value when_other ~default:[])
   | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
       Option.to_list varying
-      @ List.concat_map statement_assigned_identifiers at_end
+      @ List.concat_map (statement_assigned_identifiers conditions) at_end
       @ List.concat_map
           (fun (_condition, stmts) ->
-            List.concat_map statement_assigned_identifiers stmts)
+            List.concat_map (statement_assigned_identifiers conditions) stmts)
           when_clauses
   | SearchStmt (SearchAll { at_end; when_clause = _condition, stmts; _ }) ->
-      List.concat_map statement_assigned_identifiers at_end
-      @ List.concat_map statement_assigned_identifiers stmts
-  | MoveCorresponding _ | SetStmt (SetCondition _) | ValidateStmt _
-  | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _ | GobackStmt _
-  | AcceptStmt | DisplayStmt _ | PerformStmt _ | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+      List.concat_map (statement_assigned_identifiers conditions) at_end
+      @ List.concat_map (statement_assigned_identifiers conditions) stmts
+  | MoveCorresponding _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+  | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | DisplayStmt _
+  | PerformStmt _ | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
       []
 
 let static_assignment_effect declarations loc bindings source target =
-  match (target_identifier target, int_of_operand declarations bindings source) with
+  match
+    ( static_target_identifier declarations target,
+      int_of_operand declarations bindings source )
+  with
   | Some id, Some value -> StaticBindings (set_int_binding bindings id value)
   | None, _ ->
       StaticDiagnostics
         [
           perform_static_until_diagnostic loc
-            (Printf.sprintf "target %s is not a simple integer identifier"
+            (Printf.sprintf
+               "target %s is not a simple integer identifier or qualified field"
                (Cabol_common.Ast_pp.show_operand target));
         ]
   | Some _id, None ->
@@ -1860,7 +1904,7 @@ let static_compute_effect declarations loc bindings expr targets =
 
 let static_arithmetic_update_effect declarations loc bindings operator source target =
   match
-    ( target_identifier target,
+    ( static_target_identifier declarations target,
       int_of_operand declarations bindings target,
       int_of_operand declarations bindings source.node )
   with
@@ -1875,7 +1919,8 @@ let static_arithmetic_update_effect declarations loc bindings operator source ta
       StaticDiagnostics
         [
           perform_static_until_diagnostic loc
-            (Printf.sprintf "target %s is not a simple integer identifier"
+            (Printf.sprintf
+               "target %s is not a simple integer identifier or qualified field"
                (Cabol_common.Ast_pp.show_operand target));
         ]
   | Some _id, None, _ ->
@@ -1893,7 +1938,21 @@ let static_arithmetic_update_effect declarations loc bindings operator source ta
                (Cabol_common.Ast_pp.show_operand source.node));
         ]
 
-let static_statement_effect declarations bindings stmt =
+let static_set_condition_effect declarations conditions loc bindings condition_name
+    bool_val =
+  match find_condition conditions condition_name with
+  | Some condition ->
+      let source =
+        if bool_val then condition_value_operand condition.condition_value
+        else OpLiteral ""
+      in
+      static_assignment_effect declarations loc bindings source
+        (operand_of_grouped_name condition.field_name condition.field_group_path)
+  | None ->
+      static_assignment_effect declarations loc bindings (OpBool bool_val)
+        (OpIdentifier condition_name)
+
+let static_statement_effect conditions declarations bindings stmt =
   match stmt.node with
   | ContinueStmt | DisplayStmt _ -> StaticBindings bindings
   | MoveStmt (source, target) ->
@@ -1902,6 +1961,8 @@ let static_statement_effect declarations bindings stmt =
       static_assignment_effect declarations stmt.loc bindings source.node target
   | SetStmt (SetIndex (id, value)) ->
       static_assignment_effect declarations stmt.loc bindings value (OpIdentifier id)
+  | SetStmt (SetCondition (id, bool_val)) ->
+      static_set_condition_effect declarations conditions stmt.loc bindings id bool_val
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
@@ -2010,17 +2071,17 @@ type planned_loop_body =
   | LoopExits of Cabol_common.Ast.statement node list * (string * int) list
   | LoopBodyDiagnostics of diagnostic list
 
-let dynamic_loop_statement_effect declarations bindings stmt =
+let dynamic_loop_statement_effect conditions declarations bindings stmt =
   match stmt.node with
   | MoveDisclosureStmt (_source, target) -> (
       match decl_of_operand declarations target with
       | Some decl when decl.storage = Ledger -> StaticBindings bindings
-      | _ -> static_statement_effect declarations bindings stmt)
-  | _ -> static_statement_effect declarations bindings stmt
+      | _ -> static_statement_effect conditions declarations bindings stmt)
+  | _ -> static_statement_effect conditions declarations bindings stmt
 
 let rec plan_loop_body ~statement_effect ~require_static_effects
-    ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations bindings
-    body =
+    ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations conditions
+    bindings body =
   let rec loop acc current_bindings = function
     | [] -> LoopContinues (acc, current_bindings)
     | stmt :: rest -> (
@@ -2028,7 +2089,7 @@ let rec plan_loop_body ~statement_effect ~require_static_effects
         match
           plan_loop_statement ~statement_effect ~require_static_effects
             ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
-            current_bindings stmt ~later_nested_exit
+            conditions current_bindings stmt ~later_nested_exit
         with
         | LoopBodyDiagnostics diags -> LoopBodyDiagnostics diags
         | LoopExits (planned, next_bindings) ->
@@ -2039,8 +2100,8 @@ let rec plan_loop_body ~statement_effect ~require_static_effects
   loop [] bindings body
 
 and plan_loop_statement ~statement_effect ~require_static_effects
-    ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations bindings
-    stmt ~later_nested_exit =
+    ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations conditions
+    bindings stmt ~later_nested_exit =
   match stmt.node with
   | ExitPerformStmt -> LoopExits ([], bindings)
   | IfStmt { condition; then_stmts; else_stmts } ->
@@ -2052,14 +2113,14 @@ and plan_loop_statement ~statement_effect ~require_static_effects
         | None -> false
       in
       if branch_has_exit || require_static_effects || later_nested_exit then
-        match bool_of_condition declarations bindings condition with
+        match bool_of_condition declarations conditions bindings condition with
         | Some true ->
             let require_static_effects =
               require_static_effects || later_nested_exit
             in
             plan_loop_body ~statement_effect ~require_static_effects
               ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
-              bindings then_stmts
+              conditions bindings then_stmts
         | Some false ->
             let require_static_effects =
               require_static_effects || later_nested_exit
@@ -2067,12 +2128,12 @@ and plan_loop_statement ~statement_effect ~require_static_effects
             let branch = Option.value else_stmts ~default:[] in
             plan_loop_body ~statement_effect ~require_static_effects
               ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
-              bindings branch
+              conditions bindings branch
         | None when allow_runtime_if_exit ->
             LoopContinues
               ( [ stmt ],
                 remove_int_bindings bindings
-                  (statement_assigned_identifiers stmt) )
+                  (statement_assigned_identifiers conditions stmt) )
         | None ->
             let diagnostic =
               if branch_has_exit || later_nested_exit then
@@ -2085,7 +2146,8 @@ and plan_loop_statement ~statement_effect ~require_static_effects
       else
         LoopContinues
           ( [ stmt ],
-            remove_int_bindings bindings (statement_assigned_identifiers stmt) )
+            remove_int_bindings bindings
+              (statement_assigned_identifiers conditions stmt) )
   | EvaluateStmt { expr; when_clauses; when_other } ->
       let branch_has_exit =
         List.exists
@@ -2098,8 +2160,8 @@ and plan_loop_statement ~statement_effect ~require_static_effects
       in
       if branch_has_exit || require_static_effects || later_nested_exit then
         match
-          select_static_evaluate_body declarations bindings expr when_clauses
-            when_other
+          select_static_evaluate_body declarations conditions bindings expr
+            when_clauses when_other
         with
         | StaticEvaluateBody branch ->
             let require_static_effects =
@@ -2107,12 +2169,12 @@ and plan_loop_statement ~statement_effect ~require_static_effects
             in
             plan_loop_body ~statement_effect ~require_static_effects
               ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
-              bindings branch
+              conditions bindings branch
         | StaticEvaluateUndecidable when allow_runtime_evaluate_exit ->
             LoopContinues
               ( [ stmt ],
                 remove_int_bindings bindings
-                  (statement_assigned_identifiers stmt) )
+                  (statement_assigned_identifiers conditions stmt) )
         | StaticEvaluateUndecidable ->
             let diagnostic =
               if branch_has_exit || later_nested_exit then
@@ -2125,7 +2187,8 @@ and plan_loop_statement ~statement_effect ~require_static_effects
       else
         LoopContinues
           ( [ stmt ],
-            remove_int_bindings bindings (statement_assigned_identifiers stmt) )
+            remove_int_bindings bindings
+              (statement_assigned_identifiers conditions stmt) )
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       let branch_has_exit =
         List.exists
@@ -2141,17 +2204,18 @@ and plan_loop_statement ~statement_effect ~require_static_effects
           LoopContinues
             ( [ stmt ],
               remove_int_bindings bindings
-                (statement_assigned_identifiers stmt) )
+                (statement_assigned_identifiers conditions stmt) )
         else
           LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
       else
         LoopContinues
           ( [ stmt ],
-            remove_int_bindings bindings (statement_assigned_identifiers stmt) )
+            remove_int_bindings bindings
+              (statement_assigned_identifiers conditions stmt) )
   | _ when statement_has_loop_scoped_exit_perform stmt ->
       LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
   | _ -> (
-      match statement_effect declarations bindings stmt with
+      match statement_effect conditions declarations bindings stmt with
       | StaticBindings next_bindings ->
           LoopContinues ([ stmt ], next_bindings)
       | StaticDiagnostics diags ->
@@ -2160,17 +2224,18 @@ and plan_loop_statement ~statement_effect ~require_static_effects
             LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
           else LoopContinues ([ stmt ], bindings))
 
-let plan_static_loop_body ~require_static_effects declarations bindings body =
+let plan_static_loop_body ~require_static_effects declarations conditions bindings
+    body =
   plan_loop_body ~statement_effect:static_statement_effect
     ~require_static_effects ~allow_runtime_if_exit:false
-    ~allow_runtime_evaluate_exit:false declarations bindings body
+    ~allow_runtime_evaluate_exit:false declarations conditions bindings body
 
-let plan_dynamic_loop_body declarations bindings body =
+let plan_dynamic_loop_body declarations conditions bindings body =
   plan_loop_body ~statement_effect:dynamic_loop_statement_effect
     ~require_static_effects:false ~allow_runtime_if_exit:true
-    ~allow_runtime_evaluate_exit:true declarations bindings body
+    ~allow_runtime_evaluate_exit:true declarations conditions bindings body
 
-let perform_varying_values declarations initial_bindings loc varying from by
+let perform_varying_values declarations conditions initial_bindings loc varying from by
     until =
   match
     ( int_of_operand declarations initial_bindings from.node,
@@ -2188,7 +2253,7 @@ let perform_varying_values declarations initial_bindings loc varying from by
   | Some start, Some step ->
       let rec loop acc current remaining =
         let bindings = set_int_binding initial_bindings varying current in
-        match bool_of_condition declarations bindings until with
+        match bool_of_condition declarations conditions bindings until with
         | None ->
             PerformDiagnostics
               [
@@ -2203,9 +2268,9 @@ let perform_varying_values declarations initial_bindings loc varying from by
       in
       loop [] start max_perform_unroll
 
-let perform_until_bodies declarations initial_bindings loc until body =
+let perform_until_bodies declarations conditions initial_bindings loc until body =
   let rec loop bindings acc remaining =
-    match bool_of_condition declarations bindings until with
+    match bool_of_condition declarations conditions bindings until with
     | None ->
         PerformUntilDiagnostics
           [
@@ -2218,8 +2283,8 @@ let perform_until_bodies declarations initial_bindings loc until body =
           [ perform_until_unroll_limit_diagnostic loc max_perform_unroll ]
     | Some false -> (
         match
-          plan_static_loop_body ~require_static_effects:true declarations bindings
-            body
+          plan_static_loop_body ~require_static_effects:true declarations
+            conditions bindings body
         with
         | LoopBodyDiagnostics diags -> PerformUntilDiagnostics diags
         | LoopExits (planned_body, _next_bindings) ->
@@ -2559,11 +2624,6 @@ let lower_dynamic_loop_move_corresponding loop_diagnostic env declarations loc
     matching_pairs |> List.map lower_pair |> List.split
   in
   (List.concat stmts, group_diags @ List.concat diags)
-
-let condition_value_operand value =
-  match integer_literal_from_string value with
-  | Some n -> OpInteger n
-  | None -> OpLiteral value
 
 let lower_dynamic_loop_set_condition loop_diagnostic env declarations conditions
     loc active condition_name bool_val =
@@ -3234,7 +3294,7 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                   set_int_binding bindings varying current
                 in
                 match
-                  plan_dynamic_loop_body declarations iteration_bindings body
+                  plan_dynamic_loop_body declarations conditions iteration_bindings body
                 with
                 | LoopBodyDiagnostics diags ->
                     (acc_stmts @ set_stmts @ active_stmts, acc_diags @ set_diags @ diags)
@@ -3299,7 +3359,7 @@ let lower_dynamic_perform_until env declarations conditions loc until body
           dynamic_loop_active_assign env loc previous_active until_expr
         in
         match
-          plan_dynamic_loop_body declarations bindings body
+          plan_dynamic_loop_body declarations conditions bindings body
         with
         | LoopBodyDiagnostics diags -> (acc_stmts @ active_stmts, acc_diags @ diags)
         | LoopExits (planned_body, _next_bindings) ->
@@ -7701,7 +7761,7 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
     @ validate_condition_maps declarations until
   in
   match
-    perform_varying_values declarations initial_bindings loc varying from by until
+    perform_varying_values declarations conditions initial_bindings loc varying from by until
   with
   | PerformDiagnostics diags ->
       if
@@ -7722,7 +7782,7 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
             in
             match
               plan_static_loop_body ~require_static_effects:false
-                declarations iteration_bindings body
+                declarations conditions iteration_bindings body
             with
             | LoopBodyDiagnostics diags -> (acc_stmts, acc_diags @ diags)
             | LoopContinues (planned_body, next_bindings) ->
@@ -7757,7 +7817,7 @@ and lower_perform_until env declarations conditions paragraphs active loc until 
     validate_condition_intrinsics until
     @ validate_condition_maps declarations until
   in
-  match perform_until_bodies declarations initial_bindings loc until body with
+  match perform_until_bodies declarations conditions initial_bindings loc until body with
   | PerformUntilDiagnostics diags ->
       if
         List.exists
