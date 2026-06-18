@@ -3454,6 +3454,55 @@ END CONTRACT ARITHMETIC-SOURCE-FROM-STATIC-ARRAY-ELEMENT.
   assert_not_contains "static OCCURS arithmetic source does not render array access"
     "nums[" compact
 
+let test_midnight_qualified_static_array_element_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. QUALIFIED-STATIC-ARRAY-ELEMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 GROUP-A.
+   05 NUMS PIC 9 OCCURS 2 TIMES.
+01 GROUP-B.
+   05 NUMS PIC 9 OCCURS 2 TIMES.
+01 TOTAL PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 5 TO NUMS OF GROUP-A(1).
+    MOVE 8 TO NUMS OF GROUP-B(1).
+    ADD 2 TO NUMS OF GROUP-B(1).
+    COMPUTE TOTAL = NUMS OF GROUP-B(1) + NUMS OF GROUP-A(1).
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT QUALIFIED-STATIC-ARRAY-ELEMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"qualified_static_array_element.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "qualified static OCCURS access should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "qualified static values are disambiguated"
+    "const total: Uint<64> = 15;" compact;
+  assert_contains "qualified static disclosure uses computed value"
+    "out_value = disclose(total);" compact;
+  assert_not_contains "qualified static OCCURS does not render array access"
+    "nums[" compact;
+  assert_not_contains "qualified static OCCURS does not render group array access"
+    "group_b_nums[" compact
+
 let test_midnight_if_static_array_condition_lowers _ =
   let source =
     {|
@@ -3711,6 +3760,42 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-READ.
   in
   let program =
     parse_source ~filename:"dynamic_array_element_read.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+
+let test_midnight_qualified_dynamic_array_element_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. QUALIFIED-DYNAMIC-ARRAY-ELEMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 GROUP-A.
+   05 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE NUMS OF GROUP-A(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT QUALIFIED-DYNAMIC-ARRAY-ELEMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"qualified_dynamic_array_element.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
@@ -4603,6 +4688,8 @@ let suite =
          >:: test_midnight_compute_from_static_array_element_lowers;
          "arithmetic source from static array element lowers"
          >:: test_midnight_arithmetic_source_from_static_array_element_lowers;
+         "qualified static array element lowers"
+         >:: test_midnight_qualified_static_array_element_lowers;
          "if static array condition lowers"
          >:: test_midnight_if_static_array_condition_lowers;
          "search static array arithmetic values lower"
@@ -4617,6 +4704,8 @@ let suite =
          >:: test_midnight_dynamic_array_element_assignment_is_diagnostic;
          "dynamic array element read is diagnostic"
          >:: test_midnight_dynamic_array_element_read_is_diagnostic;
+         "qualified dynamic array element is diagnostic"
+         >:: test_midnight_qualified_dynamic_array_element_is_diagnostic;
          "dynamic array element arithmetic is diagnostic"
          >:: test_midnight_dynamic_array_element_arithmetic_is_diagnostic;
          "compute from dynamic array element is diagnostic"

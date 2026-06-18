@@ -118,9 +118,11 @@ The first generated subset should be deliberately small:
   table-value predicates such as `TABLE(IDX) = 7`, plus per-element
   local static updates such as `MOVE 13 TO TABLE(3)` and `ADD 2 TO
   TABLE(3)` where every searched occurrence has a static value before
-  the `SEARCH`; generators may also reuse those literal-index static
-  values in `MOVE` sources, `COMPUTE` expressions, arithmetic source
-  operands, and `IF` / `EVALUATE` conditions;
+  the `SEARCH`; generators may include duplicate table names
+  disambiguated by `FIELD OF GROUP(index)` qualification and may also
+  reuse those literal-index static values in `MOVE` sources, `COMPUTE`
+  expressions, arithmetic source operands, and `IF` / `EVALUATE`
+  conditions;
 - ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
   DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
   key and value generators match the declared map types;

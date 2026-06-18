@@ -147,11 +147,12 @@ inside matching `WHEN` branches are lowered when the `OCCURS` table has
 an exact repeated static initializer such as `VALUE 7`, or when every
 searched occurrence has a prior local static element value, including
 `MOVE 13 TO TABLE(3)` and static `ADD` / `SUBTRACT` updates to literal
-indexes. Static literal-index reads such as `TABLE(2)` can also be
-substituted after those assignments and updates in ordinary `MOVE`
-sources, arithmetic `COMPUTE` expressions, `ADD` / `SUBTRACT` source
-operands, and `IF` / `EVALUATE` conditions. Dynamic or unsupported
-table-value accesses are rejected with `MIDNIGHT-SEARCH-002` or
+indexes, including qualified duplicate table names such as
+`NUMS OF GROUP-A(1)`. Static literal-index reads such as `TABLE(2)` can
+also be substituted after those assignments and updates in ordinary
+`MOVE` sources, arithmetic `COMPUTE` expressions, `ADD` / `SUBTRACT`
+source operands, and `IF` / `EVALUATE` conditions. Dynamic or
+unsupported table-value accesses are rejected with `MIDNIGHT-SEARCH-002` or
 `MIDNIGHT-ARRAY-001` instead of emitting unresolved Compact array
 access.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with

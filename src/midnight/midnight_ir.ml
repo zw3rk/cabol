@@ -30,6 +30,7 @@ type declaration = {
 
 type occurs_binding = {
   occurs_name : identifier;
+  occurs_group_path : identifier list;
   occurs_count : int;
   occurs_indexed_by : identifier option;
 }
@@ -508,26 +509,32 @@ let collect_program_declarations program =
 
 let collect_occurs_bindings program =
   let collect entries =
-    let rec walk acc = function
+    let rec walk group_path acc = function
       | [] -> acc
       | entry :: rest -> (
           match entry.node with
           | DataDescription desc ->
-              let acc =
+            let acc =
                 match desc.occurs with
                 | Some (count, indexed_by) ->
                     {
                       occurs_name = desc.name;
+                      occurs_group_path = group_path;
                       occurs_count = count;
                       occurs_indexed_by = indexed_by;
                     }
                     :: acc
                 | None -> acc
               in
-              walk (walk acc desc.subordinates) rest
-          | ConditionName _ -> walk acc rest)
+              let acc =
+                match desc.subordinates with
+                | [] -> acc
+                | subs -> walk (group_path @ [ desc.name ]) acc subs
+              in
+              walk group_path acc rest
+          | ConditionName _ -> walk group_path acc rest)
     in
-    walk [] entries
+    walk [] [] entries
   in
   let data = program.data.node in
   let linkage =
@@ -2065,6 +2072,14 @@ let find_occurs_binding_now env table_name =
   |> List.find_opt (fun binding ->
        String.equal (normalized_name binding.occurs_name) key)
 
+let find_occurs_binding_for_decl env (decl : declaration) =
+  env.occurs_bindings
+  |> List.find_opt (fun binding ->
+       String.equal
+         (normalized_name binding.occurs_name)
+         (normalized_name decl.source_name)
+       && same_group_path binding.occurs_group_path decl.group_path)
+
 let static_repeated_value_of_decl (decl : declaration) =
   match decl.value with
   | Some (OpInteger _ as op) -> Some op
@@ -2092,9 +2107,10 @@ let install_static_array_value env (decl : declaration) index value =
   in
   Hashtbl.replace values index value
 
-let rec static_occurs_value_of_access env declarations table_name index_operand =
-  match (find_decl declarations table_name, find_occurs_binding_now env table_name) with
-  | Some decl, Some binding when decl.storage = Working -> (
+let rec static_occurs_value_of_decl_access env declarations (decl : declaration)
+    index_operand =
+  match find_occurs_binding_for_decl env decl with
+  | Some binding when decl.storage = Working -> (
       match static_integer_of_operand_now env declarations index_operand with
       | Some index when index >= 1 && index <= binding.occurs_count -> (
           match static_array_override env decl index with
@@ -2103,12 +2119,24 @@ let rec static_occurs_value_of_access env declarations table_name index_operand 
       | _ -> None)
   | _ -> None
 
+and static_occurs_value_of_access env declarations table_name index_operand =
+  match find_decl declarations table_name with
+  | Some decl -> static_occurs_value_of_decl_access env declarations decl index_operand
+  | None -> None
+
 and static_literal_of_operand_now env declarations = function
   | OpLiteral lit -> Some lit
   | OpArrayAccess (id, [ index ]) -> (
       match static_occurs_value_of_access env declarations id index with
       | Some (OpLiteral lit) -> Some lit
       | _ -> None)
+  | OpQualifiedArray (field, record, [ index ]) -> (
+      match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
+      | Some decl -> (
+          match static_occurs_value_of_decl_access env declarations decl index with
+          | Some (OpLiteral lit) -> Some lit
+          | _ -> None)
+      | None -> None)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
   | OpQualifiedArray _ as op -> (
       match decl_of_operand declarations op with
@@ -2124,6 +2152,14 @@ and static_integer_of_operand_now env declarations = function
       | Some (OpInteger n) -> Some n
       | Some (OpLiteral lit) -> int_of_string_opt lit
       | _ -> None)
+  | OpQualifiedArray (field, record, [ index ]) -> (
+      match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
+      | Some decl -> (
+          match static_occurs_value_of_decl_access env declarations decl index with
+          | Some (OpInteger n) -> Some n
+          | Some (OpLiteral lit) -> int_of_string_opt lit
+          | _ -> None)
+      | None -> None)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
   | OpQualifiedArray _ as op -> (
       match decl_of_operand declarations op with
@@ -2191,7 +2227,7 @@ let static_operand_for_decl env declarations (decl : declaration) source =
 
 let expression_of_operand_static env declarations op =
   match op with
-  | OpArrayAccess _ -> (
+  | OpArrayAccess _ | OpQualifiedArray _ -> (
       match kind_of_operand declarations op with
       | KindUint -> (
           match static_integer_of_operand_now env declarations op with
@@ -2294,48 +2330,61 @@ let expression_of_evaluate_value_static env declarations conditions subject valu
   | Condition cond ->
       expression_of_condition_static env declarations conditions cond.node
 
-let rec validate_operand_static_occurs_access env declarations loc = function
-  | OpArrayAccess (id, indices) -> (
-      let index_diags =
-        List.concat_map
-          (validate_operand_static_occurs_access env declarations loc)
-          indices
-      in
-      match find_decl declarations id with
-      | Some { map_of = Some _; _ } -> index_diags
-      | _ ->
-          let access_diags =
-            match indices with
-            | [ index ] -> (
-                match static_integer_of_operand_now env declarations index with
-                | Some _ -> (
-                    match static_occurs_value_of_access env declarations id index with
-                    | Some _ -> []
-                    | None ->
-                        [
-                          static_occurs_array_diagnostic loc id
-                            "the occurrence does not have a static local value";
-                        ])
-                | None ->
-                    [
-                      static_occurs_array_diagnostic loc id
-                        "the index is not a static integer";
-                    ])
-            | _ ->
+let rec static_occurs_access_diagnostics env declarations loc display_name decl
+    indices =
+  let index_diags =
+    List.concat_map
+      (validate_operand_static_occurs_access env declarations loc)
+      indices
+  in
+  let access_diags =
+    match indices with
+    | [ index ] -> (
+        match static_integer_of_operand_now env declarations index with
+        | Some _ -> (
+            match static_occurs_value_of_decl_access env declarations decl index with
+            | Some _ -> []
+            | None ->
                 [
-                  static_occurs_array_diagnostic loc id
-                    "exactly one static index is required";
-                ]
-          in
-          index_diags @ access_diags)
-  | OpQualifiedArray (id, _record, indices) ->
-      List.concat_map
-        (validate_operand_static_occurs_access env declarations loc)
-        indices
-      @ [
-          static_occurs_array_diagnostic loc id
-            "qualified OCCURS array access is not statically modeled yet";
+                  static_occurs_array_diagnostic loc display_name
+                    "the occurrence does not have a static local value";
+                ])
+        | None ->
+            [
+              static_occurs_array_diagnostic loc display_name
+                "the index is not a static integer";
+            ])
+    | _ ->
+        [
+          static_occurs_array_diagnostic loc display_name
+            "exactly one static index is required";
         ]
+  in
+  index_diags @ access_diags
+
+and validate_operand_static_occurs_access env declarations loc = function
+  | OpArrayAccess (id, indices) -> (
+      match find_decl declarations id with
+      | Some { map_of = Some _; _ } ->
+          List.concat_map
+            (validate_operand_static_occurs_access env declarations loc)
+            indices
+      | Some decl ->
+          static_occurs_access_diagnostics env declarations loc id decl indices
+      | None ->
+          [
+            static_occurs_array_diagnostic loc id
+              "the target is not a local OCCURS table";
+          ])
+  | OpQualifiedArray (field, record, indices) -> (
+      match decl_of_operand declarations (OpQualifiedArray (field, record, indices)) with
+      | Some decl ->
+          static_occurs_access_diagnostics env declarations loc field decl indices
+      | None ->
+          [
+            static_occurs_array_diagnostic loc field
+              "the qualified target is not a local OCCURS table";
+          ])
   | OpFunctionCall (_fname, args) ->
       List.concat_map
         (validate_operand_static_occurs_access env declarations loc)
@@ -2377,10 +2426,9 @@ let validate_evaluate_value_static_occurs_access env declarations value =
   | Condition cond ->
       validate_condition_static_occurs_access env declarations cond
 
-let lower_static_occurs_assignment env declarations loc table_name indices source
-    source_private existing_diagnostics =
-  match (find_decl declarations table_name, find_occurs_binding_now env table_name) with
-  | Some decl, Some binding ->
+let lower_static_occurs_assignment_for_decl env declarations loc display_name
+    (decl : declaration) binding indices source source_private
+    existing_diagnostics =
       let index_result =
         match indices with
         | [ index ] -> (
@@ -2399,7 +2447,7 @@ let lower_static_occurs_assignment env declarations loc table_name indices sourc
         | Working -> []
         | _ ->
             [
-              static_occurs_array_diagnostic loc table_name
+              static_occurs_array_diagnostic loc display_name
                 (Printf.sprintf "%s is %s storage, not WORKING-STORAGE"
                    decl.source_name (storage_to_string decl.storage));
             ]
@@ -2424,28 +2472,45 @@ let lower_static_occurs_assignment env declarations loc table_name indices sourc
               match index_result with
               | `Index _ -> []
               | `Reason reason ->
-                  [ static_occurs_array_diagnostic loc table_name reason ]
+                  [ static_occurs_array_diagnostic loc display_name reason ]
             in
             let value_diags =
               match value_result with
               | `Value _ -> []
               | `Value_error reason ->
-                  [ static_occurs_array_diagnostic loc table_name reason ]
+                  [ static_occurs_array_diagnostic loc display_name reason ]
             in
             ([], index_diags @ value_diags)
       else
         let index_diags =
           match index_result with
           | `Index _ -> []
-          | `Reason reason -> [ static_occurs_array_diagnostic loc table_name reason ]
+          | `Reason reason ->
+              [ static_occurs_array_diagnostic loc display_name reason ]
         in
         let value_diags =
           match value_result with
           | `Value _ -> []
           | `Value_error reason ->
-              [ static_occurs_array_diagnostic loc table_name reason ]
+              [ static_occurs_array_diagnostic loc display_name reason ]
         in
         ([], existing_diagnostics @ storage_diags @ index_diags @ value_diags)
+
+let lower_static_occurs_assignment env declarations loc table_name indices source
+    source_private existing_diagnostics =
+  match find_decl declarations table_name with
+  | Some decl -> (
+      match find_occurs_binding_for_decl env decl with
+      | Some binding ->
+          lower_static_occurs_assignment_for_decl env declarations loc table_name
+            decl binding indices source source_private existing_diagnostics
+      | None ->
+          ( [],
+            existing_diagnostics
+            @ [
+                static_occurs_array_diagnostic loc table_name
+                  "the target is not a local OCCURS table";
+              ] ))
   | _ ->
       ( [],
         existing_diagnostics
@@ -2454,10 +2519,9 @@ let lower_static_occurs_assignment env declarations loc table_name indices sourc
               "the target is not a local OCCURS table";
           ] )
 
-let lower_static_occurs_arithmetic_update env declarations loc table_name indices
-    operator source_operand source_private existing_diagnostics =
-  match (find_decl declarations table_name, find_occurs_binding_now env table_name) with
-  | Some decl, Some binding ->
+let lower_static_occurs_arithmetic_update_for_decl env declarations loc
+    display_name (decl : declaration) binding indices operator source_operand
+    source_private existing_diagnostics =
       let index_result =
         match indices with
         | [ index ] -> (
@@ -2476,7 +2540,7 @@ let lower_static_occurs_arithmetic_update env declarations loc table_name indice
         | Working -> []
         | _ ->
             [
-              static_occurs_array_diagnostic loc table_name
+              static_occurs_array_diagnostic loc display_name
                 (Printf.sprintf "%s is %s storage, not WORKING-STORAGE"
                    decl.source_name (storage_to_string decl.storage));
             ]
@@ -2489,8 +2553,13 @@ let lower_static_occurs_arithmetic_update env declarations loc table_name indice
           | `Reason _ -> `Value_skipped
           | `Index index -> (
               match
-                ( static_integer_of_operand_now env declarations
-                    (OpArrayAccess (table_name, [ OpInteger index ])),
+                ( (match
+                     static_occurs_value_of_decl_access env declarations decl
+                       (OpInteger index)
+                   with
+                  | Some (OpInteger n) -> Some n
+                  | Some (OpLiteral lit) -> int_of_string_opt lit
+                  | _ -> None),
                   static_integer_of_operand_now env declarations source_operand.node,
                   operator )
               with
@@ -2516,30 +2585,48 @@ let lower_static_occurs_arithmetic_update env declarations loc table_name indice
               match index_result with
               | `Index _ -> []
               | `Reason reason ->
-                  [ static_occurs_array_diagnostic loc table_name reason ]
+                  [ static_occurs_array_diagnostic loc display_name reason ]
             in
             let value_diags =
               match value_result with
               | `Value _ -> []
               | `Value_skipped -> []
               | `Value_error reason ->
-                  [ static_occurs_array_diagnostic loc table_name reason ]
+                  [ static_occurs_array_diagnostic loc display_name reason ]
             in
             ([], index_diags @ value_diags)
       else
         let index_diags =
           match index_result with
           | `Index _ -> []
-          | `Reason reason -> [ static_occurs_array_diagnostic loc table_name reason ]
+          | `Reason reason ->
+              [ static_occurs_array_diagnostic loc display_name reason ]
         in
         let value_diags =
           match value_result with
           | `Value _ -> []
           | `Value_skipped -> []
           | `Value_error reason ->
-              [ static_occurs_array_diagnostic loc table_name reason ]
+              [ static_occurs_array_diagnostic loc display_name reason ]
         in
         ([], existing_diagnostics @ storage_diags @ index_diags @ value_diags)
+
+let lower_static_occurs_arithmetic_update env declarations loc table_name indices
+    operator source_operand source_private existing_diagnostics =
+  match find_decl declarations table_name with
+  | Some decl -> (
+      match find_occurs_binding_for_decl env decl with
+      | Some binding ->
+          lower_static_occurs_arithmetic_update_for_decl env declarations loc
+            table_name decl binding indices operator source_operand source_private
+            existing_diagnostics
+      | None ->
+          ( [],
+            existing_diagnostics
+            @ [
+                static_occurs_array_diagnostic loc table_name
+                  "the target is not a local OCCURS table";
+              ] ))
   | _ ->
       ( [],
         existing_diagnostics
@@ -2599,6 +2686,27 @@ let lower_assignment env declarations loc source target disclosure =
   | OpArrayAccess (array_name, indices) ->
       lower_static_occurs_assignment env declarations loc array_name indices source
         source_private diagnostics
+  | OpQualifiedArray (field, record, indices) -> (
+      match decl_of_operand declarations (OpQualifiedArray (field, record, indices)) with
+      | Some decl -> (
+          match find_occurs_binding_for_decl env decl with
+          | Some binding ->
+              lower_static_occurs_assignment_for_decl env declarations loc field
+                decl binding indices source source_private diagnostics
+          | None ->
+              ( [],
+                diagnostics
+                @ [
+                    static_occurs_array_diagnostic loc field
+                      "the target is not a local OCCURS table";
+                  ] ))
+      | None ->
+          ( [],
+            diagnostics
+            @ [
+                static_occurs_array_diagnostic loc field
+                  "the qualified target is not a local OCCURS table";
+              ] ))
   | _ ->
       mark_assignment_privacy env source_private target_decl;
       if diagnostics = [] then
@@ -3607,6 +3715,28 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
       | _ ->
           lower_static_occurs_arithmetic_update env declarations loc array_name
             indices operator source_operand source_private diagnostics)
+  | OpQualifiedArray (field, record, indices) -> (
+      match decl_of_operand declarations (OpQualifiedArray (field, record, indices)) with
+      | Some decl -> (
+          match find_occurs_binding_for_decl env decl with
+          | Some binding ->
+              lower_static_occurs_arithmetic_update_for_decl env declarations loc
+                field decl binding indices operator source_operand source_private
+                diagnostics
+          | None ->
+              ( [],
+                diagnostics
+                @ [
+                    static_occurs_array_diagnostic loc field
+                      "the target is not a local OCCURS table";
+                  ] ))
+      | None ->
+          ( [],
+            diagnostics
+            @ [
+                static_occurs_array_diagnostic loc field
+                  "the qualified target is not a local OCCURS table";
+              ] ))
   | _ ->
       mark_assignment_privacy env source_private target_decl;
       if diagnostics = [] then
