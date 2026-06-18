@@ -94,6 +94,8 @@ The first generated subset should be deliberately small:
 - statically bounded integer `PERFORM VARYING`;
 - statically bounded integer `PERFORM UNTIL`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
+- nested `EXIT PERFORM` in statically decidable `IF` branches inside
+  statically bounded loop bodies;
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
   tables, with index-only predicates in the first generator profile;
 - explicit success or rejection.
@@ -204,8 +206,9 @@ Invalid generators should deliberately produce:
   `MIDNIGHT-ZKIR-V1`;
 - dynamic, non-terminating, or non-statically-simulatable
   `PERFORM UNTIL` forms under `MIDNIGHT-ZKIR-V1`;
-- nested, standalone, or dynamic-loop `EXIT PERFORM` forms under
-  `MIDNIGHT-ZKIR-V1`;
+- standalone `EXIT PERFORM`, dynamic-loop `EXIT PERFORM`, and nested
+  `EXIT PERFORM` forms whose controlling branch is not statically
+  decidable under `MIDNIGHT-ZKIR-V1`;
 - `SEARCH` over tables without a known `OCCURS` count, plus table-value
   array predicates until the Midnight target has first-class array
   modeling;

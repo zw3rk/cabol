@@ -2458,6 +2458,148 @@ END CONTRACT EXIT-PERFORM-UNTIL.
           true
         with Not_found -> false))
 
+let test_midnight_nested_exit_perform_in_varying_static_if_stops_unroll _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-EXIT-PERFORM-VARYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 4
+        ADD I TO TOTAL
+        IF I = 2
+            EXIT PERFORM
+        END-IF
+        ADD 10 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-EXIT-PERFORM-VARYING.
+|}
+  in
+  let program =
+    parse_source ~filename:"nested_exit_perform_varying.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "nested EXIT PERFORM in static PERFORM VARYING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
+  assert_contains "first add uses varying value"
+    "const total__1: Uint<64> = (total + i__1);" compact;
+  assert_contains "first non-exiting suffix lowers"
+    "const total__2: Uint<64> = (total__1 + 10);" compact;
+  assert_contains "second loop index" "const i__2: Uint<64> = 2;" compact;
+  assert_contains "second iteration exits after guarded add"
+    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+  assert_contains "disclosure uses exiting iteration total"
+    "out_value = disclose(total__3);" compact;
+  assert_not_contains "no third iteration after nested exit"
+    "const i__3" compact
+
+let test_midnight_nested_exit_perform_in_until_static_if_stops_unroll _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-EXIT-PERFORM-UNTIL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM UNTIL I > 5
+        ADD I TO TOTAL
+        IF TOTAL > 2
+            EXIT PERFORM
+        END-IF
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-EXIT-PERFORM-UNTIL.
+|}
+  in
+  let program =
+    parse_source ~filename:"nested_exit_perform_until.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "nested EXIT PERFORM in static PERFORM UNTIL should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first total update"
+    "const total__1: Uint<64> = (total + i);" compact;
+  assert_contains "first increment still lowers"
+    "const i__1: Uint<64> = (i + 1);" compact;
+  assert_contains "second total update exits"
+    "const total__2: Uint<64> = (total__1 + i__1);" compact;
+  assert_contains "disclosure uses exiting total"
+    "out_value = disclose(total__2);" compact;
+  assert_not_contains "no increment after nested exit"
+    "const i__2" compact
+
+let test_midnight_nested_exit_perform_dynamic_if_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-EXIT-PERFORM-DYNAMIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 4
+        IF SECRET-FLAG = 1
+            EXIT PERFORM
+        END-IF
+        ADD I TO TOTAL
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-EXIT-PERFORM-DYNAMIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"nested_exit_perform_dynamic.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-008" ir.diagnostics
+
 let test_midnight_exit_perform_outside_loop_is_diagnostic _ =
   let source =
     {|
@@ -2618,6 +2760,12 @@ let suite =
          >:: test_midnight_exit_perform_in_varying_stops_unroll;
          "exit perform in until stops unroll"
          >:: test_midnight_exit_perform_in_until_stops_unroll;
+         "nested exit perform in varying static if stops unroll"
+         >:: test_midnight_nested_exit_perform_in_varying_static_if_stops_unroll;
+         "nested exit perform in until static if stops unroll"
+         >:: test_midnight_nested_exit_perform_in_until_static_if_stops_unroll;
+         "nested exit perform dynamic if is diagnostic"
+         >:: test_midnight_nested_exit_perform_dynamic_if_is_diagnostic;
          "exit perform outside loop is diagnostic"
          >:: test_midnight_exit_perform_outside_loop_is_diagnostic;
        ]

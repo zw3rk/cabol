@@ -89,7 +89,10 @@ emitting an underspecified Compact loop. Statically bounded integer
 the loop condition and integer state updates through the body. A
 top-level `EXIT PERFORM` in those statically unrolled loop bodies stops
 after the current iteration and drops subsequent statements in the same
-loop body.
+loop body. Nested `EXIT PERFORM` inside an `IF` is also supported when
+the branch condition is statically decidable during unrolling; dynamic
+nested exits remain diagnostics until the Midnight IR has an explicit
+break/flag representation.
 Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and literal
 source / literal delimiter forms where the compiler can compute the
 result width statically; runtime delimiter scans remain diagnostics.
@@ -132,7 +135,7 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 `INSPECT`, Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, runtime
 `STRING` delimiter operands and pointer forms, runtime or non-exact
 `UNSTRING`, full table-value array modeling for `SEARCH`, and nested or
-dynamic `EXIT PERFORM`.
+dynamic-loop `EXIT PERFORM` with non-static exit control.
 `STRING` pointer clauses are accepted by the frontend and reported by
 the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
 are implemented.

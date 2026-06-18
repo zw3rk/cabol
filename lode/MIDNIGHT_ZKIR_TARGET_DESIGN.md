@@ -599,6 +599,8 @@ Required IR concepts:
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates;
 - top-level `EXIT PERFORM` in those statically unrolled loop bodies;
+- nested `EXIT PERFORM` inside `IF` branches when the branch condition
+  is statically decidable during loop unrolling;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - exact-width `STRING` literal source / literal delimiter forms where
@@ -837,6 +839,9 @@ Backend tests:
 - top-level `EXIT PERFORM` inside static loop bodies stops unrolling
   after the current iteration and drops following statements in the same
   loop body;
+- nested `EXIT PERFORM` inside a statically decidable `IF` branch stops
+  the current static loop and drops subsequent statements / iterations,
+  while dynamic nested exit control remains a diagnostic;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, literal source / literal delimiter forms
   lower after compile-time prefix extraction, and runtime delimiter

@@ -1042,6 +1042,10 @@ let perform_until_unroll_limit_diagnostic loc limit =
        "PERFORM UNTIL did not reach its UNTIL condition within %d unrolled iterations."
        limit)
 
+let nested_exit_perform_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-PERFORM-008"
+    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 requires a statically decidable IF branch inside a statically unrolled loop."
+
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
     (Printf.sprintf
@@ -1310,7 +1314,7 @@ type static_bindings_plan =
   | StaticDiagnostics of diagnostic list
 
 type perform_until_plan =
-  | PerformIterations of int
+  | PerformUntilBodies of Cabol_common.Ast.statement node list list
   | PerformUntilDiagnostics of diagnostic list
 
 let target_identifier = function OpIdentifier id -> Some id | _ -> None
@@ -1435,25 +1439,138 @@ let static_statement_effect declarations bindings stmt =
                (Cabol_common.Ast_pp.show_statement stmt.node));
         ]
 
-let static_body_effect declarations bindings body =
-  body
-  |> List.fold_left
-       (fun plan stmt ->
-         match plan with
-         | StaticDiagnostics _ -> plan
-         | StaticBindings current ->
-             static_statement_effect declarations current stmt)
-       (StaticBindings bindings)
+let rec statement_has_loop_scoped_exit_perform stmt =
+  match stmt.node with
+  | ExitPerformStmt -> true
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      body_has_loop_scoped_exit_perform then_stmts
+      ||
+      (match else_stmts with
+      | Some stmts -> body_has_loop_scoped_exit_perform stmts
+      | None -> false)
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_value, stmts) -> body_has_loop_scoped_exit_perform stmts)
+        when_clauses
+      ||
+      (match when_other with
+      | Some stmts -> body_has_loop_scoped_exit_perform stmts
+      | None -> false)
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm -> body_has_loop_scoped_exit_perform arm.arm_stmts)
+        arms
+      ||
+      (match when_other with
+      | Some stmts -> body_has_loop_scoped_exit_perform stmts
+      | None -> false)
+  | PerformStmt _ -> false
+  | _ -> false
 
-let split_at_top_level_exit_perform body =
-  let rec loop acc = function
-    | [] -> (List.rev acc, false)
+and body_has_loop_scoped_exit_perform body =
+  List.exists statement_has_loop_scoped_exit_perform body
+
+let rec statement_has_nested_loop_scoped_exit_perform stmt =
+  match stmt.node with
+  | ExitPerformStmt -> false
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      body_has_loop_scoped_exit_perform then_stmts
+      ||
+      (match else_stmts with
+      | Some stmts -> body_has_loop_scoped_exit_perform stmts
+      | None -> false)
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_value, stmts) -> body_has_loop_scoped_exit_perform stmts)
+        when_clauses
+      ||
+      (match when_other with
+      | Some stmts -> body_has_loop_scoped_exit_perform stmts
+      | None -> false)
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm -> body_has_loop_scoped_exit_perform arm.arm_stmts)
+        arms
+      ||
+      (match when_other with
+      | Some stmts -> body_has_loop_scoped_exit_perform stmts
+      | None -> false)
+  | PerformStmt _ -> false
+  | _ -> false
+
+and body_has_nested_loop_scoped_exit_perform body =
+  List.exists statement_has_nested_loop_scoped_exit_perform body
+
+type planned_loop_body =
+  | LoopContinues of Cabol_common.Ast.statement node list * (string * int) list
+  | LoopExits of Cabol_common.Ast.statement node list * (string * int) list
+  | LoopBodyDiagnostics of diagnostic list
+
+let rec plan_static_loop_body ~require_static_effects declarations bindings body =
+  let rec loop acc current_bindings = function
+    | [] -> LoopContinues (acc, current_bindings)
     | stmt :: rest -> (
-        match stmt.node with
-        | ExitPerformStmt -> (List.rev acc, true)
-        | _ -> loop (stmt :: acc) rest)
+        let later_nested_exit = body_has_nested_loop_scoped_exit_perform rest in
+        match
+          plan_static_loop_statement ~require_static_effects declarations
+            current_bindings stmt ~later_nested_exit
+        with
+        | LoopBodyDiagnostics diags -> LoopBodyDiagnostics diags
+        | LoopExits (planned, next_bindings) ->
+            LoopExits (acc @ planned, next_bindings)
+        | LoopContinues (planned, next_bindings) ->
+            loop (acc @ planned) next_bindings rest)
   in
-  loop [] body
+  loop [] bindings body
+
+and plan_static_loop_statement ~require_static_effects declarations bindings stmt
+    ~later_nested_exit =
+  match stmt.node with
+  | ExitPerformStmt -> LoopExits ([], bindings)
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      let branch_has_exit =
+        body_has_loop_scoped_exit_perform then_stmts
+        ||
+        match else_stmts with
+        | Some stmts -> body_has_loop_scoped_exit_perform stmts
+        | None -> false
+      in
+      if branch_has_exit || require_static_effects || later_nested_exit then
+        match bool_of_condition declarations bindings condition with
+        | Some true ->
+            let require_static_effects =
+              require_static_effects || later_nested_exit
+            in
+            plan_static_loop_body ~require_static_effects declarations bindings
+              then_stmts
+        | Some false ->
+            let require_static_effects =
+              require_static_effects || later_nested_exit
+            in
+            let branch = Option.value else_stmts ~default:[] in
+            plan_static_loop_body ~require_static_effects declarations bindings
+              branch
+        | None ->
+            let diagnostic =
+              if branch_has_exit || later_nested_exit then
+                nested_exit_perform_diagnostic stmt.loc
+              else
+                perform_static_until_diagnostic stmt.loc
+                  "IF condition is not a static integer comparison"
+            in
+            LoopBodyDiagnostics [ diagnostic ]
+      else LoopContinues ([ stmt ], bindings)
+  | _ when statement_has_loop_scoped_exit_perform stmt ->
+      LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
+  | _ -> (
+      match static_statement_effect declarations bindings stmt with
+      | StaticBindings next_bindings ->
+          LoopContinues ([ stmt ], next_bindings)
+      | StaticDiagnostics diags ->
+          if require_static_effects then LoopBodyDiagnostics diags
+          else if later_nested_exit then
+            LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
+          else LoopContinues ([ stmt ], bindings))
 
 let perform_varying_values declarations loc varying from by until =
   match
@@ -1487,8 +1604,8 @@ let perform_varying_values declarations loc varying from by until =
       in
       loop [] start max_perform_unroll
 
-let perform_until_iterations declarations loc until body exits_after_first =
-  let rec loop bindings iterations remaining =
+let perform_until_bodies declarations loc until body =
+  let rec loop bindings acc remaining =
     match bool_of_condition declarations bindings until with
     | None ->
         PerformUntilDiagnostics
@@ -1496,18 +1613,22 @@ let perform_until_iterations declarations loc until body exits_after_first =
             perform_static_until_diagnostic loc
               "UNTIL condition is not a static integer comparison";
           ]
-    | Some true -> PerformIterations iterations
+    | Some true -> PerformUntilBodies (List.rev acc)
     | Some false when remaining = 0 ->
         PerformUntilDiagnostics
           [ perform_until_unroll_limit_diagnostic loc max_perform_unroll ]
     | Some false -> (
-        match static_body_effect declarations bindings body with
-        | StaticDiagnostics diags -> PerformUntilDiagnostics diags
-        | StaticBindings next_bindings ->
-            if exits_after_first then PerformIterations (iterations + 1)
-            else loop next_bindings (iterations + 1) (remaining - 1))
+        match
+          plan_static_loop_body ~require_static_effects:true declarations bindings
+            body
+        with
+        | LoopBodyDiagnostics diags -> PerformUntilDiagnostics diags
+        | LoopExits (planned_body, _next_bindings) ->
+            PerformUntilBodies (List.rev (planned_body :: acc))
+        | LoopContinues (planned_body, next_bindings) ->
+            loop next_bindings (planned_body :: acc) (remaining - 1))
   in
-  loop [] 0 max_perform_unroll
+  loop [] [] max_perform_unroll
 
 let evaluate_subject_operand expr =
   match String.uppercase_ascii expr with
@@ -2198,45 +2319,60 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
     @ validate_operand_intrinsics by.loc by.node
     @ validate_condition_intrinsics until
   in
-  let body, exits_after_first = split_at_top_level_exit_perform body in
   match perform_varying_values declarations loc varying from by until with
   | PerformDiagnostics diags -> ([], static_diags @ diags)
   | PerformValues values ->
-      let values =
-        if exits_after_first then
-          match values with [] -> [] | first :: _ -> [ first ]
-        else values
+      let rec lower_values acc_stmts acc_diags bindings = function
+        | [] -> (acc_stmts, acc_diags)
+        | current :: rest -> (
+            let iteration_bindings =
+              set_int_binding bindings varying current
+            in
+            match
+              plan_static_loop_body ~require_static_effects:false
+                declarations iteration_bindings body
+            with
+            | LoopBodyDiagnostics diags -> (acc_stmts, acc_diags @ diags)
+            | LoopContinues (planned_body, next_bindings) ->
+                let set_stmts, set_diags =
+                  lower_assignment env declarations loc (OpInteger current)
+                    (OpIdentifier varying) false
+                in
+                let body_stmts, body_diags =
+                  lower_statements env declarations conditions paragraphs active
+                    planned_body
+                in
+                let acc_stmts = acc_stmts @ set_stmts @ body_stmts in
+                let acc_diags = acc_diags @ set_diags @ body_diags in
+                lower_values acc_stmts acc_diags next_bindings rest
+            | LoopExits (planned_body, _next_bindings) ->
+                let set_stmts, set_diags =
+                  lower_assignment env declarations loc (OpInteger current)
+                    (OpIdentifier varying) false
+                in
+                let body_stmts, body_diags =
+                  lower_statements env declarations conditions paragraphs active
+                    planned_body
+                in
+                ( acc_stmts @ set_stmts @ body_stmts,
+                  acc_diags @ set_diags @ body_diags ))
       in
-      values
-      |> List.fold_left
-           (fun (acc_stmts, acc_diags) current ->
-             let set_stmts, set_diags =
-               lower_assignment env declarations loc (OpInteger current)
-                 (OpIdentifier varying) false
-             in
-             let body_stmts, body_diags =
-               lower_statements env declarations conditions paragraphs active body
-             in
-             ( acc_stmts @ set_stmts @ body_stmts,
-               acc_diags @ set_diags @ body_diags ))
-           ([], static_diags)
+      lower_values [] static_diags [] values
 
 and lower_perform_until env declarations conditions paragraphs active loc until body =
   let static_diags = validate_condition_intrinsics until in
-  let body, exits_after_first = split_at_top_level_exit_perform body in
-  match perform_until_iterations declarations loc until body exits_after_first with
+  match perform_until_bodies declarations loc until body with
   | PerformUntilDiagnostics diags -> ([], static_diags @ diags)
-  | PerformIterations count ->
-      let rec repeat acc_stmts acc_diags remaining =
-        if remaining <= 0 then (acc_stmts, acc_diags)
-        else
+  | PerformUntilBodies bodies ->
+      bodies
+      |> List.fold_left
+           (fun (acc_stmts, acc_diags) planned_body ->
           let body_stmts, body_diags =
-            lower_statements env declarations conditions paragraphs active body
+            lower_statements env declarations conditions paragraphs active
+              planned_body
           in
-          repeat (acc_stmts @ body_stmts) (acc_diags @ body_diags)
-            (remaining - 1)
-      in
-      repeat [] static_diags count
+          (acc_stmts @ body_stmts, acc_diags @ body_diags))
+           ([], static_diags)
 
 and lower_perform_paragraph env declarations conditions paragraphs active loc name =
   if paragraph_is_active active name then
