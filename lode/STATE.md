@@ -197,8 +197,9 @@ modeling (`0` for numeric tables, empty bytes for byte tables, and
 `false` for boolean tables), so default-initialized table values can be
 searched and read without diagnostics. Literal-index assignments from
 stable public runtime operands, such as `MOVE LINKAGE-VALUE TO
-TABLE(2)`, are also materialized for later `SEARCH` predicates and
-reads; those materialized values can flow through another literal-index
+TABLE(2)` or `MOVE LEDGER-VALUE TO TABLE(2)`, are also materialized for
+later `SEARCH` predicates and reads; those materialized values can flow
+through another literal-index
 OCCURS assignment, and deterministic function calls such as
 `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, TABLE(2))` can be
 materialized when every argument is a static/default or stable public

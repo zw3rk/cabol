@@ -5208,6 +5208,50 @@ END CONTRACT SEARCH-TABLE-VALUE-RUNTIME-MATERIALIZED.
   assert_not_contains "runtime materialized search avoids array access" "nums["
     compact
 
+let test_midnight_search_table_value_ledger_materialized_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-TABLE-VALUE-LEDGER-MATERIALIZED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CURRENT-VALUE TO NUMS(2).
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = CURRENT-VALUE
+            MOVE NUMS(IDX) TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-TABLE-VALUE-LEDGER-MATERIALIZED.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_table_value_ledger_materialized.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "ledger runtime OCCURS values should feed SEARCH"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "ledger materialized search matching value"
+    "if (current_value == current_value) {" compact;
+  assert_contains "ledger materialized search discloses ledger value"
+    "out_value = disclose(current_value);" compact;
+  assert_not_contains "ledger materialized search avoids array access" "nums["
+    compact
+
 let test_midnight_search_dynamic_table_value_lowers_when_materialized _ =
   let source =
     {|
@@ -6845,6 +6889,8 @@ let suite =
          >:: test_midnight_search_table_value_default_initializer_lowers;
          "search table value runtime materialized lowers"
          >:: test_midnight_search_table_value_runtime_materialized_lowers;
+         "search table value ledger materialized lowers"
+         >:: test_midnight_search_table_value_ledger_materialized_lowers;
          "search dynamic table value lowers when materialized"
          >:: test_midnight_search_dynamic_table_value_lowers_when_materialized;
          "search dynamic table value without materialization is diagnostic"

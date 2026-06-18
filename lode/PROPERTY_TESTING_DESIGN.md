@@ -158,8 +158,8 @@ The first generated subset should be deliberately small:
   `MOVE 13 TO TABLE(3)` and `ADD 2 TO TABLE(3)` where every searched
   occurrence has a materialized value before the `SEARCH`; generators
   may also use literal-index `MOVE` from stable public runtime operands
-  such as linkage fields, but should keep witness-tainted and mutable
-  local snapshots in negative cases; generators may include duplicate
+  such as linkage or ledger fields, but should keep witness-tainted and
+  mutable local snapshots in negative cases; generators may include duplicate
   table names disambiguated by `FIELD OF GROUP(index)` qualification
   and may also reuse those literal-index static/runtime materialized
   values in `MOVE` sources, literal-index table-to-table moves,

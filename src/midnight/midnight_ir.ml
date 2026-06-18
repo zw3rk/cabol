@@ -2346,7 +2346,7 @@ let materialized_occurs_value_of_operand env declarations = function
 let stable_runtime_operand declarations = function
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ as op -> (
       match decl_of_operand declarations op with
-      | Some decl -> decl.storage = Linkage
+      | Some decl -> decl.storage = Linkage || decl.storage = Ledger
       | None -> false)
   | OpLiteral _ | OpInteger _ | OpBool _ -> true
   | OpFunctionCall _ | OpArrayAccess _ | OpQualifiedArray _ -> false

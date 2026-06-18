@@ -881,7 +881,7 @@ Required IR concepts:
   `false`), and per-element static values from literal-index `MOVE`,
   `ADD`, and `SUBTRACT` updates, including qualified duplicate table
   names such as `NUMS OF GROUP-A(1)`; literal-index `MOVE` assignments
-  from stable public runtime operands such as linkage fields are
+  from stable public runtime operands such as linkage or ledger fields are
   materialized as per-element expressions for later `SEARCH`
   predicates and reads, may feed another literal-index `OCCURS`
   assignment, and may appear as arguments to deterministic functions
