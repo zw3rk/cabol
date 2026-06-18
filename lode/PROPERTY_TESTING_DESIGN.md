@@ -38,8 +38,8 @@ miss:
 - Cardano UPLC accept/reject regressions under `pluc`;
 - Midnight privacy-flow regressions around witnesses and disclosure;
 - target-boundary size failures, especially cases where classic COBOL
-  would silently truncate but CABOL must raise a local input/proof
-  diagnostic;
+  would silently truncate but CABOL must raise a local ZK
+  circuit-input/circuit-generation diagnostic;
 - cross-target drift for the pure source subset shared by Cardano and
   Midnight.
 
@@ -207,6 +207,9 @@ The generator must preserve these invariants:
 - cryptographic byte-vector values use `PIC X(N) USAGE IS OCTET-VECTOR`
   or `OCTET-VECTOR LENGTH N`, not bare `PIC X(N)` when the property
   oracle needs to preserve hash/preimage/public-key intent;
+- `ZK-FIELD-ELEMENT` is generated only for scalar-field arithmetic
+  values. It is not a more authentic spelling for a byte-vector secret
+  key, digest, public key, or message fragment;
 - syntactic sugar is expanded to the same canonical type the compiler
   sees, while the generator still remembers the source intent for
   diagnostics and shrinking;
@@ -220,8 +223,10 @@ The generator must preserve these invariants:
 - every generated Midnight ledger write either uses disclosure or is
   generated as an intentionally invalid privacy-flow case;
 - overwide invalid-profile inputs are kept overwide until the target
-  input adapter or proof setup classifies them; they must not be
-  pre-truncated by the generator.
+  input adapter or proof setup classifies them as local ZK
+  circuit-input/circuit-generation errors; they must not be
+  pre-truncated by the generator and must not be rewritten into
+  contract-level rejection cases.
 
 ## Shrinking and Replay
 
@@ -311,6 +316,10 @@ Invalid generators should deliberately produce:
 - Midnight-only constructs under `CARDANO-UPLC-V3`;
 - old draft Midnight forms such as `CALL "PERSISTENT-HASH"` and
   `DISCLOSE target FROM source`;
+- any positive-profile generated contract that uses
+  `CALL "PERSISTENT-HASH"` for deterministic hashing or
+  `DISCLOSE target FROM source` for ledger disclosure. Those forms are
+  invalid fixtures, not alternate styles;
 - byte-vector and field-element sugar conflated in the same
   declaration, including fixtures that falsely expand
   `OCTET-VECTOR LENGTH N` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
@@ -661,9 +670,9 @@ because that loses the diagnostic being tested.
 
 Target-boundary values must not be silently truncated. For
 `MIDNIGHT-ZKIR-V1`, oversized entry-point arguments and witness values
-are local input/proof-setup failures before circuit execution. Cardano
-profiles may opt into the same checked-assignment property, but the
-Midnight ZK boundary is the mandatory v1 rule.
+are local ZK circuit-input/circuit-generation failures before circuit
+execution. Cardano profiles may opt into the same checked-assignment
+property, but the Midnight ZK boundary is the mandatory v1 rule.
 
 For generated properties:
 
@@ -673,9 +682,9 @@ For generated properties:
   field exactly or by the field's explicit padding rule;
 - an invalid-profile generated runtime input may deliberately be wider
   than its declared entry-point field, but it must be preserved as an
-  overwide value and classified as a local input/circuit-generation
-  diagnostic, never silently truncated by the generator and never
-  reclassified as a contract rejection;
+  overwide value and classified as a local ZK
+  circuit-input/circuit-generation diagnostic, never silently truncated
+  by the generator and never reclassified as a contract rejection;
 - for `MIDNIGHT-ZKIR-V1`, an external entry-point argument or witness
   wider than the declared field is a local circuit-input generation
   error before proof construction;

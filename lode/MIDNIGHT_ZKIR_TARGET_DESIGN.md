@@ -35,6 +35,10 @@ inconsistencies:
   defines the source-level representation, and `USAGE` defines the
   backend interpretation. Sugar may fill in one or both facts, but it
   must not erase that distinction.
+- The deliberately verbose PIC form remains first-class. Sugar is for
+  readability and generated examples, not a replacement for the
+  canonical storage model used by validation, lowering, properties, and
+  diagnostics.
 - Bare `PIC X(N)` remains ordinary fixed-width byte/text storage. Use
   `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N` when the
   value is a cryptographic byte vector, hash preimage, digest, public
@@ -43,6 +47,9 @@ inconsistencies:
 - The sugar is type-preserving. It is a source shorthand for the
   canonical CABOL storage class, not permission to reinterpret bytes as
   scalars or scalars as bytes.
+- If a program needs to interpret bytes as a field element, that must be
+  an explicit conversion intrinsic with visible range-checking behavior,
+  not a declaration-time side effect of `OCTET-VECTOR` sugar.
 - `OCTET-VECTOR LENGTH 32` is a fixed byte vector. It must not desugar
   to `PIC 9(78)` or otherwise become a field element by accident.
   Misspellings such as `OCTET-ECTOR` should be parser errors with a
@@ -60,7 +67,7 @@ inconsistencies:
 - Classic COBOL silent truncation is not used at the ZK boundary.
   Oversized literals, entry-point arguments, and witness values fail
   with diagnostics before proof construction. For a Midnight entry
-  point, this is a local ZK circuit-input/proof-generation error, not
+  point, this is a local ZK circuit-input/circuit-generation error, not
   an on-chain rejection and not a contract-level
   `REJECT-TRANSACTION`.
 
@@ -132,7 +139,7 @@ The design review resolved the draft inconsistencies as follows:
 | `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
 | `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
-| 100-byte input passed to `PIC X(64)` | Local circuit-input/proof-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
+| 100-byte input passed to `PIC X(64)` | Local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
 
 These rows are normative for examples in this document: if an old form
 appears later, it must be in a rejected-example block or an invalid-test
@@ -731,6 +738,9 @@ is intentionally not preserved at a blockchain or ZK circuit boundary.
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, emits a size/range check before assignment rather than
   compiling to a truncating move.
+- the failure is classified before circuit execution when the value
+  enters through the external entry-point adapter, so CABOL contract code
+  cannot catch it with `REJECT-TRANSACTION`.
 - there is no compatibility mode that turns this back into classic
   COBOL truncation. If truncation is ever wanted, it must be an
   explicitly named intrinsic whose result size is visible in the source.
