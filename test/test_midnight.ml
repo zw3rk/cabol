@@ -6479,7 +6479,7 @@ END CONTRACT PERFORM-UNTIL-PRIOR-STATIC.
   assert_contains "until loop result disclosure"
     "out_value = disclose(total__3);" compact
 
-let test_midnight_perform_until_dynamic_condition_is_diagnostic _ =
+let test_midnight_perform_until_dynamic_condition_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -6492,6 +6492,10 @@ CONFIGURATION SECTION.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 I PIC 9 VALUE 1.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
 
 LINKAGE SECTION.
 01 INPUTS.
@@ -6500,8 +6504,10 @@ LINKAGE SECTION.
 PROCEDURE DIVISION.
 ENTRY-POINT RUN USING LIMIT.
     PERFORM UNTIL I > LIMIT
+        ADD I TO TOTAL
         ADD 1 TO I
     END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
     EXIT-CIRCUIT.
 
 END CONTRACT PERFORM-UNTIL-DYNAMIC-CONDITION.
@@ -6509,7 +6515,25 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-CONDITION.
   in
   let program = parse_source ~filename:"perform_until_dynamic_condition.cabol" source in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PERFORM-006" ir.diagnostics
+  assert_bool "dynamic PERFORM UNTIL should lower with runtime guards"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic until first active guard"
+    "const __perform_active_1 = (true && !(i > limit));" compact;
+  assert_contains "dynamic until conditionally updates total"
+    "const total__1: Uint<64> = (__perform_active_1 ? (total + i) : total);"
+    compact;
+  assert_contains "dynamic until conditionally updates index"
+    "const i__1: Uint<64> = (__perform_active_1 ? (i + 1) : i);"
+    compact;
+  assert_contains "dynamic until carries active state"
+    "const __perform_active_2 = (__perform_active_1 && !(i__1 > limit));"
+    compact;
+  assert_contains "dynamic until emits unroll guard"
+    "PERFORM-UNTIL-UNROLL-LIMIT: PERFORM UNTIL did not reach its UNTIL condition within 512 unrolled iterations"
+    compact;
+  assert_contains "dynamic until result disclosure uses guarded final total"
+    "out_value = disclose(total__512);" compact
 
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
@@ -7247,8 +7271,8 @@ let suite =
          >:: test_midnight_perform_until_static_disclosure_lowers;
          "perform until uses prior static assignments"
          >:: test_midnight_perform_until_uses_prior_static_assignments;
-         "perform until dynamic condition is diagnostic"
-         >:: test_midnight_perform_until_dynamic_condition_is_diagnostic;
+         "perform until dynamic condition lowers"
+         >:: test_midnight_perform_until_dynamic_condition_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

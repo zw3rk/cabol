@@ -108,13 +108,19 @@ rejection if the public runtime condition still has not been reached
 within the configured unroll limit. Non-static `FROM` / `BY`, private
 runtime `UNTIL`, non-terminating static loops, unsupported body effects,
 and dynamic exit control remain diagnostics rather than emitting an
-underspecified Compact loop. Statically bounded integer
-`PERFORM UNTIL` loops are also unrolled when the compiler can simulate
-the loop condition and integer state updates through the body, starting
-from declaration values or prior local static integer assignments. A
-top-level `EXIT PERFORM` in those statically unrolled loop bodies stops
-after the current iteration and drops subsequent statements in the same
-loop body. The static loop simulator accepts local integer `MOVE`,
+underspecified Compact loop. Integer `PERFORM UNTIL` loops lower in
+the same two checked forms. Static loops are fully unrolled when the
+compiler can simulate the loop condition and integer state updates
+through the body, starting from declaration values or prior local
+static integer assignments. Public runtime `UNTIL` conditions lower as
+bounded dynamic unrolls when the body effects are statically
+simulatable local integer updates; each candidate iteration computes an
+active guard from the current public condition, updates locals only
+while active, and emits `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is
+still false after the configured unroll limit. A top-level
+`EXIT PERFORM` in statically unrolled loop bodies stops after the
+current iteration and drops subsequent statements in the same loop
+body. The static loop simulator accepts local integer `MOVE`,
 `COMPUTE`, `ADD`, `SUBTRACT`, `SET`, and simple integer
 `MOVE ... WITH DISCLOSURE` effects. Statically decidable `IF` and
 ordinary `EVALUATE` branches inside those loop bodies are simulated
@@ -321,8 +327,9 @@ still skips invocation before command discovery.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with dynamic/non-static
 `FROM` or `BY`, private runtime `UNTIL`, unsupported dynamic-loop body
-effects, or dynamic exit control; dynamic/non-static `PERFORM UNTIL`,
-map `PERFORM VARYING ... IN`
+effects, or dynamic exit control; `PERFORM UNTIL` with private runtime
+conditions, unsupported dynamic-loop body effects, static
+non-termination, or dynamic exit control; map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
 materialization model), external list/asset `INSPECT`, unknown-width
@@ -377,7 +384,7 @@ reference artifacts.
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
 | PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime UNTIL unrolling with active guards |
-| PERFORM UNTIL | DONE | Condition-based loops via fix combinator, accumulator threading |
+| PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards |
 | PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
 | SEARCH (basic) | DONE | Sequential search through table |
 | SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |

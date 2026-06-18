@@ -136,6 +136,9 @@ The first generated subset should be deliberately small:
   statically simulatable integer updates lowered behind active guards;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
+- bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
+  runtime data and body effects are local statically simulatable
+  integer updates lowered behind active guards;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements inside
   statically bounded loop bodies when the source/target are
@@ -350,8 +353,9 @@ Invalid generators should deliberately produce:
   private runtime `UNTIL`, unsupported dynamic-loop body effects,
   dynamic exit control, or static non-termination under
   `MIDNIGHT-ZKIR-V1`;
-- dynamic, non-terminating, or non-statically-simulatable
-  `PERFORM UNTIL` forms under `MIDNIGHT-ZKIR-V1`;
+- `PERFORM UNTIL` forms with private runtime conditions, unsupported
+  dynamic-loop body effects, dynamic exit control, or static
+  non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is
   specified;

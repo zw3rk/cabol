@@ -872,6 +872,11 @@ Required IR concepts:
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
+- bounded dynamic integer `PERFORM UNTIL` lowering when the condition
+  is public runtime data and the body has local statically simulatable
+  integer effects, using active guards plus a final
+  `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll limit
+  is exhausted;
 - top-level `EXIT PERFORM` in those statically unrolled loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements in statically
   unrolled loop bodies when the source/target can be simulated by the
@@ -948,7 +953,7 @@ The IR validation pass must reject:
 - loop-style `PERFORM` forms outside the supported bounded subsets:
   dynamic/non-static `PERFORM VARYING FROM` or `BY`, private runtime
   `UNTIL`, unsupported dynamic-loop body effects, dynamic exit control,
-  and dynamic/non-static `PERFORM UNTIL`;
+  and static non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
   until CABOL specifies a bounded, deterministic map-entry
   materialization model for Midnight;
@@ -1220,8 +1225,13 @@ Backend tests:
   runtime condition is still false after the configured unroll limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
   body statements, seed loop state from prior local static integer
-  assignments, reject dynamic conditions, reject unsupported body
-  effects, and stop at an explicit unroll limit;
+  assignments, reject unsupported body effects, and stop at an explicit
+  unroll limit;
+- bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
+  conditions, lower local statically simulatable integer body effects
+  through active-guarded assignments, and emit a final
+  `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public runtime
+  condition is still false after the configured unroll limit;
 - top-level `EXIT PERFORM` inside static loop bodies stops unrolling
   after the current iteration and drops following statements in the same
   loop body;

@@ -1376,7 +1376,7 @@ let perform_thru_order_diagnostic loc from_para to_para =
 let perform_static_varying_diagnostic loc reason =
   diagnostic Error loc "MIDNIGHT-PERFORM-004"
     (Printf.sprintf
-       "PERFORM VARYING under MIDNIGHT-ZKIR-V1 must be statically bounded for unrolling: %s."
+       "PERFORM VARYING under MIDNIGHT-ZKIR-V1 must be statically bounded or fit the bounded public-runtime unrolling subset: %s."
        reason)
 
 let perform_unroll_limit_diagnostic loc limit =
@@ -1388,7 +1388,7 @@ let perform_unroll_limit_diagnostic loc limit =
 let perform_static_until_diagnostic loc reason =
   diagnostic Error loc "MIDNIGHT-PERFORM-006"
     (Printf.sprintf
-       "PERFORM UNTIL under MIDNIGHT-ZKIR-V1 must be statically bounded for unrolling: %s."
+       "PERFORM UNTIL under MIDNIGHT-ZKIR-V1 must be statically bounded or fit the bounded public-runtime unrolling subset: %s."
        reason)
 
 let perform_until_unroll_limit_diagnostic loc limit =
@@ -2112,18 +2112,18 @@ let fresh_loop_temp env prefix =
   incr env.snapshot_counter;
   Printf.sprintf "__%s_%d" prefix !(env.snapshot_counter)
 
-let dynamic_loop_target_diagnostic loc target reason =
-  perform_static_varying_diagnostic loc
+let dynamic_loop_target_diagnostic loop_diagnostic loc target reason =
+  loop_diagnostic loc
     (Printf.sprintf "%s cannot be conditionally updated in a bounded dynamic loop: %s"
        (Cabol_common.Ast_pp.show_operand target)
        reason)
 
-let dynamic_loop_target_decl declarations loc target =
+let dynamic_loop_target_decl loop_diagnostic declarations loc target =
   match target_identifier target with
   | None ->
       ( None,
         [
-          dynamic_loop_target_diagnostic loc target
+          dynamic_loop_target_diagnostic loop_diagnostic loc target
             "target is not a simple identifier";
         ] )
   | Some id -> (
@@ -2132,13 +2132,16 @@ let dynamic_loop_target_decl declarations loc target =
       | Some decl ->
           ( None,
             [
-              dynamic_loop_target_diagnostic loc target
+              dynamic_loop_target_diagnostic loop_diagnostic loc target
                 (Printf.sprintf "%s is %s storage, not WORKING-STORAGE"
                    decl.source_name (storage_to_string decl.storage));
             ] )
       | None ->
           ( None,
-            [ dynamic_loop_target_diagnostic loc target "target is not declared" ]
+            [
+              dynamic_loop_target_diagnostic loop_diagnostic loc target
+                "target is not declared";
+            ]
           ))
 
 let mark_dynamic_loop_assignment env (decl : declaration) =
@@ -2147,8 +2150,9 @@ let mark_dynamic_loop_assignment env (decl : declaration) =
   Hashtbl.remove env.static_int_values decl.compact_name;
   clear_static_array_values env decl.compact_name
 
-let dynamic_loop_conditional_assign env declarations loc active target rhs =
-  match dynamic_loop_target_decl declarations loc target with
+let dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
+    target rhs =
+  match dynamic_loop_target_decl loop_diagnostic declarations loc target with
   | None, diags -> ([], diags)
   | Some decl, _ ->
       mark_dynamic_loop_assignment env decl;
@@ -2161,7 +2165,8 @@ let dynamic_loop_conditional_assign env declarations loc active target rhs =
       ([ Assign { target = target_expr; source; disclosure = false; loc } ], [])
 
 let dynamic_loop_set_varying env declarations loc active varying current =
-  dynamic_loop_conditional_assign env declarations loc active
+  dynamic_loop_conditional_assign perform_static_varying_diagnostic env
+    declarations loc active
     (OpIdentifier varying)
     (expression (string_of_int current) (string_of_int current))
 
@@ -2176,23 +2181,23 @@ let dynamic_loop_active_assign env loc previous_active until_expr =
   in
   ([ Assign { target = active_expr; source; disclosure = false; loc } ], active_expr)
 
-let dynamic_loop_overflow_check loc active until_expr =
+let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
       {
         condition =
-          expression "PERFORM VARYING bounded dynamic unroll check"
+          expression (loop_name ^ " bounded dynamic unroll check")
             (Printf.sprintf "(%s && !(%s))" active.compact until_expr.compact);
         then_body =
           [
             Reject
               {
-                code = "PERFORM-UNROLL-LIMIT";
+                code;
                 reason =
                   Some
                     (Printf.sprintf
-                       "PERFORM VARYING did not reach its UNTIL condition within %d unrolled iterations"
-                       max_perform_unroll);
+                       "%s did not reach its UNTIL condition within %d unrolled iterations"
+                       loop_name max_perform_unroll);
                 loc;
               };
           ];
@@ -2201,15 +2206,17 @@ let dynamic_loop_overflow_check loc active until_expr =
       };
   ]
 
-let lower_dynamic_loop_statement env declarations active stmt =
+let lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
+    active stmt =
   match stmt.node with
   | ContinueStmt -> ([], [])
   | MoveStmt (source, target) ->
       let rhs = expression_of_operand declarations source.node in
-      dynamic_loop_conditional_assign env declarations stmt.loc active target rhs
+      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
+        active target rhs
   | SetStmt (SetIndex (id, value)) ->
       let rhs = expression_of_operand declarations value in
-      dynamic_loop_conditional_assign env declarations stmt.loc active
+      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc active
         (OpIdentifier id) rhs
   | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let target_expr = expression_of_operand declarations dest in
@@ -2219,7 +2226,8 @@ let lower_dynamic_loop_statement env declarations active stmt =
           (Cabol_common.Ast_pp.show_statement stmt.node)
           (Printf.sprintf "(%s + %s)" target_expr.compact source_expr.compact)
       in
-      dynamic_loop_conditional_assign env declarations stmt.loc active dest rhs
+      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
+        active dest rhs
   | SubtractStmt
       { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let target_expr = expression_of_operand declarations dest in
@@ -2229,7 +2237,8 @@ let lower_dynamic_loop_statement env declarations active stmt =
           (Cabol_common.Ast_pp.show_statement stmt.node)
           (Printf.sprintf "(%s - %s)" target_expr.compact source_expr.compact)
       in
-      dynamic_loop_conditional_assign env declarations stmt.loc active dest rhs
+      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
+        active dest rhs
   | ComputeStmt { dest; extra_dests; expr; on_size_error = None; not_on_size_error = None } ->
       let rhs =
         expression
@@ -2238,7 +2247,8 @@ let lower_dynamic_loop_statement env declarations active stmt =
       in
       (dest :: extra_dests)
       |> List.map (fun target ->
-             dynamic_loop_conditional_assign env declarations stmt.loc active
+             dynamic_loop_conditional_assign loop_diagnostic env declarations
+               stmt.loc active
                (OpIdentifier target) rhs)
       |> List.fold_left
            (fun (acc_stmts, acc_diags) (stmts, diags) ->
@@ -2247,15 +2257,19 @@ let lower_dynamic_loop_statement env declarations active stmt =
   | _ ->
       ( [],
         [
-          perform_static_varying_diagnostic stmt.loc
+          loop_diagnostic stmt.loc
             (Printf.sprintf
-               "%s is not supported in a bounded dynamic PERFORM VARYING body"
-               (Cabol_common.Ast_pp.show_statement stmt.node));
+               "%s is not supported in a bounded dynamic %s body"
+               (Cabol_common.Ast_pp.show_statement stmt.node)
+               loop_name);
         ] )
 
-let lower_dynamic_loop_body env declarations active body =
+let lower_dynamic_loop_body loop_diagnostic loop_name env declarations active
+    body =
   body
-  |> List.map (lower_dynamic_loop_statement env declarations active)
+  |> List.map
+       (lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
+          active)
   |> List.fold_left
        (fun (acc_stmts, acc_diags) (stmts, diags) ->
          (acc_stmts @ stmts, acc_diags @ diags))
@@ -2292,7 +2306,10 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
       else if body_has_loop_scoped_exit_perform body then
         ([], static_diags @ [ nested_exit_perform_diagnostic loc ])
       else
-        match dynamic_loop_target_decl declarations loc (OpIdentifier varying) with
+        match
+          dynamic_loop_target_decl perform_static_varying_diagnostic
+            declarations loc (OpIdentifier varying)
+        with
         | None, diags -> ([], static_diags @ diags)
         | Some varying_decl, _ ->
             mark_dynamic_loop_assignment env varying_decl;
@@ -2307,7 +2324,8 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                   expression_of_condition declarations conditions until.node
                 in
                 ( acc_stmts @ set_stmts
-                  @ dynamic_loop_overflow_check loc previous_active until_expr,
+                  @ dynamic_loop_overflow_check "PERFORM VARYING"
+                      "PERFORM-UNROLL-LIMIT" loc previous_active until_expr,
                   acc_diags @ set_diags )
               else
                 let set_stmts, set_diags =
@@ -2334,8 +2352,8 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                       acc_diags @ set_diags @ [ nested_exit_perform_diagnostic loc ] )
                 | LoopContinues (planned_body, next_bindings) ->
                     let body_stmts, body_diags =
-                      lower_dynamic_loop_body env declarations active_expr
-                        planned_body
+                      lower_dynamic_loop_body perform_static_varying_diagnostic
+                        "PERFORM VARYING" env declarations active_expr planned_body
                     in
                     build
                       (acc_stmts @ set_stmts @ active_stmts @ body_stmts)
@@ -2348,6 +2366,55 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                 max_perform_unroll
             in
             (stmts, diags)
+
+let lower_dynamic_perform_until env declarations conditions loc until body
+    initial_bindings static_diags =
+  if condition_is_private env declarations conditions until then
+    ( [],
+      static_diags
+      @ [
+          perform_static_until_diagnostic loc
+            "UNTIL condition must be public for bounded dynamic unrolling";
+        ] )
+  else if body_has_loop_scoped_exit_perform body then
+    ([], static_diags @ [ nested_exit_perform_diagnostic loc ])
+  else
+    let rec build acc_stmts acc_diags bindings previous_active remaining =
+      if remaining = 0 then
+        let until_expr =
+          expression_of_condition declarations conditions until.node
+        in
+        ( acc_stmts
+          @ dynamic_loop_overflow_check "PERFORM UNTIL"
+              "PERFORM-UNTIL-UNROLL-LIMIT" loc previous_active until_expr,
+          acc_diags )
+      else
+        let until_expr =
+          expression_of_condition declarations conditions until.node
+        in
+        let active_stmts, active_expr =
+          dynamic_loop_active_assign env loc previous_active until_expr
+        in
+        match
+          plan_static_loop_body ~require_static_effects:true declarations bindings
+            body
+        with
+        | LoopBodyDiagnostics diags -> (acc_stmts @ active_stmts, acc_diags @ diags)
+        | LoopExits _ ->
+            ( acc_stmts @ active_stmts,
+              acc_diags @ [ nested_exit_perform_diagnostic loc ] )
+        | LoopContinues (planned_body, next_bindings) ->
+            let body_stmts, body_diags =
+              lower_dynamic_loop_body perform_static_until_diagnostic
+                "PERFORM UNTIL" env declarations active_expr planned_body
+            in
+            build
+              (acc_stmts @ active_stmts @ body_stmts)
+              (acc_diags @ body_diags)
+              next_bindings active_expr (remaining - 1)
+    in
+    let initial_active = expression "PERFORM active" "true" in
+    build [] static_diags initial_bindings initial_active max_perform_unroll
 
 let expression_of_evaluate_value declarations conditions subject value =
   let subject_op = evaluate_subject_operand subject in
@@ -6828,7 +6895,16 @@ and lower_perform_until env declarations conditions paragraphs active loc until 
     @ validate_condition_maps declarations until
   in
   match perform_until_bodies declarations initial_bindings loc until body with
-  | PerformUntilDiagnostics diags -> ([], static_diags @ diags)
+  | PerformUntilDiagnostics diags ->
+      if
+        List.exists
+          (fun (diag : diagnostic) ->
+            String.equal diag.code "MIDNIGHT-PERFORM-007")
+          diags
+      then ([], static_diags @ diags)
+      else
+        lower_dynamic_perform_until env declarations conditions loc until body
+          initial_bindings static_diags
   | PerformUntilBodies bodies ->
       bodies
       |> List.fold_left
