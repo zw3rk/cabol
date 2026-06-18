@@ -1145,8 +1145,11 @@ Backend tests:
   for later static byte consumers, single-source fixed-width runtime
   delimiter scans lower by asserting the required first delimiter
   position or delimiter absence before writing a fixed-width prefix
-  slice, and multi-source runtime delimiter scans, delimiter scans
-  combined with `STRING POINTER`, uninitialized-target partial runtime
+  slice, multi-source fixed-width runtime delimiter scans lower by
+  enumerating finite prefix-length combinations that exactly fill the
+  target and asserting the selected delimiter positions, and delimiter
+  scans combined with `STRING POINTER`, unknown-width delimiter scans,
+  no-exact-width combinations, uninitialized-target partial runtime
   pointer writes, width mismatches, non-byte sources, and direct ledger
   targets are rejected without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static

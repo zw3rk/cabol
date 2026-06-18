@@ -139,8 +139,12 @@ target has no current local byte value remain diagnostics. Successful
 exact static `STRING` assignments feed their resulting byte value back
 into static analysis, so later static `INSPECT` and `UNSTRING` lowering
 can consume the generated local value. Multi-source runtime delimiter
-scans, runtime delimiter scans combined with `STRING POINTER`, and
-unknown-width delimiter scans remain diagnostics.
+scans now lower for fixed-width sources when the finite combination of
+runtime prefix lengths can produce exactly the target width; the lowerer
+emits a local assertion for the selected delimiter positions and a
+bounded fixed-width concatenation. Runtime delimiter scans combined with
+`STRING POINTER`, unknown-width delimiter scans, and combinations that
+cannot exactly fill the target remain diagnostics.
 `UNSTRING` lowers exact fixed-width splits with one non-empty fixed
 byte delimiter, exact target count, and exact fixed-byte target widths.
 Static byte sources/delimiters fold to literal target assignments;
@@ -236,9 +240,9 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), list/asset `INSPECT`, multi-source or
-pointer-combined dynamic `STRING` delimiter scans, non-exact or
-unknown-width `UNSTRING` sources/delimiters, dynamic table-value array
+materialization model), list/asset `INSPECT`, pointer-combined dynamic
+`STRING` delimiter scans, unknown-width `STRING` delimiter scans,
+non-exact or unknown-width `UNSTRING` sources/delimiters, dynamic table-value array
 modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
 non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated

@@ -1403,7 +1403,7 @@ let move_corresponding_group_diagnostic loc name =
 let string_delimiter_diagnostic loc delimiter =
   diagnostic Error loc "MIDNIGHT-STRING-001"
     (Printf.sprintf
-       "STRING DELIMITED BY %s under MIDNIGHT-ZKIR-V1 requires a bounded fixed-width delimiter scan; use DELIMITED BY SIZE, an exact static delimiter result, or a single fixed-width source whose required delimiter position can be asserted."
+       "STRING DELIMITED BY %s under MIDNIGHT-ZKIR-V1 requires a bounded fixed-width delimiter scan; use DELIMITED BY SIZE, an exact static delimiter result, or fixed-width sources whose delimiter-position combinations can exactly fill the target."
        (Cabol_common.Ast_pp.show_operand delimiter))
 
 let string_unknown_width_diagnostic loc op =
@@ -2873,6 +2873,14 @@ type string_piece = {
   piece_literal : string option;
 }
 
+type runtime_string_piece_option = {
+  runtime_piece_expr : expression;
+  runtime_piece_width : int;
+  runtime_piece_condition : string;
+  runtime_piece_private : bool;
+  runtime_piece_full_source : bool;
+}
+
 type string_pointer_plan = {
   pointer_name : identifier;
   pointer_next : expression;
@@ -3129,6 +3137,20 @@ let or_compact tests =
   | [] -> "false"
   | [ test ] -> test
   | _ -> Printf.sprintf "(%s)" (String.concat " || " tests)
+
+let not_compact = function
+  | "true" -> "false"
+  | "false" -> "true"
+  | test -> Printf.sprintf "!(%s)" test
+
+let and_compact tests =
+  let tests = List.filter (fun test -> not (String.equal test "true")) tests in
+  if List.exists (String.equal "false") tests then "false"
+  else
+    match tests with
+    | [] -> "true"
+    | [ test ] -> test
+    | _ -> Printf.sprintf "(%s)" (String.concat " && " tests)
 
 let runtime_slice_expression source_expr offset width =
   expression
@@ -3936,163 +3958,303 @@ let lower_string_piece env declarations loc (op, delimiter) =
   in
   (piece, intrinsic_diags @ delimiter_diags @ width_diags)
 
-let bounded_string_delimiter_impossible loc target_name target_width source_width
-    delimiter_width delimiter =
+let runtime_string_delimiter_size_diagnostic loc sources target target_width =
   diagnostic Error loc "MIDNIGHT-SIZE-001"
     (Printf.sprintf
-       "STRING DELIMITED BY %s cannot produce exactly %d bytes for %s from a %d-byte source and %d-byte delimiter. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
-       (Cabol_common.Ast_pp.show_operand delimiter)
-       target_width target_name source_width delimiter_width)
+       "STRING runtime delimiter result for %s requires exactly %d bytes, but the bounded delimiter combinations in %s cannot produce that width. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       target target_width (show_string_statement sources target))
 
-let runtime_string_delimiter_guard loc source_expr delimiter_expr delimiter
-    source_width delimiter_width target_width =
+let runtime_string_empty_expr source_expr =
+  expression
+    (Printf.sprintf "empty prefix of %s" source_expr.source)
+    "Bytes[]"
+
+let runtime_string_prefix_expr source_expr source_width prefix_width =
+  if prefix_width = 0 then runtime_string_empty_expr source_expr
+  else if prefix_width = source_width then source_expr
+  else runtime_slice_expression source_expr 0 prefix_width
+
+let runtime_string_option_for_width source_expr delimiter_expr source_width
+    delimiter_width prefix_width =
   let last_start = source_width - delimiter_width in
   let match_at offset =
     delimiter_match_expr source_expr delimiter_expr delimiter_width offset
   in
-  let reject reason condition =
-    Some
-      (If
-         {
-           condition =
-             expression
-               (Printf.sprintf "STRING delimiter %s check"
-                  (Cabol_common.Ast_pp.show_operand delimiter))
-               condition;
-           then_body =
-             [
-               Reject
-                 {
-                   code = "STRING-DELIMITER-RANGE";
-                   reason = Some reason;
-                   loc;
-                 };
-             ];
-           else_body = [];
-           loc;
-         })
+  let no_match_between first last =
+    if first > last then "true"
+    else int_range first last |> List.map match_at |> or_compact |> not_compact
   in
-  if last_start < 0 then None
-  else if target_width = source_width then
-    let any_delimiter =
-      int_range 0 last_start |> List.map match_at |> or_compact
+  if prefix_width = source_width then
+    let condition =
+      if last_start < 0 then "true" else no_match_between 0 last_start
     in
-    if String.equal any_delimiter "false" then None
-    else
-      reject
-        (Printf.sprintf
-           "STRING delimiter %s must not occur in the %d-byte source"
-           (Cabol_common.Ast_pp.show_operand delimiter)
-           source_width)
-        any_delimiter
+    Some
+      {
+        runtime_piece_expr =
+          runtime_string_prefix_expr source_expr source_width prefix_width;
+        runtime_piece_width = prefix_width;
+        runtime_piece_condition = condition;
+        runtime_piece_private = false;
+        runtime_piece_full_source = true;
+      }
+  else if prefix_width + delimiter_width > source_width then None
   else
-    let earlier_last = min (target_width - 1) last_start in
-    let earlier =
-      int_range 0 earlier_last |> List.map match_at |> or_compact
-    in
-    let required = match_at target_width in
-    let invalid =
-      if String.equal earlier "false" then Printf.sprintf "!(%s)" required
-      else Printf.sprintf "(!(%s) || %s)" required earlier
-    in
-    reject
-      (Printf.sprintf
-         "STRING delimiter %s must first occur at byte %d"
-         (Cabol_common.Ast_pp.show_operand delimiter)
-         target_width)
-      invalid
+    let earlier = no_match_between 0 (prefix_width - 1) in
+    let condition = and_compact [ match_at prefix_width; earlier ] in
+    Some
+      {
+        runtime_piece_expr =
+          runtime_string_prefix_expr source_expr source_width prefix_width;
+        runtime_piece_width = prefix_width;
+        runtime_piece_condition = condition;
+        runtime_piece_private = false;
+        runtime_piece_full_source = false;
+      }
+
+let runtime_string_is_dynamic_delimiter env declarations (source, delimiter) =
+  match delimiter with
+  | Some (DelimitedBy delimiter) ->
+      static_string_piece env declarations source (Some (DelimitedBy delimiter))
+      = None
+  | None | Some DelimitedSize -> false
+
+let runtime_string_fixed_piece_options env declarations loc source delimiter =
+  let piece, diags = lower_string_piece env declarations loc (source, delimiter) in
+  let occurs_diags =
+    validate_operand_static_occurs_access env declarations loc source
+    @
+    match delimiter with
+    | Some (DelimitedBy delimiter) ->
+        validate_operand_static_occurs_access env declarations loc delimiter
+    | None | Some DelimitedSize -> []
+  in
+  ( Option.map
+      (fun piece ->
+        [
+          {
+            runtime_piece_expr = piece.piece_expr;
+            runtime_piece_width = piece.piece_width;
+            runtime_piece_condition = "true";
+            runtime_piece_private = piece.piece_private;
+            runtime_piece_full_source = true;
+          };
+        ])
+      piece,
+    diags @ occurs_diags )
+
+let runtime_string_dynamic_piece_options env declarations loc source delimiter =
+  let source_width = fixed_bytes_width_of_operand declarations source in
+  let delimiter_width = fixed_bytes_width_of_operand declarations delimiter in
+  let source_kind = kind_of_operand declarations source in
+  let source_diags =
+    validate_operand_intrinsics loc source
+    @ validate_operand_maps declarations loc source
+    @ validate_operand_static_occurs_access env declarations loc source
+  in
+  let delimiter_diags =
+    validate_operand_intrinsics loc delimiter
+    @ validate_operand_maps declarations loc delimiter
+    @ validate_operand_static_occurs_access env declarations loc delimiter
+  in
+  let width_diags =
+    (match (source_kind, source_width) with
+    | KindBytes _, Some _ -> []
+    | KindBytes _, None -> [ string_unknown_width_diagnostic loc source ]
+    | KindUint, _ | KindField, _ | KindBool, _ ->
+        [ string_source_type_diagnostic loc source source_kind ]
+    | KindUnknown, _ -> [ string_unknown_width_diagnostic loc source ])
+    @
+    match delimiter_width with
+    | Some width when width > 0 -> []
+    | Some _ | None -> [ string_delimiter_diagnostic loc delimiter ]
+  in
+  match (source_width, delimiter_width) with
+  | Some source_width, Some delimiter_width when delimiter_width > 0 ->
+      let source_expr =
+        expression_of_operand_with_type declarations
+          (Printf.sprintf "Bytes<%d>" source_width)
+          source
+      in
+      let delimiter_expr =
+        expression_of_operand_with_type declarations
+          (Printf.sprintf "Bytes<%d>" delimiter_width)
+          delimiter
+      in
+      let source_private =
+        operand_is_private env declarations source
+        || operand_is_private env declarations delimiter
+      in
+      let options =
+        int_range 0 source_width
+        |> List.filter_map (fun prefix_width ->
+             runtime_string_option_for_width source_expr delimiter_expr source_width
+               delimiter_width prefix_width)
+        |> List.map (fun option ->
+             { option with runtime_piece_private = source_private })
+      in
+      (Some options, source_diags @ delimiter_diags @ width_diags)
+  | _ -> (None, source_diags @ delimiter_diags @ width_diags)
+
+let runtime_string_piece_options env declarations loc (source, delimiter) =
+  if runtime_string_is_dynamic_delimiter env declarations (source, delimiter) then
+    match delimiter with
+    | Some (DelimitedBy delimiter) ->
+        runtime_string_dynamic_piece_options env declarations loc source delimiter
+    | None | Some DelimitedSize -> assert false
+  else runtime_string_fixed_piece_options env declarations loc source delimiter
+
+let rec runtime_string_width_combinations target_width options_by_source =
+  match options_by_source with
+  | [] -> if target_width = 0 then [ [] ] else []
+  | options :: rest ->
+      options
+      |> List.concat_map (fun option ->
+           if option.runtime_piece_width > target_width then []
+           else
+             runtime_string_width_combinations
+               (target_width - option.runtime_piece_width)
+               rest
+             |> List.map (fun combo -> option :: combo))
+
+let runtime_string_combo_condition combo =
+  combo
+  |> List.map (fun option -> option.runtime_piece_condition)
+  |> and_compact
+
+let runtime_string_combo_expression source combo =
+  combo
+  |> List.filter_map (fun option ->
+       if option.runtime_piece_width = 0 then None
+       else Some (option.runtime_piece_expr, option.runtime_piece_width))
+  |> runtime_concat_expression source
+
+let runtime_string_select_expression source combos =
+  let combo_expr combo =
+    (runtime_string_combo_condition combo, runtime_string_combo_expression source combo)
+  in
+  match List.map combo_expr combos with
+  | [] -> expression source "Bytes[]"
+  | [ (_condition, expr) ] -> expr
+  | combo_exprs ->
+      let rec choose = function
+        | [] -> expression source "Bytes[]"
+        | [ (_condition, expr) ] -> expr
+        | (condition, expr) :: rest ->
+            let fallback = choose rest in
+            expression source
+              (Printf.sprintf "(%s ? %s : %s)" condition expr.compact
+                 fallback.compact)
+      in
+      choose combo_exprs
+
+let runtime_string_guard_reason sources target target_width combos =
+  match (sources, combos) with
+  | [ (_source, Some (DelimitedBy delimiter)) ], [ [ option ] ] ->
+      if option.runtime_piece_full_source then
+        Printf.sprintf
+          "STRING delimiter %s must not occur in the %d-byte source"
+          (Cabol_common.Ast_pp.show_operand delimiter)
+          target_width
+      else
+        Printf.sprintf "STRING delimiter %s must first occur at byte %d"
+          (Cabol_common.Ast_pp.show_operand delimiter)
+          target_width
+  | _ ->
+      Printf.sprintf
+        "STRING runtime delimiters must produce exactly %d bytes for %s"
+        target_width target
+
+let runtime_string_guard loc sources target target_width combos =
+  let valid =
+    combos |> List.map runtime_string_combo_condition |> or_compact
+  in
+  if String.equal valid "true" then []
+  else
+    [
+      If
+        {
+          condition =
+            expression
+              (Printf.sprintf "STRING runtime delimiter width check for %s"
+                 target)
+              (not_compact valid);
+          then_body =
+            [
+              Reject
+                {
+                  code = "STRING-DELIMITER-RANGE";
+                  reason =
+                    Some
+                      (runtime_string_guard_reason sources target target_width
+                         combos);
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+
+let runtime_string_has_private_piece combos =
+  List.exists
+    (List.exists (fun option -> option.runtime_piece_private))
+    combos
 
 let lower_runtime_string_delimiter_statement env declarations loc sources target
     string_pointer target_decl target_width target_type_diags disclosure_diags =
-  match (sources, string_pointer) with
-  | [ (source, Some (DelimitedBy delimiter)) ], None
-    when static_string_piece env declarations source (Some (DelimitedBy delimiter))
-         = None -> (
-      let source_width = fixed_bytes_width_of_operand declarations source in
-      let delimiter_width = fixed_bytes_width_of_operand declarations delimiter in
-      let source_diags =
-        validate_operand_intrinsics loc source
-        @ validate_operand_maps declarations loc source
-        @ validate_operand_static_occurs_access env declarations loc source
-      in
-      let delimiter_diags =
-        validate_operand_intrinsics loc delimiter
-        @ validate_operand_maps declarations loc delimiter
-        @ validate_operand_static_occurs_access env declarations loc delimiter
-      in
-      let width_diags =
-        (match source_width with
-        | Some _ -> []
-        | None -> [ string_unknown_width_diagnostic loc source ])
-        @
-        match delimiter_width with
-        | Some width when width > 0 -> []
-        | Some _ | None -> [ string_delimiter_diagnostic loc delimiter ]
-      in
-      match (target_width, source_width, delimiter_width) with
-      | Some target_width, Some source_width, Some delimiter_width
-        when delimiter_width > 0 ->
-          let size_diags =
-            if target_width > source_width then
-              [ string_width_diagnostic loc target target_width source_width ]
-            else if
-              target_width < source_width
-              && target_width + delimiter_width > source_width
-            then
-              [
-                bounded_string_delimiter_impossible loc target target_width
-                  source_width delimiter_width delimiter;
-              ]
-            else []
-          in
-          let diagnostics =
-            target_type_diags @ source_diags @ delimiter_diags @ width_diags
-            @ size_diags @ disclosure_diags
-          in
-          if diagnostics <> [] then Some ([], diagnostics)
-          else
-            let source_expr =
-              expression_of_operand_with_type declarations
-                (Printf.sprintf "Bytes<%d>" source_width)
-                source
-            in
-            let delimiter_expr =
-              expression_of_operand_with_type declarations
-                (Printf.sprintf "Bytes<%d>" delimiter_width)
-                delimiter
-            in
-            let guard =
-              runtime_string_delimiter_guard loc source_expr delimiter_expr
-                delimiter source_width delimiter_width target_width
-            in
-            let output =
-              if target_width = source_width then source_expr
-              else runtime_slice_expression source_expr 0 target_width
-            in
-            let source_private =
-              operand_is_private env declarations source
-              || operand_is_private env declarations delimiter
-            in
-            mark_assignment_privacy env source_private target_decl;
-            Some
-              ( Option.to_list guard
-                @ [
-                    Assign
-                      {
-                        target =
-                          expression_of_operand declarations (OpIdentifier target);
-                        source = output;
-                        disclosure = false;
-                        loc;
-                      };
-                  ],
-                [] )
-      | _ ->
+  if
+    string_pointer <> None
+    || not (List.exists (runtime_string_is_dynamic_delimiter env declarations) sources)
+  then None
+  else
+    let option_results =
+      sources |> List.map (runtime_string_piece_options env declarations loc)
+    in
+    let option_lists =
+      option_results |> List.map fst |> collect_options
+    in
+    let diagnostics =
+      target_type_diags
+      @ List.concat_map snd option_results
+      @ disclosure_diags
+    in
+    match (target_width, option_lists) with
+    | _, _ when diagnostics <> [] -> Some ([], diagnostics)
+    | Some target_width, Some option_lists ->
+        let combos =
+          runtime_string_width_combinations target_width option_lists
+        in
+        if combos = [] then
           Some
             ( [],
-              target_type_diags @ source_diags @ delimiter_diags @ width_diags
-              @ disclosure_diags ))
-  | _ -> None
+              [
+                runtime_string_delimiter_size_diagnostic loc sources target
+                  target_width;
+              ] )
+        else
+          let output =
+            runtime_string_select_expression
+              (show_string_statement sources target)
+              combos
+          in
+          let source_private =
+            runtime_string_has_private_piece combos
+          in
+          mark_assignment_privacy env source_private target_decl;
+          Some
+            ( runtime_string_guard loc sources target target_width combos
+              @ [
+                  Assign
+                    {
+                      target =
+                        expression_of_operand declarations (OpIdentifier target);
+                      source = output;
+                      disclosure = false;
+                      loc;
+                    };
+                ],
+              [] )
+    | _ -> Some ([], diagnostics)
 
 let target_has_current_runtime_value env = function
   | Some decl when decl.storage = Working ->

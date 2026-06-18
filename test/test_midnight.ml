@@ -2712,6 +2712,97 @@ END CONTRACT STRING-RUNTIME-SOURCE-STATIC-DELIMITER.
   assert_contains "runtime source delimiter writes fixed prefix"
     "const joined: Bytes<2> = slice<2>(source_value, 0);" compact
 
+let test_midnight_string_runtime_delimiter_multi_source_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-DELIMITER-MULTI-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-A PIC X(5) VALUE "AB-CD".
+01 SOURCE-B PIC X(2) VALUE "YZ".
+01 JOINED PIC X(4).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM-A PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM-A.
+    STRING SOURCE-A DELIMITED BY DELIM-A
+           SOURCE-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-DELIMITER-MULTI-SOURCE.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_runtime_delimiter_multi_source.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "multi-source runtime delimiter STRING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "multi-source runtime delimiter required position"
+    "slice<1>(source_a, 2) == delim_a"
+    compact;
+  assert_contains "multi-source runtime delimiter rejects earlier first position"
+    "slice<1>(source_a, 0) == delim_a"
+    compact;
+  assert_contains "multi-source runtime delimiter rejects earlier second position"
+    "slice<1>(source_a, 1) == delim_a"
+    compact;
+  assert_contains "multi-source runtime delimiter writes combined fixed result"
+    "const joined: Bytes<4> = Bytes[...slice<2>(source_a, 0), ...pad(2, \"YZ\")];"
+    compact
+
+let test_midnight_string_runtime_delimiter_multi_source_impossible_width_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-DELIMITER-MULTI-SOURCE-IMPOSSIBLE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-A PIC X(5) VALUE "ABCDE".
+01 SOURCE-B PIC X(2) VALUE "YZ".
+01 JOINED PIC X(4).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM-A PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM-A.
+    STRING SOURCE-A DELIMITED BY DELIM-A
+           SOURCE-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-DELIMITER-MULTI-SOURCE-IMPOSSIBLE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"string_runtime_delimiter_multi_source_impossible.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
+
 let test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic _ =
   let source =
     {|
@@ -5479,6 +5570,10 @@ let suite =
          >:: test_midnight_string_runtime_delimiter_operand_lowers;
          "string runtime source static delimiter lowers"
          >:: test_midnight_string_runtime_source_static_delimiter_lowers;
+         "string runtime delimiter multi-source lowers"
+         >:: test_midnight_string_runtime_delimiter_multi_source_lowers;
+         "string runtime delimiter multi-source impossible width is diagnostic"
+         >:: test_midnight_string_runtime_delimiter_multi_source_impossible_width_is_diagnostic;
          "string runtime delimiter impossible width is diagnostic"
          >:: test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic;
          "string pointer clause lowers"

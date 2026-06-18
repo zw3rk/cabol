@@ -97,6 +97,9 @@ The first generated subset should be deliberately small:
   forms where the target width determines the required first delimiter
   position, or full-width target forms where the delimiter must be
   absent;
+- multi-source fixed-width runtime `STRING DELIMITED BY operand`
+  forms where every dynamic source/delimiter has known byte width and
+  the generated prefix-length combination exactly fills the target;
 - static `STRING POINTER` forms where the pointer is a positive numeric
   `WORKING-STORAGE` item whose value is known from declaration or a
   prior static local integer assignment from `MOVE`, `COMPUTE`, `ADD`,
@@ -277,10 +280,10 @@ Invalid generators should deliberately produce:
   declaration, including fixtures that falsely expand
   `OCTET-VECTOR LENGTH N` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
 - `STRING` width mismatches, non-byte sources, direct ledger targets,
-  multi-source or pointer-combined dynamic `DELIMITED BY operand`
-  forms, unknown-width delimiter scans, and partial runtime/non-static
-  pointer writes whose target has no current local byte value under
-  `MIDNIGHT-ZKIR-V1`;
+  pointer-combined dynamic `DELIMITED BY operand` forms, unknown-width
+  delimiter scans, runtime delimiter combinations that cannot exactly
+  fill the target, and partial runtime/non-static pointer writes whose
+  target has no current local byte value under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
   targets, non-exact or unknown-width runtime scans, runtime/nonlocal
   pointer values outside the exact fixed-width subset, nonlocal pointer
