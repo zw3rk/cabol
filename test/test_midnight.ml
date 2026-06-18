@@ -3713,6 +3713,65 @@ END CONTRACT UNSTRING-RUNTIME-POINTER-TALLYING.
   assert_contains "runtime pointer unstring tallying"
     "const field_count__1: Uint<64> = 2;" compact
 
+let test_midnight_unstring_runtime_pointer_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-POINTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 SCAN-PTR PIC 9 VALUE 1.
+01 FIELD-COUNT PIC 9 VALUE 0.
+01 LEFT-PART PIC X(1).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-PTR.
+    MOVE INPUT-PTR TO SCAN-PTR.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+        TALLYING FIELD-COUNT
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-RUNTIME-POINTER.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_runtime_pointer.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime UNSTRING POINTER should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime unstring pointer assignment"
+    "const scan_ptr__1: Uint<64> = input_ptr;" compact;
+  assert_contains "runtime unstring pointer is guarded"
+    "if (scan_ptr__1 != 2) {" compact;
+  assert_contains "runtime unstring pointer guard rejects"
+    "assert(false, \"UNSTRING-POINTER-RANGE: UNSTRING POINTER SCAN-PTR must be 2 for this fixed-width split\");"
+    compact;
+  assert_contains "runtime unstring pointer first target"
+    "const left_part: Bytes<1> = slice<1>(source_value, 1);" compact;
+  assert_contains "runtime unstring pointer second target"
+    "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact;
+  assert_contains "runtime unstring pointer update"
+    "const scan_ptr__2: Uint<64> = 6;" compact;
+  assert_contains "runtime unstring pointer tallying"
+    "const field_count__1: Uint<64> = 2;" compact
+
 let test_midnight_search_static_occurs_lowers _ =
   let source =
     {|
@@ -5469,6 +5528,8 @@ let suite =
          >:: test_midnight_unstring_runtime_delimiter_lowers;
          "unstring runtime source pointer tallying lowers"
          >:: test_midnight_unstring_runtime_source_pointer_tallying_lowers;
+         "unstring runtime pointer lowers"
+         >:: test_midnight_unstring_runtime_pointer_lowers;
          "search static occurs lowers"
          >:: test_midnight_search_static_occurs_lowers;
          "search static table value lowers"

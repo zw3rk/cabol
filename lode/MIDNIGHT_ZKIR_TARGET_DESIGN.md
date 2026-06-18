@@ -1117,13 +1117,13 @@ Backend tests:
   byte delimiter forms into local byte assignments and lowers runtime
   fixed-byte source or delimiter scans by asserting the delimiter
   positions implied by fixed target widths before assigning bounded
-  slices, supports static `WITH POINTER` start/update and `TALLYING`
-  field-count updates for local numeric counters where pointer values
-  are known from declarations or prior static local integer assignments
-  from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`, and rejects target
+  slices, supports `WITH POINTER` start/update for local numeric
+  pointers with either static values or runtime values guarded to the
+  single legal fixed-width start position, supports `TALLYING`
+  field-count updates for local numeric counters, and rejects target
   count mismatches, width mismatches, non-byte targets, non-exact or
-  unknown-width runtime scans, runtime/nonlocal pointer/counter fields,
-  and direct ledger targets without disclosure semantics;
+  unknown-width runtime scans, nonlocal pointer/counter fields, and
+  direct ledger targets without disclosure semantics;
 - fixed-byte `INSPECT TALLYING` lowers to a checked counter assignment,
   folding to a literal when target and needle are statically known and
   otherwise rendering bounded `slice<N>(target, index)` tests for

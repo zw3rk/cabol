@@ -1449,7 +1449,7 @@ let unstring_width_diagnostic loc target_name expected actual =
 let unstring_pointer_diagnostic loc pointer reason =
   diagnostic Error loc "MIDNIGHT-UNSTRING-003"
     (Printf.sprintf
-       "UNSTRING POINTER %s under MIDNIGHT-ZKIR-V1 requires static fixed-width pointer semantics: %s."
+       "UNSTRING POINTER %s under MIDNIGHT-ZKIR-V1 requires bounded fixed-width pointer semantics: %s."
        pointer reason)
 
 let unstring_tallying_diagnostic loc counter reason =
@@ -3159,6 +3159,101 @@ let target_width_for_unstring declarations loc target =
   let disclosure_diags = disclosure_diagnostics loc target_decl false in
   (target_decl, target_width, diagnostics @ disclosure_diags)
 
+let runtime_unstring_pointer_guard loc pointer_name pointer_expr required_start =
+  If
+    {
+      condition =
+        expression
+          (Printf.sprintf "UNSTRING POINTER %s must equal %d" pointer_name
+             required_start)
+          (Printf.sprintf "%s != %d" pointer_expr.compact required_start);
+      then_body =
+        [
+          Reject
+            {
+              code = "UNSTRING-POINTER-RANGE";
+              reason =
+                Some
+                  (Printf.sprintf
+                     "UNSTRING POINTER %s must be %d for this fixed-width split"
+                     pointer_name required_start);
+              loc;
+            };
+        ];
+      else_body = [];
+      loc;
+    }
+
+let validate_runtime_unstring_pointer env declarations loc source_len pointer_name
+    required_start =
+  match find_decl declarations pointer_name with
+  | None ->
+      ( None,
+        [],
+        [
+          unstring_pointer_diagnostic loc pointer_name
+            "the pointer data item is not declared";
+        ] )
+  | Some pointer_decl ->
+      let pointer_kind =
+        kind_of_compact_type pointer_decl.value_type.compact_type
+      in
+      let kind_diags =
+        match pointer_kind with
+        | KindUint -> []
+        | _ ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be numeric, but %s has Compact type %s"
+                   pointer_decl.source_name pointer_decl.value_type.compact_type);
+            ]
+      in
+      let storage_diags =
+        match pointer_decl.storage with
+        | Working -> []
+        | _ ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be a WORKING-STORAGE item, but %s is %s storage"
+                   pointer_decl.source_name (storage_to_string pointer_decl.storage));
+            ]
+      in
+      let shape_diags = kind_diags @ storage_diags in
+      if shape_diags <> [] then (None, [], shape_diags)
+      else
+        match static_integer_value_of_decl env pointer_decl with
+        | Some pointer_start when pointer_start < 1 ->
+            ( None,
+              [],
+              [
+                unstring_pointer_diagnostic loc pointer_name
+                  (Printf.sprintf
+                     "the pointer value must be at least 1, but is %d"
+                     pointer_start);
+              ] )
+        | Some pointer_start when pointer_start > source_len ->
+            ( None,
+              [],
+              [
+                unstring_pointer_diagnostic loc pointer_name
+                  (Printf.sprintf
+                     "the pointer value %d starts after the %d-byte source"
+                     pointer_start source_len);
+              ] )
+        | Some pointer_start -> (Some pointer_start, [], [])
+        | None ->
+            let pointer_expr =
+              expression_of_operand declarations (OpIdentifier pointer_name)
+            in
+            ( Some required_start,
+              [
+                runtime_unstring_pointer_guard loc pointer_name pointer_expr
+                  required_start;
+              ],
+              [] )
+
 let runtime_unstring_required_delimiters source_expr delimiter_expr delimiter_width
     source_offset target_widths =
   let rec loop acc current_offset = function
@@ -3291,13 +3386,6 @@ let lower_runtime_unstring_statement env declarations loc
         if delimiter_width <= 0 then
           Some ([], intrinsic_diags @ width_diags)
         else
-          let pointer_start, pointer_diags =
-            match unstring_pointer with
-            | None -> (Some 1, [])
-            | Some pointer_name ->
-                validate_unstring_pointer env declarations loc source_width
-                  pointer_name
-          in
           let target_results =
             targets
             |> List.map (fun target ->
@@ -3315,20 +3403,40 @@ let lower_runtime_unstring_statement env declarations loc
             |> List.map (fun (_target, _decl, width, _diags) -> width)
             |> collect_options
           in
+          let expected_width =
+            target_widths
+            |> Option.map (fun widths ->
+                 List.fold_left ( + ) 0 widths
+                 + (List.length widths - 1) * delimiter_width)
+          in
+          let required_start =
+            expected_width
+            |> Option.map (fun expected -> source_width - expected + 1)
+          in
+          let pointer_start, pointer_guard, pointer_diags =
+            match (unstring_pointer, required_start) with
+            | None, _ -> (Some 1, [], [])
+            | Some pointer_name, Some start
+              when start >= 1 && start <= source_width ->
+                validate_runtime_unstring_pointer env declarations loc
+                  source_width pointer_name start
+            | Some _, _ -> (None, [], [])
+          in
           let size_diags =
-            match (pointer_start, target_widths) with
-            | Some start, Some widths ->
+            match (pointer_start, expected_width, target_widths) with
+            | Some start, Some expected_width, Some widths ->
                 let source_suffix_width = source_width - (start - 1) in
-                let expected_width =
-                  List.fold_left ( + ) 0 widths
-                  + (List.length widths - 1) * delimiter_width
-                in
                 if source_suffix_width = expected_width then []
                 else
                   [
                     runtime_unstring_size_diagnostic loc source_suffix_width
                       expected_width (List.length widths);
                   ]
+            | None, Some expected_width, Some widths ->
+                [
+                  runtime_unstring_size_diagnostic loc source_width
+                    expected_width (List.length widths);
+                ]
             | _ -> []
           in
           let tallying_decl, tallying_diags =
@@ -3411,7 +3519,8 @@ let lower_runtime_unstring_statement env declarations loc
                 if assign_diags <> [] then Some ([], assign_diags)
                 else
                   Some
-                    ( runtime_unstring_guard loc source_expr delimiter_expr
+                    ( pointer_guard
+                      @ runtime_unstring_guard loc source_expr delimiter_expr
                         delimiter delimiter_width source_width source_offset widths
                       @ target_stmts @ pointer_stmts @ tallying_stmts,
                       [] )

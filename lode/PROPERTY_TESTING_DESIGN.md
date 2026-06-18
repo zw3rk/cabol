@@ -110,8 +110,8 @@ The first generated subset should be deliberately small:
   `SUBTRACT` statements;
 - runtime fixed-width `UNSTRING` forms with one fixed non-empty
   delimiter where target widths exactly determine every delimiter
-  position, including static `WITH POINTER` and local numeric
-  `TALLYING` clauses;
+  position, including static or runtime local numeric `WITH POINTER`
+  and local numeric `TALLYING` clauses;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data
@@ -272,7 +272,8 @@ Invalid generators should deliberately produce:
   `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
   targets, non-exact or unknown-width runtime scans, runtime/nonlocal
-  pointer or tallying fields, or direct ledger targets under
+  pointer values outside the exact fixed-width subset, nonlocal pointer
+  or tallying fields, or direct ledger targets under
   `MIDNIGHT-ZKIR-V1`;
 - list/asset `INSPECT` forms, unknown-width or non-byte `INSPECT`
   targets/needles/search/replacement operands, and
