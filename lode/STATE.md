@@ -70,7 +70,8 @@ supported Midnight contract shape includes `LEDGER-STORAGE`,
 `WITNESS-STORAGE`, `ENTRY-POINT`, structured `REJECT-TRANSACTION CODE`,
 `FUNCTION PERSISTENT-HASH(...)`, explicit `MOVE ... WITH DISCLOSURE`,
 the `DISCLOSE source TO target` alias, fixed byte-vector and field
-element sugar, `LOW-VALUES` byte initialization, local `COMPUTE`, `ADD`,
+element sugar kept as distinct type families, `LOW-VALUES` byte
+initialization, local `COMPUTE`, `ADD`,
 `SUBTRACT`, `SET` assignment, and ordinary `EVALUATE` / `WHEN` control
 flow followed by explicit disclosure. `MOVE CORRESPONDING` expands
 matching grouped leaf fields into ordinary checked assignments, with
@@ -89,7 +90,10 @@ The target design explicitly rejects the older sketch forms
 `CALL "PERSISTENT-HASH"` for deterministic hashing and `DISCLOSE target
 FROM source` for disclosure moves. It also treats overwide fixed-width
 inputs as local compile/input/proof-setup errors, not classic COBOL
-truncation and not on-chain verifier rejections.
+truncation and not on-chain verifier rejections. `OCTET-VECTOR LENGTH N`
+does not desugar to `PIC 9(78)`, and the mixed
+`OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains
+reserved until explicit bytes-to-field conversion semantics exist.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: loop-style `PERFORM VARYING`, `PERFORM UNTIL`,

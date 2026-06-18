@@ -176,6 +176,10 @@ Invalid generators should deliberately produce:
 - missing or unknown `COMPILER-TARGET`;
 - Cardano-only constructs under `MIDNIGHT-ZKIR-V1`;
 - Midnight-only constructs under `CARDANO-UPLC-V3`;
+- old draft Midnight forms such as `CALL "PERSISTENT-HASH"` and
+  `DISCLOSE target FROM source`;
+- byte-vector and field-element sugar conflated in the same
+  declaration;
 - witness-tainted values moved to ledger state without disclosure;
 - witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
 - `DISPLAY` of witness-tainted values;
@@ -250,7 +254,9 @@ be evaluated by the oracle. Host `CALL`s require a scenario binding.
 There should be no separate property-only spelling for deterministic
 intrinsics; `EXPECT ... EQUAL TO FUNCTION PERSISTENT-HASH(...)` and
 procedure `MOVE FUNCTION PERSISTENT-HASH(...) TO ...` are the same
-expression grammar.
+expression grammar. The `EXPECT` form is valid because CABOL adopts
+COBOL-85 style intrinsic functions, not because the property language
+has a special hash assertion syntax.
 
 ## Type Sugar in Generated Sources
 
@@ -267,6 +273,17 @@ The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
 element. A byte vector and a field scalar have different shrinking,
 range-checking, and equality semantics even when both are commonly
 serialized as 32 bytes.
+
+The generator must also not use this false expansion:
+
+```text
+OCTET-VECTOR LENGTH 32  ->  PIC 9(78) USAGE IS COMPUTATIONAL-X
+```
+
+If the generated value is a byte preimage, digest, public key, or
+message fragment, generate the byte-vector form. If it is a backend
+field scalar, generate `ZK-FIELD-ELEMENT` or the canonical
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` form.
 
 For the bulletin-board examples, generated secrets are byte-vector hash
 preimages:
@@ -291,10 +308,14 @@ is checked for exact length. `ZK-FIELD-ELEMENT` shrinks as a scalar and
 is checked against the backend field modulus.
 
 Generator conformance tests should guard against both accidental
-conflations:
+conflations with invalid fixtures:
 
 ```cobol
+      * Wrong for a hash preimage: this is scalar-field storage.
 05 SECRET-KEY PIC 9(78) USAGE IS COMPUTATIONAL-X.
+
+      * Deferred/rejected in v1: byte transport and scalar arithmetic
+      * need an explicit conversion, not a combined declaration.
 05 SECRET-KEY OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
 ```
 
@@ -336,8 +357,12 @@ For generated properties:
 
 - a compile-time literal wider than its declared field is a compile
   error;
-- a generated runtime input wider than its declared field is a scenario
-  generation error;
+- a positive-profile generated runtime input must fit its declared
+  field exactly or by the field's explicit padding rule;
+- an invalid-profile generated runtime input may deliberately be wider
+  than its declared entry-point field, but it must be preserved as an
+  overwide value and classified as a local input/circuit-generation
+  diagnostic, never silently truncated by the generator;
 - for `MIDNIGHT-ZKIR-V1`, an external entry-point argument or witness
   wider than the declared field is a local circuit-input generation
   error before proof construction;

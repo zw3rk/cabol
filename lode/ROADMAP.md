@@ -30,9 +30,11 @@ DISCLOSURE` for ledger disclosure writes with `DISCLOSE source TO
 target` as an alias, reject the reversed draft form `DISCLOSE target
 FROM source`, keep `OCTET-VECTOR LENGTH N` as exact byte-vector sugar
 for `PIC X(N) USAGE IS OCTET-VECTOR`, keep `ZK-FIELD-ELEMENT` as field
-scalar sugar for `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and reject
-overwide fixed-width inputs with local diagnostics before proof
-construction instead of preserving classic COBOL truncation.
+scalar sugar for `PIC 9(78) USAGE IS COMPUTATIONAL-X`, reject mixed
+byte-vector/field-element declarations until explicit bytes-to-field
+conversion semantics exist, and reject overwide fixed-width inputs with
+local diagnostics before proof construction instead of preserving
+classic COBOL truncation.
 
 ## Near-term product direction
 

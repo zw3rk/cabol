@@ -24,6 +24,9 @@ inconsistencies:
   expands before type checking.
 - `OCTET-VECTOR LENGTH 32` is a fixed byte vector. It must not desugar
   to `PIC 9(78)` or otherwise become a field element by accident.
+- `ZK-FIELD-ELEMENT` is scalar-field sugar. It is not a byte-vector
+  length declaration, and it should not be combined with
+  `OCTET-VECTOR LENGTH N` in v1.
 - The preferred disclosure spelling is `MOVE source TO target WITH
   DISCLOSURE`; `DISCLOSE source TO target` is an alias.
 - The old sketch spelling `DISCLOSE target FROM source` is rejected.
@@ -31,7 +34,9 @@ inconsistencies:
   order everywhere.
 - Classic COBOL silent truncation is not used at the ZK boundary.
   Oversized literals, entry-point arguments, and witness values fail
-  with diagnostics before proof construction.
+  with diagnostics before proof construction. For a Midnight entry
+  point, this is a local ZK circuit-input/proof-generation error, not
+  an on-chain rejection.
 
 ## Target Names
 
@@ -160,6 +165,9 @@ V1 type policy:
 - `ZK-FIELD-ELEMENT` is sugar for that field-element form.
 - A byte vector is transport data. A field element is arithmetic data.
   The compiler must not silently reinterpret either one as the other.
+- Choose the spelling from the value's semantics. A hash preimage,
+  public key, hash digest, or message fragment is normally a byte
+  vector. A backend scalar used for field arithmetic is a field element.
 
 Canonical byte-vector form:
 
@@ -227,18 +235,43 @@ or with the exact sugar:
 It should not be declared as `PIC 9(78) USAGE IS COMPUTATIONAL-X`
 unless the contract is doing scalar-field arithmetic with the secret.
 
+Use the field-element spelling only when the value is semantically a
+scalar:
+
+```cobol
+05 SECRET-SCALAR PIC 9(78) USAGE IS COMPUTATIONAL-X.
+```
+
+or:
+
+```cobol
+05 SECRET-SCALAR ZK-FIELD-ELEMENT.
+```
+
 If a future source form needs to express a byte transport encoding that
 must also be interpreted as a field element, that should be a separate
-feature with explicit conversion semantics, for example:
+feature with explicit conversion and range-checking semantics. It
+should not be smuggled into a declaration by combining byte-vector and
+field-element sugar.
+
+```cobol
+05 SECRET-BYTES  OCTET-VECTOR LENGTH 32.
+05 SECRET-SCALAR ZK-FIELD-ELEMENT.
+
+MOVE FUNCTION BYTES-TO-FIELD(SECRET-BYTES)
+    TO SECRET-SCALAR.
+```
+
+`BYTES-TO-FIELD` is illustrative future syntax. The important v1 rule is
+that this declaration is rejected or reserved:
 
 ```cobol
 05 SECRET-SCALAR OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
 ```
 
-That form would mean "read or write 32 bytes, then range-check and
-interpret them as a backend field element." It is not the same type as
-an uninterpreted byte vector, and it is not part of the v1 accepted
-sugar until those conversion semantics are specified.
+It tries to state both "exactly 32 uninterpreted bytes" and "backend
+scalar field element" in one type. Those are different checks and
+different shrinking domains for property tests.
 
 `COMPUTATIONAL-X` is the planned CABOL usage class for backend-native
 ZK field arithmetic. It should be target-specific and rejected under
@@ -292,7 +325,9 @@ EXPECT LEDGER AUTHOR-PUBLIC-KEY
 
 There should not be one spelling for executable CABOL and a different
 spelling for property expectations. Pure circuit computation is always a
-`FUNCTION` expression.
+`FUNCTION` expression. `EQUAL TO FUNCTION PERSISTENT-HASH(...)` is not a
+property-only invention; it is ordinary CABOL expression syntax using
+COBOL-85 style intrinsic functions.
 
 This form is therefore invalid under `MIDNIGHT-ZKIR-V1`:
 
@@ -431,7 +466,7 @@ Logging policy:
 is intentionally not preserved at a blockchain or ZK circuit boundary.
 
 - overwide compile-time literals fail compilation;
-- overwide entry-point arguments fail local circuit-input generation;
+- overwide entry-point arguments fail local ZK circuit-input generation;
 - overwide witness values fail local proof setup;
 - `OCTET-VECTOR LENGTH N` requires exact length unless an explicit
   padding or truncation intrinsic is used;
