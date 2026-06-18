@@ -2560,6 +2560,32 @@ let lower_dynamic_loop_move_corresponding loop_diagnostic env declarations loc
   in
   (List.concat stmts, group_diags @ List.concat diags)
 
+let condition_value_operand value =
+  match integer_literal_from_string value with
+  | Some n -> OpInteger n
+  | None -> OpLiteral value
+
+let lower_dynamic_loop_set_condition loop_diagnostic env declarations conditions
+    loc active condition_name bool_val =
+  let source, target =
+    match find_condition conditions condition_name with
+    | Some condition ->
+        ( (if bool_val then condition_value_operand condition.condition_value
+           else OpLiteral ""),
+          operand_of_grouped_name condition.field_name condition.field_group_path
+        )
+    | None -> (OpBool bool_val, OpIdentifier condition_name)
+  in
+  let target_decl = decl_of_operand declarations target in
+  let assignment_diags =
+    validate_assignment_source declarations loc target_decl source
+    @ disclosure_diagnostics loc target_decl false
+  in
+  if assignment_diags <> [] then ([], assignment_diags)
+  else
+    dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
+      target (expression_of_operand declarations source)
+
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
@@ -2918,6 +2944,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let stmts, diags =
         dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
           active (OpIdentifier id) rhs
+      in
+      dynamic_loop_body_result stmts diags active
+  | SetStmt (SetCondition (id, bool_val)) ->
+      let stmts, diags =
+        lower_dynamic_loop_set_condition loop_diagnostic env declarations
+          conditions stmt.loc active id bool_val
       in
       dynamic_loop_body_result stmts diags active
   | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
@@ -3307,11 +3339,6 @@ let mark_assignment_privacy env source_is_private target_decl =
     | Some d when d.storage = Ledger -> ()
     | Some d -> Hashtbl.replace env.private_values d.compact_name ()
     | None -> ()
-
-let condition_value_operand value =
-  match integer_literal_from_string value with
-  | Some n -> OpInteger n
-  | None -> OpLiteral value
 
 let find_occurs_binding_now env table_name =
   let key = normalized_name table_name in

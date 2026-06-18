@@ -137,7 +137,8 @@ The first generated subset should be deliberately small:
   `UNTIL` use public runtime integer data, runtime `FROM` / `BY` are
   snapshot before the loop, runtime `BY = 0` is expected to produce a
   local `PERFORM-ZERO-STEP` rejection, and body effects are local
-  integer updates, ledger `MOVE ... WITH DISCLOSURE` writes to ordinary
+  integer updates, valid local `SET condition-name TO TRUE`
+  assignments, ledger `MOVE ... WITH DISCLOSURE` writes to ordinary
   fields or `MAP-OF` entries, local or disclosed-ledger
   `MOVE CORRESPONDING` group leaf copies, disclosed ledger `ADD` /
   `SUBTRACT` updates including `MAP-OF ... TO INTEGER`
@@ -148,7 +149,8 @@ The first generated subset should be deliberately small:
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
-  runtime data and body effects are local integer updates, ledger
+  runtime data and body effects are local integer updates, valid local
+  `SET condition-name TO TRUE` assignments, ledger
   `MOVE ... WITH DISCLOSURE` writes to ordinary fields or `MAP-OF`
   entries, local or disclosed-ledger `MOVE CORRESPONDING` group leaf
   copies, disclosed ledger `ADD` / `SUBTRACT` updates including

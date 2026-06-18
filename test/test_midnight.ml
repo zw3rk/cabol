@@ -6502,6 +6502,95 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-MAP-ADD-DISCLOSURE.
   assert_not_contains "dynamic varying map add should not assign lookup"
     "balances.lookup(account_key) =" compact
 
+let test_midnight_perform_varying_dynamic_set_condition_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-SET-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 LOCAL-STATUS PIC 9 VALUE 0.
+   88 STATUS-READY VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        SET STATUS-READY TO TRUE
+    END-PERFORM.
+    MOVE LOCAL-STATUS TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-SET-CONDITION.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_set_condition.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING SET condition-name should lower matching field"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic condition-name SET is active-guarded"
+    "const local_status__1: Uint<64> = (__perform_active_1 ? 1 : local_status);"
+    compact;
+  assert_contains "condition-name SET disclosure uses latest binding"
+    "out_value = disclose(local_status__512);" compact
+
+let test_midnight_perform_varying_dynamic_set_condition_false_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-SET-CONDITION-FALSE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 LOCAL-STATUS PIC 9 VALUE 0.
+   88 STATUS-READY VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        SET STATUS-READY TO FALSE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-SET-CONDITION-FALSE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_set_condition_false.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_not_contains "ill-typed false SET should not emit guarded assignment"
+    "const local_status__1" compact
+
 let test_midnight_perform_varying_dynamic_move_corresponding_lowers _ =
   let source =
     {|
@@ -8716,6 +8805,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_map_disclosure_lowers;
          "perform varying dynamic map add disclosure lowers"
          >:: test_midnight_perform_varying_dynamic_map_add_disclosure_lowers;
+         "perform varying dynamic set condition lowers"
+         >:: test_midnight_perform_varying_dynamic_set_condition_lowers;
+         "perform varying dynamic set condition false is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_set_condition_false_is_diagnostic;
          "perform varying dynamic move corresponding lowers"
          >:: test_midnight_perform_varying_dynamic_move_corresponding_lowers;
          "perform varying dynamic if body lowers"

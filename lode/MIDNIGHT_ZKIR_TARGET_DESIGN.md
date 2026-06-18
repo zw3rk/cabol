@@ -913,8 +913,9 @@ Required IR concepts:
   or `UNTIL` use public runtime integer data, snapshotting runtime
   `FROM` / `BY` operands before the loop, rejecting runtime `BY = 0`
   locally with `PERFORM-ZERO-STEP`, using active guards for the varying
-  field and supported local integer body effects, supporting
-  active-guarded ledger `MOVE ... WITH DISCLOSURE` writes, including
+  field and supported local integer body effects, including valid local
+  `SET condition-name TO TRUE` assignments, supporting active-guarded
+  ledger `MOVE ... WITH DISCLOSURE` writes, including
   `MAP-OF` entry writes lowered as active-guarded `map.insert(...)`
   statements, expanding `MOVE CORRESPONDING` into active-guarded local
   group leaf assignments or active-guarded disclosed ledger group leaf
@@ -929,10 +930,11 @@ Required IR concepts:
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
-  is public runtime data and the body has local integer effects or
-  ledger `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry
-  writes lowered as active-guarded `map.insert(...)` statements,
-  local or disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
+  is public runtime data and the body has local integer effects, valid
+  local `SET condition-name TO TRUE` assignments, or ledger
+  `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry writes
+  lowered as active-guarded `map.insert(...)` statements, local or
+  disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
   disclosed ledger `ADD` / `SUBTRACT` updates, including
   `MAP-OF ... TO INTEGER` read-modify-write inserts, or
   `REJECT-TRANSACTION` statements, including public runtime `IF`,

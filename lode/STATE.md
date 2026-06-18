@@ -108,7 +108,9 @@ When `FROM`, `BY`, or `UNTIL` depend on public runtime integer data, the
 Midnight IR emits a bounded dynamic unroll: runtime `FROM` and `BY`
 operands are snapshot before the loop, `BY = 0` emits a local
 `PERFORM-ZERO-STEP` rejection, and each iteration updates the varying
-field plus supported local integer body effects behind an active guard.
+field plus supported local integer body effects, including valid
+`SET condition-name TO TRUE` assignments to local fields, behind an
+active guard.
 Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
@@ -138,9 +140,10 @@ compiler can simulate the loop condition and integer state updates
 through the body, starting from declaration values or prior local
 static integer assignments. Public runtime `UNTIL` conditions lower as
 bounded dynamic unrolls when the body effects are local integer updates,
-guarded ledger disclosure moves, local or disclosed-ledger
-`MOVE CORRESPONDING` group leaf expansion, or active-guarded
-`REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
+valid `SET condition-name TO TRUE` assignments to local fields, guarded
+ledger disclosure moves, local or disclosed-ledger `MOVE CORRESPONDING`
+group leaf expansion, or active-guarded `REJECT-TRANSACTION`
+statements, optionally under public runtime `IF`,
 ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
 iteration computes an active guard from the current public condition,
 updates locals and disclosed ledger targets, including ledger `MAP-OF`
@@ -361,6 +364,7 @@ runtime `FROM` / `BY`, private runtime `UNTIL`, unsupported dynamic-loop
 body effects beyond public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
 disclosed ledger arithmetic updates, local integer updates,
+valid local `SET condition-name TO TRUE` assignments,
 `MOVE CORRESPONDING` local or disclosed-ledger group expansion,
 active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, or
 private/unsupported runtime-controlled exit branches;
@@ -368,6 +372,7 @@ private/unsupported runtime-controlled exit branches;
 dynamic-loop body effects beyond public runtime `IF`, ordinary
 `EVALUATE`, or `EVALUATE MATCHING` branches containing guarded ledger
 disclosure, disclosed ledger arithmetic updates, local integer updates,
+valid local `SET condition-name TO TRUE` assignments,
 `MOVE CORRESPONDING` local or disclosed-ledger group expansion,
 active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, static
 non-termination, or private/unsupported runtime-controlled exit branches; map
