@@ -46,6 +46,39 @@ miss:
 Property tests are off-chain verification metadata. They must never
 change generated UPLC, Compact, ZKIR, keys, or on-chain semantics.
 
+## Source-Language Contract for Properties
+
+The property framework must use the same source language as the normal
+compiler. It does not get alternate spellings for deterministic hashes,
+disclosure, or ZK-oriented storage types.
+
+Valid generated Midnight sources use these forms:
+
+- `FUNCTION PERSISTENT-HASH(...)` anywhere an expression is valid,
+  including `EXPECT` clauses;
+- `MOVE source TO target WITH DISCLOSURE` for the ordinary positive
+  disclosure style, with `DISCLOSE source TO target` only as the
+  accepted alias;
+- `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` for
+  byte-vector hash preimages, digests, public keys, and message bytes;
+- `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or
+  `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` for backend scalar-field
+  values.
+
+Invalid-profile generators may deliberately emit the old draft forms
+`CALL "PERSISTENT-HASH" ... RETURNING ...`, `DISCLOSE target FROM
+source`, `OCTET-ECTOR LENGTH N`, or mixed byte-vector/scalar
+declarations, but only when the expected result is a parser,
+validation, or target diagnostic. Shrinkers must preserve that failure
+category instead of "repairing" the source into a positive example.
+
+Fixed-width target-boundary failures have the same rule. An overwide
+entry-point argument or witness value under `MIDNIGHT-ZKIR-V1` is a
+local circuit-input/proof-setup diagnostic, not a contract rejection.
+The generator must keep the overwide value intact until the adapter
+classifies it, and the minimized failing case should shrink only to the
+shortest still-overwide value.
+
 ## Architecture
 
 The framework has four layers.

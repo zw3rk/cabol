@@ -2,7 +2,8 @@
 
 > Last updated: 2026-06-19 (Midnight bounded dynamic loops now cover
 > deterministic data-constr CALL, fixed-width STRING, and fixed-byte
-> INSPECT TALLYING assignments;
+> INSPECT TALLYING assignments; target/property docs now pin canonical
+> hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired

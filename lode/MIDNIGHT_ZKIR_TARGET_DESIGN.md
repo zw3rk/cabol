@@ -71,6 +71,41 @@ inconsistencies:
   an on-chain rejection and not a contract-level
   `REJECT-TRANSACTION`.
 
+### Canonical v1 Spellings
+
+Positive examples, generated contracts, property expectations, and
+fix-it diagnostics should converge on the same spellings:
+
+- Pure deterministic circuit computations use COBOL-85 style intrinsic
+  functions. For the bulletin-board hash, the valid source form is
+  `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. The old
+  `CALL "PERSISTENT-HASH" ... RETURNING ...` sketch belongs only in
+  negative tests.
+- Byte preimages, digests, public keys, and message bytes use byte
+  storage: `PIC X(N) USAGE IS OCTET-VECTOR` or the exact sugar
+  `OCTET-VECTOR LENGTH N`.
+- Backend field scalars use scalar storage:
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, or
+  `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT`.
+- `OCTET-VECTOR LENGTH N` and `ZK-FIELD-ELEMENT` are not two spellings
+  for the same domain. The former desugars to byte storage; the latter
+  desugars to scalar-field storage. A conversion between those domains
+  must be an explicit intrinsic if CABOL adds one later.
+- Ledger disclosure writes use source-before-target ordering:
+  `MOVE source TO target WITH DISCLOSURE` as the house style, or
+  `DISCLOSE source TO target` as the accepted alias. The reversed
+  `DISCLOSE target FROM source` form is invalid.
+- Fixed-width failures are checked failures. A 100-byte argument for
+  `PIC X(64)` fails locally during input/proof setup with a size
+  diagnostic such as `MIDNIGHT-SIZE-001`; the compiler and harness must
+  not first truncate it to 64 bytes and must not report it as an
+  on-chain rejection.
+
+These rules are intentionally stricter than classic COBOL where a
+silent move truncation might be expected. At a ZK boundary, truncation
+changes the statement being proven, so the failure phase is part of the
+source semantics.
+
 Normative bulletin-board style:
 
 ```cobol
