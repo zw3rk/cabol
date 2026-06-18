@@ -2755,6 +2755,163 @@ let lower_dynamic_loop_data_constr_call loop_diagnostic env declarations loc act
         (OpIdentifier returning) (expression_of_operand declarations source)
   | _ -> ([], diagnostics)
 
+let dynamic_loop_string_piece loop_diagnostic env declarations loc
+    (source, delimiter) =
+  let delimiter_diags =
+    match delimiter with
+    | None | Some DelimitedSize -> []
+    | Some (DelimitedBy delimiter) ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "STRING source %s DELIMITED BY %s is not supported in a bounded dynamic loop body yet; use DELIMITED BY SIZE or move the runtime delimiter scan outside the loop"
+               (Cabol_common.Ast_pp.show_operand source)
+               (Cabol_common.Ast_pp.show_operand delimiter));
+        ]
+  in
+  let source_kind = kind_of_operand declarations source in
+  let source_width =
+    match (source_kind, source) with
+    | KindBytes (Some width), _ -> Some width
+    | KindBytes None, OpLiteral lit -> Some (String.length lit)
+    | _ -> None
+  in
+  let width_diags =
+    match (source_kind, source_width) with
+    | KindBytes _, Some _ -> []
+    | KindBytes _, None -> [ string_unknown_width_diagnostic loc source ]
+    | KindUint, _ | KindField, _ | KindBool, _ ->
+        [ string_source_type_diagnostic loc source source_kind ]
+    | KindUnknown, _ -> [ string_unknown_width_diagnostic loc source ]
+  in
+  let diagnostics =
+    validate_operand_intrinsics loc source
+    @ validate_operand_maps declarations loc source
+    @ delimiter_diags @ width_diags
+  in
+  match source_width with
+  | Some width when diagnostics = [] ->
+      let expected_type = Printf.sprintf "Bytes<%d>" width in
+      ( Some
+          ( expression_of_operand_with_type declarations expected_type source,
+            width,
+            operand_is_private env declarations source ),
+        [] )
+  | _ -> (None, diagnostics)
+
+let dynamic_loop_string_concat_expression source pieces =
+  match pieces with
+  | [ (expr, _width, _private) ] -> expr
+  | _ ->
+      let compact =
+        pieces
+        |> List.map (fun (expr, _width, _private) -> "..." ^ expr.compact)
+        |> String.concat ", "
+      in
+      expression source (Printf.sprintf "Bytes[%s]" compact)
+
+let dynamic_loop_show_string_source (op, delimiter) =
+  let source = Cabol_common.Ast_pp.show_operand op in
+  match delimiter with
+  | None -> source
+  | Some DelimitedSize -> source ^ " DELIMITED BY SIZE"
+  | Some (DelimitedBy delimiter) ->
+      Printf.sprintf "%s DELIMITED BY %s" source
+        (Cabol_common.Ast_pp.show_operand delimiter)
+
+let dynamic_loop_show_string_statement sources target =
+  Printf.sprintf "STRING %s INTO %s END-STRING"
+    (String.concat " " (List.map dynamic_loop_show_string_source sources))
+    target
+
+let dynamic_loop_collect_options options =
+  let rec loop acc = function
+    | [] -> Some (List.rev acc)
+    | None :: _ -> None
+    | Some value :: rest -> loop (value :: acc) rest
+  in
+  loop [] options
+
+let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
+    active { sources; target; string_pointer } =
+  let target_operand = OpIdentifier target in
+  let target_decl = decl_of_operand declarations target_operand in
+  let target_width =
+    match target_decl with
+    | Some decl -> bytes_width decl.value_type.compact_type
+    | None -> None
+  in
+  let target_type_diags =
+    match (target_decl, target_width) with
+    | Some _, Some _ -> []
+    | Some decl, None ->
+        [ string_target_type_diagnostic loc target decl.value_type.compact_type ]
+    | None, _ -> []
+  in
+  let pointer_diags =
+    match string_pointer with
+    | None -> []
+    | Some pointer ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "STRING WITH POINTER %s is not supported in a bounded dynamic loop body yet"
+               pointer);
+        ]
+  in
+  let current_target_diags =
+    match target_decl with
+    | Some decl
+      when decl.storage = Working
+           && Hashtbl.mem env.assigned_values decl.compact_name ->
+        []
+    | Some decl when decl.storage = Working ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "STRING target %s needs a current local value before it can be conditionally updated in a bounded dynamic loop"
+               decl.source_name);
+        ]
+    | _ -> []
+  in
+  let piece_results =
+    sources
+    |> List.map (fun source ->
+           dynamic_loop_string_piece loop_diagnostic env declarations loc source)
+  in
+  let pieces =
+    piece_results |> List.map fst |> dynamic_loop_collect_options
+  in
+  let diagnostics =
+    target_type_diags @ pointer_diags @ current_target_diags
+    @ List.concat_map snd piece_results
+    @ disclosure_diagnostics loc target_decl false
+  in
+  match (target_width, pieces, diagnostics) with
+  | Some expected, Some pieces, [] ->
+      let actual =
+        pieces
+        |> List.fold_left
+             (fun total (_expr, width, _private) -> total + width)
+             0
+      in
+      if actual <> expected then
+        ([], [ string_width_diagnostic loc target expected actual ])
+      else
+        let source_private =
+          pieces
+          |> List.exists (fun (_expr, _width, private_piece) -> private_piece)
+        in
+        if source_private then mark_private env declarations target;
+        let rhs =
+          dynamic_loop_string_concat_expression
+            (dynamic_loop_show_string_statement sources target)
+            pieces
+        in
+        dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+          active target_operand rhs
+  | _ -> ([], diagnostics)
+
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
@@ -3194,6 +3351,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let stmts, diags =
         lower_dynamic_loop_display loop_diagnostic env declarations stmt.loc active
           op
+      in
+      dynamic_loop_body_result stmts diags active
+  | StringStmt string_stmt ->
+      let stmts, diags =
+        lower_dynamic_loop_string_statement loop_diagnostic env declarations
+          stmt.loc active string_stmt
       in
       dynamic_loop_body_result stmts diags active
   | CallStmt c ->

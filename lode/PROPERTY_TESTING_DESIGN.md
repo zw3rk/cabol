@@ -146,8 +146,10 @@ The first generated subset should be deliberately small:
   `SUBTRACT` updates including `MAP-OF ... TO INTEGER`
   read-modify-write inserts, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, or `REJECT-TRANSACTION` statements lowered
-  behind active guards, plus public non-OCCURS `DISPLAY`,
+  literal field indexes, exact-width
+  `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
+  a current local fallback value, or `REJECT-TRANSACTION` statements
+  lowered behind active guards, plus public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
@@ -162,7 +164,9 @@ The first generated subset should be deliberately small:
   copies, disclosed ledger `ADD` / `SUBTRACT` updates including
   `MAP-OF ... TO INTEGER` read-modify-write inserts, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
-  `RETURNING` targets and literal field indexes, or
+  `RETURNING` targets and literal field indexes, exact-width
+  `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
+  a current local fallback value, or
   `REJECT-TRANSACTION` statements lowered behind active guards, plus
   public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
@@ -373,8 +377,9 @@ Invalid generators should deliberately produce:
   unknown-width delimiter scans, runtime delimiter combinations that
   cannot exactly fill the target when no `STRING POINTER` is present,
   pointer-combined runtime delimiter widths that cannot fit the target,
-  and partial runtime/non-static pointer writes whose target has no
-  current local byte value under `MIDNIGHT-ZKIR-V1`;
+  partial runtime/non-static pointer writes whose target has no current
+  local byte value, and runtime delimiter or `WITH POINTER` `STRING`
+  forms inside bounded dynamic loops under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
   targets, pointer-bearing non-exact runtime scans, unknown-width
   runtime scans, runtime/nonlocal pointer values outside the exact
@@ -395,7 +400,9 @@ Invalid generators should deliberately produce:
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
   non-OCCURS `DISPLAY`, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, active-guarded `REJECT-TRANSACTION`, or
+  literal field indexes, exact-width
+  `STRING ... DELIMITED BY SIZE` local byte assignments with current
+  local fallback values, active-guarded `REJECT-TRANSACTION`, or
   `EXIT PERFORM`, private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM UNTIL` forms with private runtime conditions, unsupported
@@ -406,7 +413,9 @@ Invalid generators should deliberately produce:
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
   non-OCCURS `DISPLAY`, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, active-guarded `REJECT-TRANSACTION`, or
+  literal field indexes, exact-width
+  `STRING ... DELIMITED BY SIZE` local byte assignments with current
+  local fallback values, active-guarded `REJECT-TRANSACTION`, or
   `EXIT PERFORM`, private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which

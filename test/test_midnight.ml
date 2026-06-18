@@ -6817,6 +6817,196 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-DATA-CONSTR-CALL-BAD-INDEX.
             d.code = "MIDNIGHT-PERFORM-004")
           ir.diagnostics))
 
+let test_midnight_perform_varying_dynamic_string_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-STRING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 PART-A PIC X(2) VALUE "AB".
+01 PART-B PIC X(3) VALUE "CDE".
+01 JOINED PIC X(5) VALUE "-----".
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC X(5).
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        STRING PART-A DELIMITED BY SIZE
+               PART-B DELIMITED BY SIZE
+            INTO JOINED
+        END-STRING
+    END-PERFORM.
+    MOVE JOINED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-STRING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_string.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING STRING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic STRING is active-guarded"
+    "const joined__1: Bytes<5> = (__perform_active_1 ? Bytes[...part_a, ...part_b] : joined);"
+    compact;
+  assert_contains "dynamic STRING disclosure uses final binding"
+    "out_value = disclose(joined__512);" compact
+
+let test_midnight_perform_varying_dynamic_string_runtime_delimiter_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-STRING-RUNTIME-DELIMITER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(2) VALUE "--".
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT DELIM.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-RUNTIME-DELIMITER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_string_runtime_delimiter.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
+  let messages =
+    ir.diagnostics
+    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
+    |> String.concat "\n"
+  in
+  assert_contains "runtime delimiter diagnostic is specific"
+    "DELIMITED BY DELIM is not supported in a bounded dynamic loop body yet"
+    messages
+
+let test_midnight_perform_varying_dynamic_string_pointer_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-STRING-POINTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(5) VALUE "-----".
+01 PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        STRING PART-A DELIMITED BY SIZE
+            INTO JOINED
+            WITH POINTER PTR
+        END-STRING
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-POINTER.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_string_pointer.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics
+
+let test_midnight_perform_varying_dynamic_string_uninitialized_target_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-STRING-UNINITIALIZED-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 PART-A PIC X(2) VALUE "AB".
+01 PART-B PIC X(3) VALUE "CDE".
+01 JOINED PIC X(5).
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        STRING PART-A DELIMITED BY SIZE
+               PART-B DELIMITED BY SIZE
+            INTO JOINED
+        END-STRING
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-UNINITIALIZED-TARGET.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_string_uninitialized_target.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
+  let messages =
+    ir.diagnostics
+    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
+    |> String.concat "\n"
+  in
+  assert_contains "uninitialized target diagnostic explains fallback"
+    "needs a current local value before it can be conditionally updated"
+    messages
+
 let test_midnight_perform_varying_dynamic_move_corresponding_lowers _ =
   let source =
     {|
@@ -8429,6 +8619,58 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-DATA-CONSTR-CALL.
   assert_contains "dynamic UNTIL data-constr CALL disclosure uses final binding"
     "out_value = disclose(field_tag__512);" compact
 
+let test_midnight_perform_until_dynamic_string_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-STRING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 PART-A PIC X(2) VALUE "AB".
+01 PART-B PIC X(3) VALUE "CDE".
+01 JOINED PIC X(5) VALUE "-----".
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC X(5).
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        STRING PART-A DELIMITED BY SIZE
+               PART-B DELIMITED BY SIZE
+            INTO JOINED
+        END-STRING
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE JOINED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-STRING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_string.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL STRING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL STRING is active-guarded"
+    "const joined__1: Bytes<5> = (__perform_active_1 ? Bytes[...part_a, ...part_b] : joined);"
+    compact;
+  assert_contains "dynamic UNTIL STRING disclosure uses final binding"
+    "out_value = disclose(joined__512);" compact
+
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
     {|
@@ -9179,6 +9421,14 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_data_constr_call_lowers;
          "perform varying dynamic data constr bad index is diagnostic"
          >:: test_midnight_perform_varying_dynamic_data_constr_call_bad_index_is_diagnostic;
+         "perform varying dynamic string lowers"
+         >:: test_midnight_perform_varying_dynamic_string_lowers;
+         "perform varying dynamic string runtime delimiter is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_string_runtime_delimiter_is_diagnostic;
+         "perform varying dynamic string pointer is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_string_pointer_is_diagnostic;
+         "perform varying dynamic string uninitialized target is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_string_uninitialized_target_is_diagnostic;
          "perform varying dynamic move corresponding lowers"
          >:: test_midnight_perform_varying_dynamic_move_corresponding_lowers;
          "perform varying dynamic if body lowers"
@@ -9241,6 +9491,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_display_lowers;
          "perform until dynamic data constr call lowers"
          >:: test_midnight_perform_until_dynamic_data_constr_call_lowers;
+         "perform until dynamic string lowers"
+         >:: test_midnight_perform_until_dynamic_string_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

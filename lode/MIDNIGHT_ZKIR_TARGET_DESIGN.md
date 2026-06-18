@@ -925,8 +925,10 @@ Required IR concepts:
   `SUBTRACT` updates, including `MAP-OF ... TO INTEGER`
   read-modify-write inserts, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, and active-guarded `REJECT-TRANSACTION`
-  statements, plus active-guarded public non-OCCURS `DISPLAY`, supporting
+  literal field indexes, exact-width `STRING ... DELIMITED BY SIZE`
+  local byte assignments with current local fallback values, and
+  active-guarded `REJECT-TRANSACTION` statements, plus active-guarded
+  public non-OCCURS `DISPLAY`, supporting
   public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
   branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
@@ -945,7 +947,9 @@ Required IR concepts:
   disclosed ledger `ADD` / `SUBTRACT` updates, including
   `MAP-OF ... TO INTEGER` read-modify-write inserts, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
-  `RETURNING` targets and literal field indexes, or
+  `RETURNING` targets and literal field indexes, exact-width
+  `STRING ... DELIMITED BY SIZE` local byte assignments with current
+  local fallback values, or
   `REJECT-TRANSACTION` statements, plus active-guarded public
   non-OCCURS `DISPLAY`, including public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
@@ -1040,8 +1044,10 @@ The IR validation pass must reject:
   TRUE` assignments, local or disclosed-ledger `MOVE CORRESPONDING`,
   active-guarded public non-OCCURS `DISPLAY`, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
-  `RETURNING` targets and literal field indexes, active-guarded
-  `REJECT-TRANSACTION` or `EXIT PERFORM`,
+  `RETURNING` targets and literal field indexes, exact-width
+  `STRING ... DELIMITED BY SIZE` local byte assignments with current
+  local fallback values, active-guarded `REJECT-TRANSACTION` or
+  `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches, and static
   non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
@@ -1317,7 +1323,8 @@ Backend tests:
   ledger `ADD` / `SUBTRACT` updates through active guards, lower
   deterministic Data-destructuring `CALL "data-constr-*"` assignments
   with `RETURNING` targets and literal field indexes through active
-  guards, lower
+  guards, lower exact-width `STRING ... DELIMITED BY SIZE` local byte
+  assignments through active guards, lower
   active-guarded `REJECT-TRANSACTION` statements, lower public runtime
   `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches by
   snapshotting conditions and guarding each branch's supported body
@@ -1334,7 +1341,8 @@ Backend tests:
   `SUBTRACT` updates through active guards, lower deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes through active guards,
-  lower active-guarded
+  lower exact-width `STRING ... DELIMITED BY SIZE` local byte
+  assignments through active guards, lower active-guarded
   `REJECT-TRANSACTION` statements, lower public runtime `IF`, ordinary
   `EVALUATE`, and `EVALUATE MATCHING` branches over those same effects,
   and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public
