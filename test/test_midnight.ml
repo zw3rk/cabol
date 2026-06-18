@@ -6409,6 +6409,53 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-DISCLOSURE.
     "PERFORM-UNROLL-LIMIT: PERFORM VARYING did not reach its UNTIL condition within 512 unrolled iterations"
     compact
 
+let test_midnight_perform_varying_dynamic_map_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-MAP-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        MOVE I TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-MAP-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_map_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING map disclosure move should lower with a public guard"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic varying map disclosure guard"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic varying guarded map insert"
+    "balances.insert(disclose(account_key), disclose(i__1));" compact;
+  assert_not_contains "dynamic varying map disclosure should not assign lookup"
+    "balances.lookup(account_key) =" compact
+
 let test_midnight_perform_varying_dynamic_if_body_lowers _ =
   let source =
     {|
@@ -7373,6 +7420,54 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-DISCLOSURE.
   assert_contains "dynamic until disclosure preserves unroll guard"
     "PERFORM-UNTIL-UNROLL-LIMIT: PERFORM UNTIL did not reach its UNTIL condition within 512 unrolled iterations"
     compact
+
+let test_midnight_perform_until_dynamic_map_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-MAP-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY LIMIT.
+    PERFORM UNTIL I > LIMIT
+        ADD 1 TO I
+        MOVE I TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-MAP-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_map_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM UNTIL map disclosure move should lower with a public guard"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic until map disclosure guard"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic until guarded map insert"
+    "balances.insert(disclose(account_key), disclose(i__1));" compact;
+  assert_not_contains "dynamic until map disclosure should not assign lookup"
+    "balances.lookup(account_key) =" compact
 
 let test_midnight_perform_until_dynamic_static_exit_lowers _ =
   let source =
@@ -8411,6 +8506,8 @@ let suite =
          >:: test_midnight_perform_varying_private_runtime_bound_is_diagnostic;
          "perform varying dynamic disclosure lowers"
          >:: test_midnight_perform_varying_dynamic_disclosure_lowers;
+         "perform varying dynamic map disclosure lowers"
+         >:: test_midnight_perform_varying_dynamic_map_disclosure_lowers;
          "perform varying dynamic if body lowers"
          >:: test_midnight_perform_varying_dynamic_if_body_lowers;
          "perform varying private if disclosure is diagnostic"
@@ -8449,6 +8546,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_if_body_lowers;
          "perform until dynamic disclosure lowers"
          >:: test_midnight_perform_until_dynamic_disclosure_lowers;
+         "perform until dynamic map disclosure lowers"
+         >:: test_midnight_perform_until_dynamic_map_disclosure_lowers;
          "perform until dynamic static exit lowers"
          >:: test_midnight_perform_until_dynamic_static_exit_lowers;
          "perform until dynamic runtime exit lowers"

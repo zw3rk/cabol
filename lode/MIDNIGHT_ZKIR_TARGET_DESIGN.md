@@ -914,21 +914,23 @@ Required IR concepts:
   `FROM` / `BY` operands before the loop, rejecting runtime `BY = 0`
   locally with `PERFORM-ZERO-STEP`, using active guards for the varying
   field and supported local integer body effects, supporting
-  active-guarded ledger `MOVE ... WITH DISCLOSURE` writes and
-  active-guarded `REJECT-TRANSACTION` statements, supporting public
-  runtime `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches
-  over those same effects with snapshotted branch conditions, plus a
-  final `PERFORM-UNROLL-LIMIT` rejection if the configured unroll limit
-  is exhausted;
+  active-guarded ledger `MOVE ... WITH DISCLOSURE` writes, including
+  `MAP-OF` entry writes lowered as active-guarded `map.insert(...)`
+  statements, and active-guarded `REJECT-TRANSACTION` statements,
+  supporting public runtime `IF`, ordinary `EVALUATE`, and
+  `EVALUATE MATCHING` branches over those same effects with snapshotted
+  branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
+  configured unroll limit is exhausted;
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
   is public runtime data and the body has local integer effects or
-  ledger `MOVE ... WITH DISCLOSURE` writes or `REJECT-TRANSACTION`
-  statements, including public runtime `IF`, ordinary `EVALUATE`, and
-  `EVALUATE MATCHING` branches over those same effects, using active
-  guards plus a final
+  ledger `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry
+  writes lowered as active-guarded `map.insert(...)` statements, or
+  `REJECT-TRANSACTION` statements, including public runtime `IF`,
+  ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
+  effects, using active guards plus a final
   `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll limit
   is exhausted;
 - top-level `EXIT PERFORM` in statically unrolled and bounded dynamic

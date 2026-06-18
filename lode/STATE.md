@@ -111,9 +111,11 @@ operands are snapshot before the loop, `BY = 0` emits a local
 field plus supported local integer body effects behind an active guard.
 Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
-bodies; the lowerer emits a public active-guarded ledger assignment and
-does not feed the ledger target back into static loop analysis. Public
-runtime `IF`, ordinary `EVALUATE`, and
+bodies; the lowerer emits public active-guarded ledger assignments for
+ordinary fields and active-guarded `map.insert(disclose(KEY),
+disclose(value))` operations for ledger `MAP-OF` entry targets, without
+feeding the ledger target back into static loop analysis. Public runtime
+`IF`, ordinary `EVALUATE`, and
 `EVALUATE MATCHING` branches may guard those same supported body
 effects and may contain `EXIT PERFORM`; branch conditions are
 snapshotted before branch assignments so following statements and later
@@ -134,7 +136,8 @@ guarded ledger disclosure moves, or active-guarded
 `REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
 ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
 iteration computes an active guard from the current public condition,
-updates locals and disclosed ledger targets only while active, and emits
+updates locals and disclosed ledger targets, including ledger `MAP-OF`
+entry inserts, only while active, and emits
 `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still
 false after the configured unroll limit. A top-level
 `EXIT PERFORM` in statically unrolled or bounded dynamic loop bodies

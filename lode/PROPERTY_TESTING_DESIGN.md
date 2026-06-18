@@ -137,18 +137,19 @@ The first generated subset should be deliberately small:
   `UNTIL` use public runtime integer data, runtime `FROM` / `BY` are
   snapshot before the loop, runtime `BY = 0` is expected to produce a
   local `PERFORM-ZERO-STEP` rejection, and body effects are local
-  integer updates, ledger `MOVE ... WITH DISCLOSURE` writes, or
-  `REJECT-TRANSACTION` statements lowered behind active guards,
-  optionally under public runtime `IF`, ordinary `EVALUATE`, or
-  `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
+  integer updates, ledger `MOVE ... WITH DISCLOSURE` writes to ordinary
+  fields or `MAP-OF` entries, or `REJECT-TRANSACTION` statements lowered
+  behind active guards, optionally under public runtime `IF`, ordinary
+  `EVALUATE`, or `EVALUATE MATCHING` branches that can also contain
+  `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
   runtime data and body effects are local integer updates, ledger
-  `MOVE ... WITH DISCLOSURE` writes, or `REJECT-TRANSACTION` statements
-  lowered behind active guards, optionally under public runtime `IF`,
-  ordinary `EVALUATE`, or `EVALUATE MATCHING` branches that can also
-  contain `EXIT PERFORM`;
+  `MOVE ... WITH DISCLOSURE` writes to ordinary fields or `MAP-OF`
+  entries, or `REJECT-TRANSACTION` statements lowered behind active
+  guards, optionally under public runtime `IF`, ordinary `EVALUATE`, or
+  `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - top-level `EXIT PERFORM` in bounded dynamic loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements inside

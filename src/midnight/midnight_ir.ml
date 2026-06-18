@@ -2387,28 +2387,60 @@ let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations lo
     @ map_assignment_diagnostics declarations loc target source
     @ disclosure_diagnostics loc target_decl true
   in
-  if diagnostics <> [] then ([], diagnostics)
-  else (
-    mark_dynamic_disclosure_assignment env target_decl;
-    ( [
-        If
-          {
-            condition = active;
-            then_body =
-              [
-                Assign
-                  {
-                    target = expression_of_operand declarations target;
-                    source = source_expr;
-                    disclosure = true;
-                    loc;
-                  };
-              ];
-            else_body = [];
-            loc;
-          };
-      ],
-      [] ))
+  let guarded_then then_body =
+    [
+      If
+        {
+          condition = active;
+          then_body;
+          else_body = [];
+          loc;
+        };
+    ]
+  in
+  let lower_plain_assignment () =
+    if diagnostics <> [] then ([], diagnostics)
+    else (
+      mark_dynamic_disclosure_assignment env target_decl;
+      ( guarded_then
+          [
+            Assign
+              {
+                target = expression_of_operand declarations target;
+                source = source_expr;
+                disclosure = true;
+                loc;
+              };
+          ],
+        [] ))
+  in
+  match target with
+  | OpArrayAccess (map_name, [ key ]) -> (
+      match find_decl declarations map_name with
+      | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
+          if diagnostics <> [] then ([], diagnostics)
+          else (
+            mark_dynamic_disclosure_assignment env target_decl;
+            ( guarded_then
+                [
+                  MapInsert
+                    {
+                      map_name = compact_name;
+                      key =
+                        expression_of_operand_with_type declarations
+                          (compact_type_of_map_type map_decl.key_type)
+                          key;
+                      value =
+                        expression_of_operand_with_type declarations
+                          (compact_type_of_map_type map_decl.value_type)
+                          source;
+                      disclosure = true;
+                      loc;
+                    };
+                ],
+              [] ))
+      | _ -> lower_plain_assignment ())
+  | _ -> lower_plain_assignment ()
 
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
