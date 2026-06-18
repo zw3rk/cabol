@@ -2939,7 +2939,7 @@ END CONTRACT STRING-POINTER-AFTER-RUNTIME-ADD.
   assert_contains "runtime added pointer advances from latest value"
     "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
 
-let test_midnight_string_pointer_runtime_partial_is_diagnostic _ =
+let test_midnight_string_pointer_runtime_partial_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -2973,6 +2973,60 @@ END CONTRACT STRING-POINTER-RUNTIME-PARTIAL.
   in
   let program =
     parse_source ~filename:"string_pointer_runtime_partial.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "partial runtime STRING POINTER should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "partial runtime pointer assignment lowers"
+    "const ptr__1: Uint<64> = input_ptr;" compact;
+  assert_contains "partial runtime pointer is range checked"
+    "if ((ptr__1 < 1 || ptr__1 > 3)) {" compact;
+  assert_contains "partial runtime pointer range rejects"
+    "assert(false, \"STRING-POINTER-RANGE: STRING POINTER PTR must be between 1 and 3 for a 2-byte write\");"
+    compact;
+  assert_contains "partial runtime pointer middle write"
+    "ptr__1 == 2 ? Bytes[...slice<1>(joined, 0), ...pad(2, \"AB\"), ...slice<1>(joined, 3)]"
+    compact;
+  assert_contains "partial runtime pointer final write"
+    "Bytes[...slice<2>(joined, 0), ...pad(2, \"AB\")]" compact;
+  assert_contains "partial runtime pointer advances"
+    "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
+
+let test_midnight_string_pointer_runtime_partial_uninitialized_target_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-RUNTIME-PARTIAL-UNINIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(4).
+01 PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-PTR.
+    MOVE INPUT-PTR TO PTR.
+    STRING PART-A DELIMITED BY SIZE
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-POINTER-RUNTIME-PARTIAL-UNINIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_pointer_runtime_partial_uninit.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
@@ -5172,8 +5226,10 @@ let suite =
          >:: test_midnight_string_pointer_after_runtime_move_lowers_full_width;
          "string pointer after runtime add lowers full width"
          >:: test_midnight_string_pointer_after_runtime_add_lowers_full_width;
-         "string pointer runtime partial is diagnostic"
-         >:: test_midnight_string_pointer_runtime_partial_is_diagnostic;
+         "string pointer runtime partial lowers"
+         >:: test_midnight_string_pointer_runtime_partial_lowers;
+         "string pointer runtime partial uninitialized target is diagnostic"
+         >:: test_midnight_string_pointer_runtime_partial_uninitialized_target_is_diagnostic;
          "string non-bytes source is diagnostic"
          >:: test_midnight_string_non_bytes_source_is_diagnostic;
          "string to ledger requires disclosure"

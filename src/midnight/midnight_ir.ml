@@ -1209,6 +1209,7 @@ type privacy_env = {
   static_values : (string, string) Hashtbl.t;
   static_int_values : (string, int) Hashtbl.t;
   static_array_values : (string, (int, operand) Hashtbl.t) Hashtbl.t;
+  assigned_values : (string, unit) Hashtbl.t;
   occurs_bindings : occurs_binding list;
 }
 
@@ -1223,9 +1224,12 @@ let create_privacy_env declarations occurs_bindings =
   let static_values = Hashtbl.create 32 in
   let static_int_values = Hashtbl.create 32 in
   let static_array_values = Hashtbl.create 16 in
+  let assigned_values = Hashtbl.create 32 in
   declarations
   |> List.iter (fun (decl : declaration) ->
        if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ();
+       if decl.storage = Working && decl.value <> None then
+         Hashtbl.replace assigned_values decl.compact_name ();
        match decl.value with
        | Some (OpLiteral lit) when decl.storage = Working -> (
            match
@@ -1249,6 +1253,7 @@ let create_privacy_env declarations occurs_bindings =
     static_values;
     static_int_values;
     static_array_values;
+    assigned_values;
     occurs_bindings;
   }
 
@@ -2142,6 +2147,7 @@ let evaluate_value_is_private env declarations conditions subject value =
 let mark_assignment_privacy env source_is_private target_decl =
   Option.iter
     (fun (d : declaration) ->
+      Hashtbl.replace env.assigned_values d.compact_name ();
       Hashtbl.remove env.static_values d.compact_name;
       Hashtbl.remove env.static_int_values d.compact_name;
       clear_static_array_values env d.compact_name)
@@ -2874,6 +2880,7 @@ type string_pointer_plan = {
   target_prefix : string option;
   target_suffix : string option;
   runtime_guard : statement list;
+  runtime_rewrite : bool;
 }
 
 type unstring_static_plan = {
@@ -3254,6 +3261,44 @@ let runtime_concat_expression source pieces =
   string_concat_expression source
     (List.map (fun (expr, width) -> runtime_byte_piece expr width) pieces)
 
+let runtime_string_pointer_expression pointer_expr target_expr target_width
+    replacement_pieces actual_width =
+  let max_start = target_width - actual_width + 1 in
+  let replacement =
+    string_concat_expression
+      (Printf.sprintf "STRING POINTER replacement for %s" target_expr.source)
+      replacement_pieces
+  in
+  let slice_piece offset width =
+    if width <= 0 then None
+    else Some (runtime_slice_expression target_expr offset width, width)
+  in
+  let concat_for_start start =
+    let offset = start - 1 in
+    runtime_concat_expression
+      (Printf.sprintf "STRING POINTER %s at %d" target_expr.source start)
+      (List.filter_map
+         (fun x -> x)
+         [
+           slice_piece 0 offset;
+           Some (replacement, actual_width);
+           slice_piece (offset + actual_width)
+             (target_width - offset - actual_width);
+         ])
+  in
+  let rec choose start =
+    if start >= max_start then concat_for_start max_start
+    else
+      let on_hit = concat_for_start start in
+      let on_miss = choose (start + 1) in
+      expression
+        (Printf.sprintf "STRING POINTER %s dynamic write"
+           target_expr.source)
+        (Printf.sprintf "(%s == %d ? %s : %s)" pointer_expr.compact start
+           on_hit.compact on_miss.compact)
+  in
+  if max_start <= 1 then replacement else choose 1
+
 let runtime_inspect_replacement_expression replacing target_expr target_width
     search_expr search_width replacement_expr replacement_width =
   let slice_piece offset width =
@@ -3477,6 +3522,41 @@ let lower_string_piece env declarations loc (op, delimiter) =
   in
   (piece, intrinsic_diags @ delimiter_diags @ width_diags)
 
+let target_has_current_runtime_value env = function
+  | Some decl when decl.storage = Working ->
+      Hashtbl.mem env.assigned_values decl.compact_name
+  | _ -> false
+
+let string_pointer_range_guard loc pointer_name pointer_expr actual_width
+    max_start =
+  let condition =
+    if max_start = 1 then
+      Printf.sprintf "%s != 1" pointer_expr.compact
+    else
+      Printf.sprintf "(%s < 1 || %s > %d)" pointer_expr.compact
+        pointer_expr.compact max_start
+  in
+  let reason =
+    if max_start = 1 then
+      Printf.sprintf "STRING POINTER %s must be 1 for a full-width write"
+        pointer_name
+    else
+      Printf.sprintf
+        "STRING POINTER %s must be between 1 and %d for a %d-byte write"
+        pointer_name max_start actual_width
+  in
+  If
+    {
+      condition =
+        expression
+          (Printf.sprintf "STRING POINTER %s range check" pointer_name)
+          condition;
+      then_body =
+        [ Reject { code = "STRING-POINTER-RANGE"; reason = Some reason; loc } ];
+      else_body = [];
+      loc;
+    }
+
 let lower_string_pointer_plan env declarations loc (target_decl : declaration option) target_width
     pointer actual_width =
   match pointer with
@@ -3522,10 +3602,22 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
           else
             match static_integer_value_of_decl env pointer_decl with
             | None ->
-                if actual_width = target_width then
+                if actual_width > target_width then
+                  ( None,
+                    [
+                      diagnostic Error loc "MIDNIGHT-SIZE-001"
+                        (Printf.sprintf
+                           "STRING POINTER %s writes %d bytes into a %d-byte target. MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values."
+                           pointer_name actual_width target_width);
+                    ] )
+                else if
+                  actual_width = target_width
+                  || target_has_current_runtime_value env target_decl
+                then
                   let pointer_expr =
                     expression_of_operand declarations (OpIdentifier pointer_name)
                   in
+                  let max_start = target_width - actual_width + 1 in
                   ( Some
                       {
                         pointer_name;
@@ -3539,39 +3631,17 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
                         target_suffix = None;
                         runtime_guard =
                           [
-                            If
-                              {
-                                condition =
-                                  expression
-                                    (Printf.sprintf
-                                       "STRING POINTER %s must equal 1"
-                                       pointer_name)
-                                    (Printf.sprintf "%s != 1"
-                                       pointer_expr.compact);
-                                then_body =
-                                  [
-                                    Reject
-                                      {
-                                        code = "STRING-POINTER-RANGE";
-                                        reason =
-                                          Some
-                                            (Printf.sprintf
-                                               "STRING POINTER %s must be 1 for a full-width write"
-                                               pointer_name);
-                                        loc;
-                                      };
-                                  ];
-                                else_body = [];
-                                loc;
-                              };
+                            string_pointer_range_guard loc pointer_name
+                              pointer_expr actual_width max_start;
                           ];
+                        runtime_rewrite = actual_width < target_width;
                       },
                     [] )
                 else
                   ( None,
                     [
                       string_pointer_diagnostic loc pointer_name
-                        "non-static pointer values are supported only for full-width writes; partial pointer writes require a static pointer and an exact static target byte value";
+                        "partial runtime pointer writes require the target to have a current local byte value";
                     ] )
             | Some pointer_start ->
                 if pointer_start < 1 then
@@ -3605,6 +3675,7 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
                           target_prefix = None;
                           target_suffix = None;
                           runtime_guard = [];
+                          runtime_rewrite = false;
                         },
                       [] )
                   else
@@ -3643,6 +3714,7 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
                                   target_prefix = prefix;
                                   target_suffix = suffix;
                                   runtime_guard = [];
+                                  runtime_rewrite = false;
                                 },
                               [] )
                         | _ ->
@@ -3692,7 +3764,22 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
             if actual = expected then []
             else [ string_width_diagnostic loc target expected actual ]
       in
-      let source_private = List.exists (fun piece -> piece.piece_private) pieces in
+      let piece_private = List.exists (fun piece -> piece.piece_private) pieces in
+      let runtime_pointer_private =
+        match pointer_plan with
+        | Some plan when plan.runtime_rewrite ->
+            operand_is_private env declarations (OpIdentifier plan.pointer_name)
+        | _ -> false
+      in
+      let runtime_target_private =
+        match pointer_plan with
+        | Some plan when plan.runtime_rewrite ->
+            operand_is_private env declarations target_operand
+        | _ -> false
+      in
+      let source_private =
+        piece_private || runtime_pointer_private || runtime_target_private
+      in
       if diagnostics = [] && pointer_diags = [] && width_diags = [] then (
         mark_assignment_privacy env source_private target_decl;
         let source_pieces =
@@ -3711,13 +3798,23 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
                   with_nonempty_literal_piece prefix (String.length prefix) pieces)
         in
         let source =
-          string_concat_expression (show_string_statement sources target)
-            source_pieces
+          match pointer_plan with
+          | Some plan when plan.runtime_rewrite ->
+              runtime_string_pointer_expression
+                (expression_of_operand declarations (OpIdentifier plan.pointer_name))
+                (expression_of_operand declarations target_operand)
+                expected pieces actual
+          | _ ->
+              string_concat_expression (show_string_statement sources target)
+                source_pieces
         in
         let source_static =
-          source_pieces
-          |> List.map (fun piece -> piece.piece_literal)
-          |> collect_options |> Option.map (String.concat "")
+          match pointer_plan with
+          | Some plan when plan.runtime_rewrite -> None
+          | _ ->
+              source_pieces
+              |> List.map (fun piece -> piece.piece_literal)
+              |> collect_options |> Option.map (String.concat "")
         in
         if not source_private then
           Option.iter

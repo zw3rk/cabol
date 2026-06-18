@@ -1102,12 +1102,14 @@ Backend tests:
   static pointer values from declaration or prior local integer
   assignment from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT` may perform
   full or static-prefix/suffix partial writes, runtime/non-static
-  pointer values lower only for full-width writes guarded by a local
-  assertion that the pointer equals `1`, successful exact static
-  assignments are recorded for later static byte consumers, and dynamic
-  delimiter operands, partial runtime/non-static pointer writes, width
-  mismatches, non-byte sources, and direct ledger targets are rejected
-  without disclosure semantics;
+  pointer values lower with a bounded local range assertion and finite
+  conditional target reconstruction for every legal one-based pointer
+  position, partial runtime writes require the target to have a current
+  local byte value, successful exact static assignments are recorded
+  for later static byte consumers, and dynamic delimiter operands,
+  uninitialized-target partial runtime pointer writes, width mismatches,
+  non-byte sources, and direct ledger targets are rejected without
+  disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments, supports static
   `WITH POINTER` start/update and `TALLYING` field-count updates for

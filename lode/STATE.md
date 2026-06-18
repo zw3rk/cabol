@@ -124,14 +124,17 @@ declaration-time value or a prior static local integer assignment from
 `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`; full overwrites do not need the
 target's prior value, while partial pointer writes require an exact
 static target byte value so the compiler can preserve prefix/suffix
-bytes. Runtime/non-static pointer values lower only for full-width
-writes where the concatenated source width equals the target width; the
-compiler emits a local circuit assertion that the pointer is exactly
-`1` before writing the target and advancing the pointer. Successful
+bytes. Runtime/non-static pointer values lower through a bounded local
+circuit assertion that the pointer is inside the valid one-based range.
+For full-width writes that range is exactly `1`; for partial writes the
+compiler reconstructs the fixed-width target with a finite conditional
+over every legal pointer position, preserving prefix/suffix bytes from
+the target's current local byte value. Partial runtime writes whose
+target has no current local byte value remain diagnostics. Successful
 exact static `STRING` assignments feed their resulting byte value back
 into static analysis, so later static `INSPECT` and `UNSTRING` lowering
-can consume the generated local value. Dynamic delimiter scans and
-partial runtime/non-static pointer writes remain diagnostics.
+can consume the generated local value. Dynamic delimiter scans remain
+diagnostics.
 `UNSTRING` lowers the same conservative static subset: exact static
 byte source / one non-empty static byte delimiter, exact target count,
 and exact fixed-byte target widths. Static `UNSTRING POINTER` now
@@ -220,8 +223,8 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
 materialization model), list/asset `INSPECT`, dynamic `STRING`
-delimiter operands and partial runtime/non-static pointer writes,
-runtime or non-exact `UNSTRING` sources/delimiters and runtime/non-static
+delimiter operands, runtime or non-exact `UNSTRING` sources/delimiters
+and runtime/non-static
 `UNSTRING POINTER` values, dynamic table-value array
 modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
 non-static exit control.
