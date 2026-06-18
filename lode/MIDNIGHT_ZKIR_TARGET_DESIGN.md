@@ -885,9 +885,12 @@ Backend tests:
   while dynamic nested exit control remains a diagnostic;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, literal source / literal delimiter forms
-  lower after compile-time prefix extraction, and runtime delimiter
-  operands, pointer clauses, width mismatches, non-byte sources, and
-  direct ledger targets are rejected
+  lower after compile-time prefix extraction, static `STRING POINTER`
+  clauses lower when the pointer has a static positive numeric
+  `WORKING-STORAGE` value and partial writes can preserve a static
+  target prefix/suffix, and runtime delimiter operands, dynamic pointer
+  forms, width mismatches, non-byte sources, and direct ledger targets
+  are rejected
   without disclosure semantics;
 - exact-width `UNSTRING` lowers literal source / one literal delimiter
   forms into local byte assignments, and rejects runtime scans, target

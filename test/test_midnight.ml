@@ -1926,7 +1926,7 @@ END CONTRACT STRING-DELIMITER-OPERAND.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-STRING-001" ir.diagnostics
 
-let test_midnight_string_pointer_clause_is_diagnostic _ =
+let test_midnight_string_pointer_clause_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -1954,6 +1954,85 @@ END CONTRACT STRING-POINTER-CLAUSE.
 |}
   in
   let program = parse_source ~filename:"string_pointer_clause.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "STRING POINTER full overwrite should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "string pointer assigns target"
+    "const joined: Bytes<2> = part_a;" compact;
+  assert_contains "string pointer advances pointer"
+    "const ptr__1: Uint<64> = 3;" compact
+
+let test_midnight_string_pointer_partial_static_target_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-PARTIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(4) VALUE "WXYZ".
+01 PTR PIC 9 VALUE 3.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-POINTER-PARTIAL.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_pointer_partial.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "partial STRING POINTER should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "partial string pointer keeps prefix"
+    "const joined__1: Bytes<4> = Bytes[...pad(2, \"WX\"), ...part_a];"
+    compact;
+  assert_contains "partial string pointer advances pointer"
+    "const ptr__1: Uint<64> = 5;" compact
+
+let test_midnight_string_pointer_partial_dynamic_target_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-DYNAMIC-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(4).
+01 PTR PIC 9 VALUE 2.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-POINTER-DYNAMIC-TARGET.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_pointer_dynamic_target.cabol" source
+  in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
 
@@ -3015,8 +3094,12 @@ let suite =
          >:: test_midnight_string_width_mismatch_is_diagnostic;
          "string delimiter operand is diagnostic"
          >:: test_midnight_string_delimiter_operand_is_diagnostic;
-         "string pointer clause is diagnostic"
-         >:: test_midnight_string_pointer_clause_is_diagnostic;
+         "string pointer clause lowers"
+         >:: test_midnight_string_pointer_clause_lowers;
+         "string pointer partial static target lowers"
+         >:: test_midnight_string_pointer_partial_static_target_lowers;
+         "string pointer partial dynamic target is diagnostic"
+         >:: test_midnight_string_pointer_partial_dynamic_target_is_diagnostic;
          "string non-bytes source is diagnostic"
          >:: test_midnight_string_non_bytes_source_is_diagnostic;
          "string to ledger requires disclosure"

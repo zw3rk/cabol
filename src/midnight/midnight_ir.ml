@@ -1085,11 +1085,11 @@ let string_unknown_width_diagnostic loc op =
        "STRING source %s must have a statically known byte width under MIDNIGHT-ZKIR-V1."
        (Cabol_common.Ast_pp.show_operand op))
 
-let string_pointer_diagnostic loc pointer =
+let string_pointer_diagnostic loc pointer reason =
   diagnostic Error loc "MIDNIGHT-STRING-003"
     (Printf.sprintf
-       "STRING POINTER %s is not supported under MIDNIGHT-ZKIR-V1 yet."
-       pointer)
+       "STRING POINTER %s under MIDNIGHT-ZKIR-V1 requires static fixed-width pointer semantics: %s."
+       pointer reason)
 
 let string_width_diagnostic loc target_name expected actual =
   diagnostic Error loc "MIDNIGHT-SIZE-001"
@@ -1817,6 +1817,13 @@ type string_piece = {
   piece_private : bool;
 }
 
+type string_pointer_plan = {
+  pointer_name : identifier;
+  pointer_next : int;
+  target_prefix : string option;
+  target_suffix : string option;
+}
+
 let find_substring_from haystack needle start =
   let hay_len = String.length haystack in
   let needle_len = String.length needle in
@@ -1862,6 +1869,30 @@ let compact_of_string_piece declarations op width lit =
   | Some lit ->
       literal_to_compact ~expected_type:(Printf.sprintf "Bytes<%d>" width) lit
   | None -> compact_of_operand declarations op
+
+let string_piece_of_literal lit width =
+  {
+    piece_expr =
+      expression
+        (Cabol_common.Ast_pp.show_operand (OpLiteral lit))
+        (literal_to_compact ~expected_type:(Printf.sprintf "Bytes<%d>" width) lit);
+    piece_width = width;
+    piece_private = false;
+  }
+
+let string_concat_expression source pieces =
+  match pieces with
+  | [ piece ] -> piece.piece_expr
+  | _ ->
+      let compact =
+        pieces
+        |> List.map (fun piece -> "..." ^ piece.piece_expr.compact)
+        |> String.concat ", "
+      in
+      expression source (Printf.sprintf "Bytes[%s]" compact)
+
+let with_nonempty_literal_piece lit piece_width pieces =
+  if piece_width <= 0 then pieces else string_piece_of_literal lit piece_width :: pieces
 
 let collect_options options =
   let rec loop acc = function
@@ -2031,6 +2062,122 @@ let lower_string_piece env declarations loc (op, delimiter) =
   in
   (piece, intrinsic_diags @ delimiter_diags @ width_diags)
 
+let lower_string_pointer_plan env declarations loc (target_decl : declaration option) target_width
+    pointer actual_width =
+  match pointer with
+  | None -> (None, [])
+  | Some pointer_name -> (
+      match find_decl declarations pointer_name with
+      | None ->
+          ( None,
+            [
+              string_pointer_diagnostic loc pointer_name
+                "the pointer data item is not declared";
+            ] )
+      | Some pointer_decl -> (
+          let pointer_kind =
+            kind_of_compact_type pointer_decl.value_type.compact_type
+          in
+          let kind_diags =
+            match pointer_kind with
+            | KindUint -> []
+            | _ ->
+                [
+                  string_pointer_diagnostic loc pointer_name
+                    (Printf.sprintf
+                       "the pointer must be numeric, but %s has Compact type %s"
+                       pointer_decl.source_name
+                       pointer_decl.value_type.compact_type);
+                ]
+          in
+          let storage_diags =
+            match pointer_decl.storage with
+            | Working -> []
+            | _ ->
+                [
+                  string_pointer_diagnostic loc pointer_name
+                    (Printf.sprintf
+                       "the pointer must be a WORKING-STORAGE item, but %s is %s storage"
+                       pointer_decl.source_name
+                       (storage_to_string pointer_decl.storage));
+                ]
+          in
+          let diags = kind_diags @ storage_diags in
+          if diags <> [] then (None, diags)
+          else
+            match integer_value_of_decl pointer_decl with
+            | None ->
+                ( None,
+                  [
+                    string_pointer_diagnostic loc pointer_name
+                      "the pointer must have a static integer VALUE";
+                  ] )
+            | Some pointer_start ->
+                if pointer_start < 1 then
+                  ( None,
+                    [
+                      string_pointer_diagnostic loc pointer_name
+                        (Printf.sprintf
+                           "the pointer value must be at least 1, but is %d"
+                           pointer_start);
+                    ] )
+                else
+                  let end_offset = pointer_start - 1 + actual_width in
+                  if end_offset > target_width then
+                    ( None,
+                      [
+                        diagnostic Error loc "MIDNIGHT-SIZE-001"
+                          (Printf.sprintf
+                             "STRING POINTER %s starts at %d and writes %d bytes into a %d-byte target. MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values."
+                             pointer_name pointer_start actual_width target_width);
+                      ] )
+                  else if pointer_start = 1 && actual_width = target_width
+                  then
+                    ( Some
+                        {
+                          pointer_name;
+                          pointer_next = pointer_start + actual_width;
+                          target_prefix = None;
+                          target_suffix = None;
+                        },
+                      [] )
+                  else
+                    match target_decl with
+                    | None -> (None, [])
+                    | Some decl -> (
+                        match
+                          Hashtbl.find_opt env.static_values decl.compact_name
+                        with
+                        | Some target_static
+                          when String.length target_static = target_width ->
+                            let prefix_width = pointer_start - 1 in
+                            let suffix_width = target_width - end_offset in
+                            let prefix =
+                              if prefix_width = 0 then None
+                              else Some (String.sub target_static 0 prefix_width)
+                            in
+                            let suffix =
+                              if suffix_width = 0 then None
+                              else
+                                Some
+                                  (String.sub target_static end_offset
+                                     suffix_width)
+                            in
+                            ( Some
+                                {
+                                  pointer_name;
+                                  pointer_next = pointer_start + actual_width;
+                                  target_prefix = prefix;
+                                  target_suffix = suffix;
+                                },
+                              [] )
+                        | _ ->
+                            ( None,
+                              [
+                                string_pointer_diagnostic loc pointer_name
+                                  "partial pointer writes require the target to have an exact static byte value";
+                              ] ))))
+
 let lower_string_statement env declarations loc { sources; target; string_pointer } =
   let target_operand = OpIdentifier target in
   let target_decl = decl_of_operand declarations target_operand in
@@ -2046,55 +2193,74 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
         [ string_target_type_diagnostic loc target decl.value_type.compact_type ]
     | None, _ -> []
   in
-  let pointer_diags =
-    match string_pointer with
-    | None -> []
-    | Some pointer -> [ string_pointer_diagnostic loc pointer ]
-  in
   let pieces, piece_diags =
     sources
     |> List.map (lower_string_piece env declarations loc)
     |> List.split
   in
-  let diagnostics =
-    pointer_diags @ target_type_diags @ List.concat piece_diags
-  in
+  let diagnostics = target_type_diags @ List.concat piece_diags in
   let disclosure_diags = disclosure_diagnostics loc target_decl false in
   match (target_width, collect_options pieces) with
   | Some expected, Some pieces ->
       let actual =
         pieces |> List.fold_left (fun acc piece -> acc + piece.piece_width) 0
       in
+      let pointer_plan, pointer_diags =
+        lower_string_pointer_plan env declarations loc target_decl expected
+          string_pointer actual
+      in
       let width_diags =
-        if actual = expected then [] else [ string_width_diagnostic loc target expected actual ]
+        match pointer_plan with
+        | Some _ -> []
+        | None when string_pointer <> None ->
+            []
+        | None ->
+            if actual = expected then []
+            else [ string_width_diagnostic loc target expected actual ]
       in
       let source_private = List.exists (fun piece -> piece.piece_private) pieces in
-      if diagnostics = [] && width_diags = [] then (
+      if diagnostics = [] && pointer_diags = [] && width_diags = [] then (
         mark_assignment_privacy env source_private target_decl;
-        let source =
-          match pieces with
-          | [ piece ] -> piece.piece_expr
-          | _ ->
-              let compact =
-                pieces
-                |> List.map (fun piece -> "..." ^ piece.piece_expr.compact)
-                |> String.concat ", "
+        let source_pieces =
+          match pointer_plan with
+          | None -> pieces
+          | Some plan ->
+              let pieces =
+                match plan.target_suffix with
+                | None -> pieces
+                | Some suffix ->
+                    pieces @ [ string_piece_of_literal suffix (String.length suffix) ]
               in
-              expression
-                (show_string_statement sources target)
-                (Printf.sprintf "Bytes[%s]" compact)
+              (match plan.target_prefix with
+              | None -> pieces
+              | Some prefix ->
+                  with_nonempty_literal_piece prefix (String.length prefix) pieces)
         in
-        ( [
-            Assign
-              {
-                target = expression_of_operand declarations target_operand;
-                source;
-                disclosure = false;
-                loc;
-              };
-          ],
-          disclosure_diags ))
-      else ([], diagnostics @ width_diags @ disclosure_diags)
+        let source =
+          string_concat_expression (show_string_statement sources target)
+            source_pieces
+        in
+        let target_stmt =
+          Assign
+            {
+              target = expression_of_operand declarations target_operand;
+              source;
+              disclosure = false;
+              loc;
+            }
+        in
+        let pointer_stmts, pointer_update_diags =
+          match pointer_plan with
+          | None -> ([], [])
+          | Some plan ->
+              lower_assignment env declarations loc (OpInteger plan.pointer_next)
+                (OpIdentifier plan.pointer_name) false
+        in
+        if pointer_update_diags = [] then
+          ( target_stmt :: pointer_stmts,
+            disclosure_diags )
+        else ([], pointer_update_diags @ disclosure_diags))
+      else ([], diagnostics @ pointer_diags @ width_diags @ disclosure_diags)
   | _ -> ([], diagnostics @ disclosure_diags)
 
 let lower_unstring_statement env declarations loc

@@ -95,7 +95,13 @@ nested exits remain diagnostics until the Midnight IR has an explicit
 break/flag representation.
 Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and literal
 source / literal delimiter forms where the compiler can compute the
-result width statically; runtime delimiter scans remain diagnostics.
+result width statically. Static `STRING POINTER` clauses now lower for
+fixed-width strings when the pointer is a positive numeric
+`WORKING-STORAGE` item with a static value; full overwrites do not need
+the target's prior value, while partial pointer writes require an exact
+static target byte value so the compiler can preserve prefix/suffix
+bytes. Runtime delimiter scans and dynamic/non-static pointer forms
+remain diagnostics.
 `UNSTRING` lowers the same conservative static subset: literal source,
 one non-empty literal delimiter, exact target count, and exact
 fixed-byte target widths.
@@ -150,13 +156,10 @@ Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 runtime/list/asset `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
-`GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
-forms, runtime or non-exact `UNSTRING`, per-element or dynamic
-table-value array modeling for `SEARCH`, and nested or dynamic-loop
-`EXIT PERFORM` with non-static exit control.
-`STRING` pointer clauses are accepted by the frontend and reported by
-the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
-are implemented.
+`GOBACK RETURNING`, runtime `STRING` delimiter operands and
+dynamic/non-static pointer forms, runtime or non-exact `UNSTRING`,
+per-element or dynamic table-value array modeling for `SEARCH`, and
+nested or dynamic-loop `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

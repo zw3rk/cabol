@@ -86,6 +86,9 @@ The first generated subset should be deliberately small:
   add up to the target width;
 - exact-width `STRING` literal source / literal delimiter forms where
   the prefix width can be computed before lowering;
+- static `STRING POINTER` forms where the pointer is a positive numeric
+  `WORKING-STORAGE` item and partial writes preserve a static target
+  prefix/suffix;
 - exact-width `UNSTRING` literal source / one literal delimiter forms
   where split pieces exactly fit their targets;
 - `IF` / `ELSE`;
@@ -202,9 +205,9 @@ Invalid generators should deliberately produce:
   `DISCLOSE target FROM source`;
 - byte-vector and field-element sugar conflated in the same
   declaration;
-- `STRING` width mismatches, non-byte sources, direct ledger targets, or
-  runtime `DELIMITED BY operand` / pointer forms under
-  `MIDNIGHT-ZKIR-V1`;
+- `STRING` width mismatches, non-byte sources, direct ledger targets,
+  runtime `DELIMITED BY operand`, and dynamic/non-static pointer forms
+  under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` runtime scans, target-count mismatches, width mismatches,
   non-byte targets, or direct ledger targets under `MIDNIGHT-ZKIR-V1`;
 - dynamic/list/asset `INSPECT` forms, non-static fixed-byte targets,
