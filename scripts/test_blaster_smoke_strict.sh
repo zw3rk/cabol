@@ -167,6 +167,12 @@ build_smoke \
   "$TMPDIR/blaster-bytestring-bool-function-predicate-smoke"
 
 build_smoke \
+  "data-wrapper-function-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_data_wrapper_function_accepts_theorem_test.cabol" \
+  "blaster_data_wrapper_function_accepts_theorem_test" \
+  "$TMPDIR/blaster-data-wrapper-function-accepts-smoke"
+
+build_smoke \
   "list-data-function" \
   "$REPO_ROOT/test/contracts/blaster_list_data_function_theorem_test.cabol" \
   "blaster_list_data_function_theorem_test" \
