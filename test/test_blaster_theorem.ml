@@ -13999,19 +13999,19 @@ let test_generator_lowers_integer_arithmetic_function_theorem_operands _ =
   assert_contains spec
     "def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=\n  lengthOfByteString (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec
-    "def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=\n  divideInteger (cabolInteger_deadline_timestamp ctx) (2)";
+    "def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=\n  (match divideInteger (cabolInteger_deadline_timestamp ctx) (2) with\n   | .ok value => value\n   | .error _ => 0)";
   assert_contains spec
-    "def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)";
+    "def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=\n  (match quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) with\n   | .ok value => value\n   | .error _ => 0)";
   assert_contains spec
     "addInteger (cabolInteger_function_divide_integer_deadline_timestamp__2_ ctx) (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx)";
   assert_contains spec
-    "def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=\n  remainderInteger (cabolInteger_deadline_timestamp ctx) (97)";
+    "def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=\n  (match remainderInteger (cabolInteger_deadline_timestamp ctx) (97) with\n   | .ok value => value\n   | .error _ => 0)";
   assert_contains spec
     "subtractInteger (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) (1)";
   assert_contains spec
     "def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolDataConstrTag (cabolData_vesting_redeemer ctx)";
   assert_contains spec
-    "def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=\n  modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2)";
+    "def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=\n  (match modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2) with\n   | .ok value => value\n   | .error _ => 0)";
   assert_contains spec
     "multiplyInteger (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) (2)";
   assert_contains lean

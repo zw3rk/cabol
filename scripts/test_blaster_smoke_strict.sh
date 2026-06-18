@@ -245,6 +245,12 @@ build_smoke \
   "$TMPDIR/blaster-bytestring-to-integer-function-smoke"
 
 build_smoke \
+  "integer-arithmetic-function-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_integer_arithmetic_function_accepts_theorem_test.cabol" \
+  "blaster_integer_arithmetic_function_accepts_theorem_test" \
+  "$TMPDIR/blaster-integer-arithmetic-function-accepts-smoke"
+
+build_smoke \
   "integer-to-bytestring-function" \
   "$REPO_ROOT/test/contracts/blaster_integer_to_bytestring_function_theorem_test.cabol" \
   "blaster_integer_to_bytestring_function_theorem_test" \
