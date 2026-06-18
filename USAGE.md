@@ -203,6 +203,46 @@ scripts/test_pluc_integration.sh
 | `scripts/compile_all_contracts.sh` | Batch compile all test contracts |
 | `scripts/regression_test.sh` | Run regression test suite |
 
+## Blaster theorem verification
+
+Generate a Lean/Lake proof project alongside the UPLC:
+```bash
+cabol compile contract.cabol -o contract.uplc --blaster ./blaster-project
+```
+
+Prove generated theorems (needs lake + cvc5 + z3):
+```bash
+make test-blaster          # generate + prove smoke theorem when lake is available
+make test-blaster-strict   # require lake (full sweep)
+make test-blaster-nix      # prove reusing the nix-built Lean dep closure (see below)
+```
+
+### Lean dependency build caching
+
+Every generated Blaster project pins the same three Lean deps (PlutusCore +
+CardanoLedgerApi + Blaster) at the same revs, so their build (~300 modules,
+~30 min cold) depends only on `{revs, lean-toolchain}` — never on the fixture.
+
+- **Tier 1 (default, per machine):** `run_blaster_manifest.sh` builds the deps
+  once into a persistent rev-keyed workspace and, per fixture, swaps in only
+  the generated `CabolBlaster/` + artifacts. Subsequent fixtures/runs reuse the
+  dependency oleans (~34 min cold → ~8 s warm per fixture).
+  - `BLASTER_LAKE_REUSE=0` — disable; build per-project (legacy).
+  - `BLASTER_LAKE_WORKSPACE_CACHE=<dir>` — cache root (default: XDG cache).
+- **Tier 2 (nix store, shareable):** build the dep closure in the nix store,
+  rebuilt only when a rev/toolchain changes:
+  ```bash
+  nix build .#blaster-lean-deps        # the built dependency closure
+  nix build .#blaster-lean-toolchain   # the matching lean/lake (v4.24.0)
+  make test-blaster-nix                # wires both into the proof sweep
+  ```
+  - `BLASTER_NIX_DEPS=<store-path>` — seed the workspace from a nix dep build
+    (skips the local dep build). Pair with `LAKE=<toolchain>/bin/lake` so the
+    oleans are reused, not rebuilt.
+
+Other knobs: `BLASTER_LAKE_TIMEOUT_SECONDS` (per Lake command; default 1200),
+`LAKE` (lake override), `USE_NIX_LAKE=1` (run lake via the flake dev shell).
+
 ## Notes
 
 - The compiler writes to files by default (like gcc, rustc, etc.)
