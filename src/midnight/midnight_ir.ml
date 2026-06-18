@@ -23,6 +23,7 @@ type declaration = {
   group_path : identifier list;
   storage : storage_class;
   value_type : value_type;
+  map_of : map_decl option;
   value : operand option;
   loc : loc;
 }
@@ -149,6 +150,18 @@ let value_type_to_yojson vt =
       ("compact_type", `String vt.compact_type);
     ]
 
+let map_type_to_string = function
+  | MapBytestring -> "BYTESTRING"
+  | MapInteger -> "INTEGER"
+  | MapData -> "DATA"
+
+let map_decl_to_yojson (m : map_decl) =
+  `Assoc
+    [
+      ("key_type", `String (map_type_to_string m.key_type));
+      ("value_type", `String (map_type_to_string m.value_type));
+    ]
+
 let declaration_to_yojson (d : declaration) =
   `Assoc
     [
@@ -157,6 +170,8 @@ let declaration_to_yojson (d : declaration) =
       ("group_path", `List (List.map (fun p -> `String p) d.group_path));
       ("storage", `String (storage_to_string d.storage));
       ("type", value_type_to_yojson d.value_type);
+      ( "map_of",
+        match d.map_of with None -> `Null | Some m -> map_decl_to_yojson m );
       ( "value",
         match d.value with
         | None -> `Null
@@ -316,7 +331,25 @@ let pic_width pic =
   | None ->
       if len > 0 && (pic.[0] = 'X' || pic.[0] = '9') then Some 1 else None
 
+let compact_type_of_map_type = function
+  | MapBytestring -> "Bytes<32>"
+  | MapInteger -> "Uint<64>"
+  | MapData -> "Field"
+
+let compact_type_of_map_decl (map_decl : map_decl) =
+  Printf.sprintf "Map<%s, %s>"
+    (compact_type_of_map_type map_decl.key_type)
+    (compact_type_of_map_type map_decl.value_type)
+
 let compact_type_of_description (desc : data_description) =
+  match desc.map_of with
+  | Some map_decl ->
+      {
+        picture = desc.picture;
+        usage = desc.usage;
+        compact_type = compact_type_of_map_decl map_decl;
+      }
+  | None -> (
   match (desc.picture, desc.usage) with
   | Some pic, Some OctetVector ->
       let n = Option.value (pic_width pic) ~default:32 in
@@ -333,7 +366,7 @@ let compact_type_of_description (desc : data_description) =
   | None, Some OctetVector ->
       { picture = None; usage = desc.usage; compact_type = "Bytes<32>" }
   | None, _ ->
-      { picture = None; usage = desc.usage; compact_type = "Field" }
+      { picture = None; usage = desc.usage; compact_type = "Field" })
 
 let has_elementary_shape (desc : data_description) =
   desc.picture <> None || desc.usage <> None || desc.map_of <> None || desc.value <> None
@@ -349,6 +382,7 @@ let collect_declarations storage entries =
         group_path;
         storage;
         value_type = compact_type_of_description desc;
+        map_of = desc.map_of;
         value = desc.value;
         loc;
       }
@@ -581,9 +615,20 @@ let rec compact_of_operand declarations = function
   | OpLiteral lit -> literal_to_compact lit
   | OpInteger n -> string_of_int n
   | OpBool b -> if b then "true" else "false"
-  | OpArrayAccess (arr, indices) ->
-      Printf.sprintf "%s[%s]" (compact_name_of_identifier arr)
-        (String.concat "][" (List.map (compact_of_operand declarations) indices))
+  | OpArrayAccess (arr, indices) -> (
+      match find_decl declarations arr with
+      | Some { map_of = Some _; compact_name; _ } ->
+          let key =
+            match indices with
+            | [ key ] -> compact_of_operand declarations key
+            | _ ->
+                String.concat ", "
+                  (List.map (compact_of_operand declarations) indices)
+          in
+          Printf.sprintf "%s.lookup(%s)" compact_name key
+      | _ ->
+          Printf.sprintf "%s[%s]" (compact_name_of_identifier arr)
+            (String.concat "][" (List.map (compact_of_operand declarations) indices)))
   | OpQualifiedArray (field, record, indices) ->
       let base =
         match find_decl_in_group declarations field [ record ] with
@@ -618,7 +663,13 @@ let rec compact_of_operand declarations = function
           (String.concat ", " compact_args)
 
 let compact_type_of_operand declarations = function
-  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpArrayAccess (arr, _) -> (
+      match find_decl declarations arr with
+      | Some { map_of = Some map_decl; _ } ->
+          compact_type_of_map_type map_decl.value_type
+      | Some d -> d.value_type.compact_type
+      | None -> "Field")
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _
   | OpQualifiedArray _ as op -> (
       match decl_of_operand declarations op with
       | Some d -> d.value_type.compact_type
@@ -780,6 +831,11 @@ let figurative_low_values_identifier id =
   | "LOW-VALUE" | "LOW-VALUES" -> true
   | _ -> false
 
+let kind_of_map_type = function
+  | MapBytestring -> KindBytes (Some 32)
+  | MapInteger -> KindUint
+  | MapData -> KindField
+
 let kind_of_operand declarations op =
   match op with
   | OpIdentifier id -> (
@@ -787,12 +843,17 @@ let kind_of_operand declarations op =
       | Some decl -> kind_of_compact_type decl.value_type.compact_type
       | None when figurative_low_values_identifier id -> KindBytes None
       | None -> KindUnknown)
-  | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpArrayAccess (id, _) -> (
+      match find_decl declarations id with
+      | Some { map_of = Some map_decl; _ } -> kind_of_map_type map_decl.value_type
+      | Some decl -> kind_of_compact_type decl.value_type.compact_type
+      | None -> KindUnknown)
+  | OpQualified _ | OpQualifiedMulti _
   | OpQualifiedArray _ -> (
       match decl_of_operand declarations op with
       | Some decl -> kind_of_compact_type decl.value_type.compact_type
       | None -> KindUnknown)
-  | OpLiteral _ -> KindBytes None
+  | OpLiteral lit -> KindBytes (Some (String.length lit))
   | OpInteger _ -> KindUint
   | OpBool _ -> KindBool
   | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
@@ -900,6 +961,65 @@ let data_constr_call_diagnostic loc target message =
   diagnostic Error loc "MIDNIGHT-DATA-CONSTR-001"
     (Printf.sprintf "%s: %s" target message)
 
+let map_lookup_diagnostic loc map_name message =
+  diagnostic Error loc "MIDNIGHT-MAP-001"
+    (Printf.sprintf "%s lookup: %s" map_name message)
+
+let map_assignment_diagnostic loc map_name =
+  diagnostic Error loc "MIDNIGHT-MAP-002"
+    (Printf.sprintf
+       "Assignment to %s(KEY) is not supported under MIDNIGHT-ZKIR-V1 yet; map update semantics must be explicit."
+       map_name)
+
+let map_storage_diagnostic loc map_name storage =
+  diagnostic Error loc "MIDNIGHT-MAP-003"
+    (Printf.sprintf
+       "MAP-OF %s is currently supported only in LEDGER-STORAGE under MIDNIGHT-ZKIR-V1, but %s is %s storage."
+       map_name map_name (storage_to_string storage))
+
+let map_assignment_target_diagnostics declarations loc = function
+  | OpArrayAccess (id, _) -> (
+      match find_decl declarations id with
+      | Some { map_of = Some _; _ } -> [ map_assignment_diagnostic loc id ]
+      | _ -> [])
+  | _ -> []
+
+let map_type_name = function
+  | MapBytestring -> "BYTESTRING"
+  | MapInteger -> "INTEGER"
+  | MapData -> "DATA"
+
+let map_lookup_diagnostics declarations loc map_name indices =
+  match find_decl declarations map_name with
+  | Some { map_of = Some map_decl; _ } ->
+      let arity_diags =
+        match indices with
+        | [ _ ] -> []
+        | _ ->
+            [
+              map_lookup_diagnostic loc map_name
+                "MAP-OF lookup requires exactly one key operand";
+            ]
+      in
+      let key_diags =
+        match indices with
+        | [ key ] ->
+            let expected = kind_of_map_type map_decl.key_type in
+            let actual = kind_of_operand declarations key in
+            if actual = KindUnknown || actual = expected then []
+            else
+              [
+                map_lookup_diagnostic loc map_name
+                  (Printf.sprintf "key must be %s / %s, but found %s"
+                     (map_type_name map_decl.key_type)
+                     (compact_type_of_map_type map_decl.key_type)
+                     (string_of_kind actual));
+              ]
+        | _ -> []
+      in
+      arity_diags @ key_diags
+  | _ -> []
+
 let rec validate_operand_intrinsics loc = function
   | OpFunctionCall (fname, args) ->
       let current =
@@ -916,11 +1036,31 @@ let rec validate_operand_intrinsics loc = function
   | OpInteger _ | OpBool _ ->
       []
 
+let rec validate_operand_maps declarations loc = function
+  | OpArrayAccess (id, indices) ->
+      map_lookup_diagnostics declarations loc id indices
+      @ List.concat_map (validate_operand_maps declarations loc) indices
+  | OpQualifiedArray (_id, _record, indices) ->
+      List.concat_map (validate_operand_maps declarations loc) indices
+  | OpFunctionCall (_fname, args) ->
+      List.concat_map (validate_operand_maps declarations loc) args
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+  | OpInteger _ | OpBool _ ->
+      []
+
 let rec validate_arithmetic_intrinsics expr =
   match expr.node with
   | AEOperand op -> validate_operand_intrinsics expr.loc op
   | AEBinary (left, _op, right) ->
       validate_arithmetic_intrinsics left @ validate_arithmetic_intrinsics right
+  | AELengthOf _ -> []
+
+let rec validate_arithmetic_maps declarations expr =
+  match expr.node with
+  | AEOperand op -> validate_operand_maps declarations expr.loc op
+  | AEBinary (left, _op, right) ->
+      validate_arithmetic_maps declarations left
+      @ validate_arithmetic_maps declarations right
   | AELengthOf _ -> []
 
 let rec validate_condition_intrinsics condition =
@@ -937,15 +1077,32 @@ let rec validate_condition_intrinsics condition =
   | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse ->
       []
 
+let rec validate_condition_maps declarations condition =
+  match condition.node with
+  | CondCompare (left, _op, right) ->
+      validate_arithmetic_maps declarations left
+      @ validate_arithmetic_maps declarations right
+  | CondContainsOp (_list, op) ->
+      validate_operand_maps declarations condition.loc op
+  | CondIn (op, _arr) -> validate_operand_maps declarations condition.loc op
+  | CondNot c -> validate_condition_maps declarations c
+  | CondAnd (a, b) | CondOr (a, b) ->
+      validate_condition_maps declarations a
+      @ validate_condition_maps declarations b
+  | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse ->
+      []
+
 let validate_assignment_source declarations loc target_decl source =
+  let map_diags = validate_operand_maps declarations loc source in
   match source with
   | OpLiteral lit -> (
       let type_diags = validate_assignment_type declarations loc target_decl source in
       match target_decl with
-      | Some decl -> type_diags @ validate_literal_width loc decl lit
-      | None -> type_diags)
+      | Some decl -> map_diags @ type_diags @ validate_literal_width loc decl lit
+      | None -> map_diags @ type_diags)
   | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
-      (match target_decl with
+      map_diags
+      @ (match target_decl with
       | Some decl when decl.value_type.compact_type <> "Bytes<32>" ->
           [
             diagnostic Error loc "MIDNIGHT-TYPE-001"
@@ -954,7 +1111,7 @@ let validate_assignment_source declarations loc target_decl source =
                  decl.source_name decl.value_type.compact_type);
           ]
       | _ -> [])
-  | _ -> validate_assignment_type declarations loc target_decl source
+  | _ -> map_diags @ validate_assignment_type declarations loc target_decl source
 
 let validate_declaration_initializers declarations =
   declarations
@@ -963,6 +1120,15 @@ let validate_declaration_initializers declarations =
        | Some (OpLiteral lit) -> Some (validate_literal_width decl.loc decl lit)
        | _ -> None)
   |> List.concat
+
+let validate_map_declarations declarations =
+  declarations
+  |> List.filter_map (fun (decl : declaration) ->
+       match (decl.map_of, decl.storage) with
+       | Some _, Ledger -> None
+       | Some _, storage ->
+           Some (map_storage_diagnostic decl.loc decl.source_name storage)
+       | None, _ -> None)
 
 type privacy_env = {
   private_values : (string, unit) Hashtbl.t;
@@ -1741,13 +1907,18 @@ let expression_of_evaluate_value declarations conditions subject value =
            low_expr.compact subject_expr.compact high_expr.compact)
   | Condition cond -> expression_of_condition declarations conditions cond.node
 
-let evaluate_value_intrinsic_diagnostics value =
+let evaluate_value_diagnostics declarations value =
   match value.node with
-  | ValueCond op -> validate_operand_intrinsics value.loc op
+  | ValueCond op ->
+      validate_operand_intrinsics value.loc op
+      @ validate_operand_maps declarations value.loc op
   | RangeCond (low, high) ->
       validate_operand_intrinsics value.loc low
       @ validate_operand_intrinsics value.loc high
-  | Condition cond -> validate_condition_intrinsics cond
+      @ validate_operand_maps declarations value.loc low
+      @ validate_operand_maps declarations value.loc high
+  | Condition cond ->
+      validate_condition_intrinsics cond @ validate_condition_maps declarations cond
 
 let evaluate_value_is_private env declarations conditions subject value =
   let subject_private =
@@ -1805,8 +1976,9 @@ let lower_assignment env declarations loc source target disclosure =
     validate_operand_intrinsics loc source
     @ validate_assignment_source declarations loc target_decl source
   in
+  let target_diags = map_assignment_target_diagnostics declarations loc target in
   let disclosure_diags = disclosure_diagnostics loc target_decl disclosure in
-  let diagnostics = source_diags @ disclosure_diags in
+  let diagnostics = source_diags @ target_diags @ disclosure_diags in
   mark_assignment_privacy env source_private target_decl;
   if diagnostics = [] then
     install_static_assignment_now env target_decl source_static;
@@ -2097,10 +2269,16 @@ let lower_string_piece env declarations loc (op, delimiter) =
   in
   let delimiter_intrinsics =
     match delimiter with
-    | Some (DelimitedBy delimiter) -> validate_operand_intrinsics loc delimiter
+    | Some (DelimitedBy delimiter) ->
+        validate_operand_intrinsics loc delimiter
+        @ validate_operand_maps declarations loc delimiter
     | None | Some DelimitedSize -> []
   in
-  let intrinsic_diags = validate_operand_intrinsics loc op @ delimiter_intrinsics in
+  let intrinsic_diags =
+    validate_operand_intrinsics loc op
+    @ validate_operand_maps declarations loc op
+    @ delimiter_intrinsics
+  in
   let source_kind = kind_of_operand declarations op in
   let width =
     match (literal_piece, source_kind, op) with
@@ -2348,7 +2526,9 @@ let lower_unstring_statement env declarations loc
   in
   let intrinsic_diags =
     validate_operand_intrinsics loc source
+    @ validate_operand_maps declarations loc source
     @ List.concat_map (validate_operand_intrinsics loc) delimiters
+    @ List.concat_map (validate_operand_maps declarations loc) delimiters
   in
   let pieces =
     static_unstring_pieces env declarations source delimiters
@@ -2549,6 +2729,7 @@ let lower_compute_assignment env declarations loc expr target_name =
   in
   let diagnostics =
     validate_arithmetic_intrinsics expr
+    @ validate_arithmetic_maps declarations expr
     @ validate_arithmetic_kinds declarations loc expr
     @ validate_assignment_kind loc target_decl
         (kind_of_arithmetic_expr declarations expr)
@@ -2580,6 +2761,9 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
   in
   let diagnostics =
     validate_operand_intrinsics source_operand.loc source_operand.node
+    @ validate_operand_maps declarations source_operand.loc source_operand.node
+    @ validate_operand_maps declarations loc target
+    @ map_assignment_target_diagnostics declarations loc target
     @ validate_arithmetic_operand_kind loc target_kind
     @ validate_arithmetic_operand_kind loc source_kind
     @ validate_assignment_kind loc target_decl result_kind
@@ -2644,6 +2828,7 @@ let data_constr_call_diagnostics loc target using_params returning =
 let lower_data_constr_call env declarations loc target using_params returning =
   let diagnostics =
     List.concat_map (validate_operand_intrinsics loc) using_params
+    @ List.concat_map (validate_operand_maps declarations loc) using_params
     @ data_constr_call_diagnostics loc target using_params returning
   in
   match returning with
@@ -2660,7 +2845,10 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | MoveDisclosureStmt (src, target) ->
       lower_assignment env declarations stmt.loc src.node target true
   | IfStmt { condition; then_stmts; else_stmts } ->
-      let condition_diags = validate_condition_intrinsics condition in
+      let condition_diags =
+        validate_condition_intrinsics condition
+        @ validate_condition_maps declarations condition
+      in
       let condition_private =
         condition_is_private env declarations conditions condition
       in
@@ -2701,6 +2889,9 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       in
       let arg_diagnostics =
         List.concat_map (validate_operand_intrinsics stmt.loc) c.using_params
+        @ List.concat_map
+            (validate_operand_maps declarations stmt.loc)
+            c.using_params
       in
       if is_persistent_hash_name target then
         ([], arg_diagnostics @ [ persistent_hash_call_diagnostic stmt.loc ])
@@ -2732,7 +2923,10 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       in
       ([ Display { message = expression_of_operand declarations op; loc = stmt.loc } ], [])
       |> fun (stmts, diags) ->
-      (stmts, validate_operand_intrinsics stmt.loc op @ diagnostics @ diags)
+      ( stmts,
+        validate_operand_intrinsics stmt.loc op
+        @ validate_operand_maps declarations stmt.loc op
+        @ diagnostics @ diags )
   | ExitCircuitStmt -> ([ ExitCircuit stmt.loc ], [])
   | AcceptStmt -> ([ ExitCircuit stmt.loc ], [])
   | ContinueStmt -> ([], [])
@@ -2794,7 +2988,8 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
               loc = stmt.loc;
             };
         ],
-        validate_operand_intrinsics stmt.loc value )
+        validate_operand_intrinsics stmt.loc value
+        @ validate_operand_maps declarations stmt.loc value )
   | StringStmt string_stmt ->
       lower_string_statement env declarations stmt.loc string_stmt
   | UnstringStmt unstring_stmt ->
@@ -2822,8 +3017,11 @@ and lower_perform env declarations conditions paragraphs active loc = function
 and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
   let static_diags =
     validate_operand_intrinsics from.loc from.node
+    @ validate_operand_maps declarations from.loc from.node
     @ validate_operand_intrinsics by.loc by.node
+    @ validate_operand_maps declarations by.loc by.node
     @ validate_condition_intrinsics until
+    @ validate_condition_maps declarations until
   in
   match perform_varying_values declarations loc varying from by until with
   | PerformDiagnostics diags -> ([], static_diags @ diags)
@@ -2866,7 +3064,10 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
       lower_values [] static_diags [] values
 
 and lower_perform_until env declarations conditions paragraphs active loc until body =
-  let static_diags = validate_condition_intrinsics until in
+  let static_diags =
+    validate_condition_intrinsics until
+    @ validate_condition_maps declarations until
+  in
   match perform_until_bodies declarations loc until body with
   | PerformUntilDiagnostics diags -> ([], static_diags @ diags)
   | PerformUntilBodies bodies ->
@@ -2917,7 +3118,7 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
       let condition_private =
         evaluate_value_is_private env declarations conditions subject value
       in
-      let condition_diags = evaluate_value_intrinsic_diagnostics value in
+      let condition_diags = evaluate_value_diagnostics declarations value in
       let then_body, then_diags =
         lower_statements env declarations conditions paragraphs active body
       in
@@ -3496,7 +3697,10 @@ and lower_search_when_clauses env declarations conditions paragraphs active loc
   match when_clauses with
   | [] -> continuation
   | (condition, body) :: rest ->
-      let condition_diags = validate_condition_intrinsics condition in
+      let condition_diags =
+        validate_condition_intrinsics condition
+        @ validate_condition_maps declarations condition
+      in
       let condition_private =
         condition_is_private env declarations conditions condition
       in
@@ -3672,6 +3876,7 @@ let lookup_entry_argument declarations loc entry_name name =
           group_path = [];
           storage = Linkage;
           value_type = { picture = None; usage = None; compact_type = "Field" };
+          map_of = None;
           value = None;
           loc;
         },
@@ -3759,6 +3964,7 @@ let lower_program program =
   in
   let diagnostics =
     validate_declaration_initializers declarations
+    @ validate_map_declarations declarations
     @ validate_witness_signatures declarations circuits
     @ List.concat diagnostics
   in

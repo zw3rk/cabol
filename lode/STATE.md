@@ -73,7 +73,15 @@ the `DISCLOSE source TO target` alias, fixed byte-vector and field
 element sugar kept as distinct type families, `LOW-VALUES` byte
 initialization, local `COMPUTE`, `ADD`,
 `SUBTRACT`, `SET` assignment, and ordinary `EVALUATE` / `WHEN` control
-flow followed by explicit disclosure. Exact-width
+flow followed by explicit disclosure. Ledger `MAP-OF` declarations now
+lower to Compact `Map<K,V>` types for the conservative BYTESTRING
+(`Bytes<32>`), INTEGER (`Uint<64>`), and DATA (`Field`) mapping, and
+`MAP-NAME(KEY)` source operands lower to `map.lookup(key)` with key
+arity/type diagnostics. Assignment to `MAP-NAME(KEY)` remains rejected
+until CABOL specifies explicit Midnight map update semantics, and
+non-ledger `MAP-OF` declarations are diagnostics until local/default map
+values and map-typed entry-point or witness ABI semantics are specified.
+Exact-width
 `STRING ... DELIMITED BY SIZE ... INTO local-field` lowers fixed byte
 concatenation to Compact `Bytes[...]`, with source widths required to
 sum exactly to the target width. `MOVE CORRESPONDING` expands

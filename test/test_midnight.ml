@@ -346,6 +346,129 @@ END CONTRACT GOBACK-RETURNING-TYPE-MISMATCH.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-GOBACK-001" ir.diagnostics
 
+let test_midnight_map_lookup_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-LOOKUP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    MOVE BALANCES(ACCOUNT-KEY) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-LOOKUP.
+|}
+  in
+  let program = parse_source ~filename:"map_lookup.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "MAP-OF lookup should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map ledger declaration"
+    "export ledger balances: Map<Bytes<32>, Uint<64>>;" compact;
+  assert_contains "map lookup disclosure"
+    "out_value = disclose(balances.lookup(account_key));" compact
+
+let test_midnight_map_lookup_key_type_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-LOOKUP-BAD-KEY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 BAD-KEY PIC X(28).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING BAD-KEY.
+    MOVE BALANCES(BAD-KEY) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-LOOKUP-BAD-KEY.
+|}
+  in
+  let program = parse_source ~filename:"map_lookup_bad_key.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-MAP-001" ir.diagnostics
+
+let test_midnight_map_element_assignment_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ASSIGNMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ASSIGNMENT.
+|}
+  in
+  let program = parse_source ~filename:"map_assignment.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-MAP-002" ir.diagnostics
+
+let test_midnight_non_ledger_map_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-WORKING-STORAGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOCAL-MAP MAP-OF BYTESTRING TO INTEGER.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-WORKING-STORAGE.
+|}
+  in
+  let program = parse_source ~filename:"map_working_storage.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-MAP-003" ir.diagnostics
+
 let test_midnight_perform_paragraph_lowers _ =
   let source =
     {|
@@ -3211,6 +3334,13 @@ let suite =
          >:: test_midnight_goback_returning_mixed_exit_is_diagnostic;
          "goback returning type mismatch is diagnostic"
          >:: test_midnight_goback_returning_type_mismatch_is_diagnostic;
+         "map lookup lowers" >:: test_midnight_map_lookup_lowers;
+         "map lookup key type is diagnostic"
+         >:: test_midnight_map_lookup_key_type_is_diagnostic;
+         "map element assignment is diagnostic"
+         >:: test_midnight_map_element_assignment_is_diagnostic;
+         "non-ledger map is diagnostic"
+         >:: test_midnight_non_ledger_map_is_diagnostic;
          "perform paragraph lowers"
          >:: test_midnight_perform_paragraph_lowers;
          "perform thru lowers" >:: test_midnight_perform_thru_lowers;

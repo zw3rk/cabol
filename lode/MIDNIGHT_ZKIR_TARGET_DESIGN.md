@@ -647,6 +647,12 @@ Required IR concepts:
   be resolved through qualified operands such as `ALPHA OF WS-DST`;
 - `MOVE CORRESPONDING` expansion into ordinary checked assignments for
   matching leaf names;
+- `MAP-OF` ledger declarations as Compact `Map<K,V>` types for the
+  initial BYTESTRING / INTEGER / DATA subset, with BYTESTRING fixed at
+  `Bytes<32>` until CABOL has length-parameterized map declarations;
+- `MAP-NAME(KEY)` source operands as Compact `map.lookup(key)` ledger
+  operations, with diagnostics for key arity/type mismatches and
+  rejected map-element assignment;
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
@@ -895,6 +901,13 @@ Backend tests:
   lower to deterministic Compact expressions rather than witness
   callbacks, and malformed calls report arity / index / `RETURNING`
   diagnostics;
+- `MAP-OF BYTESTRING TO INTEGER` ledger declarations render as
+  `Map<Bytes<32>, Uint<64>>`, `MAP-NAME(KEY)` source operands render as
+  `.lookup(KEY)`, bad key types report `MIDNIGHT-MAP-001`, and
+  `MAP-NAME(KEY)` assignment reports `MIDNIGHT-MAP-002`;
+- `MAP-OF` outside `LEDGER-STORAGE` reports `MIDNIGHT-MAP-003` until
+  CABOL specifies local/default map values and map-typed entry-point or
+  witness ABI semantics for Midnight;
 - `GOBACK RETURNING value` sets the Compact circuit return type, while
   mixed value-return / empty-exit paths and mismatched value-return
   types report `MIDNIGHT-GOBACK-001`;
