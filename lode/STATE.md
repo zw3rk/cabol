@@ -103,10 +103,13 @@ the loop condition and integer state updates through the body, starting
 from declaration values or prior local static integer assignments. A
 top-level `EXIT PERFORM` in those statically unrolled loop bodies stops
 after the current iteration and drops subsequent statements in the same
-loop body. Nested `EXIT PERFORM` inside an `IF` is also supported when
-the branch condition is statically decidable during unrolling; dynamic
-nested exits remain diagnostics until the Midnight IR has an explicit
-break/flag representation.
+loop body. Statically decidable `IF` and ordinary `EVALUATE` branches
+inside those loop bodies are simulated during unrolling, including their
+integer state updates. Nested `EXIT PERFORM` inside such a statically
+selected `IF` or `EVALUATE` branch stops the current static loop and
+drops subsequent statements / iterations; dynamic nested exits remain
+diagnostics until the Midnight IR has an explicit break/flag
+representation.
 Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and exact
 static byte source / delimiter operands where the compiler can compute
 the result width statically. Static `STRING POINTER` clauses now lower

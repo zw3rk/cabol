@@ -1671,6 +1671,54 @@ let rec bool_of_condition declarations bindings condition =
   | CondIn _ ->
       None
 
+let evaluate_subject_operand expr =
+  match String.uppercase_ascii expr with
+  | "TRUE" -> OpBool true
+  | "FALSE" -> OpBool false
+  | _ -> OpIdentifier expr
+
+let bool_of_operand_equality declarations bindings left right =
+  match (left, right) with
+  | OpBool l, OpBool r -> Some (l = r)
+  | _ -> (
+      match
+        ( int_of_operand declarations bindings left,
+          int_of_operand declarations bindings right )
+      with
+      | Some l, Some r -> Some (l = r)
+      | _ -> None)
+
+let bool_of_evaluate_value declarations bindings subject value =
+  let subject_op = evaluate_subject_operand subject in
+  match value.node with
+  | ValueCond op -> bool_of_operand_equality declarations bindings subject_op op
+  | RangeCond (low, high) -> (
+      match
+        ( int_of_operand declarations bindings subject_op,
+          int_of_operand declarations bindings low,
+          int_of_operand declarations bindings high )
+      with
+      | Some subject_value, Some low_value, Some high_value ->
+          Some (subject_value >= low_value && subject_value <= high_value)
+      | _ -> None)
+  | Condition cond -> bool_of_condition declarations bindings cond
+
+type static_evaluate_plan =
+  | StaticEvaluateBody of Cabol_common.Ast.statement node list
+  | StaticEvaluateUndecidable
+
+let select_static_evaluate_body declarations bindings subject when_clauses
+    when_other =
+  let rec loop = function
+    | [] -> StaticEvaluateBody (Option.value when_other ~default:[])
+    | (value, body) :: rest -> (
+        match bool_of_evaluate_value declarations bindings subject value with
+        | Some true -> StaticEvaluateBody body
+        | Some false -> loop rest
+        | None -> StaticEvaluateUndecidable)
+  in
+  loop when_clauses
+
 let max_perform_unroll = 512
 
 type perform_varying_plan =
@@ -1928,6 +1976,37 @@ and plan_static_loop_statement ~require_static_effects declarations bindings stm
             in
             LoopBodyDiagnostics [ diagnostic ]
       else LoopContinues ([ stmt ], bindings)
+  | EvaluateStmt { expr; when_clauses; when_other } ->
+      let branch_has_exit =
+        List.exists
+          (fun (_value, stmts) -> body_has_loop_scoped_exit_perform stmts)
+          when_clauses
+        ||
+        match when_other with
+        | Some stmts -> body_has_loop_scoped_exit_perform stmts
+        | None -> false
+      in
+      if branch_has_exit || require_static_effects || later_nested_exit then
+        match
+          select_static_evaluate_body declarations bindings expr when_clauses
+            when_other
+        with
+        | StaticEvaluateBody branch ->
+            let require_static_effects =
+              require_static_effects || later_nested_exit
+            in
+            plan_static_loop_body ~require_static_effects declarations bindings
+              branch
+        | StaticEvaluateUndecidable ->
+            let diagnostic =
+              if branch_has_exit || later_nested_exit then
+                nested_exit_perform_diagnostic stmt.loc
+              else
+                perform_static_until_diagnostic stmt.loc
+                  "EVALUATE branch is not statically decidable"
+            in
+            LoopBodyDiagnostics [ diagnostic ]
+      else LoopContinues ([ stmt ], bindings)
   | _ when statement_has_loop_scoped_exit_perform stmt ->
       LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
   | _ -> (
@@ -1998,12 +2077,6 @@ let perform_until_bodies declarations initial_bindings loc until body =
             loop next_bindings (planned_body :: acc) (remaining - 1))
   in
   loop initial_bindings [] max_perform_unroll
-
-let evaluate_subject_operand expr =
-  match String.uppercase_ascii expr with
-  | "TRUE" -> OpBool true
-  | "FALSE" -> OpBool false
-  | _ -> OpIdentifier expr
 
 let expression_of_evaluate_value declarations conditions subject value =
   let subject_op = evaluate_subject_operand subject in

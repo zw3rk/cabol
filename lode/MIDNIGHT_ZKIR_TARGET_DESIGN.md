@@ -761,8 +761,10 @@ Required IR concepts:
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
 - top-level `EXIT PERFORM` in those statically unrolled loop bodies;
-- nested `EXIT PERFORM` inside `IF` branches when the branch condition
-  is statically decidable during loop unrolling;
+- statically decidable `IF` and ordinary `EVALUATE` branches inside
+  those loop bodies, including branch-local integer state updates;
+- nested `EXIT PERFORM` inside statically selected `IF` or ordinary
+  `EVALUATE` branches during loop unrolling;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - exact-width `STRING` static byte source / static byte delimiter forms
@@ -1039,9 +1041,10 @@ Backend tests:
 - top-level `EXIT PERFORM` inside static loop bodies stops unrolling
   after the current iteration and drops following statements in the same
   loop body;
-- nested `EXIT PERFORM` inside a statically decidable `IF` branch stops
-  the current static loop and drops subsequent statements / iterations,
-  while dynamic nested exit control remains a diagnostic;
+- nested `EXIT PERFORM` inside a statically selected `IF` or ordinary
+  `EVALUATE` branch stops the current static loop and drops subsequent
+  statements / iterations, while dynamic nested exit control remains a
+  diagnostic;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, exact static byte source / delimiter forms
   lower after compile-time prefix extraction, static `STRING POINTER`

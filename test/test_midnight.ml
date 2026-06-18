@@ -4101,6 +4101,65 @@ END CONTRACT PERFORM-UNTIL-STATIC.
   assert_contains "perform until result disclosure"
     "out_value = disclose(total__3);" compact
 
+let test_midnight_perform_until_static_evaluate_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-STATIC-EVALUATE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM UNTIL I > 3
+        EVALUATE TRUE
+            WHEN I = 2
+                ADD 10 TO TOTAL
+            WHEN OTHER
+                ADD I TO TOTAL
+        END-EVALUATE
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-STATIC-EVALUATE.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_static_evaluate.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static PERFORM UNTIL with EVALUATE should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first evaluate branch uses index"
+    "const total__1: Uint<64> = (total + i);" compact;
+  assert_contains "first index update" "const i__1: Uint<64> = (i + 1);"
+    compact;
+  assert_contains "second evaluate branch uses WHEN condition"
+    "const total__2: Uint<64> = (total__1 + 10);" compact;
+  assert_contains "second index update"
+    "const i__2: Uint<64> = (i__1 + 1);" compact;
+  assert_contains "third evaluate branch uses updated index"
+    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+  assert_contains "third index update"
+    "const i__3: Uint<64> = (i__2 + 1);" compact;
+  assert_contains "perform until evaluate result disclosure"
+    "out_value = disclose(total__3);" compact;
+  assert_not_contains "static EVALUATE should not lower a runtime branch"
+    "if (" compact
+
 let test_midnight_perform_until_uses_prior_static_assignments _ =
   let source =
     {|
@@ -4388,6 +4447,63 @@ END CONTRACT NESTED-EXIT-PERFORM-VARYING.
   assert_contains "disclosure uses exiting iteration total"
     "out_value = disclose(total__3);" compact;
   assert_not_contains "no third iteration after nested exit"
+    "const i__3" compact
+
+let test_midnight_nested_exit_perform_in_varying_static_evaluate_stops_unroll
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-EXIT-PERFORM-EVALUATE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 4
+        ADD I TO TOTAL
+        EVALUATE I
+            WHEN 2
+                EXIT PERFORM
+            WHEN OTHER
+                ADD 10 TO TOTAL
+        END-EVALUATE
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-EXIT-PERFORM-EVALUATE.
+|}
+  in
+  let program =
+    parse_source ~filename:"nested_exit_perform_evaluate.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "nested EXIT PERFORM in static EVALUATE should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
+  assert_contains "first add uses varying value"
+    "const total__1: Uint<64> = (total + i__1);" compact;
+  assert_contains "first non-exiting EVALUATE branch lowers"
+    "const total__2: Uint<64> = (total__1 + 10);" compact;
+  assert_contains "second loop index" "const i__2: Uint<64> = 2;" compact;
+  assert_contains "second iteration exits after guarded add"
+    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+  assert_contains "disclosure uses exiting iteration total"
+    "out_value = disclose(total__3);" compact;
+  assert_not_contains "no third iteration after EVALUATE exit"
     "const i__3" compact
 
 let test_midnight_nested_exit_perform_in_until_static_if_stops_unroll _ =
@@ -4722,6 +4838,8 @@ let suite =
          >:: test_midnight_perform_varying_unroll_limit_is_diagnostic;
          "perform until static lowers"
          >:: test_midnight_perform_until_static_lowers;
+         "perform until static evaluate lowers"
+         >:: test_midnight_perform_until_static_evaluate_lowers;
          "perform until uses prior static assignments"
          >:: test_midnight_perform_until_uses_prior_static_assignments;
          "perform until dynamic condition is diagnostic"
@@ -4736,6 +4854,8 @@ let suite =
          >:: test_midnight_exit_perform_in_until_stops_unroll;
          "nested exit perform in varying static if stops unroll"
          >:: test_midnight_nested_exit_perform_in_varying_static_if_stops_unroll;
+         "nested exit perform in varying static evaluate stops unroll"
+         >:: test_midnight_nested_exit_perform_in_varying_static_evaluate_stops_unroll;
          "nested exit perform in until static if stops unroll"
          >:: test_midnight_nested_exit_perform_in_until_static_if_stops_unroll;
          "nested exit perform dynamic if is diagnostic"

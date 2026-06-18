@@ -108,8 +108,11 @@ The first generated subset should be deliberately small:
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
-- nested `EXIT PERFORM` in statically decidable `IF` branches inside
-  statically bounded loop bodies;
+- statically decidable `IF` and ordinary `EVALUATE` branches inside
+  statically bounded loop bodies, including branch-local integer state
+  updates;
+- nested `EXIT PERFORM` in statically selected `IF` or ordinary
+  `EVALUATE` branches inside statically bounded loop bodies;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` over
   local exact-width literals, exact literal moves, or prior exact static
   byte outputs;
