@@ -5627,7 +5627,7 @@ END CONTRACT OCCURS-FUNCTION-ARG-RUNTIME-MATERIALIZATION.
   assert_not_contains "function arg runtime materialization avoids hashes access"
     "hashes[" compact
 
-let test_midnight_occurs_mutable_local_materialization_is_diagnostic _ =
+let test_midnight_occurs_mutable_local_materialization_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -5665,7 +5665,66 @@ END CONTRACT OCCURS-MUTABLE-LOCAL-MATERIALIZATION.
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+  assert_bool "mutable local OCCURS snapshot should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "mutable local OCCURS snapshot captures current local"
+    "const nums__occurs_2_snapshot_1 = local_value;" compact;
+  assert_contains "mutable local OCCURS search reads snapshot"
+    "if (nums__occurs_2_snapshot_1 == local_value) {" compact;
+  assert_not_contains "mutable local OCCURS search avoids array access" "nums["
+    compact
+
+let test_midnight_occurs_mutable_local_snapshot_survives_reassignment_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OCCURS-MUTABLE-LOCAL-SNAPSHOT-REASSIGNMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 LOCAL-VALUE PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE.
+    MOVE INPUT-VALUE TO LOCAL-VALUE.
+    MOVE LOCAL-VALUE TO NUMS(2).
+    MOVE 5 TO LOCAL-VALUE.
+    MOVE NUMS(2) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT OCCURS-MUTABLE-LOCAL-SNAPSHOT-REASSIGNMENT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"occurs_mutable_local_snapshot_reassignment.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "mutable local OCCURS snapshot reassignment should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "snapshot captures local before reassignment"
+    "const nums__occurs_2_snapshot_1 = local_value;" compact;
+  assert_contains "local is reassigned after snapshot"
+    "const local_value__1: Uint<64> = 5;" compact;
+  assert_contains "disclosure uses snapshot, not latest local"
+    "out_value = disclose(nums__occurs_2_snapshot_1);" compact;
+  assert_not_contains "snapshot reassignment avoids array access" "nums["
+    compact
 
 let test_midnight_dynamic_array_element_assignment_is_diagnostic _ =
   let source =
@@ -7080,8 +7139,10 @@ let suite =
          >:: test_midnight_occurs_transitive_runtime_materialization_lowers;
          "occurs function arg runtime materialization lowers"
          >:: test_midnight_occurs_function_arg_runtime_materialization_lowers;
-         "occurs mutable local materialization is diagnostic"
-         >:: test_midnight_occurs_mutable_local_materialization_is_diagnostic;
+         "occurs mutable local materialization lowers"
+         >:: test_midnight_occurs_mutable_local_materialization_lowers;
+         "occurs mutable local snapshot survives reassignment"
+         >:: test_midnight_occurs_mutable_local_snapshot_survives_reassignment_lowers;
          "dynamic array element assignment is diagnostic"
          >:: test_midnight_dynamic_array_element_assignment_is_diagnostic;
          "dynamic array element read default initializer lowers"

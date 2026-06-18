@@ -1214,6 +1214,7 @@ type privacy_env = {
   static_int_values : (string, int) Hashtbl.t;
   static_array_values : (string, (int, operand) Hashtbl.t) Hashtbl.t;
   assigned_values : (string, unit) Hashtbl.t;
+  snapshot_counter : int ref;
   occurs_bindings : occurs_binding list;
 }
 
@@ -1229,6 +1230,7 @@ let create_privacy_env declarations occurs_bindings =
   let static_int_values = Hashtbl.create 32 in
   let static_array_values = Hashtbl.create 16 in
   let assigned_values = Hashtbl.create 32 in
+  let snapshot_counter = ref 0 in
   declarations
   |> List.iter (fun (decl : declaration) ->
        if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ();
@@ -1258,6 +1260,7 @@ let create_privacy_env declarations occurs_bindings =
     static_int_values;
     static_array_values;
     assigned_values;
+    snapshot_counter;
     occurs_bindings;
   }
 
@@ -2929,8 +2932,38 @@ let guarded_evaluate_value_expression env declarations conditions subject
       combine_guarded expr [ subject_expr; low_expr; high_expr ]
   | Condition cond -> guarded_condition_expression env declarations conditions cond
 
+let fresh_occurs_snapshot_name env (decl : declaration) index =
+  incr env.snapshot_counter;
+  Printf.sprintf "%s__occurs_%d_snapshot_%d" decl.compact_name index
+    !(env.snapshot_counter)
+
+let mutable_local_snapshot_source env declarations loc target_decl index source
+    source_expr =
+  match decl_of_operand declarations source with
+  | Some source_decl
+    when source_decl.storage = Working
+         && Hashtbl.mem env.assigned_values source_decl.compact_name
+         && assignable_materialized_kind
+              (kind_of_compact_type target_decl.value_type.compact_type)
+              (kind_of_compact_type source_decl.value_type.compact_type) ->
+      let snapshot_name = fresh_occurs_snapshot_name env target_decl index in
+      let snapshot_expr = expression snapshot_name snapshot_name in
+      Some
+        ( OpIdentifier snapshot_name,
+          source_expr.guards
+          @ [
+              Assign
+                {
+                  target = snapshot_expr;
+                  source = source_expr.expr;
+                  disclosure = false;
+                  loc;
+                };
+            ] )
+  | _ -> None
+
 let lower_static_occurs_assignment_for_decl env declarations loc display_name
-    (decl : declaration) binding indices source source_private
+    (decl : declaration) binding indices source source_expr source_private
     existing_diagnostics =
       let index_result =
         match indices with
@@ -2959,17 +2992,26 @@ let lower_static_occurs_assignment_for_decl env declarations loc display_name
         if source_private then
           `Value_error "the source is witness-tainted or otherwise private"
         else
-          match materialized_operand_for_decl env declarations decl source with
-          | Some value -> `Value value
-          | None ->
-              `Value_error
-                "the assigned value is not a static/default or stable public runtime value compatible with the table element type"
+          match index_result with
+          | `Reason _ -> `Value_skipped
+          | `Index index -> (
+              match materialized_operand_for_decl env declarations decl source with
+              | Some value -> `Value (value, [])
+              | None -> (
+                  match
+                    mutable_local_snapshot_source env declarations loc decl index
+                      source source_expr
+                  with
+                  | Some (value, stmts) -> `Value (value, stmts)
+                  | None ->
+                      `Value_error
+                        "the assigned value is not a static/default, stable public runtime value, or snapshot-compatible local value compatible with the table element type"))
       in
       if existing_diagnostics = [] && storage_diags = [] then
         match (index_result, value_result) with
-        | `Index index, `Value value ->
+        | `Index index, `Value (value, stmts) ->
             install_static_array_value env decl index value;
-            ([], [])
+            (stmts, [])
         | _ ->
             let index_diags =
               match index_result with
@@ -2980,6 +3022,7 @@ let lower_static_occurs_assignment_for_decl env declarations loc display_name
             let value_diags =
               match value_result with
               | `Value _ -> []
+              | `Value_skipped -> []
               | `Value_error reason ->
                   [ static_occurs_array_diagnostic loc display_name reason ]
             in
@@ -2994,19 +3037,21 @@ let lower_static_occurs_assignment_for_decl env declarations loc display_name
         let value_diags =
           match value_result with
           | `Value _ -> []
+          | `Value_skipped -> []
           | `Value_error reason ->
               [ static_occurs_array_diagnostic loc display_name reason ]
         in
         ([], existing_diagnostics @ storage_diags @ index_diags @ value_diags)
 
 let lower_static_occurs_assignment env declarations loc table_name indices source
-    source_private existing_diagnostics =
+    source_expr source_private existing_diagnostics =
   match find_decl declarations table_name with
   | Some decl -> (
       match find_occurs_binding_for_decl env decl with
       | Some binding ->
           lower_static_occurs_assignment_for_decl env declarations loc table_name
-            decl binding indices source source_private existing_diagnostics
+            decl binding indices source source_expr source_private
+            existing_diagnostics
       | None ->
           ( [],
             existing_diagnostics
@@ -3191,20 +3236,20 @@ let lower_assignment env declarations loc source target disclosure =
               [] )
       | Some { map_of = None; _ } ->
           lower_static_occurs_assignment env declarations loc map_name [ key ]
-            source source_private diagnostics
+            source source_expr source_private diagnostics
       | _ ->
           lower_static_occurs_assignment env declarations loc map_name [ key ]
-            source source_private diagnostics)
+            source source_expr source_private diagnostics)
   | OpArrayAccess (array_name, indices) ->
       lower_static_occurs_assignment env declarations loc array_name indices source
-        source_private diagnostics
+        source_expr source_private diagnostics
   | OpQualifiedArray (field, record, indices) -> (
       match decl_of_operand declarations (OpQualifiedArray (field, record, indices)) with
       | Some decl -> (
           match find_occurs_binding_for_decl env decl with
           | Some binding ->
               lower_static_occurs_assignment_for_decl env declarations loc field
-                decl binding indices source source_private diagnostics
+                decl binding indices source source_expr source_private diagnostics
           | None ->
               ( [],
                 diagnostics

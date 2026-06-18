@@ -207,17 +207,21 @@ searched and read without diagnostics. Literal-index assignments from
 stable public runtime operands, such as `MOVE LINKAGE-VALUE TO
 TABLE(2)` or `MOVE LEDGER-VALUE TO TABLE(2)`, are also materialized for
 later `SEARCH` predicates and reads; those materialized values can flow
-through another literal-index
-OCCURS assignment, and deterministic function calls such as
+through another literal-index OCCURS assignment. Direct
+`WORKING-STORAGE` local sources such as `MOVE LOCAL-VALUE TO TABLE(2)`
+are captured with a synthetic Compact snapshot binding at the
+assignment point, so later reassigning `LOCAL-VALUE` does not mutate the
+materialized table element. Deterministic function calls such as
 `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, TABLE(2))` can be
 materialized when every argument is a static/default or stable public
 runtime value. Static byte literals used this way preserve their exact
 `Bytes<N>` width in Compact function type arguments. Witness-tainted
-values and mutable local snapshots remain diagnostics. Static
-literal-index reads such as `TABLE(2)` can also be substituted after
-those assignments and updates in ordinary `MOVE` sources, arithmetic
-`COMPUTE` expressions, `ADD` / `SUBTRACT` source operands, and `IF` /
-`EVALUATE` conditions. Direct dynamic-index
+values and local values that cannot be captured as direct assignment
+snapshots remain diagnostics. Static literal-index reads such as
+`TABLE(2)` can also be substituted after those assignments and updates
+in ordinary `MOVE` sources, arithmetic `COMPUTE` expressions, `ADD` /
+`SUBTRACT` source operands, and `IF` / `EVALUATE` conditions. Direct
+dynamic-index
 reads in ordinary scalar `MOVE` sources now lower when every
 WORKING-STORAGE occurrence has a materialized local value: the lowerer
 emits a local one-based range assertion and a finite conditional

@@ -896,16 +896,19 @@ Required IR concepts:
   `false`), and per-element static values from literal-index `MOVE`,
   `ADD`, and `SUBTRACT` updates, including qualified duplicate table
   names such as `NUMS OF GROUP-A(1)`; literal-index `MOVE` assignments
-  from stable public runtime operands such as linkage or ledger fields are
-  materialized as per-element expressions for later `SEARCH`
+  from stable public runtime operands such as linkage or ledger fields
+  are materialized as per-element expressions for later `SEARCH`
   predicates and reads, may feed another literal-index `OCCURS`
-  assignment, and may appear as arguments to deterministic functions
+  assignment, and direct `WORKING-STORAGE` local sources are captured as
+  synthetic Compact snapshot bindings at the assignment point; those
+  materialized values may appear as arguments to deterministic functions
   such as `PERSISTENT-HASH` when every function argument is
-  static/default or stable public runtime materializable; witness-tainted
-  values and mutable local snapshots remain diagnostics; those
-  materialized literal-index values are also available to ordinary
-  `MOVE` sources, arithmetic `COMPUTE` expressions, arithmetic source
-  operands, and `IF` / `EVALUATE` conditions;
+  static/default, stable public runtime materializable, or a captured
+  local snapshot; witness-tainted values and non-capturable local values
+  remain diagnostics; those materialized literal-index values are also
+  available to ordinary `MOVE` sources, arithmetic `COMPUTE`
+  expressions, arithmetic source operands, and `IF` / `EVALUATE`
+  conditions;
 - `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
   through the `data_constr_*` helper expression family;
 - disclosure assignments;
@@ -1268,12 +1271,14 @@ Backend tests:
   reads, `COMPUTE`, arithmetic sources, and `IF` / `EVALUATE`
   conditions, reuse stable public runtime values transitively through
   literal-index table-to-table moves and deterministic function-call
-  assignments, lower dynamic-index table-value reads inside `SEARCH`
-  branches through the same bounded finite-expression model when every
+  assignments, capture direct `WORKING-STORAGE` local source moves into
+  literal-index table slots with synthetic Compact snapshot bindings,
+  lower dynamic-index table-value reads inside `SEARCH` branches
+  through the same bounded finite-expression model when every
   occurrence is materialized, reject tables without a known `OCCURS`
   count, and reject dynamic table-value array access when the table
-  values are not static/default materializable or stable public runtime
-  materializable;
+  values are not static/default materializable, stable public runtime
+  materializable, or captured as local snapshots;
 - `EVALUATE MATCHING` lowers to tag checks, typed field extracts,
   underscore binders skip extraction while preserving field positions,
   missing `WHEN OTHER` emits a deterministic no-match rejection, and
