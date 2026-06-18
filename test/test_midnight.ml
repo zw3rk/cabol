@@ -1644,6 +1644,144 @@ END CONTRACT PERFORM-VARYING-UNROLL-LIMIT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PERFORM-005" ir.diagnostics
 
+let test_midnight_perform_until_static_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-STATIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM UNTIL I > 3
+        ADD I TO TOTAL
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-STATIC.
+|}
+  in
+  let program = parse_source ~filename:"perform_until_static.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static PERFORM UNTIL should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first total update"
+    "const total__1: Uint<64> = (total + i);" compact;
+  assert_contains "first index update" "const i__1: Uint<64> = (i + 1);" compact;
+  assert_contains "second total update"
+    "const total__2: Uint<64> = (total__1 + i__1);" compact;
+  assert_contains "second index update"
+    "const i__2: Uint<64> = (i__1 + 1);" compact;
+  assert_contains "third total update"
+    "const total__3: Uint<64> = (total__2 + i__2);" compact;
+  assert_contains "third index update"
+    "const i__3: Uint<64> = (i__2 + 1);" compact;
+  assert_contains "perform until result disclosure"
+    "out_value = disclose(total__3);" compact
+
+let test_midnight_perform_until_dynamic_condition_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        ADD 1 TO I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-CONDITION.
+|}
+  in
+  let program = parse_source ~filename:"perform_until_dynamic_condition.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-006" ir.diagnostics
+
+let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-UNSUPPORTED-BODY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM UNTIL I > 3
+        CALL "READ-WITNESS"
+        ADD 1 TO I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-UNSUPPORTED-BODY.
+|}
+  in
+  let program = parse_source ~filename:"perform_until_unsupported_body.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-006" ir.diagnostics
+
+let test_midnight_perform_until_unroll_limit_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-UNROLL-LIMIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM UNTIL I < 0
+        CONTINUE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-UNROLL-LIMIT.
+|}
+  in
+  let program = parse_source ~filename:"perform_until_unroll_limit.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-007" ir.diagnostics
+
 let suite =
   "Midnight backend"
   >::: [
@@ -1739,6 +1877,14 @@ let suite =
          >:: test_midnight_perform_varying_zero_step_is_diagnostic;
          "perform varying unroll limit is diagnostic"
          >:: test_midnight_perform_varying_unroll_limit_is_diagnostic;
+         "perform until static lowers"
+         >:: test_midnight_perform_until_static_lowers;
+         "perform until dynamic condition is diagnostic"
+         >:: test_midnight_perform_until_dynamic_condition_is_diagnostic;
+         "perform until unsupported body is diagnostic"
+         >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
+         "perform until unroll limit is diagnostic"
+         >:: test_midnight_perform_until_unroll_limit_is_diagnostic;
        ]
 
 let () = run_test_tt_main suite

@@ -972,6 +972,18 @@ let perform_unroll_limit_diagnostic loc limit =
        "PERFORM VARYING did not reach its UNTIL condition within %d unrolled iterations."
        limit)
 
+let perform_static_until_diagnostic loc reason =
+  diagnostic Error loc "MIDNIGHT-PERFORM-006"
+    (Printf.sprintf
+       "PERFORM UNTIL under MIDNIGHT-ZKIR-V1 must be statically bounded for unrolling: %s."
+       reason)
+
+let perform_until_unroll_limit_diagnostic loc limit =
+  diagnostic Error loc "MIDNIGHT-PERFORM-007"
+    (Printf.sprintf
+       "PERFORM UNTIL did not reach its UNTIL condition within %d unrolled iterations."
+       limit)
+
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
     (Printf.sprintf
@@ -1127,6 +1139,10 @@ let int_binding bindings name =
   let key = normalized_name name in
   List.assoc_opt key bindings
 
+let set_int_binding bindings name value =
+  let key = normalized_name name in
+  (key, value) :: List.remove_assoc key bindings
+
 let int_of_operand declarations bindings = function
   | OpInteger n -> Some n
   | OpLiteral lit -> int_of_string_opt lit
@@ -1203,6 +1219,146 @@ type perform_varying_plan =
   | PerformValues of int list
   | PerformDiagnostics of diagnostic list
 
+type static_bindings_plan =
+  | StaticBindings of (string * int) list
+  | StaticDiagnostics of diagnostic list
+
+type perform_until_plan =
+  | PerformIterations of int
+  | PerformUntilDiagnostics of diagnostic list
+
+let target_identifier = function OpIdentifier id -> Some id | _ -> None
+
+let static_assignment_effect declarations loc bindings source target =
+  match (target_identifier target, int_of_operand declarations bindings source) with
+  | Some id, Some value -> StaticBindings (set_int_binding bindings id value)
+  | None, _ ->
+      StaticDiagnostics
+        [
+          perform_static_until_diagnostic loc
+            (Printf.sprintf "target %s is not a simple integer identifier"
+               (Cabol_common.Ast_pp.show_operand target));
+        ]
+  | Some _id, None ->
+      StaticDiagnostics
+        [
+          perform_static_until_diagnostic loc
+            (Printf.sprintf "source %s is not a static integer"
+               (Cabol_common.Ast_pp.show_operand source));
+        ]
+
+let static_compute_effect declarations loc bindings expr targets =
+  match int_of_arithmetic declarations bindings expr.node with
+  | None ->
+      StaticDiagnostics
+        [
+          perform_static_until_diagnostic loc
+            (Printf.sprintf "COMPUTE expression %s is not a static integer"
+               (Cabol_common.Ast_pp.show_arithmetic_expr expr.node));
+        ]
+  | Some value ->
+      targets
+      |> List.fold_left
+           (fun plan target ->
+             match plan with
+             | StaticDiagnostics _ -> plan
+             | StaticBindings current ->
+                 StaticBindings (set_int_binding current target value))
+           (StaticBindings bindings)
+
+let static_arithmetic_update_effect declarations loc bindings operator source target =
+  match
+    ( target_identifier target,
+      int_of_operand declarations bindings target,
+      int_of_operand declarations bindings source.node )
+  with
+  | Some id, Some target_value, Some source_value ->
+      let value =
+        match operator with
+        | `Add -> target_value + source_value
+        | `Subtract -> target_value - source_value
+      in
+      StaticBindings (set_int_binding bindings id value)
+  | None, _, _ ->
+      StaticDiagnostics
+        [
+          perform_static_until_diagnostic loc
+            (Printf.sprintf "target %s is not a simple integer identifier"
+               (Cabol_common.Ast_pp.show_operand target));
+        ]
+  | Some _id, None, _ ->
+      StaticDiagnostics
+        [
+          perform_static_until_diagnostic loc
+            (Printf.sprintf "target %s is not a static integer"
+               (Cabol_common.Ast_pp.show_operand target));
+        ]
+  | Some _id, _, None ->
+      StaticDiagnostics
+        [
+          perform_static_until_diagnostic loc
+            (Printf.sprintf "source %s is not a static integer"
+               (Cabol_common.Ast_pp.show_operand source.node));
+        ]
+
+let static_statement_effect declarations bindings stmt =
+  match stmt.node with
+  | ContinueStmt | DisplayStmt _ -> StaticBindings bindings
+  | MoveStmt (source, target) ->
+      static_assignment_effect declarations stmt.loc bindings source.node target
+  | SetStmt (SetIndex (id, value)) ->
+      static_assignment_effect declarations stmt.loc bindings value (OpIdentifier id)
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } -> (
+      match (on_size_error, not_on_size_error) with
+      | None, None ->
+          static_compute_effect declarations stmt.loc bindings expr
+            (dest :: extra_dests)
+      | _ ->
+          StaticDiagnostics
+            [
+              perform_static_until_diagnostic stmt.loc
+                "COMPUTE SIZE ERROR handlers are not statically interpretable";
+            ])
+  | AddStmt { source; dest; on_size_error; not_on_size_error } -> (
+      match (on_size_error, not_on_size_error) with
+      | None, None ->
+          static_arithmetic_update_effect declarations stmt.loc bindings `Add source
+            dest
+      | _ ->
+          StaticDiagnostics
+            [
+              perform_static_until_diagnostic stmt.loc
+                "ADD SIZE ERROR handlers are not statically interpretable";
+            ])
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error } -> (
+      match (on_size_error, not_on_size_error) with
+      | None, None ->
+          static_arithmetic_update_effect declarations stmt.loc bindings `Subtract
+            source dest
+      | _ ->
+          StaticDiagnostics
+            [
+              perform_static_until_diagnostic stmt.loc
+                "SUBTRACT SIZE ERROR handlers are not statically interpretable";
+            ])
+  | _ ->
+      StaticDiagnostics
+        [
+          perform_static_until_diagnostic stmt.loc
+            (Printf.sprintf "%s is not statically interpretable"
+               (Cabol_common.Ast_pp.show_statement stmt.node));
+        ]
+
+let static_body_effect declarations bindings body =
+  body
+  |> List.fold_left
+       (fun plan stmt ->
+         match plan with
+         | StaticDiagnostics _ -> plan
+         | StaticBindings current ->
+             static_statement_effect declarations current stmt)
+       (StaticBindings bindings)
+
 let perform_varying_values declarations loc varying from by until =
   match
     ( int_of_operand declarations [] from.node,
@@ -1234,6 +1390,27 @@ let perform_varying_values declarations loc varying from by until =
         | Some false -> loop (current :: acc) (current + step) (remaining - 1)
       in
       loop [] start max_perform_unroll
+
+let perform_until_iterations declarations loc until body =
+  let rec loop bindings iterations remaining =
+    match bool_of_condition declarations bindings until with
+    | None ->
+        PerformUntilDiagnostics
+          [
+            perform_static_until_diagnostic loc
+              "UNTIL condition is not a static integer comparison";
+          ]
+    | Some true -> PerformIterations iterations
+    | Some false when remaining = 0 ->
+        PerformUntilDiagnostics
+          [ perform_until_unroll_limit_diagnostic loc max_perform_unroll ]
+    | Some false -> (
+        match static_body_effect declarations bindings body with
+        | StaticDiagnostics diags -> PerformUntilDiagnostics diags
+        | StaticBindings next_bindings ->
+            loop next_bindings (iterations + 1) (remaining - 1))
+  in
+  loop [] 0 max_perform_unroll
 
 let evaluate_subject_operand expr =
   match String.uppercase_ascii expr with
@@ -1701,7 +1878,8 @@ and lower_perform env declarations conditions paragraphs active loc = function
   | PerformVarying { varying; from; by; until; body } ->
       lower_perform_varying env declarations conditions paragraphs active loc
         varying from by until body
-  | PerformUntil _ -> ([], [ unsupported loc "PERFORM UNTIL" ])
+  | PerformUntil { until; body } ->
+      lower_perform_until env declarations conditions paragraphs active loc until body
   | PerformVaryingMap _ -> ([], [ unsupported loc "PERFORM VARYING IN MAP" ])
 
 and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
@@ -1726,6 +1904,22 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
              ( acc_stmts @ set_stmts @ body_stmts,
                acc_diags @ set_diags @ body_diags ))
            ([], static_diags)
+
+and lower_perform_until env declarations conditions paragraphs active loc until body =
+  let static_diags = validate_condition_intrinsics until in
+  match perform_until_iterations declarations loc until body with
+  | PerformUntilDiagnostics diags -> ([], static_diags @ diags)
+  | PerformIterations count ->
+      let rec repeat acc_stmts acc_diags remaining =
+        if remaining <= 0 then (acc_stmts, acc_diags)
+        else
+          let body_stmts, body_diags =
+            lower_statements env declarations conditions paragraphs active body
+          in
+          repeat (acc_stmts @ body_stmts) (acc_diags @ body_diags)
+            (remaining - 1)
+      in
+      repeat [] static_diags count
 
 and lower_perform_paragraph env declarations conditions paragraphs active loc name =
   if paragraph_is_active active name then

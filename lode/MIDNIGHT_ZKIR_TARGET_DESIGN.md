@@ -568,6 +568,8 @@ Required IR concepts:
   missing-target and cycle diagnostics;
 - statically bounded integer `PERFORM VARYING` unrolling when `FROM`,
   `BY`, and `UNTIL` are compile-time evaluable;
+- statically bounded integer `PERFORM UNTIL` unrolling when the body
+  has compile-time-simulatable integer state updates;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - disclosure assignments;
@@ -788,6 +790,9 @@ Backend tests:
 - statically bounded integer `PERFORM VARYING` loops unroll to checked
   assignments and body statements, reject non-static bounds, reject zero
   steps, and stop at an explicit unroll limit;
+- statically bounded integer `PERFORM UNTIL` loops unroll to repeated
+  body statements, reject dynamic conditions, reject unsupported body
+  effects, and stop at an explicit unroll limit;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, rejects width mismatch, rejects delimiter
   operands, rejects non-byte sources, and rejects direct ledger targets
