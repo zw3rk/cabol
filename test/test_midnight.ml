@@ -2205,11 +2205,11 @@ END CONTRACT INSPECT-AFTER-DYNAMIC-MOVE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INSPECT-001" ir.diagnostics
 
-let test_midnight_inspect_ledger_initializer_is_diagnostic _ =
+let test_midnight_inspect_ledger_bytes_tallying_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. INSPECT-LEDGER-INITIALIZER.
+CONTRACT-ID. INSPECT-LEDGER-BYTES-TALLYING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -2222,20 +2222,71 @@ WORKING-STORAGE SECTION.
 
 LEDGER-STORAGE SECTION.
 01 TEXT-DATA PIC X(5) VALUE "ABABA".
+01 OUT-COUNT PIC 9 VALUE 0.
 
 PROCEDURE DIVISION.
 ENTRY-POINT RUN.
     INSPECT TEXT-DATA TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
     EXIT-CIRCUIT.
 
-END CONTRACT INSPECT-LEDGER-INITIALIZER.
+END CONTRACT INSPECT-LEDGER-BYTES-TALLYING.
 |}
   in
   let program =
-    parse_source ~filename:"inspect_ledger_initializer.cabol" source
+    parse_source ~filename:"inspect_ledger_bytes_tallying.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-INSPECT-001" ir.diagnostics
+  assert_bool "runtime ledger INSPECT TALLYING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime ledger tally uses bounded slice"
+    "slice<1>(text_data, 0) == needle" compact;
+  assert_contains "runtime ledger tally disclosure"
+    "out_count = disclose(char_count__1);" compact
+
+let test_midnight_inspect_linkage_bytes_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-LINKAGE-BYTES-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEEDLE PIC X VALUE "A".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT.
+    INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-LINKAGE-BYTES-TALLYING.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_linkage_bytes_tallying.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime linkage INSPECT TALLYING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime linkage tally uses bounded slice"
+    "slice<1>(passing_text, 0) == needle" compact;
+  assert_contains "runtime linkage tally disclosure"
+    "out_count = disclose(char_count__1);" compact
 
 let test_midnight_inspect_replacing_width_change_is_diagnostic _ =
   let source =
@@ -4970,8 +5021,10 @@ let suite =
          >:: test_midnight_inspect_after_exact_literal_move_lowers;
          "inspect after dynamic move is diagnostic"
          >:: test_midnight_inspect_after_dynamic_move_is_diagnostic;
-         "inspect ledger initializer is diagnostic"
-         >:: test_midnight_inspect_ledger_initializer_is_diagnostic;
+         "inspect ledger bytes tallying lowers"
+         >:: test_midnight_inspect_ledger_bytes_tallying_lowers;
+         "inspect linkage bytes tallying lowers"
+         >:: test_midnight_inspect_linkage_bytes_tallying_lowers;
          "inspect replacing width change is diagnostic"
          >:: test_midnight_inspect_replacing_width_change_is_diagnostic;
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;

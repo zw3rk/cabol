@@ -3165,6 +3165,98 @@ let count_non_overlapping haystack needle =
   in
   if needle_len = 0 then 0 else loop 0 0
 
+let fixed_bytes_decl_of_identifier declarations loc name role =
+  match find_decl declarations name with
+  | None ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf "%s %s is not declared as a fixed-width byte field"
+               role name);
+        ] )
+  | Some decl -> (
+      match bytes_width decl.value_type.compact_type with
+      | Some width -> (Some (decl, width), [])
+      | None ->
+          ( None,
+            [
+              inspect_static_diagnostic loc
+                (Printf.sprintf "%s %s has Compact type %s, not Bytes<N>"
+                   role decl.source_name decl.value_type.compact_type);
+            ] ))
+
+let fixed_nonempty_bytes_of_operand declarations loc op role =
+  let width =
+    match kind_of_operand declarations op with
+    | KindBytes (Some width) -> Some width
+    | _ -> None
+  in
+  match width with
+  | Some width when width > 0 ->
+      ( Some
+          ( width,
+            expression_of_operand_with_type declarations
+              (Printf.sprintf "Bytes<%d>" width)
+              op ),
+        [] )
+  | Some _ ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (role ^ " must not be an empty byte string");
+        ] )
+  | None ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf "%s %s is not fixed-width bytes" role
+               (Cabol_common.Ast_pp.show_operand op));
+        ] )
+
+let runtime_inspect_count_expression target_expr target_width needle_expr
+    needle_width =
+  let rec count_from idx =
+    if idx + needle_width > target_width then "0"
+    else
+      let test =
+        Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
+          target_expr.compact idx needle_expr.compact
+      in
+      let on_hit =
+        match count_from (idx + needle_width) with
+        | "0" -> "1"
+        | rest -> Printf.sprintf "(1 + %s)" rest
+      in
+      let on_miss = count_from (idx + 1) in
+      Printf.sprintf "(%s ? %s : %s)" test on_hit on_miss
+  in
+  expression
+    (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source
+       target_expr.source)
+    (count_from 0)
+
+let lower_tallying_assignment env declarations loc tallying source_expr
+    source_private source_static_int =
+  let target_operand = OpIdentifier tallying in
+  let target_decl = decl_of_operand declarations target_operand in
+  let diagnostics =
+    validate_assignment_kind loc target_decl KindUint
+    @ disclosure_diagnostics loc target_decl false
+  in
+  mark_assignment_privacy env source_private target_decl;
+  if diagnostics = [] then
+    install_static_integer_assignment_now env target_decl source_static_int;
+  ( [
+      Assign
+        {
+          target = expression_of_operand declarations target_operand;
+          source = source_expr;
+          disclosure = false;
+          loc;
+        };
+    ],
+    diagnostics )
+
 let replace_non_overlapping ?(first_only = false) haystack search replacement =
   let hay_len = String.length haystack in
   let search_len = String.length search in
@@ -3604,8 +3696,16 @@ let lower_unstring_statement env declarations loc
         else ([], tallying_diags)
 
 let lower_inspect_tallying env declarations loc target tallying for_what =
-  let target_static, target_diags =
-    static_exact_bytes_of_identifier env declarations loc target
+  let target_fixed, target_diags =
+    fixed_bytes_decl_of_identifier declarations loc target "INSPECT target"
+  in
+  let target_static =
+    match target_fixed with
+    | Some (decl, width) -> (
+        match Hashtbl.find_opt env.static_values decl.compact_name with
+        | Some lit when String.length lit = width -> Some (decl, lit)
+        | _ -> None)
+    | None -> None
   in
   let needle_operand, unsupported_diags =
     match for_what with
@@ -3619,19 +3719,39 @@ let lower_inspect_tallying env declarations loc target tallying for_what =
                  id);
           ] )
   in
-  let needle, needle_diags =
+  let intrinsic_diags =
     match needle_operand with
-    | Some op -> static_nonempty_bytes_of_operand env declarations loc op "needle"
+    | Some op ->
+        validate_operand_intrinsics loc op
+        @ validate_operand_maps declarations loc op
+    | None -> []
+  in
+  let needle_static =
+    match needle_operand with
+    | Some op -> static_literal_of_operand env declarations op
+    | None -> None
+  in
+  let needle_fixed, needle_diags =
+    match needle_operand with
+    | Some op -> fixed_nonempty_bytes_of_operand declarations loc op "needle"
     | None -> (None, [])
   in
-  let diagnostics = target_diags @ unsupported_diags @ needle_diags in
-  match (target_static, needle, diagnostics) with
+  let empty_static_needle_diags =
+    match needle_static with
+    | Some "" ->
+        [
+          inspect_static_diagnostic loc
+            "needle must not be an empty byte string";
+        ]
+    | _ -> []
+  in
+  let diagnostics =
+    target_diags @ unsupported_diags @ intrinsic_diags @ needle_diags
+    @ empty_static_needle_diags
+  in
+  match (target_static, needle_static, diagnostics) with
   | Some (_target_decl, haystack), Some needle, [] ->
       let count = count_non_overlapping haystack needle in
-      let stmts, diags =
-        lower_assignment env declarations loc (OpInteger count)
-          (OpIdentifier tallying) false
-      in
       let source_private =
         operand_is_private env declarations (OpIdentifier target)
         ||
@@ -3639,11 +3759,36 @@ let lower_inspect_tallying env declarations loc target tallying for_what =
         | Some op -> operand_is_private env declarations op
         | None -> false
       in
-      if source_private then
-        mark_assignment_privacy env true
-          (decl_of_operand declarations (OpIdentifier tallying));
-      (stmts, diags)
-  | _ -> ([], diagnostics)
+      lower_tallying_assignment env declarations loc tallying
+        (expression_of_operand declarations (OpInteger count))
+        source_private (Some count)
+  | _ -> (
+      match (target_fixed, needle_fixed, diagnostics) with
+      | Some (_target_decl, target_width), Some (needle_width, needle_expr), []
+        ->
+          let target_expr =
+            expression_of_operand declarations (OpIdentifier target)
+          in
+          let count_expr =
+            if needle_width > target_width then
+              expression
+                (Printf.sprintf "INSPECT count of %s in %s"
+                   needle_expr.source target_expr.source)
+                "0"
+            else
+              runtime_inspect_count_expression target_expr target_width
+                needle_expr needle_width
+          in
+          let source_private =
+            operand_is_private env declarations (OpIdentifier target)
+            ||
+            match needle_operand with
+            | Some op -> operand_is_private env declarations op
+            | None -> false
+          in
+          lower_tallying_assignment env declarations loc tallying count_expr
+            source_private None
+      | _ -> ([], diagnostics))
 
 let lower_inspect_replacing env declarations loc target replacing search replacement =
   let target_static, target_diags =

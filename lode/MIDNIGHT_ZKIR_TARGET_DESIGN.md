@@ -809,10 +809,13 @@ Required IR concepts:
   pointer/counter fields are local numeric `WORKING-STORAGE` items and
   pointer values are known from declarations or prior static local
   integer assignments from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`;
-- static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` forms
-  where target, needle/search, and replacement values are known at
-  compile time from local working storage, exact literal moves, or prior
-  exact static byte outputs, and replacement preserves width;
+- fixed-byte `INSPECT TALLYING` forms where target and needle widths
+  are known at compile time, including runtime linkage and ledger byte
+  values via bounded `slice<N>(target, index)` checks;
+- static fixed-byte `INSPECT REPLACING` forms where target,
+  search, and replacement values are known at compile time from local
+  working storage, exact literal moves, or prior exact static byte
+  outputs, and replacement preserves width;
 - statically counted `SEARCH` / `SEARCH ALL` control-flow unrolling
   for `OCCURS` tables, including repeated static `VALUE` initializers
   referenced as `TABLE(IDX)` in matching branches and per-element
@@ -1111,11 +1114,14 @@ Backend tests:
   count mismatches, width mismatches, non-byte targets,
   runtime/nonlocal pointer/counter fields, and direct ledger targets
   without disclosure semantics;
-- static fixed-byte `INSPECT TALLYING` lowers to a checked counter
-  assignment, static fixed-byte `INSPECT REPLACING` lowers to a checked
-  byte assignment whose exact output remains available to later static
-  byte consumers, ledger initializers and external inputs are not treated
-  as constants, and runtime/list/asset INSPECT forms remain diagnostics;
+- fixed-byte `INSPECT TALLYING` lowers to a checked counter assignment,
+  folding to a literal when target and needle are statically known and
+  otherwise rendering bounded `slice<N>(target, index)` tests for
+  runtime fixed-width bytes; static fixed-byte `INSPECT REPLACING`
+  lowers to a checked byte assignment whose exact output remains
+  available to later static byte consumers; ledger initializers and
+  external inputs are not treated as constants, and runtime
+  `INSPECT REPLACING` plus list/asset INSPECT forms remain diagnostics;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
   chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
   name at each one-based position, run `AT END` only after all positions

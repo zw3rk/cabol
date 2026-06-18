@@ -119,6 +119,8 @@ The first generated subset should be deliberately small:
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` over
   local exact-width literals, exact literal moves, or prior exact static
   byte outputs;
+- runtime fixed-byte `INSPECT TALLYING` over linkage, ledger, or
+  working-storage byte fields whose widths are known from declarations;
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
   tables, with index-only predicates and repeated static initializer
   table-value predicates such as `TABLE(IDX) = 7`, plus per-element
@@ -253,8 +255,9 @@ Invalid generators should deliberately produce:
 - `UNSTRING` runtime scans, target-count mismatches, width mismatches,
   non-byte targets, runtime/nonlocal pointer or tallying fields, or
   direct ledger targets under `MIDNIGHT-ZKIR-V1`;
-- dynamic/list/asset `INSPECT` forms, non-static fixed-byte targets,
-  and `INSPECT REPLACING` forms that would change target width under
+- runtime `INSPECT REPLACING`, list/asset `INSPECT` forms,
+  unknown-width or non-byte `INSPECT` targets/needles, and
+  `INSPECT REPLACING` forms that would change target width under
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger
   initializers or linkage inputs as compile-time constants;
 - dynamic or non-terminating `PERFORM VARYING` forms under

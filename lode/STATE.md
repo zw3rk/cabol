@@ -136,10 +136,14 @@ value from either declaration or a prior static local integer assignment
 from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`, updates it to the
 one-based position after the source, and `TALLYING` assigns the number
 of produced target fields to a local numeric counter.
-`INSPECT` now lowers a conservative static fixed-byte subset:
+`INSPECT` now lowers a conservative fixed-byte subset:
 `INSPECT target TALLYING counter FOR [ALL] needle` counts
-non-overlapping occurrences when both target and needle are statically
-known exact-width bytes, and `INSPECT target REPLACING
+non-overlapping occurrences when target and needle are fixed-width
+bytes. If both byte values are statically known the count is folded to a
+literal; otherwise the lowerer emits a bounded Compact expression using
+compile-time `slice<N>(target, index)` checks, so linkage and ledger
+byte fields with known widths are supported at runtime.
+`INSPECT target REPLACING
 ALL/FIRST/LEADING search BY replacement` rewrites the target when all
 byte values are statically known and the search/replacement widths
 match. Static byte knowledge is limited to local `WORKING-STORAGE`
@@ -208,12 +212,12 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), runtime/list/asset `INSPECT`, dynamic `STRING`
-delimiter operands and runtime/non-static pointer values, runtime or
-non-exact `UNSTRING` sources/delimiters and runtime/non-static
-`UNSTRING POINTER` values, dynamic table-value array modeling for
-`SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with non-static exit
-control.
+materialization model), runtime `INSPECT REPLACING`, list/asset
+`INSPECT`, dynamic `STRING` delimiter operands and runtime/non-static
+pointer values, runtime or non-exact `UNSTRING` sources/delimiters and
+runtime/non-static `UNSTRING POINTER` values, dynamic table-value array
+modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
+non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 
