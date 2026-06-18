@@ -377,7 +377,7 @@ rule token = parse
       | "REJECT" -> REJECT
       | "REJECT-TRANSACTION" -> REJECT_TRANSACTION
       | "CODE" -> CODE
-      | "GO-BACK" -> GOBACK
+      | "GOBACK" | "GO-BACK" -> GOBACK
       | "ACCEPT" -> ACCEPT
       | "CALL" -> CALL
       | "USING" -> USING

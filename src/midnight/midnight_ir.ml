@@ -821,6 +821,10 @@ let display_privacy_diagnostic loc op =
        "DISPLAY may not reference witness-tainted value %s under MIDNIGHT-ZKIR-V1."
        (Cabol_common.Ast_pp.show_operand op))
 
+let goback_returning_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-GOBACK-001"
+    "GOBACK RETURNING is not supported for MIDNIGHT-ZKIR-V1 entry circuits yet; use bare GOBACK or EXIT-CIRCUIT for [] completion."
+
 let rec arithmetic_is_private env declarations expr =
   match expr.node with
   | AEOperand op -> operand_is_private env declarations op
@@ -1134,7 +1138,8 @@ let rec lower_statement env declarations conditions stmt =
   | InspectReplacingStmt _ -> ([], [ unsupported stmt.loc "INSPECT REPLACING" ])
   | ValidateStmt _ -> ([], [ unsupported stmt.loc "VALIDATE" ])
   | AssertStmt _ -> ([], [ unsupported stmt.loc "ASSERT" ])
-  | GobackStmt _ -> ([], [ unsupported stmt.loc "GOBACK" ])
+  | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])
+  | GobackStmt (Some _value) -> ([], [ goback_returning_diagnostic stmt.loc ])
   | StringStmt _ -> ([], [ unsupported stmt.loc "STRING" ])
   | UnstringStmt _ -> ([], [ unsupported stmt.loc "UNSTRING" ])
   | SearchStmt _ -> ([], [ unsupported stmt.loc "SEARCH" ])

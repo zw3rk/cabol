@@ -263,7 +263,11 @@ Rules:
 - `USING` identifiers must be declared in `LINKAGE SECTION`;
 - entry-point arguments are public unless a future syntax explicitly
   marks them private;
-- `EXIT-CIRCUIT` is successful completion.
+- `EXIT-CIRCUIT` is successful completion;
+- bare `GOBACK` and `GO-BACK` are accepted as legacy COBOL-style aliases
+  for successful completion and lower to the same empty circuit result;
+- `GOBACK RETURNING value` is rejected under `MIDNIGHT-ZKIR-V1` until
+  CABOL specifies an entry-circuit return-value ABI.
 
 ### Intrinsics and Witness Calls
 
@@ -522,6 +526,7 @@ Required IR concepts:
 - `SET` assignments;
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - disclosure assignments;
+- empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
 - assertions and rejection codes;
 - source spans for diagnostics.
 
@@ -670,9 +675,9 @@ privacy product.
 2. **Midnight syntax**
 
    Add parser and AST support for ledger/witness sections, entry points,
-   disclosure movement, `DISCLOSE` alias, `EXIT-CIRCUIT`, structured
-   reject codes, `OCTET-VECTOR`, `ZK-FIELD-ELEMENT`, and
-   `COMPUTATIONAL-X`.
+   disclosure movement, `DISCLOSE` alias, `EXIT-CIRCUIT`, bare
+   `GOBACK` / `GO-BACK`, structured reject codes, `OCTET-VECTOR`,
+   `ZK-FIELD-ELEMENT`, and `COMPUTATIONAL-X`.
 
 3. **Midnight IR**
 

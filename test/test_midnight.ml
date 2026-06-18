@@ -219,6 +219,56 @@ END CONTRACT LOW-VALUES-INIT.
   assert_contains "low-values initializer"
     "author_public_key = pad(32, \"\");" compact
 
+let test_midnight_goback_lowers_to_exit _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GOBACK-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK.
+
+END CONTRACT GOBACK-EXIT.
+|}
+  in
+  let program = parse_source ~filename:"goback_exit.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "bare GOBACK should not produce diagnostics" (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "goback returns empty circuit result" "return [];" compact
+
+let test_midnight_goback_returning_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GOBACK-RETURNING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT GOBACK-RETURNING.
+|}
+  in
+  let program = parse_source ~filename:"goback_returning.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-GOBACK-001" ir.diagnostics
+
 let test_midnight_compute_then_disclose_lowers _ =
   let source =
     {|
@@ -999,6 +1049,9 @@ let suite =
          >:: test_midnight_backend_includes_frontend_validation_errors;
          "low-values initializer lowers"
          >:: test_midnight_low_values_initializer_lowers;
+         "goback lowers to exit" >:: test_midnight_goback_lowers_to_exit;
+         "goback returning is diagnostic"
+         >:: test_midnight_goback_returning_is_diagnostic;
          "compute then disclose lowers"
          >:: test_midnight_compute_then_disclose_lowers;
          "repeated local assignment uses SSA bindings"
