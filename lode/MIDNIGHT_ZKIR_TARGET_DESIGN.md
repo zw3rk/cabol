@@ -360,6 +360,34 @@ CALL "GET-LOCAL-WITNESS"
 Witness `CALL`s must be declared or inferred as witness callbacks in
 the Midnight IR. Their results are private-tainted.
 
+The existing CABOL Data-destructuring CALL family is a narrow
+compatibility exception. These names are deterministic primitives, not
+witness callbacks:
+
+```cobol
+CALL "data-constr-tag" USING RAW-DATUM
+    RETURNING CONSTR-TAG.
+CALL "data-constr-field-int" USING RAW-DATUM 0
+    RETURNING FIELD-NUM.
+CALL "data-constr-field-bytes" USING RAW-DATUM 1
+    RETURNING FIELD-BYTES.
+CALL "data-constr-field-data" USING RAW-DATUM 2
+    RETURNING FIELD-DATA.
+```
+
+Under `MIDNIGHT-ZKIR-V1`, the lowerer emits those as Compact helper
+expressions (`data_constr_tag(...)`, `data_constr_field_int(...)`,
+`data_constr_field_bytes(...)`, and `data_constr_field_data(...)`).
+They must not create witness declarations. Each form requires a
+`RETURNING` target. The field forms require a literal, non-negative field
+index so the target type can drive the generated Compact expression and
+the property-test oracle can shrink the same operation deterministically.
+
+New source should prefer `EVALUATE MATCHING` for constructor dispatch
+when pattern matching is clearer. The direct CALL family remains valid
+because it is already part of the CABOL Cardano/Data surface and is the
+desugared shape used by `EVALUATE MATCHING`.
+
 ## Disclosure Syntax
 
 Canonical disclosure syntax:
@@ -794,6 +822,10 @@ Backend tests:
   targets without explicit disclosure semantics;
 - `CALL "PERSISTENT-HASH"` and `CALL PERSISTENT-HASH` are rejected with
   a diagnostic that points users to `FUNCTION PERSISTENT-HASH(...)`;
+- direct `CALL "data-constr-tag"` and `CALL "data-constr-field-*"`
+  lower to deterministic Compact expressions rather than witness
+  callbacks, and malformed calls report arity / index / `RETURNING`
+  diagnostics;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
 - statically bounded integer `PERFORM VARYING` loops unroll to checked

@@ -847,6 +847,10 @@ let persistent_hash_call_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-INTRINSIC-001"
     "PERSISTENT-HASH is a deterministic intrinsic; use FUNCTION PERSISTENT-HASH(...) instead of CALL \"PERSISTENT-HASH\"."
 
+let data_constr_call_diagnostic loc target message =
+  diagnostic Error loc "MIDNIGHT-DATA-CONSTR-001"
+    (Printf.sprintf "%s: %s" target message)
+
 let rec validate_operand_intrinsics loc = function
   | OpFunctionCall (fname, args) ->
       let current =
@@ -1973,6 +1977,67 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
   ( [ Assign { target = target_expr; source = assignment_source; disclosure = false; loc } ],
     diagnostics )
 
+let data_constr_call_diagnostics loc target using_params returning =
+  let require_returning =
+    match returning with
+    | Some _ -> []
+    | None ->
+        [
+          data_constr_call_diagnostic loc target
+            "requires a RETURNING target under MIDNIGHT-ZKIR-V1";
+        ]
+  in
+  match normalized_intrinsic_name target with
+  | "DATA-CONSTR-TAG" ->
+      let arity_diags =
+        if List.length using_params = 1 then []
+        else
+          [
+            data_constr_call_diagnostic loc target
+              "requires exactly one data argument";
+          ]
+      in
+      require_returning @ arity_diags
+  | "DATA-CONSTR-FIELD-INT" | "DATA-CONSTR-FIELD-BYTES"
+  | "DATA-CONSTR-FIELD-DATA" ->
+      let arity_diags =
+        if List.length using_params = 2 then []
+        else
+          [
+            data_constr_call_diagnostic loc target
+              "requires a data argument and an integer literal field index";
+          ]
+      in
+      let index_diags =
+        match using_params with
+        | [ _; OpInteger n ] when n >= 0 -> []
+        | [ _; OpInteger _ ] ->
+            [
+              data_constr_call_diagnostic loc target
+                "field index must be non-negative";
+            ]
+        | [ _; _ ] ->
+            [
+              data_constr_call_diagnostic loc target
+                "field index must be an integer literal";
+            ]
+        | _ -> []
+      in
+      require_returning @ arity_diags @ index_diags
+  | _ -> []
+
+let lower_data_constr_call env declarations loc target using_params returning =
+  let diagnostics =
+    List.concat_map (validate_operand_intrinsics loc) using_params
+    @ data_constr_call_diagnostics loc target using_params returning
+  in
+  match returning with
+  | Some returning when diagnostics = [] ->
+      lower_assignment env declarations loc
+        (OpFunctionCall (target, using_params))
+        (OpIdentifier returning) false
+  | _ -> ([], diagnostics)
+
 let rec lower_statement env declarations conditions paragraphs active stmt =
   match stmt.node with
   | MoveStmt (src, target) ->
@@ -2024,6 +2089,9 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       in
       if is_persistent_hash_name target then
         ([], arg_diagnostics @ [ persistent_hash_call_diagnostic stmt.loc ])
+      else if data_constr_function_kind target <> None then
+        lower_data_constr_call env declarations stmt.loc target c.using_params
+          c.returning
       else
         let returning =
           Option.map

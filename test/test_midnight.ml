@@ -96,6 +96,13 @@ let assert_contains label needle haystack =
        true
      with Not_found -> false)
 
+let assert_not_contains label needle haystack =
+  assert_bool label
+    (try
+       ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+       false
+     with Not_found -> true)
+
 let assert_has_diagnostic code diagnostics =
   assert_bool
     ("expected diagnostic " ^ code)
@@ -913,6 +920,126 @@ END CONTRACT EVALUATE-MATCHING-NO-OTHER.
   assert_contains "no-match rejection"
     "assert(false, \"EM-NO-MATCH: EVALUATE MATCHING no arm matched\");"
     compact
+
+let test_midnight_data_constr_calls_lower_to_compact_expressions _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DATA-CONSTR-CALLS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-DATA USAGE DATA.
+01 FIELD-TAG PIC 9.
+01 FIELD-BYTES PIC X(2).
+01 FIELD-NUM PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 OUT-NUM PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    CALL "data-constr-tag" USING RAW-DATUM
+        RETURNING FIELD-TAG.
+    CALL "data-constr-field-bytes" USING RAW-DATUM 0
+        RETURNING FIELD-BYTES.
+    CALL "data-constr-field-data" USING RAW-DATUM 1
+        RETURNING WS-DATA.
+    CALL "data-constr-field-int" USING WS-DATA 0
+        RETURNING FIELD-NUM.
+    MOVE FIELD-NUM TO OUT-NUM WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DATA-CONSTR-CALLS.
+|}
+  in
+  let program = parse_source ~filename:"data_constr_calls.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "data-constr calls should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "tag call lowers to const"
+    "const field_tag: Uint<64> = data_constr_tag(raw_datum);" compact;
+  assert_contains "bytes field call lowers to const"
+    "const field_bytes: Bytes<2> = data_constr_field_bytes(raw_datum, 0);"
+    compact;
+  assert_contains "data field call lowers to const"
+    "const ws_data: Field = data_constr_field_data(raw_datum, 1);"
+    compact;
+  assert_contains "integer field call lowers to const"
+    "const field_num: Uint<64> = data_constr_field_int(ws_data, 0);"
+    compact;
+  assert_contains "disclosure uses extracted integer"
+    "out_num = disclose(field_num);" compact;
+  assert_not_contains "data-constr helpers are not witness callbacks"
+    "witness data_constr" compact
+
+let test_midnight_data_constr_call_requires_returning _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DATA-CONSTR-CALL-NO-RETURNING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    CALL "data-constr-tag" USING RAW-DATUM.
+    EXIT-CIRCUIT.
+
+END CONTRACT DATA-CONSTR-CALL-NO-RETURNING.
+|}
+  in
+  let program = parse_source ~filename:"data_constr_call_no_returning.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DATA-CONSTR-001" ir.diagnostics
+
+let test_midnight_data_constr_call_requires_literal_index _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DATA-CONSTR-CALL-DYNAMIC-INDEX.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FIELD-NUM PIC 9.
+01 IDX PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    CALL "data-constr-field-int" USING RAW-DATUM IDX
+        RETURNING FIELD-NUM.
+    EXIT-CIRCUIT.
+
+END CONTRACT DATA-CONSTR-CALL-DYNAMIC-INDEX.
+|}
+  in
+  let program = parse_source ~filename:"data_constr_call_dynamic_index.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DATA-CONSTR-001" ir.diagnostics
 
 let test_midnight_private_evaluate_matching_ledger_write_is_diagnostic _ =
   let source =
@@ -2405,6 +2532,12 @@ let suite =
          >:: test_midnight_evaluate_matching_lowers_to_tag_dispatch;
          "evaluate matching without other rejects"
          >:: test_midnight_evaluate_matching_without_other_rejects;
+         "data-constr calls lower to compact expressions"
+         >:: test_midnight_data_constr_calls_lower_to_compact_expressions;
+         "data-constr call requires returning"
+         >:: test_midnight_data_constr_call_requires_returning;
+         "data-constr call requires literal index"
+         >:: test_midnight_data_constr_call_requires_literal_index;
          "private evaluate matching ledger write is diagnostic"
          >:: test_midnight_private_evaluate_matching_ledger_write_is_diagnostic;
          "private evaluate ledger write is diagnostic"

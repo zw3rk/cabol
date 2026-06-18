@@ -178,6 +178,9 @@ This profile uses `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` and may generate:
 - `WITNESS-STORAGE SECTION`;
 - `ENTRY-POINT` definitions;
 - witness callback scenarios;
+- direct deterministic Data-destructuring calls such as
+  `CALL "data-constr-tag"` and `CALL "data-constr-field-int"`;
+- `EVALUATE MATCHING` constructor dispatch;
 - `MOVE ... WITH DISCLOSURE`;
 - rejected privacy-flow programs for negative testing.
 
@@ -206,6 +209,9 @@ Invalid generators should deliberately produce:
 - `SEARCH` over tables without a known `OCCURS` count, plus table-value
   array predicates until the Midnight target has first-class array
   modeling;
+- malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
+  including missing `RETURNING`, wrong arity, dynamic field indexes, and
+  negative field indexes;
 - witness-tainted values moved to ledger state without disclosure;
 - witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
 - `DISPLAY` of witness-tainted values;
@@ -283,6 +289,25 @@ procedure `MOVE FUNCTION PERSISTENT-HASH(...) TO ...` are the same
 expression grammar. The `EXPECT` form is valid because CABOL adopts
 COBOL-85 style intrinsic functions, not because the property language
 has a special hash assertion syntax.
+
+The Data-destructuring CALL family is deterministic even though it uses
+the historical CABOL `CALL` surface:
+
+```cobol
+CALL "data-constr-tag" USING RAW-DATUM
+    RETURNING CONSTR-TAG.
+CALL "data-constr-field-int" USING RAW-DATUM 0
+    RETURNING FIELD-NUM.
+```
+
+Property generators may emit these calls directly when testing the
+lower-level Data accessor surface, or emit `EVALUATE MATCHING` when the
+property is about constructor dispatch. The oracle must treat
+`data-constr-tag`, `data-constr-field-int`, `data-constr-field-bytes`,
+and `data-constr-field-data` as pure deterministic operations, not as
+host witness callbacks. Invalid-profile generators should cover the
+strict Midnight requirements: every call needs `RETURNING`, and field
+indexes must be literal non-negative integers.
 
 ## Type Sugar in Generated Sources
 

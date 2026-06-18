@@ -103,7 +103,11 @@ control flow binds the explicit `VARYING` index or the table's
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with
 `data_constr_tag(...)` and arm binders lower through
 `data_constr_field_int`, `data_constr_field_bytes`, or
-`data_constr_field_data` based on the bound target's Compact type.
+`data_constr_field_data` based on the bound target's Compact type. The
+same direct `CALL "data-constr-tag"` and `CALL "data-constr-field-*"`
+family now lowers as deterministic Compact expressions, not witness
+callbacks; field extraction requires a literal non-negative index and a
+`RETURNING` target.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
 circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
 target diagnostic because Midnight entry circuits do not yet have a
