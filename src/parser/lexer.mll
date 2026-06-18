@@ -55,6 +55,21 @@ let is_value_producing_token = function
          | Parser.LEVEL77 | Parser.LEVEL88) -> true
   | _ -> false
 
+(** Context flag: true while lexing the body of a BLASTER theorem
+    (between a [THEOREM] token and its matching [END-THEOREM]). A handful
+    of Blaster theorem metric keywords — [TOTAL-QUANTITY] / [ASSET-COUNT] —
+    are recognized as real tokens ONLY inside this window. Outside it they
+    fall through to [IDENTIFIER], so they remain usable as ordinary DATA /
+    PROCEDURE division names and stay unreserved at the language level
+    (mirroring the [expect_keyword] design intent for the other theorem
+    keywords). Promoting them to tokens inside theorem bodies is what lets
+    the parser distinguish the metric from a CABOL array-access operand and
+    so admit [( … )] grouping in theorem integer expressions.
+
+    Toggled in [next_token] (below) on the THEOREM / END-THEOREM tokens,
+    and reset to [false] in [reset_state] so it can't leak across parses. *)
+let blaster_mode = ref false
+
 (** Decode a hex string of even length over [0-9a-fA-F] to a raw
     byte string. Used by the x"…" hex-literal lex rule so contracts
     can embed binary bytestrings inline — needed for CIP-68
@@ -386,6 +401,13 @@ rule token = parse
       | "DATUM-FIELD" -> DATUM_FIELD
       | "LEAST" -> LEAST
 
+      (* Context-sensitive Blaster theorem metric keywords. Recognized as
+         tokens ONLY inside a theorem body (see [blaster_mode]); the [when]
+         guards fail outside it and matching falls through to IDENTIFIER, so
+         these words stay unreserved everywhere else in the language. *)
+      | "TOTAL-QUANTITY" when !blaster_mode -> TOTAL_QUANTITY
+      | "ASSET-COUNT" when !blaster_mode -> ASSET_COUNT
+
       (* If not a keyword, it's an identifier *)
       | _ -> IDENTIFIER id
     }
@@ -514,7 +536,8 @@ let token_queue = Queue.create ()
 let reset_state () =
   pic_mode := false;
   Queue.clear token_queue;
-  prev_emitted_token := None
+  prev_emitted_token := None;
+  blaster_mode := false
 
 (** Create a lexer from a string *)
 let from_string filename str =
@@ -546,6 +569,11 @@ let next_token lexbuf =
      pic_clause dispatch. *)
   (match tok with
    | PIC | PICTURE -> pic_mode := true
+   (* Enter / leave the theorem-body keyword window. THEOREM itself is
+      consumed before the flag flips on, and END_THEOREM while the flag is
+      still on, so the window is exactly the body between them. *)
+   | THEOREM -> blaster_mode := true
+   | END_THEOREM -> blaster_mode := false
    | _ -> ());
   (* Record the emission for the `'-' / digit` lex rule. *)
   prev_emitted_token := Some tok;
@@ -726,6 +754,8 @@ let string_of_token = function
   | Parser.AT -> "AT"
   | Parser.DATUM_FIELD -> "DATUM-FIELD"
   | Parser.DATA_FIELD -> "DATA-FIELD"
+  | Parser.TOTAL_QUANTITY -> "TOTAL-QUANTITY"
+  | Parser.ASSET_COUNT -> "ASSET-COUNT"
   | Parser.THRU -> "THRU"
   | Parser.WHERE -> "WHERE"
   | Parser.LEAST -> "LEAST"

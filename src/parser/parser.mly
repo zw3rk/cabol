@@ -43,6 +43,12 @@ let expect_keyword expected actual =
 %token ON_CHAIN_IO REFERENCE_SCRIPT_CONTROL REFERENCE_INPUT_CONTROL SELECT ASSIGN TO SCRIPT_HASH KEY_HASH UTXO_REFERENCE REFERENCE_INPUT TX_INPUT
 %token DATA WORKING_STORAGE LINKAGE
 %token VERIFICATION BLASTER THEOREM END_THEOREM ASSUME PARAMETER SCRIPT ACCEPTS THEN TRANSACTION
+/* Blaster theorem metric keywords. The lexer emits these only inside a
+   theorem body (see [blaster_mode] in lexer.mll); elsewhere the same words
+   lex as IDENTIFIER. As real tokens they let the parser tell the metric
+   apart from a CABOL array-access operand, which admits ( ) grouping in
+   theorem integer expressions. */
+%token TOTAL_QUANTITY ASSET_COUNT
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
@@ -597,23 +603,17 @@ blaster_predicate:
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndBefore deadline }
   | container = IDENTIFIER contain_kw ASSET policy = operand
-    asset_name = operand metric = IDENTIFIER expected = blaster_int_expr
+    asset_name = operand TOTAL_QUANTITY expected = blaster_int_expr
     {
       expect_keyword "MINT" container;
-      match String.uppercase_ascii metric with
-      | "TOTAL-QUANTITY" ->
-          (match policy with
-           | OpIdentifier id
-             when String.uppercase_ascii id = "CURRENT-POLICY-ID" ->
-               BlasterMintCurrentPolicyAssetTotalQuantity
-                 (asset_name, expected)
-           | _ ->
-               BlasterMintAssetTotalQuantity
-                 (policy, asset_name, expected))
+      match policy with
+      | OpIdentifier id
+        when String.uppercase_ascii id = "CURRENT-POLICY-ID" ->
+          BlasterMintCurrentPolicyAssetTotalQuantity
+            (asset_name, expected)
       | _ ->
-          failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after MINT CONTAINING ASSET, got %s"
-            metric)
+          BlasterMintAssetTotalQuantity
+            (policy, asset_name, expected)
     }
   | container = IDENTIFIER contain_kw contained = blaster_field_operand
     tail = blaster_contains_tail
@@ -779,28 +779,22 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    metric = IDENTIFIER expected = blaster_int_expr
+    TOTAL_QUANTITY expected = blaster_int_expr
     {
-      match String.uppercase_ascii metric with
-      | "TOTAL-QUANTITY" ->
-          (match String.uppercase_ascii io with
-           | "INPUTS" ->
-               BlasterInputsAtScriptHashAssetTotalQuantity
-                 (script_hash, policy_id, asset_name, expected)
-           | "REFERENCE-INPUTS" ->
-               BlasterReferenceInputsAtScriptHashAssetTotalQuantity
-                 (script_hash, policy_id, asset_name, expected)
-           | "OUTPUTS" ->
-               BlasterOutputsAtScriptHashAssetTotalQuantity
-                 (script_hash, policy_id, asset_name, expected)
-           | _ ->
-               failwith (Printf.sprintf
-                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
-                 io))
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashAssetTotalQuantity
+            (script_hash, policy_id, asset_name, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashAssetTotalQuantity
+            (script_hash, policy_id, asset_name, expected)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashAssetTotalQuantity
+            (script_hash, policy_id, asset_name, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET, got %s"
-            metric)
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
@@ -823,29 +817,23 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
-    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = blaster_int_expr
+    WITH_KW lovelace_kw = IDENTIFIER TOTAL_QUANTITY expected = blaster_int_expr
     {
       expect_keyword "LOVELACE" lovelace_kw;
-      match String.uppercase_ascii metric with
-      | "TOTAL-QUANTITY" ->
-          (match String.uppercase_ascii io with
-           | "INPUTS" ->
-               BlasterInputsAtScriptHashLovelaceTotalQuantity
-                 (script_hash, expected)
-           | "REFERENCE-INPUTS" ->
-               BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
-                 (script_hash, expected)
-           | "OUTPUTS" ->
-               BlasterOutputsAtScriptHashLovelaceTotalQuantity
-                 (script_hash, expected)
-           | _ ->
-               failwith (Printf.sprintf
-                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
-                 io))
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtScriptHashLovelaceTotalQuantity
+            (script_hash, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
+            (script_hash, expected)
+      | "OUTPUTS" ->
+          BlasterOutputsAtScriptHashLovelaceTotalQuantity
+            (script_hash, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT SCRIPT-HASH ... WITH LOVELACE, got %s"
-            metric)
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
+            io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     COUNT expected = blaster_int_expr
@@ -926,30 +914,24 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
-    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = blaster_int_expr
+    WITH_KW lovelace_kw = IDENTIFIER TOTAL_QUANTITY expected = blaster_int_expr
     {
       expect_keyword "ADDRESS" address_kw;
       expect_keyword "LOVELACE" lovelace_kw;
-      match String.uppercase_ascii metric with
-      | "TOTAL-QUANTITY" ->
-          (match String.uppercase_ascii io with
-           | "INPUTS" ->
-               BlasterInputsAtAddressLovelaceTotalQuantity
-                 (address, expected)
-           | "REFERENCE-INPUTS" ->
-               BlasterReferenceInputsAtAddressLovelaceTotalQuantity
-                 (address, expected)
-           | "OUTPUTS" ->
-               BlasterOutputsAtAddressLovelaceTotalQuantity
-                 (address, expected)
-           | _ ->
-               failwith (Printf.sprintf
-                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
-                 io))
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressLovelaceTotalQuantity
+            (address, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressLovelaceTotalQuantity
+            (address, expected)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressLovelaceTotalQuantity
+            (address, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT ADDRESS ... WITH LOVELACE, got %s"
-            metric)
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
+            io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand
@@ -973,29 +955,23 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    metric = IDENTIFIER expected = blaster_int_expr
+    TOTAL_QUANTITY expected = blaster_int_expr
     {
       expect_keyword "ADDRESS" address_kw;
-      match String.uppercase_ascii metric with
-      | "TOTAL-QUANTITY" ->
-          (match String.uppercase_ascii io with
-           | "INPUTS" ->
-               BlasterInputsAtAddressAssetTotalQuantity
-                 (address, policy_id, asset_name, expected)
-           | "REFERENCE-INPUTS" ->
-               BlasterReferenceInputsAtAddressAssetTotalQuantity
-                 (address, policy_id, asset_name, expected)
-           | "OUTPUTS" ->
-               BlasterOutputsAtAddressAssetTotalQuantity
-                 (address, policy_id, asset_name, expected)
-           | _ ->
-               failwith (Printf.sprintf
-                 "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
-                 io))
+      match String.uppercase_ascii io with
+      | "INPUTS" ->
+          BlasterInputsAtAddressAssetTotalQuantity
+            (address, policy_id, asset_name, expected)
+      | "REFERENCE-INPUTS" ->
+          BlasterReferenceInputsAtAddressAssetTotalQuantity
+            (address, policy_id, asset_name, expected)
+      | "OUTPUTS" ->
+          BlasterOutputsAtAddressAssetTotalQuantity
+            (address, policy_id, asset_name, expected)
       | _ ->
           failwith (Printf.sprintf
-            "Expected TOTAL-QUANTITY after INPUTS/REFERENCE-INPUTS/OUTPUTS AT ADDRESS ... CONTAINING ASSET, got %s"
-            metric)
+            "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS, got %s"
+            io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
@@ -1273,20 +1249,17 @@ blaster_int_mul:
 
 blaster_int_atom:
   | op = operand { op }
-  (* No LPAREN grouping. A bare `( expr )` atom is grammatically
-     indistinguishable from CABOL's array-access operand
-     `IDENTIFIER LPAREN index-list RPAREN`: in a position like
-     `<metric> <expected>` where the metric keyword is parsed as a plain
-     IDENTIFIER (the `expect_keyword` pattern, e.g. TOTAL-QUANTITY /
-     ASSET-COUNT), `TOTAL-QUANTITY ( x )` could be either "the metric,
-     then the grouped expression `(x)`" or "an array access
-     `TOTAL-QUANTITY(x)`". Menhir reports this as an unresolvable
-     reduce/reduce conflict (`blaster_int_atom -> operand` vs
-     `separated_nonempty_list(COMMA_DELIM, operand) -> operand`, the
-     array index list). Lifting it would require promoting those metric
-     keywords from IDENTIFIER to real lexer tokens. Flat
-     left-associative arithmetic covers the common cases; for explicit
-     grouping the FUNCTION ADD-INTEGER(...) spelling remains available. *)
+  (* `( expr )` grouping. This is now unambiguous: the only theorem
+     positions that put a `blaster_int_expr` directly after a bare
+     IDENTIFIER were the metric positions (TOTAL-QUANTITY / ASSET-COUNT),
+     and those metrics are now real tokens (lexed inside theorem bodies,
+     see blaster_mode), so `<metric> ( x )` can no longer be mistaken for
+     the CABOL array-access operand `IDENTIFIER LPAREN index-list RPAREN`.
+     Every other `blaster_int_expr` position is already introduced by a
+     keyword/operator token (COUNT, IS, AFTER, BEFORE, a comparison op,
+     AT LEAST, …), so the grouping LPAREN never follows a bare IDENTIFIER
+     and the earlier reduce/reduce conflict is gone. *)
+  | LPAREN e = blaster_int_expr RPAREN { e }
 
 blaster_integer_comparison:
   | IS LESS_THAN { LessThan }
@@ -1305,14 +1278,10 @@ blaster_integer_comparison:
 blaster_contains_tail:
   | COUNT expected = blaster_int_expr
     { `Inputs expected }
-  | metric = IDENTIFIER expected = blaster_int_expr
-    {
-      match String.uppercase_ascii metric with
-      | "ASSET-COUNT" -> `MintAssetCount expected
-      | "TOTAL-QUANTITY" -> `MintTotalQuantity expected
-      | _ -> failwith (Printf.sprintf
-          "Expected ASSET-COUNT or TOTAL-QUANTITY, got %s" metric)
-    }
+  | ASSET_COUNT expected = blaster_int_expr
+    { `MintAssetCount expected }
+  | TOTAL_QUANTITY expected = blaster_int_expr
+    { `MintTotalQuantity expected }
 
 valid_kw:
   | id = IDENTIFIER { expect_keyword "VALID" id }

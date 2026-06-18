@@ -8,6 +8,13 @@ SCRIPT-PURPOSE. SPENDING.
 * `<field> IS LESS THAN <expr>` desugars to FUNCTION LT-INTEGER(...) IS
 * TRUE. Operator-less builtins (QUOTIENT/REMAINDER/MOD/LENGTH) keep the
 * FUNCTION spelling; the native and FUNCTION forms lower to identical Lean.
+*
+* `( ... )` grouping overrides the default `*`/`/` over `+`/`-`
+* precedence — `(a + b) / 2` lowers to DIVIDE-INTEGER(ADD-INTEGER(a,b), 2),
+* not a + DIVIDE-INTEGER(b, 2). Grouping is available everywhere a theorem
+* integer expression is expected (the metric keywords TOTAL-QUANTITY /
+* ASSET-COUNT are real tokens inside theorem bodies, so the grouping `(`
+* can no longer be confused with a CABOL array-access operand).
 
 DATA DIVISION.
 LINKAGE SECTION.
@@ -35,10 +42,10 @@ THEOREM NATIVE-ARITHMETIC-AND-COMPARISON-OPERANDS.
    ASSUME VALID LEDGER CONTEXT.
    IF SCRIPT ACCEPTS
       THEN TRANSACTION FEE IS LESS THAN
-           DEADLINE-TIMESTAMP / 2
-           + FUNCTION QUOTIENT-INTEGER(
-                DEADLINE-TIMESTAMP,
-                FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH))
+           (DEADLINE-TIMESTAMP
+              + FUNCTION QUOTIENT-INTEGER(
+                   DEADLINE-TIMESTAMP,
+                   FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH))) / 2
        AND VALIDITY-RANGE START IS AFTER
            FUNCTION REMAINDER-INTEGER(DEADLINE-TIMESTAMP, 97) - 1
        AND VALIDITY-RANGE END IS BEFORE
