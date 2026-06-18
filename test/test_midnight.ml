@@ -1581,6 +1581,58 @@ END CONTRACT HASH-CALL-IDENTIFIER.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
 
+let test_midnight_validate_is_cardano_only_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. VALIDATE-CARDANO-ONLY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    VALIDATE SIGNATURE OF REQUIRED-SIGNER.
+    EXIT-CIRCUIT.
+
+END CONTRACT VALIDATE-CARDANO-ONLY.
+|}
+  in
+  let program =
+    parse_source ~filename:"validate_cardano_only.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TARGET-001" ir.diagnostics
+
+let test_midnight_assert_is_cardano_only_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ASSERT-CARDANO-ONLY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 EXPECTED-VALUE PIC 9 VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    ASSERT MINTED-VALUE IS EXPECTED-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT ASSERT-CARDANO-ONLY.
+|}
+  in
+  let program = parse_source ~filename:"assert_cardano_only.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TARGET-001" ir.diagnostics
+
 let test_midnight_static_inspect_tallying_lowers _ =
   let source =
     {|
@@ -3157,6 +3209,10 @@ let suite =
          >:: test_midnight_persistent_hash_call_literal_is_diagnostic;
          "persistent hash call identifier is diagnostic"
          >:: test_midnight_persistent_hash_call_identifier_is_diagnostic;
+         "validate is Cardano-only diagnostic"
+         >:: test_midnight_validate_is_cardano_only_diagnostic;
+         "assert is Cardano-only diagnostic"
+         >:: test_midnight_assert_is_cardano_only_diagnostic;
          "static inspect tallying lowers"
          >:: test_midnight_static_inspect_tallying_lowers;
          "static inspect replacing lowers"

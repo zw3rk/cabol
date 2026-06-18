@@ -199,7 +199,9 @@ This profile uses `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` and may generate:
 Invalid generators should deliberately produce:
 
 - missing or unknown `COMPILER-TARGET`;
-- Cardano-only constructs under `MIDNIGHT-ZKIR-V1`;
+- Cardano-only constructs under `MIDNIGHT-ZKIR-V1`, including
+  `VALIDATE` and `ASSERT` cases that should report
+  `MIDNIGHT-TARGET-001`;
 - Midnight-only constructs under `CARDANO-UPLC-V3`;
 - old draft Midnight forms such as `CALL "PERSISTENT-HASH"` and
   `DISCLOSE target FROM source`;
@@ -425,7 +427,11 @@ shrunk counterexample does not become invalid syntax by accident.
 
 ## Fixed-Width and Truncation Policy
 
-Blockchain targets must not silently truncate values.
+Target-boundary values must not be silently truncated. For
+`MIDNIGHT-ZKIR-V1`, oversized entry-point arguments and witness values
+are local input/proof-setup failures before circuit execution. Cardano
+profiles may opt into the same checked-assignment property, but the
+Midnight ZK boundary is the mandatory v1 rule.
 
 For generated properties:
 
@@ -447,6 +453,10 @@ For generated properties:
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, is modeled as a checked assignment, not a truncating
   COBOL move.
+
+Properties must not express this as contract logic. A value rejected by
+the input adapter has not reached `PROCEDURE DIVISION`, so
+`REJECT-TRANSACTION` and `EXPECT REJECTS` are the wrong abstraction.
 
 Example diagnostic:
 

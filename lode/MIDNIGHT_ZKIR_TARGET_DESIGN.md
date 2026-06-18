@@ -27,6 +27,9 @@ inconsistencies:
 - PIC/USAGE remains the canonical type layer. Convenience forms such as
   `OCTET-VECTOR LENGTH 32` and `ZK-FIELD-ELEMENT` are syntax sugar that
   expands before type checking.
+- The sugar is type-preserving. It is a source shorthand for the
+  canonical CABOL storage class, not permission to reinterpret bytes as
+  scalars or scalars as bytes.
 - `OCTET-VECTOR LENGTH 32` is a fixed byte vector. It must not desugar
   to `PIC 9(78)` or otherwise become a field element by accident.
 - `ZK-FIELD-ELEMENT` is scalar-field sugar for
@@ -58,6 +61,12 @@ The design review resolved the draft inconsistencies as follows:
 | `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
 | `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
 | 100-byte input passed to `PIC X(64)` | Local circuit-input/proof-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, and no on-chain rejection. |
+
+These rows are normative for examples in this document: if an old form
+appears later, it must be in a rejected-example block or an invalid-test
+case. Positive Midnight examples should use `FUNCTION
+PERSISTENT-HASH(...)`, byte-vector declarations for hash preimages, and
+`MOVE ... WITH DISCLOSURE` for ledger writes.
 
 ## Target Names
 
@@ -131,8 +140,9 @@ The source directive is authoritative.
 The compiler must reject target-incompatible source:
 
 - `SCRIPT-PURPOSE`, Cardano linkage context records, `SELECT
-  UTXO-REFERENCE`, Cardano `ASSERT` forms, and Blaster annotations are
-  Cardano-only in v1.
+  UTXO-REFERENCE`, `VALIDATE`, Cardano `ASSERT` forms, and Blaster
+  annotations are Cardano-only in v1 and fail under `MIDNIGHT-ZKIR-V1`
+  with `MIDNIGHT-TARGET-001`.
 - `LEDGER-STORAGE`, `WITNESS-STORAGE`, `ENTRY-POINT`,
   `WITH DISCLOSURE`, `DISCLOSE`, `EXIT-CIRCUIT`, and
   `REJECT-TRANSACTION` are Midnight-only in v1.
@@ -191,6 +201,12 @@ V1 type policy:
 - Choose the spelling from the value's semantics. A hash preimage,
   public key, hash digest, or message fragment is normally a byte
   vector. A backend scalar used for field arithmetic is a field element.
+
+Desugaring must happen before type checking, and the resulting canonical
+type must be visible to later compiler phases, the property-test
+generator, and shrinkers. That prevents the testing infrastructure from
+shrinking a byte preimage as a field scalar or accepting a field element
+without a modulus check.
 
 Canonical byte-vector form:
 
@@ -849,7 +865,9 @@ Parser and validation tests:
 - unknown target fails with canonical spelling suggestions;
 - all existing corpus files declare `CARDANO-UPLC-V3`;
 - Midnight-only constructs fail under `CARDANO-UPLC-V3`;
-- Cardano-only constructs fail under `MIDNIGHT-ZKIR-V1`;
+- Cardano-only constructs fail under `MIDNIGHT-ZKIR-V1` with stable
+  target diagnostics, including `MIDNIGHT-TARGET-001` for `VALIDATE`
+  and `ASSERT`;
 - `OCTET-VECTOR` and `ZK-FIELD-ELEMENT` desugar correctly;
 - overwide literals fail with size diagnostics.
 

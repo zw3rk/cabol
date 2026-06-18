@@ -142,7 +142,11 @@ witness-tainted `IF` conditions that control public ledger writes.
 The Midnight lowerer rejects the older sketch form
 `CALL "PERSISTENT-HASH"` for deterministic hashing, and the parser /
 target design reject `DISCLOSE target FROM source` for disclosure moves.
-It also treats overwide fixed-width inputs as local
+It also rejects Cardano-only `VALIDATE` and `ASSERT` statements under
+`MIDNIGHT-ZKIR-V1` with `MIDNIGHT-TARGET-001`, because those source
+forms are tied to the Cardano V3 script context rather than Midnight
+entry-point circuits.
+Fixed-width handling treats overwide inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
 on-chain verifier rejections; an overwide `PIC X(64)` entry-point
 argument must fail before proof construction, not enter contract logic
@@ -155,11 +159,11 @@ reserved until explicit bytes-to-field conversion semantics exist.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
-runtime/list/asset `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
-`GOBACK RETURNING`, dynamic `STRING` delimiter operands and
-dynamic/non-static pointer forms, runtime or non-exact `UNSTRING`,
-per-element or dynamic table-value array modeling for `SEARCH`, and
-nested or dynamic-loop `EXIT PERFORM` with non-static exit control.
+runtime/list/asset `INSPECT`, `GOBACK RETURNING`, dynamic `STRING`
+delimiter operands and dynamic/non-static pointer forms, runtime or
+non-exact `UNSTRING`, per-element or dynamic table-value array modeling
+for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with non-static
+exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

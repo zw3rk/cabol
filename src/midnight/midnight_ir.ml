@@ -683,6 +683,12 @@ let unsupported loc construct =
   diagnostic Error loc "MIDNIGHT-LOWER-UNSUPPORTED"
     (Printf.sprintf "MIDNIGHT-ZKIR-V1 backend does not yet lower %s." construct)
 
+let cardano_only_diagnostic loc construct =
+  diagnostic Error loc "MIDNIGHT-TARGET-001"
+    (Printf.sprintf
+       "%s is Cardano/UPLC-only source and is not valid under MIDNIGHT-ZKIR-V1. Use Midnight entry-point logic, REJECT-TRANSACTION CODE, and explicit disclosure instead."
+       construct)
+
 let midnight_size_error loc name width actual exact =
   let shape =
     if exact then
@@ -2728,8 +2734,8 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | InspectReplacingStmt { target; replacing; search; replacement } ->
       lower_inspect_replacing env declarations stmt.loc target replacing search
         replacement
-  | ValidateStmt _ -> ([], [ unsupported stmt.loc "VALIDATE" ])
-  | AssertStmt _ -> ([], [ unsupported stmt.loc "ASSERT" ])
+  | ValidateStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "VALIDATE" ])
+  | AssertStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "ASSERT" ])
   | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])
   | GobackStmt (Some _value) -> ([], [ goback_returning_diagnostic stmt.loc ])
   | StringStmt string_stmt ->
