@@ -2840,6 +2840,20 @@ type dynamic_loop_runtime_string_piece_option = {
   dynamic_runtime_piece_full_source : bool;
 }
 
+type dynamic_loop_string_pointer_context = {
+  dynamic_pointer_name : string;
+  dynamic_pointer_decl : declaration;
+  dynamic_pointer_expr : expression;
+  dynamic_pointer_static_start : int option;
+}
+
+type dynamic_loop_string_pointer_case = {
+  dynamic_pointer_case_condition : string;
+  dynamic_pointer_case_target_expr : expression;
+  dynamic_pointer_case_width : int;
+  dynamic_pointer_case_needs_target : bool;
+}
+
 let dynamic_loop_fixed_bytes_width_of_operand declarations = function
   | OpLiteral lit -> Some (String.length lit)
   | op -> (
@@ -3127,12 +3141,400 @@ let dynamic_loop_runtime_string_has_private_piece combos =
     (List.exists (fun option -> option.dynamic_runtime_piece_private))
     combos
 
+let dynamic_loop_runtime_string_combo_width combo =
+  combo
+  |> List.fold_left
+       (fun total option -> total + option.dynamic_runtime_piece_width)
+       0
+
+let dynamic_loop_runtime_string_combinations_up_to max_width options_by_source =
+  let rec loop remaining = function
+    | [] -> [ [] ]
+    | options :: rest ->
+        options
+        |> List.concat_map (fun option ->
+             if option.dynamic_runtime_piece_width > remaining then []
+             else
+               loop (remaining - option.dynamic_runtime_piece_width) rest
+               |> List.map (fun combo -> option :: combo))
+  in
+  loop max_width options_by_source
+
 let dynamic_loop_runtime_string_delimiter_size_diagnostic loc sources target
     target_width =
   diagnostic Error loc "MIDNIGHT-SIZE-001"
     (Printf.sprintf
        "STRING runtime delimiter result for %s requires exactly %d bytes, but the bounded delimiter combinations in %s cannot produce that width. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
        target target_width (dynamic_loop_show_string_statement sources target))
+
+let dynamic_loop_string_pointer_size_diagnostic loc pointer_name target_width
+    combo_width =
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "STRING POINTER %s writes %d bytes into a %d-byte target. MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values."
+       pointer_name combo_width target_width)
+
+let validate_dynamic_loop_string_pointer_context env declarations loc
+    pointer_name =
+  match find_decl declarations pointer_name with
+  | None ->
+      ( None,
+        [
+          string_pointer_diagnostic loc pointer_name
+            "the pointer data item is not declared";
+        ] )
+  | Some pointer_decl ->
+      let pointer_kind =
+        kind_of_compact_type pointer_decl.value_type.compact_type
+      in
+      let kind_diags =
+        match pointer_kind with
+        | KindUint -> []
+        | _ ->
+            [
+              string_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be numeric, but %s has Compact type %s"
+                   pointer_decl.source_name
+                   pointer_decl.value_type.compact_type);
+            ]
+      in
+      let storage_diags =
+        match pointer_decl.storage with
+        | Working -> []
+        | _ ->
+            [
+              string_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be a WORKING-STORAGE item, but %s is %s storage"
+                   pointer_decl.source_name
+                   (storage_to_string pointer_decl.storage));
+            ]
+      in
+      let current_diags =
+        if
+          pointer_decl.storage = Working
+          && Hashtbl.mem env.assigned_values pointer_decl.compact_name
+        then []
+        else
+          [
+            string_pointer_diagnostic loc pointer_name
+              "the pointer needs a current local value before it can be conditionally updated in a bounded dynamic loop";
+          ]
+      in
+      let static_start = static_integer_value_of_decl env pointer_decl in
+      let static_diags =
+        match static_start with
+        | Some value when value < 1 ->
+            [
+              string_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer value must be at least 1, but is %d"
+                   value);
+            ]
+        | _ -> []
+      in
+      let diags = kind_diags @ storage_diags @ current_diags @ static_diags in
+      if diags <> [] then (None, diags)
+      else
+        ( Some
+            {
+              dynamic_pointer_name = pointer_name;
+              dynamic_pointer_decl = pointer_decl;
+              dynamic_pointer_expr =
+                expression_of_operand declarations (OpIdentifier pointer_name);
+              dynamic_pointer_static_start = static_start;
+            },
+          [] )
+
+let dynamic_loop_string_pointer_rewrite_expression target_expr target_width
+    replacement_expr replacement_width start =
+  if replacement_width = target_width && start = 1 then replacement_expr
+  else if replacement_width = 0 then target_expr
+  else
+    let offset = start - 1 in
+    let slice_piece offset width =
+      if width <= 0 then None
+      else
+        Some
+          (dynamic_loop_runtime_slice_expression target_expr offset width, width)
+    in
+    dynamic_loop_string_concat_expression
+      (Printf.sprintf "STRING POINTER %s at %d" target_expr.source start)
+      (List.filter_map
+         (fun x -> x)
+         [
+           Option.map
+             (fun (expr, width) -> (expr, width, false))
+             (slice_piece 0 offset);
+           Some (replacement_expr, replacement_width, false);
+           Option.map
+             (fun (expr, width) -> (expr, width, false))
+             (slice_piece (offset + replacement_width)
+                (target_width - offset - replacement_width));
+         ])
+
+let dynamic_loop_string_pointer_cases pointer target_expr target_width combos =
+  let case_for_start combo combo_width start =
+    let condition =
+      match pointer.dynamic_pointer_static_start with
+      | Some _ -> dynamic_loop_runtime_string_combo_condition combo
+      | None ->
+          dynamic_loop_and_compact
+            [
+              dynamic_loop_runtime_string_combo_condition combo;
+              Printf.sprintf "%s == %d" pointer.dynamic_pointer_expr.compact
+                start;
+            ]
+    in
+    let replacement =
+      dynamic_loop_runtime_string_combo_expression
+        (Printf.sprintf "STRING POINTER replacement for %s" target_expr.source)
+        combo
+    in
+    {
+      dynamic_pointer_case_condition = condition;
+      dynamic_pointer_case_target_expr =
+        dynamic_loop_string_pointer_rewrite_expression target_expr target_width
+          replacement combo_width start;
+      dynamic_pointer_case_width = combo_width;
+      dynamic_pointer_case_needs_target =
+        not (combo_width = target_width && start = 1);
+    }
+  in
+  combos
+  |> List.concat_map (fun combo ->
+       let combo_width = dynamic_loop_runtime_string_combo_width combo in
+       let max_start = target_width - combo_width + 1 in
+       if max_start < 1 then []
+       else
+         match pointer.dynamic_pointer_static_start with
+         | Some start ->
+             if start <= max_start then [ case_for_start combo combo_width start ]
+             else []
+         | None ->
+             dynamic_loop_int_range 1 max_start
+             |> List.map (case_for_start combo combo_width))
+
+let dynamic_loop_string_pointer_valid_combos pointer target_width combos =
+  combos
+  |> List.filter (fun combo ->
+       let combo_width = dynamic_loop_runtime_string_combo_width combo in
+       let max_start = target_width - combo_width + 1 in
+       max_start >= 1
+       &&
+       match pointer.dynamic_pointer_static_start with
+       | Some start -> start <= max_start
+       | None -> true)
+
+let dynamic_loop_string_select_pointer_target source cases =
+  match cases with
+  | [] -> expression source "Bytes[]"
+  | [ case ] -> case.dynamic_pointer_case_target_expr
+  | _ ->
+      let rec choose = function
+        | [] -> expression source "Bytes[]"
+        | [ case ] -> case.dynamic_pointer_case_target_expr
+        | case :: rest ->
+            let fallback = choose rest in
+            expression source
+              (Printf.sprintf "(%s ? %s : %s)"
+                 case.dynamic_pointer_case_condition
+                 case.dynamic_pointer_case_target_expr.compact fallback.compact)
+      in
+      choose cases
+
+let dynamic_loop_string_pointer_next_expression pointer combos =
+  let next_for_combo combo =
+    let width = dynamic_loop_runtime_string_combo_width combo in
+    let next =
+      match pointer.dynamic_pointer_static_start with
+      | Some start -> string_of_int (start + width)
+      | None ->
+          if width = 0 then pointer.dynamic_pointer_expr.compact
+          else
+            Printf.sprintf "(%s + %d)" pointer.dynamic_pointer_expr.compact
+              width
+    in
+    (dynamic_loop_runtime_string_combo_condition combo, next)
+  in
+  let rec choose = function
+    | [] -> pointer.dynamic_pointer_expr.compact
+    | [ (_condition, next) ] -> next
+    | (condition, next) :: rest ->
+        Printf.sprintf "(%s ? %s : %s)" condition next (choose rest)
+  in
+  let compact = combos |> List.map next_for_combo |> choose in
+  expression
+    (Printf.sprintf "STRING POINTER %s next" pointer.dynamic_pointer_name)
+    compact
+
+let dynamic_loop_string_pointer_delimiter_guard loc active pointer target combos =
+  let valid =
+    combos
+    |> List.map dynamic_loop_runtime_string_combo_condition
+    |> dynamic_loop_or_compact
+  in
+  if String.equal valid "true" then []
+  else
+    [
+      If
+        {
+          condition =
+            expression
+              (Printf.sprintf
+                 "active STRING runtime delimiter pointer-safe check for %s"
+                 target)
+              (Printf.sprintf "(%s && %s)" active.compact
+                 (dynamic_loop_not_compact valid));
+          then_body =
+            [
+              Reject
+                {
+                  code = "STRING-DELIMITER-RANGE";
+                  reason =
+                    Some
+                      (Printf.sprintf
+                         "STRING runtime delimiters must fit %s at POINTER %s"
+                         target pointer.dynamic_pointer_name);
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+
+let dynamic_loop_string_pointer_guard loc active pointer cases =
+  match pointer.dynamic_pointer_static_start with
+  | Some _ -> []
+  | None ->
+      let valid =
+        cases
+        |> List.map (fun case -> case.dynamic_pointer_case_condition)
+        |> dynamic_loop_or_compact
+      in
+      if String.equal valid "true" then []
+      else
+        [
+          If
+            {
+              condition =
+                expression
+                  (Printf.sprintf
+                     "active STRING POINTER %s runtime delimiter range check"
+                     pointer.dynamic_pointer_name)
+                  (Printf.sprintf "(%s && %s)" active.compact
+                     (dynamic_loop_not_compact valid));
+              then_body =
+                [
+                  Reject
+                    {
+                      code = "STRING-POINTER-RANGE";
+                      reason =
+                        Some
+                          (Printf.sprintf
+                             "STRING POINTER %s must fit the selected STRING width"
+                             pointer.dynamic_pointer_name);
+                      loc;
+                    };
+                ];
+              else_body = [];
+              loc;
+            };
+        ]
+
+let lower_dynamic_loop_string_pointer_statement loop_diagnostic env declarations
+    loc active sources target target_width target_type_diags current_target_diags
+    disclosure_diags pointer_name =
+  let pointer, pointer_diags =
+    validate_dynamic_loop_string_pointer_context env declarations loc pointer_name
+  in
+  let option_results =
+    sources
+    |> List.map (dynamic_loop_runtime_string_piece_options env declarations loc)
+  in
+  let option_lists =
+    option_results |> List.map fst |> dynamic_loop_collect_options
+  in
+  let diagnostics =
+    target_type_diags @ current_target_diags @ pointer_diags
+    @ List.concat_map snd option_results
+    @ disclosure_diags
+  in
+  match (target_width, option_lists, pointer, diagnostics) with
+  | _, _, _, _ when diagnostics <> [] -> Some ([], diagnostics)
+  | Some target_width, Some option_lists, Some pointer, [] ->
+      let combos =
+        dynamic_loop_runtime_string_combinations_up_to target_width option_lists
+      in
+      let valid_combos =
+        dynamic_loop_string_pointer_valid_combos pointer target_width combos
+      in
+      let cases =
+        dynamic_loop_string_pointer_cases pointer
+          (expression_of_operand declarations (OpIdentifier target))
+          target_width valid_combos
+      in
+      if cases = [] then
+        let max_width =
+          combos
+          |> List.fold_left
+               (fun acc combo ->
+                 max acc (dynamic_loop_runtime_string_combo_width combo))
+               0
+        in
+        Some
+          ( [],
+            [
+              dynamic_loop_string_pointer_size_diagnostic loc pointer_name
+                target_width max_width;
+            ] )
+      else
+        let output =
+          dynamic_loop_string_select_pointer_target
+            (dynamic_loop_show_string_statement sources target)
+            cases
+        in
+        let pointer_next =
+          dynamic_loop_string_pointer_next_expression pointer valid_combos
+        in
+        let needs_target =
+          List.exists
+            (fun case -> case.dynamic_pointer_case_needs_target)
+            cases
+        in
+        let source_private =
+          dynamic_loop_runtime_string_has_private_piece valid_combos
+          ||
+          (pointer.dynamic_pointer_static_start = None
+          && operand_is_private env declarations
+               (OpIdentifier pointer.dynamic_pointer_name))
+          ||
+          (needs_target
+          && operand_is_private env declarations (OpIdentifier target))
+        in
+        if source_private then mark_private env declarations target;
+        if
+          source_private
+          || operand_is_private env declarations
+               (OpIdentifier pointer.dynamic_pointer_name)
+        then mark_private env declarations pointer.dynamic_pointer_name;
+        let target_assign, target_diags =
+          dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+            active (OpIdentifier target) output
+        in
+        let pointer_assign, pointer_assign_diags =
+          dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+            active (OpIdentifier pointer.dynamic_pointer_name) pointer_next
+        in
+        Some
+          ( dynamic_loop_string_pointer_delimiter_guard loc active pointer target
+              valid_combos
+            @ dynamic_loop_string_pointer_guard loc active pointer cases
+            @ target_assign @ pointer_assign,
+            target_diags @ pointer_assign_diags )
+  | _ -> Some ([], diagnostics)
 
 let lower_dynamic_loop_runtime_string_delimiter_statement loop_diagnostic env
     declarations loc active sources target string_pointer target_width
@@ -3215,13 +3617,7 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
   let pointer_diags =
     match string_pointer with
     | None -> []
-    | Some pointer ->
-        [
-          loop_diagnostic loc
-            (Printf.sprintf
-               "STRING WITH POINTER %s is not supported in a bounded dynamic loop body yet"
-               pointer);
-        ]
+    | Some _ -> []
   in
   let current_target_diags =
     match target_decl with
@@ -3238,6 +3634,16 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
         ]
     | _ -> []
   in
+  (match string_pointer with
+  | Some pointer ->
+      lower_dynamic_loop_string_pointer_statement loop_diagnostic env
+        declarations loc active sources target target_width target_type_diags
+        current_target_diags (disclosure_diagnostics loc target_decl false)
+        pointer
+  | None -> None)
+  |> function
+  | Some result -> result
+  | None -> (
   match
     lower_dynamic_loop_runtime_string_delimiter_statement loop_diagnostic env
       declarations loc active sources target string_pointer target_width
@@ -3282,7 +3688,7 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
         in
         dynamic_loop_conditional_assign loop_diagnostic env declarations loc
           active target_operand rhs
-  | _ -> ([], diagnostics)
+  | _ -> ([], diagnostics))
 
 let dynamic_loop_fixed_nonempty_bytes_operand declarations loc op role =
   match kind_of_operand declarations op with

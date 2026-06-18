@@ -1465,11 +1465,13 @@ Backend tests:
 - inside bounded dynamic `PERFORM VARYING` and `PERFORM UNTIL` bodies,
   exact-width `STRING ... DELIMITED BY SIZE` assignments and fixed-width
   runtime delimiter scans lower as active-guarded local assignments when
-  the target has a current local fallback value. Runtime delimiter
-  scans emit an active-guarded `STRING-DELIMITER-RANGE` assertion so
-  inactive unroll slots do not reject. `STRING WITH POINTER` remains
-  outside the bounded dynamic body subset until pointer updates and
-  target preservation are active-aware;
+  the target has a current local fallback value. `STRING WITH POINTER`
+  lowers in those same bodies when the pointer is a local numeric field
+  with a current local fallback value and every selected write width can
+  fit the target. Runtime delimiter scans emit an active-guarded
+  `STRING-DELIMITER-RANGE` assertion, runtime pointer starts emit an
+  active-guarded `STRING-POINTER-RANGE` assertion, and inactive unroll
+  slots preserve both target and pointer values;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments and lowers runtime
   fixed-byte source or delimiter scans by asserting the delimiter

@@ -185,7 +185,11 @@ The first generated subset should be deliberately small:
   a current local fallback value, fixed-width runtime
   `STRING DELIMITED BY operand` local byte assignments whose finite
   delimiter-position combinations exactly fill the target and whose
-  target has a current local fallback value, fixed-byte `INSPECT TALLYING` local
+  target has a current local fallback value, fixed-width
+  `STRING ... WITH POINTER` local byte and pointer assignments whose
+  selected write widths fit the target, whose target and pointer have
+  current local fallback values, and whose runtime delimiter and pointer
+  assertions are active-guarded, fixed-byte `INSPECT TALLYING` local
   counter assignments whose counter has a current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
@@ -210,7 +214,11 @@ The first generated subset should be deliberately small:
   a current local fallback value, fixed-width runtime
   `STRING DELIMITED BY operand` local byte assignments whose finite
   delimiter-position combinations exactly fill the target and whose
-  target has a current local fallback value, fixed-byte `INSPECT TALLYING` local
+  target has a current local fallback value, fixed-width
+  `STRING ... WITH POINTER` local byte and pointer assignments whose
+  selected write widths fit the target, whose target and pointer have
+  current local fallback values, and whose runtime delimiter and pointer
+  assertions are active-guarded, fixed-byte `INSPECT TALLYING` local
   counter assignments whose counter has a current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
@@ -426,10 +434,10 @@ Invalid generators should deliberately produce:
   cannot exactly fill the target when no `STRING POINTER` is present,
   pointer-combined runtime delimiter widths that cannot fit the target,
   partial runtime/non-static pointer writes whose target has no current
-  local byte value, `WITH POINTER` `STRING` forms inside bounded dynamic
-  loops, and bounded-dynamic-loop runtime delimiter forms whose finite
-  prefix combinations cannot exactly fill the target or whose target
-  has no current local fallback value under `MIDNIGHT-ZKIR-V1`;
+  local byte value, and bounded-dynamic-loop runtime delimiter or
+  pointer forms whose finite prefix/write combinations cannot fit the
+  target or whose target/pointer has no current local fallback value
+  under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
   targets, pointer-bearing non-exact runtime scans, unknown-width
   runtime scans, runtime/nonlocal pointer values outside the exact

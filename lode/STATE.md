@@ -2,7 +2,7 @@
 
 > Last updated: 2026-06-19 (Midnight bounded dynamic loops now cover
 > deterministic data-constr CALL, fixed-width STRING including
-> active-aware runtime delimiter scans, and fixed-byte
+> active-aware runtime delimiter scans and STRING WITH POINTER, and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -131,9 +131,12 @@ delimiter-position combinations exactly fill the target and the target
 has a current local fallback value; their local
 `STRING-DELIMITER-RANGE` assertion is guarded by the loop active flag so
 inactive unroll slots do not fail the proof. `STRING WITH POINTER`
-inside bounded dynamic loops remains a diagnostic until pointer
-updates, target preservation, and delimiter assertions are all made
-active-aware together. Fixed-byte
+inside bounded dynamic loops lowers in the same fixed-width subset when
+the pointer is a local numeric field with a current local fallback value.
+The lowerer emits active-guarded target and pointer assignments,
+active-guarded runtime pointer range assertions, and active-guarded runtime
+delimiter assertions; partial writes preserve bytes from the current
+local target value. Fixed-byte
 `INSPECT target TALLYING counter FOR [ALL] needle` lowers in bounded
 dynamic loops as an active-guarded local counter assignment when the
 counter has a current local fallback value. Fixed-byte
@@ -425,10 +428,10 @@ deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
 materialization model), external list/asset `INSPECT`, unknown-width
-`STRING` delimiter scans, `STRING WITH POINTER` inside bounded dynamic
-loops, runtime delimiter scans inside bounded dynamic loops whose
-finite prefix combinations cannot exactly fill the target or whose
-target has no current local fallback value, unknown-width `UNSTRING`
+`STRING` delimiter scans, bounded-dynamic-loop runtime delimiter or
+pointer combinations whose finite prefix/write widths cannot fit the
+target or whose target/pointer has no current local fallback value,
+unknown-width `UNSTRING`
 sources/delimiters, non-exact pointer-bearing `UNSTRING` splits,
 dynamic table-value array
 modeling for `SEARCH` when table values are not materializable as
