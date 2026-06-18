@@ -1482,7 +1482,7 @@ let string_width_diagnostic loc target_name expected actual =
 
 let unstring_static_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-UNSTRING-001"
-    "UNSTRING under MIDNIGHT-ZKIR-V1 currently lowers only exact static byte sources with exactly one non-empty static byte delimiter; runtime delimiter scans remain unsupported."
+    "UNSTRING under MIDNIGHT-ZKIR-V1 requires one non-empty fixed-width byte delimiter and fixed-width byte sources/targets so delimiter positions can be checked before assigning slices."
 
 let unstring_target_count_diagnostic loc expected actual =
   diagnostic Error loc "MIDNIGHT-UNSTRING-002"
@@ -3690,6 +3690,372 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
           active target_operand rhs
   | _ -> ([], diagnostics))
 
+type dynamic_loop_unstring_target = {
+  dynamic_unstring_target_name : string;
+  dynamic_unstring_target_decl : declaration option;
+  dynamic_unstring_target_width : int option;
+  dynamic_unstring_target_diags : diagnostic list;
+}
+
+let dynamic_loop_unstring_size_diagnostic loc source_width expected_width
+    target_count =
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "UNSTRING fixed-width runtime split has %d source bytes, but the %d targets and delimiters require at least %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       source_width target_count expected_width)
+
+let dynamic_loop_unstring_target loop_diagnostic env declarations loc target =
+  let target_operand = OpIdentifier target in
+  let target_decl = decl_of_operand declarations target_operand in
+  let target_width =
+    match target_decl with
+    | Some decl -> bytes_width decl.value_type.compact_type
+    | None -> None
+  in
+  let type_diags =
+    match (target_decl, target_width) with
+    | Some _, Some _ -> []
+    | Some decl, None ->
+        [ unstring_target_type_diagnostic loc target decl.value_type.compact_type ]
+    | None, _ ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf "UNSTRING target %s is not declared" target);
+        ]
+  in
+  let current_diags =
+    match target_decl with
+    | Some decl
+      when decl.storage = Working
+           && Hashtbl.mem env.assigned_values decl.compact_name ->
+        []
+    | Some decl when decl.storage = Working ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "UNSTRING target %s needs a current local value before it can be conditionally updated in a bounded dynamic loop"
+               decl.source_name);
+        ]
+    | Some decl ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "UNSTRING target %s is %s storage, not WORKING-STORAGE"
+               decl.source_name (storage_to_string decl.storage));
+        ]
+    | None -> []
+  in
+  {
+    dynamic_unstring_target_name = target;
+    dynamic_unstring_target_decl = target_decl;
+    dynamic_unstring_target_width = target_width;
+    dynamic_unstring_target_diags =
+      type_diags @ current_diags @ disclosure_diagnostics loc target_decl false;
+  }
+
+let dynamic_loop_unstring_tallying loop_diagnostic env declarations loc =
+  function
+  | None -> (None, [])
+  | Some counter -> (
+      match find_decl declarations counter with
+      | None ->
+          ( None,
+            [
+              unstring_tallying_diagnostic loc counter
+                "the counter data item is not declared";
+            ] )
+      | Some counter_decl ->
+          let counter_kind =
+            kind_of_compact_type counter_decl.value_type.compact_type
+          in
+          let kind_diags =
+            match counter_kind with
+            | KindUint -> []
+            | _ ->
+                [
+                  unstring_tallying_diagnostic loc counter
+                    (Printf.sprintf
+                       "the counter must be numeric, but %s has Compact type %s"
+                       counter_decl.source_name
+                       counter_decl.value_type.compact_type);
+                ]
+          in
+          let storage_diags =
+            match counter_decl.storage with
+            | Working -> []
+            | _ ->
+                [
+                  unstring_tallying_diagnostic loc counter
+                    (Printf.sprintf
+                       "the counter must be a WORKING-STORAGE item, but %s is %s storage"
+                       counter_decl.source_name
+                       (storage_to_string counter_decl.storage));
+                ]
+          in
+          let current_diags =
+            if
+              counter_decl.storage = Working
+              && Hashtbl.mem env.assigned_values counter_decl.compact_name
+            then []
+            else if counter_decl.storage = Working then
+              [
+                loop_diagnostic loc
+                  (Printf.sprintf
+                     "UNSTRING TALLYING counter %s needs a current local value before it can be conditionally updated in a bounded dynamic loop"
+                     counter_decl.source_name);
+              ]
+            else []
+          in
+          let diags = kind_diags @ storage_diags @ current_diags in
+          if diags = [] then (Some (counter, counter_decl), []) else (None, diags))
+
+let dynamic_loop_unstring_required_delimiters source_expr delimiter_expr
+    delimiter_width source_offset target_widths =
+  let rec loop acc current_offset = function
+    | [] | [ _ ] -> List.rev acc
+    | width :: rest ->
+        let delimiter_offset = current_offset + width in
+        let match_expr =
+          dynamic_loop_delimiter_match_expr source_expr delimiter_expr
+            delimiter_width delimiter_offset
+        in
+        loop
+          ((delimiter_offset, match_expr) :: acc)
+          (delimiter_offset + delimiter_width)
+          rest
+  in
+  loop [] source_offset target_widths
+
+let dynamic_loop_unstring_forbidden_delimiter_tests source_expr delimiter_expr
+    delimiter_width source_width source_offset target_widths =
+  let match_at offset =
+    dynamic_loop_delimiter_match_expr source_expr delimiter_expr delimiter_width
+      offset
+  in
+  let valid_last_start = source_width - delimiter_width in
+  let rec loop acc current_offset = function
+    | [] -> List.rev acc
+    | [ width ] ->
+        let piece_end = current_offset + width in
+        let last_start = min valid_last_start (piece_end - 1) in
+        let tests =
+          dynamic_loop_int_range current_offset last_start |> List.map match_at
+        in
+        List.rev_append tests acc |> List.rev
+    | width :: rest ->
+        let delimiter_offset = current_offset + width in
+        let last_start = min valid_last_start (delimiter_offset - 1) in
+        let tests =
+          dynamic_loop_int_range current_offset last_start |> List.map match_at
+        in
+        loop (List.rev_append tests acc)
+          (delimiter_offset + delimiter_width)
+          rest
+  in
+  loop [] source_offset target_widths
+
+let dynamic_loop_unstring_invalid_delimiter_condition source_expr delimiter_expr
+    delimiter_width source_width source_offset target_widths =
+  let required =
+    dynamic_loop_unstring_required_delimiters source_expr delimiter_expr
+      delimiter_width source_offset target_widths
+  in
+  let missing_required =
+    required
+    |> List.map (fun (_offset, expr) -> Printf.sprintf "!(%s)" expr)
+  in
+  let forbidden =
+    dynamic_loop_unstring_forbidden_delimiter_tests source_expr delimiter_expr
+      delimiter_width source_width source_offset target_widths
+  in
+  missing_required @ forbidden |> dynamic_loop_or_compact
+
+let dynamic_loop_unstring_delimiter_guard loc active source_expr delimiter_expr
+    delimiter delimiter_width source_width target_widths =
+  let invalid =
+    dynamic_loop_unstring_invalid_delimiter_condition source_expr delimiter_expr
+      delimiter_width source_width 0 target_widths
+  in
+  if String.equal invalid "false" then []
+  else
+    [
+      If
+        {
+          condition =
+            expression
+              (Printf.sprintf "active UNSTRING delimiter %s check"
+                 (Cabol_common.Ast_pp.show_operand delimiter))
+              (Printf.sprintf "(%s && %s)" active.compact invalid);
+          then_body =
+            [
+              Reject
+                {
+                  code = "UNSTRING-DELIMITER-RANGE";
+                  reason =
+                    Some
+                      (Printf.sprintf
+                         "UNSTRING delimiter %s must split the source into the declared fixed-width targets"
+                         (Cabol_common.Ast_pp.show_operand delimiter));
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+
+let dynamic_loop_unstring_target_exprs source_expr delimiter_width target_widths =
+  let rec loop acc current_offset = function
+    | [] -> List.rev acc
+    | width :: rest ->
+        let expr =
+          dynamic_loop_runtime_slice_expression source_expr current_offset width
+        in
+        loop (expr :: acc) (current_offset + width + delimiter_width) rest
+  in
+  loop [] 0 target_widths
+
+let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
+    active { source; delimiters; targets; unstring_pointer; tallying } =
+  match unstring_pointer with
+  | Some pointer ->
+      ( [],
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "UNSTRING WITH POINTER %s is not supported in a bounded dynamic loop body yet; move the pointer-driven split outside the loop or make the loop statically bounded"
+               pointer);
+        ] )
+  | None -> (
+      match delimiters with
+      | [ delimiter ] ->
+          let source_width =
+            dynamic_loop_fixed_bytes_width_of_operand declarations source
+          in
+          let delimiter_width =
+            dynamic_loop_fixed_bytes_width_of_operand declarations delimiter
+          in
+          let source_diags =
+            validate_operand_intrinsics loc source
+            @ validate_operand_maps declarations loc source
+            @
+            match source_width with
+            | Some _ -> []
+            | None -> [ unstring_static_diagnostic loc ]
+          in
+          let delimiter_diags =
+            validate_operand_intrinsics loc delimiter
+            @ validate_operand_maps declarations loc delimiter
+            @
+            match delimiter_width with
+            | Some width when width > 0 -> []
+            | Some _ | None -> [ unstring_static_diagnostic loc ]
+          in
+          let target_diags =
+            if targets = [] then
+              [
+                loop_diagnostic loc
+                  "UNSTRING in a bounded dynamic loop body requires at least one target";
+              ]
+            else []
+          in
+          let target_results =
+            targets
+            |> List.map
+                 (dynamic_loop_unstring_target loop_diagnostic env declarations
+                    loc)
+          in
+          let target_widths =
+            target_results
+            |> List.map (fun result -> result.dynamic_unstring_target_width)
+            |> dynamic_loop_collect_options
+          in
+          let tallying_result, tallying_diags =
+            dynamic_loop_unstring_tallying loop_diagnostic env declarations loc
+              tallying
+          in
+          let diagnostics =
+            source_diags @ delimiter_diags @ target_diags
+            @ List.concat_map
+                (fun result -> result.dynamic_unstring_target_diags)
+                target_results
+            @ tallying_diags
+          in
+          if diagnostics <> [] then ([], diagnostics)
+          else (
+            match (source_width, delimiter_width, target_widths) with
+            | Some source_width, Some delimiter_width, Some widths ->
+                let expected_width =
+                  List.fold_left ( + ) 0 widths
+                  + ((List.length widths - 1) * delimiter_width)
+                in
+                if source_width < expected_width then
+                  ( [],
+                    [
+                      dynamic_loop_unstring_size_diagnostic loc source_width
+                        expected_width (List.length widths);
+                    ] )
+                else
+                  let source_expr =
+                    expression_of_operand_with_type declarations
+                      (Printf.sprintf "Bytes<%d>" source_width)
+                      source
+                  in
+                  let delimiter_expr =
+                    expression_of_operand_with_type declarations
+                      (Printf.sprintf "Bytes<%d>" delimiter_width)
+                      delimiter
+                  in
+                  let source_private =
+                    operand_is_private env declarations source
+                    || operand_is_private env declarations delimiter
+                  in
+                  if source_private then
+                    target_results
+                    |> List.iter (fun result ->
+                           mark_private env declarations
+                             result.dynamic_unstring_target_name);
+                  let target_exprs =
+                    dynamic_loop_unstring_target_exprs source_expr
+                      delimiter_width widths
+                  in
+                  let target_assigns =
+                    List.combine target_results target_exprs
+                    |> List.map (fun (result, expr) ->
+                         dynamic_loop_conditional_assign loop_diagnostic env
+                           declarations loc active
+                           (OpIdentifier result.dynamic_unstring_target_name)
+                           expr)
+                  in
+                  let target_stmts, target_assign_diags =
+                    target_assigns
+                    |> List.fold_left
+                         (fun (acc_stmts, acc_diags) (stmts, diags) ->
+                           (acc_stmts @ stmts, acc_diags @ diags))
+                         ([], [])
+                  in
+                  let tallying_stmts, tallying_assign_diags =
+                    match tallying_result with
+                    | None -> ([], [])
+                    | Some (counter, _counter_decl) ->
+                        if source_private then mark_private env declarations counter;
+                        dynamic_loop_conditional_assign loop_diagnostic env
+                          declarations loc active (OpIdentifier counter)
+                          (expression_of_operand declarations
+                             (OpInteger (List.length widths)))
+                  in
+                  ( dynamic_loop_unstring_delimiter_guard loc active source_expr
+                      delimiter_expr delimiter delimiter_width source_width widths
+                    @ target_stmts @ tallying_stmts,
+                    target_assign_diags @ tallying_assign_diags )
+            | _ -> ([], diagnostics))
+      | _ ->
+          ( [],
+            [
+              loop_diagnostic loc
+                "UNSTRING in a bounded dynamic loop body requires exactly one delimiter";
+            ] ))
+
 let dynamic_loop_fixed_nonempty_bytes_operand declarations loc op role =
   match kind_of_operand declarations op with
   | KindBytes (Some width) when width > 0 ->
@@ -4523,6 +4889,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let stmts, diags =
         lower_dynamic_loop_string_statement loop_diagnostic env declarations
           stmt.loc active string_stmt
+      in
+      dynamic_loop_body_result stmts diags active
+  | UnstringStmt unstring_stmt ->
+      let stmts, diags =
+        lower_dynamic_loop_unstring_statement loop_diagnostic env declarations
+          stmt.loc active unstring_stmt
       in
       dynamic_loop_body_result stmts diags active
   | InspectStmt { target; tallying; for_what } ->

@@ -1391,9 +1391,11 @@ Backend tests:
   deterministic Data-destructuring `CALL "data-constr-*"` assignments
   with `RETURNING` targets and literal field indexes through active
   guards, lower exact-width `STRING ... DELIMITED BY SIZE` local byte
-  assignments through active guards, lower fixed-byte `INSPECT TALLYING`
-  local counter assignments through active guards, lower fixed-byte
-  `INSPECT REPLACING` local byte assignments through active guards,
+  assignments through active guards, lower fixed-width `UNSTRING` local
+  byte assignments without `WITH POINTER` through active guards, lower
+  fixed-byte `INSPECT TALLYING` local counter assignments through active
+  guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
+  through active guards,
   lower
   active-guarded `REJECT-TRANSACTION` statements, lower public runtime
   `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches by
@@ -1412,9 +1414,11 @@ Backend tests:
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes through active guards,
   lower exact-width `STRING ... DELIMITED BY SIZE` local byte
-  assignments through active guards, lower fixed-byte `INSPECT TALLYING`
-  local counter assignments through active guards, lower fixed-byte
-  `INSPECT REPLACING` local byte assignments through active guards,
+  assignments through active guards, lower fixed-width `UNSTRING` local
+  byte assignments without `WITH POINTER` through active guards, lower
+  fixed-byte `INSPECT TALLYING` local counter assignments through active
+  guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
+  through active guards,
   lower active-guarded `REJECT-TRANSACTION` statements, lower public
   runtime `IF`, ordinary
   `EVALUATE`, and `EVALUATE MATCHING` branches over those same effects,
@@ -1471,7 +1475,13 @@ Backend tests:
   fit the target. Runtime delimiter scans emit an active-guarded
   `STRING-DELIMITER-RANGE` assertion, runtime pointer starts emit an
   active-guarded `STRING-POINTER-RANGE` assertion, and inactive unroll
-  slots preserve both target and pointer values;
+  slots preserve both target and pointer values. Fixed-width `UNSTRING`
+  with one non-empty fixed-width delimiter and no `WITH POINTER` also
+  lowers in those bodies as active-guarded local byte assignments, may
+  leave trailing source bytes after the last declared target, emits an
+  active-guarded `UNSTRING-DELIMITER-RANGE` assertion, optionally
+  updates a local numeric `TALLYING` counter, and requires every
+  target/counter to have a current local fallback value;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments and lowers runtime
   fixed-byte source or delimiter scans by asserting the delimiter
@@ -1485,6 +1495,11 @@ Backend tests:
   count mismatches, width mismatches, non-byte targets, unknown-width
   runtime scans, nonlocal pointer/counter fields, and direct ledger
   targets without disclosure semantics;
+- bounded dynamic `UNSTRING WITH POINTER` remains deferred because
+  repeated active iterations can advance the pointer beyond the source;
+  it is rejected with a specific `MIDNIGHT-PERFORM-004` diagnostic until
+  the loop semantics specify whether pointer exhaustion is an error,
+  loop exit, or explicitly handled condition;
 - fixed-byte `INSPECT TALLYING` lowers to a checked counter assignment,
   folding to a literal when target and needle are statically known and
   otherwise rendering bounded `slice<N>(target, index)` tests for

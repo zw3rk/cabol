@@ -7290,6 +7290,128 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-UNINITIALIZED-TARGET.
     "needs a current local value before it can be conditionally updated"
     messages
 
+let test_midnight_perform_varying_dynamic_unstring_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-UNSTRING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 SOURCE-VALUE PIC X(7) VALUE "AB|CD!!".
+01 LEFT-PART PIC X(2) VALUE "--".
+01 RIGHT-PART PIC X(2) VALUE "--".
+01 FIELD-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-LEFT PIC X(2).
+01 OUT-RIGHT PIC X(2).
+01 OUT-COUNT PIC 9.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT DELIM.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        UNSTRING SOURCE-VALUE
+            DELIMITED BY DELIM
+            INTO LEFT-PART RIGHT-PART
+            TALLYING FIELD-COUNT
+        END-UNSTRING
+    END-PERFORM.
+    MOVE LEFT-PART TO OUT-LEFT WITH DISCLOSURE.
+    MOVE RIGHT-PART TO OUT-RIGHT WITH DISCLOSURE.
+    MOVE FIELD-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-UNSTRING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_unstring.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING UNSTRING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNSTRING delimiter guard is active-aware"
+    "__perform_active_1 &&" compact;
+  assert_contains "dynamic UNSTRING required position is checked"
+    "slice<1>(source_value, 2) == delim" compact;
+  assert_contains "dynamic UNSTRING first target is active-guarded"
+    "const left_part__1: Bytes<2> = (__perform_active_1 ? slice<2>(source_value, 0) : left_part);"
+    compact;
+  assert_contains "dynamic UNSTRING second target is active-guarded"
+    "const right_part__1: Bytes<2> = (__perform_active_1 ? slice<2>(source_value, 3) : right_part);"
+    compact;
+  assert_contains "dynamic UNSTRING tallying is active-guarded"
+    "const field_count__1: Uint<64> = (__perform_active_1 ? 2 : field_count);"
+    compact;
+  assert_contains "dynamic UNSTRING disclosure uses final left binding"
+    "out_left = disclose(left_part__512);" compact;
+  assert_contains "dynamic UNSTRING disclosure uses final count binding"
+    "out_count = disclose(field_count__512);" compact
+
+let test_midnight_perform_varying_dynamic_unstring_pointer_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-UNSTRING-POINTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 LEFT-PART PIC X(2) VALUE "--".
+01 RIGHT-PART PIC X(2) VALUE "--".
+01 SCAN-PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        UNSTRING SOURCE-VALUE
+            DELIMITED BY "|"
+            INTO LEFT-PART RIGHT-PART
+            WITH POINTER SCAN-PTR
+        END-UNSTRING
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-UNSTRING-POINTER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_unstring_pointer.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
+  let messages =
+    ir.diagnostics
+    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
+    |> String.concat "\n"
+  in
+  assert_contains "dynamic UNSTRING pointer diagnostic is specific"
+    "UNSTRING WITH POINTER SCAN-PTR is not supported in a bounded dynamic loop body yet"
+    messages
+
 let test_midnight_perform_varying_dynamic_inspect_tallying_lowers _ =
   let source =
     {|
@@ -9309,6 +9431,72 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-STRING-POINTER.
   assert_contains "dynamic UNTIL string pointer disclosure uses final binding"
     "out_value = disclose(joined__512);" compact
 
+let test_midnight_perform_until_dynamic_unstring_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-UNSTRING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 SOURCE-VALUE PIC X(7) VALUE "AB|CD!!".
+01 LEFT-PART PIC X(2) VALUE "--".
+01 RIGHT-PART PIC X(2) VALUE "--".
+01 FIELD-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-LEFT PIC X(2).
+01 OUT-RIGHT PIC X(2).
+01 OUT-COUNT PIC 9.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT DELIM.
+    PERFORM UNTIL I > LIMIT
+        UNSTRING SOURCE-VALUE
+            DELIMITED BY DELIM
+            INTO LEFT-PART RIGHT-PART
+            TALLYING FIELD-COUNT
+        END-UNSTRING
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE LEFT-PART TO OUT-LEFT WITH DISCLOSURE.
+    MOVE RIGHT-PART TO OUT-RIGHT WITH DISCLOSURE.
+    MOVE FIELD-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-UNSTRING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_unstring.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL UNSTRING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL UNSTRING delimiter guard is active-aware"
+    "__perform_active_1 &&" compact;
+  assert_contains "dynamic UNTIL UNSTRING required position is checked"
+    "slice<1>(source_value, 2) == delim" compact;
+  assert_contains "dynamic UNTIL UNSTRING first target is active-guarded"
+    "const left_part__1: Bytes<2> = (__perform_active_1 ? slice<2>(source_value, 0) : left_part);"
+    compact;
+  assert_contains "dynamic UNTIL UNSTRING tallying is active-guarded"
+    "const field_count__1: Uint<64> = (__perform_active_1 ? 2 : field_count);"
+    compact;
+  assert_contains "dynamic UNTIL UNSTRING disclosure uses final binding"
+    "out_left = disclose(left_part__512);" compact
+
 let test_midnight_perform_until_dynamic_inspect_tallying_lowers _ =
   let source =
     {|
@@ -10177,6 +10365,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_string_runtime_delimiter_pointer_lowers;
          "perform varying dynamic string uninitialized target is diagnostic"
          >:: test_midnight_perform_varying_dynamic_string_uninitialized_target_is_diagnostic;
+         "perform varying dynamic unstring lowers"
+         >:: test_midnight_perform_varying_dynamic_unstring_lowers;
+         "perform varying dynamic unstring pointer is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_unstring_pointer_is_diagnostic;
          "perform varying dynamic inspect tallying lowers"
          >:: test_midnight_perform_varying_dynamic_inspect_tallying_lowers;
          "perform varying dynamic inspect any asset is diagnostic"
@@ -10255,6 +10447,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_string_runtime_delimiter_lowers;
          "perform until dynamic string pointer lowers"
          >:: test_midnight_perform_until_dynamic_string_pointer_lowers;
+         "perform until dynamic unstring lowers"
+         >:: test_midnight_perform_until_dynamic_unstring_lowers;
          "perform until dynamic inspect tallying lowers"
          >:: test_midnight_perform_until_dynamic_inspect_tallying_lowers;
          "perform until dynamic inspect replacing lowers"
