@@ -2049,6 +2049,24 @@ let static_integer_of_operand_now env declarations = function
       | None -> None)
   | OpBool _ | OpFunctionCall _ -> None
 
+let rec static_integer_of_arithmetic_now env declarations expr =
+  match expr.node with
+  | AEOperand op -> static_integer_of_operand_now env declarations op
+  | AEBinary (left, op, right) -> (
+      match
+        ( static_integer_of_arithmetic_now env declarations left,
+          static_integer_of_arithmetic_now env declarations right )
+      with
+      | Some l, Some r -> (
+          match op with
+          | Add -> Some (l + r)
+          | Subtract -> Some (l - r)
+          | Multiply -> Some (l * r)
+          | Divide when r <> 0 -> Some (l / r)
+          | Divide -> None)
+      | _ -> None)
+  | AELengthOf _ -> None
+
 let install_static_assignment_now env target_decl source_static =
   match (target_decl, source_static) with
   | Some decl, Some lit when decl.storage = Working -> (
@@ -3048,6 +3066,11 @@ let handler_diagnostics loc construct on_size_error not_on_size_error =
 let lower_compute_assignment env declarations loc expr target_name =
   let target = OpIdentifier target_name in
   let target_decl = decl_of_operand declarations target in
+  let source_private = arithmetic_is_private env declarations expr in
+  let source_static_int =
+    if source_private then None
+    else static_integer_of_arithmetic_now env declarations expr
+  in
   let source =
     expression
       (Cabol_common.Ast_pp.show_arithmetic_expr expr.node)
@@ -3061,9 +3084,9 @@ let lower_compute_assignment env declarations loc expr target_name =
         (kind_of_arithmetic_expr declarations expr)
     @ disclosure_diagnostics loc target_decl false
   in
-  mark_assignment_privacy env
-    (arithmetic_is_private env declarations expr)
-    target_decl;
+  mark_assignment_privacy env source_private target_decl;
+  if diagnostics = [] then
+    install_static_integer_assignment_now env target_decl source_static_int;
   ( Assign
       {
         target = expression_of_operand declarations target;
@@ -3080,6 +3103,24 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
   let target_kind = kind_of_operand declarations target in
   let source_kind = kind_of_operand declarations source_operand.node in
   let result_kind = arithmetic_result_kind target_kind source_kind in
+  let source_private =
+    operand_is_private env declarations source_operand.node
+    || operand_is_private env declarations target
+  in
+  let source_static_int =
+    if source_private then None
+    else
+      match
+        ( static_integer_of_operand_now env declarations target,
+          static_integer_of_operand_now env declarations source_operand.node,
+          operator )
+      with
+      | Some target_value, Some source_value, "+" ->
+          Some (target_value + source_value)
+      | Some target_value, Some source_value, "-" ->
+          Some (target_value - source_value)
+      | _ -> None
+  in
   let assignment_source =
     expression
       (Printf.sprintf "%s %s %s" target_expr.source operator source_expr.source)
@@ -3095,10 +3136,9 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
     @ validate_assignment_kind loc target_decl result_kind
     @ disclosure_diagnostics loc target_decl false
   in
-  mark_assignment_privacy env
-    (operand_is_private env declarations source_operand.node
-    || operand_is_private env declarations target)
-    target_decl;
+  mark_assignment_privacy env source_private target_decl;
+  if diagnostics = [] then
+    install_static_integer_assignment_now env target_decl source_static_int;
   ( [ Assign { target = target_expr; source = assignment_source; disclosure = false; loc } ],
     diagnostics )
 

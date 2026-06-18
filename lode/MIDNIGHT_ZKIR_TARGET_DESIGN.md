@@ -772,7 +772,7 @@ Required IR concepts:
   time, with static `UNSTRING POINTER` and `TALLYING` updates when the
   pointer/counter fields are local numeric `WORKING-STORAGE` items and
   pointer values are known from declarations or prior static local
-  integer assignments;
+  integer assignments from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` forms
   where target, needle/search, and replacement values are known at
   compile time from local working storage, exact literal moves, or prior
@@ -1037,20 +1037,22 @@ Backend tests:
   byte-vector construction, exact static byte source / delimiter forms
   lower after compile-time prefix extraction, static `STRING POINTER`
   clauses lower when the pointer has a static positive numeric value
-  from declaration or prior local integer assignment and partial writes
-  can preserve a static target prefix/suffix, successful exact static
-  assignments are recorded for later static byte consumers, and dynamic
-  delimiter operands, runtime/non-static pointer values, width
+  from declaration or prior local integer assignment from `MOVE`,
+  `COMPUTE`, `ADD`, or `SUBTRACT` and partial writes can preserve a
+  static target prefix/suffix, successful exact static assignments are
+  recorded for later static byte consumers, and dynamic delimiter
+  operands, runtime/non-static pointer values, width
   mismatches, non-byte sources, and direct ledger targets are rejected
   without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments, supports static
   `WITH POINTER` start/update and `TALLYING` field-count updates for
   local numeric counters where pointer values are known from
-  declarations or prior static local integer assignments, and rejects
-  runtime scans, target count mismatches, width mismatches, non-byte
-  targets, runtime/nonlocal pointer/counter fields, and direct ledger
-  targets without disclosure semantics;
+  declarations or prior static local integer assignments from `MOVE`,
+  `COMPUTE`, `ADD`, or `SUBTRACT`, and rejects runtime scans, target
+  count mismatches, width mismatches, non-byte targets,
+  runtime/nonlocal pointer/counter fields, and direct ledger targets
+  without disclosure semantics;
 - static fixed-byte `INSPECT TALLYING` lowers to a checked counter
   assignment, static fixed-byte `INSPECT REPLACING` lowers to a checked
   byte assignment whose exact output remains available to later static

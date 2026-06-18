@@ -2526,6 +2526,49 @@ END CONTRACT STRING-POINTER-AFTER-MOVE.
   assert_contains "static moved pointer advances"
     "const ptr__2: Uint<64> = 4;" compact
 
+let test_midnight_string_pointer_after_static_add_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-AFTER-ADD.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(4) VALUE "WXYZ".
+01 PTR PIC 9 VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    ADD 1 TO PTR.
+    STRING PART-A DELIMITED BY SIZE
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-POINTER-AFTER-ADD.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_pointer_after_add.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "STRING POINTER after static ADD should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static added pointer uses latest value"
+    "const joined__1: Bytes<4> = Bytes[...pad(1, \"W\"), ...pad(2, \"AB\"), ...pad(1, \"Z\")];"
+    compact;
+  assert_contains "static pointer add lowers"
+    "const ptr__1: Uint<64> = (ptr + 1);" compact;
+  assert_contains "static added pointer advances"
+    "const ptr__2: Uint<64> = 4;" compact
+
 let test_midnight_string_pointer_partial_dynamic_target_is_diagnostic _ =
   let source =
     {|
@@ -2593,6 +2636,44 @@ END CONTRACT STRING-POINTER-AFTER-RUNTIME-MOVE.
   in
   let program =
     parse_source ~filename:"string_pointer_after_runtime_move.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
+
+let test_midnight_string_pointer_after_runtime_add_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-AFTER-RUNTIME-ADD.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(2).
+01 PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-PTR.
+    ADD INPUT-PTR TO PTR.
+    STRING PART-A DELIMITED BY SIZE
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-POINTER-AFTER-RUNTIME-ADD.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_pointer_after_runtime_add.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
@@ -2919,6 +3000,54 @@ END CONTRACT UNSTRING-POINTER-AFTER-MOVE.
   assert_contains "moved unstring pointer update"
     "const scan_ptr__2: Uint<64> = 6;" compact;
   assert_contains "moved unstring tallying update"
+    "const field_count__1: Uint<64> = 2;" compact
+
+let test_midnight_unstring_pointer_after_static_compute_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-POINTER-AFTER-COMPUTE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 SCAN-PTR PIC 9 VALUE 1.
+01 FIELD-COUNT PIC 9 VALUE 0.
+01 LEFT-PART PIC X(1).
+01 RIGHT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    COMPUTE SCAN-PTR = SCAN-PTR + 1.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+        TALLYING FIELD-COUNT
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-POINTER-AFTER-COMPUTE.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_pointer_after_compute.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "UNSTRING POINTER after static COMPUTE should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "computed unstring pointer first target"
+    "const left_part: Bytes<1> = pad(1, \"B\");" compact;
+  assert_contains "computed unstring pointer assignment"
+    "const scan_ptr__1: Uint<64> = (scan_ptr + 1);" compact;
+  assert_contains "computed unstring pointer update"
+    "const scan_ptr__2: Uint<64> = 6;" compact;
+  assert_contains "computed unstring tallying update"
     "const field_count__1: Uint<64> = 2;" compact
 
 let test_midnight_unstring_pointer_after_source_is_diagnostic _ =
@@ -3892,10 +4021,14 @@ let suite =
          >:: test_midnight_string_pointer_partial_static_target_lowers;
          "string pointer after static move lowers"
          >:: test_midnight_string_pointer_after_static_move_lowers;
+         "string pointer after static add lowers"
+         >:: test_midnight_string_pointer_after_static_add_lowers;
          "string pointer partial dynamic target is diagnostic"
          >:: test_midnight_string_pointer_partial_dynamic_target_is_diagnostic;
          "string pointer after runtime move is diagnostic"
          >:: test_midnight_string_pointer_after_runtime_move_is_diagnostic;
+         "string pointer after runtime add is diagnostic"
+         >:: test_midnight_string_pointer_after_runtime_add_is_diagnostic;
          "string non-bytes source is diagnostic"
          >:: test_midnight_string_non_bytes_source_is_diagnostic;
          "string to ledger requires disclosure"
@@ -3913,6 +4046,8 @@ let suite =
          >:: test_midnight_unstring_pointer_tallying_lowers;
          "unstring pointer after static move lowers"
          >:: test_midnight_unstring_pointer_after_static_move_lowers;
+         "unstring pointer after static compute lowers"
+         >:: test_midnight_unstring_pointer_after_static_compute_lowers;
          "unstring pointer after source is diagnostic"
          >:: test_midnight_unstring_pointer_after_source_is_diagnostic;
          "unstring tallying non numeric is diagnostic"

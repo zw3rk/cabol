@@ -90,13 +90,15 @@ The first generated subset should be deliberately small:
   `INSPECT` or `UNSTRING`;
 - static `STRING POINTER` forms where the pointer is a positive numeric
   `WORKING-STORAGE` item whose value is known from declaration or a
-  prior static local integer assignment, and partial writes preserve a
-  static target prefix/suffix;
+  prior static local integer assignment from `MOVE`, `COMPUTE`, `ADD`,
+  or `SUBTRACT`, and partial writes preserve a static target
+  prefix/suffix;
 - exact-width `UNSTRING` static byte source / one static byte delimiter
   forms where split pieces exactly fit their targets, including static
   `WITH POINTER` and `TALLYING` clauses over local numeric
   `WORKING-STORAGE` fields whose pointer values are declaration-time or
-  assigned from prior static local integers;
+  assigned from prior static local `MOVE`, `COMPUTE`, `ADD`, or
+  `SUBTRACT` statements;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data

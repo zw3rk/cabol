@@ -109,9 +109,10 @@ static byte source / delimiter operands where the compiler can compute
 the result width statically. Static `STRING POINTER` clauses now lower
 for fixed-width strings when the pointer is a positive numeric
 `WORKING-STORAGE` item with a declaration-time value or a prior static
-local integer assignment; full overwrites do not need the target's prior
-value, while partial pointer writes require an exact static target byte
-value so the compiler can preserve prefix/suffix bytes. Successful
+local integer assignment from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`;
+full overwrites do not need the target's prior value, while partial
+pointer writes require an exact static target byte value so the compiler
+can preserve prefix/suffix bytes. Successful
 exact static `STRING` assignments feed their resulting byte value back
 into static analysis, so later static `INSPECT` and `UNSTRING` lowering
 can consume the generated local value. Dynamic delimiter scans and
@@ -120,9 +121,10 @@ runtime/non-static pointer values remain diagnostics.
 byte source / one non-empty static byte delimiter, exact target count,
 and exact fixed-byte target widths. Static `UNSTRING POINTER` now
 starts from a positive numeric `WORKING-STORAGE` pointer with a static
-value from either declaration or prior local integer assignment, updates
-it to the one-based position after the source, and `TALLYING` assigns
-the number of produced target fields to a local numeric counter.
+value from either declaration or a prior static local integer assignment
+from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`, updates it to the
+one-based position after the source, and `TALLYING` assigns the number
+of produced target fields to a local numeric counter.
 `INSPECT` now lowers a conservative static fixed-byte subset:
 `INSPECT target TALLYING counter FOR [ALL] needle` counts
 non-overlapping occurrences when both target and needle are statically
