@@ -199,7 +199,8 @@ type statement =
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
   | MoveDisclosureStmt of operand node * operand
-  | MoveCorresponding of identifier * identifier (* src_record, dest_record *)
+  | MoveCorresponding of identifier * identifier * bool
+      (* src_record, dest_record, WITH DISCLOSURE *)
   | AddStmt of {
       source : operand node;
       dest : operand;

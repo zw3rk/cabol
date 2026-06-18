@@ -158,7 +158,10 @@ and transform_stmt_body ctx stmt =
            Error.raise (UnsupportedPattern "Qualified array field assignment in MOVE not yet implemented")
        | _ ->
            Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
-  | MoveCorresponding (src_record, dest_record) ->
+  | MoveCorresponding (_src_record, _dest_record, true) ->
+      Error.raise (UnsupportedPattern
+        "MOVE CORRESPONDING ... WITH DISCLOSURE is only supported by MIDNIGHT-ZKIR-V1")
+  | MoveCorresponding (src_record, dest_record, false) ->
       transform_move_corresponding ctx src_record dest_record
   | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let add_body =

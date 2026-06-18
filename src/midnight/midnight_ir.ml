@@ -3808,7 +3808,8 @@ let lower_set_condition env declarations conditions loc condition_name bool_val 
       lower_assignment env declarations loc (OpBool bool_val)
         (OpIdentifier condition_name) false
 
-let lower_move_corresponding env declarations loc src_record dest_record =
+let lower_move_corresponding env declarations loc src_record dest_record
+    disclosure =
   let src_fields = declarations_under_group declarations src_record in
   let dest_fields = declarations_under_group declarations dest_record in
   let group_diags =
@@ -3834,7 +3835,7 @@ let lower_move_corresponding env declarations loc src_record dest_record =
     matching_pairs
     |> List.map (fun (src, dest) ->
          lower_assignment env declarations loc (operand_of_declaration src)
-           (operand_of_declaration dest) false)
+           (operand_of_declaration dest) disclosure)
     |> List.split
   in
   (List.concat stmts, group_diags @ List.concat diags)
@@ -6858,8 +6859,8 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
       lower_evaluate_matching env declarations conditions paragraphs active
         stmt.loc scrutinee arms when_other
-  | MoveCorresponding (src, dest) ->
-      lower_move_corresponding env declarations stmt.loc src dest
+  | MoveCorresponding (src, dest, disclosure) ->
+      lower_move_corresponding env declarations stmt.loc src dest disclosure
   | InspectStmt { target; tallying; for_what } ->
       lower_inspect_tallying env declarations stmt.loc target tallying for_what
   | InspectReplacingStmt { target; replacing; search; replacement } ->

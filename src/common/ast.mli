@@ -197,7 +197,7 @@ type statement =
   | PerformStmt of perform_stmt
   | MoveStmt of operand node * operand
   | MoveDisclosureStmt of operand node * operand
-  | MoveCorresponding of identifier * identifier
+  | MoveCorresponding of identifier * identifier * bool
   | AddStmt of {
       source : operand node;
       dest : operand;

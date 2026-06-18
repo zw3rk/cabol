@@ -125,6 +125,8 @@ The first generated subset should be deliberately small:
   position, allowing trailing source bytes when there is no
   `WITH POINTER`, and including exact static or runtime local numeric
   `WITH POINTER` and local numeric `TALLYING` clauses;
+- `MOVE CORRESPONDING`, including `WITH DISCLOSURE` into
+  `LEDGER-STORAGE` groups with matching elementary fields;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data

@@ -196,7 +196,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
             check_identifier map_name stmt.loc;
             List.iter check_statement body)
     (* PerformInline and PerformParagraph removed from AST *)
-    | MoveCorresponding (src, dest) ->
+    | MoveCorresponding (src, dest, _disclosure) ->
         check_identifier src stmt.loc;
         check_identifier dest stmt.loc
     | MoveStmt (src, dst)

@@ -70,7 +70,7 @@ let rec collect_stmt_locs value_map acc stmt =
       (* Track arithmetic operations within *)
       collect_arith_locs value_map acc'' expr
       
-  | MoveCorresponding (src, dest) ->
+  | MoveCorresponding (src, dest, _disclosure) ->
       (* Track both group identifiers *)
       (src, stmt.loc) :: (dest, stmt.loc) :: acc
   | MoveStmt (src, dst)

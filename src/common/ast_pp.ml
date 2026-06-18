@@ -312,8 +312,9 @@ let rec show_statement = function
   | MoveDisclosureStmt (from, to_var) ->
       Printf.sprintf "MOVE %s TO %s WITH DISCLOSURE"
         (show_operand from.node) (show_operand to_var)
-  | MoveCorresponding (src, dest) ->
-      Printf.sprintf "MOVE CORRESPONDING %s TO %s" src dest
+  | MoveCorresponding (src, dest, disclosure) ->
+      Printf.sprintf "MOVE CORRESPONDING %s TO %s%s" src dest
+        (if disclosure then " WITH DISCLOSURE" else "")
   | AddStmt { source; dest; disclosure; _ } ->
       Printf.sprintf "ADD %s TO %s%s" (show_operand source.node)
         (show_operand dest)

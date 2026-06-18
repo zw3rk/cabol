@@ -999,6 +999,52 @@ END CONTRACT MOVE-CORRESPONDING-LEDGER.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
 
+let test_midnight_move_corresponding_to_ledger_with_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MOVE-CORRESPONDING-LEDGER-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-SRC.
+   05 ALPHA PIC 9 VALUE 7.
+   05 BETA  PIC 9 VALUE 11.
+   05 GAMMA PIC 9 VALUE 13.
+LEDGER-STORAGE SECTION.
+01 LEDGER-DST.
+   05 ALPHA PIC 9 VALUE 0.
+   05 BETA  PIC 9 VALUE 0.
+   05 OMEGA PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CORRESPONDING WS-SRC TO LEDGER-DST WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MOVE-CORRESPONDING-LEDGER-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"move_corresponding_ledger_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "MOVE CORRESPONDING WITH DISCLOSURE to ledger should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "alpha corresponding ledger disclosure"
+    "ledger_dst_alpha = disclose(ws_src_alpha);" compact;
+  assert_contains "beta corresponding ledger disclosure"
+    "ledger_dst_beta = disclose(ws_src_beta);" compact;
+  assert_not_contains "non-matching ledger field is not written"
+    "ledger_dst_omega = disclose" compact
+
 let test_midnight_compute_then_disclose_lowers _ =
   let source =
     {|
@@ -7303,6 +7349,8 @@ let suite =
          >:: test_midnight_move_corresponding_missing_group_is_diagnostic;
          "move corresponding to ledger requires disclosure"
          >:: test_midnight_move_corresponding_to_ledger_requires_disclosure;
+         "move corresponding to ledger with disclosure lowers"
+         >:: test_midnight_move_corresponding_to_ledger_with_disclosure_lowers;
          "compute then disclose lowers"
          >:: test_midnight_compute_then_disclose_lowers;
          "repeated local assignment uses SSA bindings"

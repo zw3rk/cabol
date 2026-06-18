@@ -120,7 +120,7 @@ let collect_operand_uses (prog : Ast.program) =
     | Ast.MoveStmt (src, dst) ->
       on_node src;
       on_operand stmt.loc dst
-    | Ast.MoveCorresponding (src, dst) ->
+    | Ast.MoveCorresponding (src, dst, _disclosure) ->
       push src stmt.loc; push dst stmt.loc
     | Ast.AddStmt s ->
       on_node s.source;

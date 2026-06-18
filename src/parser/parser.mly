@@ -1585,8 +1585,8 @@ continue_statement:
   | CONTINUE { mk_node ContinueStmt $startpos $endpos }
 
 move_statement:
-  | MOVE CORRESPONDING src = IDENTIFIER TO dest = IDENTIFIER
-    { mk_node (MoveCorresponding (src, dest)) $startpos $endpos }
+  | MOVE CORRESPONDING src = IDENTIFIER TO dest = IDENTIFIER disclosure = disclosure_suffix
+    { mk_node (MoveCorresponding (src, dest, disclosure)) $startpos $endpos }
   | MOVE src = operand TO dest = operand WITH_KW DISCLOSURE
     { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }

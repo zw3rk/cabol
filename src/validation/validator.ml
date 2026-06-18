@@ -252,6 +252,7 @@ let validate_procedure collector proc_div =
 let rec statement_has_midnight_only stmt =
   match stmt.node with
   | MoveDisclosureStmt _ | RejectTransactionStmt _ | ExitCircuitStmt -> true
+  | MoveCorresponding (_src, _dest, true) -> true
   | AddStmt { disclosure = true; _ }
   | SubtractStmt { disclosure = true; _ } ->
       true

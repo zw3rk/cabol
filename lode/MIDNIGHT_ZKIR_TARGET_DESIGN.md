@@ -849,7 +849,9 @@ Required IR concepts:
 - group-path metadata for elementary fields so duplicate leaf names can
   be resolved through qualified operands such as `ALPHA OF WS-DST`;
 - `MOVE CORRESPONDING` expansion into ordinary checked assignments for
-  matching leaf names;
+  matching leaf names, including `WITH DISCLOSURE` expansion into
+  disclosed ledger writes when the destination group is
+  `LEDGER-STORAGE`;
 - `MAP-OF` ledger declarations as Compact `Map<K,V>` types for the
   initial BYTESTRING / INTEGER / DATA subset, with BYTESTRING fixed at
   `Bytes<32>` until CABOL has length-parameterized map declarations;
@@ -947,8 +949,9 @@ Required IR concepts:
 The IR validation pass must reject:
 
 - ledger write from private-tainted source without disclosure;
-- `MOVE CORRESPONDING` into `LEDGER-STORAGE` unless a future disclosure
-  spelling for correspondence moves is specified;
+- bare `MOVE CORRESPONDING` into `LEDGER-STORAGE`; use
+  `MOVE CORRESPONDING source TO ledger-target WITH DISCLOSURE` for
+  explicit public ledger writes;
 - witness-tainted control flow that guards public ledger writes;
 - `DISPLAY` or reject reason built from private-tainted data;
 - unbounded loops;
@@ -1185,8 +1188,9 @@ Backend tests:
 - witness-tainted `IF` guarding a ledger write is rejected;
 - local `SET` followed by explicit disclosure lowers to Compact;
 - `MOVE CORRESPONDING` lowers matching grouped leaf fields, disambiguates
-  duplicate field names, reports missing groups, and rejects ledger
-  targets without explicit disclosure semantics;
+  duplicate field names, reports missing groups, rejects bare ledger
+  targets, and lowers `WITH DISCLOSURE` ledger targets to disclosed leaf
+  writes;
 - `CALL "PERSISTENT-HASH"` and `CALL PERSISTENT-HASH` are rejected with
   a diagnostic that points users to `FUNCTION PERSISTENT-HASH(...)`;
 - direct `CALL "data-constr-tag"` and `CALL "data-constr-field-*"`

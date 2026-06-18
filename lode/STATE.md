@@ -93,7 +93,11 @@ Exact-width
 concatenation to Compact `Bytes[...]`, with source widths required to
 sum exactly to the target width. `MOVE CORRESPONDING` expands
 matching grouped leaf fields into ordinary checked assignments, with
-qualified Compact names when duplicate leaf names would collide. Simple
+qualified Compact names when duplicate leaf names would collide.
+`MOVE CORRESPONDING source TO ledger-target WITH DISCLOSURE` applies
+the same expansion to matching ledger leaf fields and emits disclosed
+ledger writes; the bare form still reports the ordinary missing
+disclosure diagnostic for ledger destinations. Simple
 paragraph `PERFORM` and `PERFORM A THRU B` inline named paragraphs into
 the entry circuit, with diagnostics for missing paragraphs and cycles.
 Integer `PERFORM VARYING` loops lower in two checked forms. When
