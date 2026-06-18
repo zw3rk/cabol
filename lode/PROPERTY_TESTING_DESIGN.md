@@ -90,7 +90,9 @@ The first generated subset should be deliberately small:
   `WORKING-STORAGE` item and partial writes preserve a static target
   prefix/suffix;
 - exact-width `UNSTRING` static byte source / one static byte delimiter
-  forms where split pieces exactly fit their targets;
+  forms where split pieces exactly fit their targets, including static
+  `WITH POINTER` and `TALLYING` clauses over local numeric
+  `WORKING-STORAGE` fields;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data
@@ -211,7 +213,8 @@ Invalid generators should deliberately produce:
   dynamic `DELIMITED BY operand`, and dynamic/non-static pointer forms
   under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` runtime scans, target-count mismatches, width mismatches,
-  non-byte targets, or direct ledger targets under `MIDNIGHT-ZKIR-V1`;
+  non-byte targets, dynamic/nonlocal pointer or tallying fields, or
+  direct ledger targets under `MIDNIGHT-ZKIR-V1`;
 - dynamic/list/asset `INSPECT` forms, non-static fixed-byte targets,
   and `INSPECT REPLACING` forms that would change target width under
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger

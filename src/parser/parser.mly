@@ -1825,8 +1825,24 @@ unstring_statement:
   | UNSTRING source = operand
     DELIMITED BY delimiters = separated_nonempty_list(OR, operand)
     INTO targets = nonempty_list(IDENTIFIER)
+    opts = unstring_options
     END_UNSTRING
-    { mk_node (UnstringStmt { source; delimiters; targets; unstring_pointer = None; tallying = None }) $startpos $endpos }
+    { let (unstring_pointer, tallying) = opts in
+      mk_node (UnstringStmt { source; delimiters; targets; unstring_pointer; tallying }) $startpos $endpos }
+
+unstring_options:
+  | opts = list(unstring_option)
+    { List.fold_left
+        (fun (pointer, tallying) opt ->
+          match opt with
+          | `Pointer p -> (Some p, tallying)
+          | `Tallying t -> (pointer, Some t))
+        (None, None) opts }
+
+unstring_option:
+  | pointer = string_pointer_clause { `Pointer pointer }
+  | TALLYING counter = IDENTIFIER { `Tallying counter }
+  | TALLYING IN counter = IDENTIFIER { `Tallying counter }
 
 set_statement:
   | SET id = IDENTIFIER TO value = operand

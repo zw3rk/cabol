@@ -386,10 +386,21 @@ and show_string_stmt s =
     s.target
 
 and show_unstring_stmt u =
-  Printf.sprintf "UNSTRING %s DELIMITED BY %s INTO %s END-UNSTRING"
+  let pointer_part =
+    match u.unstring_pointer with
+    | None -> ""
+    | Some pointer -> Printf.sprintf " WITH POINTER %s" pointer
+  in
+  let tallying_part =
+    match u.tallying with
+    | None -> ""
+    | Some counter -> Printf.sprintf " TALLYING %s" counter
+  in
+  Printf.sprintf "UNSTRING %s DELIMITED BY %s INTO %s%s%s END-UNSTRING"
     (show_operand u.source)
     (String.concat " OR " (List.map show_operand u.delimiters))
     (String.concat " " u.targets)
+    pointer_part tallying_part
 
 and show_set_stmt = function
   | SetIndex (id, value) -> Printf.sprintf "SET %s TO %s" id (show_operand value)

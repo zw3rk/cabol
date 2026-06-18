@@ -696,7 +696,8 @@ Required IR concepts:
   where the resulting prefix width is known at compile time;
 - exact-width `UNSTRING` static byte source / one static byte delimiter
   forms where all split pieces and target widths are known at compile
-  time;
+  time, with static `UNSTRING POINTER` and `TALLYING` updates when the
+  pointer/counter fields are local numeric `WORKING-STORAGE` items;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` forms
   where target, needle/search, and replacement values are known at
   compile time from local working storage or exact literal moves, and
@@ -962,9 +963,12 @@ Backend tests:
   are rejected
   without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static
-  byte delimiter forms into local byte assignments, and rejects runtime
-  scans, target count mismatches, width mismatches, non-byte targets, and direct
-  ledger targets without disclosure semantics;
+  byte delimiter forms into local byte assignments, supports static
+  `WITH POINTER` start/update and `TALLYING` field-count updates for
+  local numeric counters, and rejects runtime scans, target count
+  mismatches, width mismatches, non-byte targets, dynamic/nonlocal
+  pointer/counter fields, and direct ledger targets without disclosure
+  semantics;
 - static fixed-byte `INSPECT TALLYING` lowers to a checked counter
   assignment, static fixed-byte `INSPECT REPLACING` lowers to a checked
   byte assignment, ledger initializers and external inputs are not

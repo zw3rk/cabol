@@ -2552,6 +2552,124 @@ END CONTRACT UNSTRING-STATIC-OPERANDS.
   assert_contains "static operand unstring second target"
     "const right_part: Bytes<2> = pad(2, \"CD\");" compact
 
+let test_midnight_unstring_pointer_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-POINTER-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 DELIM PIC X(1) VALUE "|".
+01 SCAN-PTR PIC 9 VALUE 2.
+01 FIELD-COUNT PIC 9 VALUE 0.
+01 LEFT-PART PIC X(1).
+01 RIGHT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY DELIM
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+        TALLYING IN FIELD-COUNT
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-POINTER-TALLYING.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_pointer_tallying.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static UNSTRING POINTER/TALLYING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "pointer unstring first target"
+    "const left_part: Bytes<1> = pad(1, \"B\");" compact;
+  assert_contains "pointer unstring second target"
+    "const right_part: Bytes<2> = pad(2, \"CD\");" compact;
+  assert_contains "pointer is advanced past source"
+    "const scan_ptr__1: Uint<64> = 6;" compact;
+  assert_contains "tallying receives field count"
+    "const field_count__1: Uint<64> = 2;" compact
+
+let test_midnight_unstring_pointer_after_source_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-POINTER-AFTER-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 SCAN-PTR PIC 9 VALUE 6.
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-POINTER-AFTER-SOURCE.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_pointer_after_source.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-UNSTRING-003" ir.diagnostics
+
+let test_midnight_unstring_tallying_non_numeric_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-TALLYING-NON-NUMERIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 FIELD-COUNT PIC X VALUE "0".
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        TALLYING FIELD-COUNT
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-TALLYING-NON-NUMERIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_tallying_non_numeric.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-UNSTRING-004" ir.diagnostics
+
 let test_midnight_unstring_runtime_source_is_diagnostic _ =
   let source =
     {|
@@ -3456,6 +3574,12 @@ let suite =
          >:: test_midnight_unstring_target_count_mismatch_is_diagnostic;
          "unstring static operands lower"
          >:: test_midnight_unstring_static_operands_lower;
+         "unstring pointer tallying lowers"
+         >:: test_midnight_unstring_pointer_tallying_lowers;
+         "unstring pointer after source is diagnostic"
+         >:: test_midnight_unstring_pointer_after_source_is_diagnostic;
+         "unstring tallying non numeric is diagnostic"
+         >:: test_midnight_unstring_tallying_non_numeric_is_diagnostic;
          "unstring runtime source is diagnostic"
          >:: test_midnight_unstring_runtime_source_is_diagnostic;
          "search static occurs lowers"

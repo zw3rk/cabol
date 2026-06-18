@@ -1339,6 +1339,18 @@ let unstring_width_diagnostic loc target_name expected actual =
        "UNSTRING target %s requires exactly %d bytes, but the split piece has %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
        target_name expected actual)
 
+let unstring_pointer_diagnostic loc pointer reason =
+  diagnostic Error loc "MIDNIGHT-UNSTRING-003"
+    (Printf.sprintf
+       "UNSTRING POINTER %s under MIDNIGHT-ZKIR-V1 requires static fixed-width pointer semantics: %s."
+       pointer reason)
+
+let unstring_tallying_diagnostic loc counter reason =
+  diagnostic Error loc "MIDNIGHT-UNSTRING-004"
+    (Printf.sprintf
+       "UNSTRING TALLYING %s under MIDNIGHT-ZKIR-V1 requires a local numeric counter: %s."
+       counter reason)
+
 let search_occurs_diagnostic loc table_name =
   diagnostic Error loc "MIDNIGHT-SEARCH-001"
     (Printf.sprintf
@@ -1965,6 +1977,15 @@ let install_static_assignment_now env target_decl source_static =
       | _ -> ())
   | _ -> ()
 
+let install_static_bytes_for_decl env target_decl lit =
+  match target_decl with
+  | Some decl when decl.storage = Working -> (
+      match bytes_width decl.value_type.compact_type with
+      | Some width when String.length lit = width ->
+          Hashtbl.replace env.static_values decl.compact_name lit
+      | _ -> ())
+  | _ -> ()
+
 let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
   let source_private = operand_is_private env declarations source in
@@ -2048,6 +2069,11 @@ type string_pointer_plan = {
   pointer_next : int;
   target_prefix : string option;
   target_suffix : string option;
+}
+
+type unstring_static_plan = {
+  unstring_pieces : string list;
+  unstring_pointer_next : int option;
 }
 
 let find_substring_from haystack needle start =
@@ -2135,7 +2161,106 @@ let static_string_piece env declarations source delimiter =
           | None -> Some source_lit)
       | _ -> None)
 
-let static_unstring_pieces env declarations source delimiters =
+let validate_unstring_pointer declarations loc source_len pointer_name =
+  match find_decl declarations pointer_name with
+  | None ->
+      ( None,
+        [
+          unstring_pointer_diagnostic loc pointer_name
+            "the pointer data item is not declared";
+        ] )
+  | Some pointer_decl ->
+      let pointer_kind =
+        kind_of_compact_type pointer_decl.value_type.compact_type
+      in
+      let kind_diags =
+        match pointer_kind with
+        | KindUint -> []
+        | _ ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be numeric, but %s has Compact type %s"
+                   pointer_decl.source_name pointer_decl.value_type.compact_type);
+            ]
+      in
+      let storage_diags =
+        match pointer_decl.storage with
+        | Working -> []
+        | _ ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be a WORKING-STORAGE item, but %s is %s storage"
+                   pointer_decl.source_name (storage_to_string pointer_decl.storage));
+            ]
+      in
+      let diags = kind_diags @ storage_diags in
+      if diags <> [] then (None, diags)
+      else
+        match integer_value_of_decl pointer_decl with
+        | None ->
+            ( None,
+              [
+                unstring_pointer_diagnostic loc pointer_name
+                  "the pointer must have a static integer VALUE";
+              ] )
+        | Some pointer_start when pointer_start < 1 ->
+            ( None,
+              [
+                unstring_pointer_diagnostic loc pointer_name
+                  (Printf.sprintf
+                     "the pointer value must be at least 1, but is %d"
+                     pointer_start);
+              ] )
+        | Some pointer_start when pointer_start > source_len ->
+            ( None,
+              [
+                unstring_pointer_diagnostic loc pointer_name
+                  (Printf.sprintf
+                     "the pointer value %d starts after the %d-byte source"
+                     pointer_start source_len);
+              ] )
+        | Some pointer_start -> (Some pointer_start, [])
+
+let validate_unstring_tallying declarations loc counter_name =
+  match find_decl declarations counter_name with
+  | None ->
+      ( None,
+        [
+          unstring_tallying_diagnostic loc counter_name
+            "the counter data item is not declared";
+        ] )
+  | Some counter_decl ->
+      let counter_kind =
+        kind_of_compact_type counter_decl.value_type.compact_type
+      in
+      let kind_diags =
+        match counter_kind with
+        | KindUint -> []
+        | _ ->
+            [
+              unstring_tallying_diagnostic loc counter_name
+                (Printf.sprintf
+                   "the counter must be numeric, but %s has Compact type %s"
+                   counter_decl.source_name counter_decl.value_type.compact_type);
+            ]
+      in
+      let storage_diags =
+        match counter_decl.storage with
+        | Working -> []
+        | _ ->
+            [
+              unstring_tallying_diagnostic loc counter_name
+                (Printf.sprintf
+                   "the counter must be a WORKING-STORAGE item, but %s is %s storage"
+                   counter_decl.source_name (storage_to_string counter_decl.storage));
+            ]
+      in
+      let diags = kind_diags @ storage_diags in
+      if diags = [] then (Some counter_decl, []) else (None, diags)
+
+let static_unstring_plan env declarations loc source delimiters unstring_pointer =
   match delimiters with
   | [ delimiter ] -> (
       match
@@ -2143,9 +2268,34 @@ let static_unstring_pieces env declarations source delimiters =
           static_literal_of_operand env declarations delimiter )
       with
       | Some source_lit, Some delimiter_lit ->
-          split_literal_string source_lit delimiter_lit
-      | _ -> None)
-  | _ -> None
+          let source_len = String.length source_lit in
+          let pointer_start, pointer_diags =
+            match unstring_pointer with
+            | None -> (Some 1, [])
+            | Some pointer_name ->
+                validate_unstring_pointer declarations loc source_len pointer_name
+          in
+          let pieces =
+            match pointer_start with
+            | None -> None
+            | Some start ->
+                let offset = start - 1 in
+                let source_suffix =
+                  String.sub source_lit offset (source_len - offset)
+                in
+                split_literal_string source_suffix delimiter_lit
+          in
+          ( Option.map
+              (fun pieces ->
+                {
+                  unstring_pieces = pieces;
+                  unstring_pointer_next =
+                    Option.map (fun _ -> source_len + 1) unstring_pointer;
+                })
+              pieces,
+            pointer_diags )
+      | _ -> (None, []))
+  | _ -> (None, [])
 
 let static_exact_bytes_of_identifier env declarations loc name =
   match find_decl declarations name with
@@ -2514,31 +2664,24 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
 
 let lower_unstring_statement env declarations loc
     { source; delimiters; targets; unstring_pointer; tallying } =
-  let pointer_diags =
-    match unstring_pointer with
-    | None -> []
-    | Some pointer -> [ unsupported loc ("UNSTRING POINTER " ^ pointer) ]
-  in
-  let tallying_diags =
-    match tallying with
-    | None -> []
-    | Some counter -> [ unsupported loc ("UNSTRING TALLYING " ^ counter) ]
-  in
   let intrinsic_diags =
     validate_operand_intrinsics loc source
     @ validate_operand_maps declarations loc source
     @ List.concat_map (validate_operand_intrinsics loc) delimiters
     @ List.concat_map (validate_operand_maps declarations loc) delimiters
   in
-  let pieces =
-    static_unstring_pieces env declarations source delimiters
+  let plan, pointer_diags =
+    static_unstring_plan env declarations loc source delimiters unstring_pointer
   in
-  match pieces with
+  match plan with
   | None ->
+      let static_diags =
+        if pointer_diags = [] then [ unstring_static_diagnostic loc ] else []
+      in
       ( [],
-        intrinsic_diags @ pointer_diags @ tallying_diags
-        @ [ unstring_static_diagnostic loc ] )
-  | Some pieces ->
+        intrinsic_diags @ pointer_diags @ static_diags )
+  | Some plan ->
+      let pieces = plan.unstring_pieces in
       let count_diags =
         if List.length pieces = List.length targets then []
         else [ unstring_target_count_diagnostic loc (List.length pieces) (List.length targets) ]
@@ -2590,27 +2733,61 @@ let lower_unstring_statement env declarations loc
                                 piece);
                          disclosure = false;
                          loc;
-                       })
+                   })
                    target_width
                in
-               (stmt, type_diags @ width_diags @ disclosure_diags, target_decl))
+               (stmt, type_diags @ width_diags @ disclosure_diags, target_decl, piece))
       in
-      let stmts, target_diags, target_decls =
+      let stmts, target_diags, static_targets =
         target_results
-        |> List.map (fun (stmt, diags, decl) -> (stmt, diags, decl))
         |> List.fold_left
-             (fun (stmts, diags, decls) (stmt, stmt_diags, decl) ->
-               (stmt :: stmts, stmt_diags :: diags, decl :: decls))
+             (fun (stmts, diags, targets) (stmt, stmt_diags, decl, piece) ->
+               (stmt :: stmts, stmt_diags :: diags, (decl, piece) :: targets))
              ([], [], [])
       in
-      let diagnostics =
-        intrinsic_diags @ pointer_diags @ tallying_diags @ count_diags
-        @ List.concat target_diags
+      let base_diagnostics =
+        intrinsic_diags @ pointer_diags @ count_diags @ List.concat target_diags
       in
-      if diagnostics = [] then (
-        List.iter (mark_assignment_privacy env false) target_decls;
-        (List.rev (collect_options stmts |> Option.value ~default:[]), []))
-      else ([], diagnostics)
+      if base_diagnostics <> [] then ([], base_diagnostics)
+      else
+        let int_assignment name value =
+          Assign
+            {
+              target = expression_of_operand declarations (OpIdentifier name);
+              source = expression_of_operand declarations (OpInteger value);
+              disclosure = false;
+              loc;
+            }
+        in
+        let pointer_stmts =
+          match (unstring_pointer, plan.unstring_pointer_next) with
+          | Some pointer_name, Some pointer_next ->
+              [ int_assignment pointer_name pointer_next ]
+          | _ -> []
+        in
+        let tallying_decl, tallying_diags =
+          match tallying with
+          | Some counter ->
+              validate_unstring_tallying declarations loc counter
+          | None -> (None, [])
+        in
+        let tallying_stmts =
+          match tallying with
+          | Some counter when tallying_diags = [] ->
+              [ int_assignment counter (List.length pieces) ]
+          | _ -> []
+        in
+        if tallying_diags = [] then (
+          List.iter
+            (fun (decl, piece) ->
+              mark_assignment_privacy env false decl;
+              install_static_bytes_for_decl env decl piece)
+            static_targets;
+          mark_assignment_privacy env false tallying_decl;
+          ( List.rev (collect_options stmts |> Option.value ~default:[])
+            @ pointer_stmts @ tallying_stmts,
+            [] ))
+        else ([], tallying_diags)
 
 let lower_inspect_tallying env declarations loc target tallying for_what =
   let target_static, target_diags =

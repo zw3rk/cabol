@@ -112,7 +112,11 @@ bytes. Dynamic delimiter scans and dynamic/non-static pointer forms
 remain diagnostics.
 `UNSTRING` lowers the same conservative static subset: exact static
 byte source / one non-empty static byte delimiter, exact target count,
-and exact fixed-byte target widths.
+and exact fixed-byte target widths. Static `UNSTRING POINTER` now
+starts from a positive numeric `WORKING-STORAGE` pointer with a static
+value, updates it to the one-based position after the source, and
+`TALLYING` assigns the number of produced target fields to a local
+numeric counter.
 `INSPECT` now lowers a conservative static fixed-byte subset:
 `INSPECT target TALLYING counter FOR [ALL] needle` counts
 non-overlapping occurrences when both target and needle are statically
@@ -175,7 +179,8 @@ Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 runtime/list/asset `INSPECT`, dynamic `STRING` delimiter operands and
-dynamic/non-static pointer forms, runtime or non-exact `UNSTRING`,
+dynamic/non-static pointer forms, runtime or non-exact `UNSTRING`
+sources/delimiters and dynamic `UNSTRING POINTER` values,
 per-element or dynamic table-value array modeling for `SEARCH`, and
 nested or dynamic-loop `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
