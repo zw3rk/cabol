@@ -1537,6 +1537,15 @@ let lean_binary_integer_function_name name =
   | "MOD-INTEGER" | "MOD_INTEGER" -> Some "modInteger"
   | _ -> None
 
+let binary_integer_function_returns_except name =
+  match String.uppercase_ascii name with
+  | "DIVIDE-INTEGER" | "DIVIDE_INTEGER"
+  | "QUOTIENT-INTEGER" | "QUOTIENT_INTEGER"
+  | "REMAINDER-INTEGER" | "REMAINDER_INTEGER"
+  | "MOD-INTEGER" | "MOD_INTEGER" ->
+      true
+  | _ -> false
+
 let is_i_data_function_name name =
   match String.uppercase_ascii name with
   | "I-DATA" | "I_DATA" -> true
@@ -2911,10 +2920,17 @@ let lean_integer_function_expr program name args =
            name)
   | false, false, false, false, false, false, false, Some lean_name,
     _, [left; right] ->
-      Printf.sprintf "%s (%s) (%s)"
-        lean_name
-        (lean_integer_operand left)
-        (lean_integer_operand right)
+      let expr =
+        Printf.sprintf "%s (%s) (%s)"
+          lean_name
+          (lean_integer_operand left)
+          (lean_integer_operand right)
+      in
+      if binary_integer_function_returns_except name then
+        Printf.sprintf
+          "(match %s with\n   | .ok value => value\n   | .error _ => 0)"
+          expr
+      else expr
   | false, false, false, false, false, false, false, Some _, _, _ ->
       failwith
         (Printf.sprintf

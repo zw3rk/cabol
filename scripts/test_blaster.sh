@@ -3015,19 +3015,27 @@ require_text "$integer_arithmetic_function_spec" "integer-arithmetic-function Sp
   'def cabolInteger_function_length_bytestring_beneficiary_pkh_ (ctx : ScriptContext) : Integer :=' \
   'lengthOfByteString (cabolBytes_beneficiary_pkh ctx)' \
   'def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=' \
-  'divideInteger (cabolInteger_deadline_timestamp ctx) (2)' \
+  '(match divideInteger (cabolInteger_deadline_timestamp ctx) (2) with' \
+  '| .ok value => value' \
+  '| .error _ => 0)' \
   'def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
-  'quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx)' \
+  '(match quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) with' \
+  '| .ok value => value' \
+  '| .error _ => 0)' \
   'def cabolInteger_function_add_integer_function_divide_integer_deadline_timestamp__2___function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh___ (ctx : ScriptContext) : Integer :=' \
   'addInteger (cabolInteger_function_divide_integer_deadline_timestamp__2_ ctx) (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx)' \
   'def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=' \
-  'remainderInteger (cabolInteger_deadline_timestamp ctx) (97)' \
+  '(match remainderInteger (cabolInteger_deadline_timestamp ctx) (97) with' \
+  '| .ok value => value' \
+  '| .error _ => 0)' \
   'def cabolInteger_function_subtract_integer_function_remainder_integer_deadline_timestamp__97___1_ (ctx : ScriptContext) : Integer :=' \
   'subtractInteger (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) (1)' \
   'def cabolInteger_function_data_constr_tag_vesting_redeemer_ (ctx : ScriptContext) : Integer :=' \
   'cabolDataConstrTag (cabolData_vesting_redeemer ctx)' \
   'def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=' \
-  'modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2)' \
+  '(match modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2) with' \
+  '| .ok value => value' \
+  '| .error _ => 0)' \
   'def cabolInteger_function_multiply_integer_function_mod_integer_function_data_constr_tag_vesting_redeemer___2___2_ (ctx : ScriptContext) : Integer :=' \
   'multiplyInteger (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) (2)'
 
@@ -3052,6 +3060,62 @@ require_text "$integer_arithmetic_function_manifest" "integer-arithmetic-functio
   '"leanName": "integer_arithmetic_function_operands_are_actionable"'
 
 echo -e "${GREEN}✓ CABOL Blaster integer-arithmetic-function theorem fixture generation${NC}"
+
+integer_arithmetic_accepts_src="test/contracts/blaster_integer_arithmetic_function_accepts_theorem_test.cabol"
+integer_arithmetic_accepts_uplc="$TMPDIR/blaster_integer_arithmetic_function_accepts_theorem_test.uplc"
+integer_arithmetic_accepts_project="$TMPDIR/blaster-integer-arithmetic-function-accepts"
+integer_arithmetic_accepts_spec="$integer_arithmetic_accepts_project/CabolBlaster/Spec.lean"
+integer_arithmetic_accepts_theorems="$integer_arithmetic_accepts_project/CabolBlaster/Theorems.lean"
+integer_arithmetic_accepts_manifest="$integer_arithmetic_accepts_project/manifest.json"
+
+"$CABOL" compile "$integer_arithmetic_accepts_src" -o "$integer_arithmetic_accepts_uplc" --blaster "$integer_arithmetic_accepts_project" >/dev/null
+
+for path in \
+  "$integer_arithmetic_accepts_project/lakefile.lean" \
+  "$integer_arithmetic_accepts_project/lean-toolchain" \
+  "$integer_arithmetic_accepts_project/CabolBlaster.lean" \
+  "$integer_arithmetic_accepts_project/artifacts/blaster_integer_arithmetic_function_accepts_theorem_test.uplc" \
+  "$integer_arithmetic_accepts_project/artifacts/blaster_integer_arithmetic_function_accepts_theorem_test.flat" \
+  "$integer_arithmetic_accepts_project/artifacts/blaster_integer_arithmetic_function_accepts_theorem_test.single-cbor.hex" \
+  "$integer_arithmetic_accepts_spec" \
+  "$integer_arithmetic_accepts_theorems" \
+  "$integer_arithmetic_accepts_manifest"
+do
+  require_nonempty_file "$path" "Blaster integer-arithmetic accepts"
+done
+
+require_text "$integer_arithmetic_accepts_spec" "integer-arithmetic accepts Spec.lean" \
+  'def cabolInteger_function_divide_integer_deadline_timestamp__2_ (ctx : ScriptContext) : Integer :=' \
+  '(match divideInteger (cabolInteger_deadline_timestamp ctx) (2) with' \
+  '| .ok value => value' \
+  '| .error _ => 0)' \
+  'def cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ (ctx : ScriptContext) : Integer :=' \
+  '(match quotientInteger (cabolInteger_deadline_timestamp ctx) (cabolInteger_function_length_bytestring_beneficiary_pkh_ ctx) with' \
+  'def cabolInteger_function_remainder_integer_deadline_timestamp__97_ (ctx : ScriptContext) : Integer :=' \
+  '(match remainderInteger (cabolInteger_deadline_timestamp ctx) (97) with' \
+  'def cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ (ctx : ScriptContext) : Integer :=' \
+  '(match modInteger (cabolInteger_function_data_constr_tag_vesting_redeemer_ ctx) (2) with' \
+  'addInteger (cabolInteger_function_divide_integer_deadline_timestamp__2_ ctx) (cabolInteger_function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh__ ctx)' \
+  'subtractInteger (cabolInteger_function_remainder_integer_deadline_timestamp__97_ ctx) (1)' \
+  'multiplyInteger (cabolInteger_function_mod_integer_function_data_constr_tag_vesting_redeemer___2_ ctx) (2)'
+
+require_text "$integer_arithmetic_accepts_theorems" "integer-arithmetic accepts Theorems.lean" \
+  'theorem integer_arithmetic_function_predicate_accepts' \
+  'TRANSACTION FEE IS LESS THAN FUNCTION ADD-INTEGER(FUNCTION DIVIDE-INTEGER(DEADLINE-TIMESTAMP, 2), FUNCTION QUOTIENT-INTEGER(DEADLINE-TIMESTAMP, FUNCTION LENGTH-BYTESTRING(BENEFICIARY-PKH))) AND VALIDITY-RANGE START IS AFTER FUNCTION SUBTRACT-INTEGER(FUNCTION REMAINDER-INTEGER(DEADLINE-TIMESTAMP, 97), 1) AND VALIDITY-RANGE END IS BEFORE FUNCTION MULTIPLY-INTEGER(FUNCTION MOD-INTEGER(FUNCTION DATA-CONSTR-TAG(VESTING-REDEEMER), 2), 2) THEN SCRIPT ACCEPTS' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_add_integer_function_divide_integer_deadline_timestamp__2___function_quotient_integer_deadline_timestamp__function_length_bytestring_beneficiary_pkh___ ctx) ctx' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_subtract_integer_function_remainder_integer_deadline_timestamp__97___1_ ctx) ctx' \
+  'cabolValidityRangeEndBefore (cabolInteger_function_multiply_integer_function_mod_integer_function_data_constr_tag_vesting_redeemer___2___2_ ctx) ctx' \
+  'isSuccessful (applied_blaster_integer_arithmetic_function_accepts_theorem_test.prop ctx)'
+
+require_text "$integer_arithmetic_accepts_manifest" "integer-arithmetic accepts manifest" \
+  '"contract": "BLASTER-INTEGER-ARITHMETIC-FUNCTION-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_integer_arithmetic_function_accepts_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_integer_arithmetic_function_accepts_theorem_test.cabol"' \
+  '"theorems": ["INTEGER-ARITHMETIC-FUNCTION-PREDICATE-ACCEPTS"]' \
+  '"leanName": "integer_arithmetic_function_predicate_accepts"' \
+  '"direction": "predicates-imply-accepts"'
+
+echo -e "${GREEN}✓ CABOL Blaster integer-arithmetic accepts theorem fixture generation${NC}"
 
 data_wrapper_function_src="test/contracts/blaster_data_wrapper_function_theorem_test.cabol"
 data_wrapper_function_uplc="$TMPDIR/blaster_data_wrapper_function_theorem_test.uplc"

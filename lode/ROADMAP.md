@@ -646,8 +646,15 @@ ADD-INTEGER(left, right)`, `SUBTRACT-INTEGER`, `MULTIPLY-INTEGER`,
 `MOD-INTEGER` lower as integer theorem operands over Blaster's
 matching integer helpers, validating both arguments through the
 integer operand path and keeping nested integer-producing dependencies
-ordered. Runtime `FUNCTION` lowering uses the matching UPLC integer
-builtins for those same spellings. `FUNCTION EQ-INTEGER` /
+ordered. The Blaster theorem helpers for `DIVIDE-INTEGER`,
+`QUOTIENT-INTEGER`, `REMAINDER-INTEGER`, and `MOD-INTEGER` totalize
+Blaster's `.error` results to `0`, matching the existing theorem-side
+policy for other partial helpers and keeping generated integer
+operands well typed. Runtime `FUNCTION` lowering uses the matching
+UPLC integer builtins for those same spellings. The
+`integer-arithmetic-function-accepts` strict smoke selector covers the
+predicate-implies-accepts direction for the nested arithmetic operand
+family and reaches Blaster `Valid` under Lake. `FUNCTION EQ-INTEGER` /
 `FUNCTION EQUALS-INTEGER`, `FUNCTION LT-INTEGER` /
 `FUNCTION LESS-THAN-INTEGER`, and `FUNCTION LE-INTEGER` /
 `FUNCTION LESS-THAN-EQUALS-INTEGER` now lower as boolean theorem
