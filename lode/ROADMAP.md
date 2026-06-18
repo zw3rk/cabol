@@ -838,6 +838,14 @@ The function-integer fixture is also in the strict smoke list and
 reaches Blaster `Valid` for the same four generated modules, covering
 `FUNCTION DATA-CONSTR-TAG(...)` as an integer theorem operand in a
 current-redeemer predicate-implies-accepts obligation.
+The function-token-name fixture is also in the strict smoke list and
+reaches Blaster `Valid` for the same four generated modules, covering
+`FUNCTION BLAKE2B-224(...)` as a token-name theorem operand in an
+asset-count predicate-implies-accepts obligation. A 2026-06-19 probe of
+the sibling function-datum-hash fixture built `CabolBlaster.Spec`,
+`CabolBlaster.Prepared`, and `CabolBlaster.Obligations` but remained in
+`CabolBlaster.Theorems`, so keep that datum-hash function proof at
+generated artifact / obligations coverage for now.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -1786,12 +1794,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-115 projects, thereby validating one proof-pipeline smoke theorem
+116 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 115 smoke labels for focused Lake runs during proof work.
+the 116 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
