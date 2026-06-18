@@ -577,6 +577,8 @@ Required IR concepts:
   the resulting prefix width is known at compile time;
 - exact-width `UNSTRING` literal source / one literal delimiter forms
   where all split pieces and target widths are known at compile time;
+- statically counted `SEARCH` / `SEARCH ALL` control-flow unrolling
+  for `OCCURS` tables;
 - disclosure assignments;
 - empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
 - assertions and rejection codes;
@@ -811,6 +813,10 @@ Backend tests:
   forms into local byte assignments, and rejects runtime scans, target
   count mismatches, width mismatches, non-byte targets, and direct
   ledger targets without disclosure semantics;
+- statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
+  chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
+  name at each one-based position, run `AT END` only after all positions
+  fail, and reject tables without a known `OCCURS` count;
 - unauthorized clear rejects with `BB-AUTH-001`;
 - Compact/ZKIR artifact generation runs when tooling is installed and
   skips explicitly when it is not.

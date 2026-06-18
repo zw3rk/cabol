@@ -96,6 +96,10 @@ result width statically; runtime delimiter scans remain diagnostics.
 `UNSTRING` lowers the same conservative static subset: literal source,
 one non-empty literal delimiter, exact target count, and exact
 fixed-byte target widths.
+`SEARCH` and `SEARCH ALL` lower to nested Compact `if` chains when the
+searched table has a statically known `OCCURS` count; the generated
+control flow binds the explicit `VARYING` index or the table's
+`INDEXED BY` name for each one-based position.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
 circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
 target diagnostic because Midnight entry circuits do not yet have a
@@ -119,8 +123,8 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 `EVALUATE MATCHING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
 `GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
-forms, runtime or non-exact `UNSTRING`, `SEARCH`, and nested or dynamic
-`EXIT PERFORM`.
+forms, runtime or non-exact `UNSTRING`, full table-value array modeling
+for `SEARCH`, and nested or dynamic `EXIT PERFORM`.
 `STRING` pointer clauses are accepted by the frontend and reported by
 the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
 are implemented.

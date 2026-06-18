@@ -27,6 +27,12 @@ type declaration = {
   loc : loc;
 }
 
+type occurs_binding = {
+  occurs_name : identifier;
+  occurs_count : int;
+  occurs_indexed_by : identifier option;
+}
+
 type condition_binding = {
   condition_name : identifier;
   condition_compact_name : string;
@@ -425,6 +431,38 @@ let collect_program_declarations program =
     (ws @ ledger @ witness @ List.concat linkage_decls)
     (ws_conditions @ ledger_conditions @ witness_conditions
    @ List.concat linkage_conditions)
+
+let collect_occurs_bindings program =
+  let collect entries =
+    let rec walk acc = function
+      | [] -> acc
+      | entry :: rest -> (
+          match entry.node with
+          | DataDescription desc ->
+              let acc =
+                match desc.occurs with
+                | Some (count, indexed_by) ->
+                    {
+                      occurs_name = desc.name;
+                      occurs_count = count;
+                      occurs_indexed_by = indexed_by;
+                    }
+                    :: acc
+                | None -> acc
+              in
+              walk (walk acc desc.subordinates) rest
+          | ConditionName _ -> walk acc rest)
+    in
+    walk [] entries
+  in
+  let data = program.data.node in
+  let linkage =
+    data.linkage_records
+    |> List.concat_map (fun (_, _, entries) -> collect entries)
+  in
+  List.rev
+    (collect data.working_storage @ collect data.ledger_storage
+   @ collect data.witness_storage @ linkage)
 
 let find_decl (declarations : declaration list) name : declaration option =
   let key = normalized_name name in
@@ -860,7 +898,10 @@ let validate_declaration_initializers declarations =
        | _ -> None)
   |> List.concat
 
-type privacy_env = { private_values : (string, unit) Hashtbl.t }
+type privacy_env = {
+  private_values : (string, unit) Hashtbl.t;
+  occurs_bindings : occurs_binding list;
+}
 
 type paragraph_body = {
   paragraph_name : identifier;
@@ -868,12 +909,12 @@ type paragraph_body = {
   paragraph_loc : loc;
 }
 
-let create_privacy_env declarations =
+let create_privacy_env declarations occurs_bindings =
   let private_values = Hashtbl.create 32 in
   declarations
   |> List.iter (fun (decl : declaration) ->
        if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ());
-  { private_values }
+  { private_values; occurs_bindings }
 
 let mark_private env declarations name =
   match find_decl declarations name with
@@ -1035,6 +1076,12 @@ let unstring_width_diagnostic loc target_name expected actual =
     (Printf.sprintf
        "UNSTRING target %s requires exactly %d bytes, but the split piece has %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
        target_name expected actual)
+
+let search_occurs_diagnostic loc table_name =
+  diagnostic Error loc "MIDNIGHT-SEARCH-001"
+    (Printf.sprintf
+       "SEARCH %s under MIDNIGHT-ZKIR-V1 requires a statically known OCCURS count."
+       table_name)
 
 let collect_paragraph_bodies paragraphs =
   List.map
@@ -2042,7 +2089,9 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       lower_string_statement env declarations stmt.loc string_stmt
   | UnstringStmt unstring_stmt ->
       lower_unstring_statement env declarations stmt.loc unstring_stmt
-  | SearchStmt _ -> ([], [ unsupported stmt.loc "SEARCH" ])
+  | SearchStmt search_stmt ->
+      lower_search_statement env declarations conditions paragraphs active stmt.loc
+        search_stmt
   | ExitPerformStmt -> ([], [ unsupported stmt.loc "EXIT PERFORM" ])
 
 and lower_perform env declarations conditions paragraphs active loc = function
@@ -2168,6 +2217,84 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
         @ private_control_diagnostics declarations loc condition_private
             (then_body @ else_body) )
 
+and find_occurs_binding env table_name =
+  let key = normalized_name table_name in
+  env.occurs_bindings
+  |> List.find_opt (fun binding ->
+       String.equal (normalized_name binding.occurs_name) key)
+
+and lower_search_when_clauses env declarations conditions paragraphs active loc
+    when_clauses continuation =
+  match when_clauses with
+  | [] -> continuation
+  | (condition, body) :: rest ->
+      let condition_diags = validate_condition_intrinsics condition in
+      let condition_private =
+        condition_is_private env declarations conditions condition
+      in
+      let then_body, then_diags =
+        lower_statements env declarations conditions paragraphs active body
+      in
+      let else_body, else_diags =
+        lower_search_when_clauses env declarations conditions paragraphs active loc
+          rest continuation
+      in
+      let lowered =
+        [
+          If
+            {
+              condition = expression_of_condition declarations conditions condition.node;
+              then_body;
+              else_body;
+              loc;
+            };
+        ]
+      in
+      ( lowered,
+        condition_diags @ then_diags @ else_diags
+        @ private_control_diagnostics declarations loc condition_private
+            (then_body @ else_body) )
+
+and lower_search_unrolled env declarations conditions paragraphs active loc table_name
+    varying when_clauses at_end =
+  match find_occurs_binding env table_name with
+  | None -> ([], [ search_occurs_diagnostic loc table_name ])
+  | Some binding when binding.occurs_count <= 0 ->
+      ([], [ search_occurs_diagnostic loc table_name ])
+  | Some binding ->
+      let index_name =
+        match varying with
+        | Some name -> name
+        | None -> (
+            match binding.occurs_indexed_by with
+            | Some name -> name
+            | None -> table_name ^ "-IDX")
+      in
+      let rec build index =
+        if index > binding.occurs_count then
+          lower_statements env declarations conditions paragraphs active at_end
+        else
+          let continuation = build (index + 1) in
+          let index_stmts, index_diags =
+            lower_assignment env declarations loc (OpInteger index)
+              (OpIdentifier index_name) false
+          in
+          let test_stmts, test_diags =
+            lower_search_when_clauses env declarations conditions paragraphs active
+              loc when_clauses continuation
+          in
+          (index_stmts @ test_stmts, index_diags @ test_diags)
+      in
+      build 1
+
+and lower_search_statement env declarations conditions paragraphs active loc = function
+  | SearchBasic { table_name; varying; at_end; when_clauses } ->
+      lower_search_unrolled env declarations conditions paragraphs active loc
+        table_name varying when_clauses at_end
+  | SearchAll { table_name; at_end; when_clause } ->
+      lower_search_unrolled env declarations conditions paragraphs active loc
+        table_name None [ when_clause ] at_end
+
 and lower_statements env declarations conditions paragraphs active stmts =
   List.fold_left
     (fun (acc_stmts, acc_diags) stmt ->
@@ -2198,8 +2325,8 @@ let lookup_entry_argument declarations loc entry_name name =
         },
         [ missing_entry_argument_diagnostic loc entry_name name ] )
 
-let lower_entry declarations conditions paragraphs entry =
-  let env = create_privacy_env declarations in
+let lower_entry declarations conditions paragraphs occurs_bindings entry =
+  let env = create_privacy_env declarations occurs_bindings in
   let body, diagnostics =
     lower_statements env declarations conditions paragraphs []
       (List.concat entry.node.entry_sentences)
@@ -2269,10 +2396,11 @@ let validate_witness_signatures declarations circuits =
 
 let lower_program program =
   let declarations, conditions = collect_program_declarations program in
+  let occurs_bindings = collect_occurs_bindings program in
   let paragraphs = collect_paragraph_bodies program.procedure.node.paragraphs in
   let circuits, diagnostics =
     program.procedure.node.entry_points
-    |> List.map (lower_entry declarations conditions paragraphs)
+    |> List.map (lower_entry declarations conditions paragraphs occurs_bindings)
     |> List.split
   in
   let diagnostics =

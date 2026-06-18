@@ -1717,6 +1717,120 @@ END CONTRACT UNSTRING-DYNAMIC-SOURCE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-UNSTRING-001" ir.diagnostics
 
+let test_midnight_search_static_occurs_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-STATIC-OCCURS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NUMS VARYING IDX
+        AT END
+            MOVE 99 TO OUT-VALUE WITH DISCLOSURE
+        WHEN IDX = 2
+            MOVE 7 TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-STATIC-OCCURS.
+|}
+  in
+  let program = parse_source ~filename:"search_static_occurs.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static SEARCH should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "search first index" "const idx = 1;" compact;
+  assert_contains "search first condition" "if (idx == 2) {" compact;
+  assert_contains "search second index" "const idx__1 = 2;" compact;
+  assert_contains "search second condition" "if (idx__1 == 2) {" compact;
+  assert_contains "search match disclosure" "out_value = disclose(7);" compact;
+  assert_contains "search at end disclosure" "out_value = disclose(99);" compact
+
+let test_midnight_search_all_uses_indexed_by_name _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-ALL-STATIC-OCCURS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SORTED-ITEM PIC 9 OCCURS 3 TIMES INDEXED BY S-IDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH ALL SORTED-ITEM
+        AT END
+            MOVE 99 TO OUT-VALUE WITH DISCLOSURE
+        WHEN S-IDX = 3
+            MOVE 3 TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-ALL-STATIC-OCCURS.
+|}
+  in
+  let program = parse_source ~filename:"search_all_static_occurs.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static SEARCH ALL should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "search all indexed-by first index"
+    "const s_idx = 1;" compact;
+  assert_contains "search all indexed-by third index"
+    "const s_idx__2 = 3;" compact;
+  assert_contains "search all third condition" "if (s_idx__2 == 3) {" compact;
+  assert_contains "search all match disclosure" "out_value = disclose(3);"
+    compact
+
+let test_midnight_search_missing_occurs_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-MISSING-OCCURS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 IDX PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NOT-A-TABLE VARYING IDX
+        WHEN IDX = 1
+            DISPLAY "FOUND"
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-MISSING-OCCURS.
+|}
+  in
+  let program = parse_source ~filename:"search_missing_occurs.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SEARCH-001" ir.diagnostics
+
 let test_midnight_perform_varying_static_lowers _ =
   let source =
     {|
@@ -2209,6 +2323,12 @@ let suite =
          >:: test_midnight_unstring_target_count_mismatch_is_diagnostic;
          "unstring dynamic source is diagnostic"
          >:: test_midnight_unstring_dynamic_source_is_diagnostic;
+         "search static occurs lowers"
+         >:: test_midnight_search_static_occurs_lowers;
+         "search all uses indexed by name"
+         >:: test_midnight_search_all_uses_indexed_by_name;
+         "search missing occurs is diagnostic"
+         >:: test_midnight_search_missing_occurs_is_diagnostic;
          "perform varying static lowers"
          >:: test_midnight_perform_varying_static_lowers;
          "perform varying dynamic until is diagnostic"
