@@ -141,9 +141,13 @@ searched table has a statically known `OCCURS` count; the generated
 control flow binds the explicit `VARYING` index or the table's
 `INDEXED BY` name for each one-based position. `TABLE(IDX)` references
 inside matching `WHEN` branches are lowered when the `OCCURS` table has
-an exact repeated static initializer such as `VALUE 7`; unsupported
-table-value accesses are rejected with `MIDNIGHT-SEARCH-002` instead of
-emitting unresolved Compact array access.
+an exact repeated static initializer such as `VALUE 7`, or when every
+searched occurrence has a prior local static element assignment such as
+`MOVE 13 TO TABLE(3)`. Static literal-index reads such as `TABLE(2)` can
+also be substituted after those assignments. Dynamic or unsupported
+table-value accesses are rejected with `MIDNIGHT-SEARCH-002` or
+`MIDNIGHT-ARRAY-001` instead of emitting unresolved Compact array
+access.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with
 `data_constr_tag(...)` and arm binders lower through
 `data_constr_field_int`, `data_constr_field_bytes`, or
@@ -190,8 +194,8 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 runtime/list/asset `INSPECT`, dynamic `STRING` delimiter operands and
 runtime/non-static pointer values, runtime or non-exact `UNSTRING`
 sources/delimiters and runtime/non-static `UNSTRING POINTER` values,
-per-element or dynamic table-value array modeling for `SEARCH`, and
-nested or dynamic-loop `EXIT PERFORM` with non-static exit control.
+dynamic table-value array modeling for `SEARCH`, and nested or
+dynamic-loop `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

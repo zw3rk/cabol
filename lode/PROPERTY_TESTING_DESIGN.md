@@ -113,7 +113,9 @@ The first generated subset should be deliberately small:
   byte outputs;
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
   tables, with index-only predicates and repeated static initializer
-  table-value predicates such as `TABLE(IDX) = 7`;
+  table-value predicates such as `TABLE(IDX) = 7`, plus per-element
+  local static assignments such as `MOVE 13 TO TABLE(3)` where every
+  searched occurrence has a static value before the `SEARCH`;
 - ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
   DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
   key and value generators match the declared map types;
@@ -247,9 +249,9 @@ Invalid generators should deliberately produce:
   map-write value type mismatches, map writes without disclosure, and
   arithmetic map updates under `MIDNIGHT-ZKIR-V1`;
 - `SEARCH` over tables without a known `OCCURS` count, table-value
-  predicates without an exact repeated static initializer, and
-  per-element or dynamic table-value array predicates until the Midnight
-  target has first-class array modeling;
+  predicates without exact repeated or per-element static values, and
+  dynamic table-value array predicates until the Midnight target has
+  first-class runtime array modeling;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
   including missing `RETURNING`, wrong arity, dynamic field indexes, and
   negative field indexes;

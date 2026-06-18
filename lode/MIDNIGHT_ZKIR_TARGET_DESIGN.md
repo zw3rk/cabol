@@ -1062,9 +1062,10 @@ Backend tests:
   chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
   name at each one-based position, run `AT END` only after all positions
   fail, substitute exact repeated static `OCCURS VALUE` table accesses
-  in matching branches, reject tables without a known `OCCURS` count,
-  and reject per-element or dynamic table-value array access until the
-  Midnight IR has first-class array modeling;
+  in matching branches, substitute per-element local static `OCCURS`
+  assignments such as `MOVE 13 TO TABLE(3)`, reject tables without a
+  known `OCCURS` count, and reject dynamic table-value array access
+  until the Midnight IR has first-class runtime array modeling;
 - `EVALUATE MATCHING` lowers to tag checks, typed field extracts,
   underscore binders skip extraction while preserving field positions,
   missing `WHEN OTHER` emits a deterministic no-match rejection, and

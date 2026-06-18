@@ -38,7 +38,8 @@ type search_value_context = {
   search_table_name : identifier;
   search_index_name : identifier;
   search_occurs_count : int;
-  search_value : operand option;
+  search_current_value : operand option;
+  search_values : (int * operand) list;
 }
 
 type condition_binding = {
@@ -1184,6 +1185,7 @@ type privacy_env = {
   private_values : (string, unit) Hashtbl.t;
   static_values : (string, string) Hashtbl.t;
   static_int_values : (string, int) Hashtbl.t;
+  static_array_values : (string, (int, operand) Hashtbl.t) Hashtbl.t;
   occurs_bindings : occurs_binding list;
 }
 
@@ -1197,6 +1199,7 @@ let create_privacy_env declarations occurs_bindings =
   let private_values = Hashtbl.create 32 in
   let static_values = Hashtbl.create 32 in
   let static_int_values = Hashtbl.create 32 in
+  let static_array_values = Hashtbl.create 16 in
   declarations
   |> List.iter (fun (decl : declaration) ->
        if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ();
@@ -1218,18 +1221,29 @@ let create_privacy_env declarations occurs_bindings =
            | KindUint -> Hashtbl.replace static_int_values decl.compact_name n
            | _ -> ())
        | _ -> ());
-  { private_values; static_values; static_int_values; occurs_bindings }
+  {
+    private_values;
+    static_values;
+    static_int_values;
+    static_array_values;
+    occurs_bindings;
+  }
+
+let clear_static_array_values env compact_name =
+  Hashtbl.remove env.static_array_values compact_name
 
 let mark_private env declarations name =
   match find_decl declarations name with
   | Some d ->
       Hashtbl.remove env.static_values d.compact_name;
       Hashtbl.remove env.static_int_values d.compact_name;
+      clear_static_array_values env d.compact_name;
       Hashtbl.replace env.private_values d.compact_name ()
   | None ->
       let compact_name = compact_name_of_identifier name in
       Hashtbl.remove env.static_values compact_name;
       Hashtbl.remove env.static_int_values compact_name;
+      clear_static_array_values env compact_name;
       Hashtbl.replace env.private_values compact_name ()
 
 let operand_decl_is_private env (decl : declaration) =
@@ -1425,7 +1439,13 @@ let search_occurs_diagnostic loc table_name =
 let search_table_value_diagnostic loc table_name reason =
   diagnostic Error loc "MIDNIGHT-SEARCH-002"
     (Printf.sprintf
-       "SEARCH table value access %s(...) under MIDNIGHT-ZKIR-V1 requires a repeated static OCCURS initializer: %s."
+       "SEARCH table value access %s(...) under MIDNIGHT-ZKIR-V1 requires static OCCURS element values: %s."
+       table_name reason)
+
+let static_occurs_array_diagnostic loc table_name reason =
+  diagnostic Error loc "MIDNIGHT-ARRAY-001"
+    (Printf.sprintf
+       "OCCURS table access %s(...) under MIDNIGHT-ZKIR-V1 currently lowers only local static element values: %s."
        table_name reason)
 
 let inspect_static_diagnostic loc message =
@@ -2017,7 +2037,8 @@ let mark_assignment_privacy env source_is_private target_decl =
   Option.iter
     (fun (d : declaration) ->
       Hashtbl.remove env.static_values d.compact_name;
-      Hashtbl.remove env.static_int_values d.compact_name)
+      Hashtbl.remove env.static_int_values d.compact_name;
+      clear_static_array_values env d.compact_name)
     target_decl;
   if source_is_private then
     match target_decl with
@@ -2030,8 +2051,56 @@ let condition_value_operand value =
   | Some n -> OpInteger n
   | None -> OpLiteral value
 
-let static_literal_of_operand_now env declarations = function
+let find_occurs_binding_now env table_name =
+  let key = normalized_name table_name in
+  env.occurs_bindings
+  |> List.find_opt (fun binding ->
+       String.equal (normalized_name binding.occurs_name) key)
+
+let static_repeated_value_of_decl (decl : declaration) =
+  match decl.value with
+  | Some (OpInteger _ as op) -> Some op
+  | Some (OpBool _ as op) -> Some op
+  | Some (OpLiteral lit as op) -> (
+      match bytes_width decl.value_type.compact_type with
+      | Some width when String.length lit = width -> Some op
+      | None -> Some op
+      | _ -> None)
+  | Some _ | None -> None
+
+let static_array_override env (decl : declaration) index =
+  match Hashtbl.find_opt env.static_array_values decl.compact_name with
+  | None -> None
+  | Some values -> Hashtbl.find_opt values index
+
+let install_static_array_value env (decl : declaration) index value =
+  let values =
+    match Hashtbl.find_opt env.static_array_values decl.compact_name with
+    | Some values -> values
+    | None ->
+        let values = Hashtbl.create 8 in
+        Hashtbl.replace env.static_array_values decl.compact_name values;
+        values
+  in
+  Hashtbl.replace values index value
+
+let rec static_occurs_value_of_access env declarations table_name index_operand =
+  match (find_decl declarations table_name, find_occurs_binding_now env table_name) with
+  | Some decl, Some binding when decl.storage = Working -> (
+      match static_integer_of_operand_now env declarations index_operand with
+      | Some index when index >= 1 && index <= binding.occurs_count -> (
+          match static_array_override env decl index with
+          | Some value -> Some value
+          | None -> static_repeated_value_of_decl decl)
+      | _ -> None)
+  | _ -> None
+
+and static_literal_of_operand_now env declarations = function
   | OpLiteral lit -> Some lit
+  | OpArrayAccess (id, [ index ]) -> (
+      match static_occurs_value_of_access env declarations id index with
+      | Some (OpLiteral lit) -> Some lit
+      | _ -> None)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
   | OpQualifiedArray _ as op -> (
       match decl_of_operand declarations op with
@@ -2039,9 +2108,14 @@ let static_literal_of_operand_now env declarations = function
       | None -> None)
   | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
 
-let static_integer_of_operand_now env declarations = function
+and static_integer_of_operand_now env declarations = function
   | OpInteger n -> Some n
   | OpLiteral lit -> int_of_string_opt lit
+  | OpArrayAccess (id, [ index ]) -> (
+      match static_occurs_value_of_access env declarations id index with
+      | Some (OpInteger n) -> Some n
+      | Some (OpLiteral lit) -> int_of_string_opt lit
+      | _ -> None)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
   | OpQualifiedArray _ as op -> (
       match decl_of_operand declarations op with
@@ -2093,6 +2167,112 @@ let install_static_bytes_for_decl env target_decl lit =
       | _ -> ())
   | _ -> ()
 
+let static_operand_for_decl env declarations (decl : declaration) source =
+  match kind_of_compact_type decl.value_type.compact_type with
+  | KindUint ->
+      Option.map
+        (fun n -> OpInteger n)
+        (static_integer_of_operand_now env declarations source)
+  | KindBytes _ ->
+      Option.map
+        (fun lit -> OpLiteral lit)
+        (static_literal_of_operand_now env declarations source)
+  | KindBool -> (
+      match source with OpBool _ as op -> Some op | _ -> None)
+  | KindField | KindUnknown -> None
+
+let expression_of_operand_static env declarations op =
+  match op with
+  | OpArrayAccess _ -> (
+      match kind_of_operand declarations op with
+      | KindUint -> (
+          match static_integer_of_operand_now env declarations op with
+          | Some n -> expression_of_operand declarations (OpInteger n)
+          | None -> expression_of_operand declarations op)
+      | KindBytes _ -> (
+          match static_literal_of_operand_now env declarations op with
+          | Some lit -> expression_of_operand declarations (OpLiteral lit)
+          | None -> expression_of_operand declarations op)
+      | KindBool | KindField | KindUnknown -> expression_of_operand declarations op)
+  | _ -> expression_of_operand declarations op
+
+let lower_static_occurs_assignment env declarations loc table_name indices source
+    source_private existing_diagnostics =
+  match (find_decl declarations table_name, find_occurs_binding_now env table_name) with
+  | Some decl, Some binding ->
+      let index_result =
+        match indices with
+        | [ index ] -> (
+            match static_integer_of_operand_now env declarations index with
+            | Some n when n >= 1 && n <= binding.occurs_count -> `Index n
+            | Some n ->
+                `Reason
+                  (Printf.sprintf
+                     "index %d is outside the declared 1..%d range" n
+                     binding.occurs_count)
+            | None -> `Reason "the index is not a static integer")
+        | _ -> `Reason "exactly one static index is required"
+      in
+      let storage_diags =
+        match decl.storage with
+        | Working -> []
+        | _ ->
+            [
+              static_occurs_array_diagnostic loc table_name
+                (Printf.sprintf "%s is %s storage, not WORKING-STORAGE"
+                   decl.source_name (storage_to_string decl.storage));
+            ]
+      in
+      let value_result =
+        if source_private then
+          `Value_error "the source is witness-tainted or otherwise private"
+        else
+          match static_operand_for_decl env declarations decl source with
+          | Some value -> `Value value
+          | None ->
+              `Value_error
+                "the assigned value is not a static value compatible with the table element type"
+      in
+      if existing_diagnostics = [] && storage_diags = [] then
+        match (index_result, value_result) with
+        | `Index index, `Value value ->
+            install_static_array_value env decl index value;
+            ([], [])
+        | _ ->
+            let index_diags =
+              match index_result with
+              | `Index _ -> []
+              | `Reason reason ->
+                  [ static_occurs_array_diagnostic loc table_name reason ]
+            in
+            let value_diags =
+              match value_result with
+              | `Value _ -> []
+              | `Value_error reason ->
+                  [ static_occurs_array_diagnostic loc table_name reason ]
+            in
+            ([], index_diags @ value_diags)
+      else
+        let index_diags =
+          match index_result with
+          | `Index _ -> []
+          | `Reason reason -> [ static_occurs_array_diagnostic loc table_name reason ]
+        in
+        let value_diags =
+          match value_result with
+          | `Value _ -> []
+          | `Value_error reason ->
+              [ static_occurs_array_diagnostic loc table_name reason ]
+        in
+        ([], existing_diagnostics @ storage_diags @ index_diags @ value_diags)
+  | _ ->
+      ( [],
+        existing_diagnostics
+        @ [
+            static_occurs_array_diagnostic loc table_name
+              "the target is not a local OCCURS table";
+          ] )
+
 let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
   let source_private = operand_is_private env declarations source in
@@ -2134,23 +2314,15 @@ let lower_assignment env declarations loc source target disclosure =
                   };
               ],
               [] )
+      | Some { map_of = None; _ } ->
+          lower_static_occurs_assignment env declarations loc map_name [ key ]
+            source source_private diagnostics
       | _ ->
-          mark_assignment_privacy env source_private target_decl;
-          if diagnostics = [] then
-            install_static_assignment_now env target_decl source_static;
-          if diagnostics = [] then
-            install_static_integer_assignment_now env target_decl
-              source_static_int;
-          ( [
-              Assign
-                {
-                  target = expression_of_operand declarations target;
-                  source = expression_of_operand declarations source;
-                  disclosure;
-                  loc;
-                };
-            ],
-            diagnostics ))
+          lower_static_occurs_assignment env declarations loc map_name [ key ]
+            source source_private diagnostics)
+  | OpArrayAccess (array_name, indices) ->
+      lower_static_occurs_assignment env declarations loc array_name indices source
+        source_private diagnostics
   | _ ->
       mark_assignment_privacy env source_private target_decl;
       if diagnostics = [] then
@@ -2161,7 +2333,7 @@ let lower_assignment env declarations loc source target disclosure =
           Assign
             {
               target = expression_of_operand declarations target;
-              source = expression_of_operand declarations source;
+              source = expression_of_operand_static env declarations source;
               disclosure;
               loc;
             };
@@ -3597,19 +3769,33 @@ and find_occurs_binding env table_name =
 
 and same_identifier a b = String.equal (normalized_name a) (normalized_name b)
 
-and static_repeated_occurs_value declarations table_name =
-  match find_decl declarations table_name with
-  | None -> None
-  | Some decl -> (
-      match decl.value with
-      | Some (OpInteger _ as op) -> Some op
-      | Some (OpBool _ as op) -> Some op
-      | Some (OpLiteral lit as op) -> (
-          match bytes_width decl.value_type.compact_type with
-          | Some width when String.length lit = width -> Some op
-          | None -> Some op
-          | _ -> None)
-      | Some _ | None -> None)
+and static_occurs_values env declarations table_name occurs_count =
+  let rec loop index acc =
+    if index > occurs_count then List.rev acc
+    else
+      let acc =
+        match
+          static_occurs_value_of_access env declarations table_name
+            (OpInteger index)
+        with
+        | Some value -> (index, value) :: acc
+        | None -> acc
+      in
+      loop (index + 1) acc
+  in
+  loop 1 []
+
+and search_value_for_index ctx index = List.assoc_opt index ctx.search_values
+
+and search_all_current_values_available ctx =
+  let rec loop index =
+    if index > ctx.search_occurs_count then true
+    else
+      match search_value_for_index ctx index with
+      | Some _ -> loop (index + 1)
+      | None -> false
+  in
+  loop 1
 
 and search_index_supported ctx allow_current_index = function
   | [ OpIdentifier id ]
@@ -3618,22 +3804,45 @@ and search_index_supported ctx allow_current_index = function
   | [ OpInteger n ] when n >= 1 && n <= ctx.search_occurs_count -> true
   | _ -> false
 
+and search_replacement_value ctx allow_current_index = function
+  | [ OpIdentifier id ]
+    when allow_current_index && same_identifier id ctx.search_index_name ->
+      ctx.search_current_value
+  | [ OpInteger n ] when n >= 1 && n <= ctx.search_occurs_count ->
+      search_value_for_index ctx n
+  | _ -> None
+
 and search_operand_value_diagnostics loc ctx allow_current_index = function
   | OpArrayAccess (name, indices) when same_identifier name ctx.search_table_name
     -> (
-      match ctx.search_value with
-      | None ->
-          [
-            search_table_value_diagnostic loc ctx.search_table_name
-              "the table has no exact static VALUE initializer that can be repeated for every occurrence";
-          ]
-      | Some _ when search_index_supported ctx allow_current_index indices -> []
-      | Some _ ->
+      match indices with
+      | [ OpIdentifier id ]
+        when allow_current_index && same_identifier id ctx.search_index_name ->
+          if search_all_current_values_available ctx then []
+          else
+            [
+              search_table_value_diagnostic loc ctx.search_table_name
+                "not every occurrence has a static value for current-index lookup";
+            ]
+      | [ OpInteger n ] when n >= 1 && n <= ctx.search_occurs_count -> (
+          match search_value_for_index ctx n with
+          | Some _ -> []
+          | None ->
+              [
+                search_table_value_diagnostic loc ctx.search_table_name
+                  (Printf.sprintf "occurrence %d has no static value" n);
+              ])
+      | _ when not (search_index_supported ctx allow_current_index indices) ->
           [
             search_table_value_diagnostic loc ctx.search_table_name
               (Printf.sprintf
                  "only %s(%s) in a matching WHEN branch or an in-range literal index is supported"
                  ctx.search_table_name ctx.search_index_name);
+          ]
+      | _ ->
+          [
+            search_table_value_diagnostic loc ctx.search_table_name
+              "the table access has no static replacement value";
           ])
   | OpArrayAccess (_name, indices) ->
       List.concat_map
@@ -3796,7 +4005,7 @@ and replace_search_operand ctx allow_current_index op =
   | OpArrayAccess (name, indices)
     when same_identifier name ctx.search_table_name
          && search_index_supported ctx allow_current_index indices -> (
-      match ctx.search_value with
+      match search_replacement_value ctx allow_current_index indices with
       | Some value -> value
       | None -> op)
   | OpArrayAccess (name, indices) ->
@@ -4113,7 +4322,9 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
           search_table_name = table_name;
           search_index_name = index_name;
           search_occurs_count = binding.occurs_count;
-          search_value = static_repeated_occurs_value declarations table_name;
+          search_current_value = None;
+          search_values =
+            static_occurs_values env declarations table_name binding.occurs_count;
         }
       in
       let table_value_diags =
@@ -4127,16 +4338,22 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
       if table_value_diags <> [] then ([], table_value_diags)
       else
         let at_end = replace_search_statements ctx false at_end in
-        let when_clauses =
-          when_clauses
-          |> List.map (fun (condition, body) ->
-                 ( replace_search_condition ctx true condition,
-                   replace_search_statements ctx true body ))
-        in
       let rec build index =
         if index > binding.occurs_count then
           lower_statements env declarations conditions paragraphs active at_end
         else
+          let branch_ctx =
+            {
+              ctx with
+              search_current_value = search_value_for_index ctx index;
+            }
+          in
+          let branch_when_clauses =
+            when_clauses
+            |> List.map (fun (condition, body) ->
+                   ( replace_search_condition branch_ctx true condition,
+                     replace_search_statements branch_ctx true body ))
+          in
           let continuation = build (index + 1) in
           let index_stmts, index_diags =
             lower_assignment env declarations loc (OpInteger index)
@@ -4144,7 +4361,7 @@ and lower_search_unrolled env declarations conditions paragraphs active loc tabl
           in
           let test_stmts, test_diags =
             lower_search_when_clauses env declarations conditions paragraphs active
-              loc when_clauses continuation
+              loc branch_when_clauses continuation
           in
           (index_stmts @ test_stmts, index_diags @ test_diags)
       in
