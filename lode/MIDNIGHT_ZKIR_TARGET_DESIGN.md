@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-06-18
+> Last updated: 2026-06-19
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -48,6 +48,35 @@ inconsistencies:
   point, this is a local ZK circuit-input/proof-generation error, not
   an on-chain rejection.
 
+Normative bulletin-board style:
+
+```cobol
+05 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+    TO DERIVED-KEY.
+
+MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+```
+
+The following draft forms are negative-test inputs, not alternate
+positive syntax:
+
+```cobol
+CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
+    RETURNING DERIVED-KEY.
+
+DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
+
+05 SECRET-KEY OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
+```
+
+The type rule is the critical one: CABOL keeps PIC/USAGE canonical and
+allows precise sugar, but byte-vector sugar and field-scalar sugar
+expand to different canonical storage classes. `OCTET-VECTOR LENGTH N`
+means `PIC X(N) USAGE IS OCTET-VECTOR`; it never means
+`PIC 9(78) USAGE IS COMPUTATIONAL-X`.
+
 ## Review Resolutions
 
 The design review resolved the draft inconsistencies as follows:
@@ -56,7 +85,7 @@ The design review resolved the draft inconsistencies as follows:
 | --- | --- |
 | `CALL "PERSISTENT-HASH" ... RETURNING DERIVED-KEY` vs `FUNCTION PERSISTENT-HASH(...)` | Use `FUNCTION PERSISTENT-HASH(...)` everywhere. It is a deterministic intrinsic in the COBOL-85 sense. `CALL` remains for witness callbacks and host/context operations. |
 | `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is bytes: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. |
-| `OCTET-VECTOR LENGTH 32` as shorthand for `PIC 9(78)` | Reject this shorthand. Byte vectors and scalar fields have different size, range, equality, and shrinking rules. |
+| `OCTET-VECTOR LENGTH 32` as shorthand for `PIC 9(78)` | Reject this shorthand. `OCTET-VECTOR LENGTH 32` expands to `PIC X(32) USAGE IS OCTET-VECTOR`. Only `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
 | `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |

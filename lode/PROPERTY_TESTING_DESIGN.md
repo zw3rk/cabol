@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-06-18
+> Last updated: 2026-06-19
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -149,6 +149,9 @@ The generator must preserve these invariants:
 - every generated identifier is declared exactly once;
 - every operand is type-compatible with its destination;
 - byte-vector and scalar-field values keep distinct generated types;
+- hash preimages, hashes, public keys, and message fragments are
+  generated as byte-vector values, not as field scalars merely because
+  a backend may serialize both domains into compact byte encodings;
 - syntactic sugar is expanded to the same canonical type the compiler
   sees, while the generator still remembers the source intent for
   diagnostics and shrinking;
@@ -424,6 +427,17 @@ preimages:
 ```cobol
 GENERATE SK AS OCTET-VECTOR LENGTH 32.
 ```
+
+The corresponding storage declaration is byte storage:
+
+```cobol
+05 SECRET-KEY OCTET-VECTOR LENGTH 32.
+```
+
+After desugaring, the generated model must treat that as
+`PIC X(32) USAGE IS OCTET-VECTOR`, not as
+`PIC 9(78) USAGE IS COMPUTATIONAL-X`. The latter is valid only when the
+generated value is semantically a scalar field element.
 
 The generator should use `ZK-FIELD-ELEMENT` only for values that are
 semantically scalar field elements. It should not "upgrade" a byte-vector
