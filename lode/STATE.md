@@ -79,9 +79,12 @@ lower to Compact `Map<K,V>` types for the conservative BYTESTRING
 `MAP-NAME(KEY)` source operands lower to `map.lookup(key)` with key
 arity/type diagnostics. `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE`
 now lowers to Compact `map.insert(disclose(KEY), disclose(source))`
-when the key and value types match. Arithmetic updates such as
-`ADD ... TO MAP-NAME(KEY)` remain rejected until CABOL specifies
-read-modify-write semantics for Midnight maps, and non-ledger `MAP-OF`
+when the key and value types match. Explicit integer map arithmetic
+updates, `ADD source TO MAP-NAME(KEY) WITH DISCLOSURE` and
+`SUBTRACT source FROM MAP-NAME(KEY) WITH DISCLOSURE`, now lower as
+read-modify-write inserts using `map.lookup(KEY)` plus a disclosed
+inserted value. Bare map arithmetic without disclosure and arithmetic
+over non-INTEGER map values remain diagnostics, and non-ledger `MAP-OF`
 declarations are diagnostics until local/default map values and
 map-typed entry-point or witness ABI semantics are specified.
 Exact-width

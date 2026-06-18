@@ -160,7 +160,7 @@ and transform_stmt_body ctx stmt =
            Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
   | MoveCorresponding (src_record, dest_record) ->
       transform_move_corresponding ctx src_record dest_record
-  | AddStmt { source = src; dest; on_size_error; not_on_size_error } ->
+  | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let add_body =
         match dest with
         | OpIdentifier id ->
@@ -196,7 +196,7 @@ and transform_stmt_body ctx stmt =
       (* UPLC has unbounded integers — ON SIZE ERROR can never trigger natively.
          We compile the normal path and the NOT ON SIZE ERROR handler. *)
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
-  | SubtractStmt { source = src; dest; on_size_error; not_on_size_error } ->
+  | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       let sub_body =
         match dest with
         | OpIdentifier id ->

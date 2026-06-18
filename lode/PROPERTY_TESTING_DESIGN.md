@@ -132,6 +132,9 @@ The first generated subset should be deliberately small:
 - ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
   DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
   key and value generators match the declared map types;
+- explicit `ADD source TO MAP-NAME(KEY) WITH DISCLOSURE` and
+  `SUBTRACT source FROM MAP-NAME(KEY) WITH DISCLOSURE`
+  read-modify-write updates for ledger maps whose value type is INTEGER;
 - explicit success or rejection.
 
 Excluded from the first generated subset:
@@ -265,8 +268,9 @@ Invalid generators should deliberately produce:
   `EXIT PERFORM` forms whose controlling branch is not statically
   decidable under `MIDNIGHT-ZKIR-V1`;
 - malformed `MAP-OF` declarations, bad lookup/write key types,
-  map-write value type mismatches, map writes without disclosure, and
-  arithmetic map updates under `MIDNIGHT-ZKIR-V1`;
+  map-write value type mismatches, map writes without disclosure, bare
+  arithmetic map updates without disclosure, and arithmetic map updates
+  over non-INTEGER map values under `MIDNIGHT-ZKIR-V1`;
 - `SEARCH` over tables without a known `OCCURS` count, table-value
   predicates without exact repeated or per-element static values, and
   dynamic table-value array predicates, source reads, arithmetic

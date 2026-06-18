@@ -314,10 +314,14 @@ let rec show_statement = function
         (show_operand from.node) (show_operand to_var)
   | MoveCorresponding (src, dest) ->
       Printf.sprintf "MOVE CORRESPONDING %s TO %s" src dest
-  | AddStmt { source; dest; _ } ->
-      Printf.sprintf "ADD %s TO %s" (show_operand source.node) (show_operand dest)
-  | SubtractStmt { source; dest; _ } ->
-      Printf.sprintf "SUBTRACT %s FROM %s" (show_operand source.node) (show_operand dest)
+  | AddStmt { source; dest; disclosure; _ } ->
+      Printf.sprintf "ADD %s TO %s%s" (show_operand source.node)
+        (show_operand dest)
+        (if disclosure then " WITH DISCLOSURE" else "")
+  | SubtractStmt { source; dest; disclosure; _ } ->
+      Printf.sprintf "SUBTRACT %s FROM %s%s" (show_operand source.node)
+        (show_operand dest)
+        (if disclosure then " WITH DISCLOSURE" else "")
   | ComputeStmt { dest; extra_dests; expr; _ } ->
       let dests =
         match extra_dests with

@@ -203,12 +203,14 @@ type statement =
   | AddStmt of {
       source : operand node;
       dest : operand;
+      disclosure : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
   | SubtractStmt of {
       source : operand node;
       dest : operand;
+      disclosure : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }

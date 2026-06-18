@@ -1054,9 +1054,11 @@ Backend tests:
   `MOVE VALUE TO MAP-NAME(KEY) WITH DISCLOSURE` renders as
   `.insert(disclose(KEY), disclose(VALUE))`;
 - map writes without disclosure report `MIDNIGHT-DISCLOSURE-001`,
-  value type mismatches report `MIDNIGHT-TYPE-002`, and arithmetic map
-  updates report `MIDNIGHT-MAP-002` until read-modify-write semantics
-  are specified;
+  value type mismatches report `MIDNIGHT-TYPE-002`, explicit
+  `ADD/SUBTRACT ... WITH DISCLOSURE` over `MAP-OF ... TO INTEGER`
+  renders as read-modify-write `.insert(disclose(KEY),
+  disclose((MAP.lookup(KEY) +/- SOURCE)))`, and bare or non-INTEGER map
+  arithmetic reports `MIDNIGHT-MAP-002`;
 - `MAP-OF` outside `LEDGER-STORAGE` reports `MIDNIGHT-MAP-003` until
   CABOL specifies local/default map values and map-typed entry-point or
   witness ABI semantics for Midnight;

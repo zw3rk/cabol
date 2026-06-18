@@ -203,12 +203,12 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | MoveDisclosureStmt (src, dst) ->
         check_operand src.node;
         check_operand dst
-    | AddStmt { source; dest; on_size_error; not_on_size_error } ->
+    | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
         check_operand source.node;
         check_operand dest;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
-    | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+    | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
         check_operand source.node;
         check_operand dest;
         Option.iter (List.iter check_statement) on_size_error;

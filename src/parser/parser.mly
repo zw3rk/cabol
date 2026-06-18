@@ -1597,6 +1597,10 @@ move_statement:
     { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }
 
+disclosure_suffix:
+  | WITH_KW DISCLOSURE { true }
+  | { false }
+
 (* ADD/SUBTRACT/COMPUTE: two forms each.
    - Bare form: no error handlers, no END-xxx terminator.
    - Scoped form: at least one error handler, terminated by END-xxx.
@@ -1606,32 +1610,36 @@ move_statement:
      NOT ON SIZE ERROR. *)
 
 add_statement:
-  | ADD src = operand TO dest = operand
+  | ADD src = operand TO dest = operand disclosure = disclosure_suffix
     { mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
                           dest;
+                          disclosure;
                           on_size_error = None;
                           not_on_size_error = None }) $startpos $endpos }
-  | ADD src = operand TO dest = operand
+  | ADD src = operand TO dest = operand disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_ADD
     { let (ose, nose) = handlers in
       mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
                           dest;
+                          disclosure;
                           on_size_error = ose;
                           not_on_size_error = nose }) $startpos $endpos }
 
 subtract_statement:
-  | SUBTRACT src = operand FROM dest = operand
+  | SUBTRACT src = operand FROM dest = operand disclosure = disclosure_suffix
     { mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
                                dest;
+                               disclosure;
                                on_size_error = None;
                                not_on_size_error = None }) $startpos $endpos }
-  | SUBTRACT src = operand FROM dest = operand
+  | SUBTRACT src = operand FROM dest = operand disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_SUBTRACT
     { let (ose, nose) = handlers in
       mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
                                dest;
+                               disclosure;
                                on_size_error = ose;
                                not_on_size_error = nose }) $startpos $endpos }
 

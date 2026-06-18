@@ -197,13 +197,13 @@ let rec check_statement (tbl : sym_table) (stmt : statement node) : unit =
              "MOVE: numeric source to alphanumeric destination"
        | _ -> ())
 
-  | AddStmt { source; dest; on_size_error; not_on_size_error } ->
+  | AddStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       expect_numeric tbl stmt.loc "ADD" source.node;
       expect_numeric tbl stmt.loc "ADD" dest;
       check_optional_stmts tbl on_size_error;
       check_optional_stmts tbl not_on_size_error
 
-  | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       expect_numeric tbl stmt.loc "SUBTRACT" source.node;
       expect_numeric tbl stmt.loc "SUBTRACT" dest;
       check_optional_stmts tbl on_size_error;

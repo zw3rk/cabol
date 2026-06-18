@@ -545,6 +545,110 @@ END CONTRACT MAP-ARITHMETIC-UPDATE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-MAP-002" ir.diagnostics
 
+let test_midnight_map_add_with_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ADD-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    ADD 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ADD-DISCLOSURE.
+|}
+  in
+  let program = parse_source ~filename:"map_add_disclosure.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "disclosed MAP-OF ADD should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map add read-modify-write uses disclosure"
+    "balances.insert(disclose(account_key), disclose((balances.lookup(account_key) + 1)));"
+    compact
+
+let test_midnight_map_subtract_with_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-SUBTRACT-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    SUBTRACT 1 FROM BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-SUBTRACT-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source ~filename:"map_subtract_disclosure.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "disclosed MAP-OF SUBTRACT should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map subtract read-modify-write uses disclosure"
+    "balances.insert(disclose(account_key), disclose((balances.lookup(account_key) - 1)));"
+    compact
+
+let test_midnight_map_arithmetic_data_value_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ADD-DATA-VALUE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 DATA-MAP MAP-OF BYTESTRING TO DATA.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    ADD 1 TO DATA-MAP(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ADD-DATA-VALUE.
+|}
+  in
+  let program =
+    parse_source ~filename:"map_add_data_value.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-MAP-002" ir.diagnostics
+
 let test_midnight_non_ledger_map_is_diagnostic _ =
   let source =
     {|
@@ -4773,6 +4877,12 @@ let suite =
          >:: test_midnight_map_assignment_value_type_is_diagnostic;
          "map arithmetic update is diagnostic"
          >:: test_midnight_map_arithmetic_update_is_diagnostic;
+         "map add with disclosure lowers"
+         >:: test_midnight_map_add_with_disclosure_lowers;
+         "map subtract with disclosure lowers"
+         >:: test_midnight_map_subtract_with_disclosure_lowers;
+         "map arithmetic DATA value is diagnostic"
+         >:: test_midnight_map_arithmetic_data_value_is_diagnostic;
          "non-ledger map is diagnostic"
          >:: test_midnight_non_ledger_map_is_diagnostic;
          "map iteration is diagnostic"

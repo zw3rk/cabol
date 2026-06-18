@@ -1010,6 +1010,12 @@ let map_assignment_diagnostic loc map_name =
        "Assignment to %s(KEY) under MIDNIGHT-ZKIR-V1 requires a ledger MAP-OF target, exactly one key operand, a compatible value type, and WITH DISCLOSURE."
        map_name)
 
+let map_arithmetic_diagnostic loc map_name =
+  diagnostic Error loc "MIDNIGHT-MAP-002"
+    (Printf.sprintf
+       "Arithmetic update to %s(KEY) under MIDNIGHT-ZKIR-V1 requires a ledger MAP-OF ... TO INTEGER target, exactly one key operand, a numeric source, and WITH DISCLOSURE."
+       map_name)
+
 let map_assignment_value_diagnostic loc map_name expected actual =
   diagnostic Error loc "MIDNIGHT-TYPE-002"
     (Printf.sprintf
@@ -1077,10 +1083,14 @@ let map_assignment_diagnostics declarations loc target source =
       | _ -> [])
   | _ -> []
 
-let map_arithmetic_target_diagnostics declarations loc = function
+let map_arithmetic_target_diagnostics declarations loc disclosure = function
   | OpArrayAccess (map_name, _) -> (
       match find_decl declarations map_name with
-      | Some { map_of = Some _; _ } -> [ map_assignment_diagnostic loc map_name ]
+      | Some { map_of = Some map_decl; storage = Ledger; _ } ->
+          if not disclosure || map_decl.value_type <> MapInteger then
+            [ map_arithmetic_diagnostic loc map_name ]
+          else []
+      | Some { map_of = Some _; _ } -> [ map_arithmetic_diagnostic loc map_name ]
       | _ -> [])
   | _ -> []
 
@@ -1299,7 +1309,7 @@ let disclosure_diagnostics loc target_decl disclosure =
       [
         diagnostic Error loc "MIDNIGHT-DISCLOSURE-001"
           (Printf.sprintf
-             "MOVE to LEDGER-STORAGE item %s must use WITH DISCLOSURE or DISCLOSE source TO target."
+             "Write to LEDGER-STORAGE item %s must use WITH DISCLOSURE or DISCLOSE source TO target."
              d.source_name);
       ]
   | Some d when d.storage <> Ledger && disclosure ->
@@ -1833,7 +1843,7 @@ let static_statement_effect declarations bindings stmt =
               perform_static_until_diagnostic stmt.loc
                 "COMPUTE SIZE ERROR handlers are not statically interpretable";
             ])
-  | AddStmt { source; dest; on_size_error; not_on_size_error } -> (
+  | AddStmt { source; dest; on_size_error; not_on_size_error; _ } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
           static_arithmetic_update_effect declarations stmt.loc bindings `Add source
@@ -1844,7 +1854,7 @@ let static_statement_effect declarations bindings stmt =
               perform_static_until_diagnostic stmt.loc
                 "ADD SIZE ERROR handlers are not statically interpretable";
             ])
-  | SubtractStmt { source; dest; on_size_error; not_on_size_error } -> (
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
           static_arithmetic_update_effect declarations stmt.loc bindings `Subtract
@@ -3734,7 +3744,8 @@ let lower_compute_assignment env declarations loc expr target_name =
       },
     diagnostics )
 
-let lower_arithmetic_update env declarations loc operator source_operand target =
+let lower_arithmetic_update env declarations loc operator source_operand target
+    disclosure =
   let target_decl = decl_of_operand declarations target in
   let target_expr = expression_of_operand declarations target in
   let source_expr =
@@ -3772,27 +3783,34 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
     @ validate_operand_static_occurs_access env declarations source_operand.loc
         source_operand.node
     @ validate_operand_maps declarations loc target
-    @ map_arithmetic_target_diagnostics declarations loc target
+    @ map_arithmetic_target_diagnostics declarations loc disclosure target
     @ validate_arithmetic_operand_kind loc target_kind
     @ validate_arithmetic_operand_kind loc source_kind
     @ validate_assignment_kind loc target_decl result_kind
-    @ disclosure_diagnostics loc target_decl false
+    @ disclosure_diagnostics loc target_decl disclosure
   in
   match target with
   | OpArrayAccess (array_name, indices) -> (
       match find_decl declarations array_name with
-      | Some { map_of = Some _; _ } ->
-          mark_assignment_privacy env source_private target_decl;
-          ( [
-              Assign
-                {
-                  target = target_expr;
-                  source = assignment_source;
-                  disclosure = false;
-                  loc;
-                };
-            ],
-            diagnostics )
+      | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } -> (
+          match indices with
+          | [ key ] when diagnostics = [] ->
+              ( [
+                  MapInsert
+                    {
+                      map_name = compact_name;
+                      key =
+                        expression_of_operand_with_type declarations
+                          (compact_type_of_map_type map_decl.key_type)
+                          key;
+                      value = assignment_source;
+                      disclosure;
+                      loc;
+                    };
+                ],
+                [] )
+          | _ -> ([], diagnostics))
+      | Some { map_of = Some _; _ } -> ([], diagnostics)
       | _ ->
           lower_static_occurs_arithmetic_update env declarations loc array_name
             indices operator source_operand source_private diagnostics)
@@ -3827,7 +3845,7 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
             {
               target = target_expr;
               source = assignment_source;
-              disclosure = false;
+              disclosure;
               loc;
             };
         ],
@@ -4002,16 +4020,19 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         List.concat assignment_diags
         @ handler_diagnostics stmt.loc "COMPUTE" on_size_error
             not_on_size_error )
-  | AddStmt { source; dest; on_size_error; not_on_size_error } ->
+  | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error } ->
       let stmts, diags =
         lower_arithmetic_update env declarations stmt.loc "+" source dest
+          disclosure
       in
       ( stmts,
         diags
         @ handler_diagnostics stmt.loc "ADD" on_size_error not_on_size_error )
-  | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+  | SubtractStmt { source; dest; disclosure; on_size_error; not_on_size_error }
+    ->
       let stmts, diags =
         lower_arithmetic_update env declarations stmt.loc "-" source dest
+          disclosure
       in
       ( stmts,
         diags
@@ -4455,8 +4476,8 @@ and search_statement_value_diagnostics ctx allow_current_index stmt =
       search_operand_value_diagnostics source.loc ctx allow_current_index
         source.node
       @ search_operand_value_diagnostics stmt.loc ctx allow_current_index target
-  | AddStmt { source; dest; on_size_error; not_on_size_error }
-  | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+  | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
       search_operand_value_diagnostics source.loc ctx allow_current_index
         source.node
       @ search_operand_value_diagnostics stmt.loc ctx allow_current_index dest
@@ -4657,19 +4678,22 @@ and replace_search_statement ctx allow_current_index stmt =
         MoveDisclosureStmt
           ( replace_search_operand_node ctx allow_current_index source,
             replace_search_operand ctx allow_current_index target )
-    | AddStmt { source; dest; on_size_error; not_on_size_error } ->
+    | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error } ->
         AddStmt
           {
             source = replace_search_operand_node ctx allow_current_index source;
             dest = replace_search_operand ctx allow_current_index dest;
+            disclosure;
             on_size_error = Option.map recurse on_size_error;
             not_on_size_error = Option.map recurse not_on_size_error;
           }
-    | SubtractStmt { source; dest; on_size_error; not_on_size_error } ->
+    | SubtractStmt { source; dest; disclosure; on_size_error; not_on_size_error }
+      ->
         SubtractStmt
           {
             source = replace_search_operand_node ctx allow_current_index source;
             dest = replace_search_operand ctx allow_current_index dest;
+            disclosure;
             on_size_error = Option.map recurse on_size_error;
             not_on_size_error = Option.map recurse not_on_size_error;
           }

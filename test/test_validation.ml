@@ -276,6 +276,29 @@ END CONTRACT cardano-midnight-usages.
   assert_has_error "TARGET007" errors;
   assert_has_error "TARGET008" errors
 
+let test_cardano_rejects_arithmetic_disclosure _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. cardano-arithmetic-disclosure.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNTER PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+        ADD 1 TO COUNTER WITH DISCLOSURE.
+        GO-BACK.
+
+END CONTRACT cardano-arithmetic-disclosure.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET004" errors
+
 let test_midnight_rejects_script_purpose_and_select _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -455,6 +478,8 @@ let suite =
     "test_move_to_literal" >:: test_move_to_literal;
     "test_self_redefines" >:: test_self_redefines;
     "cardano rejects midnight usages" >:: test_cardano_rejects_midnight_usages;
+    "cardano rejects arithmetic disclosure"
+    >:: test_cardano_rejects_arithmetic_disclosure;
     "midnight rejects script purpose and select"
     >:: test_midnight_rejects_script_purpose_and_select;
     "midnight rejects validator paragraphs"

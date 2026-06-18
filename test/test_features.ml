@@ -227,6 +227,46 @@ END CONTRACT DisclosureFrom.
       assert_failure "parse unexpectedly accepted DISCLOSE target FROM source"
   | Error _ -> ()
 
+let test_midnight_arithmetic_disclosure_parse _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ArithmeticDisclosure.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATE.
+   05 COUNTER PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    ADD 1 TO COUNTER WITH DISCLOSURE.
+    SUBTRACT 1 FROM COUNTER WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT ArithmeticDisclosure.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast -> (
+      match ast.procedure.node.entry_points with
+      | [ entry ] -> (
+          match entry.node.entry_sentences with
+          | [ [ add_stmt ]; [ subtract_stmt ]; _ ] -> (
+              match (add_stmt.node, subtract_stmt.node) with
+              | ( Cabol_common.Ast.AddStmt { disclosure = true; _ },
+                  Cabol_common.Ast.SubtractStmt { disclosure = true; _ } ) ->
+                  ()
+              | _ ->
+                  assert_failure
+                    "arithmetic WITH DISCLOSURE should set the AST disclosure bit")
+          | _ -> assert_failure "unexpected entry-point sentence shape")
+      | _ -> assert_failure "expected one entry point")
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
 let test_midnight_reject_transaction_requires_code _ =
   let source = {|
 IDENTIFICATION DIVISION.
@@ -451,6 +491,8 @@ let suite =
     "compiler target required" >:: test_compiler_target_required;
     "midnight disclose alias parse" >:: test_midnight_disclose_alias_parse;
     "midnight disclose from rejected" >:: test_midnight_disclose_from_rejected;
+    "midnight arithmetic disclosure parse"
+    >:: test_midnight_arithmetic_disclosure_parse;
     "midnight reject transaction requires code"
     >:: test_midnight_reject_transaction_requires_code;
     "cardano low-values initializer compiles"
