@@ -6300,6 +6300,101 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-DISCLOSURE-LOCAL.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics
 
+let test_midnight_perform_varying_dynamic_static_exit_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-STATIC-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        ADD I TO TOTAL
+        IF I = 2
+            EXIT PERFORM
+        END-IF
+        ADD 10 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-STATIC-EXIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_static_exit.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING with static EXIT PERFORM should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first dynamic exit varying suffix lowers"
+    "const total__2: Uint<64> = (__perform_active_1 ? (total__1 + 10) : total__1);"
+    compact;
+  assert_contains "second dynamic exit varying add lowers"
+    "const total__3: Uint<64> = (__perform_active_2 ? (total__2 + i__2) : total__2);"
+    compact;
+  assert_contains "dynamic varying static exit disclosure uses exiting total"
+    "out_value = disclose(total__3);" compact;
+  assert_not_contains "dynamic varying static exit stops before third index"
+    "const i__3" compact;
+  assert_not_contains "dynamic varying static exit has no overflow guard"
+    "PERFORM-UNROLL-LIMIT" compact
+
+let test_midnight_perform_varying_dynamic_runtime_exit_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-RUNTIME-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 SHOULD-EXIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT SHOULD-EXIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        IF SHOULD-EXIT = 1
+            EXIT PERFORM
+        END-IF
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-RUNTIME-EXIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_runtime_exit.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-008" ir.diagnostics
+
 let test_midnight_perform_varying_zero_step_is_diagnostic _ =
   let source =
     {|
@@ -6670,6 +6765,63 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-DISCLOSURE.
   assert_contains "dynamic until disclosure preserves unroll guard"
     "PERFORM-UNTIL-UNROLL-LIMIT: PERFORM UNTIL did not reach its UNTIL condition within 512 unrolled iterations"
     compact
+
+let test_midnight_perform_until_dynamic_static_exit_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-STATIC-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        ADD I TO TOTAL
+        IF I = 2
+            EXIT PERFORM
+        END-IF
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-STATIC-EXIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_static_exit.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL with static EXIT PERFORM should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first dynamic until increment lowers"
+    "const i__1: Uint<64> = (__perform_active_1 ? (i + 1) : i);"
+    compact;
+  assert_contains "second dynamic until add exits"
+    "const total__2: Uint<64> = (__perform_active_2 ? (total__1 + i__1) : total__1);"
+    compact;
+  assert_contains "dynamic until static exit disclosure uses exiting total"
+    "out_value = disclose(total__2);" compact;
+  assert_not_contains "dynamic until static exit stops before second increment"
+    "const i__2" compact;
+  assert_not_contains "dynamic until static exit has no overflow guard"
+    "PERFORM-UNTIL-UNROLL-LIMIT" compact
 
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
@@ -7399,6 +7551,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_disclosure_lowers;
          "perform varying dynamic disclosure to local is diagnostic"
          >:: test_midnight_perform_varying_dynamic_disclosure_to_local_is_diagnostic;
+         "perform varying dynamic static exit lowers"
+         >:: test_midnight_perform_varying_dynamic_static_exit_lowers;
+         "perform varying dynamic runtime exit is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_runtime_exit_is_diagnostic;
          "perform varying zero step is diagnostic"
          >:: test_midnight_perform_varying_zero_step_is_diagnostic;
          "perform varying unroll limit is diagnostic"
@@ -7415,6 +7571,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_condition_lowers;
          "perform until dynamic disclosure lowers"
          >:: test_midnight_perform_until_dynamic_disclosure_lowers;
+         "perform until dynamic static exit lowers"
+         >:: test_midnight_perform_until_dynamic_static_exit_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

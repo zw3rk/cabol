@@ -142,6 +142,7 @@ The first generated subset should be deliberately small:
   integer updates or ledger `MOVE ... WITH DISCLOSURE` writes lowered
   behind active guards;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
+- top-level `EXIT PERFORM` in bounded dynamic loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements inside
   statically bounded loop bodies when the source/target are
   statically interpretable;
@@ -150,6 +151,8 @@ The first generated subset should be deliberately small:
   updates;
 - nested `EXIT PERFORM` in statically selected `IF` or ordinary
   `EVALUATE` branches inside statically bounded loop bodies;
+- nested `EXIT PERFORM` in statically selected `IF` or ordinary
+  `EVALUATE` branches inside bounded dynamic loop bodies;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` over
   local exact-width literals, exact literal moves, or prior exact static
   byte outputs;
@@ -353,18 +356,19 @@ Invalid generators should deliberately produce:
   initializers or linkage inputs as compile-time constants;
 - `PERFORM VARYING` forms with dynamic/non-static `FROM` or `BY`,
   private runtime `UNTIL`, unsupported dynamic-loop body effects beyond
-  guarded ledger disclosure and local integer updates, dynamic exit
-  control, or static non-termination under `MIDNIGHT-ZKIR-V1`;
+  guarded ledger disclosure and local integer updates,
+  runtime-controlled exit branches, or static non-termination under
+  `MIDNIGHT-ZKIR-V1`;
 - `PERFORM UNTIL` forms with private runtime conditions, unsupported
   dynamic-loop body effects beyond guarded ledger disclosure and local
-  integer updates, dynamic exit control, or static non-termination under
-  `MIDNIGHT-ZKIR-V1`;
+  integer updates, runtime-controlled exit branches, or static
+  non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is
   specified;
-- standalone `EXIT PERFORM`, dynamic-loop `EXIT PERFORM`, and nested
-  `EXIT PERFORM` forms whose controlling branch is not statically
-  decidable under `MIDNIGHT-ZKIR-V1`;
+- standalone `EXIT PERFORM` and nested `EXIT PERFORM` forms whose
+  controlling branch is not statically decidable under
+  `MIDNIGHT-ZKIR-V1`;
 - malformed `MAP-OF` declarations, bad lookup/write key types,
   map-write value type mismatches, map writes without disclosure, bare
   arithmetic map updates without disclosure, and arithmetic map updates

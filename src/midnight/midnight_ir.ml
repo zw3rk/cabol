@@ -1399,7 +1399,7 @@ let perform_until_unroll_limit_diagnostic loc limit =
 
 let nested_exit_perform_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PERFORM-008"
-    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 requires a statically decidable IF branch inside a statically unrolled loop."
+    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 requires a statically decidable IF or EVALUATE branch inside a bounded loop."
 
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
@@ -2382,8 +2382,6 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
               perform_static_varying_diagnostic loc
                 "UNTIL condition must be public for bounded dynamic unrolling";
             ] )
-      else if body_has_loop_scoped_exit_perform body then
-        ([], static_diags @ [ nested_exit_perform_diagnostic loc ])
       else
         match
           dynamic_loop_target_decl perform_static_varying_diagnostic
@@ -2425,9 +2423,13 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                 with
                 | LoopBodyDiagnostics diags ->
                     (acc_stmts @ set_stmts @ active_stmts, acc_diags @ set_diags @ diags)
-                | LoopExits _ ->
-                    ( acc_stmts @ set_stmts @ active_stmts,
-                      acc_diags @ set_diags @ [ nested_exit_perform_diagnostic loc ] )
+                | LoopExits (planned_body, _next_bindings) ->
+                    let body_stmts, body_diags =
+                      lower_dynamic_loop_body perform_static_varying_diagnostic
+                        "PERFORM VARYING" env declarations active_expr planned_body
+                    in
+                    ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
+                      acc_diags @ set_diags @ body_diags )
                 | LoopContinues (planned_body, next_bindings) ->
                     let body_stmts, body_diags =
                       lower_dynamic_loop_body perform_static_varying_diagnostic
@@ -2454,8 +2456,6 @@ let lower_dynamic_perform_until env declarations conditions loc until body
           perform_static_until_diagnostic loc
             "UNTIL condition must be public for bounded dynamic unrolling";
         ] )
-  else if body_has_loop_scoped_exit_perform body then
-    ([], static_diags @ [ nested_exit_perform_diagnostic loc ])
   else
     let rec build acc_stmts acc_diags bindings previous_active remaining =
       if remaining = 0 then
@@ -2477,9 +2477,12 @@ let lower_dynamic_perform_until env declarations conditions loc until body
           plan_dynamic_loop_body declarations bindings body
         with
         | LoopBodyDiagnostics diags -> (acc_stmts @ active_stmts, acc_diags @ diags)
-        | LoopExits _ ->
-            ( acc_stmts @ active_stmts,
-              acc_diags @ [ nested_exit_perform_diagnostic loc ] )
+        | LoopExits (planned_body, _next_bindings) ->
+            let body_stmts, body_diags =
+              lower_dynamic_loop_body perform_static_until_diagnostic
+                "PERFORM UNTIL" env declarations active_expr planned_body
+            in
+            (acc_stmts @ active_stmts @ body_stmts, acc_diags @ body_diags)
         | LoopContinues (planned_body, next_bindings) ->
             let body_stmts, body_diags =
               lower_dynamic_loop_body perform_static_until_diagnostic

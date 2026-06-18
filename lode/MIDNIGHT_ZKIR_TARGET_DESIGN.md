@@ -878,14 +878,15 @@ Required IR concepts:
   integer effects or ledger `MOVE ... WITH DISCLOSURE` writes, using
   active guards plus a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection if
   the configured unroll limit is exhausted;
-- top-level `EXIT PERFORM` in those statically unrolled loop bodies;
+- top-level `EXIT PERFORM` in statically unrolled and bounded dynamic
+  loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements in statically
   unrolled loop bodies when the source/target can be simulated by the
   same static assignment rules as ordinary `MOVE`;
 - statically decidable `IF` and ordinary `EVALUATE` branches inside
   those loop bodies, including branch-local integer state updates;
 - nested `EXIT PERFORM` inside statically selected `IF` or ordinary
-  `EVALUATE` branches during loop unrolling;
+  `EVALUATE` branches during static or bounded dynamic loop unrolling;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - exact-width `STRING` static byte source / static byte delimiter forms
@@ -954,8 +955,8 @@ The IR validation pass must reject:
 - loop-style `PERFORM` forms outside the supported bounded subsets:
   dynamic/non-static `PERFORM VARYING FROM` or `BY`, private runtime
   `UNTIL`, unsupported dynamic-loop body effects beyond guarded ledger
-  disclosure and local integer updates, dynamic exit control, and
-  static non-termination;
+  disclosure and local integer updates, runtime-controlled exit
+  branches, and static non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
   until CABOL specifies a bounded, deterministic map-entry
   materialization model for Midnight;
@@ -1236,9 +1237,9 @@ Backend tests:
   assignments, and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection
   when the public runtime condition is still false after the configured
   unroll limit;
-- top-level `EXIT PERFORM` inside static loop bodies stops unrolling
-  after the current iteration and drops following statements in the same
-  loop body;
+- top-level `EXIT PERFORM` inside static or bounded dynamic loop bodies
+  stops unrolling after the current iteration and drops following
+  statements in the same loop body;
 - simple integer `MOVE ... WITH DISCLOSURE` statements may appear inside
   static loop bodies when they are statically interpretable; ledger
   disclosure moves may also appear inside bounded dynamic loop bodies,
@@ -1246,9 +1247,9 @@ Backend tests:
   non-ledger targets and other unsupported body effects remain
   diagnostics;
 - nested `EXIT PERFORM` inside a statically selected `IF` or ordinary
-  `EVALUATE` branch stops the current static loop and drops subsequent
-  statements / iterations, while dynamic nested exit control remains a
-  diagnostic;
+  `EVALUATE` branch stops the current static or bounded dynamic loop
+  and drops subsequent statements / iterations, while runtime-controlled
+  nested exit control remains a diagnostic;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, exact static byte source / delimiter forms
   lower after compile-time prefix extraction, `STRING POINTER` clauses

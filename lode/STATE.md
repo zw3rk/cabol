@@ -110,8 +110,8 @@ target back into static loop analysis. The loop then emits a final
 `PERFORM-UNROLL-LIMIT` rejection if the public runtime condition still
 has not been reached within the configured unroll limit. Non-static
 `FROM` / `BY`, private runtime `UNTIL`, non-terminating static loops,
-other unsupported body effects, and dynamic exit control remain
-diagnostics rather than emitting an
+other unsupported body effects, and runtime-controlled exit branches
+remain diagnostics rather than emitting an
 underspecified Compact loop. Integer `PERFORM UNTIL` loops lower in
 the same two checked forms. Static loops are fully unrolled when the
 compiler can simulate the loop condition and integer state updates
@@ -123,17 +123,18 @@ each candidate iteration computes an active guard from the current
 public condition, updates locals and disclosed ledger targets only while
 active, and emits `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still
 false after the configured unroll limit. A top-level
-`EXIT PERFORM` in statically unrolled loop bodies stops after the
-current iteration and drops subsequent statements in the same loop
-body. The static loop simulator accepts local integer `MOVE`,
+`EXIT PERFORM` in statically unrolled or bounded dynamic loop bodies
+stops after the current iteration and drops subsequent statements in
+the same loop body. The static loop simulator accepts local integer `MOVE`,
 `COMPUTE`, `ADD`, `SUBTRACT`, `SET`, and simple integer
 `MOVE ... WITH DISCLOSURE` effects. Statically decidable `IF` and
 ordinary `EVALUATE` branches inside those loop bodies are simulated
 during unrolling, including their integer state updates. Nested
 `EXIT PERFORM` inside such a statically selected `IF` or `EVALUATE`
-branch stops the current static loop and drops subsequent statements /
-iterations; dynamic nested exits remain diagnostics until the Midnight
-IR has an explicit break/flag representation.
+branch stops the current static or bounded dynamic loop and drops
+subsequent statements / iterations; runtime-controlled nested exits
+remain diagnostics until the Midnight IR has an explicit break/flag
+representation.
 Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and exact
 static byte source / delimiter operands where the compiler can compute
 the result width statically. Single-source fixed-width runtime
@@ -333,10 +334,10 @@ Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with dynamic/non-static
 `FROM` or `BY`, private runtime `UNTIL`, unsupported dynamic-loop body
 effects beyond guarded ledger disclosure and local integer updates, or
-dynamic exit control; `PERFORM UNTIL` with private runtime conditions,
-unsupported dynamic-loop body effects beyond guarded ledger disclosure
-and local integer updates, static non-termination, or dynamic exit
-control; map `PERFORM VARYING ... IN`
+runtime-controlled exit branches; `PERFORM UNTIL` with private runtime
+conditions, unsupported dynamic-loop body effects beyond guarded ledger
+disclosure and local integer updates, static non-termination, or
+runtime-controlled exit branches; map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
 materialization model), external list/asset `INSPECT`, unknown-width
@@ -344,8 +345,7 @@ materialization model), external list/asset `INSPECT`, unknown-width
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
 modeling for `SEARCH` when table values are not materializable as
 static/default, stable public runtime, or captured local snapshot
-expressions, and nested or dynamic-loop `EXIT PERFORM` with non-static
-exit control.
+expressions, and nested `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 
