@@ -1359,6 +1359,16 @@ let static_body_effect declarations bindings body =
              static_statement_effect declarations current stmt)
        (StaticBindings bindings)
 
+let split_at_top_level_exit_perform body =
+  let rec loop acc = function
+    | [] -> (List.rev acc, false)
+    | stmt :: rest -> (
+        match stmt.node with
+        | ExitPerformStmt -> (List.rev acc, true)
+        | _ -> loop (stmt :: acc) rest)
+  in
+  loop [] body
+
 let perform_varying_values declarations loc varying from by until =
   match
     ( int_of_operand declarations [] from.node,
@@ -1391,7 +1401,7 @@ let perform_varying_values declarations loc varying from by until =
       in
       loop [] start max_perform_unroll
 
-let perform_until_iterations declarations loc until body =
+let perform_until_iterations declarations loc until body exits_after_first =
   let rec loop bindings iterations remaining =
     match bool_of_condition declarations bindings until with
     | None ->
@@ -1408,7 +1418,8 @@ let perform_until_iterations declarations loc until body =
         match static_body_effect declarations bindings body with
         | StaticDiagnostics diags -> PerformUntilDiagnostics diags
         | StaticBindings next_bindings ->
-            loop next_bindings (iterations + 1) (remaining - 1))
+            if exits_after_first then PerformIterations (iterations + 1)
+            else loop next_bindings (iterations + 1) (remaining - 1))
   in
   loop [] 0 max_perform_unroll
 
@@ -1888,9 +1899,15 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
     @ validate_operand_intrinsics by.loc by.node
     @ validate_condition_intrinsics until
   in
+  let body, exits_after_first = split_at_top_level_exit_perform body in
   match perform_varying_values declarations loc varying from by until with
   | PerformDiagnostics diags -> ([], static_diags @ diags)
   | PerformValues values ->
+      let values =
+        if exits_after_first then
+          match values with [] -> [] | first :: _ -> [ first ]
+        else values
+      in
       values
       |> List.fold_left
            (fun (acc_stmts, acc_diags) current ->
@@ -1907,7 +1924,8 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
 
 and lower_perform_until env declarations conditions paragraphs active loc until body =
   let static_diags = validate_condition_intrinsics until in
-  match perform_until_iterations declarations loc until body with
+  let body, exits_after_first = split_at_top_level_exit_perform body in
+  match perform_until_iterations declarations loc until body exits_after_first with
   | PerformUntilDiagnostics diags -> ([], static_diags @ diags)
   | PerformIterations count ->
       let rec repeat acc_stmts acc_diags remaining =

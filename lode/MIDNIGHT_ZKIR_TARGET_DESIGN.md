@@ -570,6 +570,7 @@ Required IR concepts:
   `BY`, and `UNTIL` are compile-time evaluable;
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates;
+- top-level `EXIT PERFORM` in those statically unrolled loop bodies;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - disclosure assignments;
@@ -793,6 +794,9 @@ Backend tests:
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
   body statements, reject dynamic conditions, reject unsupported body
   effects, and stop at an explicit unroll limit;
+- top-level `EXIT PERFORM` inside static loop bodies stops unrolling
+  after the current iteration and drops following statements in the same
+  loop body;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, rejects width mismatch, rejects delimiter
   operands, rejects non-byte sources, and rejects direct ledger targets

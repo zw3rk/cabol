@@ -86,7 +86,10 @@ Midnight IR when `FROM`, `BY`, and `UNTIL` can be evaluated at compile
 time; non-static or non-terminating forms remain diagnostics rather than
 emitting an underspecified Compact loop. Statically bounded integer
 `PERFORM UNTIL` loops are also unrolled when the compiler can simulate
-the loop condition and integer state updates through the body.
+the loop condition and integer state updates through the body. A
+top-level `EXIT PERFORM` in those statically unrolled loop bodies stops
+after the current iteration and drops subsequent statements in the same
+loop body.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
 circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
 target diagnostic because Midnight entry circuits do not yet have a
@@ -110,8 +113,9 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 `EVALUATE MATCHING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
 `GOBACK RETURNING`, `STRING` delimiter operands and pointer forms,
-`UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct raw-ZKIR emission
-remains deferred behind Compact-generated reference artifacts.
+`UNSTRING`, `SEARCH`, and nested or dynamic `EXIT PERFORM`. Direct
+raw-ZKIR emission remains deferred behind Compact-generated reference
+artifacts.
 
 
 ## Feature Status Legend

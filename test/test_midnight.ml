@@ -1782,6 +1782,127 @@ END CONTRACT PERFORM-UNTIL-UNROLL-LIMIT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PERFORM-007" ir.diagnostics
 
+let test_midnight_exit_perform_in_varying_stops_unroll _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EXIT-PERFORM-VARYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+        ADD I TO TOTAL
+        EXIT PERFORM
+        ADD 100 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT EXIT-PERFORM-VARYING.
+|}
+  in
+  let program = parse_source ~filename:"exit_perform_varying.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "EXIT PERFORM in static PERFORM VARYING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
+  assert_contains "first total update"
+    "const total__1: Uint<64> = (total + i__1);" compact;
+  assert_contains "exit perform stops after first iteration"
+    "out_value = disclose(total__1);" compact;
+  assert_bool "statements after EXIT PERFORM should not lower"
+    (not
+       (try
+          ignore
+            (Str.search_forward (Str.regexp_string "100") compact 0);
+          true
+        with Not_found -> false))
+
+let test_midnight_exit_perform_in_until_stops_unroll _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EXIT-PERFORM-UNTIL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM UNTIL I > 3
+        ADD I TO TOTAL
+        EXIT PERFORM
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT EXIT-PERFORM-UNTIL.
+|}
+  in
+  let program = parse_source ~filename:"exit_perform_until.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "EXIT PERFORM in static PERFORM UNTIL should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first total update"
+    "const total__1: Uint<64> = (total + i);" compact;
+  assert_contains "exit perform stops until loop"
+    "out_value = disclose(total__1);" compact;
+  assert_bool "statements after EXIT PERFORM should not lower"
+    (not
+       (try
+          ignore
+            (Str.search_forward (Str.regexp_string "const i__1") compact 0);
+          true
+        with Not_found -> false))
+
+let test_midnight_exit_perform_outside_loop_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EXIT-PERFORM-OUTSIDE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT EXIT-PERFORM-OUTSIDE.
+|}
+  in
+  let program = parse_source ~filename:"exit_perform_outside.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-LOWER-UNSUPPORTED" ir.diagnostics
+
 let suite =
   "Midnight backend"
   >::: [
@@ -1885,6 +2006,12 @@ let suite =
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"
          >:: test_midnight_perform_until_unroll_limit_is_diagnostic;
+         "exit perform in varying stops unroll"
+         >:: test_midnight_exit_perform_in_varying_stops_unroll;
+         "exit perform in until stops unroll"
+         >:: test_midnight_exit_perform_in_until_stops_unroll;
+         "exit perform outside loop is diagnostic"
+         >:: test_midnight_exit_perform_outside_loop_is_diagnostic;
        ]
 
 let () = run_test_tt_main suite

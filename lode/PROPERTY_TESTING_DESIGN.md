@@ -87,6 +87,7 @@ The first generated subset should be deliberately small:
 - simple `EVALUATE`;
 - statically bounded integer `PERFORM VARYING`;
 - statically bounded integer `PERFORM UNTIL`;
+- top-level `EXIT PERFORM` in statically bounded loop bodies;
 - explicit success or rejection.
 
 Excluded from the first generated subset:
@@ -189,6 +190,8 @@ Invalid generators should deliberately produce:
   `MIDNIGHT-ZKIR-V1`;
 - dynamic, non-terminating, or non-statically-simulatable
   `PERFORM UNTIL` forms under `MIDNIGHT-ZKIR-V1`;
+- nested, standalone, or dynamic-loop `EXIT PERFORM` forms under
+  `MIDNIGHT-ZKIR-V1`;
 - witness-tainted values moved to ledger state without disclosure;
 - witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
 - `DISPLAY` of witness-tainted values;
