@@ -327,6 +327,14 @@ host witness callbacks. Invalid-profile generators should cover the
 strict Midnight requirements: every call needs `RETURNING`, and field
 indexes must be literal non-negative integers.
 
+Generator conformance rule: deterministic Midnight intrinsics use the
+same expression grammar in properties and contracts. The generator may
+emit `FUNCTION PERSISTENT-HASH(...)` anywhere an expression is valid,
+including after `EQUAL TO` in an `EXPECT` clause and as the source of a
+procedure `MOVE`. It must not synthesize a host callback for that hash
+or rewrite property expectations into `CALL "PERSISTENT-HASH"` fixtures
+except in an explicit invalid-profile case.
+
 ## Type Sugar in Generated Sources
 
 Generated CABOL should prefer canonical PIC/USAGE forms when a test is
@@ -400,6 +408,13 @@ bulletin-board `SECRET-KEY` because that value is a byte preimage. The
 second form is deferred until CABOL specifies explicit bytes-to-field
 conversion semantics.
 
+The generator should therefore track the canonical type after desugaring
+and the source-level intent that produced it. `OCTET-VECTOR LENGTH 32`
+and `ZK-FIELD-ELEMENT` may both have compact encodings in backend
+artifacts, but they do not share generators, range checks, or shrinkers.
+Shrinking a 32-byte preimage by interpreting it as a scalar field element
+is a property-test bug, not an optimization.
+
 ## Disclosure Forms in Generated Sources
 
 Generated positive examples should prefer:
@@ -424,6 +439,11 @@ Invalid-profile properties may generate that form only when the expected
 result is a parser or target diagnostic. The property shrinker should
 preserve the source-before-target order for valid disclosure moves so a
 shrunk counterexample does not become invalid syntax by accident.
+
+The disclosure alias is source sugar only. After parsing, both valid
+forms should test the same checked disclosure assignment; no property
+should expect different behavior from `MOVE source TO target WITH
+DISCLOSURE` and `DISCLOSE source TO target`.
 
 ## Fixed-Width and Truncation Policy
 
@@ -499,6 +519,12 @@ The property harness should classify size failures by phase:
 
 The first three cases must not be modeled as `EXPECT REJECTS`, because
 no on-chain verifier has run.
+
+This also constrains shrinking. For an oversized `PIC X(64)` entry-point
+argument, the minimal counterexample is the shortest still-overwide
+payload, such as 65 bytes. It is not the 64-byte prefix, because that
+would turn a local input-generation failure into a different successful
+input.
 
 ## Illustrative Contract Property Example
 

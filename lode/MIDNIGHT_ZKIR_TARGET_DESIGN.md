@@ -68,6 +68,33 @@ case. Positive Midnight examples should use `FUNCTION
 PERSISTENT-HASH(...)`, byte-vector declarations for hash preimages, and
 `MOVE ... WITH DISCLOSURE` for ledger writes.
 
+Critical review note: keeping PIC/USAGE canonical does not mean every
+ZK-friendly spelling collapses to the same `PIC 9(78)` field
+representation. `OCTET-VECTOR LENGTH N` is byte storage and expands to
+`PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` is scalar storage
+and expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. A compiler, oracle,
+or shrinker that treats those as interchangeable would be accepting a
+different program than the author wrote.
+
+Conformance checks from this review:
+
+- `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO
+  DERIVED-KEY` is valid procedure syntax.
+- `EXPECT ... EQUAL TO FUNCTION PERSISTENT-HASH(...)` is valid property
+  syntax because `FUNCTION PERSISTENT-HASH(...)` is an ordinary
+  COBOL-85-style expression, not because properties have a separate hash
+  assertion form.
+- `CALL "PERSISTENT-HASH" ... RETURNING ...` and bare
+  `CALL PERSISTENT-HASH ... RETURNING ...` are invalid under
+  `MIDNIGHT-ZKIR-V1`.
+- `MOVE source TO ledger-field WITH DISCLOSURE` and `DISCLOSE source TO
+  ledger-field` are the only positive disclosure forms in v1.
+- `DISCLOSE ledger-field FROM source` is invalid and should appear only
+  in negative tests.
+- An overwide fixed-width input is a local adapter/proof setup error.
+  It must not be represented as a truncating move and must not be
+  reported as an on-chain rejection.
+
 ## Target Names
 
 Every CABOL source file must declare its compiler target in the

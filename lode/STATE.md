@@ -164,7 +164,12 @@ as a truncated value. `OCTET-VECTOR LENGTH N` does not desugar to
 `PIC 9(78)`, `USAGE IS ZK-FIELD-ELEMENT` is only scalar-field sugar for
 `USAGE IS COMPUTATIONAL-X` on numeric field storage, and the mixed
 `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains
-reserved until explicit bytes-to-field conversion semantics exist.
+reserved until explicit bytes-to-field conversion semantics exist. The
+property-testing design follows the same split: deterministic hashes are
+ordinary `FUNCTION PERSISTENT-HASH(...)` expressions in contracts and
+expectations, disclosure aliases lower to the same checked assignment,
+and shrinkers must preserve failure phase, for example shrinking a
+100-byte `PIC X(64)` argument only to the shortest still-overwide input.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
