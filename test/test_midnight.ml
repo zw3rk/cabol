@@ -3329,6 +3329,92 @@ END CONTRACT STATIC-ARRAY-ELEMENT-READ.
   assert_not_contains "static array read does not render array access" "nums["
     compact
 
+let test_midnight_static_array_element_arithmetic_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STATIC-ARRAY-ELEMENT-ARITHMETIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 2 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 5 TO NUMS(1).
+    ADD 2 TO NUMS(1).
+    SUBTRACT 1 FROM NUMS(1).
+    MOVE NUMS(1) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT STATIC-ARRAY-ELEMENT-ARITHMETIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"static_array_element_arithmetic.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static OCCURS element arithmetic should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static array arithmetic discloses updated literal"
+    "out_value = disclose(6);" compact;
+  assert_not_contains "static array arithmetic does not render array access"
+    "nums[" compact
+
+let test_midnight_search_static_array_arithmetic_values_lower _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-STATIC-ARRAY-ARITHMETIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 5 TO NUMS(1).
+    MOVE 10 TO NUMS(2).
+    MOVE 20 TO NUMS(3).
+    ADD 3 TO NUMS(2).
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = 13
+            MOVE NUMS(IDX) TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-STATIC-ARRAY-ARITHMETIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_static_array_arithmetic.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static OCCURS arithmetic should feed SEARCH values"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "search sees updated static value" "if (13 == 13) {"
+    compact;
+  assert_contains "search discloses updated static value"
+    "out_value = disclose(13);" compact;
+  assert_not_contains "search arithmetic does not render array access" "nums["
+    compact
+
 let test_midnight_search_all_uses_indexed_by_name _ =
   let source =
     {|
@@ -3463,6 +3549,38 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-ASSIGNMENT.
   in
   let program =
     parse_source ~filename:"dynamic_array_element_assignment.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+
+let test_midnight_dynamic_array_element_arithmetic_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DYNAMIC-ARRAY-ELEMENT-ARITHMETIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    ADD 1 TO NUMS(INPUT-IDX).
+    EXIT-CIRCUIT.
+
+END CONTRACT DYNAMIC-ARRAY-ELEMENT-ARITHMETIC.
+|}
+  in
+  let program =
+    parse_source ~filename:"dynamic_array_element_arithmetic.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
@@ -4183,6 +4301,10 @@ let suite =
          >:: test_midnight_search_static_per_element_table_values_lower;
          "static array element read lowers"
          >:: test_midnight_static_array_element_read_lowers;
+         "static array element arithmetic lowers"
+         >:: test_midnight_static_array_element_arithmetic_lowers;
+         "search static array arithmetic values lower"
+         >:: test_midnight_search_static_array_arithmetic_values_lower;
          "search all uses indexed by name"
          >:: test_midnight_search_all_uses_indexed_by_name;
          "search missing occurs is diagnostic"
@@ -4191,6 +4313,8 @@ let suite =
          >:: test_midnight_search_table_value_without_static_initializer_is_diagnostic;
          "dynamic array element assignment is diagnostic"
          >:: test_midnight_dynamic_array_element_assignment_is_diagnostic;
+         "dynamic array element arithmetic is diagnostic"
+         >:: test_midnight_dynamic_array_element_arithmetic_is_diagnostic;
          "perform varying static lowers"
          >:: test_midnight_perform_varying_static_lowers;
          "perform varying dynamic until is diagnostic"

@@ -2273,6 +2273,100 @@ let lower_static_occurs_assignment env declarations loc table_name indices sourc
               "the target is not a local OCCURS table";
           ] )
 
+let lower_static_occurs_arithmetic_update env declarations loc table_name indices
+    operator source_operand source_private existing_diagnostics =
+  match (find_decl declarations table_name, find_occurs_binding_now env table_name) with
+  | Some decl, Some binding ->
+      let index_result =
+        match indices with
+        | [ index ] -> (
+            match static_integer_of_operand_now env declarations index with
+            | Some n when n >= 1 && n <= binding.occurs_count -> `Index n
+            | Some n ->
+                `Reason
+                  (Printf.sprintf
+                     "index %d is outside the declared 1..%d range" n
+                     binding.occurs_count)
+            | None -> `Reason "the index is not a static integer")
+        | _ -> `Reason "exactly one static index is required"
+      in
+      let storage_diags =
+        match decl.storage with
+        | Working -> []
+        | _ ->
+            [
+              static_occurs_array_diagnostic loc table_name
+                (Printf.sprintf "%s is %s storage, not WORKING-STORAGE"
+                   decl.source_name (storage_to_string decl.storage));
+            ]
+      in
+      let value_result =
+        if source_private then
+          `Value_error "the source or target is witness-tainted or otherwise private"
+        else
+          match index_result with
+          | `Reason _ -> `Value_skipped
+          | `Index index -> (
+              match
+                ( static_integer_of_operand_now env declarations
+                    (OpArrayAccess (table_name, [ OpInteger index ])),
+                  static_integer_of_operand_now env declarations source_operand.node,
+                  operator )
+              with
+              | Some target_value, Some source_value, "+" ->
+                  `Value (OpInteger (target_value + source_value))
+              | Some target_value, Some source_value, "-" ->
+                  `Value (OpInteger (target_value - source_value))
+              | None, _, _ ->
+                  `Value_error
+                    "the target occurrence does not have a static integer value"
+              | _, None, _ ->
+                  `Value_error "the source is not a static integer"
+              | _ ->
+                  `Value_error "only ADD and SUBTRACT static updates are supported")
+      in
+      if existing_diagnostics = [] && storage_diags = [] then
+        match (index_result, value_result) with
+        | `Index index, `Value value ->
+            install_static_array_value env decl index value;
+            ([], [])
+        | _ ->
+            let index_diags =
+              match index_result with
+              | `Index _ -> []
+              | `Reason reason ->
+                  [ static_occurs_array_diagnostic loc table_name reason ]
+            in
+            let value_diags =
+              match value_result with
+              | `Value _ -> []
+              | `Value_skipped -> []
+              | `Value_error reason ->
+                  [ static_occurs_array_diagnostic loc table_name reason ]
+            in
+            ([], index_diags @ value_diags)
+      else
+        let index_diags =
+          match index_result with
+          | `Index _ -> []
+          | `Reason reason -> [ static_occurs_array_diagnostic loc table_name reason ]
+        in
+        let value_diags =
+          match value_result with
+          | `Value _ -> []
+          | `Value_skipped -> []
+          | `Value_error reason ->
+              [ static_occurs_array_diagnostic loc table_name reason ]
+        in
+        ([], existing_diagnostics @ storage_diags @ index_diags @ value_diags)
+  | _ ->
+      ( [],
+        existing_diagnostics
+        @ [
+            static_occurs_array_diagnostic loc table_name
+              "the target is not a local OCCURS table";
+          ] )
+
 let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
   let source_private = operand_is_private env declarations source in
@@ -3308,11 +3402,38 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
     @ validate_assignment_kind loc target_decl result_kind
     @ disclosure_diagnostics loc target_decl false
   in
-  mark_assignment_privacy env source_private target_decl;
-  if diagnostics = [] then
-    install_static_integer_assignment_now env target_decl source_static_int;
-  ( [ Assign { target = target_expr; source = assignment_source; disclosure = false; loc } ],
-    diagnostics )
+  match target with
+  | OpArrayAccess (array_name, indices) -> (
+      match find_decl declarations array_name with
+      | Some { map_of = Some _; _ } ->
+          mark_assignment_privacy env source_private target_decl;
+          ( [
+              Assign
+                {
+                  target = target_expr;
+                  source = assignment_source;
+                  disclosure = false;
+                  loc;
+                };
+            ],
+            diagnostics )
+      | _ ->
+          lower_static_occurs_arithmetic_update env declarations loc array_name
+            indices operator source_operand source_private diagnostics)
+  | _ ->
+      mark_assignment_privacy env source_private target_decl;
+      if diagnostics = [] then
+        install_static_integer_assignment_now env target_decl source_static_int;
+      ( [
+          Assign
+            {
+              target = target_expr;
+              source = assignment_source;
+              disclosure = false;
+              loc;
+            };
+        ],
+        diagnostics )
 
 let data_constr_call_diagnostics loc target using_params returning =
   let require_returning =

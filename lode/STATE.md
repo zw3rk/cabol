@@ -142,9 +142,10 @@ control flow binds the explicit `VARYING` index or the table's
 `INDEXED BY` name for each one-based position. `TABLE(IDX)` references
 inside matching `WHEN` branches are lowered when the `OCCURS` table has
 an exact repeated static initializer such as `VALUE 7`, or when every
-searched occurrence has a prior local static element assignment such as
-`MOVE 13 TO TABLE(3)`. Static literal-index reads such as `TABLE(2)` can
-also be substituted after those assignments. Dynamic or unsupported
+searched occurrence has a prior local static element value, including
+`MOVE 13 TO TABLE(3)` and static `ADD` / `SUBTRACT` updates to literal
+indexes. Static literal-index reads such as `TABLE(2)` can also be
+substituted after those assignments and updates. Dynamic or unsupported
 table-value accesses are rejected with `MIDNIGHT-SEARCH-002` or
 `MIDNIGHT-ARRAY-001` instead of emitting unresolved Compact array
 access.
