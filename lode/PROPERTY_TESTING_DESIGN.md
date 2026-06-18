@@ -464,7 +464,7 @@ that purity and force every property scenario to bind a fake callback.
 
 Generated properties must not produce this older sketch form:
 
-```cobol
+```cobol-invalid
 CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
     RETURNING DERIVED-KEY.
 ```
@@ -559,10 +559,11 @@ generator should attach `USAGE IS OCTET-VECTOR` or emit
 `OCTET-VECTOR LENGTH 32` so the source intent survives parsing,
 shrinking, replay, and diagnostics.
 
-The generator must also not use this false expansion:
+The generator must also not use this false expansion. This line is an
+invalid rule for negative tests, not a permissible desugaring:
 
 ```text
-OCTET-VECTOR LENGTH 32  ->  PIC 9(78) USAGE IS COMPUTATIONAL-X
+INVALID: do not map OCTET-VECTOR LENGTH 32 to PIC 9(78) USAGE IS COMPUTATIONAL-X.
 ```
 
 If the generated value is a byte preimage, digest, public key, or
@@ -660,7 +661,7 @@ DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.
 
 Generated positive examples must not use the older draft ordering:
 
-```cobol
+```cobol-invalid
 DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
 ```
 
@@ -690,8 +691,11 @@ because that loses the diagnostic being tested.
 Target-boundary values must not be silently truncated. For
 `MIDNIGHT-ZKIR-V1`, oversized entry-point arguments and witness values
 are local ZK circuit-input/circuit-generation failures before circuit
-execution. Cardano profiles may opt into the same checked-assignment
-property, but the Midnight ZK boundary is the mandatory v1 rule.
+execution. In user-facing terms, this is a local ZK circuit generation
+error: no proof is created, no transaction is submitted, and no
+contract-level `REJECT-TRANSACTION` branch runs. Cardano profiles may
+opt into the same checked-assignment property, but the Midnight ZK
+boundary is the mandatory v1 rule.
 
 For generated properties:
 

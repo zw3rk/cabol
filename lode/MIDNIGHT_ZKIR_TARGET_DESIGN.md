@@ -108,10 +108,11 @@ forms may be used for a scalar:
 Those two scalar spellings are equivalent to each other. They are not
 equivalent to the byte-vector secret-key declaration above.
 
-The following draft forms are negative-test inputs, not alternate
-positive syntax:
+The following draft forms are invalid v1 examples. They belong in
+negative tests only; they are not legacy aliases and must not appear in
+positive examples:
 
-```cobol
+```cobol-invalid
 CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
     RETURNING DERIVED-KEY.
 
@@ -155,10 +156,11 @@ and expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. A compiler, oracle,
 or shrinker that treats those as interchangeable would be accepting a
 different program than the author wrote.
 
-The rejected expansion is therefore:
+The rejected expansion is therefore written as an invalid rule, not as
+an alternate lowering:
 
 ```text
-OCTET-VECTOR LENGTH N  ->  PIC 9(78) USAGE IS COMPUTATIONAL-X
+INVALID: do not map OCTET-VECTOR LENGTH N to PIC 9(78) USAGE IS COMPUTATIONAL-X.
 ```
 
 That would reinterpret a fixed-length byte string as a scalar. If a
@@ -401,10 +403,11 @@ Important distinction:
 - A 32-byte vector is not automatically a valid field element, so bare
   `OCTET-VECTOR LENGTH 32` must not desugar to `PIC 9(78)`.
 
-Rejected desugaring:
+Rejected desugaring. This is an invalid rule, not an alternate
+backend representation:
 
 ```text
-OCTET-VECTOR LENGTH 32  ->  PIC 9(78) USAGE IS COMPUTATIONAL-X
+INVALID: do not map OCTET-VECTOR LENGTH 32 to PIC 9(78) USAGE IS COMPUTATIONAL-X.
 ```
 
 That expansion would erase the difference between byte transport and
@@ -552,7 +555,7 @@ referenced more than once.
 
 This form is therefore invalid under `MIDNIGHT-ZKIR-V1`:
 
-```cobol
+```cobol-invalid
 CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
     RETURNING DERIVED-KEY.
 ```
@@ -630,7 +633,7 @@ target` alias.
 
 Rejected example:
 
-```cobol
+```cobol-invalid
 DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
 ```
 
