@@ -575,6 +575,8 @@ Required IR concepts:
   into local fixed-width byte fields;
 - exact-width `STRING` literal source / literal delimiter forms where
   the resulting prefix width is known at compile time;
+- exact-width `UNSTRING` literal source / one literal delimiter forms
+  where all split pieces and target widths are known at compile time;
 - disclosure assignments;
 - empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
 - assertions and rejection codes;
@@ -805,6 +807,10 @@ Backend tests:
   operands, pointer clauses, width mismatches, non-byte sources, and
   direct ledger targets are rejected
   without disclosure semantics;
+- exact-width `UNSTRING` lowers literal source / one literal delimiter
+  forms into local byte assignments, and rejects runtime scans, target
+  count mismatches, width mismatches, non-byte targets, and direct
+  ledger targets without disclosure semantics;
 - unauthorized clear rejects with `BB-AUTH-001`;
 - Compact/ZKIR artifact generation runs when tooling is installed and
   skips explicitly when it is not.

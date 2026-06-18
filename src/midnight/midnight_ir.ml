@@ -1014,6 +1014,28 @@ let string_width_diagnostic loc target_name expected actual =
        "STRING result for %s requires exactly %d bytes, but the source widths add up to %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
        target_name expected actual)
 
+let unstring_static_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-UNSTRING-001"
+    "UNSTRING under MIDNIGHT-ZKIR-V1 currently lowers only literal sources with exactly one non-empty literal delimiter; runtime delimiter scans remain unsupported."
+
+let unstring_target_count_diagnostic loc expected actual =
+  diagnostic Error loc "MIDNIGHT-UNSTRING-002"
+    (Printf.sprintf
+       "UNSTRING produced %d split pieces, but the statement has %d targets. MIDNIGHT-ZKIR-V1 requires an exact static target count."
+       expected actual)
+
+let unstring_target_type_diagnostic loc target_name target_type =
+  diagnostic Error loc "MIDNIGHT-TYPE-002"
+    (Printf.sprintf
+       "UNSTRING target %s must be fixed-width bytes under MIDNIGHT-ZKIR-V1, but has Compact type %s."
+       target_name target_type)
+
+let unstring_width_diagnostic loc target_name expected actual =
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "UNSTRING target %s requires exactly %d bytes, but the split piece has %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       target_name expected actual)
+
 let collect_paragraph_bodies paragraphs =
   List.map
     (fun p ->
@@ -1548,7 +1570,7 @@ type string_piece = {
   piece_private : bool;
 }
 
-let find_substring haystack needle =
+let find_substring_from haystack needle start =
   let hay_len = String.length haystack in
   let needle_len = String.length needle in
   if needle_len = 0 then Some 0
@@ -1559,7 +1581,25 @@ let find_substring haystack needle =
       else if String.sub haystack idx needle_len = needle then Some idx
       else loop (idx + 1)
     in
-    loop 0
+    loop start
+
+let find_substring haystack needle = find_substring_from haystack needle 0
+
+let split_literal_string source delimiter =
+  if delimiter = "" then None
+  else
+    let source_len = String.length source in
+    let delimiter_len = String.length delimiter in
+    let rec loop acc start =
+      match find_substring_from source delimiter start with
+      | Some idx ->
+          let piece = String.sub source start (idx - start) in
+          loop (piece :: acc) (idx + delimiter_len)
+      | None ->
+          let piece = String.sub source start (source_len - start) in
+          Some (List.rev (piece :: acc))
+    in
+    loop [] 0
 
 let literal_string_piece source delimiter =
   match (source, delimiter) with
@@ -1709,6 +1749,107 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
           disclosure_diags ))
       else ([], diagnostics @ width_diags @ disclosure_diags)
   | _ -> ([], diagnostics @ disclosure_diags)
+
+let lower_unstring_statement env declarations loc
+    { source; delimiters; targets; unstring_pointer; tallying } =
+  let pointer_diags =
+    match unstring_pointer with
+    | None -> []
+    | Some pointer -> [ unsupported loc ("UNSTRING POINTER " ^ pointer) ]
+  in
+  let tallying_diags =
+    match tallying with
+    | None -> []
+    | Some counter -> [ unsupported loc ("UNSTRING TALLYING " ^ counter) ]
+  in
+  let intrinsic_diags =
+    validate_operand_intrinsics loc source
+    @ List.concat_map (validate_operand_intrinsics loc) delimiters
+  in
+  let pieces =
+    match (source, delimiters) with
+    | OpLiteral source_lit, [ OpLiteral delimiter ] ->
+        split_literal_string source_lit delimiter
+    | _ -> None
+  in
+  match pieces with
+  | None ->
+      ( [],
+        intrinsic_diags @ pointer_diags @ tallying_diags
+        @ [ unstring_static_diagnostic loc ] )
+  | Some pieces ->
+      let count_diags =
+        if List.length pieces = List.length targets then []
+        else [ unstring_target_count_diagnostic loc (List.length pieces) (List.length targets) ]
+      in
+      let target_results =
+        if count_diags <> [] then []
+        else
+          List.combine targets pieces
+          |> List.map (fun (target, piece) ->
+               let target_operand = OpIdentifier target in
+               let target_decl = decl_of_operand declarations target_operand in
+               let target_width =
+                 match target_decl with
+                 | Some decl -> bytes_width decl.value_type.compact_type
+                 | None -> None
+               in
+               let type_diags =
+                 match (target_decl, target_width) with
+                 | Some _, Some _ -> []
+                 | Some decl, None ->
+                     [
+                       unstring_target_type_diagnostic loc target
+                         decl.value_type.compact_type;
+                     ]
+                 | None, _ -> []
+               in
+               let width_diags =
+                 match target_width with
+                 | Some width when width = String.length piece -> []
+                 | Some width ->
+                     [
+                       unstring_width_diagnostic loc target width
+                         (String.length piece);
+                     ]
+                 | None -> []
+               in
+               let disclosure_diags = disclosure_diagnostics loc target_decl false in
+               let stmt =
+                 Option.map
+                   (fun width ->
+                     Assign
+                       {
+                         target = expression_of_operand declarations target_operand;
+                         source =
+                           expression
+                             (Printf.sprintf "UNSTRING piece for %s" target)
+                             (literal_to_compact
+                                ~expected_type:(Printf.sprintf "Bytes<%d>" width)
+                                piece);
+                         disclosure = false;
+                         loc;
+                       })
+                   target_width
+               in
+               (stmt, type_diags @ width_diags @ disclosure_diags, target_decl))
+      in
+      let stmts, target_diags, target_decls =
+        target_results
+        |> List.map (fun (stmt, diags, decl) -> (stmt, diags, decl))
+        |> List.fold_left
+             (fun (stmts, diags, decls) (stmt, stmt_diags, decl) ->
+               (stmt :: stmts, stmt_diags :: diags, decl :: decls))
+             ([], [], [])
+      in
+      let diagnostics =
+        intrinsic_diags @ pointer_diags @ tallying_diags @ count_diags
+        @ List.concat target_diags
+      in
+      if diagnostics = [] then (
+        List.iter (mark_assignment_privacy env false) target_decls;
+        (List.rev (collect_options stmts |> Option.value ~default:[]), []))
+      else ([], diagnostics)
 
 let handler_diagnostics loc construct on_size_error not_on_size_error =
   match (on_size_error, not_on_size_error) with
@@ -1899,7 +2040,8 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | GobackStmt (Some _value) -> ([], [ goback_returning_diagnostic stmt.loc ])
   | StringStmt string_stmt ->
       lower_string_statement env declarations stmt.loc string_stmt
-  | UnstringStmt _ -> ([], [ unsupported stmt.loc "UNSTRING" ])
+  | UnstringStmt unstring_stmt ->
+      lower_unstring_statement env declarations stmt.loc unstring_stmt
   | SearchStmt _ -> ([], [ unsupported stmt.loc "SEARCH" ])
   | ExitPerformStmt -> ([], [ unsupported stmt.loc "EXIT PERFORM" ])
 

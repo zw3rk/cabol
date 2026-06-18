@@ -1580,6 +1580,143 @@ END CONTRACT STRING-WITNESS-TAINT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-001" ir.diagnostics
 
+let test_midnight_unstring_literal_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-LITERAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+01 JOINED PIC X(4).
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING "AB|CD"
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    STRING LEFT-PART DELIMITED BY SIZE
+           RIGHT-PART DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    MOVE JOINED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-LITERAL.
+|}
+  in
+  let program = parse_source ~filename:"unstring_literal.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "literal UNSTRING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "unstring first target"
+    "const left_part: Bytes<2> = pad(2, \"AB\");" compact;
+  assert_contains "unstring second target"
+    "const right_part: Bytes<2> = pad(2, \"CD\");" compact;
+  assert_contains "unstring result disclosure"
+    "out_value = disclose(joined);" compact
+
+let test_midnight_unstring_literal_width_mismatch_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-WIDTH-MISMATCH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(3).
+01 RIGHT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING "AB|CD"
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-WIDTH-MISMATCH.
+|}
+  in
+  let program = parse_source ~filename:"unstring_width_mismatch.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
+
+let test_midnight_unstring_target_count_mismatch_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-TARGET-COUNT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING "AB|CD"
+        DELIMITED BY "|"
+        INTO LEFT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-TARGET-COUNT.
+|}
+  in
+  let program = parse_source ~filename:"unstring_target_count.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-UNSTRING-002" ir.diagnostics
+
+let test_midnight_unstring_dynamic_source_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-DYNAMIC-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-DYNAMIC-SOURCE.
+|}
+  in
+  let program = parse_source ~filename:"unstring_dynamic_source.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-UNSTRING-001" ir.diagnostics
+
 let test_midnight_perform_varying_static_lowers _ =
   let source =
     {|
@@ -2065,6 +2202,13 @@ let suite =
          >:: test_midnight_string_to_ledger_requires_disclosure;
          "string propagates witness taint"
          >:: test_midnight_string_propagates_witness_taint;
+         "unstring literal lowers" >:: test_midnight_unstring_literal_lowers;
+         "unstring literal width mismatch is diagnostic"
+         >:: test_midnight_unstring_literal_width_mismatch_is_diagnostic;
+         "unstring target count mismatch is diagnostic"
+         >:: test_midnight_unstring_target_count_mismatch_is_diagnostic;
+         "unstring dynamic source is diagnostic"
+         >:: test_midnight_unstring_dynamic_source_is_diagnostic;
          "perform varying static lowers"
          >:: test_midnight_perform_varying_static_lowers;
          "perform varying dynamic until is diagnostic"

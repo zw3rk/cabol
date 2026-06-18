@@ -93,6 +93,9 @@ loop body.
 Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and literal
 source / literal delimiter forms where the compiler can compute the
 result width statically; runtime delimiter scans remain diagnostics.
+`UNSTRING` lowers the same conservative static subset: literal source,
+one non-empty literal delimiter, exact target count, and exact
+fixed-byte target widths.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
 circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
 target diagnostic because Midnight entry circuits do not yet have a
@@ -116,7 +119,8 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 `EVALUATE MATCHING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
 `GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
-forms, `UNSTRING`, `SEARCH`, and nested or dynamic `EXIT PERFORM`.
+forms, runtime or non-exact `UNSTRING`, `SEARCH`, and nested or dynamic
+`EXIT PERFORM`.
 `STRING` pointer clauses are accepted by the frontend and reported by
 the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
 are implemented.
