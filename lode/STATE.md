@@ -90,6 +90,9 @@ the loop condition and integer state updates through the body. A
 top-level `EXIT PERFORM` in those statically unrolled loop bodies stops
 after the current iteration and drops subsequent statements in the same
 loop body.
+Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and literal
+source / literal delimiter forms where the compiler can compute the
+result width statically; runtime delimiter scans remain diagnostics.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
 circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
 target diagnostic because Midnight entry circuits do not yet have a
@@ -112,10 +115,10 @@ Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 `EVALUATE MATCHING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
-`GOBACK RETURNING`, `STRING` delimiter operands and pointer forms,
-`UNSTRING`, `SEARCH`, and nested or dynamic `EXIT PERFORM`. Direct
-raw-ZKIR emission remains deferred behind Compact-generated reference
-artifacts.
+`GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
+forms, `UNSTRING`, `SEARCH`, and nested or dynamic `EXIT PERFORM`.
+Direct raw-ZKIR emission remains deferred behind Compact-generated
+reference artifacts.
 
 
 ## Feature Status Legend

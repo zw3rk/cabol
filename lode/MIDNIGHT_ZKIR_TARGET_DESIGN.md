@@ -573,6 +573,8 @@ Required IR concepts:
 - top-level `EXIT PERFORM` in those statically unrolled loop bodies;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
+- exact-width `STRING` literal source / literal delimiter forms where
+  the resulting prefix width is known at compile time;
 - disclosure assignments;
 - empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
 - assertions and rejection codes;
@@ -798,8 +800,10 @@ Backend tests:
   after the current iteration and drops following statements in the same
   loop body;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
-  byte-vector construction, rejects width mismatch, rejects delimiter
-  operands, rejects non-byte sources, and rejects direct ledger targets
+  byte-vector construction, literal source / literal delimiter forms
+  lower after compile-time prefix extraction, and runtime delimiter
+  operands, width mismatches, non-byte sources, and direct ledger targets
+  are rejected
   without disclosure semantics;
 - unauthorized clear rejects with `BB-AUTH-001`;
 - Compact/ZKIR artifact generation runs when tooling is installed and

@@ -1365,6 +1365,46 @@ END CONTRACT STRING-EXACT-WIDTH.
   assert_contains "string result disclosure"
     "out_value = disclose(joined);" compact
 
+let test_midnight_string_literal_delimiter_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-LITERAL-DELIMITER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 JOINED PIC X(4).
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING "AB-CD" DELIMITED BY "-"
+           "EF"    DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    MOVE JOINED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-LITERAL-DELIMITER.
+|}
+  in
+  let program = parse_source ~filename:"string_literal_delimiter.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "literal-delimited STRING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "literal-delimited string bytes concat"
+    "const joined: Bytes<4> = Bytes[...pad(2, \"AB\"), ...pad(2, \"EF\")];"
+    compact;
+  assert_contains "literal-delimited string result disclosure"
+    "out_value = disclose(joined);" compact
+
 let test_midnight_string_width_mismatch_is_diagnostic _ =
   let source =
     {|
@@ -1980,6 +2020,8 @@ let suite =
          "persistent hash call identifier is diagnostic"
          >:: test_midnight_persistent_hash_call_identifier_is_diagnostic;
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;
+         "string literal delimiter lowers"
+         >:: test_midnight_string_literal_delimiter_lowers;
          "string width mismatch is diagnostic"
          >:: test_midnight_string_width_mismatch_is_diagnostic;
          "string delimiter operand is diagnostic"

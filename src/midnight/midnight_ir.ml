@@ -1548,11 +1548,33 @@ type string_piece = {
   piece_private : bool;
 }
 
-let compact_of_string_piece declarations op width =
-  match op with
-  | OpLiteral lit ->
+let find_substring haystack needle =
+  let hay_len = String.length haystack in
+  let needle_len = String.length needle in
+  if needle_len = 0 then Some 0
+  else if needle_len > hay_len then None
+  else
+    let rec loop idx =
+      if idx + needle_len > hay_len then None
+      else if String.sub haystack idx needle_len = needle then Some idx
+      else loop (idx + 1)
+    in
+    loop 0
+
+let literal_string_piece source delimiter =
+  match (source, delimiter) with
+  | OpLiteral lit, None | OpLiteral lit, Some DelimitedSize -> Some lit
+  | OpLiteral lit, Some (DelimitedBy (OpLiteral delimiter)) -> (
+      match find_substring lit delimiter with
+      | Some idx -> Some (String.sub lit 0 idx)
+      | None -> Some lit)
+  | _ -> None
+
+let compact_of_string_piece declarations op width lit =
+  match lit with
+  | Some lit ->
       literal_to_compact ~expected_type:(Printf.sprintf "Bytes<%d>" width) lit
-  | _ -> compact_of_operand declarations op
+  | None -> compact_of_operand declarations op
 
 let collect_options options =
   let rec loop acc = function
@@ -1577,10 +1599,12 @@ let show_string_statement sources target =
     target
 
 let lower_string_piece env declarations loc (op, delimiter) =
+  let literal_piece = literal_string_piece op delimiter in
   let delimiter_diags =
-    match delimiter with
-    | None | Some DelimitedSize -> []
-    | Some (DelimitedBy delimiter) -> [ string_delimiter_diagnostic loc delimiter ]
+    match (delimiter, literal_piece) with
+    | None, _ | Some DelimitedSize, _ -> []
+    | Some (DelimitedBy _), Some _ -> []
+    | Some (DelimitedBy delimiter), None -> [ string_delimiter_diagnostic loc delimiter ]
   in
   let delimiter_intrinsics =
     match delimiter with
@@ -1590,11 +1614,12 @@ let lower_string_piece env declarations loc (op, delimiter) =
   let intrinsic_diags = validate_operand_intrinsics loc op @ delimiter_intrinsics in
   let source_kind = kind_of_operand declarations op in
   let width =
-    match (source_kind, op) with
-    | KindBytes (Some n), _ -> Some n
-    | KindBytes None, OpLiteral lit -> Some (String.length lit)
-    | KindBytes None, _ -> None
-    | KindUint, _ | KindField, _ | KindBool, _ | KindUnknown, _ -> None
+    match (literal_piece, source_kind, op) with
+    | Some lit, _, _ -> Some (String.length lit)
+    | None, KindBytes (Some n), _ -> Some n
+    | None, KindBytes None, OpLiteral lit -> Some (String.length lit)
+    | None, KindBytes None, _ -> None
+    | None, (KindUint | KindField | KindBool | KindUnknown), _ -> None
   in
   let width_diags =
     match (source_kind, width) with
@@ -1611,7 +1636,7 @@ let lower_string_piece env declarations loc (op, delimiter) =
           piece_expr =
             expression
               (Cabol_common.Ast_pp.show_operand op)
-              (compact_of_string_piece declarations op width);
+              (compact_of_string_piece declarations op width literal_piece);
           piece_width = width;
           piece_private = operand_is_private env declarations op;
         })

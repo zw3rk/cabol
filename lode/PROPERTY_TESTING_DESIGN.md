@@ -83,6 +83,8 @@ The first generated subset should be deliberately small:
 - `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`;
 - exact-width `STRING ... DELIMITED BY SIZE` where source byte widths
   add up to the target width;
+- exact-width `STRING` literal source / literal delimiter forms where
+  the prefix width can be computed before lowering;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - statically bounded integer `PERFORM VARYING`;
@@ -185,7 +187,7 @@ Invalid generators should deliberately produce:
 - byte-vector and field-element sugar conflated in the same
   declaration;
 - `STRING` width mismatches, non-byte sources, direct ledger targets, or
-  `DELIMITED BY operand` forms under `MIDNIGHT-ZKIR-V1`;
+  runtime `DELIMITED BY operand` forms under `MIDNIGHT-ZKIR-V1`;
 - dynamic or non-terminating `PERFORM VARYING` forms under
   `MIDNIGHT-ZKIR-V1`;
 - dynamic, non-terminating, or non-statically-simulatable
