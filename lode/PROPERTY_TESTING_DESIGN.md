@@ -225,6 +225,9 @@ Every failing property should print enough information to reproduce it:
 - entry point and generated inputs;
 - source span of the failing assertion or diagnostic;
 - generated artifact path when artifacts were kept.
+- for `MIDNIGHT-ZKIR-V1`, the kept
+  `contract.midnight-artifacts.json` manifest, including the Compact
+  toolchain status and expected `zkir/` / `keys/` directories.
 
 Environment controls:
 

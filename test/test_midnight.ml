@@ -89,6 +89,12 @@ let parse_source ~filename source =
 let parse_bulletin_board () =
   parse_source ~filename:"privacy_bulletin_board.cabol" bulletin_board_source
 
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
 let assert_contains label needle haystack =
   assert_bool label
     (try
@@ -194,7 +200,21 @@ let test_midnight_artifacts_are_written _ =
   assert_bool "Compact artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.compact"));
   assert_bool "diagnostics artifact exists"
-    (Sys.file_exists (Filename.concat dir "diagnostics.json"))
+    (Sys.file_exists (Filename.concat dir "diagnostics.json"));
+  let manifest_path = Filename.concat dir "contract.midnight-artifacts.json" in
+  assert_bool "artifact manifest exists" (Sys.file_exists manifest_path);
+  let manifest = read_file manifest_path in
+  assert_equal result.artifact_manifest manifest;
+  assert_contains "manifest target" {|"target": "MIDNIGHT-ZKIR-V1"|} manifest;
+  assert_contains "manifest contract"
+    {|"contract": "PRIVACY-BULLETIN-BOARD"|} manifest;
+  assert_contains "manifest compact artifact"
+    {|"compact": "contract.compact"|} manifest;
+  assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
+    manifest;
+  assert_contains "manifest not-requested toolchain status"
+    {|"status": "not-requested"|} manifest;
+  assert_contains "manifest has no errors" {|"errors": 0|} manifest
 
 let test_midnight_low_values_initializer_lowers _ =
   let source =
@@ -1620,7 +1640,14 @@ let test_midnight_ir_errors_skip_toolchain _ =
   assert_bool "IR artifact exists for invalid source"
     (Sys.file_exists (Filename.concat dir "contract.midnight-ir.json"));
   assert_bool "diagnostics artifact exists for invalid source"
-    (Sys.file_exists (Filename.concat dir "diagnostics.json"))
+    (Sys.file_exists (Filename.concat dir "diagnostics.json"));
+  let manifest_path = Filename.concat dir "contract.midnight-artifacts.json" in
+  assert_bool "artifact manifest exists for invalid source"
+    (Sys.file_exists manifest_path);
+  let manifest = read_file manifest_path in
+  assert_contains "manifest skipped toolchain status"
+    {|"status": "skipped-ir-errors"|} manifest;
+  assert_contains "manifest records one error" {|"errors": 1|} manifest
 
 let test_midnight_lowering_reports_missing_entry_arg _ =
   let program =

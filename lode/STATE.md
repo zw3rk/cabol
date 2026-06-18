@@ -65,7 +65,8 @@ Midnight/ZKIR implementation status (2026-06-19)
 The in-progress Midnight/ZKIR path now has required `COMPILER-TARGET`
 dispatch, `CARDANO-UPLC-V3` corpus migration, `MIDNIGHT-ZKIR-V1`
 parsing/validation, a CABOL-owned Midnight IR, Compact source
-generation, and optional Compact toolchain invocation. The first
+generation, a machine-readable artifact manifest, and optional Compact
+toolchain invocation. The first
 supported Midnight contract shape includes `LEDGER-STORAGE`,
 `WITNESS-STORAGE`, `ENTRY-POINT`, structured `REJECT-TRANSACTION CODE`,
 `FUNCTION PERSISTENT-HASH(...)`, explicit `MOVE ... WITH DISCLOSURE`,
@@ -279,6 +280,13 @@ ordinary `FUNCTION PERSISTENT-HASH(...)` expressions in contracts and
 expectations, disclosure aliases lower to the same checked assignment,
 and shrinkers must preserve failure phase, for example shrinking a
 100-byte `PIC X(64)` argument only to the shortest still-overwide input.
+`cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
+`contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
+`contract.compact`, and `diagnostics.json`; the manifest records fixed
+artifact filenames, expected Compact-managed `compiler/`, `contract/`,
+`keys/`, and `zkir/` directories, diagnostic counts, and whether the
+Compact toolchain was not requested, skipped, missing, successful, or
+failed.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
