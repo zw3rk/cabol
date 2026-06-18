@@ -3171,11 +3171,13 @@ let runtime_slice_expression source_expr offset width =
     (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.source offset)
     (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.compact offset)
 
-let runtime_unstring_size_diagnostic loc source_width expected_width target_count =
+let runtime_unstring_size_diagnostic ?(exact = true) loc source_width
+    expected_width target_count =
+  let quantifier = if exact then "exactly" else "at least" in
   diagnostic Error loc "MIDNIGHT-SIZE-001"
     (Printf.sprintf
-       "UNSTRING fixed-width runtime split requires %d source bytes after any pointer offset, but the %d targets and delimiters require exactly %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
-       source_width target_count expected_width)
+       "UNSTRING fixed-width runtime split has %d source bytes after any pointer offset, but the %d targets and delimiters require %s %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       source_width target_count quantifier expected_width)
 
 let target_width_for_unstring declarations loc target =
   let target_operand = OpIdentifier target in
@@ -3462,10 +3464,16 @@ let lower_runtime_unstring_statement env declarations loc
             match (pointer_start, expected_width, target_widths) with
             | Some start, Some expected_width, Some widths ->
                 let source_suffix_width = source_width - (start - 1) in
-                if source_suffix_width = expected_width then []
+                let exact_width_required = Option.is_some unstring_pointer in
+                if
+                  source_suffix_width = expected_width
+                  || ((not exact_width_required)
+                     && source_suffix_width > expected_width)
+                then []
                 else
                   [
-                    runtime_unstring_size_diagnostic loc source_suffix_width
+                    runtime_unstring_size_diagnostic
+                      ~exact:exact_width_required loc source_suffix_width
                       expected_width (List.length widths);
                   ]
             | None, Some expected_width, Some widths ->

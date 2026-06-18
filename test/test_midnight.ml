@@ -3857,6 +3857,88 @@ END CONTRACT UNSTRING-RUNTIME-SOURCE.
   assert_contains "runtime unstring second target"
     "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact
 
+let test_midnight_unstring_runtime_source_trailing_bytes_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-SOURCE-TRAILING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 SOURCE-VALUE PIC X(7).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-RUNTIME-SOURCE-TRAILING.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_runtime_source_trailing.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime UNSTRING should allow trailing source bytes"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "trailing runtime unstring required delimiter"
+    "slice<1>(source_value, 2) == pad(1, \"|\")" compact;
+  assert_contains "trailing runtime unstring first target"
+    "const left_part: Bytes<2> = slice<2>(source_value, 0);" compact;
+  assert_contains "trailing runtime unstring second target"
+    "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact;
+  assert_not_contains "trailing bytes are not copied into targets"
+    "slice<2>(source_value, 5)" compact
+
+let test_midnight_unstring_runtime_source_too_short_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-SOURCE-TOO-SHORT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 SOURCE-VALUE PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-RUNTIME-SOURCE-TOO-SHORT.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_runtime_source_too_short.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
+
 let test_midnight_unstring_runtime_delimiter_lowers _ =
   let source =
     {|
@@ -5775,6 +5857,10 @@ let suite =
          >:: test_midnight_unstring_tallying_non_numeric_is_diagnostic;
          "unstring runtime source lowers"
          >:: test_midnight_unstring_runtime_source_lowers;
+         "unstring runtime source trailing bytes lowers"
+         >:: test_midnight_unstring_runtime_source_trailing_bytes_lowers;
+         "unstring runtime source too short is diagnostic"
+         >:: test_midnight_unstring_runtime_source_too_short_is_diagnostic;
          "unstring runtime delimiter lowers"
          >:: test_midnight_unstring_runtime_delimiter_lowers;
          "unstring runtime source pointer tallying lowers"
