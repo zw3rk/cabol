@@ -383,6 +383,12 @@ build_smoke \
   "$TMPDIR/blaster-address-value-function-smoke"
 
 build_smoke \
+  "sum-value-at-script-function" \
+  "$REPO_ROOT/test/contracts/blaster_sum_value_at_script_function_theorem_test.cabol" \
+  "blaster_sum_value_at_script_function_theorem_test" \
+  "$TMPDIR/blaster-sum-value-at-script-function-smoke"
+
+build_smoke \
   "count-tx-at-script-function" \
   "$REPO_ROOT/test/contracts/blaster_count_tx_at_script_function_theorem_test.cabol" \
   "blaster_count_tx_at_script_function_theorem_test" \

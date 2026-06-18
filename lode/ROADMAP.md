@@ -641,7 +641,10 @@ SUM-OUTPUT-VALUE-AT-SCRIPT(script-hash, policy, name)` lower as
 integer theorem operands over the generated script-hash asset-total
 helpers, preserving selected script-hash constants and validating
 script-hash, policy-id, and token-name operands before Lean
-generation. `FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and
+generation. The `sum-value-at-script-function` strict smoke selector
+covers the predicate-implies-accepts direction for these input/output
+script asset-total operands and reaches Blaster `Valid` under Lake.
+`FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and
 `FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(script-hash)` lower as integer
 theorem operands over the generated script-hash input/output count
 helpers, with selected script-hash constants and decoder-backed
@@ -1834,12 +1837,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-119 projects, thereby validating one proof-pipeline smoke theorem
+120 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 119 smoke labels for focused Lake runs during proof work.
+the 120 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
