@@ -162,8 +162,11 @@ The first generated subset should be deliberately small:
   local snapshots in negative cases; generators may include duplicate
   table names disambiguated by `FIELD OF GROUP(index)` qualification
   and may also reuse those literal-index static/runtime materialized
-  values in `MOVE` sources, `COMPUTE` expressions, arithmetic source
-  operands, and `IF` / `EVALUATE` conditions;
+  values in `MOVE` sources, literal-index table-to-table moves,
+  deterministic function-call assignments such as
+  `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, TABLE(2))`, `COMPUTE`
+  expressions, arithmetic source operands, and `IF` / `EVALUATE`
+  conditions;
 - ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
   DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
   key and value generators match the declared map types;

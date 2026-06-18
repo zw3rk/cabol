@@ -5208,6 +5208,110 @@ END CONTRACT SEARCH-TABLE-VALUE-RUNTIME-MATERIALIZED.
   assert_not_contains "runtime materialized search avoids array access" "nums["
     compact
 
+let test_midnight_occurs_transitive_runtime_materialization_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OCCURS-TRANSITIVE-RUNTIME-MATERIALIZATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+01 MIRROR PIC 9 OCCURS 3 TIMES INDEXED BY JDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE.
+    MOVE INPUT-VALUE TO NUMS(2).
+    MOVE NUMS(2) TO MIRROR(3).
+    SEARCH MIRROR VARYING JDX
+        WHEN MIRROR(JDX) = INPUT-VALUE
+            MOVE MIRROR(JDX) TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT OCCURS-TRANSITIVE-RUNTIME-MATERIALIZATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"occurs_transitive_runtime_materialization.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "transitive runtime materialized OCCURS values should feed SEARCH"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "transitive runtime materialized search matching value"
+    "if (input_value == input_value) {" compact;
+  assert_contains "transitive runtime materialized search discloses input"
+    "out_value = disclose(input_value);" compact;
+  assert_not_contains "transitive runtime materialized search avoids nums access"
+    "nums[" compact;
+  assert_not_contains "transitive runtime materialized search avoids mirror access"
+    "mirror[" compact
+
+let test_midnight_occurs_function_arg_runtime_materialization_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OCCURS-FUNCTION-ARG-RUNTIME-MATERIALIZATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR PIC X(6) VALUE "domain".
+01 KEYS PIC X(32) OCCURS 3 TIMES.
+01 HASHES PIC X(32) OCCURS 1 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-HASH PIC X(32) VALUE LOW-VALUES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 PASSING-KEY PIC X(32).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-KEY.
+    MOVE PASSING-KEY TO KEYS(2).
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, KEYS(2))
+        TO HASHES(1).
+    MOVE HASHES(1) TO OUT-HASH WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT OCCURS-FUNCTION-ARG-RUNTIME-MATERIALIZATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"occurs_function_arg_runtime_materialization.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "function args over materialized OCCURS reads should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "function arg runtime materialization hashes passing key"
+    "out_hash = disclose(persistentHash<[Bytes<6>, Bytes<32>]>([\"domain\", passing_key]));"
+    compact;
+  assert_not_contains "function arg runtime materialization avoids keys access"
+    "keys[" compact;
+  assert_not_contains "function arg runtime materialization avoids hashes access"
+    "hashes[" compact
+
 let test_midnight_occurs_mutable_local_materialization_is_diagnostic _ =
   let source =
     {|
@@ -6645,6 +6749,10 @@ let suite =
          >:: test_midnight_search_table_value_default_initializer_lowers;
          "search table value runtime materialized lowers"
          >:: test_midnight_search_table_value_runtime_materialized_lowers;
+         "occurs transitive runtime materialization lowers"
+         >:: test_midnight_occurs_transitive_runtime_materialization_lowers;
+         "occurs function arg runtime materialization lowers"
+         >:: test_midnight_occurs_function_arg_runtime_materialization_lowers;
          "occurs mutable local materialization is diagnostic"
          >:: test_midnight_occurs_mutable_local_materialization_is_diagnostic;
          "dynamic array element assignment is diagnostic"

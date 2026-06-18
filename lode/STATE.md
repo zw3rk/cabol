@@ -198,11 +198,17 @@ modeling (`0` for numeric tables, empty bytes for byte tables, and
 searched and read without diagnostics. Literal-index assignments from
 stable public runtime operands, such as `MOVE LINKAGE-VALUE TO
 TABLE(2)`, are also materialized for later `SEARCH` predicates and
-reads; witness-tainted values and mutable local snapshots remain
-diagnostics. Static literal-index reads such as `TABLE(2)` can also be
-substituted after those assignments and updates in ordinary `MOVE`
-sources, arithmetic `COMPUTE` expressions, `ADD` / `SUBTRACT` source
-operands, and `IF` / `EVALUATE` conditions. Direct dynamic-index
+reads; those materialized values can flow through another literal-index
+OCCURS assignment, and deterministic function calls such as
+`FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, TABLE(2))` can be
+materialized when every argument is a static/default or stable public
+runtime value. Static byte literals used this way preserve their exact
+`Bytes<N>` width in Compact function type arguments. Witness-tainted
+values and mutable local snapshots remain diagnostics. Static
+literal-index reads such as `TABLE(2)` can also be substituted after
+those assignments and updates in ordinary `MOVE` sources, arithmetic
+`COMPUTE` expressions, `ADD` / `SUBTRACT` source operands, and `IF` /
+`EVALUATE` conditions. Direct dynamic-index
 reads in ordinary scalar `MOVE` sources now lower when every
 WORKING-STORAGE occurrence has a static local value: the lowerer emits a
 local one-based range assertion and a finite conditional expression over

@@ -627,7 +627,7 @@ let integer_literal_from_string s =
   try Some (int_of_string s) with _ -> None
 
 let function_type_arg_of_operand declarations = function
-  | OpLiteral _ -> "Bytes<32>"
+  | OpLiteral lit -> Printf.sprintf "Bytes<%d>" (String.length lit)
   | OpInteger _ -> "Uint<64>"
   | OpBool _ -> "Boolean"
   | op -> (
@@ -2332,16 +2332,24 @@ let static_operand_for_decl env declarations (decl : declaration) source =
       match source with OpBool _ as op -> Some op | _ -> None)
   | KindField | KindUnknown -> None
 
-let rec stable_runtime_operand declarations = function
+let materialized_occurs_value_of_operand env declarations = function
+  | OpArrayAccess (id, [ index ]) ->
+      static_occurs_value_of_access env declarations id index
+  | OpQualifiedArray (field, record, [ index ]) -> (
+      match
+        decl_of_operand declarations (OpQualifiedArray (field, record, [ index ]))
+      with
+      | Some decl -> static_occurs_value_of_decl_access env declarations decl index
+      | None -> None)
+  | _ -> None
+
+let stable_runtime_operand declarations = function
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ as op -> (
       match decl_of_operand declarations op with
       | Some decl -> decl.storage = Linkage
       | None -> false)
-  | OpFunctionCall (fname, args) ->
-      (is_persistent_hash_name fname || data_constr_function_kind fname <> None)
-      && List.for_all (stable_runtime_operand declarations) args
   | OpLiteral _ | OpInteger _ | OpBool _ -> true
-  | OpArrayAccess _ | OpQualifiedArray _ -> false
+  | OpFunctionCall _ | OpArrayAccess _ | OpQualifiedArray _ -> false
 
 let assignable_materialized_kind target_kind source_kind =
   match (target_kind, source_kind) with
@@ -2351,26 +2359,50 @@ let assignable_materialized_kind target_kind source_kind =
   | KindBool, KindBool -> true
   | _ -> false
 
+let rec materialized_source_operand env declarations source =
+  match materialized_occurs_value_of_operand env declarations source with
+  | Some value -> Some value
+  | None -> (
+      let static_source =
+        match kind_of_operand declarations source with
+        | KindUint ->
+            Option.map
+              (fun n -> OpInteger n)
+              (static_integer_of_operand_now env declarations source)
+        | KindBytes _ ->
+            Option.map
+              (fun lit -> OpLiteral lit)
+              (static_literal_of_operand_now env declarations source)
+        | KindBool -> (match source with OpBool _ as op -> Some op | _ -> None)
+        | KindField | KindUnknown -> None
+      in
+      match static_source with
+      | Some value -> Some value
+      | None -> (
+          match source with
+          | OpFunctionCall (fname, args)
+            when is_persistent_hash_name fname
+                 || data_constr_function_kind fname <> None -> (
+              let materialized_args =
+                args |> List.map (materialized_source_operand env declarations)
+              in
+              if List.for_all Option.is_some materialized_args then
+                Some (OpFunctionCall (fname, List.map Option.get materialized_args))
+              else None)
+          | _ when stable_runtime_operand declarations source -> Some source
+          | _ -> None))
+
 let materialized_operand_for_decl env declarations (decl : declaration) source =
   match static_operand_for_decl env declarations decl source with
   | Some value -> Some value
   | None ->
       let target_kind = kind_of_compact_type decl.value_type.compact_type in
-      let source_kind = kind_of_operand declarations source in
-      if
-        stable_runtime_operand declarations source
-        && assignable_materialized_kind target_kind source_kind
-      then Some source
-      else None
-
-let materialized_occurs_value_of_operand env declarations = function
-  | OpArrayAccess (id, [ index ]) ->
-      static_occurs_value_of_access env declarations id index
-  | OpQualifiedArray (field, record, [ index ]) -> (
-      match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
-      | Some decl -> static_occurs_value_of_decl_access env declarations decl index
-      | None -> None)
-  | _ -> None
+      (match materialized_source_operand env declarations source with
+      | Some value
+        when assignable_materialized_kind target_kind
+               (kind_of_operand declarations value) ->
+          Some value
+      | _ -> None)
 
 let expression_of_operand_static env declarations op =
   match op with
