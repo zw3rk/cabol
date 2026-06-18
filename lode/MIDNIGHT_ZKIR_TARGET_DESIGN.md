@@ -27,6 +27,10 @@ inconsistencies:
 - PIC/USAGE remains the canonical type layer. Convenience forms such as
   `OCTET-VECTOR LENGTH 32` and `ZK-FIELD-ELEMENT` are syntax sugar that
   expands before type checking.
+- Read storage declarations as two separate facts: the `PIC` shape
+  defines the source-level representation, and `USAGE` defines the
+  backend interpretation. Sugar may fill in one or both facts, but it
+  must not erase that distinction.
 - The sugar is type-preserving. It is a source shorthand for the
   canonical CABOL storage class, not permission to reinterpret bytes as
   scalars or scalars as bytes.
@@ -59,6 +63,26 @@ MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
 MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
 ```
 
+Equivalent explicit storage spelling for the secret-key declaration:
+
+```cobol
+05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.
+```
+
+Scalar field storage is a different declaration family. Either of these
+forms may be used for a scalar:
+
+```cobol
+05 SECRET-SCALAR PIC 9(78) USAGE IS COMPUTATIONAL-X.
+```
+
+```cobol
+05 SECRET-SCALAR ZK-FIELD-ELEMENT.
+```
+
+Those two scalar spellings are equivalent to each other. They are not
+equivalent to the byte-vector secret-key declaration above.
+
 The following draft forms are negative-test inputs, not alternate
 positive syntax:
 
@@ -84,7 +108,7 @@ The design review resolved the draft inconsistencies as follows:
 | Draft question | CABOL v1 decision |
 | --- | --- |
 | `CALL "PERSISTENT-HASH" ... RETURNING DERIVED-KEY` vs `FUNCTION PERSISTENT-HASH(...)` | Use `FUNCTION PERSISTENT-HASH(...)` everywhere. It is a deterministic intrinsic in the COBOL-85 sense. `CALL` remains for witness callbacks and host/context operations. |
-| `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is bytes: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. |
+| `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is bytes: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. This is not cosmetic: it changes accepted inputs, generated values, shrinking, and exact-size checks. |
 | `OCTET-VECTOR LENGTH 32` as shorthand for `PIC 9(78)` | Reject this shorthand. `OCTET-VECTOR LENGTH 32` expands to `PIC X(32) USAGE IS OCTET-VECTOR`. Only `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
@@ -104,6 +128,16 @@ representation. `OCTET-VECTOR LENGTH N` is byte storage and expands to
 and expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. A compiler, oracle,
 or shrinker that treats those as interchangeable would be accepting a
 different program than the author wrote.
+
+The rejected expansion is therefore:
+
+```text
+OCTET-VECTOR LENGTH N  ->  PIC 9(78) USAGE IS COMPUTATIONAL-X
+```
+
+That would reinterpret a fixed-length byte string as a scalar. If a
+program needs that conversion later, it must use an explicit conversion
+intrinsic whose range checks and failure behavior are visible in source.
 
 Conformance checks from this review:
 
@@ -852,11 +886,13 @@ The IR validation pass must reject:
 - dynamic ledger field selection;
 - Cardano-only builtins;
 - unsupported cryptographic operations;
-- overwide compile-time literals.
+- overwide compile-time literals;
 - `STRING` forms whose source widths do not add exactly to the target
-  width, whose sources are not fixed-width bytes, or that use
-  `DELIMITED BY operand` / pointer semantics before those circuit
-  semantics are specified.
+  width, whose sources are not fixed-width bytes, or whose dynamic
+  delimiter / pointer semantics are outside the implemented bounded
+  fixed-width subset. Supported cases lower with explicit local
+  assertions; unsupported cases remain diagnostics rather than
+  truncating, padding, or guessing.
 
 ## Artifacts
 

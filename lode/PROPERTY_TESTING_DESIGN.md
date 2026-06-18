@@ -37,6 +37,9 @@ miss:
 - arithmetic, branch, and loop semantic mismatches;
 - Cardano UPLC accept/reject regressions under `pluc`;
 - Midnight privacy-flow regressions around witnesses and disclosure;
+- target-boundary size failures, especially cases where classic COBOL
+  would silently truncate but CABOL must raise a local input/proof
+  diagnostic;
 - cross-target drift for the pure source subset shared by Cardano and
   Midnight.
 
@@ -81,6 +84,8 @@ The first generated subset should be deliberately small:
 - scalar numeric fields;
 - fixed-width alphanumeric fields;
 - `OCTET-VECTOR LENGTH N` fields;
+- `ZK-FIELD-ELEMENT` scalar fields when the generated value is
+  semantically a backend field element, not merely a 32-byte value;
 - `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`;
 - exact-width `STRING ... DELIMITED BY SIZE` where source byte widths
   add up to the target width;
@@ -176,6 +181,11 @@ The generator must preserve these invariants:
 - syntactic sugar is expanded to the same canonical type the compiler
   sees, while the generator still remembers the source intent for
   diagnostics and shrinking;
+- deterministic circuit intrinsics are generated as ordinary
+  `FUNCTION` expressions, including inside `EXPECT` clauses;
+- valid disclosure writes use source-before-target ordering:
+  `MOVE source TO target WITH DISCLOSURE` or
+  `DISCLOSE source TO target`;
 - every loop has a static bound;
 - every generated program has an observable result;
 - every generated Midnight ledger write either uses disclosure or is
@@ -264,7 +274,8 @@ Invalid generators should deliberately produce:
 - old draft Midnight forms such as `CALL "PERSISTENT-HASH"` and
   `DISCLOSE target FROM source`;
 - byte-vector and field-element sugar conflated in the same
-  declaration;
+  declaration, including fixtures that falsely expand
+  `OCTET-VECTOR LENGTH N` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
 - `STRING` width mismatches, non-byte sources, direct ledger targets,
   multi-source or pointer-combined dynamic `DELIMITED BY operand`
   forms, unknown-width delimiter scans, and partial runtime/non-static
@@ -430,6 +441,12 @@ contract behavior. The sugar must expand exactly:
 | `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | generated value has exactly `N` bytes |
 | `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated value is below the backend field modulus |
 | `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated value is below the backend field modulus |
+
+The generator should model declarations in the same two-layer form as
+the compiler: `PIC` shape plus `USAGE` interpretation. Syntactic sugar
+is an authoring convenience that expands into those layers before type
+checking. It is not a third runtime type and it is not a backend
+coercion.
 
 The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
 element. A byte vector and a field scalar have different shrinking,

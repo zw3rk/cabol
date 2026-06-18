@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-18
+> Last updated: 2026-06-19
 
 ## Status
 
@@ -31,12 +31,13 @@ target` as an alias, reject the reversed draft form `DISCLOSE target
 FROM source`, keep `OCTET-VECTOR LENGTH N` as exact byte-vector sugar
 for `PIC X(N) USAGE IS OCTET-VECTOR`, keep `ZK-FIELD-ELEMENT` and
 `USAGE IS ZK-FIELD-ELEMENT` as field scalar sugar for
-`PIC 9(78) USAGE IS COMPUTATIONAL-X`, reject mixed byte-vector /
-field-element declarations until explicit bytes-to-field conversion
-semantics exist, and reject overwide fixed-width inputs with local
-diagnostics before proof construction instead of preserving classic
-COBOL truncation or reporting those adapter failures as on-chain
-rejections.
+`PIC 9(78) USAGE IS COMPUTATIONAL-X`, explicitly reject the false
+expansion `OCTET-VECTOR LENGTH N -> PIC 9(78)`, reject mixed
+byte-vector / field-element declarations until explicit bytes-to-field
+conversion semantics exist, and reject overwide fixed-width inputs with
+local diagnostics before proof construction instead of preserving
+classic COBOL truncation or reporting those adapter failures as
+on-chain rejections.
 
 ## Near-term product direction
 

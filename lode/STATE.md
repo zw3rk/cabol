@@ -217,9 +217,12 @@ Fixed-width handling treats overwide inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
 on-chain verifier rejections; an overwide `PIC X(64)` entry-point
 argument must fail before proof construction, not enter contract logic
-as a truncated value. `OCTET-VECTOR LENGTH N` does not desugar to
-`PIC 9(78)`, `USAGE IS ZK-FIELD-ELEMENT` is only scalar-field sugar for
-`USAGE IS COMPUTATIONAL-X` on numeric field storage, and the mixed
+as a truncated value. Midnight storage declarations are read as `PIC`
+shape plus `USAGE` interpretation. `OCTET-VECTOR LENGTH N` is exact
+byte-vector sugar for `PIC X(N) USAGE IS OCTET-VECTOR` and does not
+desugar to `PIC 9(78)`. `ZK-FIELD-ELEMENT` and
+`USAGE IS ZK-FIELD-ELEMENT` are scalar-field sugar for
+`PIC 9(78) USAGE IS COMPUTATIONAL-X`, and the mixed
 `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains
 reserved until explicit bytes-to-field conversion semantics exist. The
 property-testing design follows the same split: deterministic hashes are
