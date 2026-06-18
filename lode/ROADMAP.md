@@ -801,7 +801,13 @@ coverage for `FUNCTION AND-BYTESTRING(...)`,
 probe built `CabolBlaster.Spec`, `CabolBlaster.Prepared`, and
 `CabolBlaster.Obligations` but remained in `CabolBlaster.Theorems` for
 several minutes, so keep it out of strict smoke until that theorem
-shape is reduced or Blaster handles it faster. The
+shape is reduced or Blaster handles it faster. A narrower 2026-06-19
+probe using only `FUNCTION COMPLEMENT-BYTESTRING(...)` as a signer
+antecedent also built `CabolBlaster.Spec`, `CabolBlaster.Prepared`, and
+`CabolBlaster.Obligations` but remained in `CabolBlaster.Theorems`, so
+byte-producing bitwise theorem operands should stay at generated
+artifact / obligations coverage until the Blaster theorem path for
+that helper family is reduced. The
 length-bytestring fixture is also in the strict smoke list and reaches
 Blaster `Valid` for the same four generated modules, covering
 `FUNCTION LENGTH-BYTESTRING(...)` as an integer-valued theorem operand
@@ -828,6 +834,10 @@ reaches Blaster `Valid` for the same four generated modules, covering
 `FUNCTION DATA-CONSTR-FIELD-DATA(...)`,
 `FUNCTION DATA-CONSTR-FIELD-INT(...)`, and nested
 `FUNCTION DATA-CONSTR-TAG(...)` theorem operands.
+The function-integer fixture is also in the strict smoke list and
+reaches Blaster `Valid` for the same four generated modules, covering
+`FUNCTION DATA-CONSTR-TAG(...)` as an integer theorem operand in a
+current-redeemer predicate-implies-accepts obligation.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -1776,12 +1786,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-114 projects, thereby validating one proof-pipeline smoke theorem
+115 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 114 smoke labels for focused Lake runs during proof work.
+the 115 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
