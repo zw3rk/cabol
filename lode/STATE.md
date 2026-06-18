@@ -93,12 +93,13 @@ Compact generation renders repeated local CABOL assignments as SSA-style
 `const` bindings because Compact locals are immutable. Privacy-flow
 checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
 witness-tainted `IF` conditions that control public ledger writes.
-The target design explicitly rejects the older sketch forms
-`CALL "PERSISTENT-HASH"` for deterministic hashing and `DISCLOSE target
-FROM source` for disclosure moves. It also treats overwide fixed-width
-inputs as local compile/input/proof-setup errors, not classic COBOL
-truncation and not on-chain verifier rejections. `OCTET-VECTOR LENGTH N`
-does not desugar to `PIC 9(78)`, and the mixed
+The Midnight lowerer rejects the older sketch form
+`CALL "PERSISTENT-HASH"` for deterministic hashing, and the parser /
+target design reject `DISCLOSE target FROM source` for disclosure moves.
+It also treats overwide fixed-width inputs as local
+compile/input/proof-setup errors, not classic COBOL truncation and not
+on-chain verifier rejections. `OCTET-VECTOR LENGTH N` does not desugar
+to `PIC 9(78)`, and the mixed
 `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains
 reserved until explicit bytes-to-field conversion semantics exist.
 

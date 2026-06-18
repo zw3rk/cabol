@@ -781,6 +781,8 @@ Backend tests:
 - `MOVE CORRESPONDING` lowers matching grouped leaf fields, disambiguates
   duplicate field names, reports missing groups, and rejects ledger
   targets without explicit disclosure semantics;
+- `CALL "PERSISTENT-HASH"` and `CALL PERSISTENT-HASH` are rejected with
+  a diagnostic that points users to `FUNCTION PERSISTENT-HASH(...)`;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
 - statically bounded integer `PERFORM VARYING` loops unroll to checked

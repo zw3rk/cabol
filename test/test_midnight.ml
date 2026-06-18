@@ -1262,6 +1262,68 @@ END CONTRACT HASH-NO-ARGS-CONDITION.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
 
+let test_midnight_persistent_hash_call_literal_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. HASH-CALL-LITERAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE "bboard:pk:".
+01 DERIVED-KEY      OCTET-VECTOR LENGTH 32.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
+        RETURNING DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT HASH-CALL-LITERAL.
+|}
+  in
+  let program = parse_source ~filename:"hash_call_literal.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
+
+let test_midnight_persistent_hash_call_identifier_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. HASH-CALL-IDENTIFIER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE "bboard:pk:".
+01 DERIVED-KEY      OCTET-VECTOR LENGTH 32.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL PERSISTENT-HASH USING DOMAIN-SEPARATOR SECRET-KEY
+        RETURNING DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT HASH-CALL-IDENTIFIER.
+|}
+  in
+  let program = parse_source ~filename:"hash_call_identifier.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
+
 let test_midnight_string_exact_width_lowers _ =
   let source =
     {|
@@ -1654,6 +1716,10 @@ let suite =
          >:: test_midnight_persistent_hash_requires_arguments;
          "persistent hash requires arguments in condition"
          >:: test_midnight_persistent_hash_requires_arguments_in_condition;
+         "persistent hash call literal is diagnostic"
+         >:: test_midnight_persistent_hash_call_literal_is_diagnostic;
+         "persistent hash call identifier is diagnostic"
+         >:: test_midnight_persistent_hash_call_identifier_is_diagnostic;
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;
          "string width mismatch is diagnostic"
          >:: test_midnight_string_width_mismatch_is_diagnostic;

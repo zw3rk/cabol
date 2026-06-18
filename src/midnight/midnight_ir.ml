@@ -792,6 +792,10 @@ let persistent_hash_arity_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-INTRINSIC-001"
     "FUNCTION PERSISTENT-HASH requires at least one argument under MIDNIGHT-ZKIR-V1."
 
+let persistent_hash_call_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-INTRINSIC-001"
+    "PERSISTENT-HASH is a deterministic intrinsic; use FUNCTION PERSISTENT-HASH(...) instead of CALL \"PERSISTENT-HASH\"."
+
 let rec validate_operand_intrinsics loc = function
   | OpFunctionCall (fname, args) ->
       let current =
@@ -1601,21 +1605,28 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       let target =
         match c.call_target with CallLiteral s | CallIdentifier s -> s
       in
-      let returning =
-        Option.map
-          (fun id -> expression id (compact_name_of_identifier id))
-          c.returning
-      in
-      Option.iter (mark_private env declarations) c.returning;
       let arg_diagnostics =
         List.concat_map (validate_operand_intrinsics stmt.loc) c.using_params
       in
-      ( [ HostCall { target;
-                     compact_target;
-                     args = List.map (expression_of_operand declarations) c.using_params;
-                     returning;
-                     loc = stmt.loc } ],
-        arg_diagnostics )
+      if is_persistent_hash_name target then
+        ([], arg_diagnostics @ [ persistent_hash_call_diagnostic stmt.loc ])
+      else
+        let returning =
+          Option.map
+            (fun id -> expression id (compact_name_of_identifier id))
+            c.returning
+        in
+        Option.iter (mark_private env declarations) c.returning;
+        ( [ HostCall
+              {
+                target;
+                compact_target;
+                args = List.map (expression_of_operand declarations) c.using_params;
+                returning;
+                loc = stmt.loc;
+              };
+          ],
+          arg_diagnostics )
   | DisplayStmt op ->
       let diagnostics =
         if operand_is_private env declarations op then
