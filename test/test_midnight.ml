@@ -264,7 +264,53 @@ exit 0
   assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
   assert_contains "manifest records zero exit code" {|"exitCode": 0|} manifest;
-  assert_contains "manifest records configured command" tool manifest
+  assert_contains "manifest records configured command" tool manifest;
+  assert_contains "manifest records generated zkir file"
+    {|"zkir/contract.zkir"|} manifest;
+  assert_contains "manifest records generated key file" {|"keys/proving.key"|}
+    manifest
+
+let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
+  let program = parse_bulletin_board () in
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_toolchain_missing_artifacts_"
+      ^ string_of_int (Random.bits ()))
+  in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "configured Compact toolchain should fail without artifacts"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  assert_bool "ZKIR directory exists but has no artifact files"
+    (Sys.file_exists (Filename.concat out_dir "zkir"));
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records artifact verification failure"
+    {|"status": "failed"|} manifest;
+  assert_contains "manifest records zero exit code" {|"exitCode": 0|} manifest;
+  assert_contains "manifest records missing generated artifacts"
+    "did not produce required Midnight artifacts" manifest;
+  assert_contains "manifest records empty zkir list" {|"zkir": []|} manifest;
+  assert_contains "manifest records empty keys list" {|"keys": []|} manifest
 
 let test_midnight_low_values_initializer_lowers _ =
   let source =
@@ -9296,6 +9342,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
+         "compact toolchain success without artifacts is error"
+         >:: test_midnight_compact_toolchain_success_without_artifacts_is_error;
          "missing disclosure is diagnostic"
          >:: test_midnight_missing_disclosure_is_diagnostic;
          "IR errors skip toolchain" >:: test_midnight_ir_errors_skip_toolchain;

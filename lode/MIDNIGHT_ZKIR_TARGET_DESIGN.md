@@ -1128,11 +1128,23 @@ manifest, then report that ZKIR/key generation was skipped.
 build systems and property-test runners. It records the target, contract
 name, output directory, fixed artifact filenames, expected
 Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories, diagnostic counts, and the Compact toolchain state. The
-toolchain state must distinguish `not-requested`, `skipped-env`,
-`skipped-ir-errors`, `missing`, `success`, and `failed` so downstream
-tools can tell the difference between a source/lowering problem, an
-optional-tooling skip, and a real Compact compiler failure.
+directories, generated artifact file lists, diagnostic counts, and the
+Compact toolchain state. The toolchain state must distinguish
+`not-requested`, `skipped-env`, `skipped-ir-errors`, `missing`,
+`success`, and `failed` so downstream tools can tell the difference
+between a source/lowering problem, an optional-tooling skip, and a real
+Compact compiler failure.
+
+`success` is stronger than "the process returned exit code 0". CABOL
+must verify that the toolchain produced at least one generated file
+under `zkir/` and at least one generated file under `keys/`. The
+manifest records the generated paths, for example
+`zkir/contract.zkir` and `keys/proving.key`, in `generatedArtifacts`.
+If a configured or discovered tool exits 0 but those required outputs
+are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and records
+toolchain status `failed` with the observed generated file lists. This
+prevents downstream proof runners from treating a wrapper-script no-op
+as a valid ZKIR/key generation step.
 
 CABOL locates the Compact toolchain in this order:
 

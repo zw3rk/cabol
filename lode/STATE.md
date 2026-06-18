@@ -4,6 +4,8 @@
 > deterministic data-constr CALL, fixed-width STRING, and fixed-byte
 > INSPECT TALLYING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
+> Compact toolchain success now requires generated ZKIR/key files and
+> records generated artifact file lists in the manifest;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -376,13 +378,18 @@ and shrinkers must preserve failure phase, for example shrinking a
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, and `diagnostics.json`; the manifest records fixed
 artifact filenames, expected Compact-managed `compiler/`, `contract/`,
-`keys/`, and `zkir/` directories, diagnostic counts, and whether the
-Compact toolchain was not requested, skipped, missing, successful, or
-failed. Toolchain invocation can now use explicit backend parameters
-for tests/embedding, `CABOL_MIDNIGHT_COMPACT` for a `compact compile`
-style command, `CABOL_MIDNIGHT_COMPACTC` for a `compactc` style
-command, or automatic `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT`
-still skips invocation before command discovery.
+`keys/`, and `zkir/` directories, generated file lists under those
+directories, diagnostic counts, and whether the Compact toolchain was
+not requested, skipped, missing, successful, or failed. Toolchain
+invocation can now use explicit backend parameters for tests/embedding,
+`CABOL_MIDNIGHT_COMPACT` for a `compact compile` style command,
+`CABOL_MIDNIGHT_COMPACTC` for a `compactc` style command, or automatic
+`PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation
+before command discovery. A zero exit code from Compact is not enough
+for success: CABOL verifies that generated files exist under both
+`zkir/` and `keys/`, records those paths in `generatedArtifacts`, and
+reports `MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully
+without producing those required artifacts.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer

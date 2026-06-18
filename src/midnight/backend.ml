@@ -15,6 +15,13 @@ type toolchain_report = {
   manifest : Yojson.Safe.t;
 }
 
+type generated_artifacts = {
+  compiler_files : string list;
+  contract_files : string list;
+  keys_files : string list;
+  zkir_files : string list;
+}
+
 let ensure_dir path =
   let rec loop path =
     if path = "" || path = Filename.dirname path then ()
@@ -50,12 +57,61 @@ let env_is_set name =
   | Some "" | None -> false
   | Some _ -> true
 
-let toolchain_manifest ?tool ?command ?exit_code ~status message =
+let directory_exists path = Sys.file_exists path && Sys.is_directory path
+
+let relative_path ~root path =
+  let prefix = root ^ Filename.dir_sep in
+  let prefix_len = String.length prefix in
+  if String.length path >= prefix_len && String.sub path 0 prefix_len = prefix
+  then String.sub path prefix_len (String.length path - prefix_len)
+  else path
+
+let files_under ~root subdir =
+  let base = Filename.concat root subdir in
+  let rec collect dir =
+    Sys.readdir dir |> Array.to_list |> List.sort String.compare
+    |> List.concat_map (fun entry ->
+         let path = Filename.concat dir entry in
+         if Sys.is_directory path then collect path
+         else [ relative_path ~root path ])
+  in
+  if directory_exists base then collect base else []
+
+let generated_artifacts output_dir =
+  {
+    compiler_files = files_under ~root:output_dir "compiler";
+    contract_files = files_under ~root:output_dir "contract";
+    keys_files = files_under ~root:output_dir "keys";
+    zkir_files = files_under ~root:output_dir "zkir";
+  }
+
+let string_list_json values =
+  `List (List.map (fun value -> `String value) values)
+
+let generated_artifacts_to_yojson artifacts =
+  `Assoc
+    [
+      ("compiler", string_list_json artifacts.compiler_files);
+      ("contract", string_list_json artifacts.contract_files);
+      ("keys", string_list_json artifacts.keys_files);
+      ("zkir", string_list_json artifacts.zkir_files);
+    ]
+
+let missing_required_generated_artifacts artifacts =
+  let missing = ref [] in
+  if artifacts.zkir_files = [] then missing := "zkir/" :: !missing;
+  if artifacts.keys_files = [] then missing := "keys/" :: !missing;
+  List.rev !missing
+
+let toolchain_manifest ?tool ?command ?exit_code ?generated ~status message =
   let opt_string name value =
     match value with None -> [] | Some value -> [ (name, `String value) ]
   in
   let opt_int name value =
     match value with None -> [] | Some value -> [ (name, `Int value) ]
+  in
+  let opt_json name value =
+    match value with None -> [] | Some value -> [ (name, value) ]
   in
   `Assoc
     ([
@@ -64,10 +120,16 @@ let toolchain_manifest ?tool ?command ?exit_code ~status message =
      ]
     @ opt_string "tool" tool
     @ opt_string "command" command
-    @ opt_int "exitCode" exit_code)
+    @ opt_int "exitCode" exit_code
+    @ opt_json "generatedArtifacts" generated)
 
-let toolchain_report ?tool ?command ?exit_code ?diagnostic ~status message =
-  { diagnostic; manifest = toolchain_manifest ?tool ?command ?exit_code ~status message }
+let toolchain_report ?tool ?command ?exit_code ?generated ?diagnostic ~status
+    message =
+  {
+    diagnostic;
+    manifest =
+      toolchain_manifest ?tool ?command ?exit_code ?generated ~status message;
+  }
 
 let compact_success_diagnostic message =
   Midnight_ir.diagnostic Midnight_ir.Info dummy_loc "MIDNIGHT-TOOLCHAIN-COMPACT"
@@ -81,6 +143,23 @@ let toolchain_failure_diagnostic message =
   Midnight_ir.diagnostic Midnight_ir.Error dummy_loc "MIDNIGHT-TOOLCHAIN-FAILED"
     message
 
+let successful_toolchain_report ~tool ~command ~output_dir ~exit_code
+    ~success_message ~success_diagnostic =
+  let artifacts = generated_artifacts output_dir in
+  let generated = generated_artifacts_to_yojson artifacts in
+  match missing_required_generated_artifacts artifacts with
+  | [] ->
+      toolchain_report ~status:"success" ~tool ~command ~exit_code ~generated
+        success_message ~diagnostic:(success_diagnostic success_message)
+  | missing ->
+      let message =
+        Printf.sprintf
+          "%s exited with code 0 but did not produce required Midnight artifacts in %s."
+          tool (String.concat " and " missing)
+      in
+      toolchain_report ~status:"failed" ~tool ~command ~exit_code ~generated
+        message ~diagnostic:(toolchain_failure_diagnostic message)
+
 let run_compact_command ~exe ~compact_file ~output_dir =
   let cmd =
     Printf.sprintf "%s compile %s %s" (Filename.quote exe)
@@ -91,12 +170,17 @@ let run_compact_command ~exe ~compact_file ~output_dir =
     let message =
       "Generated Compact-managed contract, ZKIR, and key artifacts with compact compile."
     in
-    toolchain_report ~status:"success" ~tool:"compact" ~command:cmd
-      ~exit_code:rc message ~diagnostic:(compact_success_diagnostic message)
+    successful_toolchain_report ~tool:"compact" ~command:cmd ~output_dir
+      ~exit_code:rc ~success_message:message
+      ~success_diagnostic:compact_success_diagnostic
   else
     let message = Printf.sprintf "compact compile failed with exit code %d." rc in
+    let generated =
+      generated_artifacts output_dir |> generated_artifacts_to_yojson
+    in
     toolchain_report ~status:"failed" ~tool:"compact" ~command:cmd
-      ~exit_code:rc message ~diagnostic:(toolchain_failure_diagnostic message)
+      ~exit_code:rc ~generated message
+      ~diagnostic:(toolchain_failure_diagnostic message)
 
 let run_compactc_command ~exe ~compact_file ~output_dir =
   let cmd =
@@ -108,12 +192,17 @@ let run_compactc_command ~exe ~compact_file ~output_dir =
     let message =
       "Generated Compact-managed contract, ZKIR, and key artifacts with compactc."
     in
-    toolchain_report ~status:"success" ~tool:"compactc" ~command:cmd
-      ~exit_code:rc message ~diagnostic:(compactc_success_diagnostic message)
+    successful_toolchain_report ~tool:"compactc" ~command:cmd ~output_dir
+      ~exit_code:rc ~success_message:message
+      ~success_diagnostic:compactc_success_diagnostic
   else
     let message = Printf.sprintf "compactc failed with exit code %d." rc in
+    let generated =
+      generated_artifacts output_dir |> generated_artifacts_to_yojson
+    in
     toolchain_report ~status:"failed" ~tool:"compactc" ~command:cmd
-      ~exit_code:rc message ~diagnostic:(toolchain_failure_diagnostic message)
+      ~exit_code:rc ~generated message
+      ~diagnostic:(toolchain_failure_diagnostic message)
 
 let selected_toolchain_command ~compact_tool ~compactc_tool =
   match normalized_command_opt compact_tool with
@@ -216,6 +305,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
             ("keysDirectory", artifact "keys/");
             ("zkirDirectory", artifact "zkir/");
           ] );
+      ( "generatedArtifacts",
+        generated_artifacts_to_yojson (generated_artifacts output_dir) );
       ( "diagnostics",
         `Assoc
           [
