@@ -389,6 +389,113 @@ END CONTRACT PERFORM-CYCLE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PERFORM-002" ir.diagnostics
 
+let test_midnight_move_corresponding_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MOVE-CORRESPONDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-SRC.
+   05 ALPHA PIC 9 VALUE 7.
+   05 BETA  PIC 9 VALUE 11.
+   05 GAMMA PIC 9 VALUE 13.
+01 WS-DST.
+   05 ALPHA PIC 9 VALUE 0.
+   05 BETA  PIC 9 VALUE 0.
+   05 OMEGA PIC 9 VALUE 0.
+LEDGER-STORAGE SECTION.
+01 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CORRESPONDING WS-SRC TO WS-DST.
+    MOVE ALPHA OF WS-DST TO CURRENT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MOVE-CORRESPONDING.
+|}
+  in
+  let program = parse_source ~filename:"move_corresponding.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "move corresponding should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source field is qualified"
+    "const ws_src_alpha: Uint<64> = 7;" compact;
+  assert_contains "destination field is qualified"
+    "const ws_dst_alpha: Uint<64> = 0;" compact;
+  assert_contains "alpha corresponding move"
+    "const ws_dst_alpha__1: Uint<64> = ws_src_alpha;" compact;
+  assert_contains "beta corresponding move"
+    "const ws_dst_beta__1: Uint<64> = ws_src_beta;" compact;
+  assert_contains "disclosure uses moved alpha"
+    "current_count = disclose(ws_dst_alpha__1);" compact
+
+let test_midnight_move_corresponding_missing_group_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MOVE-CORRESPONDING-MISSING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-DST.
+   05 ALPHA PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CORRESPONDING WS-SRC TO WS-DST.
+
+END CONTRACT MOVE-CORRESPONDING-MISSING.
+|}
+  in
+  let program =
+    parse_source ~filename:"move_corresponding_missing.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-CORRESPONDING-001" ir.diagnostics
+
+let test_midnight_move_corresponding_to_ledger_requires_disclosure _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MOVE-CORRESPONDING-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-SRC.
+   05 ALPHA PIC 9 VALUE 7.
+LEDGER-STORAGE SECTION.
+01 LEDGER-DST.
+   05 ALPHA PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CORRESPONDING WS-SRC TO LEDGER-DST.
+
+END CONTRACT MOVE-CORRESPONDING-LEDGER.
+|}
+  in
+  let program =
+    parse_source ~filename:"move_corresponding_ledger.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
 let test_midnight_compute_then_disclose_lowers _ =
   let source =
     {|
@@ -1179,6 +1286,12 @@ let suite =
          >:: test_midnight_perform_missing_paragraph_is_diagnostic;
          "perform cycle is diagnostic"
          >:: test_midnight_perform_cycle_is_diagnostic;
+         "move corresponding lowers"
+         >:: test_midnight_move_corresponding_lowers;
+         "move corresponding missing group is diagnostic"
+         >:: test_midnight_move_corresponding_missing_group_is_diagnostic;
+         "move corresponding to ledger requires disclosure"
+         >:: test_midnight_move_corresponding_to_ledger_requires_disclosure;
          "compute then disclose lowers"
          >:: test_midnight_compute_then_disclose_lowers;
          "repeated local assignment uses SSA bindings"

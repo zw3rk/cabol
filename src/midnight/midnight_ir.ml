@@ -20,6 +20,7 @@ type value_type = {
 type declaration = {
   source_name : identifier;
   compact_name : string;
+  group_path : identifier list;
   storage : storage_class;
   value_type : value_type;
   value : operand option;
@@ -31,6 +32,7 @@ type condition_binding = {
   condition_compact_name : string;
   field_name : identifier;
   field_compact_name : string;
+  field_group_path : identifier list;
   condition_value : literal;
 }
 
@@ -133,6 +135,7 @@ let declaration_to_yojson (d : declaration) =
     [
       ("source_name", `String d.source_name);
       ("compact_name", `String d.compact_name);
+      ("group_path", `List (List.map (fun p -> `String p) d.group_path));
       ("storage", `String (storage_to_string d.storage));
       ("type", value_type_to_yojson d.value_type);
       ( "value",
@@ -200,6 +203,8 @@ let condition_binding_to_yojson (c : condition_binding) =
       ("condition_compact_name", `String c.condition_compact_name);
       ("field_name", `String c.field_name);
       ("field_compact_name", `String c.field_compact_name);
+      ( "field_group_path",
+        `List (List.map (fun p -> `String p) c.field_group_path) );
       ("value", `String c.condition_value);
     ]
 
@@ -308,11 +313,12 @@ let has_elementary_shape (desc : data_description) =
 let collect_declarations storage entries =
   let declarations = ref [] in
   let conditions = ref [] in
-  let add_decl (desc : data_description) loc =
+  let add_decl group_path (desc : data_description) loc =
     let decl =
       {
         source_name = desc.name;
         compact_name = compact_name_of_identifier desc.name;
+        group_path;
         storage;
         value_type = compact_type_of_description desc;
         value = desc.value;
@@ -322,20 +328,21 @@ let collect_declarations storage entries =
     declarations := decl :: !declarations;
     Some decl
   in
-  let rec walk current = function
+  let rec walk group_path current = function
     | [] -> current
     | entry :: rest -> (
         match entry.node with
         | DataDescription desc ->
             let current =
-              if has_elementary_shape desc then add_decl desc entry.loc else current
+              if has_elementary_shape desc then add_decl group_path desc entry.loc
+              else current
             in
             let current =
               match desc.subordinates with
               | [] -> current
-              | subs -> walk current subs
+              | subs -> walk (group_path @ [ desc.name ]) current subs
             in
-            walk current rest
+            walk group_path current rest
         | ConditionName cn ->
             (match current with
             | Some field ->
@@ -345,14 +352,64 @@ let collect_declarations storage entries =
                     condition_compact_name = compact_name_of_identifier cn.cn_name;
                     field_name = field.source_name;
                     field_compact_name = field.compact_name;
+                    field_group_path = field.group_path;
                     condition_value = cn.cn_value;
                   }
                   :: !conditions
             | None -> ());
-            walk current rest)
+            walk group_path current rest)
   in
-  ignore (walk None entries);
+  ignore (walk [] None entries);
   (List.rev !declarations, List.rev !conditions)
+
+let normalized_name name = String.uppercase_ascii name
+
+let same_group_path a b =
+  List.map normalized_name a = List.map normalized_name b
+
+let assign_unique_compact_names
+    (declarations : declaration list)
+    (conditions : condition_binding list) =
+  let counts = Hashtbl.create 32 in
+  declarations
+  |> List.iter (fun (d : declaration) ->
+       let key = normalized_name d.source_name in
+       Hashtbl.replace counts key
+         (1 + Option.value (Hashtbl.find_opt counts key) ~default:0));
+  let declarations =
+    declarations
+    |> List.map (fun (d : declaration) ->
+         let duplicate =
+           Option.value (Hashtbl.find_opt counts (normalized_name d.source_name))
+             ~default:0
+           > 1
+         in
+         let compact_name =
+           if duplicate && d.group_path <> [] then
+             compact_name_of_identifier
+               (String.concat "-" (d.group_path @ [ d.source_name ]))
+           else compact_name_of_identifier d.source_name
+         in
+         { d with compact_name })
+  in
+  let compact_for_field field_name field_group_path =
+    declarations
+    |> List.find_opt (fun (d : declaration) ->
+         String.equal (normalized_name d.source_name)
+           (normalized_name field_name)
+         && same_group_path d.group_path field_group_path)
+    |> Option.map (fun (d : declaration) -> d.compact_name)
+    |> Option.value ~default:(compact_name_of_identifier field_name)
+  in
+  let conditions =
+    conditions
+    |> List.map (fun (c : condition_binding) ->
+         { c with
+           field_compact_name =
+             compact_for_field c.field_name c.field_group_path
+         })
+  in
+  (declarations, conditions)
 
 let collect_program_declarations program =
   let data = program.data.node in
@@ -364,21 +421,60 @@ let collect_program_declarations program =
     |> List.map (fun (_, _, entries) -> collect_declarations Linkage entries)
     |> List.split
   in
-  ( ws @ ledger @ witness @ List.concat linkage_decls,
-    ws_conditions @ ledger_conditions @ witness_conditions @ List.concat linkage_conditions
-  )
+  assign_unique_compact_names
+    (ws @ ledger @ witness @ List.concat linkage_decls)
+    (ws_conditions @ ledger_conditions @ witness_conditions
+   @ List.concat linkage_conditions)
 
 let find_decl (declarations : declaration list) name : declaration option =
-  let key = String.uppercase_ascii name in
+  let key = normalized_name name in
   List.find_opt
     (fun (d : declaration) ->
-      String.equal (String.uppercase_ascii d.source_name) key)
+      String.equal (normalized_name d.source_name) key)
     declarations
 
 let find_decl_by_compact declarations name =
   List.find_opt
     (fun (d : declaration) -> String.equal d.compact_name name)
     declarations
+
+let group_path_matches_records group_path records =
+  let expected = records |> List.rev |> List.map normalized_name in
+  let path = List.map normalized_name group_path in
+  let rec suffix haystack needle =
+    match (haystack, needle) with
+    | _, [] -> true
+    | [], _ :: _ -> false
+    | _ :: rest, _ ->
+        List.length haystack = List.length needle && haystack = needle
+        || suffix rest needle
+  in
+  suffix path expected
+
+let find_decl_in_group declarations field records =
+  let field_key = normalized_name field in
+  List.find_opt
+    (fun (d : declaration) ->
+      String.equal (normalized_name d.source_name) field_key
+      && group_path_matches_records d.group_path records)
+    declarations
+
+let decl_of_operand declarations = function
+  | OpIdentifier id -> find_decl declarations id
+  | OpQualified (field, record) -> (
+      match find_decl_in_group declarations field [ record ] with
+      | Some d -> Some d
+      | None -> find_decl declarations field)
+  | OpQualifiedMulti (field, records) -> (
+      match find_decl_in_group declarations field records with
+      | Some d -> Some d
+      | None -> find_decl declarations field)
+  | OpArrayAccess (id, _indices) -> find_decl declarations id
+  | OpQualifiedArray (field, record, _indices) -> (
+      match find_decl_in_group declarations field [ record ] with
+      | Some d -> Some d
+      | None -> find_decl declarations field)
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
 
 let bytes_width compact_type =
   if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
@@ -388,14 +484,6 @@ let bytes_width compact_type =
     with _ -> None
   else
     None
-
-let decl_of_operand declarations = function
-  | OpIdentifier id -> find_decl declarations id
-  | OpQualified (field, _record) -> find_decl declarations field
-  | OpQualifiedMulti (field, _records) -> find_decl declarations field
-  | OpArrayAccess (id, _indices) -> find_decl declarations id
-  | OpQualifiedArray (field, _record, _indices) -> find_decl declarations field
-  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
 
 let find_condition conditions name =
   List.find_opt (fun c -> String.equal c.condition_name name) conditions
@@ -422,30 +510,40 @@ let rec compact_of_operand declarations = function
       match find_decl declarations id with
       | Some d -> d.compact_name
       | None -> compact_name_of_identifier id)
-  | OpQualified (field, _record) -> compact_name_of_identifier field
-  | OpQualifiedMulti (field, _records) -> compact_name_of_identifier field
+  | OpQualified (field, record) -> (
+      match find_decl_in_group declarations field [ record ] with
+      | Some d -> d.compact_name
+      | None -> compact_name_of_identifier field)
+  | OpQualifiedMulti (field, records) -> (
+      match find_decl_in_group declarations field records with
+      | Some d -> d.compact_name
+      | None -> compact_name_of_identifier field)
   | OpLiteral lit -> literal_to_compact lit
   | OpInteger n -> string_of_int n
   | OpBool b -> if b then "true" else "false"
   | OpArrayAccess (arr, indices) ->
       Printf.sprintf "%s[%s]" (compact_name_of_identifier arr)
         (String.concat "][" (List.map (compact_of_operand declarations) indices))
-  | OpQualifiedArray (field, _record, indices) ->
-      Printf.sprintf "%s[%s]" (compact_name_of_identifier field)
+  | OpQualifiedArray (field, record, indices) ->
+      let base =
+        match find_decl_in_group declarations field [ record ] with
+        | Some d -> d.compact_name
+        | None -> compact_name_of_identifier field
+      in
+      Printf.sprintf "%s[%s]" base
         (String.concat "][" (List.map (compact_of_operand declarations) indices))
   | OpFunctionCall (fname, args) ->
       let compact_args = List.map (compact_of_operand declarations) args in
       let type_args =
         args
         |> List.map (function
-             | OpIdentifier id -> (
-                 match find_decl declarations id with
-                 | Some d -> d.value_type.compact_type
-                 | None -> "Field")
              | OpLiteral _ -> "Bytes<32>"
              | OpInteger _ -> "Uint<64>"
              | OpBool _ -> "Boolean"
-             | _ -> "Field")
+             | op -> (
+                 match decl_of_operand declarations op with
+                 | Some d -> d.value_type.compact_type
+                 | None -> "Field"))
       in
       let fname_upper = String.uppercase_ascii fname in
       if fname_upper = "PERSISTENT-HASH" then
@@ -585,20 +683,16 @@ let figurative_low_values_identifier id =
   | "LOW-VALUE" | "LOW-VALUES" -> true
   | _ -> false
 
-let kind_of_operand declarations = function
+let kind_of_operand declarations op =
+  match op with
   | OpIdentifier id -> (
       match find_decl declarations id with
       | Some decl -> kind_of_compact_type decl.value_type.compact_type
       | None when figurative_low_values_identifier id -> KindBytes None
       | None -> KindUnknown)
-  | OpQualified (field, _)
-  | OpQualifiedMulti (field, _) -> (
-      match find_decl declarations field with
-      | Some decl -> kind_of_compact_type decl.value_type.compact_type
-      | None -> KindUnknown)
-  | OpArrayAccess (id, _)
-  | OpQualifiedArray (id, _, _) -> (
-      match find_decl declarations id with
+  | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ -> (
+      match decl_of_operand declarations op with
       | Some decl -> kind_of_compact_type decl.value_type.compact_type
       | None -> KindUnknown)
   | OpLiteral _ -> KindBytes None
@@ -777,24 +871,24 @@ let rec operand_is_private env declarations = function
       match find_decl declarations id with
       | Some d -> operand_decl_is_private env d
       | None -> Hashtbl.mem env.private_values (compact_name_of_identifier id))
-  | OpQualified (field, _record) -> (
-      match find_decl declarations field with
+  | OpQualified (field, _record) as op -> (
+      match decl_of_operand declarations op with
       | Some d -> operand_decl_is_private env d
       | None -> Hashtbl.mem env.private_values (compact_name_of_identifier field))
-  | OpQualifiedMulti (field, _records) -> (
-      match find_decl declarations field with
+  | OpQualifiedMulti (field, _records) as op -> (
+      match decl_of_operand declarations op with
       | Some d -> operand_decl_is_private env d
       | None -> Hashtbl.mem env.private_values (compact_name_of_identifier field))
-  | OpArrayAccess (id, indices) -> (
+  | OpArrayAccess (id, indices) as op -> (
       let array_private =
-        match find_decl declarations id with
+        match decl_of_operand declarations op with
         | Some d -> operand_decl_is_private env d
         | None -> Hashtbl.mem env.private_values (compact_name_of_identifier id)
       in
       array_private || List.exists (operand_is_private env declarations) indices)
-  | OpQualifiedArray (field, _record, indices) -> (
+  | OpQualifiedArray (field, _record, indices) as op -> (
       let array_private =
-        match find_decl declarations field with
+        match decl_of_operand declarations op with
         | Some d -> operand_decl_is_private env d
         | None -> Hashtbl.mem env.private_values (compact_name_of_identifier field)
       in
@@ -849,6 +943,12 @@ let perform_thru_order_diagnostic loc from_para to_para =
        "PERFORM %s THRU %s cannot be lowered because %s appears after %s."
        from_para to_para from_para to_para)
 
+let move_corresponding_group_diagnostic loc name =
+  diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
+    (Printf.sprintf
+       "MOVE CORRESPONDING group %s was not found in DATA DIVISION."
+       name)
+
 let collect_paragraph_bodies paragraphs =
   List.map
     (fun p ->
@@ -858,8 +958,6 @@ let collect_paragraph_bodies paragraphs =
         paragraph_loc = p.loc;
       })
     paragraphs
-
-let normalized_name name = String.uppercase_ascii name
 
 let find_paragraph paragraphs name =
   let key = normalized_name name in
@@ -897,6 +995,22 @@ let paragraph_is_active active name =
   let key = normalized_name name in
   List.exists (fun current -> String.equal (normalized_name current) key) active
 
+let declaration_is_under_group group_name (decl : declaration) =
+  let key = normalized_name group_name in
+  List.exists (fun part -> String.equal (normalized_name part) key) decl.group_path
+
+let declarations_under_group declarations group_name =
+  declarations |> List.filter (declaration_is_under_group group_name)
+
+let operand_of_grouped_name name group_path =
+  match group_path with
+  | [] -> OpIdentifier name
+  | [ record ] -> OpQualified (name, record)
+  | path -> OpQualifiedMulti (name, List.rev path)
+
+let operand_of_declaration (decl : declaration) =
+  operand_of_grouped_name decl.source_name decl.group_path
+
 let rec arithmetic_is_private env declarations expr =
   match expr.node with
   | AEOperand op -> operand_is_private env declarations op
@@ -912,7 +1026,9 @@ let rec condition_is_private env declarations conditions condition =
       || arithmetic_is_private env declarations right
   | CondIdentifier (id, _qualifier) | CondQualified (id, _qualifier, _) -> (
       match find_condition conditions id with
-      | Some c -> operand_is_private env declarations (OpIdentifier c.field_name)
+      | Some c ->
+          operand_is_private env declarations
+            (operand_of_grouped_name c.field_name c.field_group_path)
       | None -> operand_is_private env declarations (OpIdentifier id))
   | CondContains (list, item) ->
       operand_is_private env declarations (OpIdentifier list)
@@ -1030,10 +1146,42 @@ let lower_set_condition env declarations conditions loc condition_name bool_val 
         else OpLiteral ""
       in
       lower_assignment env declarations loc source
-        (OpIdentifier condition.field_name) false
+        (operand_of_grouped_name condition.field_name condition.field_group_path)
+        false
   | None ->
       lower_assignment env declarations loc (OpBool bool_val)
         (OpIdentifier condition_name) false
+
+let lower_move_corresponding env declarations loc src_record dest_record =
+  let src_fields = declarations_under_group declarations src_record in
+  let dest_fields = declarations_under_group declarations dest_record in
+  let group_diags =
+    (if src_fields = [] then [ move_corresponding_group_diagnostic loc src_record ]
+     else [])
+    @
+    if dest_fields = [] then [ move_corresponding_group_diagnostic loc dest_record ]
+    else []
+  in
+  let dest_by_name =
+    dest_fields
+    |> List.map (fun (d : declaration) -> (normalized_name d.source_name, d))
+  in
+  let matching_pairs =
+    src_fields
+    |> List.filter_map (fun (src : declaration) ->
+         dest_by_name
+         |> List.find_opt (fun (name, _dest) ->
+              String.equal name (normalized_name src.source_name))
+         |> Option.map (fun (_name, dest) -> (src, dest)))
+  in
+  let stmts, diags =
+    matching_pairs
+    |> List.map (fun (src, dest) ->
+         lower_assignment env declarations loc (operand_of_declaration src)
+           (operand_of_declaration dest) false)
+    |> List.split
+  in
+  (List.concat stmts, group_diags @ List.concat diags)
 
 let handler_diagnostics loc construct on_size_error not_on_size_error =
   match (on_size_error, not_on_size_error) with
@@ -1207,7 +1355,8 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       lower_evaluate env declarations conditions paragraphs active stmt.loc expr
         when_clauses when_other
   | EvaluateMatchingStmt _ -> ([], [ unsupported stmt.loc "EVALUATE MATCHING" ])
-  | MoveCorresponding _ -> ([], [ unsupported stmt.loc "MOVE CORRESPONDING" ])
+  | MoveCorresponding (src, dest) ->
+      lower_move_corresponding env declarations stmt.loc src dest
   | InspectStmt _ -> ([], [ unsupported stmt.loc "INSPECT" ])
   | InspectReplacingStmt _ -> ([], [ unsupported stmt.loc "INSPECT REPLACING" ])
   | ValidateStmt _ -> ([], [ unsupported stmt.loc "VALIDATE" ])
@@ -1315,6 +1464,7 @@ let lookup_entry_argument declarations loc entry_name name =
       ( {
           source_name = name;
           compact_name = compact_name_of_identifier name;
+          group_path = [];
           storage = Linkage;
           value_type = { picture = None; usage = None; compact_type = "Field" };
           value = None;

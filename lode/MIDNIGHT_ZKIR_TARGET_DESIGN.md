@@ -524,6 +524,10 @@ Required IR concepts:
 - assignments;
 - local arithmetic assignments;
 - `SET` assignments;
+- group-path metadata for elementary fields so duplicate leaf names can
+  be resolved through qualified operands such as `ALPHA OF WS-DST`;
+- `MOVE CORRESPONDING` expansion into ordinary checked assignments for
+  matching leaf names;
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
@@ -535,6 +539,8 @@ Required IR concepts:
 The IR validation pass must reject:
 
 - ledger write from private-tainted source without disclosure;
+- `MOVE CORRESPONDING` into `LEDGER-STORAGE` unless a future disclosure
+  spelling for correspondence moves is specified;
 - witness-tainted control flow that guards public ledger writes;
 - `DISPLAY` or reject reason built from private-tainted data;
 - unbounded loops;
@@ -728,6 +734,9 @@ Backend tests:
 - `DISPLAY SECRET-KEY` is rejected;
 - witness-tainted `IF` guarding a ledger write is rejected;
 - local `SET` followed by explicit disclosure lowers to Compact;
+- `MOVE CORRESPONDING` lowers matching grouped leaf fields, disambiguates
+  duplicate field names, reports missing groups, and rejects ledger
+  targets without explicit disclosure semantics;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
 - unauthorized clear rejects with `BB-AUTH-001`;

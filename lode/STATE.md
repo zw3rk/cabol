@@ -72,12 +72,15 @@ supported Midnight contract shape includes `LEDGER-STORAGE`,
 the `DISCLOSE source TO target` alias, fixed byte-vector and field
 element sugar, `LOW-VALUES` byte initialization, local `COMPUTE`, `ADD`,
 `SUBTRACT`, `SET` assignment, and ordinary `EVALUATE` / `WHEN` control
-flow followed by explicit disclosure. Simple paragraph `PERFORM` and
-`PERFORM A THRU B` inline named paragraphs into the entry circuit, with
-diagnostics for missing paragraphs and cycles. Bare `GOBACK` /
-`GO-BACK` is accepted as the same empty successful circuit completion as
-`EXIT-CIRCUIT`; `GOBACK RETURNING` is still a target diagnostic because
-Midnight entry circuits do not yet have a CABOL return-value ABI.
+flow followed by explicit disclosure. `MOVE CORRESPONDING` expands
+matching grouped leaf fields into ordinary checked assignments, with
+qualified Compact names when duplicate leaf names would collide. Simple
+paragraph `PERFORM` and `PERFORM A THRU B` inline named paragraphs into
+the entry circuit, with diagnostics for missing paragraphs and cycles.
+Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
+circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
+target diagnostic because Midnight entry circuits do not yet have a
+CABOL return-value ABI.
 Compact generation renders repeated local CABOL assignments as SSA-style
 `const` bindings because Compact locals are immutable. Privacy-flow
 checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
@@ -90,11 +93,10 @@ truncation and not on-chain verifier rejections.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: loop-style `PERFORM VARYING`, `PERFORM UNTIL`,
-and map `PERFORM VARYING ... IN`, `EVALUATE MATCHING`, `MOVE
-CORRESPONDING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`, `GOBACK
-RETURNING`, `STRING`, `UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct
-raw-ZKIR emission remains deferred behind Compact-generated reference
-artifacts.
+and map `PERFORM VARYING ... IN`, `EVALUATE MATCHING`, `INSPECT`,
+Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, `STRING`,
+`UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct raw-ZKIR emission
+remains deferred behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend
